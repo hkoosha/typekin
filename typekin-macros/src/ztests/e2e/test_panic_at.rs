@@ -38,8 +38,8 @@ mod operators {
     #[test]
     fn checked_reports_overflow() {
         let sum = Tally::make(u8::MAX) + Tally::make(1);
-        let shifted = Tally::make(1) << 9usize;
-        let in_range = Tally::make(1) << 1usize;
+        let shifted = Tally::make(1) << 9u32;
+        let in_range = Tally::make(1) << 1u32;
 
         assert_eq!(sum.map(Tally::raw), Err(None));
         assert_eq!(shifted.map(Tally::raw), Err(None));
@@ -89,7 +89,7 @@ mod operators {
         assert_not_impl!(Score: core::ops::AddAssign<Score>);
         assert_not_impl!(Score: core::ops::AddAssign<RawOperand>);
         assert_not_impl!(Tally: core::ops::BitXorAssign<Tally>);
-        assert_not_impl!(Tally: core::ops::ShlAssign<usize>);
+        assert_not_impl!(Tally: core::ops::ShlAssign<u32>);
     }
 }
 
@@ -271,6 +271,60 @@ mod forwards {
 
         assert!(half.is_finite());
         assert_eq!(score(6).count_ones(), 2);
+    }
+
+    #[test]
+    fn signum_stays_where_every_sign_is_valid() {
+        let signs = [
+            -1,
+            0,
+            1,
+        ]
+        .map(|it| Sign::try_make(it).unwrap());
+        let tilt = Tilt::try_make(-0.5).unwrap();
+
+        assert_eq!(
+            signs.map(|it| it.signum().raw()),
+            [
+                -1,
+                0,
+                1
+            ]
+        );
+        assert_eq!(tilt.signum().raw(), -1.0, "{tilt:?}");
+    }
+
+    #[test]
+    fn signum_is_omitted_where_a_sign_is_invalid() {
+        assert_no_method!(AwayFromZero, signum);
+        // `-0.0` passes `0.0..=1.0`, and its `signum` is `-1.0`.
+        assert_no_method!(Share, signum);
+    }
+
+    #[test]
+    fn float_min_and_max_stay_where_they_return_a_valid_operand() {
+        let (low, high) = (0.25, 0.75);
+        let low_share = UnorderedShare::try_make(low).unwrap();
+        let high_share = UnorderedShare::try_make(high).unwrap();
+        let nan = NotHalf::try_make(f64::NAN).unwrap();
+        let one = NotHalf::try_make(1.0).unwrap();
+
+        crate::assert_not_impl!(UnorderedShare: core::cmp::Ord);
+        assert_eq!(low_share.min(high_share).raw(), low, "{low} {high}");
+        assert_eq!(low_share.max(high_share).raw(), high, "{low} {high}");
+        assert_eq!(nan.min(one).raw(), 1.0, "{nan:?}");
+        assert!(nan.max(nan).raw().is_nan(), "{nan:?}");
+    }
+
+    #[test]
+    fn float_min_and_max_are_omitted_where_a_nan_may_change_sign() {
+        assert_no_method!(PositiveSign, min);
+        assert_no_method!(PositiveSign, max);
+    }
+
+    #[test]
+    fn float_clamp_is_omitted_for_its_bounds_panic() {
+        assert_no_method!(UnorderedShare, clamp);
     }
 }
 

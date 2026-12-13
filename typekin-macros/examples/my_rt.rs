@@ -2,12 +2,9 @@
 //! (`typekin`'s `rt` feature; `rt_std` and `rt_alloc` for float math and
 //! text), so generic code can build and read any typekin wrapper. `make`,
 //! `try_make`, and `raw` stay inherent `const fn`s; what the runtime
-//! provides, such as `map`, the `core_int` functions, `try_into_*`, a
-//! counter's `next`, a text's edits, a duration's checked operations, the
-//! hex codec, and a bitflag's set algebra, is a trait method, in scope
-//! through the prelude.
-
-use core::time::Duration;
+//! provides, such as `map`, the `core_bits` functions, `try_into_*`, a
+//! counter's `next`, a text's edits, and a bitflag's set algebra, is a trait
+//! method, in scope through the prelude.
 
 use typekin::rt::prelude::*;
 use typekin::rt::{
@@ -32,12 +29,6 @@ struct Share(f64);
 
 #[typekin::text(len = 1..=8, with = rt)]
 struct Tag(String);
-
-#[typekin::duration(unit = secs, domain = 1..=60, with = rt)]
-struct Window(Duration);
-
-#[typekin::bytes(with = [rt, display])]
-struct Uid([u8; 4]);
 
 #[typekin::bitflag(repr = u8, with = [rt, display])]
 enum Perm {
@@ -92,19 +83,6 @@ fn main() {
     let tag = Tag::try_from_str("rt").unwrap().try_push('!').unwrap();
     assert_eq!((tag.as_str(), tag.len()), ("rt!", 3));
     assert!(tag.try_push_str(" too long").is_err());
-
-    let window = Window::try_from_count(40).unwrap();
-    assert_eq!(window.checked_add(window), None);
-    assert_eq!(window.checked_div(2).map(Window::count), Some(20));
-
-    let uid = Uid::construct([
-        0xde,
-        0xad,
-        0xbe,
-        0xef,
-    ]);
-    assert_eq!(uid.to_string(), "deadbeef");
-    assert_eq!(Uid::decode("DEADBEEF"), Ok(uid.raw()));
 
     let perms = Perm::Read | Perm::Exec;
     assert_eq!(perms.to_string(), "Read | Exec");

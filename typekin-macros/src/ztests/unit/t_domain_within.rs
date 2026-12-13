@@ -448,9 +448,10 @@ mod opaque {
         source: &str,
         subject: N,
     ) -> Opaque {
-        let form = resolved(source, subject).values(Width::W64);
+        let domain = resolved(source, subject);
+        let form = domain.values(Width::W64);
         assert!(form.is_err(), "{source}: {form:?}");
-        return form.unwrap_err();
+        return form.unwrap_err().clone();
     }
 
     #[test]
@@ -561,9 +562,10 @@ mod subset {
         else {
             return Form::full(subject, Width::W16);
         };
-        let form = resolved(source, subject).values(Width::W16);
+        let domain = resolved(source, subject);
+        let form = domain.values(Width::W16);
         assert!(form.is_ok(), "{source}: {:?}", form.err());
-        return form.unwrap();
+        return form.unwrap().clone();
     }
 
     /// The verdict as text: `proven`, `range -5`, `domain 7`, `budget 9`.

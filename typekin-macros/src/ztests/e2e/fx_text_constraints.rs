@@ -200,3 +200,53 @@ pub(crate) fn hue_outside(text: &str) -> Hue {
         ::core::mem::transmute::<String, Hue>(String::from(text))
     };
 }
+
+/// `DisplayName` under `with = rt`: the runtime's `TextEdit` appends.
+#[typekin::text(
+    len = 3..=30,
+    chars = [ascii_alphanumeric, ' ', '-', '_'],
+    error = RtDisplayNameError,
+    with = rt,
+)]
+pub(crate) struct RtDisplayName(String);
+
+/// `ToolId` under `with = rt`.
+#[typekin::text(
+    len = 1..,
+    chars = ascii_graphic,
+    forbid = ['/', '"'],
+    error = RtToolIdError,
+    with = rt,
+)]
+pub(crate) struct RtToolId(String);
+
+/// `FieldValue` under `with = rt`.
+#[typekin::text(
+    forbid = ascii_control,
+    allow = '\t',
+    error = RtFieldValueError,
+    with = rt,
+)]
+pub(crate) struct RtFieldValue(String);
+
+/// `Token` under `with = rt`.
+#[typekin::text(
+    len = 1..,
+    chars = [ascii_alphanumeric, '-'],
+    case = lower,
+    error = RtTokenError,
+    with = rt,
+)]
+pub(crate) struct RtToken(String);
+
+/// `Accented` under `with = rt`.
+#[typekin::text(
+    chars = [ascii_lowercase, 'é', '€'],
+    error = RtAccentedError,
+    with = rt,
+)]
+pub(crate) struct RtAccented(String);
+
+/// `Digits` under `with = rt`.
+#[typekin::text(len = 1..=8, chars = ascii_digit, with = rt)]
+pub(crate) struct RtDigits(String);

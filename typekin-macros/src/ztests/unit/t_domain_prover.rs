@@ -1160,8 +1160,8 @@ mod full_sweeps {
 /// The facts the `unsafe` forms assume besides closure: `fits_in` (U3, no
 /// overflow) on every domain of narrow types; on a corpus of written domains
 /// of 8- and 16-bit types, `fits` (8-bit), `excludes_in` at `MIN` (`Neg`'s
-/// check), `neg_closed`, and `abs_closed` against the exact or wrapped
-/// result of every valid value; and on that corpus, every value: the
+/// check), `neg_closed`, `abs_closed`, and `signum_closed` against the exact
+/// or wrapped result of every valid value; and on that corpus, every value: the
 /// intervals the prover reads agree with membership, and the hull (U1, enum
 /// and pattern storage) holds every accepted value.
 #[cfg(test)]
@@ -1192,6 +1192,9 @@ mod facts {
         "127..=128",
         "-50..=50",
         "-128..=-1",
+        "-1..=1",
+        "-10..=-2",
+        "-10..=-2 | 1..=5",
         "..=-100 | 100..",
         "..=10 | 20..=30",
         "1..=3 | 100..=200",
@@ -1527,11 +1530,45 @@ mod facts {
     fn abs_closed_holds_on_signed_types() {
         assert_unary_closed(ResolvedDomain::abs_closed, i128::abs);
     }
+
+    /// Wherever `signum_closed` holds of a corpus domain, every valid
+    /// value's sign (`-1`, `0`, `1`) is valid at every width. Every subject
+    /// checks the rule: unsigned ones, which have no `signum`, its positive
+    /// half.
+    #[test]
+    fn signum_closed_holds_on_every_value() {
+        let mut proven = 0;
+        let mut open = 0;
+        for (source, subject, domain) in corpus() {
+            if !domain.signum_closed() {
+                open += 1;
+                continue;
+            }
+            proven += 1;
+            for width in Width::ALL {
+                let valid = values(subject.at(width))
+                    .into_iter()
+                    .filter(|it| domain.contains(*it, width));
+                for value in valid {
+                    let result = Int::from_i128(value.to_i128().signum());
+
+                    assert!(
+                        domain.contains(result, width),
+                        "{source} as {subject:?}: signum({value}) is {result} \
+                        at {width} bits"
+                    );
+                }
+            }
+        }
+        assert!(proven > 0 && open > 0, "{proven} {open}");
+    }
 }
 
 /// `neg_closed` and `abs_closed` of float domains against Rust's own `-`
 /// and `abs`, on every `f32` and `f64` whose bits below the top 16 are
-/// zero: both signs, every exponent, NaN, the infinities, and both zeros.
+/// zero: both signs, every exponent, NaN, the infinities, and both zeros;
+/// `signum_closed` and `select_closed` against every result `core`
+/// documents for those values (`min`, `max`, `clamp` on spread samples).
 #[cfg(test)]
 mod float_facts {
     use crate::domain::float::{
@@ -1629,6 +1666,151 @@ mod float_facts {
     #[test]
     fn abs_closed_holds_on_sampled_values() {
         assert_unary_closed(ResolvedFloatDomain::abs_closed, f64::abs);
+    }
+
+    /// A NaN of either sign: `core` leaves a NaN result's sign open.
+    const NANS: [f64; 2] = [
+        f64::NAN,
+        -f64::NAN,
+    ];
+
+    /// About `count` valid samples of `subject`, spread evenly, and the
+    /// zeros, NaNs, infinities, and ones the domain admits.
+    fn operands(
+        domain: &ResolvedFloatDomain,
+        subject: F,
+        count: usize,
+    ) -> Vec<f64> {
+        let valid = samples(subject)
+            .into_iter()
+            .filter(|it| domain.contains(*it))
+            .collect::<Vec<_>>();
+        let special = [
+            0.0,
+            -0.0,
+            f64::NAN,
+            -f64::NAN,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            1.0,
+            -1.0,
+        ];
+        let step = valid.len().div_ceil(count).max(1);
+        return valid
+            .iter()
+            .step_by(step)
+            .copied()
+            .chain(special.into_iter().filter(|it| domain.contains(*it)))
+            .collect();
+    }
+
+    /// Wherever `closed` says a corpus domain is closed under an operation
+    /// of `arity` operands, every result `results` allows for each choice of
+    /// valid operands (about `count` per operand) is valid.
+    fn assert_closed_over(
+        closed: impl Fn(&ResolvedFloatDomain) -> bool,
+        arity: u32,
+        count: usize,
+        results: impl Fn(&[f64]) -> Vec<f64>,
+    ) {
+        let mut proven = 0;
+        let mut open = 0;
+        for (source, subject, domain) in corpus() {
+            if !closed(&domain) {
+                open += 1;
+                continue;
+            }
+            proven += 1;
+            let valid = operands(&domain, subject, count);
+            let mut chosen = vec![0.0; arity as usize];
+            for mut index in 0..valid.len().pow(arity) {
+                for it in &mut chosen {
+                    *it = valid[index % valid.len()];
+                    index /= valid.len();
+                }
+                for result in results(&chosen) {
+                    assert!(
+                        domain.contains(result),
+                        "{source} as {subject:?}: {chosen:?} gives {result:e}"
+                    );
+                }
+            }
+        }
+        assert!(proven > 0 && open > 0, "{proven} {open}");
+    }
+
+    /// `min` or `max` of `a` and `b`, computed as `actual`: the other where
+    /// one is NaN, a NaN of either sign where both are, either where they
+    /// compare equal (`+0.0` and `-0.0`).
+    fn selected(
+        a: f64,
+        b: f64,
+        actual: f64,
+    ) -> Vec<f64> {
+        return match (a.is_nan(), b.is_nan()) {
+            (true, true) => NANS.to_vec(),
+            (true, false) => vec![b],
+            (false, true) => vec![a],
+            (false, false) if a == b => vec![
+                a,
+                b,
+            ],
+            (false, false) => vec![actual],
+        };
+    }
+
+    #[test]
+    fn signum_closed_holds_on_sampled_values() {
+        assert_closed_over(
+            ResolvedFloatDomain::signum_closed,
+            1,
+            usize::MAX,
+            |it| {
+                return match it[0].is_nan() {
+                    true => NANS.to_vec(),
+                    false => vec![it[0].signum()],
+                };
+            },
+        );
+    }
+
+    #[test]
+    fn select_closed_holds_for_min_and_max() {
+        assert_closed_over(ResolvedFloatDomain::select_closed, 2, 128, |it| {
+            let (a, b) = (it[0], it[1]);
+            let mut results = selected(a, b, a.min(b));
+            results.extend(selected(a, b, a.max(b)));
+            return results;
+        });
+    }
+
+    /// `clamp` on valid bounds in order: `self` where it is NaN, as a NaN of
+    /// either sign, and a zero of either sign where the operands hold both.
+    #[test]
+    fn select_closed_holds_for_clamp() {
+        assert_closed_over(ResolvedFloatDomain::select_closed, 3, 24, |it| {
+            let (value, min, max) = (it[0], it[1], it[2]);
+            if min.is_nan() || max.is_nan() || min > max {
+                return Vec::new();
+            }
+            if value.is_nan() {
+                return NANS.to_vec();
+            }
+            let both_zeros = [
+                0.0_f64,
+                -0.0,
+            ]
+            .iter()
+            .all(|zero| it.iter().any(|x| x.to_bits() == zero.to_bits()));
+            let actual = value.clamp(min, max);
+            return match actual == 0.0 && both_zeros {
+                true => vec![
+                    0.0,
+                    -0.0,
+                ],
+                false => vec![actual],
+            };
+        });
     }
 }
 

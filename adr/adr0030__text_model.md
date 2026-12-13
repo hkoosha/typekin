@@ -1,14 +1,15 @@
 # ADR 0030: Text model
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/text/maker.rs` (`TextMaker`, `make_default`, `make_default_or_panic`,
   `make_typekin_source`), `typekin-macros/src/text/cfg.rs` (`TextValidation`, `TextFlag`, `check_default`),
   `typekin-macros/src/text/methods.rs` (`TextSite`), `typekin-macros/src/zmachinery/zz_lib.rs` (`take_derive`),
   `typekin-macros/src/lib.rs` (`text` docs), `typekin-macros/examples/my_text.rs`,
   `typekin-macros/src/ztests/e2e/test_text.rs`, `typekin-macros/src/ztests/e2e/test_panic_location.rs`, PHILOSOPHY.md
   ("Ownership Is Part of the Capability Model"); ADR 0002, ADR 0007, ADR 0009, ADR 0010, ADR 0011, ADR 0018, ADR 0019,
-  ADR 0022, ADR 0024, ADR 0025, ADR 0031, ADR 0032, ADR 0033, ADR 0034, ADR 0038
+  ADR 0022, ADR 0024, ADR 0025, ADR 0031, ADR 0032, ADR 0033, ADR 0034, ADR 0038;
+  `typekin-macros/src/ztests/e2e/test_text_owners.rs` (`allocation`), `xscript/text_bench/bench.py` (see Evidence)
 
 ## Context
 
@@ -45,6 +46,10 @@ type shares, and the mutation model of a `String` text.
   and `Borrow<str>`.
 - `PartialEq`, `Eq`, `PartialOrd`, and `Ord` with itself compare `as_str` and are always generated; `Debug`, `Hash`, and
   `Display` (on by default for text) are ADR 0019's.
+- `PartialEq<str>` and `PartialEq<&str>` compare `as_str` with a string slice on the right (`name == "abc"`,
+  `name == *slice`) and are always generated. No friend is involved, and a text `Rel` friend stays an error. The
+  mirrored `PartialEq<Text>` for `str` and `&str` is not generated: an impl on `str` breaks inference in every crate
+  that links the text's, as `with = primitive_left`'s impls on a primitive do (ADR 0024).
 
 ### Mutation (a `String` text)
 
@@ -53,12 +58,14 @@ type shares, and the mutation model of a `String` text.
 - The checked edits consume `self` the same way: `try_push`, `try_push_str`, `try_insert`, `try_insert_str`,
   `try_replace_range`, `try_truncate`, `try_clear`, `try_retain`, `try_remove` (`Result<(Self, char), Error>`), and
   `try_pop` (`Result<(Self, Option<char>), Error>`). Each moves the `String` out, calls the `String` method in the
-  generated function itself, and validates with `try_make`. The call is never inside `map`'s closure, so an invalid
-  index panics at the caller's location (`#[track_caller]`, `test_panic_location.rs`).
+  generated function itself, and validates as `try_make` does. The call is never inside `map`'s closure, so an invalid
+  index panics at the caller's location (`#[track_caller]`, `test_panic_location.rs`). Where the whole validation is
+  declarative constraints, `try_push` and `try_push_str` check only the new length and the appended characters, with
+  `try_make`'s result and error (ADR 0032).
 - On failure the candidate is dropped: no clone, no rollback, and the original is gone. If a `map` closure panics, the
   consumed value is dropped.
-- `Add<&str>` appends through `map` and panics on a rejected result: `{Type}: text addition result {verdict}`
-  (`Name: text addition result rejected by is_name`).
+- `Add<&str>` appends as `try_push_str` does (through `map` where that rebuilds through `try_make`) and panics on a
+  rejected result: `{Type}: text addition result {verdict}` (`Name: text addition result rejected by is_name`).
 - `String`'s own operations still panic on an index out of bounds or inside a character, with `String`'s message:
   typekin checks its validation and leaves `String`'s own checks to `String` (ADR 0009).
 - The edits and reads exist exactly as far as the owner has them (ADR 0031); there is no flag per method (ADR 0022).
@@ -66,15 +73,23 @@ type shares, and the mutation model of a `String` text.
 
 ### Construction and conversions
 
-- `try_make(owner) -> Result<Self, Error>` is the ingress; `try_from_str`, `FromStr`, and `Deserialize` build the owner
-  from a `&str` or a `String` and call it (ADR 0031). `into_inner` gives the owner back, and so does
-  `From<Type> for Owner`.
+- `try_make(owner) -> Result<Self, Error>` is the ingress. `try_from_str`, `FromStr`, `TryFrom<&str>`,
+  `TryFrom<String>`, and `Deserialize` validate first and build the owner after (ADR 0031): a private
+  `__typekin_check(&str) -> Result<(), Error>`, `try_make`'s whole validation (which `try_make` runs on its owner's text
+  too), reads the borrowed `&str` or the `String`, and only an accepted text is copied into the owner or converted to
+  it, so a rejected input allocates nothing. Errors, messages, and their order are `try_make`'s. The two `TryFrom` impls
+  have `FromStr`'s error, `try_make`'s. `into_inner` gives the owner back, and so does `From<Type> for Owner`.
+- `Deserialize` is a visitor as `String`'s (`deserialize_string`, the same `expecting` and UTF-8 handling of bytes):
+  `visit_str` (and so `visit_borrowed_str`) checks the borrowed text, then copies it into the owner; `visit_string`
+  checks the `String`, then moves or converts it. A private `__typekin_check_serde` runs the check with the Serde
+  messages (ADR 0007, ADR 0032).
 - Without validation, `From<Owner>` and, for an owner built from a `&str`, `From<&str>` are infallible. With validation
-  neither exists.
+  neither exists. Where one exists, core's blanket `TryFrom` (with `Infallible`) stands in place of the generated
+  `TryFrom` of the same input.
 - `std = true` (default) names `String`, `Vec`, `Box`, and `Arc` through `::std`; `std = false` through `::alloc`, which
   works in a `no_std` consumer with `extern crate alloc`.
-- Text allocates only when the underlying `String` operation does: `try_from_str` and `From<&str>` call `String::from`,
-  and `map` and the pushes may reallocate.
+- Text allocates only when the underlying `String` operation does: `try_from_str` and `From<&str>` call `String::from`
+  (`try_from_str` only for an accepted text), and `map` and the pushes may reallocate.
 
 ### `Default` and `EMPTY`
 
@@ -148,9 +163,40 @@ Every text type publishes documented public constants that `typekin` friends of 
 
 ## Consequences
 
-- Every mutation pays a full revalidation, and a failed mutation loses the value. Callers who need the rejected text
-  keep their own copy before mutating.
+- Every mutation but an append under declarative constraints (ADR 0032) pays a full revalidation, and a failed mutation
+  loses the value. Callers who need the rejected text keep their own copy before mutating.
 - `+` and friend `of` panic; `map`, the edits, and `try_of` return `Result`.
 - A text that should equal a fixed set of names is usually better as an enum; the rustdoc warning says so.
 - The generated API cannot stop direct access to a caller-declared public field; keep the field private for an external
   invariant boundary.
+
+## Evidence
+
+Validating before allocating (gate G19, 2026-12-12) was measured with `xscript/text_bench/bench.py` (its `ingress`
+crate), once on a copy of the tree just before the change (`rsync` of the working tree without `target` and `.git`,
+label `before`) and once on the change (label `after`); its docstring has the commands. rustc 1.102.0-nightly (cb1dc3302
+2026-12-11), x86-64 Linux (`x86_64-unknown-linux-gnu`, AMD Ryzen 9 9950X3D2, 32 threads), the default release profile
+(`opt-level = 3`). Allocations count every allocation and reallocation of one call through a counting global allocator;
+the input `String` of `TryFrom<String>` is built (with spare capacity) before counting; the Serde probe reads through
+`StrDeserializer` with an error that keeps nothing. The time is the best of 7 batches of 100 000 calls.
+
++--------------------------------------------------------------+-----------------+----------------+
+| probe (a text with `len` and `chars`)                        | before          | after          |
++==============================================================+=================+================+
+| `try_from_str`, `FromStr`, `TryFrom<&str>`: rejected         | 1 allocation    | 0              |
++--------------------------------------------------------------+-----------------+----------------+
+| `TryFrom<String>` into `Box<str>`: rejected                  | 1 reallocation  | 0              |
++--------------------------------------------------------------+-----------------+----------------+
+| `Deserialize` from a borrowed `&str`, `Box<str>`: rejected   | 1 allocation    | 0              |
++--------------------------------------------------------------+-----------------+----------------+
+| each of them: accepted                                       | 1               | 1              |
++--------------------------------------------------------------+-----------------+----------------+
+| `try_from_str` rejecting 4096 bytes at the last one          | 1056.21 ns      | 733.48 ns      |
++--------------------------------------------------------------+-----------------+----------------+
+
+- A rejection now costs only the scan: the copy into a `String` (4096 bytes here) and its free are gone.
+- Accepted inputs allocate exactly as before: the owner's one allocation (a `String` or `Box<str>` copy; the shrink of a
+  `String` with spare capacity into a `Box<str>`).
+- `test_text_owners.rs` (`allocation`) pins the rejected counts at 0 for `try_from_str`, `FromStr`, `TryFrom<&str>`,
+  `TryFrom<String>` into `Box<str>` and `Arc<str>`, and `Deserialize` from a `&str` and from a `String`; all but the
+  last fail on the code before the change (`Deserialize` already validated a `String` before converting it).

@@ -23,11 +23,11 @@ spreads through proven results and conversions.
 
 ## Decision
 
-- Hiding is always on for `integral` and its fixed-profile entry points, `float`, `text`, `packed`, `duration`, `bytes`,
-  and the `bitflag` root, and no key configures it. The item and all generated code move into
-  `#[doc(hidden)] mod __snake_name`, which holds the item first, then `use super::*;`, then the generated code;
-  `$vis use` re-exports the type at the call site (bitflag: the enum and the value type; packed: the record and its
-  values struct; also the generated error types and the literal macro).
+- Hiding is always on for `integral` and its fixed-profile entry points, `float`, `text`, `packed`, and the `bitflag`
+  root, and no key configures it. The item and all generated code move into `#[doc(hidden)] mod __snake_name`, which
+  holds the item first, then `use super::*;`, then the generated code; `$vis use` re-exports the type at the call site
+  (bitflag: the enum and the value type; packed: the record and its values struct; also the generated error types and
+  the literal macro).
 - The module is named `__` plus the snake-cased type name (a raw identifier's `r#` stripped), resolved through the
   shared names table (`ModuleName`, ADR 0001). It is not configurable: nothing outside the expansion names it. Two types
   whose names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one module: both expansions declare

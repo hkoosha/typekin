@@ -2,6 +2,7 @@
 //! evaluation, structural closure, and emission. The grammar and its parser
 //! live in `domain::syntax`.
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use proc_macro2::{
@@ -26,12 +27,17 @@ use crate::domain::syntax::{
     group_in_order,
     listing,
 };
+use crate::domain::within::{
+    Form,
+    Opaque,
+};
 use crate::zmachinery::zz_forward::{
-    CORE_INT,
     CoreFwd,
+    INT_TABLES,
     InDomain,
     Sign,
     domain_functions,
+    int_row,
 };
 use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_runner::MkErr;
@@ -39,6 +45,7 @@ use crate::zmachinery::zz_values::{
     FnName,
     Int,
     IntTy,
+    IntervalSet,
     N,
     Width,
     by_width,
@@ -155,10 +162,10 @@ impl LensKind {
     }
 }
 
-/// The `core_int` row `lens` names and the lens it reads; `abs` and
+/// The integer forward row `lens` names and the lens it reads; `abs` and
 /// `unsigned_abs` both read `UnsignedAbs`.
 fn lens_row(lens: &Lens) -> Option<(&'static CoreFwd, LensKind)> {
-    let row = CoreFwd::of(CORE_INT, lens.function?)?;
+    let row = int_row(lens.function?)?;
     return match row.lens {
         InDomain::Int(kind) => Some((row, kind)),
         _ => None,
@@ -194,10 +201,11 @@ fn unknown_function(
     subject: N,
 ) -> syn::Error {
     let available = |predicates: bool| {
-        let functions = domain_functions(CORE_INT, predicates)
-            .into_iter()
+        let functions = INT_TABLES
+            .iter()
+            .flat_map(|table| domain_functions(table.rows(), predicates))
             .filter(|it| {
-                return CoreFwd::of(CORE_INT, *it)
+                return int_row(*it)
                     .is_some_and(|row| applies_to(row, subject));
             })
             .collect::<Vec<_>>();
@@ -318,7 +326,7 @@ fn predicate_operand_check(
 ) -> syn::Result<FnName> {
     lens.check_arity(0)?;
     let name = lens.name.to_string();
-    let row = lens.function.and_then(|it| CoreFwd::of(CORE_INT, it));
+    let row = lens.function.and_then(int_row);
     return match row.map(|it| (it.name, it.lens)) {
         Some((FnName::IsPowerOfTwo, _)) if subject.is_signed() => lens
             .name
@@ -335,17 +343,6 @@ fn predicate_operand_check(
         )),
         _ => Err(unknown_function(lens, subject)),
     };
-}
-
-impl Const {
-    /// The constant's value at each pointer width, typed against `ty`
-    /// as a domain bound is: a matching suffix, `ty::MIN`, `ty::MAX`.
-    pub(crate) fn int_values(
-        &self,
-        ty: N,
-    ) -> syn::Result<[Int; Width::COUNT]> {
-        return type_const(self, ty, None);
-    }
 }
 
 /// Values of a constant at each pointer width, typed against `ty`. `lens`
@@ -477,11 +474,61 @@ pub(crate) enum RNode {
 }
 
 /// A domain resolved for one value type: per-width normalized expressions
-/// and exact zero membership.
+/// and exact zero membership. A fixed-width type's expressions are the same
+/// at every width: they are built once, and so are the forms and intervals
+/// read from them (`analysis`), which stay per width (ADR 0003).
 #[derive(Clone)]
 pub(crate) struct ResolvedDomain {
     pub(crate) subject: N,
     pub(crate) per_width: [RNode; Width::COUNT],
+    /// `values` at each width's `analysis`, computed once.
+    pub(super) forms: [OnceCell<Result<Form, Opaque>>; Width::COUNT],
+    /// `intervals` at each width's `analysis`, computed once.
+    pub(super) intervals: [OnceCell<Result<IntervalSet, String>>; Width::COUNT],
+}
+
+impl ResolvedDomain {
+    /// The domain of `subject` whose expression at each width is `tree`'s
+    /// there; one tree serves every width of a fixed-width type.
+    pub(super) fn new(
+        subject: N,
+        mut tree: impl FnMut(Width) -> RNode,
+    ) -> Self {
+        let per_width = match subject {
+            N::USIZ | N::ISIZ => Width::ALL.map(tree),
+            _ => {
+                let it = tree(Width::ALL[0]);
+                [
+                    it.clone(),
+                    it.clone(),
+                    it,
+                ]
+            }
+        };
+        return Self {
+            subject,
+            per_width,
+            forms: Default::default(),
+            intervals: Default::default(),
+        };
+    }
+
+    /// Whether the subject has one width: all but `usize` and `isize`.
+    fn fixed_width(&self) -> bool {
+        return !matches!(self.subject, N::USIZ | N::ISIZ);
+    }
+
+    /// The index of the width whose analysis stands for `width`'s: the
+    /// first width's for a fixed-width type, else its own.
+    pub(super) fn analysis(
+        &self,
+        width: Width,
+    ) -> usize {
+        return match self.fixed_width() {
+            true => 0,
+            false => width.index(),
+        };
+    }
 }
 
 impl Domain {
@@ -492,39 +539,23 @@ impl Domain {
         subject: N,
         non_zero: bool,
     ) -> syn::Result<ResolvedDomain> {
-        return self.resolve_as(
-            subject,
-            non_zero,
-            ("domain", "remove the domain"),
-        );
-    }
-
-    /// `resolve`, naming the set in its diagnostics: `key` with the remedy
-    /// for a set of every value; `domain`, or a version's `supported`.
-    pub(crate) fn resolve_as(
-        &self,
-        subject: N,
-        non_zero: bool,
-        (key, every): (&str, &str),
-    ) -> syn::Result<ResolvedDomain> {
         let typed = type_node(&self.root, subject)?;
-        let resolved = ResolvedDomain {
-            subject,
-            per_width: Width::ALL
-                .map(|width| normalize(fold(&typed, width), width)),
-        };
+        let resolved = ResolvedDomain::new(subject, |width| {
+            return normalize(fold(&typed, width), width);
+        });
 
         match resolved.uniform() {
             Some(true) => {
                 return self.span.fail(format!(
-                    "{key} admits every {} value; {every}",
+                    "domain admits every {} value; remove the domain",
                     subject.name()
                 ));
             }
             Some(false) => {
-                return self
-                    .span
-                    .fail(format!("{key} admits no {} value", subject.name()));
+                return self.span.fail(format!(
+                    "domain admits no {} value",
+                    subject.name()
+                ));
             }
             None => {}
         }
@@ -534,7 +565,7 @@ impl Domain {
 
         // A second normalize over the folded tree, so N8 sees the same input.
         let mut folded = resolved.per_width.into_iter();
-        let per_width = Width::ALL.map(|width| {
+        return Ok(ResolvedDomain::new(subject, |width| {
             let it = folded.next().expect("one tree per width");
             return normalize(
                 RNode::And(vec![
@@ -543,16 +574,12 @@ impl Domain {
                 ]),
                 width,
             );
-        });
-        return Ok(ResolvedDomain { subject, per_width });
+        }));
     }
 
     /// `with = non_zero` without a domain: exactly `!= 0`.
     pub(crate) fn non_zero_only(subject: N) -> ResolvedDomain {
-        return ResolvedDomain {
-            subject,
-            per_width: std::array::from_fn(|_| ne_zero(subject)),
-        };
+        return ResolvedDomain::new(subject, |_| ne_zero(subject));
     }
 }
 
@@ -1480,9 +1507,9 @@ impl ResolvedDomain {
         &self,
         value: &TokenStream,
     ) -> TokenStream {
-        return per_width_condition(
-            self.per_width.clone().map(|it| emit(&it, value)),
-        );
+        return self.per_width_condition(|width| {
+            return emit(&self.per_width[width.index()], value);
+        });
     }
 
     /// The top-level conjuncts of the domain at `width`: the operands of a
@@ -1490,10 +1517,10 @@ impl ResolvedDomain {
     pub(crate) fn conjuncts(
         &self,
         width: Width,
-    ) -> Vec<RNode> {
+    ) -> &[RNode] {
         return match &self.per_width[width.index()] {
-            RNode::And(items) => items.clone(),
-            node => vec![node.clone()],
+            RNode::And(items) => items,
+            node => std::slice::from_ref(node),
         };
     }
 
@@ -1518,40 +1545,45 @@ impl ResolvedDomain {
         value: &TokenStream,
         implied: impl Fn(usize) -> TokenStream,
     ) -> TokenStream {
-        let conditions =
-            Width::ALL.map(|width| {
-                let items = self.conjuncts(width).into_iter().enumerate().map(
-                    |(i, it)| {
-                        let skip = implied(i);
-                        let check = emit_operand(&it, value);
-                        return quote! { (#skip || #check) };
-                    },
-                );
-                return quote! { #(#items)&&* };
-            });
-        return per_width_condition(conditions);
-    }
-}
-
-/// One condition, or a per-width `cfg` block when they differ.
-fn per_width_condition(conditions: [TokenStream; Width::COUNT]) -> TokenStream {
-    let emitted = by_width(conditions);
-    if let [(_, condition)] = &emitted[..] {
-        return condition.clone();
+        return self.per_width_condition(|width| {
+            let items =
+                self.conjuncts(width).iter().enumerate().map(|(i, it)| {
+                    let skip = implied(i);
+                    let check = emit_operand(it, value);
+                    return quote! { (#skip || #check) };
+                });
+            return quote! { #(#items)&&* };
+        });
     }
 
-    let variants = emitted.into_iter().map(|(cfg, condition)| {
-        return quote! {
-            #cfg
-            let __typekin_domain_valid = #condition;
-        };
-    });
-    return quote! {
-        {
-            #(#variants)*
-            __typekin_domain_valid
+    /// `condition` at each width: one condition, or a per-width `cfg` block
+    /// when they differ. A fixed-width type's is the same at every width,
+    /// so it is written once.
+    fn per_width_condition(
+        &self,
+        condition: impl Fn(Width) -> TokenStream,
+    ) -> TokenStream {
+        if self.fixed_width() {
+            return condition(Width::ALL[0]);
         }
-    };
+        let emitted = by_width(Width::ALL.map(condition));
+        if let [(_, condition)] = &emitted[..] {
+            return condition.clone();
+        }
+
+        let variants = emitted.into_iter().map(|(cfg, condition)| {
+            return quote! {
+                #cfg
+                let __typekin_domain_valid = #condition;
+            };
+        });
+        return quote! {
+            {
+                #(#variants)*
+                __typekin_domain_valid
+            }
+        };
+    }
 }
 
 fn symmetric(node: &RNode) -> bool {

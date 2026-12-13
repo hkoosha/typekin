@@ -6,10 +6,11 @@
   (typing, folding, normalization N1-N8, exact evaluation, emission; `LensKind::Ilog2`, `ilog2_preimage`, `check_sign`),
   `typekin-macros/src/domain/float.rs`, `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg::emit`,
   `ValidationCfg::resolve`, `ValidationCfg::domain_excludes_zero`, `set`), `typekin-macros/src/zmachinery/zz_forward.rs`
-  (the `lens` column of `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, the `ilog2` row; `domain_functions`),
-  `typekin-macros/src/zmachinery/zz_values.rs` (`Int`), `typekin-macros/src/ztests/unit/t_domain.rs`, README
-  "Validation"; ADR 0003 (pointer widths), ADR 0004 (float domains), ADR 0005 (closure proofs), ADR 0006 (`refine`), ADR
-  0012 (`NonZero` storage), ADR 0030 (text), ADR 0034 (literal macros)
+  (the `lens` column of the integer group tables (`CORE_BITS`, `CORE_MATH`), `CORE_FLOAT`, `FLOAT_MATH`, the `ilog2`
+  row; `INT_TABLES`, `domain_functions`), `typekin-macros/src/zmachinery/zz_values.rs` (`Int`),
+  `typekin-macros/src/ztests/unit/t_domain.rs`, README "Validation"; ADR 0003 (pointer widths), ADR 0004 (float
+  domains), ADR 0005 (closure proofs), ADR 0006 (`refine`), ADR 0012 (`NonZero` storage), ADR 0030 (text), ADR 0034
+  (literal macros)
 
 ## Context
 
@@ -54,13 +55,13 @@ prevent any of that analysis.
   `!` before a `closed` operand is unambiguous, so `!1..5`, `!{0} & 5..` and `{0} | abs in 5..10` need no parentheses. A
   leading `!` before an image is rejected: `` a leading `!` reads as complementing `abs`; write `abs !in ..3` ``.
 
-- Lenses and predicates are a whitelist of pure, total functions: the rows of `CORE_INT`, `CORE_FLOAT` and `FLOAT_MATH`
-  whose `lens` column admits them, so the forwards and the domain share one table, and an unknown name lists them. For
-  integers: `abs` (signed only: `abs on u8 is the identity; remove it`), `unsigned_abs`, `abs_diff(c)`, `signum`,
-  `count_ones`, `count_zeros`, `leading_zeros`, `trailing_zeros`, `leading_ones`, `trailing_ones`, `rem_euclid(c)`,
-  `div_euclid(c)`, `isqrt` and `ilog2` (unsigned only: `ilog2 requires an unsigned operand`; `ilog2` has no value at
-  zero, but typing removes it before anything would call it, see Resolution), and the predicates `is_power_of_two`
-  (unsigned), `is_positive`, `is_negative` (signed). `pow`, `ilog`, `ilog10`, signed `isqrt`,
+- Lenses and predicates are a whitelist of pure, total functions: the rows of `CORE_BITS`, `CORE_MATH`, `CORE_FLOAT` and
+  `FLOAT_MATH` whose `lens` column admits them, so the forwards and the domain share one table, and an unknown name
+  lists them. For integers: `abs` (signed only: `abs on u8 is the identity; remove it`), `unsigned_abs`, `abs_diff(c)`,
+  `signum`, `count_ones`, `count_zeros`, `leading_zeros`, `trailing_zeros`, `leading_ones`, `trailing_ones`,
+  `rem_euclid(c)`, `div_euclid(c)`, `isqrt` and `ilog2` (unsigned only: `ilog2 requires an unsigned operand`; `ilog2`
+  has no value at zero, but typing removes it before anything would call it, see Resolution), and the predicates
+  `is_power_of_two` (unsigned), `is_positive`, `is_negative` (signed). `pow`, `ilog`, `ilog10`, signed `isqrt`,
   `checked_*`/`wrapping_*`/`saturating_*`, `powi`, transcendentals and arbitrary calls are rejected; use `valid = path`.
   The float atoms and lenses are ADR 0004's.
 
@@ -85,7 +86,8 @@ prevent any of that analysis.
   (`domain admits every u8 value; remove the domain`, `domain admits no u8 value`); `..` inside a larger expression is
   fine. It is decided from the exact form of each width (the residue-class form of `Within`, ADR 0026), so `{1} | !{1}`
   and `mul(2) & !mul(2)` are caught, and from the normalized tree where a width has no form.
-- `with = non_zero` is ANDed into the resolved tree as `!= 0` and normalized again, so N8 sees the same input.
+- Packed's `with = non_zero` (ADR 0029) is ANDed into the resolved tree as `!= 0` and normalized again, so N8 sees the
+  same input.
 - `ilog2` is typed away. `ilog2 in S` holds the values with `ilog2` in `S`, the binary-digit classes `2^k..2^(k + 1)`;
   typing folds every `ilog2` atom into ranges of the value at each pointer width (`ilog2_preimage`): each result `k` the
   atom accepts becomes `2^k..2^(k + 1)`, and adjacent results merge. No resolved node carries the lens, the emitted
@@ -110,7 +112,7 @@ prevent any of that analysis.
 
 - A float subject uses the same grammar and parser with float constants; its NaN rules, divisors and functions are ADR
   0004's.
-- `refine` (ADR 0006) and a version's `supported` (ADR 0017) use the same grammar, parser and resolution.
+- `refine` (ADR 0006) uses the same grammar, parser and resolution.
 - Text domains use braces too (`{"a", "b"}`) but keep their own parser (`zz_lib::set`, ADR 0030). They never go through
   the integral parser.
 

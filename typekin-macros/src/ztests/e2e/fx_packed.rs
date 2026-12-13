@@ -103,6 +103,47 @@ pub(crate) struct Outer {
     pub(crate) low: u8,
 }
 
+/// A record using 11 of its 16 bits.
+#[typekin::packed(repr = u16)]
+pub(crate) struct Eleven {
+    #[bits(0..8)]
+    pub(crate) low: u8,
+    #[bits(8..11)]
+    pub(crate) level: Level,
+}
+
+/// `Eleven` in an 11-bit window, which its claimed bits prove.
+#[typekin::packed(repr = u16)]
+pub(crate) struct ElevenHolder {
+    #[bits(5..16)]
+    pub(crate) eleven: Eleven,
+    #[bits(0..3)]
+    pub(crate) level: Level,
+}
+
+/// A field whose 3-bit window holds more than its domain: bit 2 is never
+/// set.
+#[typekin::integral(domain = 1..=3)]
+pub(crate) struct Trit(u8);
+
+/// An 8-bit record whose hull, `0..=7`, needs 3 bits, while its values,
+/// `1..=3`, need 2.
+#[typekin::packed(repr = u8)]
+pub(crate) struct Slack {
+    #[bits(0..3)]
+    pub(crate) trit: Trit,
+}
+
+/// `Slack` in a 2-bit window and `non_zero`, which only its exact table
+/// proves: its hull needs 3 bits and holds zero.
+#[typekin::packed(repr = u8, with = non_zero)]
+pub(crate) struct SlackHolder {
+    #[bits(0..2)]
+    pub(crate) slack: Slack,
+    #[bits(2..8)]
+    pub(crate) tag: Tag,
+}
+
 #[typekin::integral(domain = 1..)]
 pub(crate) struct Id(u8);
 

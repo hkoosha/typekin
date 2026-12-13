@@ -40,7 +40,7 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   combined or unknown bits. The value type gets one named `const` per variant, built through `_or_panic`; with
   validation, a `const _` per variant evaluates it, so `cargo check` rejects a flag the nested validation excludes. A
   variant named like a constant the value type gets is an error at the variant: the published `Within` constants (ADR
-  0026), `BITS` with an inline `core_int`, and `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
+  0026), `BITS` with an inline `core_bits`, and `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
 - **`repr = T` is required**, with no default. Typekin writes the enum's `#[repr(T)]`; a `#[repr(..)]` on the enum is an
   error at that attribute ("typekin writes the item's `#[repr]`"), as on every typekin item (ADR 0022).
 - The enum always derives `Clone`, `Copy`, and the comparisons (`Clone` and the comparisons by `derive_const` where
@@ -50,13 +50,16 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   every wrapper (ADR 0022). `without = make_value` lets the user declare it (typekin then adds no derive to it). The
   value type, its errors, and its parse error take the enum's visibility (re-anchored for the hidden module, ADR 0013):
   a private enum's set of flags is no more visible than the enum.
-- The value type's methods: `bits`, `from_bits`, `from_bits_truncate`, `from_bits_retain`, `empty`, the `all*` values,
-  `contains*`, `intersects`, `insert`/`inserted`, `clear`, `difference`, `union`, `intersection`,
-  `symmetric_difference`, `complement`/`complemented`, `into_flag`, the known/unknown bit splits, and the name and flag
-  iterators. The masks, queries, and iterators read raw bits, the variants' union (`KNOWN`; the runtime's
-  `FlagSet::ALL`), and never build `all()`, which the nested validation may reject. `from_bits` rejects unknown bits and
-  `from_bits_truncate` clears them, each before validating; only what builds a value validates, and only that carries
-  `#[track_caller]`.
+- The value type's methods, one name each, the `bitflags` crate's where it has one: `bits`, `from_bits`,
+  `from_bits_truncate`, `from_bits_retain`, `empty`, `all`, `all_unknown`, `is_empty`, `is_all`,
+  `is_exactly_all_known_bits`, `contains`/`contains_all`, `intersects`, `insert`/`inserted`, `remove`/`removed`,
+  `toggle`/`toggled`, `set`, `truncate`/`truncated`, `clear`, `difference`, `union`, `intersection`,
+  `symmetric_difference`, `complement`/`complemented`, `from_name`, `into_flag`, the known/unknown bit splits
+  (`known_bits`, `unknown_bits`, `into_known_bits`, `into_unknown_bits`, `contains_unknown_bits`,
+  `try_as_known_bits_only`), and the name and flag iterators. The masks, queries, and iterators read raw bits, the
+  variants' union (`KNOWN`; the runtime's `FlagSet::ALL`), and never build `all()`, which the nested validation may
+  reject. `from_bits` rejects unknown bits and `from_bits_truncate` clears them, each before validating; only what
+  builds a value validates, and only that carries `#[track_caller]`.
 - `union`, `intersection`, and `symmetric_difference` stay stable `const fn`s beside the bitwise operators, an exception
   to the rule that an operator has no inherent duplicate besides its checked form (ADR 0021): the operator traits are
   `const` only on nightly.
@@ -74,6 +77,12 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 - **No `Neg`**, whatever the sign of `repr`: two's-complement negation has no meaning for a set of flags, whose
   complement is `!`. The nested configuration clears the `Neg` preset of a signed `repr`; operators are profile presets
   that `with` cannot name (ADR 0014), so nothing turns it back on.
+- **No `+`, `-`, `*`, `/`, or `%`** (nor their assignments) and **no conversions to `f32` or `f64`** (`into_f*`,
+  `try_into_f*`, and their `From`/`TryFrom` impls): a set of flags is no number. The nested configuration clears those
+  presets beside `Neg`, so a `Math` friend in `integral = [..]` grants only `Make`, and under `with = rt` the value type
+  keeps its own `try_into_*` instead of the runtime's `TryIntoPrim`, which converts to every primitive. The bitwise
+  operators and the shifts stay. Of the `core_*` groups the value type keeps only `core_bits`; the others, `core_ascii`
+  included, are errors in `integral = [..]`.
 - **`Not` is bitflag's own:** `!value` is `complemented()`, masked to the declared flags, instead of integral's bitwise
   `Not`, so `!flags` stays within the declared flags.
 - The value type keeps primitive storage unless `integral = [..]` asks for `storage = enum` or `storage = niche` (ADR
@@ -144,9 +153,18 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   panicked, and `from_bits_truncate(0xff)` panicked on the bits it was asked to drop.
 - **Naming a flag only while all of it is still unnamed.** A flag overlapping a named one (`A = 1, C = 5`) printed as
   `A | 0x4`, and a zero flag was named in every value; `bitflags` names both as above.
+- **Arithmetic and float conversions on the value.** `+`, `-`, `*`, `/`, `%`, their assignments, and `into_f64` and the
+  like computed with the bits as a number; removed 2026-12-12.
+- **Aliases of the set methods** (`all_named`, `all_known`, `with`, `without`, `unset`, `contains_any`,
+  `truncated_into_known_bits`, `truncate_into_known_bits`). Several names for one operation; removed 2026-12-12 for one
+  name each.
 
 ## Consequences
 
 - Value-level capabilities live only under `integral = [friend = ..]`.
 - Text compatibility with `bitflags` is grammar only; the type model stays typekin's.
 - A signed `repr` gives no `Neg` on the value type; code that negated flag values uses `!`.
+- Code that added, multiplied, or converted flag values to floats goes through `bits()`; code that used a removed alias
+  calls the remaining name (`with` → `union` or `inserted`, `without` → `difference` or `removed`, `unset` → `remove`,
+  `contains_any` → `intersects`, `all_named`/`all_known` → `all`, `truncate_into_known_bits` → `truncate`,
+  `truncated_into_known_bits` → `truncated`).

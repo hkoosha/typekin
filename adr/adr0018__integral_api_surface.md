@@ -5,11 +5,11 @@
 - Related: `typekin-macros/src/integral/items.rs` (`make_fn_make`, `makes_raw`, `make_fn_make_try`, `make_map`,
   `make_fn_raw`, `make_fn_conv_into`, `make_fn_conv_try_into_lossless`, `make_fn_conv_try_into_lossy`,
   `ekran_bit_access_items`), `typekin-macros/src/integral/impls.rs` (`make_from_str`, `make_cast_impls`,
-  `make_default`), `typekin-macros/src/integral/forward.rs`, `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_INT`,
-  `CORE_ASCII`), `typekin-macros/src/integral/cast.rs`, `typekin-macros/src/integral/maker.rs` (`Maker::held`),
+  `make_default`), `typekin-macros/src/integral/forward.rs`, `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_BITS`,
+  `CORE_BYTES`, `CORE_MATH`, `CORE_WRAPPING`, `CORE_SATURATING`, `CORE_OVERFLOWING`, `CORE_STRICT`, `CORE_ASCII`),
+  `typekin-macros/src/integral/cast.rs`, `typekin-macros/src/integral/maker.rs` (`Maker::held`),
   `typekin-macros/src/integral/flags.rs` (`IntegralFlag`, `FALLIBLE_CONVERSIONS`, `IntegralName::RawFn`),
   `typekin-macros/src/integral/cfg.rs` (`settle_default`), `typekin-macros/src/text/cfg.rs` (`TextName::RawFn`),
-  `typekin-macros/src/duration.rs` (`DurationName::RawFn`), `typekin-macros/src/bytes.rs` (`BytesName::RawFn`),
   README.md "The Catch", PHILOSOPHY.md "Panic and Fallibility Are Different Contracts"; ADR 0002, ADR 0003, ADR 0004,
   ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0012, ADR 0014, ADR 0019, ADR 0020, ADR
   0021, ADR 0022, ADR 0024, ADR 0026, ADR 0028, ADR 0029, ADR 0031, ADR 0038
@@ -53,10 +53,6 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   | integral and float (bitflag value types and packed        | `const fn raw(self) -> P`                             |
   | records included)                                         |                                                       |
   +-----------------------------------------------------------+-------------------------------------------------------+
-  | duration                                                  | `raw(self) -> Duration`                               |
-  +-----------------------------------------------------------+-------------------------------------------------------+
-  | bytes                                                     | `raw(self) -> [u8; N]` (`bytes(&self)` stays)         |
-  +-----------------------------------------------------------+-------------------------------------------------------+
   | `&'static str` text                                       | `raw(self) -> &'static str`                           |
   +-----------------------------------------------------------+-------------------------------------------------------+
   | `String`, `Box<str>`, `Arc<str>` text                     | `raw(&self) -> &str`, `const` where the owner's       |
@@ -72,29 +68,48 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 
 ### Conversions
 
-- **A trait flag holds its inherent functions.** `into` is `Into` and every `into_*`; `try_into` is `TryInto` and every
-  `try_into_*`, lossless or not (`FALLIBLE_CONVERSIONS`). Each trait impl forwards to its function, so the two never
-  exist apart.
-- **Lossless conversions read the domain.** A primitive target gets `into_*`, `Into` and the lossless `try_into_*` at
+- **A trait flag holds its inherent functions.** `into` is `From<Self> for P` and every `into_*`; `try_into` is
+  `TryFrom<Self> for P` and every `try_into_*`, lossless or not (`FALLIBLE_CONVERSIONS`). Each trait impl forwards to
+  its function, so the two never exist apart.
+- **The impls sit on the primitive.** `From` and `TryFrom` are implemented for the target, and core's blanket impls give
+  the wrapper `Into` and `TryInto`, so both `u8::from(percent)` and `percent.into()` compile. The orphan rule allows
+  them for a generic wrapper too: the wrapper is local and is the trait's type parameter. A generated `From` brings
+  core's `TryFrom<Error = Infallible>` for its pair, so the user cannot write a fallible one there (as with ADR 0024's
+  friends); `without = into` frees the pair. There is no ingress `TryFrom<P> for Self`; `try_make` is that API.
+- **Lossless conversions read the domain.** A primitive target gets `into_*`, `From` and the lossless `try_into_*` at
   each pointer width (ADR 0003) where it holds every value the wrapper can hold: the raw type's range, or, with a
   private value field, the bounds of the API domain's `Within` form (`Maker::held`; ADR 0026; `refine` does not narrow
   them, ADR 0006; callbacks only reject more). `domain = 0..=9` on `u128` converts into `u8`, `i8` and `f32`. A visible
   field, or a domain without a form, keeps the raw type's conversions.
-- **The other targets are fallible**: `try_into_*` and `TryInto`, with `Error = ()` (ADR 0007), their bodies in
+- **The other targets are fallible**: `try_into_*` and `TryFrom`, with `Error = ()` (ADR 0007), their bodies in
   `cast.rs` (round trip, sign, `2^bits` bounds per pointer width), shared with the runtime's `TryIntoPrim` (ADR 0038).
   Float↔integer exactness is ADR 0004.
-- `Into<u8>` makes core's blanket `TryInto<u8>` apply, so profiles without fallible conversions (`limit`, ADR 0014)
-  still have `TryInto` for their lossless targets.
+- `From<Self> for u8` makes core's blanket `TryFrom` and `TryInto` apply, so profiles without fallible conversions
+  (`limit`, ADR 0014) still have them for their lossless targets.
 - **`FromStr`** (flag `from_str`) parses the primitive and validates through `Maker::construction` (ADR 0020), the one
   path every constructor builds through, rather than calling the public `try_make` (ADR 0022). `Err` is `()`, or the
   zero-sized `{Type}ParseError` under `error = Name` (ADR 0007).
 
 ### `core` forwards
 
-- **`core_int`** (on by default) mirrors the stable inherent methods of core integers from the `CORE_INT` rows,
-  signed-only and unsigned-only methods by repr. Methods returning `Self` validate: they panic on an invalid result, and
-  their checked forms return `None` (ADR 0021). A forward is `const` only where core's method is stable `const`,
-  "matching core's stability exactly". The group is one flag (ADR 0022).
+- **The integer groups** mirror the stable inherent methods of core integers, one flag and one table each (ADR 0022),
+  signed-only and unsigned-only methods by repr:
+  - `core_bits` (on by default; `CORE_BITS`): the bit counts and `leading_*`/`trailing_*`, `is_power_of_two`, `ilog*`,
+    `isqrt`, `bit_width`, `highest_one`/`lowest_one`/`isolate_*`, `reverse_bits`, `rotate_*`, `swap_bytes`, the funnel
+    and unbounded shifts, their checked forms, and `BITS`;
+  - `core_bytes` (on by default; `CORE_BYTES`): `to_be_bytes`/`to_le_bytes`/`to_ne_bytes`, their `from_*` constructors,
+    `to_be`/`to_le`/`from_be`/`from_le`;
+  - `core_math` (on by default; `CORE_MATH`): `abs`, `abs_diff`, `unsigned_abs`, `signum`, `is_positive`/`is_negative`,
+    `pow`, `div_euclid`/`rem_euclid`, `div_ceil`, `midpoint`, `next_multiple_of`, `is_multiple_of`, `next_power_of_two`,
+    `cast_signed`/`cast_unsigned`, their checked forms, `carrying_*`, and `borrowing_sub`;
+  - `core_wrapping`, `core_saturating`, `core_overflowing`, `core_strict` (opt-in): the `wrapping_*`, `saturating_*`,
+    `overflowing_*`, and `strict_*` methods.
+
+  The restricted profiles turn every group off (ADR 0014). Methods returning `Self` validate: they panic on an invalid
+  result, and their checked forms return `None` (ADR 0021); the operators' own checked forms (`checked_add`, …) belong
+  to the operators and `checked_all`, not to a group. A forward is `const` only where core's method is stable `const`,
+  "matching core's stability exactly"; `funnel_shl`/`funnel_shr`, newer than `rust-version`, exist only under
+  `with = nightly`.
 
 - **`unsafe` core methods are never forwarded** ("Do not replicate or implement 'unsafe' stuff from core"), even where
   typekin uses them internally under `unsafe_code = allow` (ADR 0011). A test asserts `unchecked_add` is absent
@@ -105,13 +120,13 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   `escape_ascii` from the `CORE_ASCII` rows. Off by default because most `u8` wrappers are not characters.
   `make_ascii_*` (`&mut self`) is not forwarded: `x = x.to_ascii_uppercase()` validates.
 
-- **Bit-part accessors** (flag `bit_access`; unsigned reprs only): the halves `lo{N}`/`hi{N}` (none for `usize`) and the
-  parts `byte{i}`, `word{i}`, `dword{i}`, `qword{i}`, numbered least-significant first, endian-independent, each behind
-  the pointer widths that have it for `usize`:
+- **Bit-part accessors** (flag `bit_access`; unsigned reprs only): the parts `byte{i}`, `word{i}`, `dword{i}`,
+  `qword{i}`, numbered least-significant first, endian-independent, each behind the pointer widths that have it for
+  `usize`. A part as wide as the repr (`byte0` on `u8`) is kept. The block is emitted only when it has a part:
 
   ``` rust
   let it = My32::make(0xa1_b2_c3_d4);
-  assert_eq!(it.lo16(), 0xc3d4);
+  assert_eq!(it.word0(), 0xc3d4);
   assert_eq!(it.byte3(), 0xa1);
   ```
 
@@ -152,8 +167,8 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 - **A removable or renamable `raw()`** (`without = fn_conv_raw`, `get_raw = PATH`). Implemented first and removed:
   generated code may not call a function the user can take away, so the raw read needed a second, hidden accessor beside
   it (ADR 0026), and a renamed accessor had to be tracked by everything that read the value.
-- **Per-family names for the raw read** (duration `get`, bytes `to_bytes`). One name on every wrapper is what other
-  typekin types and generated code can call without knowing the family.
+- **Per-family names for the raw read.** One name on every wrapper is what other typekin types and generated code can
+  call without knowing the family.
 - **A switch per constructor or conversion function** (`fn_make`, `fn_try_make`, `fn_or_panic`, `fn_conv_of`,
   `fn_conv_into`, `fn_conv_try_into_lossless`, `fn_conv_try_into_lossy`). Implemented first and removed with every
   single-item switch (ADR 0022): `without = fn_conv_into` broke typekin's own `Into` impls unless written beside
@@ -161,8 +176,14 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   turning `try_make` off took the literal macro and the `Within` table check with it.
 - **A restricted `raw` (`raw = pub(crate) | … | None`).** A crate-private `raw` serves same-crate consumers only, a
   consumer cannot see the setting to report it (rustc's privacy error instead), and every other way the value leaves the
-  type (`core_int` forwards, conversions, formatting, Serde, the runtime's `Typekin::raw`) would need the same
+  type (`core_*` forwards, conversions, formatting, Serde, the runtime's `Typekin::raw`) would need the same
   restriction. Hiding the number is not what a wrapper is for.
+- **One `core_int` flag for every integer forward** (on by default). Replaced by the groups (2026-12-12): one flag put
+  all 107 rows on every default integer, 43 of them `wrapping_*`, `saturating_*`, `overflowing_*`, and `strict_*` forms
+  a validated type rarely wants; the cheap groups stay on, those four are opt-in.
+- **The halves `lo{N}`/`hi{N}`** beside the parts. Removed (2026-12-12): each named a part again (`lo16` is `word0`).
+- **`Into<P> for Self` and `TryInto<P> for Self`.** Replaced (2026-12-12) by `From` and `TryFrom` on the primitive:
+  `Into` gives no `From`, so `u8::from(percent)` and `u8::try_from(percent)` did not compile.
 - **Reading the value through `From`/`Into`** (`From<Self> for P`, made mandatory). `From` and `Into` stay the user's
   (the `into` flag), and:
   - the consumer does not know the source's raw type, only the tokens it wrote (`Percent`, not `u8`), and a wrapper

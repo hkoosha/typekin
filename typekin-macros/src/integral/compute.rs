@@ -44,14 +44,8 @@ use crate::zmachinery::zz_values::{
 /// The operation `Maker::compute` writes.
 #[derive(Clone, Copy)]
 pub(crate) enum OpRef<'a> {
-    /// An operator's row of `OPS`, for the right-hand side `slot`. `konst`:
-    /// the body must be const-callable, which the operators of `Wrapping`
-    /// are not.
-    Operator {
-        spec: &'a OpSpec,
-        slot: &'a Slot,
-        konst: bool,
-    },
+    /// An operator's row of `OPS`, for the right-hand side `slot`.
+    Operator { spec: &'a OpSpec, slot: &'a Slot },
     /// A forward's row of `flag`'s table: the call of the primitive
     /// function of its name, on the forward's receiver and parameters.
     Forward {
@@ -61,11 +55,7 @@ pub(crate) enum OpRef<'a> {
     /// The checked form of an operator's row for `slot`: the raw result
     /// as an `Option`, `None` wherever the regular form fails or panics
     /// before it validates.
-    Checked {
-        spec: &'a OpSpec,
-        slot: &'a Slot,
-        konst: bool,
-    },
+    Checked { spec: &'a OpSpec, slot: &'a Slot },
     /// The generated `checked_{name}` form of a forward's row: its call
     /// as an `Option`, `None` where the primitive function would panic.
     CheckedForward {
@@ -141,7 +131,7 @@ impl Maker {
         let level = self.ctx.cfg.wide.panic_at;
         let el = &self.el;
         return match row {
-            OpRef::Operator { spec, slot, konst } => {
+            OpRef::Operator { spec, slot } => {
                 if slot.arithmetic == Arithmetic::Saturating {
                     return self.saturated(spec, Self::slot_rhs(spec, slot));
                 }
@@ -150,7 +140,6 @@ impl Maker {
                 let (tokens, panics) = self.operator(
                     spec,
                     slot.arithmetic,
-                    konst,
                     level,
                     Some(Self::slot_rhs(spec, slot)),
                 );
@@ -165,13 +154,12 @@ impl Maker {
                 fails: self.forward_fails(row, level),
                 panics: row.panics != Panics::Never,
             },
-            OpRef::Checked { spec, slot, konst } => {
+            OpRef::Checked { spec, slot } => {
                 let proven = self.checked_slot_proven(spec, slot);
                 let validates = validated && slot.produce.is_self();
                 let (tokens, _) = self.operator(
                     spec,
                     slot.arithmetic,
-                    konst,
                     PanicAt::Nothing,
                     None,
                 );
@@ -297,15 +285,12 @@ impl Maker {
 
     /// `spec` on the raw `lhs` (and `rhs`), and whether that can panic. Bit
     /// operators cannot fail and floats never panic: both are the raw
-    /// operator at every level. A unary operator and a const body use the
-    /// primitive's `wrapping_*` methods where the arithmetic is
-    /// `Wrapping`'s. `rhs`: what a proof about the right-hand side ranges
-    /// over, where one may remove a check.
+    /// operator at every level. `rhs`: what a proof about the right-hand
+    /// side ranges over, where one may remove a check.
     fn operator(
         &self,
         spec: &OpSpec,
         arithmetic: Arithmetic,
-        konst: bool,
         level: PanicAt,
         rhs: Option<Rhs>,
     ) -> (TokenStream, bool) {
@@ -318,10 +303,6 @@ impl Maker {
                 false => (value, false),
             };
         }
-        let arithmetic = match konst || spec.kind == OpKind::Unary {
-            true => arithmetic.konst(),
-            false => arithmetic,
-        };
         return match level.fallible() {
             false => (
                 self.panicking(arithmetic, spec, rhs),
@@ -411,13 +392,21 @@ impl Maker {
     /// `sequential` checks with its own `checked_*`, failing with
     /// `DivisionByZero` on a zero divisor and `Overflow` otherwise
     /// (`MIN / -1` included), except where a proof over `rhs` shows that
-    /// check never fails (`check_free`).
+    /// check never fails (`check_free`). `int`'s raw operator becomes
+    /// `sequential`'s unchecked form (`unproven`) under the same proof.
     fn panicking(
         &self,
         arithmetic: Arithmetic,
         spec: &OpSpec,
         rhs: Option<Rhs>,
     ) -> TokenStream {
+        if arithmetic == Arithmetic::Primitive
+            && let Some(rhs) = rhs
+            && self.fits(spec, rhs)
+            && let Some(unchecked) = self.unproven(spec)
+        {
+            return unchecked;
+        }
         if arithmetic != Arithmetic::Checked {
             return computed(arithmetic, spec);
         }
@@ -472,16 +461,28 @@ impl Maker {
         let wrapping = computed(Arithmetic::PrimitiveWrapping, spec);
         let signed = matches!(self.num, Num::Int(it) if it.is_signed());
         return match spec.op {
-            Op::Add | Op::Sub | Op::Mul => {
-                let op = spec.closure?;
-                self.obligation(|it| it.fits(op, rhs))
-                    .then(|| self.unproven(spec).unwrap_or(wrapping))
-            }
+            Op::Add | Op::Sub | Op::Mul => self
+                .fits(spec, rhs)
+                .then(|| self.unproven(spec).unwrap_or(wrapping)),
             Op::Neg => self
                 .obligation(|it| signed && it.excludes_in(|ty| ty.min))
                 .then_some(wrapping),
             _ => None,
         };
+    }
+
+    /// Whether an obligation (ADR 0005 E13) shows that `spec`, `+`, `-` or
+    /// `*`, cannot overflow the raw type on valid operands, `rhs` ranging as
+    /// a proof says.
+    fn fits(
+        &self,
+        spec: &OpSpec,
+        rhs: Rhs,
+    ) -> bool {
+        return matches!(spec.op, Op::Add | Op::Sub | Op::Mul)
+            && spec
+                .closure
+                .is_some_and(|op| self.obligation(|it| it.fits(op, rhs)));
     }
 
     /// A proven `spec` (no overflow) in the form that tells LLVM so, under
@@ -538,9 +539,7 @@ impl Maker {
         let is_checked = match arithmetic {
             Arithmetic::Checked | Arithmetic::Saturating => true,
             Arithmetic::Primitive => level.fallible(),
-            Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
-                false
-            }
+            Arithmetic::PrimitiveWrapping => false,
         };
         if is_checked {
             return (checked(spec), false);
@@ -577,7 +576,7 @@ impl Maker {
         let step = quote! { <#el as ::core::iter::Step> };
         let checked = format_ident!("{}_checked", direction);
         return match self.ctx.cfg.profile.arithmetic() {
-            Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
+            Arithmetic::PrimitiveWrapping => {
                 let overflowing = format_ident!("{}_overflowing", direction);
                 (quote! { #step::#overflowing(#start, __count).0 }, false)
             }
@@ -654,13 +653,11 @@ pub(crate) fn is_division(spec: &OpSpec) -> bool {
 }
 
 /// The right-hand argument of the primitive's `wrapping_*` and `checked_*`
-/// methods: a shift amount is a `u32` there, and a unary operator takes
-/// none.
+/// methods: a unary operator takes none.
 fn method_rhs(spec: &OpSpec) -> TokenStream {
     return match spec.kind {
-        OpKind::Shift => quote! { __rhs as ::core::primitive::u32 },
         OpKind::Unary => TokenStream::new(),
-        OpKind::Arith | OpKind::Bitwise => quote! { __rhs },
+        OpKind::Arith | OpKind::Bitwise | OpKind::Shift => quote! { __rhs },
     };
 }
 
@@ -680,7 +677,6 @@ pub(crate) fn computed(
     arithmetic: Arithmetic,
     spec: &OpSpec,
 ) -> TokenStream {
-    let symbol = spec.token();
     return match arithmetic {
         Arithmetic::Primitive | Arithmetic::Checked => raw_operator(spec),
         Arithmetic::PrimitiveWrapping => {
@@ -693,52 +689,28 @@ pub(crate) fn computed(
             let rhs = method_rhs(spec);
             quote! { __lhs.#method(#rhs) }
         }
-        Arithmetic::WrapperWrapping => {
-            let rhs = match spec.kind == OpKind::Shift {
-                true => quote! { __rhs },
-                false => quote! { ::core::num::Wrapping(__rhs) },
-            };
-            quote! {
-                (
-                    ::core::num::Wrapping(__lhs)
-                        #symbol #rhs
-                ).0
-            }
-        }
     };
 }
 
 /// Whether `panicking`'s expression can panic for an integer operator that
 /// is not a bit operator: rustc checks the raw operator (overflow, a zero
-/// divisor, the shift amount), the wrapping arithmetics still divide by
-/// zero, and `sequential` panics on overflow itself.
+/// divisor, the shift amount), wrapping arithmetic still divides by zero,
+/// and `sequential` panics on overflow itself.
 pub(crate) fn arithmetic_panics(
     arithmetic: Arithmetic,
     spec: &OpSpec,
 ) -> bool {
     return match arithmetic {
         Arithmetic::Primitive | Arithmetic::Checked => true,
-        Arithmetic::PrimitiveWrapping
-        | Arithmetic::WrapperWrapping
-        | Arithmetic::Saturating => is_division(spec),
+        Arithmetic::PrimitiveWrapping | Arithmetic::Saturating => {
+            is_division(spec)
+        }
     };
 }
 
-/// `checked_{method}` of the raw operands; a shift amount past `u32` is
-/// `None` rather than truncated.
+/// `checked_{method}` of the raw operands.
 pub(crate) fn checked(spec: &OpSpec) -> TokenStream {
     let method = format_ident!("checked_{}", spec.method);
     let rhs = method_rhs(spec);
-    let call = quote! { __lhs.#method(#rhs) };
-    return match spec.kind == OpKind::Shift {
-        true => quote! {
-            if __rhs > ::core::primitive::u32::MAX as ::core::primitive::usize {
-                ::core::option::Option::None
-            }
-            else {
-                #call
-            }
-        },
-        false => call,
-    };
+    return quote! { __lhs.#method(#rhs) };
 }

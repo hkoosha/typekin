@@ -8,7 +8,7 @@
   `typekin-macros/examples/my_lit.rs`, `typekin-macros/examples/my_text.rs`,
   `typekin-macros/src/ztests/e2e/test_lit.rs`, `typekin-macros/src/ztests/e2e/fx_lit.rs`,
   `typekin-macros/src/ztests/e2e/fx_compile_fail.rs`, `typekin-macros/src/ztests/unit/t_lit.rs`; ADR 0007, ADR 0010, ADR
-  0013, ADR 0026, ADR 0030, ADR 0031, ADR 0032, ADR 0033, ADR 0035
+  0013, ADR 0026, ADR 0030, ADR 0031, ADR 0032, ADR 0033
 
 ## Context
 
@@ -72,8 +72,7 @@ let outbound = packet!([Out]: 7); // explicit generic arguments, `const` item
 - **Bitflag value types** take `lit_macro`, `lit_name`, and `lit_path` through their nested `integral = [..]`; the
   enum's variants are already constants, so only the value type gets a macro. Asking for it where no value type is
   generated is an error ("the literal macro needs the generated value type").
-- **Duration** uses the same machinery, checking the count with `try_from_count` (`timeout!(500)`; ADR 0035). `bytes`,
-  `version`, and `packed` have none.
+- **Packed** records have none.
 - **Text**: below.
 - `lit_name` and `lit_path` without the macro are errors ("`lit_name` needs the literal macro").
 

@@ -45,28 +45,6 @@ mod const_reads {
     }
 
     #[test]
-    fn bytes_reads_are_const() {
-        const fn sum(pair: &Pair) -> u8 {
-            return pair.bytes()[0] + pair.raw()[1];
-        }
-        let raw = [
-            1,
-            2,
-        ];
-        let pair = Pair::try_from_bytes(raw).unwrap();
-        assert_eq!(sum(&pair), 3, "{raw:?}");
-    }
-
-    #[test]
-    fn duration_constructs_in_a_const() {
-        const COUNT: Option<u64> = match Secs::try_from_count(3) {
-            Ok(it) => Some(it.count()),
-            Err(_) => None,
-        };
-        assert_eq!(COUNT, Some(3));
-    }
-
-    #[test]
     fn bitflag_constructs_in_a_const() {
         const UNION: AccessValue = AccessValue::Read.union(AccessValue::Write);
         const RETAINED: AccessValue = Access::from_bits_retain(0b111);
@@ -111,14 +89,5 @@ mod runtime_validation {
         let word = "http";
         assert!(Port::try_make(port).is_ok(), "{port}");
         assert!(Port::try_make(word).is_err(), "{word}");
-    }
-
-    #[test]
-    fn bytes_try_from_bytes_runs_the_callback() {
-        let zero = [
-            0,
-            0,
-        ];
-        assert!(Pair::try_from_bytes(zero).is_err(), "{zero:?}");
     }
 }

@@ -14,6 +14,7 @@ mod tests {
             &MIRI_SOUND,
             &cases(&[
                 &MIRI_ENUM_STORAGE,
+                &MIRI_NARROW_STORAGE,
                 &MIRI_NON_ZERO_STORAGE,
                 &MIRI_NON_ZERO_BORROW,
                 &MIRI_NICHE_STORAGE,

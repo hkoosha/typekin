@@ -38,20 +38,6 @@ pub(crate) fn document_access(document: &Document) -> u8 {
 }
 
 #[typekin::friends(
-    relation = (u32, u8),
-    scope = pub declared_document_protocol,
-    extra_caps = [DocumentDeclared],
-)]
-pub struct DocumentProtocol;
-
-#[allow(dead_code)]
-impl DocumentProtocol {
-    pub fn of_parts(_: (u32, u8)) -> Self {
-        return Self;
-    }
-}
-
-#[typekin::friends(
     relation = DirectParts,
     scope = pub direct_friendship,
     friend = [],
@@ -100,15 +86,6 @@ pub fn writer_parts(writer: Writer) -> DocumentParts {
         id: writer.id,
         access: 0b010,
     };
-}
-
-impl declared_document_protocol::Seal for Reader {}
-
-impl declared_document_protocol::DocumentDeclared for Reader {
-    fn convert(self) -> (u32, u8) {
-        let parts = reader_parts(self);
-        (parts.id, parts.access)
-    }
 }
 
 // ==============================================================================
@@ -196,7 +173,6 @@ pub mod inspector_conversions {
 #[typekin::friends(
     relation = String,
     scope = pub inspector_protocol,
-    extra_caps = [ReservedScalar, ReservedFirst, ReservedSecond],
     friend = [
         inspector_conversions::inspector_text(InspectorSource) -> Inspect,
     ],
@@ -229,43 +205,12 @@ impl Drop for SourceLifetime {
     }
 }
 
-impl inspector_protocol::ReservedScalar for InspectorSource {
-    fn to_string(self) -> String {
-        return inspector_conversions::inspector_text(self);
-    }
-}
-
-impl inspector_protocol::ReservedFirst for InspectorSource {
-    fn to_string(self) -> String {
-        return inspector_conversions::inspector_text(self);
-    }
-}
-
-impl inspector_protocol::ReservedSecond for InspectorSource {
-    fn to_string(self) -> String {
-        return inspector_conversions::inspector_text(self);
-    }
-}
-
 #[allow(private_bounds)]
 pub(crate) fn inspect<T>(source: T) -> String
 where
-    T: inspector_protocol::Inspect
-        + inspector_protocol::ReservedScalar
-        + inspector_protocol::ReservedFirst
-        + inspector_protocol::ReservedSecond,
+    T: inspector_protocol::Inspect,
 {
     inspector_protocol::Inspect::to_string(source)
-}
-
-#[allow(private_bounds)]
-pub(crate) fn construct_declared<T>(source: T) -> Document
-where
-    T: declared_document_protocol::DocumentDeclared,
-{
-    let (id, access) =
-        declared_document_protocol::DocumentDeclared::convert(source);
-    Document::of(DocumentParts { id, access })
 }
 
 // ==============================================================================

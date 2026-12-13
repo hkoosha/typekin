@@ -3,27 +3,26 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10)
 - Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`Konst`, `Konst::enables`, `Konst::read_skips`, `Konsts`,
-  `KonstRow`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Gate::NightlyKonst`),
-  `typekin-macros/src/integral/cfg.rs` (`Cfg::konst_for`, `konst_validating`, `konst_friendship`, `helper_konst`,
-  `lit_macro`, `WrapperWide::embed`, `settle_nightly`, `settle_step`), `typekin-macros/src/integral/flags.rs`
-  (`IntegralFlag::Nightly`), `typekin-macros/src/integral/storage.rs` (`settle_pattern_storage`),
-  `typekin-macros/src/integral/profile.rs` (`ProfileKind::Step`), `typekin-macros/src/integral/impls.rs` (`make_range`),
-  `typekin-macros/src/domain/float.rs` (`MathProvider`), `typekin-macros/src/integral/forward.rs`,
-  `typekin-macros/src/text/cfg.rs` (`read_skips`), `typekin-macros/src/text/maker.rs` (`validating_konst`),
-  `typekin-macros/src/text/owner.rs` (`TextOwner::allows`), `typekin-macros/src/packed.rs`,
-  `typekin-macros/src/bitflag.rs`, `typekin-macros/src/bytes.rs`, `typekin-macros/src/duration.rs`, `Cargo.toml`
-  (`rust-version`), `PHILOSOPHY.md` ("Constness Is Public API"), `typekin-macros/examples/my_u32_non_const.rs`,
+  `KonstRow`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Gate::Nightly`), `typekin-macros/src/integral/cfg.rs`
+  (`Cfg::konst_for`, `konst_validating`, `konst_friendship`, `helper_konst`, `lit_macro`, `WrapperWide::embed`,
+  `settle_nightly`, `settle_step`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Nightly`),
+  `typekin-macros/src/integral/storage.rs` (`settle_pattern_storage`), `typekin-macros/src/integral/profile.rs`
+  (`ProfileKind::Step`), `typekin-macros/src/integral/impls.rs` (`make_range`), `typekin-macros/src/domain/float.rs`
+  (`MathProvider`), `typekin-macros/src/integral/forward.rs`, `typekin-macros/src/text/cfg.rs` (`read_skips`),
+  `typekin-macros/src/text/maker.rs` (`validating_konst`), `typekin-macros/src/text/owner.rs` (`TextOwner::allows`),
+  `typekin-macros/src/packed.rs`, `typekin-macros/src/bitflag.rs`, `Cargo.toml` (`rust-version`), `PHILOSOPHY.md`
+  ("Constness Is Public API"), `typekin-macros/examples/my_u32_non_const.rs`,
   `typekin-macros/examples/my_u32_stable_const.rs`, `typekin-macros/src/ztests/e2e/test_konst_read.rs`; ADR 0004, ADR
   0006, ADR 0012, ADR 0014, ADR 0018, ADR 0019, ADR 0020, ADR 0021, ADR 0026, ADR 0028, ADR 0029, ADR 0030, ADR 0031,
-  ADR 0033, ADR 0034, ADR 0035, ADR 0038
+  ADR 0033, ADR 0034, ADR 0038
 
 ## Context
 
 Generated items can be `const`, but what may be `const` depends on the toolchain: some operations are stable-const,
-others need nightly const traits (`[const] FnOnce`, `Destruct`, `funnel_shifts`). Callers differ in what they need: a
-validator that is not a `const fn`, a nightly-only crate, or a stable library. Constness is public API, so typekin must
-not change it behind the caller's back: "Stable and nightly capabilities must not be conflated, and enabling an
-unrelated feature must not silently require a new nightly gate" (PHILOSOPHY.md).
+others need nightly const traits (`[const] FnOnce`, `Destruct`). Callers differ in what they need: a validator that is
+not a `const fn`, a nightly-only crate, or a stable library. Constness is public API, so typekin must not change it
+behind the caller's back: "Stable and nightly capabilities must not be conflated, and enabling an unrelated feature must
+not silently require a new nightly gate" (PHILOSOPHY.md).
 
 Besides constness, some output only a nightly toolchain compiles: `core::iter::Step` (`step_trait`), pattern types
 (`pattern_types`), and the float math in `::core::fNN::math` (`core_float_math`). A caller may want these without
@@ -35,15 +34,14 @@ nightly constness, or nightly constness without them.
 
 - `konst = none | read | stable | nightly` is the only constness setting. Omitted, it is `stable`, on every toolchain;
   no Cargo feature changes it. `with`/`without` take no `konst_*` names: such a name is an unknown flag in every family.
-- Integral, float, the fixed-profile entry points, `text`, `bitflag`, `packed`, `duration`, and `bytes` take it.
+- Integral, float, the fixed-profile entry points, `text`, `bitflag`, and `packed` take it.
 - Internally each generated item belongs to a constness group (`zz_lib::Konsts`; comments name a group `konst_{name}`,
   which is not syntax). Its `KonstRow` says whether `stable` enables it, and `Konst::enables` decides:
   - `none` makes no group `const`;
-  - `stable` makes the groups stable Rust allows `const`: `core_float`, `core_int`, `text_access`, `try_make`, `value`;
+  - `stable` makes the groups stable Rust allows `const`: `core_float`, the integer forwards (`core_bits`, …),
+    `text_access`, `try_make`, `value`;
   - `nightly` makes every group `const`;
   - `read` enables what `stable` does, except functions that call code the user wrote (below).
-- A single operation inside a stable group can still need a stricter gate: `funnel_shl`/`funnel_shr` in `core_int` are
-  `const` only under `nightly` (`Gate::NightlyKonst`).
 - `Konsts` is an enum of groups, not two classes (stable or not): operator rows use the groups (`Math`, `Bit`) beyond
   constness, and the text owner and runtime rules refine single groups.
 
@@ -51,17 +49,16 @@ nightly constness, or nightly constness without them.
 
 - `read` sits between `none` and `stable`: a callback need not be a `const fn`, and the reads stay `const`. A `Konst`
   value decides it (`Konst::read_skips(has_callbacks)`), not a `Konsts` group: the groups mix reads and validating
-  functions (`value` holds `precedes` and `next`, `core_int` both `count_ones` and `abs`).
+  functions (`value` holds `precedes` and `next`, the integer forwards both `count_ones` and `abs`).
 - Code the user wrote is the `valid` callbacks (`refine`'s included, ADR 0006), and for text also `parsed`'s `FromStr`
   (ADR 0033). Without any, `read` equals `stable`, whatever the domain: typekin's own validation is const code.
 - With callbacks, these lose `const`: `try_make` and `is_valid`, `within_read`, `next` and its relatives, the `core_*`
-  forwards whose result may fail validation, the private validating helpers, the literal macros, and bytes'
-  `try_from_bytes`. `raw()`, `into_inner`, the read forwards (`count_ones`, `leading_zeros`, `is_sign_negative`, a
-  duration's `count`, bytes' `bytes`, …), `precedes`, `make_clamped`, `message()`, and the published constants keep it.
+  forwards whose result may fail validation, the private validating helpers, and the literal macros. `raw()`,
+  `into_inner`, the read forwards (`count_ones`, `leading_zeros`, `is_sign_negative`, …), `precedes`, `make_clamped`,
+  `message()`, and the published constants keep it.
 - Where `read` cannot keep anything `const`, the family rejects it: `packed`, whose every accessor validates through the
   fields' `try_make` (ADR 0029), and a bitflag root beside nested callbacks, whose flags are constants validated by them
-  (ADR 0028). A `&'static str` text accepts `parsed` under `read` or `none`, not `stable` (ADR 0031); `duration` has no
-  callbacks, so `read` equals `stable` there (ADR 0035).
+  (ADR 0028). A `&'static str` text accepts `parsed` under `read` or `none`, not `stable` (ADR 0031).
 
 ### Constness follows the configuration
 
@@ -99,6 +96,8 @@ takes `konst = nightly` and the gates every nightly group needs: `const_trait_im
   - `Step`, which only the `step` profile asks for (ADR 0014, ADR 0019): "the `step` profile implements the nightly
     `Step`; add `with = nightly`". The flag alone adds no `Step`;
   - `storage = pattern` (ADR 0012): "pattern storage is a nightly feature; add `with = nightly`";
+  - `funnel_shl` and `funnel_shr` (`core_bits`, unsigned), newer than `rust-version` (`Gate::Nightly`); `const` with
+    their group;
   - on a float, `::core::fNN::math` as the math provider (`MathProvider::Nightly`), with `float_math` on unless
     `without = float_math`. `math` takes `core | std` and names no nightly provider; `math` beside `with = nightly` is
     an error at `math` (ADR 0004).
@@ -132,7 +131,9 @@ family and `mul_add` `const`, `sqrt` and its relatives not) follows it (ADR 0004
   a breaking change; the default arrived as `stable` (`8deb1e7`).
 - **`text` silently defaulting to `const`, then `text` requiring an explicit `konst`.** All macros share the same
   optional `konst`.
-- **Treating all of `core_int` as stable.** A stable smoke test failed on the funnel shifts.
+- **Treating every integer forward as stable.** A stable smoke test failed on the funnel shifts.
+- **The funnel shifts under `konst = nightly`** (`Gate::NightlyKonst`). Tied a function's presence to constness;
+  replaced by `with = nightly` (2026-12-12).
 - **Adaptive downgrade or a const-safe subset** (drop `const` when a validator or `map` closure is non-const). Constness
   is the caller's decision ("if `konst` is specified, it will so effect map and arbitrary validators as well. It's the
   library users' call"), and a predictable API beats one that silently gets weaker.
@@ -147,7 +148,7 @@ family and `mul_add` `const`, `sqrt` and its relatives not) follows it (ADR 0004
 - **The stable policy repeated at each emitter, or string registries (`KONST_FLAGS`).** One typed `Konsts` enum with one
   `KonstRow` table decides.
 - **`rust-version` 1.90 (also 1.86 and 1.94 considered).** The 1.90 floor covered floats only; the default integral
-  output (`core_int`'s `highest_one`, …) already failed on 1.96.
+  output (`core_bits`' `highest_one`, …) already failed on 1.96.
 - **One opt-in per nightly item** (`with = range` for `Step`, `math = nightly`, `storage = pattern` alone). Implemented
   first and replaced by the flag (`e6dc8ea`): each was opted into on its own and failed in rustc, not at the key, when
   the crate lacked the feature gate, and nothing showed in one place what unstable output a type used.

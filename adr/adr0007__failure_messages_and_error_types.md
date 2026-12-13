@@ -8,8 +8,8 @@
   `typekin-macros/src/zmachinery/zz_hide.rs` (`Envelope::beside`), `typekin-rt/src/zz_gen_messages.rs`,
   `typekin-macros/examples/my_error.rs`, `typekin-macros/src/ztests/e2e/test_messages.rs`,
   `typekin-macros/src/ztests/e2e/test_error.rs`, `typekin-macros/src/ztests/e2e/asm_case_error.rs`; ADR 0008, ADR 0009,
-  ADR 0010, ADR 0012, ADR 0013, ADR 0017, ADR 0020, ADR 0024, ADR 0025, ADR 0026, ADR 0029, ADR 0032, ADR 0033, ADR
-  0034, ADR 0035, ADR 0036, ADR 0037, ADR 0038, ADR 0040
+  ADR 0010, ADR 0012, ADR 0013, ADR 0020, ADR 0024, ADR 0025, ADR 0026, ADR 0029, ADR 0032, ADR 0033, ADR 0034, ADR
+  0037, ADR 0038, ADR 0040
 
 ## Context
 
@@ -67,10 +67,8 @@ constructors are `const` (ADR 0010) and `no_std`.
   +--------------+----------------------------------------------------------+------------------------------------------+
 
   `#[track_caller]` gives the line, so all operators of a type share one message. Families add rows of their own,
-  explained by their owners: `Unstorable` (ADR 0012), `Version` (ADR 0017), `FlagName`, `FlagValue` (ADR 0028),
-  `TextLength`, `TextCharacter` (ADR 0032), `TextParsed` (ADR 0033), `Duration` (ADR 0035), `Syntax`, `HexDigit` (ADR
-  0036; a bitflag value's text, ADR 0028). A family may word the checked value itself (`Messages::valuing`:
-  `Timeout: millis not in 1..=300000`).
+  explained by their owners: `Unstorable` (ADR 0012), `FlagName`, `FlagValue`, `Syntax` (a bitflag value's text, ADR
+  0028), `TextLength`, `TextCharacter` (ADR 0032), `TextParsed` (ADR 0033).
 
 - `FromStr`'s message names both ways to fail: `Delay: text not a u32 or value not in 200..=60000` (`text not a u32`
   alone without validation).
@@ -140,9 +138,8 @@ the same wording. The individual messages are their owners' (ADR 0025, ADR 0026,
 
 ### `noun = "..."` and `message = "..."`
 
-Wrapper-wide keys of integral, its fixed-profile entry points, float, text, packed, duration, bytes, and the bitflag
-root, which forwards them to its value type; bitflag's `integral = [..]` rejects them at the key ("noun belongs on the
-bitflag root"). A version takes `noun` and rejects `message` (it has no ingress message, ADR 0017).
+Wrapper-wide keys of integral, its fixed-profile entry points, float, text, packed, and the bitflag root, which forwards
+them to its value type; bitflag's `integral = [..]` rejects them at the key ("noun belongs on the bitflag root").
 
 ``` rust
 #[typekin::integral(domain = 1..=10, noun = "retry limit", error = RetryLimitError)]
@@ -165,7 +162,7 @@ assert_eq!(RetryLimit::try_make(50).unwrap_err().to_string(), "retry limit not i
 - `error = ()` is the default. `error = Name` names the error type typekin generates; a path ("one identifier, not a
   path") or another type is an error at the value, and so is a configuration that rejects nothing
   (`reject_needless_error`: no validation and, for numbers, no `checked` profile). Accepted at the integral and float
-  roots, the fixed-profile entry points, `text`, `packed`, `duration`, `bytes`, and bitflag's `integral = [..]`.
+  roots, the fixed-profile entry points, `text`, `packed`, and bitflag's `integral = [..]`.
 
 - **No `Result` grows.** Where the default error carries a value, the enum carries it in the same size; where it is
   `()`, a zero-sized error with one message takes its place:
@@ -190,10 +187,10 @@ assert_eq!(RetryLimit::try_make(50).unwrap_err().to_string(), "retry limit not i
   (`Some(raw)` becomes `Invalid(raw)`, `None` becomes `Arithmetic`, in the same size and with the same branches). Which
   variants exist follows the configuration, not a reachability analysis. Payloads are raw types; no error is generic.
 
-- Every error has `message()`, `const` like `try_make`, returning the static part; `Display` writes `message()`, then
-  `:` and the value or reason; and every error implements `core::error::Error`. It derives `Clone`, `Copy`, `Debug`,
-  `PartialEq`, and `Eq` as far as its payload allows (`error_derive`: a float payload drops `Eq`, a foreign payload
-  drops them all) and never `Hash`.
+- Every error has `message()`, `const` by `konst_try_make` (whatever the text owner), returning the static part;
+  `Display` writes `message()`, then `:` and the value or reason; and every error implements `core::error::Error`. It
+  derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` as far as its payload allows (`error_derive`: a float payload
+  drops `Eq`, a foreign payload drops them all) and never `Hash`.
 
 - The error types are declared beside the item, outside the lint scope where callers could not name them, with the
   item's visibility, and re-exported with it from its hidden module (`Envelope::beside`, ADR 0013). A bitflag value
@@ -203,8 +200,7 @@ assert_eq!(RetryLimit::try_make(50).unwrap_err().to_string(), "retry limit not i
 - A rejected text candidate is dropped; a caller who needs it parses the primitive and calls `try_make`.
 
 - Family-specific variants belong to their owners: text's part errors (`Length`, `Chars`, …; ADR 0032) and
-  `Parse(T::Err)` (ADR 0033), a duration's (ADR 0035), bytes' (ADR 0036), and a version's `{Type}Unsupported(Raw)` (ADR
-  0017).
+  `Parse(T::Err)` (ADR 0033).
 
 ### Reasons from text callbacks
 
@@ -222,8 +218,8 @@ assert_eq!(RetryLimit::try_make(50).unwrap_err().to_string(), "retry limit not i
 - This is the one exception to "no `Result` grows": such an error is as large as `Reason` (plus a tag), by the
   consumer's choice of a reason; a text without one keeps the zero-sized error. `parsed`'s `T::Err` is the same
   exception (ADR 0033).
-- Integral and bytes `valid` callbacks return `bool`: `-> Reason` there is an error at the arrow ("only `text` callbacks
-  name a reason").
+- Integral `valid` callbacks return `bool`: `-> Reason` there is an error at the arrow ("only `text` callbacks name a
+  reason").
 
 ### No backtraces
 

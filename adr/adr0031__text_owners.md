@@ -1,7 +1,7 @@
 # ADR 0031: Text owners
 
 - Status: Accepted (implemented)
-- Date: 2026-12-02 (revised 2026-12-10)
+- Date: 2026-12-02 (revised 2026-12-12)
 - Related: `typekin-macros/src/text/owner.rs` (`TextOwner`, `OwnerRow`, `allows`), `typekin-macros/src/text/maker.rs`
   (`TextMaker::check_owner`, `make_owner_into`, `typekin_owner_checks`), `typekin-macros/examples/my_text.rs`,
   `typekin-macros/src/ztests/e2e/test_text_owners.rs`, `typekin-macros/src/ztests/e2e/fx_text_owners.rs`; ADR 0010, ADR
@@ -36,8 +36,8 @@ between owners clones its bytes; and a text fixed in the source (a tag, a protoc
 +---------------------------------------------------------------+----------+------------+------------+----------------+
 | `capacity`, `into_bytes`, `map`, `+`, checked edits           | yes      | no         | no         | no             |
 +---------------------------------------------------------------+----------+------------+------------+----------------+
-| `try_from_str`, `FromStr`, `From<&str>` (unvalidated),        | yes      | yes        | yes        | no             |
-| `Deserialize`                                                 |          |            |            |                |
+| `try_from_str`, `FromStr`, `TryFrom<&str>`,                   | yes      | yes        | yes        | no             |
+| `TryFrom<String>`, `From<&str>` (unvalidated), `Deserialize`  |          |            |            |                |
 +---------------------------------------------------------------+----------+------------+------------+----------------+
 | `Default` from a consumed derive                              | yes      | yes        | yes        | yes            |
 +---------------------------------------------------------------+----------+------------+------------+----------------+
@@ -49,9 +49,15 @@ between owners clones its bytes; and a text fixed in the source (a tag, a protoc
 - What an owner cannot have is off by default, and an explicit `with` of it is an error at the flag naming the owner:
   `with = from_str` on `&'static str` fails with "`&'static str` text cannot implement `FromStr`: the input does not
   live for `'static`". The methods are generated as far as the owner has them, with no flag per method (ADR 0022).
-- **`FromStr`** (flag `from_str`, on): `try_make` of the owner built from the `&str`, with `try_make`'s error.
-- **Serde**: `Serialize` writes `str` for every owner; `Deserialize` reads a `String`, validates it, and converts it
-  with `From`, so a `&'static str` text gets `Serialize` only (ADR 0037).
+- **`FromStr`** (flag `from_str`, on): `try_make`'s validation of the `&str`, then the owner built from it, with
+  `try_make`'s error.
+- **`TryFrom<&str>` and `TryFrom<String>`**: `try_make`'s validation of the text, then the owner built from the `&str`,
+  or converted from the `String` (moved for a `String` text), with `FromStr`'s error; they follow the owner, not the
+  `from_str` flag. Where the unvalidated `From` of the same input exists, core's blanket `TryFrom` stands instead (ADR
+  0030).
+- **Serde**: `Serialize` writes `str` for every owner; `Deserialize` reads the text as a borrowed `&str` or a `String`,
+  validates it, and only then copies or converts it into the owner (ADR 0030), so a `&'static str` text gets `Serialize`
+  only (ADR 0037).
 
 ### Constness
 
@@ -66,7 +72,9 @@ nightly, and a `String` has only on nightly (`const_destruct`). A `&'static str`
 | reads (`as_str`, `as_bytes`, `len`, `is_empty`, `raw()`;      | `stable`  | `stable`   | never      | `stable`       |
 | `String`'s `capacity`)                                        |           |            |            |                |
 +---------------------------------------------------------------+-----------+------------+------------+----------------+
-| `try_make`, `is_valid`, `into_inner`, the error's `message()` | `nightly` | never      | never      | `stable`       |
+| `try_make`, `is_valid`, `into_inner`                          | `nightly` | never      | never      | `stable`       |
++---------------------------------------------------------------+-----------+------------+------------+----------------+
+| the error's `message()`, which reads nothing of the owner     | `stable`  | `stable`   | `stable`   | `stable`       |
 +---------------------------------------------------------------+-----------+------------+------------+----------------+
 | `From<Owner>` of an unvalidated text                          | `nightly` | `nightly`  | `nightly`  | `nightly`      |
 +---------------------------------------------------------------+-----------+------------+------------+----------------+

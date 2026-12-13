@@ -372,6 +372,12 @@ impl TextMaker {
         return self.ingress_konst() && !self.cfg.read_skips();
     }
 
+    /// Whether the error's `message()` is `const`: by `konst_try_make`, as
+    /// integral's, whatever the owner, since it reads nothing from it.
+    fn message_konst(&self) -> bool {
+        return self.cfg.konst_for(&[Konsts::TryMake]);
+    }
+
     /// The error of `error = Name`, declared with `visibility` beside the
     /// type, and its name: zero-sized, or an enum of what failed.
     fn ekran_error(
@@ -388,7 +394,7 @@ impl TextMaker {
                 visibility,
                 &doc,
                 &self.messages.panic(Failure::Value),
-                self.ingress_konst(),
+                self.message_konst(),
             ),
         };
         return Some((error, self.names.item(TextName::Error)));
@@ -525,7 +531,7 @@ impl TextMaker {
             visibility,
             doc,
             derive: (!foreign).then(|| zz::error_derive(true)),
-            konst: self.ingress_konst(),
+            konst: self.message_konst(),
             message_doc: quote! {
                 /// What failed, naming the type and the part of its
                 /// validation that rejected the text.
@@ -544,6 +550,15 @@ impl TextMaker {
             .cfg
             .reports_parts()
             .then(|| self.names.get(TextName::Error));
+    }
+
+    /// Whether anything calls `is_valid`: `try_make` and `Deserialize`
+    /// unless the error reports the failing part, and the literal macro's
+    /// debug check of a validated text.
+    fn calls_is_valid(&self) -> bool {
+        return self.parts_error_name().is_none()
+            || (self.cfg.flags.has(TextFlag::LitMacro)
+                && self.cfg.has_validation());
     }
 
     /// `Err(Name::Variant ..)` for `part`.
@@ -613,7 +628,173 @@ impl TextMaker {
         value: &TokenStream,
     ) -> Vec<TokenStream> {
         let scan = self.names.get(TextName::CharacterScan);
-        return self.cfg.constraints.declared_conditions(&scan, value);
+        return self.cfg.constraints.declared_conditions(
+            &scan,
+            value,
+            &quote! { 0 },
+        );
+    }
+
+    /// The names of the character scan and its cold report.
+    fn character_fns(&self) -> (Ident, Ident) {
+        return (
+            self.names.get(TextName::CharacterScan),
+            self.names.get(TextName::CharacterReport),
+        );
+    }
+
+    /// Whether a `String` text checks from a byte offset on
+    /// (`check_from_fn`): where the whole validation is declarative
+    /// constraints, an appending edit (`try_push`, `try_push_str`, `+`, and
+    /// under `rt` the runtime's `try_construct_appended`) checks only what
+    /// it appends, as the bytes before it pass every character rule, and
+    /// `check_fn` checks from `0`. Not where something else must see the
+    /// whole value (a literal `domain`, `parsed`, a callback), nor where
+    /// the field is visible, so the text before an edit may be invalid.
+    fn checks_from(&self) -> bool {
+        return self.owner.is_string()
+            && !self.visible_value
+            && matches!(self.cfg.validation, TextValidation::None)
+            && self.cfg.constraints.parsed.is_none()
+            && self.cfg.constraints.declares();
+    }
+
+    /// `try_make` of `__value`, the `String` after an append, whose first
+    /// `base` bytes are known to pass: checked from `base` on, then built;
+    /// `None` where `checks_from` does not hold.
+    fn appended_call(
+        &self,
+        base: &TokenStream,
+    ) -> Option<TokenStream> {
+        if !self.checks_from() {
+            return None;
+        }
+        let name = self.names.get(TextName::CheckFrom);
+        let text = self.owner.as_str(&quote! { __value });
+        return Some(quote! {
+            match Self::#name(#text, #base) {
+                ::core::result::Result::Ok(()) => ::core::result::Result::Ok(Self(__value)),
+                ::core::result::Result::Err(__error) => ::core::result::Result::Err(__error),
+            }
+        });
+    }
+
+    /// `Self(#owner)` as `Ok` where `Self::#check(#text)` passes, else its
+    /// error: the owner is built only after the validation, which reads
+    /// `text`, a `&str` of the same text. Without validation, `Ok` alone.
+    fn checked(
+        &self,
+        text: &TokenStream,
+        owner: &TokenStream,
+    ) -> TokenStream {
+        if !self.cfg.has_validation() {
+            return quote! { ::core::result::Result::Ok(Self(#owner)) };
+        }
+        let check = self.names.get(TextName::Check);
+        return quote! {
+            match Self::#check(#text) {
+                ::core::result::Result::Ok(()) => ::core::result::Result::Ok(Self(#owner)),
+                ::core::result::Result::Err(__error) => ::core::result::Result::Err(__error),
+            }
+        };
+    }
+
+    /// Where `checks_from` holds, the private check of `__value`, a `&str`
+    /// whose first `__base` bytes pass the character constraints: the
+    /// length, then the characters from `__base` on, as `const` as
+    /// `try_make`, with `try_make`'s error on the whole value.
+    fn check_from_fn(&self) -> TokenStream {
+        if !self.checks_from() {
+            return TokenStream::new();
+        }
+        let (name, error) = (self.names.get(TextName::CheckFrom), &self.error);
+        let konst = Konst::konst(self.validating_konst());
+        let text = quote! { __value };
+        let base = quote! { __base };
+        let (scan, report) = self.character_fns();
+        let body = match self.parts_error_name() {
+            Some(name) => {
+                let checks = self.cfg.constraints.rejections(
+                    (&scan, &report),
+                    &text,
+                    &base,
+                    |it| Self::part_error(&name, Part::Constraint(it)),
+                );
+                quote! {
+                    #checks
+                    return ::core::result::Result::Ok(());
+                }
+            }
+            None => zz::Validation::calls(
+                self.cfg
+                    .constraints
+                    .declared_conditions(&scan, &text, &base),
+            )
+            .construct(
+                zz::Check::Validate,
+                zz::OnInvalid::Err(error.clone()),
+                quote! { () },
+            ),
+        };
+        return quote! {
+            /// `__value`, whose first `__base` bytes pass the character
+            /// constraints, checked as `try_make` checks: the length, then
+            /// the characters from `__base` on.
+            #[inline]
+            #konst fn #name(
+                __value: &::core::primitive::str,
+                __base: ::core::primitive::usize,
+            ) -> ::core::result::Result<(), #error> {
+                #body
+            }
+        };
+    }
+
+    /// Where there is validation, the private check of `__value`, a
+    /// `&str`: `try_make`'s whole validation and error, as `const` as
+    /// `try_make`. `try_make` and every ingress from a `&str` or a
+    /// `String` run it before they build the owner.
+    fn check_fn(&self) -> TokenStream {
+        if !self.cfg.has_validation() {
+            return TokenStream::new();
+        }
+        let (name, error) = (self.names.get(TextName::Check), &self.error);
+        let konst = Konst::konst(self.validating_konst());
+        let text = quote! { __value };
+        let body = if self.checks_from() {
+            let from = self.names.get(TextName::CheckFrom);
+            quote! { return Self::#from(__value, 0); }
+        }
+        else {
+            match self.parts_error_name() {
+                Some(name) => {
+                    let checks = self.part_checks(&text, |part| {
+                        return Self::part_error(&name, part);
+                    });
+                    quote! {
+                        #checks
+                        return ::core::result::Result::Ok(());
+                    }
+                }
+                None => {
+                    let is_valid = [syn::parse_quote! { Self::is_valid }];
+                    zz::Validation::new(None, &is_valid, &text).construct(
+                        zz::Check::Validate,
+                        zz::OnInvalid::Err(error.clone()),
+                        quote! { () },
+                    )
+                }
+            }
+        };
+        return quote! {
+            /// `__value` checked as `try_make` checks its text.
+            #[inline]
+            #konst fn #name(
+                __value: &::core::primitive::str,
+            ) -> ::core::result::Result<(), #error> {
+                #body
+            }
+        };
     }
 
     /// The conjuncts on `value`, a `&str`, that only a call decides:
@@ -680,11 +861,13 @@ impl TextMaker {
         text: &TokenStream,
         fail: impl Fn(Part) -> TokenStream,
     ) -> TokenStream {
-        let scan = self.names.get(TextName::CharacterScan);
-        let constraints = self
-            .cfg
-            .constraints
-            .rejections(&scan, text, |it| fail(Part::Constraint(it)));
+        let (scan, report) = self.character_fns();
+        let constraints = self.cfg.constraints.rejections(
+            (&scan, &report),
+            text,
+            &quote! { 0 },
+            |it| fail(Part::Constraint(it)),
+        );
         let callbacks =
             self.reason_checks(text, |reason| fail(Part::Callback(reason)));
         return quote! {
@@ -726,26 +909,12 @@ impl TextMaker {
         };
     }
 
-    /// `try_make`'s body over `value`, which the runtime's `try_construct`
-    /// shares: the part checks of a reporting error, else the validation.
+    /// `try_make`'s body over `__value`, which the runtime's
+    /// `try_construct` shares: the check of its text, then the value.
     fn try_make_body(&self) -> TokenStream {
-        let is_valid = [syn::parse_quote! { Self::is_valid }];
         let text = self.owner.as_str(&quote! { __value });
-        return match self.parts_error_name() {
-            Some(name) => {
-                let checks = self
-                    .part_checks(&text, |part| Self::part_error(&name, part));
-                quote! {
-                    #checks
-                    return ::core::result::Result::Ok(Self(__value));
-                }
-            }
-            None => zz::Validation::new(None, &is_valid, &text).construct(
-                zz::Check::Validate,
-                zz::OnInvalid::Err(self.error.clone()),
-                quote! { Self(__value) },
-            ),
-        };
+        let checked = self.checked(&text, &quote! { __value });
+        return quote! { return #checked; };
     }
 
     /// Under `rt`, the runtime's traits: `Typekin`, whose `try_construct` is
@@ -789,8 +958,24 @@ impl TextMaker {
         });
         let edit = self.owner.has(TextGroup::Edit).then(|| {
             let edit = rt.item("TextEdit");
+            // Where `try_make` checks from a byte offset, an append checks
+            // from the old length, as the inline edits do.
+            let appended =
+                self.appended_call(&quote! { __appended_from }).map(|call| {
+                    return quote! {
+                        #[inline(always)]
+                        fn try_construct_appended(
+                            __value: #ty_string,
+                            __appended_from: ::core::primitive::usize,
+                        ) -> ::core::result::Result<Self, Self::Error> {
+                            return #call;
+                        }
+                    };
+                });
             return quote! {
-                impl #edit for #ty {}
+                impl #edit for #ty {
+                    #appended
+                }
             };
         });
         return quote! {
@@ -811,9 +996,9 @@ impl TextMaker {
         };
     }
 
-    /// `is_valid`, `try_make`, `into_inner`, the character scan the
-    /// validation calls, and as far as the owner has them `try_from_str`
-    /// and `map`.
+    /// `is_valid` where something calls it, `try_make`, `into_inner`, the
+    /// character scan the validation calls, and as far as the owner has
+    /// them `try_from_str` and `map`.
     fn make_core(&self) -> TokenStream {
         let ty = &self.ty;
         let raw = &self.raw;
@@ -821,22 +1006,24 @@ impl TextMaker {
         let konst = Konst::konst(self.ingress_konst());
         let validating = Konst::konst(self.validating_konst());
         let error = &self.error;
-        let validation = self.validation_condition();
-        let scan = self
-            .cfg
-            .constraints
-            .scan_fn(&self.names.get(TextName::CharacterScan));
+        let (scan, report) = self.character_fns();
+        let scan = self.cfg.constraints.scan_fns(&scan, &report);
+        let checks = [
+            self.check_from_fn(),
+            self.check_fn(),
+        ];
         let try_make = self.try_make_body();
         let try_from_str = self
             .owner
             .copy_of(self.cfg.std, &quote! { __value })
             .map(|value| {
+                let checked = self.checked(&quote! { __value }, &value);
                 return quote! {
                     #[inline(always)]
                     pub fn try_from_str(
                         __value: &::core::primitive::str,
                     ) -> ::core::result::Result<Self, #error> {
-                        return Self::try_make(#value);
+                        return #checked;
                     }
                 };
             });
@@ -856,17 +1043,25 @@ impl TextMaker {
                 }
             };
         });
+        let is_valid = self.calls_is_valid().then(|| {
+            let validation = self.validation_condition();
+            return quote! {
+                #[must_use]
+                #[inline(always)]
+                #validating fn is_valid(__value: &::core::primitive::str) -> ::core::primitive::bool {
+                    #validation
+                }
+            };
+        });
 
         let raw_fn = self.raw_fn();
         return quote! {
             impl #ty {
                 #scan
 
-                #[must_use]
-                #[inline(always)]
-                #validating fn is_valid(__value: &::core::primitive::str) -> ::core::primitive::bool {
-                    #validation
-                }
+                #(#checks)*
+
+                #is_valid
 
                 #[inline(always)]
                 pub #validating fn try_make(
@@ -1095,6 +1290,7 @@ impl TextMaker {
             read: quote! { self.0 },
             text: self.owner.as_str(&quote! { self.0 }),
             build: quote! { Self::try_make },
+            appended: self.appended_call(&quote! { __base }),
             error: self.error.clone(),
             visibility: Some(quote! { pub }),
             konst: Konst::konst(self.konst(&[Konsts::Text])),
@@ -1112,8 +1308,19 @@ impl TextMaker {
         let ty = &self.ty;
         let as_str = self.owner.as_str(&quote! { self.0 });
         let add = self.owner.is_string().then(|| {
+            let added = match self.appended_call(&quote! { __base }) {
+                Some(appended) => quote! {
+                    {
+                        let mut __value = self.0;
+                        let __base = __value.len();
+                        __value.push_str(__text);
+                        #appended
+                    }
+                },
+                None => quote! { self.map(|__value| __value.push_str(__text)) },
+            };
             let added = zz::unwrap_or_panic(
-                quote! { self.map(|__value| __value.push_str(__text)) },
+                added,
                 &self.messages.panic(Failure::TextAdd),
             );
             let FnAttrs { track_caller, .. } =
@@ -1216,7 +1423,9 @@ impl TextMaker {
         };
     }
 
-    /// `PartialEq`, `Eq`, `PartialOrd` and `Ord`, by `as_str`.
+    /// `PartialEq`, `Eq`, `PartialOrd` and `Ord`, by `as_str`, and
+    /// `PartialEq` with `str` and `&str` (not mirrored: an impl on `str`
+    /// would reach every comparison of a `str` in the consumer's crate).
     fn make_comparison(&self) -> TokenStream {
         let ty = &self.ty;
         let (this, that) = (
@@ -1232,6 +1441,26 @@ impl TextMaker {
                     __that: &Self,
                 ) -> ::core::primitive::bool {
                     return #this == #that;
+                }
+            }
+
+            impl ::core::cmp::PartialEq<::core::primitive::str> for #ty {
+                #[inline(always)]
+                fn eq(
+                    &self,
+                    __that: &::core::primitive::str,
+                ) -> ::core::primitive::bool {
+                    return #this == __that;
+                }
+            }
+
+            impl ::core::cmp::PartialEq<&::core::primitive::str> for #ty {
+                #[inline(always)]
+                fn eq(
+                    &self,
+                    __that: &&::core::primitive::str,
+                ) -> ::core::primitive::bool {
+                    return #this == *__that;
                 }
             }
 
@@ -1308,8 +1537,9 @@ impl TextMaker {
         };
     }
 
-    /// `FromStr` through `try_make`, reporting its error: for an owner
-    /// built from a `&str`, by the `from_str` flag.
+    /// `FromStr` by `try_make`'s check of the `&str`, reporting its error,
+    /// then the owner built from it: for an owner built from a `&str`, by
+    /// the `from_str` flag.
     fn make_from_str(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::FromStr) {
             return TokenStream::new();
@@ -1320,6 +1550,7 @@ impl TextMaker {
         };
         let ty = &self.ty;
         let error = &self.error;
+        let checked = self.checked(&quote! { __text }, &value);
 
         return quote! {
             impl ::core::str::FromStr for #ty {
@@ -1327,9 +1558,63 @@ impl TextMaker {
 
                 #[inline(always)]
                 fn from_str(__text: &::core::primitive::str) -> ::core::result::Result<Self, #error> {
-                    return Self::try_make(#value);
+                    return #checked;
                 }
             }
+        };
+    }
+
+    /// `TryFrom<&str>` and `TryFrom<String>` by `try_make`'s check of the
+    /// text, with `FromStr`'s error, for an owner built from a `&str`: the
+    /// owner is built (copied, or converted from the `String`) only once the
+    /// text passes. Where `make_conversions` gives the same `From` (no
+    /// validation), core's blanket `TryFrom` stands instead.
+    fn make_try_from(&self) -> TokenStream {
+        let std = self.cfg.std;
+        let Some(from_str) = self.owner.copy_of(std, &quote! { __value })
+        else {
+            return TokenStream::new();
+        };
+        let from_string = self
+            .owner
+            .of_string(std, &quote! { __value })
+            .expect("an owner built from a `&str` is built from a `String`");
+        let ty = &self.ty;
+        let ty_string = &self.ty_string;
+        let error = &self.error;
+        let validated = self.cfg.has_validation();
+        let try_from_str = validated.then(|| {
+            let checked = self.checked(&quote! { __value }, &from_str);
+            return quote! {
+                impl ::core::convert::TryFrom<&::core::primitive::str> for #ty {
+                    type Error = #error;
+
+                    #[inline(always)]
+                    fn try_from(__value: &::core::primitive::str) -> ::core::result::Result<Self, #error> {
+                        return #checked;
+                    }
+                }
+            };
+        });
+        let try_from_string = (validated || !self.owner.is_string()).then(|| {
+            let checked =
+                self.checked(&quote! { __value.as_str() }, &from_string);
+            return quote! {
+                impl ::core::convert::TryFrom<#ty_string> for #ty {
+                    type Error = #error;
+
+                    #[inline(always)]
+                    fn try_from(__value: #ty_string) -> ::core::result::Result<Self, #error> {
+                        return #checked;
+                    }
+                }
+            };
+        });
+
+        return quote! {
+            #try_from_str
+
+            #try_from_string
         };
     }
 
@@ -2022,8 +2307,8 @@ impl TextMaker {
     }
 
     /// `Serialize` as `str`; for an owner built from a `&str`,
-    /// `Deserialize`, which reads a `String`, validates it, and converts it
-    /// to the owner (`deserialize_body`).
+    /// `Deserialize`, which validates the text it reads before it builds the
+    /// owner (`deserialize_body`), and the check it runs (`serde_check_fn`).
     fn make_serde(&self) -> TokenStream {
         if !self.cfg.flags.has(TextFlag::Serde) {
             return TokenStream::new();
@@ -2031,7 +2316,7 @@ impl TextMaker {
         let ty = &self.ty;
         let as_str = self.owner.as_str(&quote! { self.0 });
         // Under `rt`, writing is the runtime's; reading stays here, which
-        // validates the `String` before it gives it away.
+        // validates the text before it builds the owner.
         let serialized = match self.cfg.rt.as_ref() {
             Some(rt) => {
                 let serde = rt.item("serde");
@@ -2045,24 +2330,31 @@ impl TextMaker {
             },
         };
         let deserialized = self.deserialize_body();
-        return zz::serde_impls(ty, &serialized, deserialized.as_ref());
+        let check = deserialized.as_ref().and_then(|_| self.serde_check_fn());
+        let impls = zz::serde_impls(ty, &serialized, deserialized.as_ref());
+        return quote! {
+            #impls
+
+            #check
+        };
     }
 
-    /// `Deserialize`'s body, for an owner built from a `&str`: it reads a
-    /// `String` (never borrowing, so Serde's `rc` feature is not needed),
-    /// validates it, and converts it to the owner. A rejection by a `valid`
-    /// callback or a literal domain is the type's `Value` message, the
-    /// string, and a callback's reason, in that order (ADR 0007); one by a
-    /// declarative constraint or `parsed` is the error's `Display`: that
+    /// Where there is validation, the private check `Deserialize` runs on
+    /// the `&str` it reads, before it builds the owner. A rejection by a
+    /// `valid` callback or a literal domain is the type's `Value` message,
+    /// the text, and a callback's reason, in that order (ADR 0007); one by
+    /// a declarative constraint or `parsed` is the error's `Display`: that
     /// part's message, then the length, the character, or the `FromStr`
     /// error (ADR 0032, ADR 0033).
-    fn deserialize_body(&self) -> Option<TokenStream> {
-        let owned = self.owner.of_string(self.cfg.std, &quote! { __value })?;
-        let ty_string = &self.ty_string;
-        let custom = quote! { <__D::Error as ::serde::de::Error>::custom };
-        let deserialized = match self.cfg.reports_parts() {
+    fn serde_check_fn(&self) -> Option<TokenStream> {
+        if !self.cfg.has_validation() {
+            return None;
+        }
+        let (ty, name) = (&self.ty, self.names.get(TextName::CheckSerde));
+        let custom = quote! { <__E as ::serde::de::Error>::custom };
+        let text = quote! { __value };
+        let body = match self.cfg.reports_parts() {
             true => {
-                let text = quote! { __value.as_str() };
                 let head = format!("{}: ", self.callbacks_message());
                 let checks = self.part_checks(&text, |part| {
                     let error = match part {
@@ -2109,28 +2401,140 @@ impl TextMaker {
                 });
                 quote! {
                     #checks
-                    return ::core::result::Result::Ok(Self(#owned));
+                    return ::core::result::Result::Ok(());
                 }
             }
             false => {
                 let head = self.messages.head(Failure::Value);
-                let is_valid = quote! { Self::is_valid(__value.as_str()) };
+                let is_valid = quote! { Self::is_valid(__value) };
                 zz::Validation::calls(vec![is_valid]).construct(
                     zz::Check::Validate,
                     zz::OnInvalid::Err(quote! {
                         #custom(::core::format_args!("{}{}", #head, __value))
                     }),
-                    quote! { Self(#owned) },
+                    quote! { () },
                 )
             }
         };
-
         return Some(quote! {
-            let __value =
-                <#ty_string as ::serde::Deserialize<'__de>>::
-                    deserialize(__deserializer)?;
+            impl #ty {
+                /// `__value` checked as `Deserialize` reports it.
+                #[inline(always)]
+                fn #name<__E>(
+                    __value: &::core::primitive::str,
+                ) -> ::core::result::Result<(), __E>
+                where
+                    __E: ::serde::de::Error,
+                {
+                    #body
+                }
+            }
+        });
+    }
 
-            #deserialized
+    /// `Deserialize`'s body, for an owner built from a `&str`: a visitor
+    /// of the text, as `String`'s (`deserialize_string`, which never
+    /// borrows, so Serde's `rc` feature is not needed; the same `expecting`
+    /// and the same bytes handling), that checks a borrowed `&str` before it
+    /// copies it into the owner and a `String` before it converts it, so a
+    /// rejected text allocates nothing of its own.
+    fn deserialize_body(&self) -> Option<TokenStream> {
+        let std = self.cfg.std;
+        let owned = self.owner.of_string(std, &quote! { __value })?;
+        let copied = self.owner.copy_of(std, &quote! { __value })?;
+        let ty = &self.ty;
+        let ty_string = &self.ty_string;
+        let vec = self.cfg.alloc_path(quote! { vec::Vec });
+        let check = |text: TokenStream| {
+            if !self.cfg.has_validation() {
+                return TokenStream::new();
+            }
+            let name = self.names.get(TextName::CheckSerde);
+            return quote! {
+                if let ::core::result::Result::Err(__error) = #ty::#name::<__E>(#text) {
+                    return ::core::result::Result::Err(__error);
+                }
+            };
+        };
+        let (check_str, check_string) = (
+            check(quote! { __value }),
+            check(quote! { __value.as_str() }),
+        );
+        return Some(quote! {
+            struct __Visitor;
+
+            impl<'__de> ::serde::de::Visitor<'__de> for __Visitor {
+                type Value = #ty;
+
+                fn expecting(
+                    &self,
+                    __formatter: &mut ::core::fmt::Formatter<'_>,
+                ) -> ::core::fmt::Result {
+                    return __formatter.write_str("a string");
+                }
+
+                #[inline(always)]
+                fn visit_str<__E>(
+                    self,
+                    __value: &::core::primitive::str,
+                ) -> ::core::result::Result<#ty, __E>
+                where
+                    __E: ::serde::de::Error,
+                {
+                    #check_str
+                    return ::core::result::Result::Ok(#ty(#copied));
+                }
+
+                #[inline(always)]
+                fn visit_string<__E>(
+                    self,
+                    __value: #ty_string,
+                ) -> ::core::result::Result<#ty, __E>
+                where
+                    __E: ::serde::de::Error,
+                {
+                    #check_string
+                    return ::core::result::Result::Ok(#ty(#owned));
+                }
+
+                fn visit_bytes<__E>(
+                    self,
+                    __value: &[::core::primitive::u8],
+                ) -> ::core::result::Result<#ty, __E>
+                where
+                    __E: ::serde::de::Error,
+                {
+                    return match ::core::str::from_utf8(__value) {
+                        ::core::result::Result::Ok(__text) => self.visit_str(__text),
+                        ::core::result::Result::Err(_) => ::core::result::Result::Err(
+                            <__E as ::serde::de::Error>::invalid_value(
+                                ::serde::de::Unexpected::Bytes(__value),
+                                &self,
+                            ),
+                        ),
+                    };
+                }
+
+                fn visit_byte_buf<__E>(
+                    self,
+                    __value: #vec<::core::primitive::u8>,
+                ) -> ::core::result::Result<#ty, __E>
+                where
+                    __E: ::serde::de::Error,
+                {
+                    return match #ty_string::from_utf8(__value) {
+                        ::core::result::Result::Ok(__text) => self.visit_string(__text),
+                        ::core::result::Result::Err(__error) => ::core::result::Result::Err(
+                            <__E as ::serde::de::Error>::invalid_value(
+                                ::serde::de::Unexpected::Bytes(&__error.into_bytes()),
+                                &self,
+                            ),
+                        ),
+                    };
+                }
+            }
+
+            return ::serde::Deserializer::deserialize_string(__deserializer, __Visitor);
         });
     }
 
@@ -2171,6 +2575,7 @@ impl TextMaker {
             self.make_comparison(),
             self.make_conversions(),
             self.make_from_str(),
+            self.make_try_from(),
             self.make_default(),
             self.make_default_or_panic(),
             self.make_display(),

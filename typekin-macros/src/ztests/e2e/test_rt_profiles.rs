@@ -16,11 +16,6 @@ mod markers {
     }
 
     #[test]
-    fn version_is_nominal() {
-        is_nominal::<FormatVersion>();
-    }
-
-    #[test]
     fn limit_wrapper_is_limit() {
         is_limit::<Retries>();
     }

@@ -1,5 +1,3 @@
-use core::time::Duration;
-
 /// A friend that can hold values outside `Level`'s domain.
 pub(crate) struct Big(pub(crate) u16);
 
@@ -22,7 +20,7 @@ pub(crate) struct Level(u16);
 #[typekin::integral(domain = -100..=100, with = rt)]
 pub(crate) struct Offset(i16);
 
-/// `Wrapping` storage: the runtime's `Wrapping` arithmetic.
+/// The `wrapping` profile: the runtime's `Wrapping` arithmetic.
 #[typekin::wrapping(with = rt)]
 pub(crate) struct Ring(u8);
 
@@ -108,15 +106,6 @@ pub(crate) struct Status(String);
     friend = typekin _(Status) -> Make,
 )]
 pub(crate) struct AnyStatus(String);
-
-/// A duration's friends through the runtime's protocol.
-#[typekin::duration(
-    unit = millis,
-    domain = 1..=60_000,
-    with = rt,
-    friend = _(Duration) -> [Make, Rel],
-)]
-pub(crate) struct Timeout(Duration);
 
 /// A bitflag root whose `|` dispatches through the runtime's `Bit`.
 #[typekin::bitflag(repr = u8, with = rt, friend = self(u8) -> Bit)]

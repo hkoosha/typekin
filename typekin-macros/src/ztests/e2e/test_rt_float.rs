@@ -43,13 +43,6 @@ mod core_float {
     }
 
     #[test]
-    fn constants_are_the_primitive_ones() {
-        assert_eq!(Ratio::MANTISSA_DIGITS, f64::MANTISSA_DIGITS);
-        assert_eq!(Unit::MANTISSA_DIGITS, f32::MANTISSA_DIGITS);
-        assert_eq!(radix::<Ratio>(), 2);
-    }
-
-    #[test]
     fn borrowed_receiver_compares() {
         let (low, high) = (Reading::make(1.0), Reading::make(2.0));
         assert_eq!(low.total_cmp(&high), core::cmp::Ordering::Less);

@@ -266,22 +266,6 @@ impl FlagSite {
                 #[must_use]
                 #[inline(always)]
                 #track_caller
-                #visibility #konst fn all_named() -> Self {
-                    return Self::all();
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn all_known() -> Self {
-                    return Self::all();
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
                 #visibility #konst fn all_unknown() -> Self {
                     return Self::from_bits_retain(#all_unknown);
                 }
@@ -376,21 +360,6 @@ impl FlagSite {
                 #track_caller
                 #visibility #konst fn from_bits_truncate(__bits: #raw) -> Self {
                     return Self::from_bits_retain(#truncated);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn truncated_into_known_bits(self) -> Self {
-                    return self.truncated();
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn truncate_into_known_bits(&mut self) {
-                    self.truncate();
                 }
             },
         ]
@@ -520,7 +489,7 @@ impl FlagSite {
         .collect();
     }
 
-    /// `is_empty` … `contains_any`.
+    /// `is_empty` … `contains_all`.
     fn queries(&self) -> Vec<FlagMethod> {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
@@ -580,13 +549,6 @@ impl FlagSite {
                 #[inline(always)]
                 #visibility #konst fn contains_all(self, __that: Self) -> ::core::primitive::bool {
                     return #contains_all;
-                }
-            }),
-            Self::set(quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn contains_any(self, __that: Self) -> ::core::primitive::bool {
-                    return self.intersects(__that);
                 }
             }),
         ];
@@ -686,7 +648,7 @@ impl FlagSite {
         .collect();
     }
 
-    /// The set algebra, continued: `with` … `complement`.
+    /// The set algebra, continued: `intersection` … `complement`.
     fn operations(&self) -> Vec<FlagMethod> {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
@@ -697,29 +659,6 @@ impl FlagSite {
             .ops
             .and(&self.ops.not(&quote! { self.bits() }), &self.known);
         return [
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn with(self, __that: Self) -> Self {
-                    return self.inserted(__that);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn without(self, __that: Self) -> Self {
-                    return self.removed(__that);
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn unset(&mut self, __that: Self) {
-                    self.remove(__that);
-                }
-            },
             quote! {
                 #[must_use]
                 #[inline(always)]
@@ -865,20 +804,6 @@ impl EnumSite {
                 },
                 quote! { empty() -> #output },
                 quote! { return #value::empty(); },
-            ),
-            self.function(
-                quote! {
-                    /// `Value::all`.
-                },
-                quote! { all_named() -> #output },
-                quote! { return #value::all(); },
-            ),
-            self.function(
-                quote! {
-                    /// `Value::all`.
-                },
-                quote! { all_known() -> #output },
-                quote! { return #value::all(); },
             ),
             self.function(
                 quote! {

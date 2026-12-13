@@ -27,11 +27,16 @@ pub(crate) fn size_of_output<T>(_operation: impl FnOnce() -> T) -> usize {
     domain = 200..=60000,
     friend = _(u16) -> Make,
     error = DelayError,
+    with = core_overflowing,
 )]
 pub(crate) struct Delay(u32);
 
 /// The same without `error`.
-#[typekin::integral(domain = 200..=60000, friend = _(u16) -> Make)]
+#[typekin::integral(
+    domain = 200..=60000,
+    friend = _(u16) -> Make,
+    with = core_overflowing,
+)]
 pub(crate) struct PlainDelay(u32);
 
 #[typekin::integral(domain = ..=9, error = DigitError)]

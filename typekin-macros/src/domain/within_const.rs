@@ -4,7 +4,9 @@
 // expansion, and emits its text, every item private, into the generated
 // scope of every target with a `Within` friend, where rustc's const
 // evaluator runs it on the form the source publishes; `typekin-rt` holds
-// it as `rt::within`, which `rt` targets import (`rt::engines`). One
+// it as `rt::within`, which `rt` targets import (`rt::engines`). A target
+// emits the lines above the first heading and the parts under the headings
+// that it calls (`rt::engines::Part`), the runtime all of them. One
 // implementation serves all, which shapes the file: `//` comments only
 // (those above items become the runtime's docs), `::core` paths, no `use`,
 // no edition-specific syntax, `__typekin`-prefixed items (the generated
@@ -35,6 +37,225 @@ pub(crate) type __TypekinWithinPiece = (
 
 pub(crate) type __TypekinWithinForm<'a> =
     (::core::primitive::u128, &'a [__TypekinWithinPiece]);
+
+// -----------------------------------------------------------------------------
+// Messages
+
+// A message assembled during const evaluation, which `panic!` takes as one
+// `&str`.
+pub(crate) struct __TypekinWithinText {
+    bytes: [::core::primitive::u8; 512],
+    len: ::core::primitive::usize,
+}
+
+impl __TypekinWithinText {
+    pub(crate) const fn new() -> Self {
+        return Self {
+            bytes: [0; 512],
+            len: 0,
+        };
+    }
+
+    // Appends `__text`, dropping the characters that do not fit.
+    pub(crate) const fn push(
+        &mut self,
+        __text: &::core::primitive::str,
+    ) {
+        let __bytes = __text.as_bytes();
+        let mut __index = 0;
+        while __index < __bytes.len() {
+            let __lead = __bytes[__index];
+            let __width = if __lead < 0x80 {
+                1
+            }
+            else if __lead >= 0xf0 {
+                4
+            }
+            else if __lead >= 0xe0 {
+                3
+            }
+            else {
+                2
+            };
+            if self.len + __width > self.bytes.len() {
+                return;
+            }
+            let mut __offset = 0;
+            while __offset < __width {
+                self.bytes[self.len] = __bytes[__index + __offset];
+                self.len += 1;
+                __offset += 1;
+            }
+            __index += __width;
+        }
+    }
+
+    // Appends `__value` in decimal.
+    pub(crate) const fn push_value(
+        &mut self,
+        __value: __TypekinWithinValue,
+    ) {
+        if __value.0 {
+            self.push("-");
+        }
+        let mut __digits = [0u8; 39];
+        let mut __count = 0;
+        let mut __rest = __value.1;
+        loop {
+            __digits[__count] = b'0' + (__rest % 10) as ::core::primitive::u8;
+            __count += 1;
+            __rest /= 10;
+            if __rest == 0 {
+                break;
+            }
+        }
+        while __count > 0 && self.len < self.bytes.len() {
+            __count -= 1;
+            self.bytes[self.len] = __digits[__count];
+            self.len += 1;
+        }
+    }
+
+    pub(crate) const fn as_str(&self) -> &::core::primitive::str {
+        let (__text, _) = self.bytes.split_at(self.len);
+        return match ::core::str::from_utf8(__text) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => "",
+        };
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Outside the range
+
+// The least member of `__form` outside `__min..=__max`. Piece ends are
+// members: a piece starting below `__min` starts with one, and a piece
+// ending above `__max` holds a first member past it.
+const fn __typekin_within_outside(
+    __form: __TypekinWithinForm,
+    __min: __TypekinWithinValue,
+    __max: __TypekinWithinValue,
+) -> ::core::option::Option<__TypekinWithinValue> {
+    let (__modulus, __pieces) = __form;
+    let mut __least = ::core::option::Option::None;
+    let mut __index = 0;
+    while __index < __pieces.len() {
+        let (_, __lo_negative, __lo, __hi_negative, __hi) = __pieces[__index];
+        let (__lo, __hi) = ((__lo_negative, __lo), (__hi_negative, __hi));
+        if __typekin_within_less(__lo, __min) {
+            __least = __typekin_within_least(__least, __lo);
+        }
+        else if __typekin_within_less(__max, __hi) {
+            let __past = match __typekin_within_after(__lo, __max, __modulus) {
+                ::core::option::Option::Some(__it) => __it,
+                ::core::option::Option::None => __hi,
+            };
+            __least = __typekin_within_least(__least, __past);
+        }
+        __index += 1;
+    }
+    return __least;
+}
+
+// The least of `__start, __start + __step, …` above `__bound`; `None`
+// beyond `u128::MAX`.
+const fn __typekin_within_after(
+    __start: __TypekinWithinValue,
+    __bound: __TypekinWithinValue,
+    __step: ::core::primitive::u128,
+) -> ::core::option::Option<__TypekinWithinValue> {
+    if __typekin_within_less(__bound, __start) {
+        return ::core::option::Option::Some(__start);
+    }
+    return match __typekin_within_gap(__start, __bound) {
+        ::core::option::Option::Some(__gap) => {
+            __typekin_within_jump(__start, __gap, __step)
+        }
+        ::core::option::Option::None => ::core::option::Option::None,
+    };
+}
+
+// The least of `__start + __step, __start + 2 * __step, …` above
+// `__start + __gap`; `None` beyond `u128::MAX`.
+const fn __typekin_within_jump(
+    __start: __TypekinWithinValue,
+    __gap: ::core::primitive::u128,
+    __step: ::core::primitive::u128,
+) -> ::core::option::Option<__TypekinWithinValue> {
+    let __jumps = match (__gap / __step).checked_add(1) {
+        ::core::option::Option::Some(__it) => __it,
+        ::core::option::Option::None => return ::core::option::Option::None,
+    };
+    return match __jumps.checked_mul(__step) {
+        ::core::option::Option::Some(__jump) => {
+            __typekin_within_add(__start, __jump)
+        }
+        ::core::option::Option::None => ::core::option::Option::None,
+    };
+}
+
+// The lesser of `__least`, if any, and `__value`.
+const fn __typekin_within_least(
+    __least: ::core::option::Option<__TypekinWithinValue>,
+    __value: __TypekinWithinValue,
+) -> ::core::option::Option<__TypekinWithinValue> {
+    return match __least {
+        ::core::option::Option::Some(__it)
+            if !__typekin_within_less(__value, __it) =>
+        {
+            ::core::option::Option::Some(__it)
+        }
+        _ => ::core::option::Option::Some(__value),
+    };
+}
+
+// `__left < __right`.
+const fn __typekin_within_less(
+    __left: __TypekinWithinValue,
+    __right: __TypekinWithinValue,
+) -> ::core::primitive::bool {
+    return match (__left.0, __right.0) {
+        (true, false) => true,
+        (false, true) => false,
+        (false, false) => __left.1 < __right.1,
+        (true, true) => __left.1 > __right.1,
+    };
+}
+
+// `__value + __delta`; `None` above `u128::MAX`.
+const fn __typekin_within_add(
+    __value: __TypekinWithinValue,
+    __delta: ::core::primitive::u128,
+) -> ::core::option::Option<__TypekinWithinValue> {
+    if !__value.0 {
+        return match __value.1.checked_add(__delta) {
+            ::core::option::Option::Some(__it) => {
+                ::core::option::Option::Some((false, __it))
+            }
+            ::core::option::Option::None => ::core::option::Option::None,
+        };
+    }
+    if __delta >= __value.1 {
+        return ::core::option::Option::Some((false, __delta - __value.1));
+    }
+    return ::core::option::Option::Some((true, __value.1 - __delta));
+}
+
+// `__hi - __lo` for `__lo <= __hi`; `None` otherwise or above `u128::MAX`.
+const fn __typekin_within_gap(
+    __lo: __TypekinWithinValue,
+    __hi: __TypekinWithinValue,
+) -> ::core::option::Option<::core::primitive::u128> {
+    return match (__lo.0, __hi.0) {
+        (false, false) => __hi.1.checked_sub(__lo.1),
+        (true, true) => __lo.1.checked_sub(__hi.1),
+        (true, false) => __lo.1.checked_add(__hi.1),
+        (false, true) => ::core::option::Option::None,
+    };
+}
+
+// -----------------------------------------------------------------------------
+// Subset check
 
 // The verdict of `__typekin_within_subset`.
 pub(crate) enum __TypekinWithin {
@@ -126,87 +347,6 @@ pub(crate) const fn __typekin_within_subset(
     };
 }
 
-// The least member of `__form` outside `__min..=__max`. Piece ends are
-// members: a piece starting below `__min` starts with one, and a piece
-// ending above `__max` holds a first member past it.
-const fn __typekin_within_outside(
-    __form: __TypekinWithinForm,
-    __min: __TypekinWithinValue,
-    __max: __TypekinWithinValue,
-) -> ::core::option::Option<__TypekinWithinValue> {
-    let (__modulus, __pieces) = __form;
-    let mut __least = ::core::option::Option::None;
-    let mut __index = 0;
-    while __index < __pieces.len() {
-        let (_, __lo_negative, __lo, __hi_negative, __hi) = __pieces[__index];
-        let (__lo, __hi) = ((__lo_negative, __lo), (__hi_negative, __hi));
-        if __typekin_within_less(__lo, __min) {
-            __least = __typekin_within_least(__least, __lo);
-        }
-        else if __typekin_within_less(__max, __hi) {
-            let __past = match __typekin_within_after(__lo, __max, __modulus) {
-                ::core::option::Option::Some(__it) => __it,
-                ::core::option::Option::None => __hi,
-            };
-            __least = __typekin_within_least(__least, __past);
-        }
-        __index += 1;
-    }
-    return __least;
-}
-
-// The least of `__start, __start + __step, …` above `__bound`; `None`
-// beyond `u128::MAX`.
-const fn __typekin_within_after(
-    __start: __TypekinWithinValue,
-    __bound: __TypekinWithinValue,
-    __step: ::core::primitive::u128,
-) -> ::core::option::Option<__TypekinWithinValue> {
-    if __typekin_within_less(__bound, __start) {
-        return ::core::option::Option::Some(__start);
-    }
-    return match __typekin_within_gap(__start, __bound) {
-        ::core::option::Option::Some(__gap) => {
-            __typekin_within_jump(__start, __gap, __step)
-        }
-        ::core::option::Option::None => ::core::option::Option::None,
-    };
-}
-
-// The least of `__start + __step, __start + 2 * __step, …` above
-// `__start + __gap`; `None` beyond `u128::MAX`.
-const fn __typekin_within_jump(
-    __start: __TypekinWithinValue,
-    __gap: ::core::primitive::u128,
-    __step: ::core::primitive::u128,
-) -> ::core::option::Option<__TypekinWithinValue> {
-    let __jumps = match (__gap / __step).checked_add(1) {
-        ::core::option::Option::Some(__it) => __it,
-        ::core::option::Option::None => return ::core::option::Option::None,
-    };
-    return match __jumps.checked_mul(__step) {
-        ::core::option::Option::Some(__jump) => {
-            __typekin_within_add(__start, __jump)
-        }
-        ::core::option::Option::None => ::core::option::Option::None,
-    };
-}
-
-// The lesser of `__least`, if any, and `__value`.
-const fn __typekin_within_least(
-    __least: ::core::option::Option<__TypekinWithinValue>,
-    __value: __TypekinWithinValue,
-) -> ::core::option::Option<__TypekinWithinValue> {
-    return match __least {
-        ::core::option::Option::Some(__it)
-            if !__typekin_within_less(__value, __it) =>
-        {
-            ::core::option::Option::Some(__it)
-        }
-        _ => ::core::option::Option::Some(__value),
-    };
-}
-
 // The first point of `__lo + __offset, __lo + __offset + __step, …` up to
 // `__end` that no target piece covers. The points share one residue modulo
 // the target's modulus, so the walk only visits that residue's pieces, in
@@ -275,51 +415,6 @@ const fn __typekin_within_walk(
     }
 }
 
-// `__left < __right`.
-const fn __typekin_within_less(
-    __left: __TypekinWithinValue,
-    __right: __TypekinWithinValue,
-) -> ::core::primitive::bool {
-    return match (__left.0, __right.0) {
-        (true, false) => true,
-        (false, true) => false,
-        (false, false) => __left.1 < __right.1,
-        (true, true) => __left.1 > __right.1,
-    };
-}
-
-// `__value + __delta`; `None` above `u128::MAX`.
-const fn __typekin_within_add(
-    __value: __TypekinWithinValue,
-    __delta: ::core::primitive::u128,
-) -> ::core::option::Option<__TypekinWithinValue> {
-    if !__value.0 {
-        return match __value.1.checked_add(__delta) {
-            ::core::option::Option::Some(__it) => {
-                ::core::option::Option::Some((false, __it))
-            }
-            ::core::option::Option::None => ::core::option::Option::None,
-        };
-    }
-    if __delta >= __value.1 {
-        return ::core::option::Option::Some((false, __delta - __value.1));
-    }
-    return ::core::option::Option::Some((true, __value.1 - __delta));
-}
-
-// `__hi - __lo` for `__lo <= __hi`; `None` otherwise or above `u128::MAX`.
-const fn __typekin_within_gap(
-    __lo: __TypekinWithinValue,
-    __hi: __TypekinWithinValue,
-) -> ::core::option::Option<::core::primitive::u128> {
-    return match (__lo.0, __hi.0) {
-        (false, false) => __hi.1.checked_sub(__lo.1),
-        (true, true) => __lo.1.checked_sub(__hi.1),
-        (true, false) => __lo.1.checked_add(__hi.1),
-        (false, true) => ::core::option::Option::None,
-    };
-}
-
 // The Euclidean residue of `__value` modulo `__modulus`.
 const fn __typekin_within_residue(
     __value: __TypekinWithinValue,
@@ -343,88 +438,4 @@ pub(crate) const fn __typekin_within_gcd(
         __right = __rest;
     }
     return __left;
-}
-
-// A message assembled during const evaluation, which `panic!` takes as one
-// `&str`.
-pub(crate) struct __TypekinWithinText {
-    bytes: [::core::primitive::u8; 512],
-    len: ::core::primitive::usize,
-}
-
-impl __TypekinWithinText {
-    pub(crate) const fn new() -> Self {
-        return Self {
-            bytes: [0; 512],
-            len: 0,
-        };
-    }
-
-    // Appends `__text`, dropping the characters that do not fit.
-    pub(crate) const fn push(
-        &mut self,
-        __text: &::core::primitive::str,
-    ) {
-        let __bytes = __text.as_bytes();
-        let mut __index = 0;
-        while __index < __bytes.len() {
-            let __lead = __bytes[__index];
-            let __width = if __lead < 0x80 {
-                1
-            }
-            else if __lead >= 0xf0 {
-                4
-            }
-            else if __lead >= 0xe0 {
-                3
-            }
-            else {
-                2
-            };
-            if self.len + __width > self.bytes.len() {
-                return;
-            }
-            let mut __offset = 0;
-            while __offset < __width {
-                self.bytes[self.len] = __bytes[__index + __offset];
-                self.len += 1;
-                __offset += 1;
-            }
-            __index += __width;
-        }
-    }
-
-    // Appends `__value` in decimal.
-    pub(crate) const fn push_value(
-        &mut self,
-        __value: __TypekinWithinValue,
-    ) {
-        if __value.0 {
-            self.push("-");
-        }
-        let mut __digits = [0u8; 39];
-        let mut __count = 0;
-        let mut __rest = __value.1;
-        loop {
-            __digits[__count] = b'0' + (__rest % 10) as ::core::primitive::u8;
-            __count += 1;
-            __rest /= 10;
-            if __rest == 0 {
-                break;
-            }
-        }
-        while __count > 0 && self.len < self.bytes.len() {
-            __count -= 1;
-            self.bytes[self.len] = __digits[__count];
-            self.len += 1;
-        }
-    }
-
-    pub(crate) const fn as_str(&self) -> &::core::primitive::str {
-        let (__text, _) = self.bytes.split_at(self.len);
-        return match ::core::str::from_utf8(__text) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => "",
-        };
-    }
 }

@@ -23,7 +23,7 @@
 ///
 /// Every runtime trait builds on it. typekin implements it with `with = rt`; a hand-written impl must validate in `try_construct` exactly what the type promises.
 pub trait Typekin: Sized {
-    /// The value the wrapper holds: a primitive, a `String`, a `Duration`, or bytes.
+    /// The value the wrapper holds: a primitive or a `String`.
     type Raw;
     /// What `try_construct` rejects with, as the type's `try_make` does.
     type Error;
@@ -37,10 +37,8 @@ pub trait Typekin: Sized {
     const FAILURE_OVERFLOW: &'static ::core::primitive::str;
     /// Checked division had a zero divisor (`/` and `%` of `sequential`): `Ticket: division by zero`.
     const FAILURE_DIVISION_BY_ZERO: &'static ::core::primitive::str;
-    /// A text did not have the type's form (Serde of `bytes`): `DeviceUid: text not 24 hex digits`.
+    /// A text did not have the type's form (Serde of a bitflag value): `PermValue: text not Perm names and hex bits`.
     const FAILURE_SYNTAX: &'static ::core::primitive::str;
-    /// A character was no hex digit (Serde of `bytes`): `DeviceUid: character not a hex digit`.
-    const FAILURE_HEX_DIGIT: &'static ::core::primitive::str;
     /// `__raw` as the wrapper, or the rejection: the type's `try_make`.
     fn try_construct(
         __raw: Self::Raw
@@ -122,21 +120,10 @@ impl<__T: Nominal + ::core::cmp::Ord + TryMap + ::core::str::FromStr> Limit
     for __T
 {
 }
-/// An integer wrapper's `core_int` functions: the primitive's, with every `Self` result validated.
-pub trait CoreInt: Typekin<Raw: crate::num::Int> {
+/// An integer wrapper's `core_bits` functions and `BITS`: the primitive's, with every `Self` result validated.
+pub trait CoreBits: Typekin<Raw: crate::num::Int> {
     /// The primitive's `BITS`.
     const BITS: u32 = <Self::Raw as crate::num::Int>::BITS;
-    #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> <Self::Raw as crate::num::Int>::Unsigned {
-        let rhs = Typekin::raw(rhs);
-        return <Self::Raw as crate::num::Int>::abs_diff(
-            Typekin::raw(self),
-            rhs,
-        );
-    }
     #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return <Self::Raw as crate::num::Int>::count_ones(Typekin::raw(self));
@@ -168,34 +155,6 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
         return <Self::Raw as crate::num::Int>::trailing_ones(Typekin::raw(
             self,
         ));
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::rem_euclid(Typekin::raw(self), rhs),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::div_euclid(Typekin::raw(self), rhs),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
     }
     #[inline(always)]
     #[track_caller]
@@ -256,18 +215,6 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
         return <Self::Raw as crate::num::Int>::checked_ilog10(Typekin::raw(
             self,
         ));
-    }
-    #[inline(always)]
-    fn to_be_bytes(self) -> <Self::Raw as crate::num::Int>::Bytes {
-        return <Self::Raw as crate::num::Int>::to_be_bytes(Typekin::raw(self));
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> <Self::Raw as crate::num::Int>::Bytes {
-        return <Self::Raw as crate::num::Int>::to_le_bytes(Typekin::raw(self));
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> <Self::Raw as crate::num::Int>::Bytes {
-        return <Self::Raw as crate::num::Int>::to_ne_bytes(Typekin::raw(self));
     }
     #[inline(always)]
     #[track_caller]
@@ -417,6 +364,87 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
     }
     #[inline(always)]
     #[track_caller]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::unbounded_shl(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    fn checked_unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> ::core::option::Option<Self> {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::unbounded_shl(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::unbounded_shr(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    fn checked_unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> ::core::option::Option<Self> {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::unbounded_shr(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+}
+/// An integer wrapper's `core_bytes` functions: the primitive's, with every `Self` result validated.
+pub trait CoreBytes: Typekin<Raw: crate::num::Int> {
+    #[inline(always)]
+    fn to_be_bytes(self) -> <Self::Raw as crate::num::Int>::Bytes {
+        return <Self::Raw as crate::num::Int>::to_be_bytes(Typekin::raw(self));
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> <Self::Raw as crate::num::Int>::Bytes {
+        return <Self::Raw as crate::num::Int>::to_le_bytes(Typekin::raw(self));
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> <Self::Raw as crate::num::Int>::Bytes {
+        return <Self::Raw as crate::num::Int>::to_ne_bytes(Typekin::raw(self));
+    }
+    #[inline(always)]
+    #[track_caller]
     fn to_be(self) -> Self {
         return match Self::try_construct(<Self::Raw as crate::num::Int>::to_be(
             Typekin::raw(self),
@@ -504,6 +532,48 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
     fn from_le_bytes(bytes: <Self::Raw as crate::num::Int>::Bytes) -> Self {
         return match Self::try_construct(
             <Self::Raw as crate::num::Int>::from_le_bytes(bytes),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+}
+/// An integer wrapper's `core_math` functions: the primitive's, with every `Self` result validated.
+pub trait CoreMath: Typekin<Raw: crate::num::Int> {
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> <Self::Raw as crate::num::Int>::Unsigned {
+        let rhs = Typekin::raw(rhs);
+        return <Self::Raw as crate::num::Int>::abs_diff(
+            Typekin::raw(self),
+            rhs,
+        );
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::rem_euclid(Typekin::raw(self), rhs),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::div_euclid(Typekin::raw(self), rhs),
         ) {
             ::core::result::Result::Ok(__it) => __it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
@@ -608,246 +678,21 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
     }
     #[inline(always)]
     #[track_caller]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::unbounded_shl(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    fn checked_unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> ::core::option::Option<Self> {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::unbounded_shl(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::option::Option::None,
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::unbounded_shr(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    fn checked_unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> ::core::option::Option<Self> {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::unbounded_shr(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::option::Option::None,
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_add(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    fn checked_saturating_add(
-        self,
-        rhs: Self,
-    ) -> ::core::option::Option<Self> {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_add(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::option::Option::None,
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_sub(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    fn checked_saturating_sub(
-        self,
-        rhs: Self,
-    ) -> ::core::option::Option<Self> {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_sub(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::option::Option::None,
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_mul(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    fn checked_saturating_mul(
-        self,
-        rhs: Self,
-    ) -> ::core::option::Option<Self> {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_mul(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::option::Option::None,
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_div(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    fn checked_saturating_div(
-        self,
-        rhs: Self,
-    ) -> ::core::option::Option<Self> {
-        let rhs = Typekin::raw(rhs);
-        if <Self::Raw as crate::num::Int>::is_zero(rhs) {
-            return ::core::option::Option::None;
-        }
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_div(
-                Typekin::raw(self),
-                rhs,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::option::Option::None,
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_pow(
-                Typekin::raw(self),
-                exp,
-            ),
-        ) {
+        return match Self::try_construct(<Self::Raw as crate::num::Int>::pow(
+            Typekin::raw(self),
+            exp,
+        )) {
             ::core::result::Result::Ok(__it) => __it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
-    #[inline(always)]
-    fn checked_saturating_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> ::core::option::Option<Self> {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::saturating_pow(
-                Typekin::raw(self),
-                exp,
-            ),
-        ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::option::Option::None,
-        };
-    }
+}
+/// An integer wrapper's `core_wrapping` functions: the primitive's, with every `Self` result validated.
+pub trait CoreWrapping: Typekin<Raw: crate::num::Int> {
     #[inline(always)]
     #[track_caller]
     fn wrapping_add(
@@ -1225,109 +1070,18 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
+}
+/// An integer wrapper's `core_saturating` functions: the primitive's, with every `Self` result validated.
+pub trait CoreSaturating: Typekin<Raw: crate::num::Int> {
     #[inline(always)]
     #[track_caller]
-    fn pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return match Self::try_construct(<Self::Raw as crate::num::Int>::pow(
-            Typekin::raw(self),
-            exp,
-        )) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn strict_add(
+    fn saturating_add(
         self,
         rhs: Self,
     ) -> Self {
         let rhs = Typekin::raw(rhs);
         return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_add(Typekin::raw(self), rhs),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_sub(Typekin::raw(self), rhs),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn strict_neg(self) -> Self {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_neg(Typekin::raw(self)),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_mul(Typekin::raw(self), rhs),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_div(Typekin::raw(self), rhs),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_rem(Typekin::raw(self), rhs),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        let rhs = Typekin::raw(rhs);
-        return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_div_euclid(
+            <Self::Raw as crate::num::Int>::saturating_add(
                 Typekin::raw(self),
                 rhs,
             ),
@@ -1337,14 +1091,32 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
         };
     }
     #[inline(always)]
+    fn checked_saturating_add(
+        self,
+        rhs: Self,
+    ) -> ::core::option::Option<Self> {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::saturating_add(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+    #[inline(always)]
     #[track_caller]
-    fn strict_rem_euclid(
+    fn saturating_sub(
         self,
         rhs: Self,
     ) -> Self {
         let rhs = Typekin::raw(rhs);
         return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_rem_euclid(
+            <Self::Raw as crate::num::Int>::saturating_sub(
                 Typekin::raw(self),
                 rhs,
             ),
@@ -1354,44 +1126,132 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
         };
     }
     #[inline(always)]
-    #[track_caller]
-    fn strict_shl(
+    fn checked_saturating_sub(
         self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
+        rhs: Self,
+    ) -> ::core::option::Option<Self> {
+        let rhs = Typekin::raw(rhs);
         return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_shl(Typekin::raw(self), rhs),
+            <Self::Raw as crate::num::Int>::saturating_sub(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::saturating_mul(
+                Typekin::raw(self),
+                rhs,
+            ),
         ) {
             ::core::result::Result::Ok(__it) => __it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
     #[inline(always)]
-    #[track_caller]
-    fn strict_shr(
+    fn checked_saturating_mul(
         self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
+        rhs: Self,
+    ) -> ::core::option::Option<Self> {
+        let rhs = Typekin::raw(rhs);
         return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_shr(Typekin::raw(self), rhs),
+            <Self::Raw as crate::num::Int>::saturating_mul(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::saturating_div(
+                Typekin::raw(self),
+                rhs,
+            ),
         ) {
             ::core::result::Result::Ok(__it) => __it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
     #[inline(always)]
+    fn checked_saturating_div(
+        self,
+        rhs: Self,
+    ) -> ::core::option::Option<Self> {
+        let rhs = Typekin::raw(rhs);
+        if <Self::Raw as crate::num::Int>::is_zero(rhs) {
+            return ::core::option::Option::None;
+        }
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::saturating_div(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+    #[inline(always)]
     #[track_caller]
-    fn strict_pow(
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
         return match Self::try_construct(
-            <Self::Raw as crate::num::Int>::strict_pow(Typekin::raw(self), exp),
+            <Self::Raw as crate::num::Int>::saturating_pow(
+                Typekin::raw(self),
+                exp,
+            ),
         ) {
             ::core::result::Result::Ok(__it) => __it,
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
+    #[inline(always)]
+    fn checked_saturating_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> ::core::option::Option<Self> {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::saturating_pow(
+                Typekin::raw(self),
+                exp,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+}
+/// An integer wrapper's `core_overflowing` functions: the primitive's, with every `Self` result validated.
+pub trait CoreOverflowing: Typekin<Raw: crate::num::Int> {
     #[inline(always)]
     #[track_caller]
     fn overflowing_add(
@@ -1625,8 +1485,189 @@ pub trait CoreInt: Typekin<Raw: crate::num::Int> {
         );
     }
 }
-/// The `core_int` functions of a signed integer wrapper.
-pub trait SignedCoreInt: CoreInt + Typekin<Raw: crate::num::SignedInt> {
+/// An integer wrapper's `core_strict` functions: the primitive's, with every `Self` result validated.
+pub trait CoreStrict: Typekin<Raw: crate::num::Int> {
+    #[inline(always)]
+    #[track_caller]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_add(Typekin::raw(self), rhs),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_sub(Typekin::raw(self), rhs),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_neg(self) -> Self {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_neg(Typekin::raw(self)),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_mul(Typekin::raw(self), rhs),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_div(Typekin::raw(self), rhs),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_rem(Typekin::raw(self), rhs),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_div_euclid(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        let rhs = Typekin::raw(rhs);
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_rem_euclid(
+                Typekin::raw(self),
+                rhs,
+            ),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_shl(Typekin::raw(self), rhs),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_shr(Typekin::raw(self), rhs),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+    #[inline(always)]
+    #[track_caller]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::Int>::strict_pow(Typekin::raw(self), exp),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+}
+/// The `core_bits` functions of a signed integer wrapper.
+pub trait SignedCoreBits:
+    CoreBits + Typekin<Raw: crate::num::SignedInt>
+{
+    #[inline(always)]
+    fn checked_isqrt(self) -> ::core::option::Option<Self> {
+        return match <Self::Raw as crate::num::SignedInt>::checked_isqrt(
+            Typekin::raw(self),
+        ) {
+            ::core::option::Option::Some(__value) => {
+                match Self::try_construct(__value) {
+                    ::core::result::Result::Ok(__it) => {
+                        ::core::option::Option::Some(__it)
+                    }
+                    ::core::result::Result::Err(_) => {
+                        ::core::option::Option::None
+                    }
+                }
+            }
+            ::core::option::Option::None => ::core::option::Option::None,
+        };
+    }
+}
+/// The `core_math` functions of a signed integer wrapper.
+pub trait SignedCoreMath:
+    CoreMath + Typekin<Raw: crate::num::SignedInt>
+{
     #[inline(always)]
     #[track_caller]
     fn abs(self) -> Self {
@@ -1700,29 +1741,16 @@ pub trait SignedCoreInt: CoreInt + Typekin<Raw: crate::num::SignedInt> {
             ::core::option::Option::None => ::core::option::Option::None,
         };
     }
-    #[inline(always)]
-    fn checked_isqrt(self) -> ::core::option::Option<Self> {
-        return match <Self::Raw as crate::num::SignedInt>::checked_isqrt(
-            Typekin::raw(self),
-        ) {
-            ::core::option::Option::Some(__value) => {
-                match Self::try_construct(__value) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
-                    }
-                    ::core::result::Result::Err(_) => {
-                        ::core::option::Option::None
-                    }
-                }
-            }
-            ::core::option::Option::None => ::core::option::Option::None,
-        };
-    }
+}
+/// The `core_wrapping` functions of a signed integer wrapper.
+pub trait SignedCoreWrapping:
+    CoreWrapping + Typekin<Raw: crate::num::SignedInt>
+{
     #[inline(always)]
     #[track_caller]
-    fn strict_abs(self) -> Self {
+    fn wrapping_abs(self) -> Self {
         return match Self::try_construct(
-            <Self::Raw as crate::num::SignedInt>::strict_abs(Typekin::raw(
+            <Self::Raw as crate::num::SignedInt>::wrapping_abs(Typekin::raw(
                 self,
             )),
         ) {
@@ -1730,6 +1758,24 @@ pub trait SignedCoreInt: CoreInt + Typekin<Raw: crate::num::SignedInt> {
             ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
         };
     }
+    #[inline(always)]
+    fn checked_wrapping_abs(self) -> ::core::option::Option<Self> {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::SignedInt>::wrapping_abs(Typekin::raw(
+                self,
+            )),
+        ) {
+            ::core::result::Result::Ok(__it) => {
+                ::core::option::Option::Some(__it)
+            }
+            ::core::result::Result::Err(_) => ::core::option::Option::None,
+        };
+    }
+}
+/// The `core_saturating` functions of a signed integer wrapper.
+pub trait SignedCoreSaturating:
+    CoreSaturating + Typekin<Raw: crate::num::SignedInt>
+{
     #[inline(always)]
     #[track_caller]
     fn saturating_neg(self) -> Self {
@@ -1780,31 +1826,11 @@ pub trait SignedCoreInt: CoreInt + Typekin<Raw: crate::num::SignedInt> {
             ::core::result::Result::Err(_) => ::core::option::Option::None,
         };
     }
-    #[inline(always)]
-    #[track_caller]
-    fn wrapping_abs(self) -> Self {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::SignedInt>::wrapping_abs(Typekin::raw(
-                self,
-            )),
-        ) {
-            ::core::result::Result::Ok(__it) => __it,
-            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
-        };
-    }
-    #[inline(always)]
-    fn checked_wrapping_abs(self) -> ::core::option::Option<Self> {
-        return match Self::try_construct(
-            <Self::Raw as crate::num::SignedInt>::wrapping_abs(Typekin::raw(
-                self,
-            )),
-        ) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::option::Option::Some(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::option::Option::None,
-        };
-    }
+}
+/// The `core_overflowing` functions of a signed integer wrapper.
+pub trait SignedCoreOverflowing:
+    CoreOverflowing + Typekin<Raw: crate::num::SignedInt>
+{
     #[inline(always)]
     #[track_caller]
     fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
@@ -1823,9 +1849,26 @@ pub trait SignedCoreInt: CoreInt + Typekin<Raw: crate::num::SignedInt> {
         );
     }
 }
-/// The `core_int` functions of an unsigned integer wrapper.
-pub trait UnsignedCoreInt:
-    CoreInt + Typekin<Raw: crate::num::UnsignedInt>
+/// The `core_strict` functions of a signed integer wrapper.
+pub trait SignedCoreStrict:
+    CoreStrict + Typekin<Raw: crate::num::SignedInt>
+{
+    #[inline(always)]
+    #[track_caller]
+    fn strict_abs(self) -> Self {
+        return match Self::try_construct(
+            <Self::Raw as crate::num::SignedInt>::strict_abs(Typekin::raw(
+                self,
+            )),
+        ) {
+            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Err(_) => crate::fail(Self::FAILURE_RESULT),
+        };
+    }
+}
+/// The `core_bits` functions of an unsigned integer wrapper.
+pub trait UnsignedCoreBits:
+    CoreBits + Typekin<Raw: crate::num::UnsignedInt>
 {
     #[inline(always)]
     fn is_power_of_two(self) -> ::core::primitive::bool {
@@ -1834,14 +1877,19 @@ pub trait UnsignedCoreInt:
         );
     }
     #[inline(always)]
-    fn cast_signed(self) -> <Self::Raw as crate::num::UnsignedInt>::Signed {
-        return <Self::Raw as crate::num::UnsignedInt>::cast_signed(
+    fn bit_width(self) -> ::core::primitive::u32 {
+        return <Self::Raw as crate::num::UnsignedInt>::bit_width(
             Typekin::raw(self),
         );
     }
+}
+/// The `core_math` functions of an unsigned integer wrapper.
+pub trait UnsignedCoreMath:
+    CoreMath + Typekin<Raw: crate::num::UnsignedInt>
+{
     #[inline(always)]
-    fn bit_width(self) -> ::core::primitive::u32 {
-        return <Self::Raw as crate::num::UnsignedInt>::bit_width(
+    fn cast_signed(self) -> <Self::Raw as crate::num::UnsignedInt>::Signed {
+        return <Self::Raw as crate::num::UnsignedInt>::cast_signed(
             Typekin::raw(self),
         );
     }
@@ -1936,9 +1984,9 @@ pub trait UnsignedCoreInt:
         return match < Self :: Raw as crate :: num :: UnsignedInt > :: checked_next_multiple_of (Typekin :: raw (self) , rhs) { :: core :: option :: Option :: Some (__value) => { match Self :: try_construct (__value) { :: core :: result :: Result :: Ok (__it) => :: core :: option :: Option :: Some (__it) , :: core :: result :: Result :: Err (_) => :: core :: option :: Option :: None , } } :: core :: option :: Option :: None => :: core :: option :: Option :: None , } ;
     }
 }
-/// The `core_int` functions of an unsigned integer wrapper that are not `const`.
-pub trait UnsignedCoreIntNonConst:
-    UnsignedCoreInt + Typekin<Raw: crate::num::UnsignedIntNonConst>
+/// The `core_math` functions of an unsigned integer wrapper that are not `const`.
+pub trait UnsignedCoreMathNonConst:
+    UnsignedCoreMath + Typekin<Raw: crate::num::UnsignedIntNonConst>
 {
     #[inline(always)]
     #[track_caller]
@@ -2052,23 +2100,8 @@ pub trait UnsignedCoreIntNonConst:
         );
     }
 }
-/// A float wrapper's `core_float` functions and constants: the primitive's, with every `Self` result validated.
+/// A float wrapper's `core_float` functions: the primitive's, with every `Self` result validated.
 pub trait CoreFloat: Typekin<Raw: crate::num::Float> {
-    /// The primitive's `RADIX`.
-    const RADIX: u32 = <Self::Raw as crate::num::Float>::RADIX;
-    /// The primitive's `MANTISSA_DIGITS`.
-    const MANTISSA_DIGITS: u32 =
-        <Self::Raw as crate::num::Float>::MANTISSA_DIGITS;
-    /// The primitive's `DIGITS`.
-    const DIGITS: u32 = <Self::Raw as crate::num::Float>::DIGITS;
-    /// The primitive's `MIN_EXP`.
-    const MIN_EXP: i32 = <Self::Raw as crate::num::Float>::MIN_EXP;
-    /// The primitive's `MAX_EXP`.
-    const MAX_EXP: i32 = <Self::Raw as crate::num::Float>::MAX_EXP;
-    /// The primitive's `MIN_10_EXP`.
-    const MIN_10_EXP: i32 = <Self::Raw as crate::num::Float>::MIN_10_EXP;
-    /// The primitive's `MAX_10_EXP`.
-    const MAX_10_EXP: i32 = <Self::Raw as crate::num::Float>::MAX_10_EXP;
     #[inline(always)]
     fn is_nan(self) -> ::core::primitive::bool {
         return <Self::Raw as crate::num::Float>::is_nan(Typekin::raw(self));
@@ -3726,17 +3759,26 @@ pub trait TextString: Text + Typekin<Raw = ::alloc::string::String> {
         return <Self as TextString>::as_string(self).capacity();
     }
 }
-/// A text wrapper's checked edits: each takes the `String`, edits it, and validates the result through `try_construct`.
+/// A text wrapper's checked edits: each takes the `String`, edits it, and validates the result through `try_construct`, or after an append through `try_construct_appended`.
 #[cfg(feature = "alloc")]
 pub trait TextEdit: TextString {
+    /// `try_construct` of `__value`, a `String` whose first `__appended_from` bytes are the text of a valid wrapper and the rest was appended to it, with `try_construct`'s result and error. The default validates the whole `String`; typekin overrides it where the validation is only declarative constraints, checking the new length and the characters from `__appended_from` on. `try_push` and `try_push_str` call it; a hand-written override must agree with `try_construct`.
+    #[inline(always)]
+    fn try_construct_appended(
+        __value: ::alloc::string::String,
+        __appended_from: ::core::primitive::usize,
+    ) -> ::core::result::Result<Self, Self::Error> {
+        return Self::try_construct(__value);
+    }
     #[inline(always)]
     fn try_push(
         self,
         __character: ::core::primitive::char,
     ) -> ::core::result::Result<Self, Self::Error> {
         let mut __value = Typekin::raw(self);
+        let __base = __value.len();
         __value.push(__character);
-        return Self::try_construct(__value);
+        return Self::try_construct_appended(__value, __base);
     }
     #[inline(always)]
     fn try_push_str(
@@ -3744,8 +3786,9 @@ pub trait TextEdit: TextString {
         __text: &::core::primitive::str,
     ) -> ::core::result::Result<Self, Self::Error> {
         let mut __value = Typekin::raw(self);
+        let __base = __value.len();
         __value.push_str(__text);
-        return Self::try_construct(__value);
+        return Self::try_construct_appended(__value, __base);
     }
     #[inline(always)]
     #[track_caller]
@@ -3850,245 +3893,6 @@ pub trait TextEdit: TextString {
         };
     }
 }
-/// A `Duration` held as a whole number of one unit, whose count the type validates (`duration`).
-pub trait UnitDuration: Typekin<Raw = ::core::time::Duration> {
-    /// `try_from_count`'s error: the count, or the type's
-    /// `{Type}CountError`.
-    type CountError;
-    /// The number of units this duration holds.
-    fn count(self) -> ::core::primitive::u64;
-    /// The duration of `__count` units, when the type's domain admits
-    /// the count.
-    fn try_from_count(
-        __count: ::core::primitive::u64
-    ) -> ::core::result::Result<Self, Self::CountError>;
-    /// `add`, or `None` where the count operation has no result or the domain rejects it.
-    #[must_use]
-    #[inline(always)]
-    fn checked_add(
-        self,
-        __rhs: Self,
-    ) -> ::core::option::Option<Self> {
-        return match ::core::primitive::u64::checked_add(
-            Self::count(self),
-            Self::count(__rhs),
-        ) {
-            ::core::option::Option::Some(__count) => {
-                match Self::try_from_count(__count) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
-                    }
-                    ::core::result::Result::Err(_) => {
-                        ::core::option::Option::None
-                    }
-                }
-            }
-            ::core::option::Option::None => ::core::option::Option::None,
-        };
-    }
-    /// `sub`, or `None` where the count operation has no result or the domain rejects it.
-    #[must_use]
-    #[inline(always)]
-    fn checked_sub(
-        self,
-        __rhs: Self,
-    ) -> ::core::option::Option<Self> {
-        return match ::core::primitive::u64::checked_sub(
-            Self::count(self),
-            Self::count(__rhs),
-        ) {
-            ::core::option::Option::Some(__count) => {
-                match Self::try_from_count(__count) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
-                    }
-                    ::core::result::Result::Err(_) => {
-                        ::core::option::Option::None
-                    }
-                }
-            }
-            ::core::option::Option::None => ::core::option::Option::None,
-        };
-    }
-    /// `mul`, or `None` where the count operation has no result or the domain rejects it.
-    #[must_use]
-    #[inline(always)]
-    fn checked_mul(
-        self,
-        __rhs: ::core::primitive::u64,
-    ) -> ::core::option::Option<Self> {
-        return match ::core::primitive::u64::checked_mul(
-            Self::count(self),
-            __rhs,
-        ) {
-            ::core::option::Option::Some(__count) => {
-                match Self::try_from_count(__count) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
-                    }
-                    ::core::result::Result::Err(_) => {
-                        ::core::option::Option::None
-                    }
-                }
-            }
-            ::core::option::Option::None => ::core::option::Option::None,
-        };
-    }
-    /// `div`, or `None` where the count operation has no result or the domain rejects it.
-    #[must_use]
-    #[inline(always)]
-    fn checked_div(
-        self,
-        __rhs: ::core::primitive::u64,
-    ) -> ::core::option::Option<Self> {
-        return match ::core::primitive::u64::checked_div(
-            Self::count(self),
-            __rhs,
-        ) {
-            ::core::option::Option::Some(__count) => {
-                match Self::try_from_count(__count) {
-                    ::core::result::Result::Ok(__it) => {
-                        ::core::option::Option::Some(__it)
-                    }
-                    ::core::result::Result::Err(_) => {
-                        ::core::option::Option::None
-                    }
-                }
-            }
-            ::core::option::Option::None => ::core::option::Option::None,
-        };
-    }
-}
-/// Fixed-width bytes written as hex digits (`bytes`).
-pub trait HexBytes<const N: ::core::primitive::usize>:
-    Typekin<Raw = [::core::primitive::u8; N]>
-{
-    /// The hex digits of `N` bytes, `[u8; 2 * N]`, which stable Rust
-    /// cannot name from `N`.
-    type Text: ::core::marker::Copy
-        + ::core::convert::AsRef<[::core::primitive::u8]>
-        + ::core::convert::AsMut<[::core::primitive::u8]>;
-    /// `Text`, zeroed: the buffer `encode` writes.
-    const BLANK: Self::Text;
-    /// Whether the digits are upper case (`fmt = hex_upper`).
-    const UPPER: ::core::primitive::bool;
-    /// `__bytes` as `2N` hex digits in the type's case.
-    #[inline]
-    fn encode(__bytes: &[::core::primitive::u8; N]) -> Self::Text {
-        let mut __text = Self::BLANK;
-        hex::encode(__bytes, Self::UPPER, __text.as_mut());
-        return __text;
-    }
-    /// The bytes of `2N` hex digits of either case.
-    #[inline]
-    fn decode(
-        __text: &::core::primitive::str
-    ) -> ::core::result::Result<[::core::primitive::u8; N], hex::Rejection>
-    {
-        return hex::decode(__text);
-    }
-}
-/// The hex codec of [`HexBytes`]: writing and reading never
-/// allocates.
-pub mod hex {
-    /// Why a text is not the hex digits of `N` bytes.
-    #[derive(
-        :: core :: clone :: Clone,
-        :: core :: marker :: Copy,
-        :: core :: fmt :: Debug,
-        :: core :: cmp :: PartialEq,
-        :: core :: cmp :: Eq,
-    )]
-    pub enum Rejection {
-        /// This many characters, all hex digits, not `2N`.
-        Length(::core::primitive::usize),
-        /// The first character that is not a hex digit.
-        Digit(::core::primitive::char),
-    }
-    /// `__bytes` as hex digits into `__text`, which holds two per byte,
-    /// most significant nibble first.
-    #[inline]
-    #[allow(
-        clippy::chunks_exact_to_as_chunks,
-        reason = "the loop is the one `bytes` emits inline, whose \
-                    text is an array"
-    )]
-    pub fn encode(
-        __bytes: &[::core::primitive::u8],
-        __upper: ::core::primitive::bool,
-        __text: &mut [::core::primitive::u8],
-    ) {
-        let __digits: &[::core::primitive::u8; 16] = match __upper {
-            true => b"0123456789ABCDEF",
-            false => b"0123456789abcdef",
-        };
-        for (pair, __byte) in __text.chunks_exact_mut(2).zip(__bytes) {
-            pair[0] = __digits[::core::primitive::usize::from(__byte >> 4)];
-            pair[1] = __digits[::core::primitive::usize::from(__byte & 0x0f)];
-        }
-    }
-    /// The bytes of `2N` hex digits of either case. The first
-    /// character that is not a hex digit is reported before the
-    /// length.
-    #[inline]
-    pub fn decode<const N: ::core::primitive::usize>(
-        __text: &::core::primitive::str
-    ) -> ::core::result::Result<[::core::primitive::u8; N], Rejection> {
-        let mut __bytes = [0u8; N];
-        let mut __count = 0usize;
-        for __character in __text.chars() {
-            let ::core::option::Option::Some(__digit) =
-                __character.to_digit(16)
-            else {
-                return ::core::result::Result::Err(Rejection::Digit(
-                    __character,
-                ));
-            };
-            if let ::core::option::Option::Some(__byte) =
-                __bytes.get_mut(__count / 2)
-            {
-                *__byte = (*__byte << 4) | __digit as ::core::primitive::u8;
-            }
-            __count += 1;
-        }
-        return match __count == 2 * N {
-            true => ::core::result::Result::Ok(__bytes),
-            false => ::core::result::Result::Err(Rejection::Length(__count)),
-        };
-    }
-    /// Hex digits (`HexBytes::Text`) as `Display` and `Debug`,
-    /// padded as the formatter asks.
-    #[derive(:: core :: clone :: Clone, :: core :: marker :: Copy)]
-    pub struct HexText<__T>(pub __T);
-    impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>>
-        ::core::fmt::Display for HexText<__T>
-    {
-        #[inline(always)]
-        fn fmt(
-            &self,
-            __formatter: &mut ::core::fmt::Formatter<'_>,
-        ) -> ::core::fmt::Result {
-            let __text = self.0.as_ref();
-            return match ::core::str::from_utf8(__text) {
-                ::core::result::Result::Ok(__text) => __formatter.pad(__text),
-                ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(::core::fmt::Error)
-                }
-            };
-        }
-    }
-    impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>>
-        ::core::fmt::Debug for HexText<__T>
-    {
-        #[inline(always)]
-        fn fmt(
-            &self,
-            __formatter: &mut ::core::fmt::Formatter<'_>,
-        ) -> ::core::fmt::Result {
-            return ::core::fmt::Display::fmt(self, __formatter);
-        }
-    }
-}
 /// A bitflag enum: its variants, their names and bits, and the set of flags it builds, `Value`.
 pub trait FlagEnum: ::core::marker::Copy + 'static {
     /// The set of flags, the bitflag's value type.
@@ -4144,20 +3948,6 @@ pub trait FlagEnum: ::core::marker::Copy + 'static {
     #[track_caller]
     fn empty() -> Self::Value {
         return <Self::Value as FlagSet>::empty();
-    }
-    /// `Value::all`.
-    #[must_use]
-    #[inline(always)]
-    #[track_caller]
-    fn all_named() -> Self::Value {
-        return <Self::Value as FlagSet>::all();
-    }
-    /// `Value::all`.
-    #[must_use]
-    #[inline(always)]
-    #[track_caller]
-    fn all_known() -> Self::Value {
-        return <Self::Value as FlagSet>::all();
     }
     /// `Value::all_unknown`.
     #[must_use]
@@ -4251,18 +4041,6 @@ pub trait FlagSet:
     #[must_use]
     #[inline(always)]
     #[track_caller]
-    fn all_named() -> Self {
-        return Self::all();
-    }
-    #[must_use]
-    #[inline(always)]
-    #[track_caller]
-    fn all_known() -> Self {
-        return Self::all();
-    }
-    #[must_use]
-    #[inline(always)]
-    #[track_caller]
     fn all_unknown() -> Self {
         return Self::from_bits_retain(crate::num::Int::bit_not(Self::ALL));
     }
@@ -4327,17 +4105,6 @@ pub trait FlagSet:
             __bits,
             Self::ALL,
         ));
-    }
-    #[must_use]
-    #[inline(always)]
-    #[track_caller]
-    fn truncated_into_known_bits(self) -> Self {
-        return self.truncated();
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn truncate_into_known_bits(&mut self) {
-        self.truncate();
     }
     #[must_use]
     #[inline(always)]
@@ -4411,14 +4178,6 @@ pub trait FlagSet:
             crate::num::Int::bit_and(self.bits(), __that.bits()),
             __that.bits(),
         ));
-    }
-    #[must_use]
-    #[inline(always)]
-    fn contains_any(
-        self,
-        __that: Self,
-    ) -> ::core::primitive::bool {
-        return self.intersects(__that);
     }
     #[must_use]
     #[inline(always)]
@@ -4509,32 +4268,6 @@ pub trait FlagSet:
     #[track_caller]
     fn clear(&mut self) {
         *self = Self::empty();
-    }
-    #[must_use]
-    #[inline(always)]
-    #[track_caller]
-    fn with(
-        self,
-        __that: Self,
-    ) -> Self {
-        return self.inserted(__that);
-    }
-    #[must_use]
-    #[inline(always)]
-    #[track_caller]
-    fn without(
-        self,
-        __that: Self,
-    ) -> Self {
-        return self.removed(__that);
-    }
-    #[inline(always)]
-    #[track_caller]
-    fn unset(
-        &mut self,
-        __that: Self,
-    ) {
-        self.remove(__that);
     }
     #[must_use]
     #[inline(always)]
@@ -4921,12 +4654,9 @@ pub mod serde {
     use super::{
         FlagEnum,
         FlagSet,
-        HexBytes,
         Text,
         Typekin,
-        UnitDuration,
         flags,
-        hex,
     };
     /// `__value` as its raw value.
     #[inline(always)]
@@ -4969,43 +4699,6 @@ pub mod serde {
             ),
         };
     }
-    /// A duration as its count.
-    #[inline(always)]
-    pub fn serialize_count<__T, __S>(
-        __value: &__T,
-        __serializer: __S,
-    ) -> ::core::result::Result<__S::Ok, __S::Error>
-    where
-        __T: UnitDuration + ::core::marker::Copy,
-        __S: ::serde::Serializer,
-    {
-        return ::serde::Serializer::serialize_u64(
-            __serializer,
-            UnitDuration::count(*__value),
-        );
-    }
-    /// A count, validated through `try_from_count`; a rejection is
-    /// `FAILURE_VALUE` and the count.
-    #[inline(always)]
-    pub fn deserialize_count<'__de, __T, __D>(
-        __deserializer: __D
-    ) -> ::core::result::Result<__T, __D::Error>
-    where
-        __T: UnitDuration,
-        __D: ::serde::Deserializer<'__de>,
-    {
-        let __count = <::core::primitive::u64 as ::serde::Deserialize<
-            '__de,
-        >>::deserialize(__deserializer)?;
-        return match __T::try_from_count(__count) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::result::Result::Ok(__it)
-            }
-            ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                rejected(__T::FAILURE_VALUE, __count),
-            ),
-        };
-    }
     /// A rejection (ADR 0007): the static `message`, then `: ` and the
     /// `__context` read.
     #[inline(always)]
@@ -5032,191 +4725,6 @@ pub mod serde {
             __serializer,
             Text::as_str(__value),
         );
-    }
-    /// `__value` as its hex digits, or a tuple of its bytes.
-    #[inline(always)]
-    pub fn serialize_hex<const N: ::core::primitive::usize, __T, __S>(
-        __value: &__T,
-        __serializer: __S,
-    ) -> ::core::result::Result<__S::Ok, __S::Error>
-    where
-        __T: HexBytes<N> + ::core::marker::Copy,
-        __S: ::serde::Serializer,
-    {
-        let __bytes = Typekin::raw(*__value);
-        if ::serde::Serializer::is_human_readable(&__serializer) {
-            let __text = __T::encode(&__bytes);
-            return match ::core::str::from_utf8(__text.as_ref()) {
-                ::core::result::Result::Ok(__text) => {
-                    ::serde::Serializer::serialize_str(__serializer, __text)
-                }
-                ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                    <__S::Error as ::serde::ser::Error>::custom(
-                        "typekin hex encoding violated",
-                    ),
-                ),
-            };
-        }
-        let mut __tuple =
-            ::serde::Serializer::serialize_tuple(__serializer, N)?;
-        for __byte in &__bytes {
-            ::serde::ser::SerializeTuple::serialize_element(
-                &mut __tuple,
-                __byte,
-            )?;
-        }
-        return ::serde::ser::SerializeTuple::end(__tuple);
-    }
-    /// Hex digits of either case, or `N` bytes, validated through
-    /// `try_construct`.
-    #[inline(always)]
-    pub fn deserialize_hex<'__de, const N: ::core::primitive::usize, __T, __D>(
-        __deserializer: __D
-    ) -> ::core::result::Result<__T, __D::Error>
-    where
-        __T: HexBytes<N>,
-        __D: ::serde::Deserializer<'__de>,
-    {
-        if ::serde::Deserializer::is_human_readable(&__deserializer) {
-            return ::serde::Deserializer::deserialize_str(
-                __deserializer,
-                HexVisitor::<N, __T>(::core::marker::PhantomData),
-            );
-        }
-        return ::serde::Deserializer::deserialize_tuple(
-            __deserializer,
-            N,
-            BytesVisitor::<N, __T>(::core::marker::PhantomData),
-        );
-    }
-    /// Reads the hex text, either case.
-    struct HexVisitor<const N: ::core::primitive::usize, __T>(
-        ::core::marker::PhantomData<__T>,
-    );
-    impl<'__de, const N: ::core::primitive::usize, __T: HexBytes<N>>
-        ::serde::de::Visitor<'__de> for HexVisitor<N, __T>
-    {
-        type Value = __T;
-        #[inline(always)]
-        fn expecting(
-            &self,
-            __formatter: &mut ::core::fmt::Formatter<'_>,
-        ) -> ::core::fmt::Result {
-            return __formatter
-                .write_fmt(::core::format_args!("{} hex digits", 2 * N));
-        }
-        #[inline(always)]
-        fn visit_str<__E>(
-            self,
-            __text: &::core::primitive::str,
-        ) -> ::core::result::Result<__T, __E>
-        where
-            __E: ::serde::de::Error,
-        {
-            let __bytes = match __T::decode(__text) {
-                ::core::result::Result::Ok(__bytes) => __bytes,
-                ::core::result::Result::Err(hex::Rejection::Length(
-                    __count,
-                )) => {
-                    return ::core::result::Result::Err(rejected(
-                        __T::FAILURE_SYNTAX,
-                        __count,
-                    ));
-                }
-                ::core::result::Result::Err(hex::Rejection::Digit(
-                    __character,
-                )) => {
-                    return ::core::result::Result::Err(rejected(
-                        __T::FAILURE_HEX_DIGIT,
-                        __character.escape_debug(),
-                    ));
-                }
-            };
-            return match __T::try_construct(__bytes) {
-                ::core::result::Result::Ok(__it) => {
-                    ::core::result::Result::Ok(__it)
-                }
-                ::core::result::Result::Err(_) => ::core::result::Result::Err(
-                    rejected(__T::FAILURE_VALUE, __text),
-                ),
-            };
-        }
-    }
-    /// Reads `N` bytes: a tuple, as `[u8; N]` writes itself, or a byte
-    /// string.
-    struct BytesVisitor<const N: ::core::primitive::usize, __T>(
-        ::core::marker::PhantomData<__T>,
-    );
-    impl<'__de, const N: ::core::primitive::usize, __T: HexBytes<N>>
-        ::serde::de::Visitor<'__de> for BytesVisitor<N, __T>
-    {
-        type Value = __T;
-        #[inline(always)]
-        fn expecting(
-            &self,
-            __formatter: &mut ::core::fmt::Formatter<'_>,
-        ) -> ::core::fmt::Result {
-            return __formatter.write_fmt(::core::format_args!("{} bytes", N));
-        }
-        #[inline(always)]
-        fn visit_seq<__A>(
-            self,
-            mut __sequence: __A,
-        ) -> ::core::result::Result<__T, __A::Error>
-        where
-            __A: ::serde::de::SeqAccess<'__de>,
-        {
-            let mut __bytes = [0u8; N];
-            for (__index, __byte) in __bytes.iter_mut().enumerate() {
-                *__byte = match ::serde::de::SeqAccess::next_element::<
-                    ::core::primitive::u8,
-                >(&mut __sequence)?
-                {
-                    ::core::option::Option::Some(__byte) => __byte,
-                    ::core::option::Option::None => {
-                        return ::core::result::Result::Err(
-                            <__A::Error as ::serde::de::Error>::invalid_length(
-                                __index,
-                                &self,
-                            ),
-                        );
-                    }
-                };
-            }
-            return __admit(__bytes);
-        }
-        #[inline(always)]
-        fn visit_bytes<__E>(
-            self,
-            __value: &[::core::primitive::u8],
-        ) -> ::core::result::Result<__T, __E>
-        where
-            __E: ::serde::de::Error,
-        {
-            return match < [:: core :: primitive :: u8 ; N] as :: core :: convert :: TryFrom < & [:: core :: primitive :: u8] >> :: try_from (__value) { :: core :: result :: Result :: Ok (__bytes) => __admit (__bytes) , :: core :: result :: Result :: Err (_) => :: core :: result :: Result :: Err (__E :: invalid_length (__value . len () , & self) ,) , } ;
-        }
-    }
-    /// Validates bytes read without text; a rejection appends them as
-    /// hex.
-    #[inline(always)]
-    fn __admit<const N: ::core::primitive::usize, __T, __E>(
-        __bytes: [::core::primitive::u8; N]
-    ) -> ::core::result::Result<__T, __E>
-    where
-        __T: HexBytes<N>,
-        __E: ::serde::de::Error,
-    {
-        return match __T::try_construct(__bytes) {
-            ::core::result::Result::Ok(__it) => {
-                ::core::result::Result::Ok(__it)
-            }
-            ::core::result::Result::Err(_) => {
-                ::core::result::Result::Err(rejected(
-                    __T::FAILURE_VALUE,
-                    hex::HexText(__T::encode(&__bytes)),
-                ))
-            }
-        };
     }
     /// How a bitflag reads and writes itself: names in human-readable
     /// formats and the raw value otherwise (`serde = auto`), always
@@ -5645,18 +5153,18 @@ pub trait ArithAmount<W: Typekin, Op> {
     /// The operator without `checked`: panics where it fails.
     fn compute(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> W::Raw;
     /// The operator under `checked`: `None` where there is no
     /// result.
     fn report(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw>;
     /// The operator's checked form (ADR 0021).
     fn checked(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw>;
 }
 /// How an arithmetic computes the unary operator `Op`.
@@ -5937,85 +5445,57 @@ where
 impl<W: Typekin> ArithAmount<W, op::Shl> for Primitive
 where
     W::Raw: crate::num::Int
-        + ::core::ops::Shl<::core::primitive::usize, Output = W::Raw>,
+        + ::core::ops::Shl<::core::primitive::u32, Output = W::Raw>,
 {
     #[inline(always)]
     #[track_caller]
     fn compute(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> W::Raw {
         return __lhs << __rhs;
     }
     #[inline(always)]
     fn report(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shl(__rhs as ::core::primitive::u32)
-        };
+        return __lhs.checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shl(__rhs as ::core::primitive::u32)
-        };
+        return __lhs.checked_shl(__rhs);
     }
 }
 impl<W: Typekin> ArithAmount<W, op::Shr> for Primitive
 where
     W::Raw: crate::num::Int
-        + ::core::ops::Shr<::core::primitive::usize, Output = W::Raw>,
+        + ::core::ops::Shr<::core::primitive::u32, Output = W::Raw>,
 {
     #[inline(always)]
     #[track_caller]
     fn compute(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> W::Raw {
         return __lhs >> __rhs;
     }
     #[inline(always)]
     fn report(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shr(__rhs as ::core::primitive::u32)
-        };
+        return __lhs.checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shr(__rhs as ::core::primitive::u32)
-        };
+        return __lhs.checked_shr(__rhs);
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Neg> for Primitive
@@ -6314,27 +5794,23 @@ where
     #[track_caller]
     fn compute(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return __lhs.wrapping_shl(__rhs as ::core::primitive::u32);
+        return __lhs.wrapping_shl(__rhs);
     }
     #[inline(always)]
     fn report(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(
-            __lhs.wrapping_shl(__rhs as ::core::primitive::u32),
-        );
+        return ::core::option::Option::Some(__lhs.wrapping_shl(__rhs));
     }
     #[inline(always)]
     fn checked(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(
-            __lhs.wrapping_shl(__rhs as ::core::primitive::u32),
-        );
+        return ::core::option::Option::Some(__lhs.wrapping_shl(__rhs));
     }
 }
 impl<W: Typekin> ArithAmount<W, op::Shr> for Wrapping
@@ -6345,27 +5821,23 @@ where
     #[track_caller]
     fn compute(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return __lhs.wrapping_shr(__rhs as ::core::primitive::u32);
+        return __lhs.wrapping_shr(__rhs);
     }
     #[inline(always)]
     fn report(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(
-            __lhs.wrapping_shr(__rhs as ::core::primitive::u32),
-        );
+        return ::core::option::Option::Some(__lhs.wrapping_shr(__rhs));
     }
     #[inline(always)]
     fn checked(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return ::core::option::Option::Some(
-            __lhs.wrapping_shr(__rhs as ::core::primitive::u32),
-        );
+        return ::core::option::Option::Some(__lhs.wrapping_shr(__rhs));
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Neg> for Wrapping
@@ -6669,16 +6141,9 @@ where
     #[track_caller]
     fn compute(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return match if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shl(__rhs as ::core::primitive::u32)
-        } {
+        return match __lhs.checked_shl(__rhs) {
             ::core::option::Option::Some(__value) => __value,
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
         };
@@ -6686,30 +6151,16 @@ where
     #[inline(always)]
     fn report(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shl(__rhs as ::core::primitive::u32)
-        };
+        return __lhs.checked_shl(__rhs);
     }
     #[inline(always)]
     fn checked(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shl(__rhs as ::core::primitive::u32)
-        };
+        return __lhs.checked_shl(__rhs);
     }
 }
 impl<W: Typekin> ArithAmount<W, op::Shr> for Sequential
@@ -6720,16 +6171,9 @@ where
     #[track_caller]
     fn compute(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> W::Raw {
-        return match if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shr(__rhs as ::core::primitive::u32)
-        } {
+        return match __lhs.checked_shr(__rhs) {
             ::core::option::Option::Some(__value) => __value,
             ::core::option::Option::None => crate::fail(W::FAILURE_OVERFLOW),
         };
@@ -6737,30 +6181,16 @@ where
     #[inline(always)]
     fn report(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shr(__rhs as ::core::primitive::u32)
-        };
+        return __lhs.checked_shr(__rhs);
     }
     #[inline(always)]
     fn checked(
         __lhs: W::Raw,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<W::Raw> {
-        return if __rhs
-            > ::core::primitive::u32::MAX as ::core::primitive::usize
-        {
-            ::core::option::Option::None
-        }
-        else {
-            __lhs.checked_shr(__rhs as ::core::primitive::u32)
-        };
+        return __lhs.checked_shr(__rhs);
     }
 }
 impl<W: Typekin> ArithUnary<W, op::Neg> for Sequential
@@ -7915,7 +7345,7 @@ pub trait Shift<Token>: Aspects {
     #[track_caller]
     fn shl(
         self,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> <<Self as Aspects>::Level as Level<Self>>::Out<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
@@ -7942,7 +7372,7 @@ pub trait Shift<Token>: Aspects {
     #[inline(always)]
     fn checked_shl(
         self,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
@@ -7974,7 +7404,7 @@ pub trait Shift<Token>: Aspects {
     #[track_caller]
     fn shr(
         self,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> <<Self as Aspects>::Level as Level<Self>>::Out<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
@@ -8001,7 +7431,7 @@ pub trait Shift<Token>: Aspects {
     #[inline(always)]
     fn checked_shr(
         self,
-        __rhs: ::core::primitive::usize,
+        __rhs: ::core::primitive::u32,
     ) -> ::core::option::Option<
         <<Self as Aspects>::Produce as Produce<Self>>::Out,
     >
@@ -8065,24 +7495,34 @@ pub mod prelude {
         Construct,
         CoreAscii,
         CoreAsciiNonConst,
+        CoreBits,
+        CoreBytes,
         CoreFloat,
         CoreFloatNonConst,
         CoreFloatUnordered,
-        CoreInt,
+        CoreMath,
+        CoreOverflowing,
+        CoreSaturating,
+        CoreStrict,
+        CoreWrapping,
         Counter,
         FlagEnum,
         FlagEnumNonConst,
         FlagSet,
         FlagSetNonConst,
-        HexBytes,
         Map,
-        SignedCoreInt,
+        SignedCoreBits,
+        SignedCoreMath,
+        SignedCoreOverflowing,
+        SignedCoreSaturating,
+        SignedCoreStrict,
+        SignedCoreWrapping,
         Text,
         TryIntoPrim,
         TryMap,
         Typekin,
-        UnitDuration,
-        UnsignedCoreInt,
-        UnsignedCoreIntNonConst,
+        UnsignedCoreBits,
+        UnsignedCoreMath,
+        UnsignedCoreMathNonConst,
     };
 }

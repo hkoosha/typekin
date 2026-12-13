@@ -9,8 +9,8 @@
   `typekin-macros/src/integral/maker.rs` (`fixed_form`), `typekin-macros/src/integral/friend.rs` (`emitted_trait`),
   `typekin-macros/src/integral/float.rs` (`float_make_clamped`), `typekin-macros/examples/my_panic_at.rs`,
   `typekin-macros/src/ztests/e2e/fx_panic_at.rs`, `typekin-macros/src/ztests/e2e/test_panic_at.rs`; ADR 0005, ADR 0007,
-  ADR 0009, ADR 0014, ADR 0016, ADR 0017, ADR 0019, ADR 0020, ADR 0021, ADR 0022, ADR 0024, ADR 0025, ADR 0026, ADR
-  0027, ADR 0028, ADR 0038
+  ADR 0009, ADR 0014, ADR 0016, ADR 0019, ADR 0020, ADR 0021, ADR 0022, ADR 0024, ADR 0025, ADR 0026, ADR 0027, ADR
+  0028, ADR 0038
 
 ## Context
 
@@ -41,8 +41,8 @@ and how they compute (ADR 0014).
   `profile = [checked, sequential]` are the same type; `profile = checked` alone keeps `int`'s arithmetic. Integral and
   float take it (floats accept `int`, `point`, and `checked`). A fixed-profile macro takes no `profile`, so a checked
   counter, limit, or saturating type is written with `integral`: `#[typekin::integral(profile = [counter, checked])]`.
-  Bitflag's `integral = [..]` rejects `profile` ("profile is selected by this macro", ADR 0028), and a version takes
-  none, since nothing in it panics (ADR 0017); neither has a checked form.
+  Bitflag's `integral = [..]` rejects `profile` ("profile is selected by this macro", ADR 0028), so it has no checked
+  form.
 
 - **Every failure is reported.** `Maker::compute` checks each one: validation, `sequential` and `int` overflow (checked
   arithmetic), division by zero, `MIN / -1`, and a shift by `BITS` or more. Wrapping and saturating profiles keep their
@@ -75,8 +75,8 @@ and how they compute (ADR 0014).
   - `map` (`try_map` remains);
   - assignment operators; an explicit `with = assign` is an error ("assign cannot report failure; the `checked` profile
     removes assignment operators", ADR 0020);
-  - the `core_int`, `core_float`, and `float_math` functions returning a validated `Self` (`checked_*` and reads
-    remain); an explicit `with = float_math` is an error;
+  - the `core_*` and `float_math` functions returning a validated `Self` (`checked_*` and reads remain); an explicit
+    `with = float_math` is an error;
   - `ilog*`, which panic in `core`, where division is checked;
   - float `make_clamped`, which panics on NaN (ADR 0027).
 

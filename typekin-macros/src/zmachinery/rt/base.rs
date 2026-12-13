@@ -71,14 +71,8 @@ pub(crate) const RUNTIME_FAILURES: &[RuntimeFailure] = &[
     RuntimeFailure {
         failure: Failure::Syntax,
         name: "FAILURE_SYNTAX",
-        doc: "A text did not have the type's form (Serde of `bytes`): \
-            `DeviceUid: text not 24 hex digits`.",
-    },
-    RuntimeFailure {
-        failure: Failure::HexDigit,
-        name: "FAILURE_HEX_DIGIT",
-        doc: "A character was no hex digit (Serde of `bytes`): \
-            `DeviceUid: character not a hex digit`.",
+        doc: "A text did not have the type's form (Serde of a bitflag \
+            value): `PermValue: text not Perm names and hex bits`.",
     },
 ];
 
@@ -99,13 +93,14 @@ pub(crate) struct BaseParts {
     pub(crate) raw_body: TokenStream,
 }
 
-/// `MIN`, `MAX`, and `DOMAIN` (ADR 0023): the domain as written
-/// and, per group of pointer widths that has them, the least and the
-/// greatest valid value, built without validation. The inherent constants
-/// and the runtime's `Bounded` are both written from it, so they hold the
-/// same tokens.
+/// `MIN`, `MAX`, and `DOMAIN` (ADR 0023): the domain as written, where
+/// there is one, and, per group of pointer widths that has them, the least
+/// and the greatest valid value, built without validation. The inherent
+/// constants and the runtime's `Bounded` are both written from it, so they
+/// hold the same tokens.
 pub(crate) struct DomainConsts {
-    domain: String,
+    /// The domain as written; `None` without a domain.
+    domain: Option<String>,
     /// `(cfg, least)` per group of pointer widths with the same least.
     least: Vec<(TokenStream, TokenStream)>,
     /// `(cfg, greatest)` per group of pointer widths with the same
@@ -116,34 +111,22 @@ pub(crate) struct DomainConsts {
 }
 
 impl DomainConsts {
-    /// Why an explicit `with = domain_consts` has nothing to publish.
-    pub(crate) const NO_DOMAIN: &str = "`domain_consts` publishes the \
-        domain, but there is none; add a `domain` or remove `with = \
-        domain_consts`";
-
-    /// Why `MIN` and `MAX` cannot be found: `cause`, then the remedy for
-    /// the flag as set (`explicit`: `with = domain_consts`).
-    pub(crate) fn refusal(
-        cause: &str,
-        explicit: bool,
-    ) -> String {
-        let remedy = match explicit {
-            true => {
-                "replace `with = domain_consts` by `without = domain_consts`"
-            }
-            false => "add `without = domain_consts`",
-        };
+    /// Why an explicit `with = domain_consts` cannot publish `MIN` and
+    /// `MAX`: `cause`, then the remedy. Without it the constants are left
+    /// out.
+    pub(crate) fn refusal(cause: &str) -> String {
         return format!(
             "`MIN` and `MAX` need the smallest and the largest valid value at \
-            expansion time, but {cause}; {remedy}"
+            expansion time, but {cause}; replace `with = domain_consts` by \
+            `without = domain_consts`"
         );
     }
 
-    /// The constants of `domain`, with the least and the greatest valid
-    /// value at each pointer width (`None` where the domain admits nothing
-    /// there), each written by `build` once per distinct value.
+    /// The constants of `domain` (`None` without one), with the least and
+    /// the greatest valid value at each pointer width (`None` where nothing
+    /// is valid there), each written by `build` once per distinct value.
     pub(crate) fn new<T: Copy + PartialEq>(
-        domain: String,
+        domain: Option<String>,
         hulls: [Option<(T, T)>; Width::COUNT],
         build: impl Fn(T) -> TokenStream,
     ) -> Self {
@@ -192,14 +175,20 @@ impl DomainConsts {
         };
     }
 
-    /// The inherent constants, under the family's names.
+    /// The inherent constants, under the family's names: `DOMAIN` only
+    /// where there is a domain.
     pub(crate) fn inherent(
         &self,
         domain: &Ident,
         min: &Ident,
         max: &Ident,
     ) -> TokenStream {
-        let text = &self.domain;
+        let text = self.domain.as_ref().map(|text| {
+            return quote! {
+                /// The domain, as written.
+                pub const #domain: &'static ::core::primitive::str = #text;
+            };
+        });
         let bounds = self.bounds(
             [
                 quote! {
@@ -215,8 +204,7 @@ impl DomainConsts {
             max,
         );
         return quote! {
-            /// The domain, as written.
-            pub const #domain: &'static ::core::primitive::str = #text;
+            #text
             #bounds
         };
     }
@@ -303,18 +291,18 @@ impl Rt {
     }
 
     /// The runtime's `Bounded` over `consts`, at the pointer widths that
-    /// have bounds: `header(path, items)` writes the family's impl of the
-    /// trait at `path`. Never a `const impl`: the trait has no function.
+    /// have bounds, where there is a domain (the trait requires `DOMAIN`):
+    /// `header(path, items)` writes the family's impl of the trait at
+    /// `path`. Never a `const impl`: the trait has no function.
     pub(crate) fn bounded(
         &self,
         consts: &DomainConsts,
         header: impl FnOnce(TokenStream, TokenStream) -> TokenStream,
     ) -> TokenStream {
-        let Some(widths) = &consts.widths
+        let (Some(widths), Some(text)) = (&consts.widths, &consts.domain)
         else {
             return TokenStream::new();
         };
-        let text = &consts.domain;
         let bounds = consts.bounds(
             [
                 TokenStream::new(),

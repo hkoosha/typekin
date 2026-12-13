@@ -78,7 +78,7 @@ mod forwards {
     #[test]
     fn signed_rows_are_the_signed_trait() {
         let offset = Offset::try_make(-5).unwrap();
-        is_signed_core_int::<Offset>();
+        is_signed_groups::<Offset>();
         assert!(offset.is_negative(), "{offset:?}");
         assert_eq!(offset.abs().raw(), 5);
         assert_eq!(offset.signum().raw(), -1);
@@ -87,15 +87,22 @@ mod forwards {
     #[test]
     fn unsigned_rows_are_the_unsigned_traits() {
         let load = Load::try_make(512).unwrap();
-        is_unsigned_core_int::<Load>();
+        is_unsigned_groups::<Load>();
         assert!(load.is_power_of_two(), "{load:?}");
     }
 
     #[test]
-    fn every_integer_is_the_integer_trait() {
-        is_core_int::<Load>();
-        is_core_int::<Offset>();
-        is_core_int::<Count>();
+    fn every_integer_has_the_default_group_traits() {
+        is_default_groups::<Load>();
+        is_default_groups::<Offset>();
+        is_default_groups::<Count>();
+    }
+
+    #[test]
+    fn opt_in_group_trait_follows_its_flag() {
+        is_wrapping::<Load>();
+        assert_not_impl!(Offset: CoreWrapping);
+        assert_not_impl!(Offset: SignedCoreWrapping);
     }
 }
 
@@ -220,7 +227,7 @@ mod inline {
     #[test]
     fn checked_forwards_stay_inline() {
         let load = CheckedLoad::try_make(7).unwrap();
-        assert_not_impl!(CheckedLoad: CoreInt);
+        assert_not_impl!(CheckedLoad: CoreBits);
         assert_eq!(CheckedLoad::count_ones(load), 3, "{load:?}");
     }
 }

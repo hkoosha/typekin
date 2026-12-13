@@ -320,6 +320,17 @@ mod aarch64 {
     }
 
     #[test]
+    fn optimized_rescale_aarch64_level3() {
+        assert_cross(
+            &RT_INT,
+            AARCH64,
+            OptLevel::O3,
+            Expect::Match,
+            RESCALE_OPERATIONS,
+        );
+    }
+
+    #[test]
     fn optimized_rt_kinds_aarch64_level3() {
         assert_cross(
             &RT_KINDS,
@@ -474,6 +485,17 @@ mod aarch64_opt_level_z {
             OptLevel::Oz,
             Expect::Match,
             RT_INT_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_rescale_aarch64_level_z() {
+        assert_cross(
+            &RT_INT,
+            AARCH64,
+            OptLevel::Oz,
+            Expect::Match,
+            RESCALE_OPERATIONS,
         );
     }
 

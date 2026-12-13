@@ -92,8 +92,8 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
             `try_construct` exactly what the type promises.",
         ),
     ];
-    let raw_doc = doc("The value the wrapper holds: a primitive, a `String`, \
-        a `Duration`, or bytes.");
+    let raw_doc = doc("The value the wrapper holds: a primitive or a \
+        `String`.");
     let error_doc = doc("What `try_construct` rejects with, as the type's \
         `try_make` does.");
     let failures = failure_constants();

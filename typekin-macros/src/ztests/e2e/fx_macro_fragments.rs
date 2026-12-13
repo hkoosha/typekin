@@ -1,8 +1,6 @@
 //! Declarations whose types arrive as `macro_rules!` `$t:ty` fragments,
 //! which rustc hands typekin wrapped in an invisible group.
 
-use core::time::Duration;
-
 use crate::*;
 
 /// An integral wrapper over the fragment `$raw`.
@@ -46,26 +44,6 @@ macro_rules! parsed_text_of {
 }
 
 parsed_text_of!(Digits, u16);
-
-/// Bytes over the fragment `$array`.
-macro_rules! bytes_of {
-    ($name:ident, $array:ty) => {
-        #[typekin::bytes(fmt = hex_lower)]
-        pub(crate) struct $name($array);
-    };
-}
-
-bytes_of!(Tag4, [u8; 4]);
-
-/// A duration over the fragment `$duration`.
-macro_rules! duration_of {
-    ($name:ident, $duration:ty) => {
-        #[typekin::duration(unit = secs)]
-        pub(crate) struct $name($duration);
-    };
-}
-
-duration_of!(Seconds, Duration);
 
 /// A packed record with fields of the fragments `$wrapper`, `$flag`, and
 /// `$byte`.

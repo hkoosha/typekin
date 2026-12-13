@@ -29,7 +29,13 @@ use crate::zmachinery::zz_values::{
 /// One of the forward tables, by name: rows are compared within a table.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Table {
-    CoreInt,
+    CoreBits,
+    CoreBytes,
+    CoreMath,
+    CoreWrapping,
+    CoreSaturating,
+    CoreOverflowing,
+    CoreStrict,
     CoreFloat,
     CoreAscii,
     FloatMath,
@@ -38,7 +44,13 @@ pub(crate) enum Table {
 impl Table {
     pub(crate) fn rows(self) -> &'static [CoreFwd] {
         return match self {
-            Self::CoreInt => CORE_INT,
+            Self::CoreBits => CORE_BITS,
+            Self::CoreBytes => CORE_BYTES,
+            Self::CoreMath => CORE_MATH,
+            Self::CoreWrapping => CORE_WRAPPING,
+            Self::CoreSaturating => CORE_SATURATING,
+            Self::CoreOverflowing => CORE_OVERFLOWING,
+            Self::CoreStrict => CORE_STRICT,
             Self::CoreFloat => CORE_FLOAT,
             Self::CoreAscii => CORE_ASCII,
             Self::FloatMath => FLOAT_MATH,
@@ -308,9 +320,9 @@ pub(crate) enum Sign {
 #[derive(Clone, Copy)]
 pub(crate) enum Gate {
     Always,
-    /// Only with `konst = nightly` (not `konst_core_int`): the primitive
-    /// function is unstable.
-    NightlyKonst,
+    /// Only with `with = nightly`: the primitive function is newer than
+    /// `rust-version`.
+    Nightly,
     /// Only with `math = std`: `::core::fNN::math` lacks the function.
     Std,
     /// Only without `Ord`, whose `min`, `max`, and `clamp` select valid
@@ -325,6 +337,10 @@ pub(crate) enum Structural {
     Neg,
     /// Plain `abs`.
     Abs,
+    /// `signum`.
+    Signum,
+    /// A float `min`, `max`, or `clamp`, which select an operand.
+    Select,
 }
 
 impl Structural {
@@ -335,6 +351,8 @@ impl Structural {
         return match self {
             Self::Neg => validation.neg_closed(),
             Self::Abs => validation.abs_closed(),
+            Self::Signum => validation.signum_closed(),
+            Self::Select => validation.select_closed(),
         };
     }
 }
@@ -542,68 +560,84 @@ const fn unchecked(it: CoreFwd) -> CoreFwd {
     };
 }
 
-/// The `core_int` forwards, in emission order: the functions a `domain`
-/// applies and its predicates (domain diagnostics list both in this
-/// order), then the common rows, the signed, and the unsigned ones.
-pub(crate) const CORE_INT: &[CoreFwd] = {
+/// The forward returns one of its operands, which `Structural::Select`
+/// decides.
+const fn selects(it: CoreFwd) -> CoreFwd {
+    return CoreFwd {
+        structural: Some(Structural::Select),
+        ..it
+    };
+}
+
+// The parameters and results of the integer forwards.
+const SAME: &[Arg] = &[Arg::Wrapped("rhs")];
+const BASE: &[Arg] = &[Arg::Wrapped("base")];
+const VALUE: &[Arg] = &[Arg::Wrapped("value")];
+const ROTATE: &[Arg] = &[Arg::Plain("n", Plain::U32)];
+const RHS: &[Arg] = &[Arg::Plain("rhs", Plain::U32)];
+const EXP: &[Arg] = &[Arg::Plain("exp", Plain::U32)];
+const FUNNEL: &[Arg] = &[
+    Arg::Wrapped("right"),
+    Arg::Plain("n", Plain::U32),
+];
+const CARRY: &[Arg] = &[
+    Arg::Wrapped("rhs"),
+    Arg::Plain("carry", Plain::Bool),
+];
+const BORROW: &[Arg] = &[
+    Arg::Wrapped("rhs"),
+    Arg::Plain("borrow", Plain::Bool),
+];
+const MUL: &[Arg] = &[
+    Arg::Wrapped("rhs"),
+    Arg::Wrapped("carry"),
+];
+const MUL_ADD: &[Arg] = &[
+    Arg::Wrapped("rhs"),
+    Arg::Wrapped("carry"),
+    Arg::Wrapped("add"),
+];
+/// `(Self, bool)`: the value wraps.
+const OVERFLOWING: Ret =
+    Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("overflowed"));
+const CARRIED: Ret = Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("carry"));
+const BORROWED: Ret = Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("borrow"));
+const WIDE: Ret = Ret::Pair(RetEl::Wrap("low"), RetEl::Wrap("high"));
+const C: Policy = Policy::Checked;
+const S: Policy = Policy::Saturating;
+// Overflow panics with overflow checks and wraps without: wrapped results
+// cover both.
+const W: Policy = Policy::Wrapping;
+
+/// The integer forward tables, one per group flag, in emission order.
+pub(crate) const INT_TABLES: [Table; 7] = [
+    Table::CoreBits,
+    Table::CoreBytes,
+    Table::CoreMath,
+    Table::CoreWrapping,
+    Table::CoreSaturating,
+    Table::CoreOverflowing,
+    Table::CoreStrict,
+];
+
+/// The integer forward named `function`, of whichever group.
+pub(crate) fn int_row(function: FnName) -> Option<&'static CoreFwd> {
+    return INT_TABLES
+        .iter()
+        .find_map(|it| CoreFwd::of(it.rows(), function));
+}
+
+/// The `core_bits` forwards, in emission order: the functions a `domain`
+/// applies and its predicate (domain diagnostics list the groups in
+/// `INT_TABLES` order, each in table order), then the common rows, the
+/// signed, and the unsigned ones.
+pub(crate) const CORE_BITS: &[CoreFwd] = {
     use ClosureOp::*;
     use InDomain::*;
     use LensKind as L;
     use Plain::*;
     use Ret::*;
-    const SAME: &[Arg] = &[Arg::Wrapped("rhs")];
-    const BASE: &[Arg] = &[Arg::Wrapped("base")];
-    const VALUE: &[Arg] = &[Arg::Wrapped("value")];
-    const ROTATE: &[Arg] = &[Arg::Plain("n", U32)];
-    const RHS: &[Arg] = &[Arg::Plain("rhs", U32)];
-    const EXP: &[Arg] = &[Arg::Plain("exp", U32)];
-    const FUNNEL: &[Arg] = &[
-        Arg::Wrapped("right"),
-        Arg::Plain("n", U32),
-    ];
-    const CARRY: &[Arg] = &[
-        Arg::Wrapped("rhs"),
-        Arg::Plain("carry", Bool),
-    ];
-    const BORROW: &[Arg] = &[
-        Arg::Wrapped("rhs"),
-        Arg::Plain("borrow", Bool),
-    ];
-    const MUL: &[Arg] = &[
-        Arg::Wrapped("rhs"),
-        Arg::Wrapped("carry"),
-    ];
-    const MUL_ADD: &[Arg] = &[
-        Arg::Wrapped("rhs"),
-        Arg::Wrapped("carry"),
-        Arg::Wrapped("add"),
-    ];
-    /// `(Self, bool)`: the value wraps.
-    const OVERFLOWING: Ret =
-        Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("overflowed"));
-    const CARRIED: Ret = Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("carry"));
-    const BORROWED: Ret =
-        Ret::Pair(RetEl::Wrap("value"), RetEl::Bool("borrow"));
-    const WIDE: Ret = Ret::Pair(RetEl::Wrap("low"), RetEl::Wrap("high"));
-    const C: Policy = Policy::Checked;
-    const S: Policy = Policy::Saturating;
-    // Overflow panics with overflow checks and wraps without: wrapped
-    // results cover both.
-    const W: Policy = Policy::Wrapping;
     &[
-        signed(lens(
-            Int(L::UnsignedAbs),
-            twin(CoreFwd {
-                structural: Some(Structural::Abs),
-                ..proven(FnName::Abs, Wrap, UNARY, Abs, W)
-            }),
-        )),
-        signed(lens(
-            Int(L::UnsignedAbs),
-            row(FnName::UnsignedAbs, Raw(Unsigned), UNARY),
-        )),
-        lens(Int(L::AbsDiff), row(FnName::AbsDiff, Raw(Unsigned), SAME)),
-        signed(lens(Int(L::Signum), row(FnName::Signum, Wrap, UNARY))),
         lens(Int(L::CountOnes), read(FnName::CountOnes, U32)),
         lens(Int(L::CountZeros), read(FnName::CountZeros, U32)),
         lens(Int(L::LeadingZeros), read(FnName::LeadingZeros, U32)),
@@ -611,20 +645,10 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         lens(Int(L::LeadingOnes), read(FnName::LeadingOnes, U32)),
         lens(Int(L::TrailingOnes), read(FnName::TrailingOnes, U32)),
         lens(
-            Int(L::RemEuclid),
-            twin(proven(FnName::RemEuclid, Wrap, SAME, RemEuclid, W)),
-        ),
-        lens(
-            Int(L::DivEuclid),
-            twin(proven(FnName::DivEuclid, Wrap, SAME, DivEuclid, W)),
-        ),
-        lens(
             Int(L::Isqrt),
             twin(proven(FnName::Isqrt, Wrap, UNARY, Isqrt, C)),
         ),
         unsigned(lens(Predicate, row(FnName::IsPowerOfTwo, Raw(Bool), UNARY))),
-        signed(lens(Predicate, row(FnName::IsPositive, Raw(Bool), UNARY))),
-        signed(lens(Predicate, row(FnName::IsNegative, Raw(Bool), UNARY))),
         read(FnName::HighestOne, OptionU32),
         read(FnName::LowestOne, OptionU32),
         CoreFwd {
@@ -639,15 +663,35 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         },
         read(FnName::CheckedIlog2, OptionU32),
         read(FnName::CheckedIlog10, OptionU32),
-        read(FnName::ToBeBytes, Bytes),
-        read(FnName::ToLeBytes, Bytes),
-        read(FnName::ToNeBytes, Bytes),
         row(FnName::RotateLeft, Wrap, ROTATE),
         row(FnName::RotateRight, Wrap, ROTATE),
         row(FnName::SwapBytes, Wrap, UNARY),
         row(FnName::ReverseBits, Wrap, UNARY),
         row(FnName::IsolateHighestOne, Wrap, UNARY),
         row(FnName::IsolateLowestOne, Wrap, UNARY),
+        row(FnName::UnboundedShl, Wrap, RHS),
+        proven(FnName::UnboundedShr, Wrap, RHS, UnboundedShr, C),
+        signed(proven(FnName::CheckedIsqrt, Opt, UNARY, Isqrt, C)),
+        unsigned(row(FnName::BitWidth, Raw(U32), UNARY)),
+        unsigned(gated(
+            Gate::Nightly,
+            past_bits(row(FnName::FunnelShl, Wrap, FUNNEL)),
+        )),
+        unsigned(gated(
+            Gate::Nightly,
+            past_bits(row(FnName::FunnelShr, Wrap, FUNNEL)),
+        )),
+    ]
+};
+
+/// The `core_bytes` forwards: the byte-order conversions.
+pub(crate) const CORE_BYTES: &[CoreFwd] = {
+    use Plain::*;
+    use Ret::*;
+    &[
+        read(FnName::ToBeBytes, Bytes),
+        read(FnName::ToLeBytes, Bytes),
+        read(FnName::ToNeBytes, Bytes),
         row(FnName::ToBe, Wrap, UNARY),
         row(FnName::ToLe, Wrap, UNARY),
         from(FnName::FromBe, VALUE),
@@ -655,17 +699,74 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         from(FnName::FromNeBytes, BYTES),
         from(FnName::FromBeBytes, BYTES),
         from(FnName::FromLeBytes, BYTES),
+    ]
+};
+
+/// The `core_math` forwards, in emission order: the functions a `domain`
+/// applies and its predicates, then the common rows, the signed, and the
+/// unsigned ones.
+pub(crate) const CORE_MATH: &[CoreFwd] = {
+    use ClosureOp::*;
+    use InDomain::*;
+    use LensKind as L;
+    use Plain::*;
+    use Ret::*;
+    &[
+        signed(lens(
+            Int(L::UnsignedAbs),
+            twin(CoreFwd {
+                structural: Some(Structural::Abs),
+                ..proven(FnName::Abs, Wrap, UNARY, Abs, W)
+            }),
+        )),
+        signed(lens(
+            Int(L::UnsignedAbs),
+            row(FnName::UnsignedAbs, Raw(Unsigned), UNARY),
+        )),
+        lens(Int(L::AbsDiff), row(FnName::AbsDiff, Raw(Unsigned), SAME)),
+        signed(lens(
+            Int(L::Signum),
+            CoreFwd {
+                structural: Some(Structural::Signum),
+                ..row(FnName::Signum, Wrap, UNARY)
+            },
+        )),
+        lens(
+            Int(L::RemEuclid),
+            twin(proven(FnName::RemEuclid, Wrap, SAME, RemEuclid, W)),
+        ),
+        lens(
+            Int(L::DivEuclid),
+            twin(proven(FnName::DivEuclid, Wrap, SAME, DivEuclid, W)),
+        ),
+        signed(lens(Predicate, row(FnName::IsPositive, Raw(Bool), UNARY))),
+        signed(lens(Predicate, row(FnName::IsNegative, Raw(Bool), UNARY))),
         proven(FnName::CheckedDivEuclid, Opt, SAME, DivEuclid, C),
         proven(FnName::CheckedRemEuclid, Opt, SAME, RemEuclid, C),
         row(FnName::CheckedPow, Opt, EXP),
         proven(FnName::Midpoint, Wrap, SAME, Midpoint, C),
-        row(FnName::UnboundedShl, Wrap, RHS),
-        proven(FnName::UnboundedShr, Wrap, RHS, UnboundedShr, C),
-        proven(FnName::SaturatingAdd, Wrap, SAME, Add, S),
-        proven(FnName::SaturatingSub, Wrap, SAME, Sub, S),
-        proven(FnName::SaturatingMul, Wrap, SAME, Mul, S),
-        rhs_zero(proven(FnName::SaturatingDiv, Wrap, SAME, Div, S)),
-        row(FnName::SaturatingPow, Wrap, EXP),
+        twin(row(FnName::Pow, Wrap, EXP)),
+        signed(row(FnName::CastUnsigned, Raw(Unsigned), UNARY)),
+        signed(proven(FnName::CheckedAbs, Opt, UNARY, Abs, C)),
+        unsigned(row(FnName::CastSigned, Raw(Signed), UNARY)),
+        unsigned(row(FnName::IsMultipleOf, Raw(Bool), SAME)),
+        unsigned(twin(row(FnName::NextPowerOfTwo, Wrap, UNARY))),
+        unsigned(row(FnName::CheckedNextPowerOfTwo, Opt, UNARY)),
+        unsigned(rhs_zero(row(FnName::DivCeil, Wrap, SAME))),
+        unsigned(twin(row(FnName::NextMultipleOf, Wrap, SAME))),
+        unsigned(row(FnName::CheckedNextMultipleOf, Opt, SAME)),
+        unsigned(not_const(row(FnName::CarryingAdd, CARRIED, CARRY))),
+        unsigned(not_const(row(FnName::BorrowingSub, BORROWED, BORROW))),
+        unsigned(not_const(row(FnName::CarryingMul, WIDE, MUL))),
+        unsigned(not_const(row(FnName::CarryingMulAdd, WIDE, MUL_ADD))),
+    ]
+};
+
+/// The `core_wrapping` forwards.
+pub(crate) const CORE_WRAPPING: &[CoreFwd] = {
+    use ClosureOp::*;
+    use Ret::*;
+    &[
         proven(FnName::WrappingAdd, Wrap, SAME, Add, W),
         proven(FnName::WrappingSub, Wrap, SAME, Sub, W),
         proven(FnName::WrappingNeg, Wrap, UNARY, Neg, W),
@@ -677,18 +778,29 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         row(FnName::WrappingShl, Wrap, RHS),
         proven(FnName::WrappingShr, Wrap, RHS, Shr, W),
         row(FnName::WrappingPow, Wrap, EXP),
-        twin(row(FnName::Pow, Wrap, EXP)),
-        unchecked(proven(FnName::StrictAdd, Wrap, SAME, Add, C)),
-        unchecked(proven(FnName::StrictSub, Wrap, SAME, Sub, C)),
-        unchecked(proven(FnName::StrictNeg, Wrap, UNARY, Neg, C)),
-        unchecked(proven(FnName::StrictMul, Wrap, SAME, Mul, C)),
-        unchecked(proven(FnName::StrictDiv, Wrap, SAME, Div, C)),
-        unchecked(proven(FnName::StrictRem, Wrap, SAME, Rem, C)),
-        unchecked(proven(FnName::StrictDivEuclid, Wrap, SAME, DivEuclid, C)),
-        unchecked(proven(FnName::StrictRemEuclid, Wrap, SAME, RemEuclid, C)),
-        unchecked(row(FnName::StrictShl, Wrap, RHS)),
-        unchecked(proven(FnName::StrictShr, Wrap, RHS, Shr, C)),
-        unchecked(row(FnName::StrictPow, Wrap, EXP)),
+        signed(proven(FnName::WrappingAbs, Wrap, UNARY, Abs, W)),
+    ]
+};
+
+/// The `core_saturating` forwards.
+pub(crate) const CORE_SATURATING: &[CoreFwd] = {
+    use ClosureOp::*;
+    use Ret::*;
+    &[
+        proven(FnName::SaturatingAdd, Wrap, SAME, Add, S),
+        proven(FnName::SaturatingSub, Wrap, SAME, Sub, S),
+        proven(FnName::SaturatingMul, Wrap, SAME, Mul, S),
+        rhs_zero(proven(FnName::SaturatingDiv, Wrap, SAME, Div, S)),
+        row(FnName::SaturatingPow, Wrap, EXP),
+        signed(proven(FnName::SaturatingNeg, Wrap, UNARY, Neg, S)),
+        signed(proven(FnName::SaturatingAbs, Wrap, UNARY, Abs, S)),
+    ]
+};
+
+/// The `core_overflowing` forwards.
+pub(crate) const CORE_OVERFLOWING: &[CoreFwd] = {
+    use ClosureOp::*;
+    &[
         proven(FnName::OverflowingAdd, OVERFLOWING, SAME, Add, W),
         proven(FnName::OverflowingSub, OVERFLOWING, SAME, Sub, W),
         proven(FnName::OverflowingNeg, OVERFLOWING, UNARY, Neg, W),
@@ -712,48 +824,29 @@ pub(crate) const CORE_INT: &[CoreFwd] = {
         row(FnName::OverflowingShl, OVERFLOWING, RHS),
         proven(FnName::OverflowingShr, OVERFLOWING, RHS, Shr, W),
         row(FnName::OverflowingPow, OVERFLOWING, EXP),
-        signed(row(FnName::CastUnsigned, Raw(Unsigned), UNARY)),
-        signed(proven(FnName::CheckedAbs, Opt, UNARY, Abs, C)),
-        signed(proven(FnName::CheckedIsqrt, Opt, UNARY, Isqrt, C)),
-        signed(unchecked(proven(FnName::StrictAbs, Wrap, UNARY, Abs, C))),
-        signed(proven(FnName::SaturatingNeg, Wrap, UNARY, Neg, S)),
-        signed(proven(FnName::SaturatingAbs, Wrap, UNARY, Abs, S)),
-        signed(proven(FnName::WrappingAbs, Wrap, UNARY, Abs, W)),
         signed(proven(FnName::OverflowingAbs, OVERFLOWING, UNARY, Abs, W)),
-        unsigned(row(FnName::CastSigned, Raw(Signed), UNARY)),
-        unsigned(row(FnName::BitWidth, Raw(U32), UNARY)),
-        unsigned(gated(
-            Gate::NightlyKonst,
-            past_bits(row(FnName::FunnelShl, Wrap, FUNNEL)),
-        )),
-        unsigned(gated(
-            Gate::NightlyKonst,
-            past_bits(row(FnName::FunnelShr, Wrap, FUNNEL)),
-        )),
-        unsigned(row(FnName::IsMultipleOf, Raw(Bool), SAME)),
-        unsigned(twin(row(FnName::NextPowerOfTwo, Wrap, UNARY))),
-        unsigned(row(FnName::CheckedNextPowerOfTwo, Opt, UNARY)),
-        unsigned(rhs_zero(row(FnName::DivCeil, Wrap, SAME))),
-        unsigned(twin(row(FnName::NextMultipleOf, Wrap, SAME))),
-        unsigned(row(FnName::CheckedNextMultipleOf, Opt, SAME)),
-        unsigned(not_const(row(FnName::CarryingAdd, CARRIED, CARRY))),
-        unsigned(not_const(row(FnName::BorrowingSub, BORROWED, BORROW))),
-        unsigned(not_const(row(FnName::CarryingMul, WIDE, MUL))),
-        unsigned(not_const(row(FnName::CarryingMulAdd, WIDE, MUL_ADD))),
     ]
 };
 
-/// The `core_float` constants: the float's own, under their names and
-/// types.
-pub(crate) const CORE_FLOAT_CONSTS: &[(&str, &str)] = &[
-    ("RADIX", "u32"),
-    ("MANTISSA_DIGITS", "u32"),
-    ("DIGITS", "u32"),
-    ("MIN_EXP", "i32"),
-    ("MAX_EXP", "i32"),
-    ("MIN_10_EXP", "i32"),
-    ("MAX_10_EXP", "i32"),
-];
+/// The `core_strict` forwards: each panics where its operation fails.
+pub(crate) const CORE_STRICT: &[CoreFwd] = {
+    use ClosureOp::*;
+    use Ret::*;
+    &[
+        unchecked(proven(FnName::StrictAdd, Wrap, SAME, Add, C)),
+        unchecked(proven(FnName::StrictSub, Wrap, SAME, Sub, C)),
+        unchecked(proven(FnName::StrictNeg, Wrap, UNARY, Neg, C)),
+        unchecked(proven(FnName::StrictMul, Wrap, SAME, Mul, C)),
+        unchecked(proven(FnName::StrictDiv, Wrap, SAME, Div, C)),
+        unchecked(proven(FnName::StrictRem, Wrap, SAME, Rem, C)),
+        unchecked(proven(FnName::StrictDivEuclid, Wrap, SAME, DivEuclid, C)),
+        unchecked(proven(FnName::StrictRemEuclid, Wrap, SAME, RemEuclid, C)),
+        unchecked(row(FnName::StrictShl, Wrap, RHS)),
+        unchecked(proven(FnName::StrictShr, Wrap, RHS, Shr, C)),
+        unchecked(row(FnName::StrictPow, Wrap, EXP)),
+        signed(unchecked(proven(FnName::StrictAbs, Wrap, UNARY, Abs, C))),
+    ]
+};
 
 /// The `core_float` forwards: the queries a `domain` tests and the
 /// functions it applies come first, in the order its diagnostics list them.
@@ -784,7 +877,13 @@ pub(crate) const CORE_FLOAT: &[CoreFwd] = {
                 ..row(FnName::Abs, Wrap, UNARY)
             },
         ),
-        lens(Float, row(FnName::Signum, Wrap, UNARY)),
+        lens(
+            Float,
+            CoreFwd {
+                structural: Some(Structural::Signum),
+                ..row(FnName::Signum, Wrap, UNARY)
+            },
+        ),
         lens(Float, row(FnName::Copysign, Wrap, SIGN)),
         lens(Float, row(FnName::Recip, Wrap, UNARY)),
         lens(Float, row(FnName::ToDegrees, Wrap, UNARY)),
@@ -792,9 +891,12 @@ pub(crate) const CORE_FLOAT: &[CoreFwd] = {
         row(FnName::NextUp, Wrap, UNARY),
         row(FnName::NextDown, Wrap, UNARY),
         row(FnName::Midpoint, Wrap, THAT),
-        gated(Gate::Unordered, row(FnName::Min, Wrap, THAT)),
-        gated(Gate::Unordered, row(FnName::Max, Wrap, THAT)),
-        gated(Gate::Unordered, unchecked(row(FnName::Clamp, Wrap, BOUNDS))),
+        gated(Gate::Unordered, selects(row(FnName::Min, Wrap, THAT))),
+        gated(Gate::Unordered, selects(row(FnName::Max, Wrap, THAT))),
+        gated(
+            Gate::Unordered,
+            selects(unchecked(row(FnName::Clamp, Wrap, BOUNDS))),
+        ),
         read(FnName::Classify, Category),
         read(FnName::ToBits, Unsigned),
         from(FnName::FromBits, BITS),

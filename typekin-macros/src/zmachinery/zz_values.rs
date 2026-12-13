@@ -871,7 +871,7 @@ pub(crate) enum OpKind {
     Arith,
     /// A value, combined bit by bit: `& | ^`.
     Bitwise,
-    /// A `usize` amount: `<< >>`.
+    /// A `u32` amount: `<< >>`.
     Shift,
     /// Nothing: `-x`, `!x`.
     Unary,

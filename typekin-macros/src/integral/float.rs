@@ -31,10 +31,8 @@ use crate::integral::flags::{
 use crate::integral::maker::Maker;
 use crate::zmachinery::rt::base::DomainConsts;
 use crate::zmachinery::zz_forward::{
-    CORE_FLOAT_CONSTS,
     CoreFwd,
     InDomain,
-    Table,
 };
 use crate::zmachinery::zz_lib::{
     Check,
@@ -98,48 +96,20 @@ impl Fold<'_> {
 }
 
 impl Maker {
-    /// `core_float` items that are not functions: the float's constants,
-    /// which the runtime's `CoreFloat` holds under `rt`.
-    pub(crate) fn make_core_float(&self) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::CoreFloat)
-            || cfg.rt_forwards(Table::CoreFloat)
-        {
-            return TokenStream::new();
-        }
-
-        let ty = &self.ctx.ty;
-        let impl_generics = &self.ctx.impl_generics;
-        let where_clause = &self.ctx.where_clause;
-        let el = &self.el;
-        let consts = CORE_FLOAT_CONSTS.iter().map(|(name, raw)| {
-            let name = format_ident!("{}", name);
-            let raw = format_ident!("{}", raw);
-            return quote! {
-                pub const #name: #raw = #el::#name;
-            };
-        });
-
-        return quote! {
-            impl #impl_generics #ty #where_clause {
-                #(#consts)*
-            }
-        };
-    }
-
     /// A float type's `MIN` and `MAX`, the least and the greatest valid
-    /// number, built without validation; or why they are not found at
-    /// expansion.
+    /// number (the infinities without a domain), built without validation;
+    /// or why they are not found at expansion.
     pub(crate) fn float_bounds(&self) -> Result<DomainConsts, String> {
         let Num::Float(float) = self.num
         else {
             unreachable!("float bounds are a float's");
         };
-        let domain = self.ctx.cfg.validation.float_domain();
-        let (least, greatest) =
-            domain.expect("a float domain is resolved").extremes()?;
+        let (least, greatest) = match self.ctx.cfg.validation.float_domain() {
+            Some(domain) => domain.extremes()?,
+            None => (f64::NEG_INFINITY, f64::INFINITY),
+        };
         return Ok(DomainConsts::new(
-            self.ctx.cfg.validation.domain_text(),
+            self.written_domain(),
             [Some((least, greatest)); Width::COUNT],
             |value| self.construct_self(self.float_value(value, float)),
         ));

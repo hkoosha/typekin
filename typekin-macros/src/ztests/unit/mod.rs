@@ -1,8 +1,6 @@
 #[cfg(test)]
 mod t_bitflag;
 #[cfg(test)]
-mod t_bytes;
-#[cfg(test)]
 mod t_domain;
 #[cfg(test)]
 mod t_domain_closure;
@@ -10,8 +8,6 @@ mod t_domain_closure;
 mod t_domain_prover;
 #[cfg(test)]
 mod t_domain_within;
-#[cfg(test)]
-mod t_duration;
 #[cfg(test)]
 mod t_float;
 #[cfg(test)]
@@ -54,5 +50,3 @@ mod t_text_constraints;
 mod t_text_shape;
 #[cfg(test)]
 mod t_value_type;
-#[cfg(test)]
-mod t_version;

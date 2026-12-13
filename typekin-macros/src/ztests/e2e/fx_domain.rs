@@ -42,9 +42,6 @@ pub struct Overlapping(u16);
 #[typekin::integral(domain = ..=65_535)]
 pub struct AtMostU16(usize);
 
-#[typekin::integral(domain = 1.., with = non_zero)]
-pub struct PositiveNonZero(u8);
-
 #[typekin::integral(domain = ..5 | 10.. & ..20)]
 pub struct AndOverOr(u32);
 

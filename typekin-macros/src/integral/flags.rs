@@ -21,7 +21,6 @@ use crate::zmachinery::zz_values::{
     N,
     Num,
     Op,
-    Width,
 };
 
 impl IntegralFlag {
@@ -60,13 +59,25 @@ impl IntegralFlag {
     pub(crate) const SATURATING_OFF: &'static [Self] = &[
         Self::SelfBit,
         Self::BitAccess,
-        Self::CoreInt,
+        Self::CoreBits,
+        Self::CoreBytes,
+        Self::CoreMath,
+        Self::CoreWrapping,
+        Self::CoreSaturating,
+        Self::CoreOverflowing,
+        Self::CoreStrict,
     ];
 
     /// Integer-only flags: off for floats, and an error when enabled there.
     pub(crate) const INT_ONLY_FLAGS: &'static [Self] = &[
         Self::BitAccess,
-        Self::CoreInt,
+        Self::CoreBits,
+        Self::CoreBytes,
+        Self::CoreMath,
+        Self::CoreWrapping,
+        Self::CoreSaturating,
+        Self::CoreOverflowing,
+        Self::CoreStrict,
         Self::CoreAscii,
         Self::FmtBinary,
         Self::FmtOctal,
@@ -139,29 +150,6 @@ impl IntegralFlag {
         Self::FnCheckedNext,
     ];
 
-    /// What computes a value from others: the operators and their
-    /// assignments (`assign`), same-type arithmetic, the `core_int`
-    /// methods, and `Step`. A version has none of it (ADR 0017).
-    pub(crate) const ARITHMETIC: &'static [Self] = &[
-        Self::MathAdd,
-        Self::MathSub,
-        Self::MathMul,
-        Self::MathDiv,
-        Self::MathRem,
-        Self::MathAnd,
-        Self::MathOr,
-        Self::MathXor,
-        Self::MathShl,
-        Self::MathShr,
-        Self::MathNeg,
-        Self::MathNot,
-        Self::Assign,
-        Self::SelfMath,
-        Self::SelfBit,
-        Self::CoreInt,
-        Self::Range,
-    ];
-
     /// The clamping constructors: on where the domain is one interval at
     /// every pointer width, an error where asked for otherwise.
     pub(crate) const CLAMPED: &'static [Self] = &[
@@ -178,7 +166,7 @@ impl IntegralFlag {
         Self::MathNeg,
     ];
 
-    /// The conversions that report failure: `TryInto` and every
+    /// The conversions that report failure: `TryFrom` and every
     /// `try_into_*`, also those of the lossless targets, which `into_*`
     /// covers (the `try_into` flag holds them all).
     pub(crate) const FALLIBLE_CONVERSIONS: &'static [Self] = &[Self::TryInto];
@@ -293,10 +281,6 @@ pub(crate) enum IntegralName {
     /// `byte{i}`, `word{i}`, `dword{i}`, `qword{i}`: the `index`th part of
     /// type `part` (`u8` … `u64`).
     BitPart(N, usize),
-    /// `lo{bits}`: the low half, of type `half`.
-    LowHalf(N),
-    /// `hi{bits}`: the high half, of type `half`.
-    HighHalf(N),
     /// A forward: the name of the function it forwards to.
     Fn(FnName),
     /// `checked_{name}`: a forward's checked form where core has none.
@@ -304,10 +288,16 @@ pub(crate) enum IntegralName {
     /// `_proven`: the constructor of results a closure proof, or saturation
     /// into the domain, shows valid.
     ProvenFn,
+    /// `__is_valid`: the type's validation of a raw value, which every
+    /// validating constructor calls.
+    IsValidFn,
     /// `_within`: the constructor for proven `Within` sources.
     WithinFn,
     /// `__TYPEKIN_WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
     WithinProof(usize),
+    /// `__within_check`: a `Within` friend's proof against the target,
+    /// which each proof constant calls with its source's published items.
+    WithinCheckFn,
     /// `raw`: the value as its primitive, under this name on every
     /// wrapper.
     RawFn,
@@ -349,17 +339,6 @@ pub(crate) enum IntegralName {
     SaturatingNextFn,
     /// `checked_next`: `next` as an `Option`, `None` where `next` fails.
     CheckedNextFn,
-    /// `CURRENT`: the version this build writes.
-    CurrentConst,
-    /// `SUPPORTED`: the versions this build reads, as written.
-    SupportedConst,
-    /// `is_supported`: whether this build reads a version.
-    IsSupportedFn,
-    /// `require_supported`: a version this build reads, or its error.
-    RequireSupportedFn,
-    /// `{Type}Unsupported`: `require_supported`'s error; `error = Name`
-    /// chooses it.
-    Unsupported,
     /// `rescale`: the constructor from a `Rescale` friend.
     RescaleFn,
     /// `_rescaled`: the constructor of rescaled values, which skips
@@ -419,19 +398,15 @@ impl NameKey for IntegralName {
                 };
                 format!("{prefix}{index}")
             }
-            Self::LowHalf(half) => {
-                format!("lo{}", half.bits_for_pointer_width(Width::W64))
-            }
-            Self::HighHalf(half) => {
-                format!("hi{}", half.bits_for_pointer_width(Width::W64))
-            }
             Self::Fn(function) => function.name().to_string(),
             Self::CheckedFn(function) => format!("checked_{}", function.name()),
             Self::ProvenFn => "_proven".to_string(),
             Self::WithinFn => "_within".to_string(),
+            Self::IsValidFn => "__is_valid".to_string(),
             Self::WithinProof(index) => {
                 format!("__TYPEKIN_WITHIN_PROOF_{index}")
             }
+            Self::WithinCheckFn => "__within_check".to_string(),
             Self::RawFn => "raw".to_string(),
             Self::WithinRaw => "WITHIN_RAW".to_string(),
             Self::WithinForm => "WITHIN_FORM".to_string(),
@@ -451,11 +426,6 @@ impl NameKey for IntegralName {
             Self::NextFn => "next".to_string(),
             Self::SaturatingNextFn => "saturating_next".to_string(),
             Self::CheckedNextFn => "checked_next".to_string(),
-            Self::CurrentConst => "CURRENT".to_string(),
-            Self::SupportedConst => "SUPPORTED".to_string(),
-            Self::IsSupportedFn => "is_supported".to_string(),
-            Self::RequireSupportedFn => "require_supported".to_string(),
-            Self::Unsupported => format!("{}Unsupported", owner.unraw()),
             Self::RescaleTrait => format!("__{}", Capability::Rescale.name()),
             Self::RescaleFn => "rescale".to_string(),
             Self::RescaledFn => "_rescaled".to_string(),
@@ -507,7 +477,22 @@ pub(crate) enum IntegralFlag {
     FmtHexUpper,
     FmtOctal,
     FromStr,
-    CoreInt,
+    /// The bit queries and bit-level operations (`count_ones`, `ilog2`,
+    /// `rotate_left`, …) and `BITS`.
+    CoreBits,
+    /// The byte-order conversions (`to_be_bytes`, `from_le`, …).
+    CoreBytes,
+    /// The arithmetic beyond the operators (`abs`, `pow`, `div_euclid`,
+    /// `midpoint`, …) and its checked forms.
+    CoreMath,
+    /// `wrapping_*`.
+    CoreWrapping,
+    /// `saturating_*`.
+    CoreSaturating,
+    /// `overflowing_*`.
+    CoreOverflowing,
+    /// `strict_*`.
+    CoreStrict,
     /// The `u8` ASCII forwards (`is_ascii_digit`, `to_ascii_uppercase`, …).
     CoreAscii,
     Into,
@@ -522,6 +507,9 @@ pub(crate) enum IntegralFlag {
     PrimitiveLeft,
     Serde,
     TryInto,
+    /// `f32` and `f64` among the targets of `into` and `try_into`: a preset
+    /// that the bitflag value type turns off (ADR 0028).
+    IntoFloat,
     LitMacro,
     NonZero,
     /// Closure proofs, on by default for every integer.
@@ -540,8 +528,8 @@ pub(crate) enum IntegralFlag {
     FnSaturatingNext,
     /// `checked_next`: `next`, or `None` where `next` fails.
     FnCheckedNext,
-    /// `MIN`, `MAX`, and `DOMAIN`: the domain as constants, where there is
-    /// one; `MIN` and `MAX` where they are found at expansion.
+    /// `MIN`, `MAX`, and `DOMAIN`: `MIN` and `MAX` where they are found at
+    /// expansion, `DOMAIN`, the domain as written, where there is one.
     DomainConsts,
     /// `make_clamped`: the raw value clamped into a domain that is one
     /// interval.
@@ -577,7 +565,8 @@ pub(crate) enum IntegralFlag {
     Rt,
     /// Every nightly-only item that is no constness (ADR 0010): `Step`
     /// where a step cannot fail, `::core::fNN::math` as the float math
-    /// provider, and `storage = pattern`. `konst = nightly` stays separate.
+    /// provider, `storage = pattern`, and `funnel_shl`/`funnel_shr`.
+    /// `konst = nightly` stays separate.
     Nightly,
 }
 
@@ -598,7 +587,13 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::FmtHexUpper, "fmt_hex_upper"),
         FlagRow::on(Self::FmtOctal, "fmt_octal"),
         FlagRow::on(Self::FromStr, "from_str"),
-        FlagRow::on(Self::CoreInt, "core_int"),
+        FlagRow::on(Self::CoreBits, "core_bits"),
+        FlagRow::on(Self::CoreBytes, "core_bytes"),
+        FlagRow::on(Self::CoreMath, "core_math"),
+        FlagRow::off(Self::CoreWrapping, "core_wrapping"),
+        FlagRow::off(Self::CoreSaturating, "core_saturating"),
+        FlagRow::off(Self::CoreOverflowing, "core_overflowing"),
+        FlagRow::off(Self::CoreStrict, "core_strict"),
         FlagRow::off(Self::CoreAscii, "core_ascii"),
         FlagRow::on(Self::Into, "into"),
         FlagRow::preset_on(Self::Map, "map"),
@@ -608,6 +603,7 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::PrimitiveLeft, "primitive_left"),
         FlagRow::off(Self::Serde, "serde"),
         FlagRow::on(Self::TryInto, "try_into"),
+        FlagRow::preset_on(Self::IntoFloat, "into_float"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Proven, "proven"),

@@ -1,12 +1,13 @@
 # ADR 0032: Declarative text constraints (`len`, `chars`, `forbid`, `allow`, `case`)
 
 - Status: Accepted (implemented)
-- Date: 2026-11-29 (revised 2026-12-10)
+- Date: 2026-11-29 (revised 2026-12-12)
 - Related: `typekin-macros/src/text/constraints.rs` (`Constraints`, `CharSet`, `CharClass`, `Case`, `LenRange`,
-  `scan_fn`), `typekin-macros/src/text/maker.rs` (`parts_error`, `make_typekin_source`),
-  `typekin-macros/examples/my_text_constraints.rs`, `typekin-macros/src/ztests/e2e/test_text_constraints.rs`,
-  `typekin-macros/src/ztests/unit/t_text_constraints.rs`, `typekin-macros/src/ztests/e2e/fx_no_std.rs`; ADR 0002, ADR
-  0007, ADR 0010, ADR 0025, ADR 0030, ADR 0033, ADR 0034
+  `CharList`, `scan_fns`), `typekin-macros/src/text/maker.rs` (`parts_error`, `make_typekin_source`, `check_from_fn`),
+  `typekin-macros/src/text/methods.rs` (`TextSite`), `typekin-macros/examples/my_text_constraints.rs`,
+  `typekin-macros/src/ztests/e2e/test_text_constraints.rs`, `typekin-macros/src/ztests/unit/t_text_constraints.rs`,
+  `typekin-macros/src/ztests/e2e/fx_no_std.rs`, `xscript/text_bench/bench.py` (see Evidence); ADR 0002, ADR 0007, ADR
+  0010, ADR 0025, ADR 0030, ADR 0033, ADR 0034, ADR 0038
 
 ## Context
 
@@ -82,16 +83,29 @@ Each error is at the member or key value:
 
 ### Generated validation
 
-- One private `const fn __typekin_rejected_character(&str) -> Option<(usize, char, u8)>` per type with a character
-  constraint (name in `TextName`): the byte offset, the character, and the rule (`CharRule` order: `0` chars, `1`
-  forbid, `2` case). One pass over the bytes: an ASCII byte tests a `u128` mask of the accepted set; above ASCII the
-  accepted set decides at expansion whether to skip the byte (every non-ASCII character passes), reject the character
-  (none passes), or decode it (a `const` UTF-8 decode) and test its code point against the ranges. Where every member is
-  ASCII, the loop never decodes a passing character. The rule is computed only for the rejected character. No
-  allocation.
+- One private `#[inline] const fn __typekin_rejected_character(&str, from: usize) -> Option<usize>` per type with a
+  character constraint (names in `TextName`): the byte offset of the first rejected character from `from` (a character
+  boundary) on. One pass over the bytes, each looked up in a `const TABLE: [u8; 256]` emitted as one byte string: an
+  ASCII byte passes or rejects; a byte above ASCII passes (every non-ASCII character passes), rejects (none passes), or,
+  where the accepted set holds some characters above ASCII and not others, makes the scan decode the character (a
+  `const` UTF-8 decode) and test its code point against the ranges. Where every member is ASCII, the loop never decodes
+  a passing character. No allocation, and no panic path where nothing is decoded.
+- Beside it, a `#[cold] const fn __typekin_reported_character(&str, offset: usize) -> (char, u8)`: the rejected
+  character and its rule (`CharRule` order: `0` chars, `1` forbid, `2` case), decoded and classified only where an error
+  names them (`error = Name`, and Serde's message). `try_make` and `is_valid` under `error = ()` never call it.
 - The scan is `const` whatever `konst` says: it calls nothing a setting decides, and the literal check (ADR 0034) and
   the `typekin` implication (ADR 0025) call it in constants.
-- `is_valid` is the length test `&&` the scan's `is_none()` `&&` the rest; `try_make` with `error = ()` uses it.
+- `is_valid` is the length test `&&` the scan's `is_none()` `&&` the rest; `try_make` with `error = ()` uses the same
+  test.
+- Appending edits check what they append. Where the whole validation is declarative constraints (no `parsed`, no `valid`
+  callback; a literal `domain` excludes them anyway) and the field is private, a `String` text's check (ADR 0030) is
+  `__typekin_check_from(text, 0)`, a private function as `const` as `try_make` that checks the length and the characters
+  from a byte offset on. `try_push`, `try_push_str`, and `+` call it with the old length: the bytes before were a valid
+  text, so they pass every character rule, and the first rejected character of the result, with its offset, lies in the
+  appended part. The result and the error are `try_make`'s on the whole value, and building a text by pushes is linear,
+  not quadratic. The runtime's `TextEdit` (ADR 0038) does the same: its `try_push` and `try_push_str` call
+  `try_construct_appended`, which the generated impl overrides with that call. The other edits and a visible field
+  rebuild through `try_make`.
 
 ### Messages and errors (ADR 0007)
 
@@ -170,3 +184,53 @@ value. A target with declarative constraints compares a `typekin` source's facts
   containment between them.
 - Every text type has `TEXT_LENGTH` and `TEXT_CHARS`; a user item of the same name on it collides.
 - `test_text_constraints.rs`, `t_text_constraints.rs`, and the `no_std` alloc case `TEXT_CONSTRAINTS` cover the keys.
+
+## Evidence
+
+The scan table, the cold report, the appending edits (inline and the runtime's `try_construct_appended`), and the linear
+`CharList::parse` (2026-12-12) were measured with `xscript/text_bench/bench.py`, once on `wt/base10` (commit `3a7f03d`,
+`git archive` into a scratch directory, label `before`) and once on the change (label `after`); its docstring has the
+commands. rustc 1.102.0-nightly (cb1dc3302 2026-12-11), x86-64 Linux (`x86_64-unknown-linux-gnu`, AMD Ryzen 9 9950X3D2,
+32 threads). The runtime crate is the default release profile (`opt-level = 3`) with `typekin/rt_alloc`; a call's time
+is the best of 7 batches of 5 000 000 calls, a push's the best of 7 loops of 100 000 pushes through an
+`#[inline(never)]` function (both in ns per call); instructions are the probe function's in the release assembly. The
+compile crates are `cargo check` (dev profile), the median of 5 runs after touching `lib.rs` with dependencies built,
+and the average `#[typekin::text]` expansion (`-Zmacro-stats`).
+
++---------------------------------------------------------+--------------+--------------+------------+-----------+
+| probe                                                   | before ns    | after ns     | before ins | after ins |
++=========================================================+==============+==============+============+===========+
+| `slug_ok`: 63-byte slug accepted, `error = ()`          | 48.74        | 16.28        | 88         | 15        |
++---------------------------------------------------------+--------------+--------------+------------+-----------+
+| `slugn_err`: rejected at byte 62, `error = Name`        | 26.85        | 12.87        | 91         | 26        |
++---------------------------------------------------------+--------------+--------------+------------+-----------+
+| `acc_ok`: 66 bytes with `é` and `€`, decoded            | 24.79        | 15.44        | 98         | 82        |
++---------------------------------------------------------+--------------+--------------+------------+-----------+
+| `field_push`: inline `try_push`, building 100 000 bytes | 21914.61     | 7.71         | 137        | 146       |
++---------------------------------------------------------+--------------+--------------+------------+-----------+
+| `rt_field_push`: the same under `with = rt`             | 21629.64     | 7.69         | merged     | 146       |
++---------------------------------------------------------+--------------+--------------+------------+-----------+
+
++-----------------------------------------------+-----------------+----------------+-------------+------------+
+| crate                                         | before check s  | after check s  | before B    | after B    |
++===============================================+=================+================+=============+============+
+| `many`: 100 types, `len`, `chars`, `forbid`,  | 0.66            | 0.64           | 29 857      | 32 239     |
+| `case`                                        |                 |                |             |            |
++-----------------------------------------------+-----------------+----------------+-------------+------------+
+| `big`: one `chars` list of 3000 characters    | 7.96            | 0.05           | 24 943      | 28 274     |
++-----------------------------------------------+-----------------+----------------+-------------+------------+
+
+- The accepted slug's loop is a table load and a compare per byte instead of a `u128` shift (twelve instructions per
+  byte here); its bounds-check and decoding panics leave the hot function, which only the cold report keeps.
+- A push was quadratic: each one rescanned the whole text. It is now constant per push, under `rt` too: the inline and
+  the runtime probes compile to the same 146 instructions (before, LLVM merged the two identical bodies, so
+  `rt_field_push` has no symbol of its own).
+- `big` was quadratic in `CharList::parse` (every member against every other, with fresh sets); `many` stays within the
+  run-to-run noise (0.59 to 0.75 s for either), with an expansion 8% larger (the cold report and what is now
+  `__typekin_check_from`).
+- Since ingress validates before it allocates (ADR 0030, Evidence), the appends call `__typekin_check_from` on the
+  `&str` and build the value after; the two push probes then took 7.31 and 7.21 ns with 130 and 143 instructions, the
+  same calls in a different register and block layout, and `many`'s expansion 35 044 B per type.
+- Across four runs of each label the instruction counts and expansions were identical; `slug_ok`, `slugn_err`, and the
+  pushes varied by under 8%, `acc_ok` after by 15.4 to 24.3 ns (code placement of its decoding loop), against 24.8 to
+  27.0 ns before.

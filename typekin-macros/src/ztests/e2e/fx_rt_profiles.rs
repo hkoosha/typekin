@@ -6,9 +6,6 @@ use typekin::rt::{
 #[typekin::nominal(with = rt)]
 pub(crate) struct EchoId(u16);
 
-#[typekin::version(supported = 1..=2, current = 2, with = rt)]
-pub(crate) struct FormatVersion(u16);
-
 #[typekin::limit(domain = 1..=10, with = rt)]
 pub(crate) struct Retries(u8);
 

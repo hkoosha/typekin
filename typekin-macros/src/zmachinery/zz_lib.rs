@@ -5,6 +5,7 @@ use proc_macro2::{
     Ident,
     Span,
     TokenStream,
+    TokenTree,
 };
 use quote::{
     ToTokens,
@@ -668,15 +669,10 @@ pub(crate) enum Failure {
     /// `FromStr` failed: the text does not parse, or validation rejected
     /// its value (`{Type}ParseError`).
     Parse,
-    /// A version lies outside its `supported` set (`require_supported`).
-    Version,
-    /// `bytes`' `FromStr` or Serde read text of the wrong length; the
-    /// message names the syntax (`text not 24 hex digits`) and never the
-    /// validation.
+    /// A bitflag value's `FromStr` or Serde read text that is no names and
+    /// hex bits; the message names the syntax
+    /// (`text not Perm names and hex bits`) and never the validation.
     Syntax,
-    /// `bytes`' `FromStr` or Serde read a character that is not a hex
-    /// digit.
-    HexDigit,
     /// A bitflag enum's Serde read a name no variant has (ADR 0028).
     FlagName,
     /// A bitflag enum's Serde read a raw value no variant has (ADR 0028).
@@ -690,9 +686,6 @@ pub(crate) enum Failure {
     /// A text does not parse as its `parsed = T` (ADR 0033); the verdict
     /// names `T`.
     TextParsed,
-    /// A `Duration` is no whole number of a duration's unit, or holds more
-    /// of them than a `u64` counts (ADR 0035); the verdict says which.
-    Duration,
 }
 
 impl Named for Failure {
@@ -713,15 +706,12 @@ impl Named for Failure {
             "operation has no result (overflow or division by zero)",
         ),
         (Self::Parse, "text not"),
-        (Self::Version, "version"),
         (Self::Syntax, "text not"),
-        (Self::HexDigit, "character not a hex digit"),
         (Self::FlagName, "unknown flag name"),
         (Self::FlagValue, "unknown flag value"),
         (Self::TextLength, "length"),
         (Self::TextCharacter, "character"),
         (Self::TextParsed, "text"),
-        (Self::Duration, "duration"),
     ];
 
     fn index(self) -> usize {
@@ -751,7 +741,6 @@ impl Failure {
                 | Self::Unstorable
                 | Self::Arithmetic
                 | Self::Syntax
-                | Self::HexDigit
                 | Self::FlagName
                 | Self::FlagValue
         );
@@ -817,12 +806,6 @@ pub(crate) struct Messages {
     /// What `FromStr` reads: `a u32`, `Perm names and hex bits`.
     syntax: String,
     wording: Wording,
-    /// A version's `supported` set as written: the verdict of its
-    /// `Version` message, `not in {supported}`.
-    supported: Option<String>,
-    /// What the ingress message calls the checked value: `value`, or a
-    /// family's own word (a duration's unit, `millis`).
-    value: &'static str,
 }
 
 impl Messages {
@@ -837,30 +820,7 @@ impl Messages {
             verdict,
             syntax,
             wording: wording.clone(),
-            supported: None,
-            value: Failure::Value.name(),
         };
-    }
-
-    /// These messages for a version whose `supported` set reads
-    /// `supported`.
-    pub(crate) fn with_supported(
-        mut self,
-        supported: &str,
-    ) -> Self {
-        self.supported = Some(supported.to_string());
-        return self;
-    }
-
-    /// These messages with `value` in place of the word `value` in the
-    /// ingress message and in `Parse`'s second clause:
-    /// `Timeout: millis not in 1..=300000`.
-    pub(crate) fn valuing(
-        mut self,
-        value: &'static str,
-    ) -> Self {
-        self.value = value;
-        return self;
     }
 
     /// What leads every message but the ingress one: `noun`, else the
@@ -900,7 +860,7 @@ impl Messages {
         let lead = self.lead();
         let subject = failure.name();
         let verdict = self.verdict();
-        let value = self.value;
+        let value = Failure::Value.name();
         return match failure {
             Failure::Value => match (&self.wording.message, &self.wording.noun)
             {
@@ -918,13 +878,6 @@ impl Messages {
                     }
                     None => format!("{lead}: {subject} {syntax}"),
                 }
-            }
-            Failure::Version => {
-                let supported = self
-                    .supported
-                    .as_deref()
-                    .expect("a version's messages know its supported set");
-                format!("{lead}: {subject} not in {supported}")
             }
             Failure::Syntax => format!("{lead}: {subject} {}", self.syntax),
             _ if !failure.has_verdict() => format!("{lead}: {subject}"),
@@ -1019,7 +972,7 @@ pub(crate) fn reject_needless_error(
 }
 
 /// What a generated error derives as far as its payload allows (ADR
-/// 0035): `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` where `eq` (a
+/// 0007): `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` where `eq` (a
 /// float payload has no `Eq`); never `Hash`.
 pub(crate) fn error_derive(eq: bool) -> TokenStream {
     let eq = eq.then(|| quote! { ::core::cmp::Eq, });
@@ -1386,6 +1339,37 @@ impl ToTokens for Validation {
     }
 }
 
+/// The most tokens a validation condition has where the checks that run in
+/// release builds repeat it (`inlines_validation`). Every domain of the
+/// assembly cases stays below it (the largest, `(-5..12 | 87..) & !{10} &
+/// !mul(3)`, has 45), where a call would lengthen optimized code (ADR 0001,
+/// "Evidence"); a domain above it, such as a roster of a dozen values or
+/// more, costs more as copies than as one call.
+const INLINE_VALIDATION_TOKENS: usize = 128;
+
+/// Whether the checks that run in release builds repeat `condition`, a
+/// validation (`ValidationCfg::emit`), rather than call the owner's function
+/// holding it (`ValidationCfg::emit_call`): while it is small. A
+/// bool-returning call costs optimized code, since LLVM folds the
+/// condition's short circuits into selects; a check that runs only in debug
+/// builds or in constant evaluation always calls.
+pub(crate) fn inlines_validation(condition: &TokenStream) -> bool {
+    return token_count(condition.clone()) <= INLINE_VALIDATION_TOKENS;
+}
+
+/// The tokens of `tokens`, a group's delimiters as one.
+fn token_count(tokens: TokenStream) -> usize {
+    return tokens
+        .into_iter()
+        .map(|it| {
+            return match it {
+                TokenTree::Group(group) => 1 + token_count(group.stream()),
+                _ => 1,
+            };
+        })
+        .sum();
+}
+
 /// A domain resolved for its value type.
 #[derive(Clone)]
 #[allow(clippy::large_enum_variant)]
@@ -1419,6 +1403,14 @@ impl Resolved {
         return match self {
             Self::Int(it) => it.abs_closed(),
             Self::Float(it) => it.abs_closed(),
+        };
+    }
+
+    /// `signum` of a member is a member.
+    fn signum_closed(&self) -> bool {
+        return match self {
+            Self::Int(it) => it.signum_closed(),
+            Self::Float(it) => it.signum_closed(),
         };
     }
 }
@@ -1515,6 +1507,18 @@ impl ValidationCfg {
             "validation is emitted after the domain is resolved"
         );
         return Validation::new(domain, &self.callbacks, value);
+    }
+
+    /// `emit` as one call of `function` on `value`: the owner's function
+    /// holding the validation (integral's `__is_valid`), so that each
+    /// constructor does not repeat it. Nothing to check without validation.
+    pub(crate) fn emit_call(
+        &self,
+        function: &TokenStream,
+        value: &TokenStream,
+    ) -> Validation {
+        let call = self.has_validation().then(|| quote! { #function(#value) });
+        return Validation::calls(call.into_iter().collect());
     }
 
     /// `emit`, where `implied(index)` says whether a `typekin` friend's
@@ -1701,6 +1705,24 @@ impl ValidationCfg {
     pub(crate) fn abs_closed(&self) -> bool {
         return self.callbacks.is_empty()
             && self.resolved.as_ref().is_some_and(Resolved::abs_closed);
+    }
+
+    /// `signum` of a valid value is always valid, so `signum` needs no
+    /// check. Callbacks are opaque: any callback rules this out.
+    pub(crate) fn signum_closed(&self) -> bool {
+        return self.callbacks.is_empty()
+            && self.resolved.as_ref().is_some_and(Resolved::signum_closed);
+    }
+
+    /// A float `min`, `max`, or `clamp` of valid values is always valid, so
+    /// they need no check: each returns one of its operands, except a NaN
+    /// of either sign. Callbacks are opaque, so they rule this out where a
+    /// NaN passes the domain.
+    pub(crate) fn select_closed(&self) -> bool {
+        return self.float_domain().is_some_and(|it| {
+            return it.select_closed()
+                && (self.callbacks.is_empty() || !it.admits_nan());
+        });
     }
 
     /// `x + 1` of a valid `x` is valid wherever it does not overflow, so
@@ -2259,11 +2281,8 @@ pub(crate) enum Key {
     Case,
     Chars,
     Conversion,
-    Current,
     Domain,
     Error,
-    ExtraCaps,
-    Fmt,
     Forbid,
     Friend,
     Integral,
@@ -2288,9 +2307,7 @@ pub(crate) enum Key {
     Serde,
     Std,
     Storage,
-    Supported,
     Tree,
-    Unit,
     UnsafeCode,
     Valid,
     Value,
@@ -2305,11 +2322,8 @@ impl Named for Key {
         (Self::Case, "case"),
         (Self::Chars, "chars"),
         (Self::Conversion, "conversion"),
-        (Self::Current, "current"),
         (Self::Domain, "domain"),
         (Self::Error, "error"),
-        (Self::ExtraCaps, "extra_caps"),
-        (Self::Fmt, "fmt"),
         (Self::Forbid, "forbid"),
         (Self::Friend, "friend"),
         (Self::Integral, "integral"),
@@ -2334,9 +2348,7 @@ impl Named for Key {
         (Self::Serde, "serde"),
         (Self::Std, "std"),
         (Self::Storage, "storage"),
-        (Self::Supported, "supported"),
         (Self::Tree, "tree"),
-        (Self::Unit, "unit"),
         (Self::UnsafeCode, "unsafe_code"),
         (Self::Valid, "valid"),
         (Self::Value, "value"),
@@ -2369,21 +2381,14 @@ pub(crate) enum Site {
     Root,
     /// The arguments of a fixed-profile macro (`circular`, `point`, …).
     FixedProfile,
-    /// The arguments of `version`: a fixed profile without validation,
-    /// arithmetic, or anything that panics.
-    Version,
     /// Bitflag's `integral = [..]`.
     Nested,
     /// The arguments of `packed`.
     Packed,
     /// The arguments of `text`.
     Text,
-    /// The arguments of `bytes`.
-    Bytes,
     /// The list form of `refine = [..]`.
     Refine,
-    /// The arguments of `duration`.
-    Duration,
 }
 
 /// A key a site rejects, with its message.
@@ -2434,50 +2439,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         "message belongs on the bitflag root, not in integral = [..]",
     ),
     (
-        Site::Version,
-        Key::Profile,
-        "profile is selected by this macro",
-    ),
-    (
-        Site::Version,
-        Key::Domain,
-        "a version accepts every raw value; `supported` names the versions \
-        this build reads",
-    ),
-    (
-        Site::Version,
-        Key::Refine,
-        "a version accepts every raw value; `supported` names the versions \
-        this build reads",
-    ),
-    (
-        Site::Version,
-        Key::Valid,
-        "a version accepts every raw value; check it with \
-        `require_supported` after construction",
-    ),
-    (
-        Site::Version,
-        Key::Produce,
-        "a version has no operators whose output `produce` could change",
-    ),
-    (
-        Site::Version,
-        Key::Prove,
-        "a version has no operations to prove",
-    ),
-    (
-        Site::Version,
-        Key::Message,
-        "a version accepts every raw value, so it has no ingress message; \
-        `noun` words the message of `require_supported`",
-    ),
-    (
-        Site::Bytes,
-        Key::Len,
-        "the length comes from the `[u8; N]` field; remove `len`",
-    ),
-    (
         Site::Packed,
         Key::UnsafeCode,
         "a packed record generates no `unsafe` code; remove `unsafe_code`",
@@ -2497,9 +2458,9 @@ pub(crate) fn rejection(
 }
 
 impl Site {
-    /// What a key the family does not take is called here: `packed`,
-    /// `bytes`, and `duration` name it, `refine = [..]` lists what it takes,
-    /// and the other sites report an unknown attribute.
+    /// What a key the family does not take is called here: `packed` names
+    /// it, `refine = [..]` lists what it takes, and the other sites report
+    /// an unknown attribute.
     fn unsupported(
         self,
         key: Key,
@@ -2508,21 +2469,11 @@ impl Site {
             Self::Packed => {
                 Some(format!("`packed` does not support `{}`", key.name()))
             }
-            Self::Bytes => {
-                Some(format!("`bytes` does not support `{}`", key.name()))
-            }
             Self::Refine => Some(format!(
                 "`refine = [..]` takes `domain` and `valid`, not `{}`",
                 key.name()
             )),
-            Self::Duration => {
-                Some(format!("`duration` does not support `{}`", key.name()))
-            }
-            Self::Root
-            | Self::FixedProfile
-            | Self::Version
-            | Self::Nested
-            | Self::Text => None,
+            Self::Root | Self::FixedProfile | Self::Nested | Self::Text => None,
         };
     }
 }

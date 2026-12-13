@@ -46,10 +46,11 @@ use syn::{
 };
 
 use crate::domain::within::{
+    Form,
     Opaque,
+    Piece,
     emit_messages,
 };
-use crate::domain::within_const::__TYPEKIN_WITHIN_BUDGET;
 use crate::integral::cfg::{
     NonZeroPolicy,
     WrapperWide,
@@ -60,7 +61,10 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::storage::StoragePlan;
-use crate::zmachinery::rt::engines::WITHIN;
+use crate::zmachinery::rt::engines::{
+    Part,
+    WITHIN,
+};
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagRow,
@@ -104,6 +108,7 @@ use crate::zmachinery::zz_runner::{
 };
 use crate::zmachinery::zz_values::{
     F,
+    Int,
     N,
     Num,
     Width,
@@ -340,6 +345,11 @@ fn ones(bits: u32) -> u128 {
         128 => u128::MAX,
         _ => (1u128 << bits) - 1,
     };
+}
+
+/// The bits some field's window claims.
+fn claimed(fields: &[Field]) -> u128 {
+    return fields.iter().fold(0, |it, field| it | field.window.mask());
 }
 
 /// `n bit` or `n bits`.
@@ -652,7 +662,11 @@ impl Maker {
                 and primitive fields admit zero",
             );
         }
-        let int = integral_cfg(&cfg, &names.get(PackedName::ValidFn))?;
+        let int = integral_cfg(
+            &cfg,
+            &names.get(PackedName::ValidFn),
+            claimed(&fields),
+        )?;
         let konst = Konst::konst(int.konst_for(&[Konsts::Value]));
         let valid_konst = Konst::konst(
             int.konst_for(&[Konsts::TryMake])
@@ -661,7 +675,7 @@ impl Maker {
         );
         let this = Self {
             el: repr,
-            storage: StoragePlan::new(repr, non_zero, false),
+            storage: StoragePlan::new(repr, non_zero),
             cfg,
             ty,
             repr,
@@ -943,10 +957,7 @@ impl Maker {
         let valid = self.names.get(PackedName::ValidFn);
         let konst = &self.valid_konst;
         let raw = quote! { __raw };
-        let claimed = self.fields.iter().fold(0, |it, field| {
-            return it | field.window.mask();
-        });
-        let unclaimed = ones(repr_bits(self.repr)) & !claimed;
+        let unclaimed = ones(repr_bits(self.repr)) & !claimed(&self.fields);
         let gaps = (unclaimed != 0).then(|| {
             let unclaimed = Self::mask(unclaimed);
             quote! {
@@ -1170,9 +1181,10 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Proofs
 
-    /// The shared check, then one fit proof per wrapper field and the
-    /// `non_zero` proof, each a constant rustc evaluates during `cargo
-    /// check`.
+    /// The shared check's message helpers and the step that finds a member
+    /// outside a window, with the subset check for the `non_zero` proof,
+    /// then one fit proof per wrapper field and the `non_zero` proof, each a
+    /// constant rustc evaluates during `cargo check`.
     fn ekran_proofs(&self) -> TokenStream {
         let fits = self
             .fields
@@ -1184,9 +1196,20 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let check = WITHIN.inline();
-        let messages = emit_messages();
         let non_zero = self.non_zero_proof();
+        let parts: &[Part] = match non_zero {
+            Some(_) => &[
+                Part::Messages,
+                Part::Outside,
+                Part::Subset,
+            ],
+            None => &[
+                Part::Messages,
+                Part::Outside,
+            ],
+        };
+        let check = WITHIN.inline(parts);
+        let messages = emit_messages();
         return quote! {
             #check
 
@@ -1199,27 +1222,19 @@ impl Maker {
     }
 
     /// Every value of a wrapper field fits its window: its raw type is at
-    /// least as wide, and when wider, its form (or 8-bit table) lies in the
-    /// window's range, read as the field's raw type reads it.
+    /// least as wide, and when wider, its 8-bit table (exact) or else its
+    /// form lies in the window's range, read as the field's raw type reads
+    /// it.
     fn fit_proof(
         &self,
         field: &Field,
     ) -> TokenStream {
         let raw_type = self.published(field, IntegralName::WithinRaw);
-        let form = self.published(field, IntegralName::WithinForm);
         let width = field.window.width();
         let w = Self::amount(width);
         let texts = FitTexts::new(self, field);
-        let FitTexts {
-            head, wide, budget, ..
-        } = &texts;
-        let half = ones(width - 1) + 1;
-        let (signed_min, signed_max) = (
-            Literal::u128_suffixed(half),
-            Literal::u128_suffixed(half - 1),
-        );
-        let unsigned_max = Literal::u128_suffixed(ones(width));
-        let opaque = self.fit_table(field, &texts);
+        let check = self.fit_table(field, &texts);
+        let wide = &texts.wide;
         return quote! {
             const _: () = {
                 let (__signed, __bits): (::core::primitive::bool, ::core::primitive::u32) = #raw_type;
@@ -1227,50 +1242,27 @@ impl Maker {
                     __typekin_within_refute(#wide, (false, __bits as ::core::primitive::u128));
                 }
                 if __bits > #w {
-                    let (__min, __max): (__TypekinWithinValue, __TypekinWithinValue) =
-                        if __signed {
-                            ((true, #signed_min), (false, #signed_max))
-                        }
-                        else {
-                            ((false, 0u128), (false, #unsigned_max))
-                        };
-                    let __window: &[__TypekinWithinPiece] = &[(0, __min.0, __min.1, __max.0, __max.1)];
-                    match #form {
-                        ::core::option::Option::Some(__source) => {
-                            match __typekin_within_subset(__source, (1, __window), __min, __max) {
-                                __TypekinWithin::Proven => {}
-                                __TypekinWithin::Range(__negative, __magnitude)
-                                | __TypekinWithin::Domain(__negative, __magnitude) => {
-                                    __typekin_within_refute(#head, (__negative, __magnitude))
-                                }
-                                __TypekinWithin::Budget(__needed) => {
-                                    __typekin_within_refute(#budget, (false, __needed))
-                                }
-                            }
-                        }
-                        ::core::option::Option::None => #opaque,
-                    }
+                    #check
                 }
             };
         };
     }
 
-    /// A field type without a form: its 8-bit table, when the window is
-    /// narrower than 8 bits, else why it has no form.
+    /// A window narrower than 8 bits checks the field type's 8-bit table,
+    /// which is exact, where it publishes one; otherwise its form.
     fn fit_table(
         &self,
         field: &Field,
         texts: &FitTexts,
     ) -> TokenStream {
         let width = field.window.width();
-        let why = self.published(field, IntegralName::WithinNoForm);
-        let FitTexts { head, cannot, .. } = texts;
-        let explain = quote! { __typekin_within_explain(#cannot, #why) };
+        let form = self.fit_form(field, texts);
         if width >= 8 {
-            return explain;
+            return form;
         }
 
         let table = self.published(field, IntegralName::WithinTable);
+        let head = &texts.head;
         let half = 1i16 << (width - 1);
         let (signed_min, signed_max) = (-half, half - 1);
         let unsigned_max = (1i16 << width) - 1;
@@ -1300,13 +1292,52 @@ impl Maker {
                         __index += 1;
                     }
                 }
-                ::core::option::Option::None => #explain,
+                ::core::option::Option::None => #form,
+            }
+        };
+    }
+
+    /// The field type's form lies in the window's range, else why it has
+    /// none.
+    fn fit_form(
+        &self,
+        field: &Field,
+        texts: &FitTexts,
+    ) -> TokenStream {
+        let form = self.published(field, IntegralName::WithinForm);
+        let why = self.published(field, IntegralName::WithinNoForm);
+        let width = field.window.width();
+        let FitTexts { head, cannot, .. } = texts;
+        let half = ones(width - 1) + 1;
+        let (signed_min, signed_max) = (
+            Literal::u128_suffixed(half),
+            Literal::u128_suffixed(half - 1),
+        );
+        let unsigned_max = Literal::u128_suffixed(ones(width));
+        return quote! {
+            match #form {
+                ::core::option::Option::Some(__source) => {
+                    let (__min, __max): (__TypekinWithinValue, __TypekinWithinValue) =
+                        if __signed {
+                            ((true, #signed_min), (false, #signed_max))
+                        }
+                        else {
+                            ((false, 0u128), (false, #unsigned_max))
+                        };
+                    if let ::core::option::Option::Some(__outside) =
+                        __typekin_within_outside(__source, __min, __max)
+                    {
+                        __typekin_within_refute(#head, __outside)
+                    }
+                }
+                ::core::option::Option::None => __typekin_within_explain(#cannot, #why),
             }
         };
     }
 
     /// Some wrapper field excludes zero, so the record's raw value never is:
-    /// its form has no piece holding zero, or its table rejects zero.
+    /// its table (exact) rejects zero, or, without one, its form has no
+    /// piece holding zero.
     fn non_zero_proof(&self) -> Option<TokenStream> {
         if !self.cfg.flags.has(PackedFlag::NonZero) {
             return None;
@@ -1321,20 +1352,20 @@ impl Maker {
                 let form = self.published(field, IntegralName::WithinForm);
                 let table = self.published(field, IntegralName::WithinTable);
                 return quote! {
-                    match #form {
-                        ::core::option::Option::Some(__form) => ::core::matches!(
-                            __typekin_within_subset(
-                                (1, &[(0, false, 0, false, 0)]),
-                                __form,
-                                (false, 0),
-                                (false, 0),
+                    match #table {
+                        ::core::option::Option::Some(__table) => {
+                            !__table[if #raw_type.0 { 128 } else { 0 }]
+                        }
+                        ::core::option::Option::None => match #form {
+                            ::core::option::Option::Some(__form) => ::core::matches!(
+                                __typekin_within_subset(
+                                    (1, &[(0, false, 0, false, 0)]),
+                                    __form,
+                                    (false, 0),
+                                    (false, 0),
+                                ),
+                                __TypekinWithin::Domain(..)
                             ),
-                            __TypekinWithin::Domain(..)
-                        ),
-                        ::core::option::Option::None => match #table {
-                            ::core::option::Option::Some(__table) => {
-                                !__table[if #raw_type.0 { 128 } else { 0 }]
-                            }
                             ::core::option::Option::None => false,
                         },
                     }
@@ -1365,9 +1396,6 @@ struct FitTexts {
     wide: String,
     /// "cannot prove F fits bits 10..16 of T: ", before a reason.
     cannot: String,
-    /// "cannot prove F fits bits 10..16 of T: steps above the subdomain
-    /// proof budget of 65536: ", before the steps the check needs.
-    budget: String,
 }
 
 impl FitTexts {
@@ -1386,10 +1414,6 @@ impl FitTexts {
                 bit_count(width)
             ),
             wide: format!("{refuted}window wider than the bits of {ty}: "),
-            budget: format!(
-                "{cannot}steps above the subdomain proof budget of \
-                {__TYPEKIN_WITHIN_BUDGET}: "
-            ),
             cannot,
         };
     }
@@ -1398,10 +1422,12 @@ impl FitTexts {
 /// The integral core's configuration: `CORE` and the forwarded flags,
 /// validated by the generated callback `valid`, and `NonZero` storage that
 /// validation also checks, so `try_make` rejects zero whatever the `non_zero`
-/// proof says.
+/// proof says. Unclaimed bits are zero, so every value lies in
+/// `0..=claimed`: the `Within` source form.
 fn integral_cfg(
     cfg: &Cfg,
     valid: &Ident,
+    claimed: u128,
 ) -> syn::Result<Box<integral::cfg::Cfg>> {
     let mut int = integral::cfg::Cfg::without_konst();
     int.validation.callbacks = vec![parse_quote! { #valid }];
@@ -1425,6 +1451,16 @@ fn integral_cfg(
     int.wide.error = cfg.wide.error.clone();
     int.verdict = Some("has unclaimed bits set or an invalid field".into());
     int.opaque = Some(Opaque::Packed);
+    int.source_form = Some(Form {
+        modulus: 1,
+        pieces: vec![
+            Piece {
+                residue: 0,
+                lo: Int::NonNegative(0),
+                hi: Int::NonNegative(claimed),
+            },
+        ],
+    });
     int.hide_in = cfg.hide_in.clone();
     // `rt` implements the runtime's base trait on the record: its
     // `try_construct` is the integral core's `try_make`.

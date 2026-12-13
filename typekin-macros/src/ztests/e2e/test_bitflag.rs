@@ -85,6 +85,18 @@ mod tests {
     }
 
     #[test]
+    fn enum_and_value_compare_both_ways() {
+        let read = FullyGeneratedFlag::Read;
+        let value = read.into_value();
+        let write = FullyGeneratedFlag::Write.into_value();
+
+        assert!(read == value);
+        assert!(value == read);
+        assert!(read != write);
+        assert!(write != read);
+    }
+
+    #[test]
     fn full_bitflag_generates_common_enum_traits() {
         fn accepts_traits<
             T: Copy + Clone + core::fmt::Debug + Eq + Ord + core::hash::Hash,
@@ -281,7 +293,6 @@ mod tests {
 
         assert!(read.contains(Thingy::ReadThing));
         assert!(read.contains_all(read));
-        assert!(read.contains_any(read));
         assert!(!read.intersects(write));
     }
 
@@ -291,9 +302,7 @@ mod tests {
         let write = ThingyValue::WritersBlock;
 
         assert_eq!(read.inserted(write).raw(), 0b011);
-        assert_eq!(read.with(write).raw(), 0b011);
         assert_eq!(read.removed(read).raw(), 0);
-        assert_eq!(read.without(read).raw(), 0);
         assert_eq!(read.toggled(write).raw(), 0b011);
         assert_eq!(read.intersection(write).raw(), 0);
         assert_eq!(read.union(write).raw(), 0b011);
@@ -332,7 +341,7 @@ mod tests {
         assert_eq!(value.raw(), 0b100);
         value.set(read, true);
         assert_eq!(value.raw(), 0b101);
-        value.unset(read);
+        value.remove(read);
         assert_eq!(value.raw(), 0b100);
         value.complement();
         assert_eq!(value.raw(), 0b011);
@@ -347,10 +356,7 @@ mod tests {
         let mut mixed = read.inserted(unknown);
         mixed.truncate();
         assert_eq!(mixed.raw(), 1);
-        let mut mixed = read.inserted(unknown);
-        mixed.truncate_into_known_bits();
-        assert_eq!(mixed.raw(), 1);
-        assert_eq!(read.inserted(unknown).truncated_into_known_bits().raw(), 1);
+        assert_eq!(read.inserted(unknown).truncated().raw(), 1);
     }
 
     #[test]
@@ -755,13 +761,11 @@ mod tests {
     }
 
     #[test]
-    fn bit_and_math_friends_validate_results() {
+    fn bit_friends_validate_results() {
         let root_source = BitOnlyBits(4);
         assert_eq!((Flags::Read | root_source).raw(), 6);
         let value_source = BitOnlyBits(4);
         assert_eq!((Flags::Read.into_value() | value_source).raw(), 6);
-        let math_source = MathOnlyBits(4);
-        assert_eq!((Flags::Read.into_value() + math_source).raw(), 6);
 
         for rhs in [
             1,
@@ -769,12 +773,9 @@ mod tests {
         ] {
             assert_panics(|| Flags::Read | BitOnlyBits(rhs));
             assert_panics(|| Flags::Read.into_value() | BitOnlyBits(rhs));
-            assert_panics(|| Flags::Read.into_value() + MathOnlyBits(rhs));
 
             let mut flags = Flags::Read.into_value();
             unsafe_assert_panics(|| flags |= BitOnlyBits(rhs));
-            assert_eq!(flags.raw(), 2);
-            unsafe_assert_panics(|| flags += MathOnlyBits(rhs));
             assert_eq!(flags.raw(), 2);
         }
 
@@ -869,6 +870,25 @@ mod tests {
     }
 
     #[test]
+    fn value_lacks_arithmetic_and_float_conversions_but_shifts() {
+        // `Thingy`'s value type has a `self(u8) -> Math` friend.
+        assert_not_impl!(ThingyValue: core::ops::Add<ThingyValue>);
+        assert_not_impl!(ThingyValue: core::ops::Add<u8>);
+        assert_not_impl!(ThingyValue: core::ops::Sub<u8>);
+        assert_not_impl!(ThingyValue: core::ops::Mul<u8>);
+        assert_not_impl!(ThingyValue: core::ops::Div<u8>);
+        assert_not_impl!(ThingyValue: core::ops::Rem<u8>);
+        assert_not_impl!(ThingyValue: core::ops::AddAssign<u8>);
+        assert_not_impl!(ThingyValue: core::convert::Into<f64>);
+        assert_not_impl!(ThingyValue: core::convert::TryInto<f32>);
+        assert_no_method!(ThingyValue, into_f64);
+        assert_no_method!(ThingyValue, try_into_f32);
+
+        let read = ThingyValue::ReadThing;
+        assert_eq!((read << 1u32).raw(), 0b010);
+    }
+
+    #[test]
     fn empty_friend_lists_keep_only_the_automatic_value_friend() {
         let rhs = 0b10u8;
         let combined = FriendlessFlagValue::Read | rhs;
@@ -884,7 +904,6 @@ mod tests {
         let made = MathBitFlagValue::of(MathBitBits(rhs));
 
         assert_eq!((read | MathBitBits(rhs)).raw(), 6, "{rhs}");
-        assert_eq!((read + MathBitBits(rhs)).raw(), 6, "{rhs}");
         assert_eq!(made.raw(), rhs, "{rhs}");
     }
 
@@ -894,7 +913,6 @@ mod tests {
         let odd = 1;
 
         assert_panics(|| read | MathBitBits(odd));
-        assert_panics(|| read + MathBitBits(odd));
         assert_panics(|| MathBitFlagValue::of(MathBitBits(odd)));
     }
 }
@@ -1117,6 +1135,20 @@ mod default {
         let value = EvenDefaultValue::default();
 
         assert_eq!(value.raw(), 0);
+    }
+}
+
+#[cfg(test)]
+mod core_groups {
+    use super::*;
+
+    #[test]
+    fn value_keeps_only_core_bits() {
+        let value = RawValue::Read | RawValue::Write;
+
+        assert_eq!(value.count_ones(), 2);
+        assert_no_method!(RawValue, to_be_bytes);
+        assert_no_method!(RawValue, abs_diff);
     }
 }
 

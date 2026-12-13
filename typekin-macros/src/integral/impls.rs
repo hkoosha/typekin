@@ -526,8 +526,10 @@ impl Maker {
         return stream;
     }
 
-    /// `Into` (`safe`, the lossless targets) or `TryInto` (the lossy ones)
-    /// for each primitive cast target, under its pointer-width `#cfg`.
+    /// `From<Ty>` (`safe`, the lossless targets) or `TryFrom<Ty>` (the lossy
+    /// ones) for each primitive cast target, under its pointer-width `#cfg`:
+    /// core's blanket impls give the wrapper `Into` and `TryInto`. The
+    /// orphan rule allows them because the wrapper is local.
     pub(crate) fn make_cast_impls(
         &self,
         safe: bool,
@@ -553,7 +555,7 @@ impl Maker {
         }
 
         // Under `rt` the runtime's `TryIntoPrim` has the conversions, and
-        // `TryInto` is as `const` as its impl.
+        // `TryFrom` is as `const` as its impl.
         let rt = self.ctx.cfg.rt.as_ref().filter(|_| {
             return !safe && self.ctx.cfg.rt_conversions();
         });
@@ -561,7 +563,11 @@ impl Maker {
             Some(_) => self.ctx.cfg.konst_for(&[Konsts::Rt]),
             None => self.ctx.cfg.konst_for(&konsts),
         };
-
+        // `Self` is the primitive in these impls.
+        let ty = &self.ctx.ty;
+        let (impl_generics, where_clause) =
+            self.target.external_header(&[], &[]);
+        let konst = Konst::konst(is_konst);
         return self
             .cast_targets(safe)
             .map(|(it, cfg)| {
@@ -570,11 +576,11 @@ impl Maker {
                     true => {
                         let conv = self.ctx.names.get(IntegralName::Into(it));
                         (
-                            quote! { ::core::convert::Into<#target> },
+                            quote! { ::core::convert::From<#ty> },
                             quote! {
                                 #[inline(always)]
-                                fn into(self) -> #target {
-                                    return Self::#conv(self);
+                                fn from(__value: #ty) -> Self {
+                                    return <#ty>::#conv(__value);
                                 }
                             },
                         )
@@ -585,29 +591,30 @@ impl Maker {
                         let call = match &rt {
                             Some(rt) => {
                                 let try_into_prim = rt.item("TryIntoPrim");
-                                quote! { <Self as #try_into_prim>::#conv }
+                                quote! { <#ty as #try_into_prim>::#conv }
                             }
-                            None => quote! { Self::#conv },
+                            None => quote! { <#ty>::#conv },
                         };
                         (
-                            quote! { ::core::convert::TryInto<#target> },
+                            quote! { ::core::convert::TryFrom<#ty> },
                             quote! {
                                 type Error = ();
 
                                 #[inline(always)]
-                                fn try_into(
-                                    self,
-                                ) -> ::core::result::Result<#target, Self::Error> {
-                                    return #call(self);
+                                fn try_from(
+                                    __value: #ty,
+                                ) -> ::core::result::Result<Self, Self::Error> {
+                                    return #call(__value);
                                 }
                             },
                         )
                     }
                 };
-                let cast = self.impl_trait(is_konst, path, body);
                 return quote! {
                     #cfg
-                    #cast
+                    #konst impl #impl_generics #path for #target #where_clause {
+                        #body
+                    }
                 };
             })
             .collect::<TokenStream>();
@@ -1027,7 +1034,7 @@ impl Maker {
     }
 
     /// The checked form, named `name`, of a unary operator or a shift by a
-    /// raw `usize` amount: the operator checked first, then its result
+    /// raw `u32` amount: the operator checked first, then its result
     /// validated into an `Option`. `const` exactly when the operator is.
     fn inline_checked_form(
         &self,
@@ -1039,7 +1046,6 @@ impl Maker {
         let body = self.compute(OpRef::Checked {
             spec: operator,
             slot,
-            konst: is_konst,
         });
         let value_ty =
             self.output_of(slot, false, false, Translation::Pass).ty();
@@ -1060,7 +1066,7 @@ impl Maker {
             }
         };
         let parameter = (operator.kind == OpKind::Shift)
-            .then(|| quote! { __rhs: ::core::primitive::usize, });
+            .then(|| quote! { __rhs: ::core::primitive::u32, });
         let konst = Konst::konst(is_konst);
         let doc = self.proof_doc(
             self.ctx.cfg.validation.has_validation() && !body.fails,
@@ -1140,11 +1146,11 @@ impl Maker {
     }
 
     /// One operator's impls. A binary operator with an operand dispatches
-    /// every right-hand side through its `{Op}Rhs` trait: for each slot its
-    /// `{Op}Rhs` impl, which holds the body, then the `core::ops` impl and
-    /// the assignment of each of its right-hand types, which forward to
-    /// that impl. A shift by a raw amount and a unary operator carry the
-    /// body in their own impls.
+    /// every right-hand side through its `{Op}Rhs` trait: for each slot with
+    /// a right-hand type (`slot_dispatches`) its `{Op}Rhs` impl, which holds
+    /// the body, then the `core::ops` impl and the assignment of each of its
+    /// right-hand types, which forward to that impl. A shift by a raw amount
+    /// and a unary operator carry the body in their own impls.
     fn make_operator(
         &self,
         operator: &OpSpec,
@@ -1156,13 +1162,11 @@ impl Maker {
                 .map(|slot| self.make_inline_operator(operator, slot))
                 .collect::<TokenStream>();
         }
-        let konst = self.rhs_konst(operator);
         let mut stream = TokenStream::new();
-        for slot in slots {
+        for slot in slots.iter().filter(|slot| self.slot_dispatches(slot)) {
             let body = self.compute(OpRef::Operator {
                 spec: operator,
                 slot,
-                konst,
             });
             let forms = self.slot_forms(slot, &body);
             stream.extend(self.rhs_impl(operator, slot, &body, &forms.value));
@@ -1221,7 +1225,6 @@ impl Maker {
         let body = self.compute(OpRef::Operator {
             spec: operator,
             slot,
-            konst: is_konst,
         });
         let forms = self.slot_forms(slot, &body);
         let mut stream = self.inline_value_impl(
@@ -1243,7 +1246,7 @@ impl Maker {
         return stream;
     }
 
-    /// A unary operator, or a shift by a raw `usize` amount: the raw
+    /// A unary operator, or a shift by a raw `u32` amount: the raw
     /// operands, `body`, then the construction `form` asks for, or the
     /// slot's `produce` callback on the raw result.
     fn inline_value_impl(
@@ -1289,8 +1292,8 @@ impl Maker {
         };
         let (path, parameter) = match operator.kind == OpKind::Shift {
             true => (
-                quote! { ::core::ops::#trait_name<::core::primitive::usize> },
-                quote! { __rhs: ::core::primitive::usize, },
+                quote! { ::core::ops::#trait_name<::core::primitive::u32> },
+                quote! { __rhs: ::core::primitive::u32, },
             ),
             false => (quote! { ::core::ops::#trait_name }, TokenStream::new()),
         };
@@ -1316,7 +1319,7 @@ impl Maker {
         );
     }
 
-    /// A shift's assignment by a raw `usize` amount: the raw operands,
+    /// A shift's assignment by a raw `u32` amount: the raw operands,
     /// `body`, then the construction `form` asks for.
     fn inline_assign_impl(
         &self,
@@ -1348,14 +1351,14 @@ impl Maker {
             FnAttrs::of(form.panics, Output::Unmarked);
         return self.impl_trait(
             is_konst,
-            quote! { ::core::ops::#trait_name<::core::primitive::usize> },
+            quote! { ::core::ops::#trait_name<::core::primitive::u32> },
             quote! {
                 #doc
                 #[inline(always)]
                 #track_caller
                 fn #method(
                     &mut self,
-                    __rhs: ::core::primitive::usize,
+                    __rhs: ::core::primitive::u32,
                 ) {
                     #assignment
                 }
@@ -1568,7 +1571,8 @@ impl Maker {
     }
 
     /// `#konst impl<..> #path for #el where .. { #body }`: an impl on the
-    /// primitive over the target's generics, which `#path` names.
+    /// primitive over the target's generics, which `#path` names; `Self` in
+    /// them means the target (`external_header`).
     fn impl_on_primitive(
         &self,
         is_konst: bool,
@@ -1576,8 +1580,8 @@ impl Maker {
         body: TokenStream,
     ) -> TokenStream {
         let el = &self.el;
-        let impl_generics = &self.ctx.impl_generics;
-        let where_clause = &self.ctx.where_clause;
+        let (impl_generics, where_clause) =
+            self.target.external_header(&[], &[]);
         let konst = Konst::konst(is_konst);
         return quote! {
             #konst impl #impl_generics #path for #el #where_clause {

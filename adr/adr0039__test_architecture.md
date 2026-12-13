@@ -143,7 +143,7 @@ rustc's rejections, other targets and `unsafe` soundness each need a different l
 ## Consequences
 
 - The fast set (`--no-default-features`) proves no zero cost: the tests that compare code, such as a proven division, a
-  proven `core_int` method, and an unproven `+` keeping its validation (`asm_case_compile_time.rs`), run only in the
+  proven `core_math` method, and an unproven `+` keeping its validation (`asm_case_compile_time.rs`), run only in the
   slow set (ADR 0040).
 - A plain `cargo test` needs nightly, the four extra targets, `llvm-tools`, `nm`/`objdump`, the `miri` component, and
   cached dependencies for offline fixture builds; without them it fails rather than skips.

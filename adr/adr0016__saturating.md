@@ -54,9 +54,9 @@ reaches; `Saturating<T>` storage stops there too and adds nothing over the primi
 - **Operators**: `+`, `-`, `*`, `/`, their assignments, and signed `Neg`. A clamped remainder or bit pattern means
   nothing, so the preset turns `%` and the bitwise operators off (`UNSATURATED`); they are preset flags, which no `with`
   names, so no configuration brings them back (ADR 0014). The preset also turns off what `sequential`'s turns off
-  besides operators (`SATURATING_OFF`: `self_bit`, `bit_access`, `core_int`), which `with` re-enables, and leaves the
-  own primitive no built-in capability: `friend = _(u8) -> Math` brings back `+ u8` (ADR 0024). Every right-hand side of
-  a slot, `Math` friends and the own primitive included, saturates the same way (ADR 0020).
+  besides operators (`SATURATING_OFF`: `self_bit`, `bit_access`, `core_*`), which `with` re-enables, and leaves the own
+  primitive no built-in capability: `friend = _(u8) -> Math` brings back `+ u8` (ADR 0024). Every right-hand side of a
+  slot, `Math` friends and the own primitive included, saturates the same way (ADR 0020).
 - **`checked_*` forms** keep `core`'s meaning, as for every profile: checked arithmetic, `None` on overflow, then
   validation (ADR 0021).
 - **`Step`** (the `step` profile beside `with = nightly`, ADR 0014) stops at the domain's ends: a saturating step never
@@ -83,8 +83,8 @@ assert_eq!(loud.checked_add(step), None);
   turn operators off (ADR 0014).
 - Under `checked`, assignment operators stay off (and an explicit `with = assign` is an error), as for every profile,
   although a saturating `+=` cannot fail: `settle_panic_at` decides for the wrapper before the slots exist.
-- `abs` is a `core_int` forward (off by default under this preset); re-enabled, it calls `abs` and validates as on every
-  profile rather than saturating.
+- `abs` is a `core_math` forward (off by default under this preset); re-enabled, it calls `abs` and validates as on
+  every profile rather than saturating.
 - A `/` that reports no result (under `checked`) builds through `_or_err`, which validates the clamped result again; the
   check is redundant, not wrong.
 
@@ -97,7 +97,7 @@ saturating `+` or `*` is exactly the hand-written `saturating_*` and clamp (`asm
 
 ## Rejected alternatives
 
-- **`Saturating<T>` storage**, as `wrapping` uses `Wrapping<T>`: it saturates at the primitive's bounds only, its
+- **`Saturating<T>` storage**, as `wrapping` once used `Wrapping<T>`: it saturates at the primitive's bounds only, its
   operators are not `const`, and storage would add a rewritten field for nothing the clamp needs.
 - **Clamping the exact result in a wider type**: `u128`/`i128` have none, and the primitive's saturation followed by the
   clamp is already exact.

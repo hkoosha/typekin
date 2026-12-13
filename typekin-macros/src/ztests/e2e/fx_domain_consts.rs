@@ -46,11 +46,41 @@ pub(crate) struct Socket(u16);
 #[typekin::integral(domain = 1..=10, without = domain_consts)]
 pub(crate) struct Quiet(u8);
 
+/// No domain: `MIN` and `MAX` are the raw type's, and there is no `DOMAIN`.
 #[typekin::integral]
 pub(crate) struct Plain(u8);
 
-#[typekin::integral(with = non_zero)]
-pub(crate) struct NonZeroOnly(u8);
+#[typekin::integral]
+pub(crate) struct PlainSigned(i16);
+
+#[typekin::integral]
+pub(crate) struct PlainSize(usize);
+
+#[typekin::float]
+pub(crate) struct PlainFloat(f64);
+
+#[typekin::integral(without = domain_consts)]
+pub(crate) struct PlainQuiet(u8);
+
+pub(crate) const fn is_odd(raw: u8) -> bool {
+    return raw % 2 == 1;
+}
+
+/// A `valid` callback hides `MIN` and `MAX`: the constants are left out.
+#[typekin::integral(domain = 1..=9, valid = is_odd)]
+pub(crate) struct Odd(u8);
+
+/// A callback without a domain hides them too.
+#[typekin::integral(valid = is_odd)]
+pub(crate) struct PlainOdd(u8);
+
+/// A domain without a form: the constants are left out.
+#[typekin::integral(domain = count_ones in {3})]
+pub(crate) struct Sparse(u16);
+
+/// A float lens: the constants are left out.
+#[typekin::float(domain = abs in ..=1.0)]
+pub(crate) struct Magnitude(f64);
 
 #[typekin::float(domain = 0.0..=1.0)]
 pub(crate) struct Ratio(f64);

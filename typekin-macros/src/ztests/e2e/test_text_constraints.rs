@@ -484,6 +484,13 @@ mod messages {
 
         assert_eq!(result, size_of::<String>());
     }
+
+    #[test]
+    fn string_text_message_is_const() {
+        const MESSAGE: &str = DisplayNameError::Length { length: 0 }.message();
+
+        assert_eq!(MESSAGE, "DisplayName: length not in 3..=30");
+    }
 }
 
 /// Serde rejects as `Display` does.
@@ -592,6 +599,351 @@ mod mutation {
         let name = name.try_push_str(" Lovelace").unwrap();
 
         assert_eq!(name.as_str(), "Ada Lovelace");
+    }
+}
+
+/// Appending edits check only the new length and what they append, and
+/// report what `try_make` reports on the result.
+#[cfg(test)]
+mod appending {
+    use super::*;
+
+    #[test]
+    fn push_str_past_len_reports_the_length() {
+        let (base, appended) = ("Ada", " Lovelace and Charles Babbage");
+
+        let pushed = DisplayName::try_from_str(base)
+            .unwrap()
+            .try_push_str(appended);
+
+        let made = DisplayName::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(pushed, Err(DisplayNameError::Length { length: 32 }));
+    }
+
+    #[test]
+    fn push_str_reports_the_first_rejected_character_at_its_offset() {
+        let (base, appended) = ("Ada", " L!v?");
+
+        let pushed = DisplayName::try_from_str(base)
+            .unwrap()
+            .try_push_str(appended);
+
+        let made = DisplayName::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(DisplayNameError::Chars {
+                character: '!',
+                offset: 5,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_reports_forbid() {
+        let (base, appended) = ("bin", '/');
+
+        let pushed = ToolId::try_from_str(base).unwrap().try_push(appended);
+
+        let made = ToolId::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(ToolIdError::Forbid {
+                character: '/',
+                offset: 3,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_str_keeps_the_allow_exceptions() {
+        let (base, appended) = ("a", "\tb\u{1}");
+
+        let pushed = FieldValue::try_from_str(base)
+            .unwrap()
+            .try_push_str(appended);
+
+        let made = FieldValue::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(FieldValueError::Forbid {
+                character: '\u{1}',
+                offset: 3,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_reports_case() {
+        let (base, appended) = ("tok", 'T');
+
+        let pushed = Token::try_from_str(base).unwrap().try_push(appended);
+
+        let made = Token::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(TokenError::Case {
+                character: 'T',
+                offset: 3,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_str_decodes_characters_above_ascii() {
+        let (base, appended) = ("é", "€aß");
+
+        let pushed =
+            Accented::try_from_str(base).unwrap().try_push_str(appended);
+
+        let made = Accented::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(AccentedError::Chars {
+                character: 'ß',
+                offset: 6,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_str_accepts_characters_above_ascii() {
+        let (base, appended) = ("é", "€a");
+
+        let pushed =
+            Accented::try_from_str(base).unwrap().try_push_str(appended);
+
+        let made = Accented::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(pushed.unwrap().as_str(), "é€a");
+    }
+
+    #[test]
+    fn push_past_len_under_the_unit_error_rejects_with_unit() {
+        let (base, appended) = ("12345678", '9');
+
+        let pushed = Digits::try_from_str(base).unwrap().try_push(appended);
+
+        let made = Digits::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(pushed, Err(()));
+    }
+
+    #[test]
+    fn push_of_a_rejected_character_under_the_unit_error_rejects_with_unit() {
+        let (base, appended) = ("12", 'a');
+
+        let pushed = Digits::try_from_str(base).unwrap().try_push(appended);
+
+        let made = Digits::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(pushed, Err(()));
+    }
+
+    #[test]
+    fn add_builds_what_try_make_builds() {
+        let (base, appended) = ("tok", "-en");
+
+        let added = Token::try_from_str(base).unwrap() + appended;
+
+        let made = Token::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(Ok(added), made);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Token: text addition result rejected by len, chars, case"
+    )]
+    fn add_of_the_other_case_panics() {
+        let token = Token::try_from_str("tok").unwrap();
+
+        let _ = token + "-En";
+    }
+}
+
+/// The runtime's appending edits (`with = rt`, `TextEdit`) report what
+/// `try_make` reports on the result, as the inline ones do.
+#[cfg(test)]
+mod appending_rt {
+    use typekin::rt::prelude::*;
+
+    use super::*;
+
+    #[test]
+    fn push_str_past_len_reports_the_length() {
+        let (base, appended) = ("Ada", " Lovelace and Charles Babbage");
+
+        let pushed = RtDisplayName::try_from_str(base)
+            .unwrap()
+            .try_push_str(appended);
+
+        let made = RtDisplayName::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(pushed, Err(RtDisplayNameError::Length { length: 32 }));
+    }
+
+    #[test]
+    fn push_str_reports_the_first_rejected_character_at_its_offset() {
+        let (base, appended) = ("Ada", " L!v?");
+
+        let pushed = RtDisplayName::try_from_str(base)
+            .unwrap()
+            .try_push_str(appended);
+
+        let made = RtDisplayName::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(RtDisplayNameError::Chars {
+                character: '!',
+                offset: 5,
+            }),
+        );
+    }
+
+    #[test]
+    fn generic_push_str_reports_what_try_make_reports() {
+        let (base, appended) = ("Ada", " L!v?");
+
+        let pushed = crate::fx_rt_text::appended(
+            RtDisplayName::try_from_str(base).unwrap(),
+            appended,
+        );
+
+        let made = RtDisplayName::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+    }
+
+    #[test]
+    fn push_reports_forbid() {
+        let (base, appended) = ("bin", '/');
+
+        let pushed = RtToolId::try_from_str(base).unwrap().try_push(appended);
+
+        let made = RtToolId::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(RtToolIdError::Forbid {
+                character: '/',
+                offset: 3,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_str_keeps_the_allow_exceptions() {
+        let (base, appended) = ("a", "\tb\u{1}");
+
+        let pushed = RtFieldValue::try_from_str(base)
+            .unwrap()
+            .try_push_str(appended);
+
+        let made = RtFieldValue::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(RtFieldValueError::Forbid {
+                character: '\u{1}',
+                offset: 3,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_reports_case() {
+        let (base, appended) = ("tok", 'T');
+
+        let pushed = RtToken::try_from_str(base).unwrap().try_push(appended);
+
+        let made = RtToken::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(RtTokenError::Case {
+                character: 'T',
+                offset: 3,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_str_decodes_characters_above_ascii() {
+        let (base, appended) = ("é", "€aß");
+
+        let pushed = RtAccented::try_from_str(base)
+            .unwrap()
+            .try_push_str(appended);
+
+        let made = RtAccented::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(RtAccentedError::Chars {
+                character: 'ß',
+                offset: 6,
+            }),
+        );
+    }
+
+    #[test]
+    fn push_str_accepts_characters_above_ascii() {
+        let (base, appended) = ("é", "€a");
+
+        let pushed = RtAccented::try_from_str(base)
+            .unwrap()
+            .try_push_str(appended);
+
+        let made = RtAccented::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(pushed.unwrap().as_str(), "é€a");
+    }
+
+    #[test]
+    fn push_past_len_under_the_unit_error_rejects_with_unit() {
+        let (base, appended) = ("12345678", '9');
+
+        let pushed = RtDigits::try_from_str(base).unwrap().try_push(appended);
+
+        let made = RtDigits::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(pushed, Err(()));
+    }
+
+    #[test]
+    fn push_of_a_rejected_character_under_the_unit_error_rejects_with_unit() {
+        let (base, appended) = ("12", 'a');
+
+        let pushed = RtDigits::try_from_str(base).unwrap().try_push(appended);
+
+        let made = RtDigits::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(pushed, Err(()));
+    }
+
+    #[test]
+    fn add_builds_what_try_make_builds() {
+        let (base, appended) = ("tok", "-en");
+
+        let added = RtToken::try_from_str(base).unwrap() + appended;
+
+        let made = RtToken::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(Ok(added), made);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "RtToken: text addition result rejected by len, chars, case"
+    )]
+    fn add_of_the_other_case_panics() {
+        let token = RtToken::try_from_str("tok").unwrap();
+
+        let _ = token + "-En";
     }
 }
 

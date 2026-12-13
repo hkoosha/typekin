@@ -1,6 +1,15 @@
 use crate::*;
 
-#[typekin::integral(konst = nightly, with = primitive_left)]
+#[typekin::integral(
+    konst = nightly,
+    with = [
+        primitive_left,
+        nightly,
+        core_wrapping,
+        core_saturating,
+        core_overflowing,
+    ],
+)]
 pub(crate) struct My32(u32);
 
 pub(crate) const PRIMITIVE_BELOW_MY32: bool = 4u32 < My32::make(5);
@@ -113,7 +122,16 @@ pub(crate) const FULLY_GENERATED_CLONE: FullyGeneratedConst =
 #[derive(Copy, Clone)]
 pub(crate) struct ManuallyDerivedIntegral(u8);
 
-#[typekin::integral(konst = nightly, with = display)]
+#[typekin::integral(
+    konst = nightly,
+    with = [
+        display,
+        core_wrapping,
+        core_saturating,
+        core_overflowing,
+        core_strict,
+    ],
+)]
 pub(crate) struct MyI32(i32);
 
 pub(crate) const CONST_NUMBER: My32 = match My32::try_make(23) {
@@ -144,6 +162,7 @@ pub(crate) const fn accepts_ranged(_: u8) -> bool {
     friend = self(u8) -> [Math, Rel],
     valid = [is_even, is_not_fifty],
     domain = 2..=100,
+    with = [core_saturating, core_overflowing],
     without = domain_consts,
 )]
 pub(crate) struct Even(u8);
@@ -156,9 +175,6 @@ pub(crate) struct Even(u8);
     without = domain_consts,
 )]
 pub(crate) struct Ranged(u8);
-
-#[typekin::integral(konst = none, with = non_zero)]
-pub(crate) struct RequiredNonZero(u8);
 
 #[typekin::integral(konst = none, domain = 1..)]
 pub(crate) struct NonZeroUsize(usize);
@@ -199,13 +215,6 @@ pub(crate) struct NonZeroI64(i64);
 
 #[typekin::integral(konst = none, domain = 1..)]
 pub(crate) struct NonZeroI128(i128);
-
-#[typekin::integral(
-    konst = none,
-    domain = 0..=10,
-    with = non_zero,
-)]
-pub(crate) struct DomainRequiredNonZero(u8);
 
 #[typekin::integral(konst = none, domain = 1..)]
 pub(crate) struct ExplicitlyPrivateNonZero(pub(self) u8);
@@ -248,7 +257,7 @@ pub(crate) struct SplitEven(i8);
 
 #[typekin::integral(
     konst = nightly,
-    without = core_int,
+    without = core_bits,
 )]
 pub(crate) struct CoreDisabled(u8);
 
@@ -337,6 +346,7 @@ pub(crate) static CHECKED_OUTPUT_CALLS: std::sync::atomic::AtomicUsize =
 #[typekin::integral(
     konst = none,
     produce = OutputSource::into_output(_) -> OperatorOutput,
+    with = core_wrapping,
 )]
 pub(crate) struct OutputSource(u8);
 
@@ -392,7 +402,7 @@ pub(crate) static NON_ZERO_OUTPUT_CALLS: std::sync::atomic::AtomicUsize =
 
 #[typekin::integral(
     konst = none,
-    with = non_zero,
+    domain = 1..,
     produce = NonZeroOutputSource::into_output(_) -> OperatorOutput,
 )]
 pub(crate) struct NonZeroOutputSource(u8);
@@ -405,7 +415,7 @@ impl NonZeroOutputSource {
     }
 }
 
-#[typekin::integral(konst = none, with = non_zero, produce = u8)]
+#[typekin::integral(konst = none, domain = 1.., produce = u8)]
 pub(crate) struct NonZeroRawOutput(u8);
 
 #[derive(Debug, Eq, PartialEq)]
@@ -458,9 +468,22 @@ pub(crate) struct WrappingRangeValue(u8);
 #[typekin::integral(
     konst = none,
     profile = wrapping {},
-    with = non_zero,
+    domain = 1..,
 )]
-pub(crate) struct WrappingNonZero(u8);
+pub(crate) struct WrappingNonZero(u16);
+
+/// `wrapping` stores the value as any profile does: here in an enum over
+/// `0..=9`.
+#[typekin::wrapping(konst = none, domain = ..=9)]
+pub(crate) struct WrappingDigit(u8);
+
+/// `storage = niche` under `wrapping`.
+#[typekin::wrapping(konst = none, domain = ..=100, storage = niche)]
+pub(crate) struct WrappingNiche(u32);
+
+/// `wrapping` keeps a visible value field: the storage is the primitive.
+#[typekin::wrapping(konst = none)]
+pub(crate) struct VisibleWrapping(pub u8);
 
 #[typekin::integral(
     konst = nightly,
@@ -585,20 +608,6 @@ pub(crate) const HUB_STATUS_TIMEOUT: HubStatus = hub_status!(4);
 /// `konst = nightly`: the derive is `derive_const`.
 pub(crate) const MY32_SEVEN: My32 = My32::make(7);
 
-/// A non-const `==` derives over `Wrapping` storage too.
-#[typekin::wrapping]
-pub(crate) struct WrappingStep(u8);
-
-pub(crate) const WRAPPING_STEP_ONE: WrappingStep = WrappingStep::make(1);
-
-/// `Wrapping`'s `PartialEq` is not const: a const `==` keeps comparing
-/// through the type's own `Rel` friendship.
-#[typekin::wrapping(konst = nightly)]
-pub(crate) struct ConstWrappingStep(u8);
-
-pub(crate) const CONST_WRAPPING_EQUAL: bool =
-    ConstWrappingStep::make(1) == ConstWrappingStep::make(1);
-
 /// A declared `_(Self) -> Rel` says what the derive does.
 #[typekin::integral(friend = _(Self) -> Rel)]
 pub(crate) struct SelfRelated(u8);
@@ -698,10 +707,10 @@ pub(crate) mod forbid_unsafe {
 
 // ==============================================================================
 
-#[typekin::delta(konst = none, with = core_int)]
+#[typekin::delta(konst = none, with = core_bits)]
 pub(crate) struct DeltaExtended(u8);
 
-#[typekin::integral(konst = none, profile = delta { with = core_int })]
+#[typekin::integral(konst = none, profile = delta { with = core_bits })]
 pub(crate) struct DeltaBodyExtended(u8);
 
 #[typekin::integral(konst = none, profile = int)]
@@ -713,13 +722,13 @@ pub(crate) struct EmptyProfileList(u8);
 #[typekin::integral(
     konst = none,
     profile = circular,
-    with = core_int,
+    with = core_bits,
 )]
-pub(crate) struct BareCircularWithCoreInt(u8);
+pub(crate) struct BareCircularWithCoreBits(u8);
 
 #[typekin::integral(
     konst = none,
-    profile = [circular, point { with = core_int }],
+    profile = [circular, point { with = core_bits }],
 )]
 pub(crate) struct BareMixedProfiles(u8);
 
@@ -731,27 +740,27 @@ pub(crate) struct DeltaPoint(u8);
 
 #[typekin::integral(
     konst = none,
-    profile = [int { with = core_int }, point {}],
+    profile = [int { with = core_bits }, point {}],
 )]
-pub(crate) struct PointResetsCoreInt(u8);
+pub(crate) struct PointResetsCoreBits(u8);
 
 #[typekin::integral(
     konst = none,
-    with = [core_int],
+    with = [core_bits],
     profile = circular {
-        without = [core_int],
+        without = [core_bits],
     },
 )]
-pub(crate) struct RootCoreIntBeforeProfile(u8);
+pub(crate) struct RootCoreBitsBeforeProfile(u8);
 
 #[typekin::integral(
     konst = none,
     profile = circular {
-        without = [core_int],
+        without = [core_bits],
     },
-    with = [core_int],
+    with = [core_bits],
 )]
-pub(crate) struct ProfileBeforeRootCoreInt(u8);
+pub(crate) struct ProfileBeforeRootCoreBits(u8);
 
 #[typekin::integral(
     konst = none,
@@ -760,7 +769,7 @@ pub(crate) struct ProfileBeforeRootCoreInt(u8);
             with = bit_access,
         },
         delta {
-            with = core_int,
+            with = core_bits,
         },
     ],
 )]
@@ -1041,15 +1050,6 @@ pub(crate) struct CallbackOnly(u32);
 #[typekin::integral(konst = none, domain = 2..10 | 100..123)]
 pub(crate) struct GappedPositive(u32);
 
-#[typekin::integral(
-    konst = none,
-    without = non_zero,
-    profile = int {
-        with = non_zero,
-    },
-)]
-pub(crate) struct RootSuppressesProfileNonZero(u8);
-
 // ==============================================================================
 
 #[typekin::integral(domain = 1..)]
@@ -1146,6 +1146,10 @@ pub(crate) struct SignedPercent(i64);
 /// value.
 #[typekin::integral(konst = none, domain = 0..=9)]
 pub(crate) struct VisibleWideDigit(pub(crate) u128);
+
+/// Neither conversion flag: no primitive converts from it.
+#[typekin::integral(without = [into, try_into])]
+pub(crate) struct Unconverted(u16);
 
 /// A `sequential` sum of valid values fits `u8`, so a proof would drop its
 /// overflow check; the visible field holds any raw value.

@@ -19,16 +19,19 @@ pub(crate) struct Share(u8);
 #[typekin::integral(konst = none)]
 pub(crate) struct Plain(i32);
 
-/// Without `core_int` the operators keep their checked forms.
-#[typekin::integral(konst = none, without = core_int)]
+/// Without the `core_*` groups the operators keep their checked forms.
+#[typekin::integral(
+    konst = none,
+    without = [core_bits, core_bytes, core_math],
+)]
 pub(crate) struct Bare(i32);
 
 /// Unvalidated wrapping: `+` cannot fail, `/` can.
-#[typekin::wrapping(konst = none)]
+#[typekin::wrapping(konst = none, with = core_wrapping)]
 pub(crate) struct Cycle(u8);
 
 /// `checked_all`: a checked form for every operation.
-#[typekin::wrapping(konst = none, with = checked_all)]
+#[typekin::wrapping(konst = none, with = [checked_all, core_wrapping])]
 pub(crate) struct AllCycle(u8);
 
 /// Under the `checked` profile the operators report failure.

@@ -18,7 +18,11 @@ pub(crate) fn raw_operand(it: RawOperand) -> u8 {
 pub(crate) struct Score(u8);
 
 /// Unvalidated; nothing panics, so overflow is reported too.
-#[typekin::integral(konst = none, profile = checked)]
+#[typekin::integral(
+    konst = none,
+    profile = checked,
+    with = [core_wrapping, core_saturating],
+)]
 pub(crate) struct Tally(u8);
 
 /// `sequential` panics on overflow itself, which `checked` reports.
@@ -134,6 +138,40 @@ pub(crate) struct PositiveShare(f64);
 /// Unvalidated: no forward returning `Self` can fail.
 #[typekin::float(konst = none, profile = checked)]
 pub(crate) struct Drift(f64);
+
+/// `signum` of every value is valid: `-1`, `0`, and `1` pass.
+#[typekin::integral(konst = none, profile = checked, domain = -1..=1)]
+pub(crate) struct Sign(i8);
+
+/// `signum` of a value may be invalid: neither `-1` nor `1` passes.
+#[typekin::integral(
+    konst = none,
+    profile = checked,
+    domain = -10..=-2 | 2..=10,
+)]
+pub(crate) struct AwayFromZero(i8);
+
+/// `signum` of every value is valid: `-1.0` and `1.0` pass.
+#[typekin::float(konst = none, profile = checked, domain = -1.0..=1.0)]
+pub(crate) struct Tilt(f64);
+
+/// No NaN passes, and without `Ord` the `min`, `max`, and `clamp` forwards
+/// exist; they return an operand.
+#[typekin::float(
+    konst = none,
+    profile = checked,
+    domain = 0.0..=1.0,
+    without = ord,
+)]
+pub(crate) struct UnorderedShare(f64);
+
+/// A NaN of either sign passes, so `min` and `max` of two NaNs are valid.
+#[typekin::float(konst = none, profile = checked, domain = !{0.5})]
+pub(crate) struct NotHalf(f64);
+
+/// Only `+NaN` passes: `min` and `max` of two NaNs may be `-NaN`.
+#[typekin::float(konst = none, profile = checked, domain = is_sign_positive)]
+pub(crate) struct PositiveSign(f64);
 
 #[typekin::integral(konst = nightly, profile = checked, domain = 1..=100)]
 pub(crate) struct ConstScore(u8);

@@ -73,10 +73,6 @@ pub(crate) fn total_cmp<T: FloatNonConst>(
     return it.total_cmp(&that);
 }
 
-pub(crate) fn mantissa_digits<T: Float>() -> u32 {
-    return T::MANTISSA_DIGITS;
-}
-
 pub(crate) fn uppercase<T: Ascii>(it: T) -> T {
     return it.to_ascii_uppercase();
 }

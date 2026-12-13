@@ -895,11 +895,11 @@ mod tests {
         let input = "with = non_zero";
         let error = config_error(input);
 
-        assert!(
-            error.contains("non_zero requires an integer type"),
-            "{error}"
+        assert_eq!(
+            error,
+            "`with = non_zero` is not supported; exclude zero in the \
+            `domain` instead",
         );
-        assert!(error.contains("domain = !{0.0}"), "{error}");
     }
 
     #[test]
@@ -911,11 +911,11 @@ mod tests {
     }
 
     #[test]
-    fn core_int_is_rejected() {
-        let input = "with = core_int";
+    fn core_bits_is_rejected() {
+        let input = "with = core_bits";
         let error = config_error(input);
 
-        assert!(error.contains("core_int requires an integer"), "{error}");
+        assert!(error.contains("core_bits requires an integer"), "{error}");
     }
 
     #[test]
@@ -1361,34 +1361,6 @@ mod tests {
             "`MIN` and `MAX` need the smallest and the largest valid value \
             at expansion time, but the domain admits only NaN; replace \
             `with = domain_consts` by `without = domain_consts`",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_a_callback_by_default() {
-        let input = "domain = 0.0..=1.0, valid = is_small";
-        let source = "struct Small(f64);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but `valid = is_small` is opaque; add \
-            `without = domain_consts`",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_a_lens_by_default() {
-        let input = "domain = abs in ..=1.0";
-        let source = "struct Small(f64);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain uses `abs`; add \
-            `without = domain_consts`",
         );
     }
 

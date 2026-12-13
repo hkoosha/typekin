@@ -16,5 +16,5 @@ fn main() {
 
     println!("{:?}", lhs + rhs);
     println!("{:?}", lhs | rhs);
-    println!("{:?}", lhs.lo8());
+    println!("{:?}", lhs.byte0());
 }

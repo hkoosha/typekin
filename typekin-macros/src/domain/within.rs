@@ -17,6 +17,7 @@
 //! with its items private (wrapper sources, decided by rustc's const
 //! evaluator; `rt::engines::WITHIN`).
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::ops::Bound as Limit;
 
@@ -27,6 +28,7 @@ use proc_macro2::{
 };
 use quote::quote;
 
+use crate::domain::closure::plain_intervals;
 use crate::domain::int::{
     LensKind,
     Operand,
@@ -54,6 +56,7 @@ use crate::zmachinery::zz_values::{
     FnName,
     Int,
     IntTy,
+    IntervalSet,
     N,
     Width,
 };
@@ -309,7 +312,7 @@ pub(crate) fn check_refines(
             }
         };
         let bounds = api.subject.bounds_for_pointer_width(width);
-        return match subset(&refine, &domain, bounds) {
+        return match subset(refine, domain, bounds) {
             __TypekinWithin::Proven => None,
             __TypekinWithin::Range(negative, magnitude)
             | __TypekinWithin::Domain(negative, magnitude) => {
@@ -345,16 +348,13 @@ pub(crate) fn refine_escapes(
     api: &ResolvedDomain,
     span: Span,
 ) -> syn::Result<Option<[Form; Width::COUNT]>> {
-    let outside = ResolvedDomain {
-        subject: accepted.subject,
-        per_width: Width::ALL.map(|width| {
-            let index = width.index();
-            return RNode::And(vec![
-                accepted.per_width[index].clone(),
-                RNode::Not(Box::new(api.per_width[index].clone())),
-            ]);
-        }),
-    };
+    let outside = ResolvedDomain::new(accepted.subject, |width| {
+        let index = width.index();
+        return RNode::And(vec![
+            accepted.per_width[index].clone(),
+            RNode::Not(Box::new(api.per_width[index].clone())),
+        ]);
+    });
     let forms = Width::ALL.map(|width| outside.values(width));
     let verdicts = forms.each_ref().map(|form| {
         return match form {
@@ -371,7 +371,7 @@ pub(crate) fn refine_escapes(
     if let Some(message) = first_failure(&verdicts) {
         return span.fail(message);
     }
-    let forms = forms.map(|it| it.expect("every width has a form"));
+    let forms = forms.map(|it| it.expect("every width has a form").clone());
     if forms.iter().all(|it| it.pieces.is_empty()) {
         return Ok(None);
     }
@@ -427,12 +427,24 @@ impl ValidationCfg {
         subject: N,
         width: Width,
     ) -> Result<Form, Opaque> {
+        return self.form_at(subject, width).map(Cow::into_owned);
+    }
+
+    /// `form`, borrowed from the resolved domain where it has one.
+    fn form_at(
+        &self,
+        subject: N,
+        width: Width,
+    ) -> Result<Cow<'_, Form>, Opaque> {
         if !self.callbacks.is_empty() {
             return Err(Opaque::callbacks(&self.callbacks));
         }
         return match self.resolved() {
-            Some(domain) => domain.values(width),
-            None => Ok(Form::full(subject, width)),
+            Some(domain) => domain
+                .values(width)
+                .map(Cow::Borrowed)
+                .map_err(Opaque::clone),
+            None => Ok(Cow::Owned(Form::full(subject, width))),
         };
     }
 
@@ -453,7 +465,7 @@ impl ValidationCfg {
         subject: N,
         width: Width,
     ) -> Result<Option<(Int, Int)>, Opaque> {
-        return Ok(self.form(subject, width)?.hull());
+        return Ok(self.form_at(subject, width)?.hull());
     }
 
     /// The hull `lo..=hi` this validation (the accepted domain) admits at
@@ -468,7 +480,7 @@ impl ValidationCfg {
     ) -> Result<[(Int, Int); Width::COUNT], String> {
         let hulls = Width::ALL.map(|width| {
             let form = self
-                .form(subject, width)
+                .form_at(subject, width)
                 .map_err(|it| opaque.unwrap_or(&it).cause())?;
             if form.pieces.is_empty() {
                 return Err("the domain admits no value".to_string());
@@ -487,12 +499,15 @@ impl ValidationCfg {
 
 impl ResolvedDomain {
     /// The values the domain admits at `width` as a form, or why it has
-    /// none.
+    /// none; computed once per `analysis`.
     pub(crate) fn values(
         &self,
         width: Width,
-    ) -> Result<Form, Opaque> {
-        return self.node_values(&self.per_width[width.index()], width);
+    ) -> Result<&Form, &Opaque> {
+        let index = self.analysis(width);
+        return self.forms[index]
+            .get_or_init(|| self.node_values(&self.per_width[index], width))
+            .as_ref();
     }
 
     /// Each top-level conjunct's values at `width` as a form, in
@@ -509,15 +524,31 @@ impl ResolvedDomain {
             .collect();
     }
 
-    /// The values `node`, at `width`, admits.
+    /// The values `node`, at `width`, admits. A union of intervals on the
+    /// value is its own form (modulus 1, its intervals the pieces), so only
+    /// other nodes are sampled.
     fn node_values(
         &self,
         node: &RNode,
         width: Width,
     ) -> Result<Form, Opaque> {
         let (starts, modulus) = self.node_segments(node, width)?;
-        let max = self.subject.at(width).max;
-        return sample(node, width, (&starts, max), modulus);
+        let evaluations = (starts.len() as u128).saturating_mul(modulus);
+        if evaluations > MAX_EVALUATIONS {
+            return Err(Opaque::Evaluations(evaluations));
+        }
+        let ty = self.subject.at(width);
+        let pieces = match plain_intervals(node, ty) {
+            Some(intervals) => IntervalSet::new(intervals)
+                .iter()
+                .map(|&(lo, hi)| Piece { residue: 0, lo, hi })
+                .collect::<Vec<_>>(),
+            None => sample(node, width, (&starts, ty.max), modulus),
+        };
+        if pieces.len() > MAX_PIECES {
+            return Err(Opaque::Pieces(pieces.len()));
+        }
+        return Ok(Form { modulus, pieces });
     }
 
     /// The segment starts at `width`, from the type's minimum, and the
@@ -765,7 +796,7 @@ impl Shape {
     }
 }
 
-/// The form of `node` at `width`, whose values end at `max`: one
+/// The pieces of `node` at `width`, whose values end at `max`: one
 /// evaluation per segment and residue class decides the class on the
 /// segment, and same-class pieces of adjacent segments merge.
 fn sample(
@@ -773,12 +804,7 @@ fn sample(
     width: Width,
     (starts, max): (&[Int], Int),
     modulus: u128,
-) -> Result<Form, Opaque> {
-    let evaluations = (starts.len() as u128).saturating_mul(modulus);
-    if evaluations > MAX_EVALUATIONS {
-        return Err(Opaque::Evaluations(evaluations));
-    }
-
+) -> Vec<Piece> {
     let mut classes = vec![Vec::<(Int, Int)>::new(); modulus as usize];
     for (position, start) in starts.iter().enumerate() {
         let end = match starts.get(position + 1) {
@@ -809,7 +835,7 @@ fn sample(
         }
     }
 
-    let pieces = classes
+    return classes
         .into_iter()
         .zip(0..)
         .flat_map(|(class, residue)| {
@@ -819,11 +845,7 @@ fn sample(
                 hi,
             });
         })
-        .collect::<Vec<_>>();
-    if pieces.len() > MAX_PIECES {
-        return Err(Opaque::Pieces(pieces.len()));
-    }
-    return Ok(Form { modulus, pieces });
+        .collect();
 }
 
 /// The values `c` where an interval or `!{c}` test changes between `c - 1`

@@ -50,7 +50,7 @@ mod tests {
     }
 
     #[test]
-    fn step_supports_wrapping_storage() {
+    fn wrapping_profile_supports_step() {
         let values = (WrappingRangeValue::make(253)
             ..WrappingRangeValue::make(u8::MAX))
             .map(WrappingRangeValue::raw)
@@ -404,7 +404,7 @@ mod tests {
         assert_eq!(value.raw(), 2);
         assert_eq!(
             core::mem::size_of::<Option<WrappingNonZero>>(),
-            core::mem::size_of::<u8>(),
+            core::mem::size_of::<u16>(),
         );
 
         let lhs = WrappingNonZero::try_make(2).unwrap();
@@ -416,6 +416,31 @@ mod tests {
         assert_panics(|| {
             let _ = lhs - rhs;
         });
+    }
+
+    #[test]
+    fn wrapping_profile_composes_with_enum_storage() {
+        let lhs = WrappingDigit::try_make(4).unwrap();
+        let rhs = WrappingDigit::try_make(5).unwrap();
+
+        assert_eq!((lhs + rhs).raw(), 9);
+        assert!(has_niche::<WrappingDigit>());
+    }
+
+    #[test]
+    fn wrapping_profile_composes_with_niche_storage() {
+        let lhs = WrappingNiche::try_make(40).unwrap();
+        let rhs = WrappingNiche::try_make(50).unwrap();
+
+        assert_eq!((lhs + rhs).raw(), 90);
+        assert!(has_niche::<WrappingNiche>());
+    }
+
+    #[test]
+    fn wrapping_profile_keeps_a_visible_field() {
+        let sum = VisibleWrapping(250) + VisibleWrapping::make(10);
+
+        assert_eq!(sum.0, 4);
     }
 
     #[test]
@@ -461,8 +486,8 @@ mod tests {
     #[test]
     fn bit_accessors_split_u16() {
         let it = CustomRaw::make(0xa1b2);
-        assert_eq!(it.lo8(), 0xb2);
-        assert_eq!(it.hi8(), 0xa1);
+        assert_eq!(it.byte0(), 0xb2);
+        assert_eq!(it.byte1(), 0xa1);
     }
 
     #[test]
@@ -474,8 +499,8 @@ mod tests {
     #[test]
     fn bit_accessors_split_u32() {
         let it = My32::make(0xa1_b2_c3_d4);
-        assert_eq!(it.lo16(), 0xc3d4);
-        assert_eq!(it.hi16(), 0xa1b2);
+        assert_eq!(it.word0(), 0xc3d4);
+        assert_eq!(it.word1(), 0xa1b2);
         assert_eq!(it.byte0(), 0xd4);
         assert_eq!(it.byte1(), 0xc3);
         assert_eq!(it.byte2(), 0xb2);
@@ -483,10 +508,16 @@ mod tests {
     }
 
     #[test]
+    fn bit_access_has_no_halves() {
+        assert_no_method!(My32, lo16);
+        assert_no_method!(My32, hi16);
+    }
+
+    #[test]
     fn bit_accessors_split_u64() {
         let it = MyAuto64::make(0x01_02_03_04_05_06_07_08);
-        assert_eq!(it.lo32(), 0x05_06_07_08);
-        assert_eq!(it.hi32(), 0x01_02_03_04);
+        assert_eq!(it.dword0(), 0x05_06_07_08);
+        assert_eq!(it.dword1(), 0x01_02_03_04);
         assert_eq!(it.word0(), 0x0708);
         assert_eq!(it.word3(), 0x0102);
         assert_eq!(it.byte0(), 0x08);
@@ -496,8 +527,8 @@ mod tests {
     #[test]
     fn bit_accessors_split_u128() {
         let it = Wide::make(0x01_02_03_04_05_06_07_08_09_0a_0b_0c_0d_0e_0f_10);
-        assert_eq!(it.lo64(), 0x09_0a_0b_0c_0d_0e_0f_10);
-        assert_eq!(it.hi64(), 0x01_02_03_04_05_06_07_08);
+        assert_eq!(it.qword0(), 0x09_0a_0b_0c_0d_0e_0f_10);
+        assert_eq!(it.qword1(), 0x01_02_03_04_05_06_07_08);
         assert_eq!(it.dword0(), 0x0d_0e_0f_10);
         assert_eq!(it.dword3(), 0x01_02_03_04);
         assert_eq!(it.word0(), 0x0f10);
@@ -1078,6 +1109,28 @@ mod tests {
     }
 
     #[test]
+    fn funnel_shifts_need_with_nightly() {
+        assert_no_method!(MyAuto64, funnel_shl);
+        assert_no_method!(MyAuto64, funnel_shr);
+    }
+
+    #[test]
+    fn default_groups_forward_bits_bytes_and_math() {
+        let it = MyAuto64::make(12);
+        assert_eq!(it.count_ones(), 2);
+        assert_eq!(it.to_be_bytes(), 12u64.to_be_bytes());
+        assert_eq!(it.abs_diff(MyAuto64::make(5)), 7);
+    }
+
+    #[test]
+    fn opt_in_groups_are_off_by_default() {
+        assert_no_method!(MyAuto64, wrapping_add);
+        assert_no_method!(MyAuto64, saturating_add);
+        assert_no_method!(MyAuto64, overflowing_add);
+        assert_no_method!(MyAuto64, strict_add);
+    }
+
+    #[test]
     fn try_make_is_const() {
         assert_eq!(CONST_NUMBER.raw(), 23);
     }
@@ -1115,19 +1168,6 @@ mod tests {
 
     #[test]
     fn non_zero_policy_adds_and_preserves_semantic_validation() {
-        assert_eq!(RequiredNonZero::try_make(0), Err(0));
-        assert_eq!(
-            RequiredNonZero::try_make(1).map(RequiredNonZero::raw),
-            Ok(1),
-        );
-
-        assert_eq!(DomainRequiredNonZero::try_make(0), Err(0));
-        assert_eq!(
-            DomainRequiredNonZero::try_make(10).map(DomainRequiredNonZero::raw),
-            Ok(10),
-        );
-        assert_eq!(DomainRequiredNonZero::try_make(11), Err(11));
-
         assert_eq!(PrimitivePositive::try_make(0), Err(0));
         assert_eq!(
             PrimitivePositive::try_make(1).map(PrimitivePositive::raw),
@@ -1249,7 +1289,7 @@ mod tests {
         let raw = 2;
         let value = WrappingNonZero::try_make(raw).unwrap();
 
-        let borrowed: &u8 = value.as_ref();
+        let borrowed: &u16 = value.as_ref();
 
         assert_eq!(*borrowed, raw);
     }
@@ -1295,14 +1335,6 @@ mod tests {
         let lhs = NonZeroU32::try_make(2).unwrap();
         let rhs = NonZeroU32::try_make(2).unwrap();
         assert_eq!(lhs.checked_sub(rhs), None);
-    }
-
-    #[test]
-    fn explicit_non_zero_storage_has_a_niche_without_a_domain() {
-        assert_eq!(
-            core::mem::size_of::<Option<RequiredNonZero>>(),
-            core::mem::size_of::<u8>(),
-        );
     }
 
     #[test]
@@ -1772,6 +1804,31 @@ mod tests {
     }
 
     #[test]
+    fn primitive_converts_from_the_wrapper() {
+        let it = My32::make(23);
+        let value = u64::from(it);
+
+        assert_eq!(value, 23);
+    }
+
+    #[test]
+    fn primitive_tries_from_the_wrapper() {
+        let fits = My32::make(65_535);
+        let overflows = My32::make(65_536);
+
+        assert_eq!(u16::try_from(fits), Ok(65_535));
+        assert_eq!(u16::try_from(overflows), Err(()));
+    }
+
+    #[test]
+    fn conversion_flags_off_leave_the_primitives_unconverted() {
+        assert_not_impl!(u32: core::convert::From<Unconverted>);
+        assert_not_impl!(u8: core::convert::TryFrom<Unconverted>);
+        assert_not_impl!(Unconverted: core::convert::Into<u32>);
+        assert_not_impl!(Unconverted: core::convert::TryInto<u8>);
+    }
+
+    #[test]
     fn bitwise_ors_friend_value() {
         let it = My32::make(0b10001);
         assert_eq!((it | 0b00110).raw(), 0b10111);
@@ -1793,6 +1850,25 @@ mod tests {
     fn shifts_right() {
         let it = My32::make(46);
         assert_eq!((it >> 1).raw(), 23);
+    }
+
+    #[test]
+    fn shifts_left_by_a_u32_amount() {
+        let it = My32::make(23);
+        assert_eq!((it << 3u32).raw(), 184);
+    }
+
+    #[test]
+    fn shifts_left_assign_by_a_u32_amount() {
+        let mut value = My32::make(23);
+        value <<= 2u32;
+        assert_eq!(value.raw(), 92);
+    }
+
+    #[test]
+    fn shifts_by_no_usize_amount() {
+        assert_not_impl!(My32: core::ops::Shl<usize>);
+        assert_not_impl!(My32: core::ops::ShrAssign<usize>);
     }
 
     #[test]
@@ -2125,7 +2201,7 @@ mod tests {
         assert_eq!(combined.raw(), 0b0110);
         assert_not_impl!(WithoutAssign: core::ops::BitXorAssign<WithoutAssign>);
         assert_not_impl!(WithoutAssign: core::ops::AddAssign<WithoutAssign>);
-        assert_not_impl!(WithoutAssign: core::ops::ShlAssign<usize>);
+        assert_not_impl!(WithoutAssign: core::ops::ShlAssign<u32>);
     }
 
     #[test]
@@ -2378,8 +2454,8 @@ mod profiles {
 
     #[test]
     fn bare_profile_preserves_following_root_flags() {
-        let zero = BareCircularWithCoreInt::make(0);
-        let one = BareCircularWithCoreInt::make(1);
+        let zero = BareCircularWithCoreBits::make(0);
+        let one = BareCircularWithCoreBits::make(1);
 
         assert_eq!((zero - one).raw(), u8::MAX);
         assert_eq!(one.count_ones(), 1);
@@ -2463,12 +2539,12 @@ mod profiles {
 
     #[test]
     fn point_profile_resets_earlier_overrides() {
-        let lhs = PointResetsCoreInt::make(5);
-        let rhs = PointResetsCoreInt::make(3);
+        let lhs = PointResetsCoreBits::make(5);
+        let rhs = PointResetsCoreBits::make(3);
         let difference = lhs - rhs;
 
         assert_eq!(difference.raw(), 2);
-        assert_no_method!(PointResetsCoreInt, count_ones);
+        assert_no_method!(PointResetsCoreBits, count_ones);
     }
 
     #[test]
@@ -2500,7 +2576,7 @@ mod profiles {
     fn nominal_profile_has_no_bitwise_operators() {
         assert_not_impl!(NominalCode: core::ops::BitOr<NominalCode>);
         assert_not_impl!(NominalCode: core::ops::Not);
-        assert_not_impl!(NominalCode: core::ops::Shl<usize>);
+        assert_not_impl!(NominalCode: core::ops::Shl<u32>);
     }
 
     #[test]
@@ -2528,7 +2604,7 @@ mod profiles {
     fn nominal_profile_has_no_numeric_methods() {
         assert_no_method!(NominalCode, map);
         assert_no_method!(NominalCode, count_ones);
-        assert_no_method!(NominalCode, lo8);
+        assert_no_method!(NominalCode, byte0);
     }
 
     #[test]
@@ -2802,7 +2878,7 @@ mod profiles {
         assert_not_impl!(PayloadLimit: core::ops::Mul<PayloadLimit>);
         assert_not_impl!(PayloadLimit: core::ops::Div<usize>);
         assert_not_impl!(PayloadLimit: core::ops::MulAssign<usize>);
-        assert_not_impl!(PayloadLimit: core::ops::Shl<usize>);
+        assert_not_impl!(PayloadLimit: core::ops::Shl<u32>);
         assert_not_impl!(PayloadLimit: core::ops::BitOr<PayloadLimit>);
     }
 
@@ -2922,8 +2998,8 @@ mod profiles {
 
     #[test]
     fn root_flags_override_profile_body_regardless_of_attribute_order() {
-        let root_first = RootCoreIntBeforeProfile::make(0b1011);
-        let profile_first = ProfileBeforeRootCoreInt::make(0b1011);
+        let root_first = RootCoreBitsBeforeProfile::make(0b1011);
+        let profile_first = ProfileBeforeRootCoreBits::make(0b1011);
 
         assert_eq!(root_first.count_ones(), 3);
         assert_eq!(profile_first.count_ones(), 3);
@@ -2936,7 +3012,7 @@ mod profiles {
         assert_eq!(value.count_ones(), 3);
         assert_not_impl!(OrderedProfiles: core::ops::Mul<OrderedProfiles>);
         assert_no_method!(OrderedProfiles, precedes);
-        assert_no_method!(OrderedProfiles, lo8);
+        assert_no_method!(OrderedProfiles, byte0);
     }
 }
 
@@ -3390,14 +3466,6 @@ mod domain_membership {
         assert_eq!(upper, Ok(122));
         assert!(has_niche::<GappedPositive>());
     }
-
-    #[test]
-    fn root_non_zero_overrides_profile_setting() {
-        let zero = RootSuppressesProfileNonZero::make(0);
-
-        assert_eq!(zero.raw(), 0);
-        assert!(!has_niche::<RootSuppressesProfileNonZero>());
-    }
 }
 
 #[cfg(test)]
@@ -3520,24 +3588,6 @@ mod structural_eq {
 
         assert!(matches!(seven, MY32_SEVEN));
         assert!(!matches!(eight, MY32_SEVEN));
-    }
-
-    #[test]
-    fn wrapping_storage_constants_match_as_patterns() {
-        let one = WrappingStep::make(1);
-
-        assert!(matches!(one, WRAPPING_STEP_ONE));
-    }
-
-    #[test]
-    fn const_comparison_over_wrapping_storage_still_compares() {
-        let equal = CONST_WRAPPING_EQUAL;
-        let lhs = ConstWrappingStep::make(1);
-        let rhs = ConstWrappingStep::make(2);
-
-        assert!(equal);
-        assert!(lhs < rhs);
-        assert!(lhs != rhs);
     }
 
     #[test]

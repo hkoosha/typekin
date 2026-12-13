@@ -34,11 +34,7 @@ pub(crate) struct Lent(u8);
 #[typekin::integral(domain = 1..=100, storage = default)]
 pub(crate) struct LentNonZero(u8);
 
-/// `storage = enum` raises the limit to 4096 values.
-#[typekin::integral(domain = ..=1000, storage = enum)]
-pub(crate) struct Wide(u16);
-
-/// Past the default limit of 256 values, the primitive.
+/// Past the limit of 256 values, the primitive.
 #[typekin::integral(domain = ..=1000)]
 pub(crate) struct Thousand(u16);
 
@@ -107,13 +103,27 @@ pub(crate) enum Duo {
 #[typekin::integral(domain = ..=60_000, storage = narrow)]
 pub(crate) struct Meters(u32);
 
-/// Narrow storage of a signed domain, in safe code.
+/// Narrow storage of a signed domain, in safe code: the primitive, never
+/// an enum.
 #[typekin::integral(
     domain = -100..=100,
     storage = narrow,
     unsafe_code = deny,
 )]
 pub(crate) struct Offset(i64);
+
+/// Narrow storage of a hull of at most 256 values: an enum over `u8`.
+#[typekin::integral(domain = ..=200, storage = narrow)]
+pub(crate) struct Percent(u32);
+
+/// Narrow storage of a signed hull of at most 256 values: an enum over `i8`.
+#[typekin::integral(domain = -100..=100, storage = narrow)]
+pub(crate) struct Tilt(i64);
+
+/// Narrow storage of a hull of at most 256 values away from zero: an enum
+/// over `u16`, whose discriminants are the raw values.
+#[typekin::integral(domain = 1000..=1100, storage = narrow)]
+pub(crate) struct Altitude(u32);
 
 /// A float takes `storage = default`, the primitive it always holds.
 #[typekin::float(domain = 0.0..=1.0, storage = default)]

@@ -1,5 +1,5 @@
 //! Declarations whose names meet the names typekin generates: wrappers
-//! named like a generic parameter, a protocol trait, or a private helper;
+//! named like a generic parameter or a protocol trait;
 //! callbacks named like a local; lowercase constants, statics, and unit
 //! structs, and a primitive's alias, in scope, also where literal macros are
 //! declared and called and beside the proof engines of `Within` and
@@ -66,26 +66,6 @@ pub(crate) mod wrapper_t {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct T([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -104,18 +84,6 @@ pub(crate) mod wrapper_t {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct T(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct T(Duration);
     }
 }
 
@@ -176,26 +144,6 @@ pub(crate) mod wrapper_i {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct I([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -214,18 +162,6 @@ pub(crate) mod wrapper_i {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct I(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct I(Duration);
     }
 }
 
@@ -286,26 +222,6 @@ pub(crate) mod wrapper_e {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct E([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -324,18 +240,6 @@ pub(crate) mod wrapper_e {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct E(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct E(Duration);
     }
 }
 
@@ -396,26 +300,6 @@ pub(crate) mod wrapper_a {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct A([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -434,18 +318,6 @@ pub(crate) mod wrapper_a {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct A(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct A(Duration);
     }
 }
 
@@ -506,26 +378,6 @@ pub(crate) mod wrapper_bit {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Bit([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -544,18 +396,6 @@ pub(crate) mod wrapper_bit {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Bit(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Bit(Duration);
     }
 }
 
@@ -616,26 +456,6 @@ pub(crate) mod wrapper_make {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Make([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -654,18 +474,6 @@ pub(crate) mod wrapper_make {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Make(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Make(Duration);
     }
 }
 
@@ -726,26 +534,6 @@ pub(crate) mod wrapper_math {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Math([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -764,18 +552,6 @@ pub(crate) mod wrapper_math {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Math(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Math(Duration);
     }
 }
 
@@ -836,26 +612,6 @@ pub(crate) mod wrapper_rel {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Rel([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -874,18 +630,6 @@ pub(crate) mod wrapper_rel {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Rel(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Rel(Duration);
     }
 }
 
@@ -946,26 +690,6 @@ pub(crate) mod wrapper_seal {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Seal([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -984,18 +708,6 @@ pub(crate) mod wrapper_seal {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Seal(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Seal(Duration);
     }
 }
 
@@ -1056,26 +768,6 @@ pub(crate) mod wrapper_add_rhs {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct AddRhs([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -1094,18 +786,6 @@ pub(crate) mod wrapper_add_rhs {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct AddRhs(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct AddRhs(Duration);
     }
 }
 
@@ -1166,26 +846,6 @@ pub(crate) mod wrapper_text_make {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct TextMake([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -1204,238 +864,6 @@ pub(crate) mod wrapper_text_make {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct TextMake(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct TextMake(Duration);
-    }
-}
-
-/// Wrappers named `Hex`.
-pub(crate) mod wrapper_hex {
-    pub(crate) mod integral {
-        #[typekin::integral(
-            domain = 1..=100,
-            with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Hex(u8);
-    }
-
-    pub(crate) mod checked {
-        #[typekin::integral(
-            profile = checked,
-            domain = 1..=100,
-            with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Hex(u8);
-    }
-
-    pub(crate) mod float {
-        #[typekin::float(
-            domain = 0.0..=1.0,
-            with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Hex(f64);
-    }
-
-    pub(crate) mod checked_float {
-        #[typekin::float(
-            profile = checked,
-            domain = 0.0..=1.0,
-            with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Hex(f64);
-    }
-
-    pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
-        pub(crate) struct Hex(u16);
-    }
-
-    pub(crate) mod bitflag {
-        #[typekin::bitflag(
-            repr = u8,
-            serde = auto,
-            friend = self(u8) -> Bit,
-        )]
-        pub(crate) enum Hex {
-            Read = 1,
-            Write = 2,
-        }
-    }
-
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Hex([u8; 4]);
-    }
-
-    pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
-            return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
-        }
-
-        pub(crate) struct Source(pub(crate) &'static str);
-
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
-        }
-
-        #[typekin::text(
-            valid = is_slug,
-            with = serde,
-            friend = source_text(Source) -> Make,
-        )]
-        pub(crate) struct Hex(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Hex(Duration);
-    }
-}
-
-/// Wrappers named `Rejection`.
-pub(crate) mod wrapper_rejection {
-    pub(crate) mod integral {
-        #[typekin::integral(
-            domain = 1..=100,
-            with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Rejection(u8);
-    }
-
-    pub(crate) mod checked {
-        #[typekin::integral(
-            profile = checked,
-            domain = 1..=100,
-            with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Rejection(u8);
-    }
-
-    pub(crate) mod float {
-        #[typekin::float(
-            domain = 0.0..=1.0,
-            with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Rejection(f64);
-    }
-
-    pub(crate) mod checked_float {
-        #[typekin::float(
-            profile = checked,
-            domain = 0.0..=1.0,
-            with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Rejection(f64);
-    }
-
-    pub(crate) mod nominal {
-        #[typekin::nominal(with = serde)]
-        pub(crate) struct Rejection(u16);
-    }
-
-    pub(crate) mod bitflag {
-        #[typekin::bitflag(
-            repr = u8,
-            serde = auto,
-            friend = self(u8) -> Bit,
-        )]
-        pub(crate) enum Rejection {
-            Read = 1,
-            Write = 2,
-        }
-    }
-
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Rejection([u8; 4]);
-    }
-
-    pub(crate) mod text {
-        pub(crate) fn is_slug(text: &str) -> bool {
-            return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
-        }
-
-        pub(crate) struct Source(pub(crate) &'static str);
-
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
-        }
-
-        #[typekin::text(
-            valid = is_slug,
-            with = serde,
-            friend = source_text(Source) -> Make,
-        )]
-        pub(crate) struct Rejection(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Rejection(Duration);
     }
 }
 
@@ -1514,26 +942,6 @@ pub(crate) mod callback_value {
             Read = 1,
             Write = 2,
         }
-    }
-
-    pub(crate) mod bytes {
-        pub(crate) const fn value(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = value,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
     }
 
     pub(crate) mod text {
@@ -1634,26 +1042,6 @@ pub(crate) mod callback_bits {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn bits(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = bits,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn bits(text: &str) -> bool {
             return !text.is_empty()
@@ -1668,360 +1056,6 @@ pub(crate) mod callback_bits {
 
         #[typekin::text(
             valid = bits,
-            with = serde,
-            friend = source_text(Source) -> Make,
-        )]
-        pub(crate) struct Level(String);
-    }
-}
-
-/// Callbacks named `encode`.
-pub(crate) mod callback_encode {
-    pub(crate) mod integral {
-        pub(crate) const fn encode(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::integral(
-            domain = 1..=100,
-            without = domain_consts,
-            valid = encode, with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Level(u8);
-    }
-
-    pub(crate) mod checked {
-        pub(crate) const fn encode(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::integral(
-            profile = checked,
-            domain = 1..=100,
-            without = domain_consts,
-            valid = encode, with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Level(u8);
-    }
-
-    pub(crate) mod float {
-        pub(crate) const fn encode(raw: f64) -> bool {
-            return raw != 0.5;
-        }
-
-        #[typekin::float(
-            domain = 0.0..=1.0,
-            without = domain_consts,
-            valid = encode, with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Level(f64);
-    }
-
-    pub(crate) mod checked_float {
-        pub(crate) const fn encode(raw: f64) -> bool {
-            return raw != 0.5;
-        }
-
-        #[typekin::float(
-            profile = checked,
-            domain = 0.0..=1.0,
-            without = domain_consts,
-            valid = encode, with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Level(f64);
-    }
-
-    pub(crate) mod bitflag {
-        pub(crate) const fn encode(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::bitflag(
-            repr = u8,
-            serde = auto,
-            friend = self(u8) -> Bit,
-            integral = [valid = encode],
-        )]
-        pub(crate) enum Level {
-            Read = 1,
-            Write = 2,
-        }
-    }
-
-    pub(crate) mod bytes {
-        pub(crate) const fn encode(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = encode,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
-    pub(crate) mod text {
-        pub(crate) fn encode(text: &str) -> bool {
-            return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
-        }
-
-        pub(crate) struct Source(pub(crate) &'static str);
-
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
-        }
-
-        #[typekin::text(
-            valid = encode,
-            with = serde,
-            friend = source_text(Source) -> Make,
-        )]
-        pub(crate) struct Level(String);
-    }
-}
-
-/// Callbacks named `decode`.
-pub(crate) mod callback_decode {
-    pub(crate) mod integral {
-        pub(crate) const fn decode(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::integral(
-            domain = 1..=100,
-            without = domain_consts,
-            valid = decode, with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Level(u8);
-    }
-
-    pub(crate) mod checked {
-        pub(crate) const fn decode(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::integral(
-            profile = checked,
-            domain = 1..=100,
-            without = domain_consts,
-            valid = decode, with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Level(u8);
-    }
-
-    pub(crate) mod float {
-        pub(crate) const fn decode(raw: f64) -> bool {
-            return raw != 0.5;
-        }
-
-        #[typekin::float(
-            domain = 0.0..=1.0,
-            without = domain_consts,
-            valid = decode, with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Level(f64);
-    }
-
-    pub(crate) mod checked_float {
-        pub(crate) const fn decode(raw: f64) -> bool {
-            return raw != 0.5;
-        }
-
-        #[typekin::float(
-            profile = checked,
-            domain = 0.0..=1.0,
-            without = domain_consts,
-            valid = decode, with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Level(f64);
-    }
-
-    pub(crate) mod bitflag {
-        pub(crate) const fn decode(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::bitflag(
-            repr = u8,
-            serde = auto,
-            friend = self(u8) -> Bit,
-            integral = [valid = decode],
-        )]
-        pub(crate) enum Level {
-            Read = 1,
-            Write = 2,
-        }
-    }
-
-    pub(crate) mod bytes {
-        pub(crate) const fn decode(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = decode,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
-    pub(crate) mod text {
-        pub(crate) fn decode(text: &str) -> bool {
-            return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
-        }
-
-        pub(crate) struct Source(pub(crate) &'static str);
-
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
-        }
-
-        #[typekin::text(
-            valid = decode,
-            with = serde,
-            friend = source_text(Source) -> Make,
-        )]
-        pub(crate) struct Level(String);
-    }
-}
-
-/// Callbacks named `admit`.
-pub(crate) mod callback_admit {
-    pub(crate) mod integral {
-        pub(crate) const fn admit(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::integral(
-            domain = 1..=100,
-            without = domain_consts,
-            valid = admit, with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Level(u8);
-    }
-
-    pub(crate) mod checked {
-        pub(crate) const fn admit(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::integral(
-            profile = checked,
-            domain = 1..=100,
-            without = domain_consts,
-            valid = admit, with = serde,
-            friend = _(u16) -> Make,
-        )]
-        pub(crate) struct Level(u8);
-    }
-
-    pub(crate) mod float {
-        pub(crate) const fn admit(raw: f64) -> bool {
-            return raw != 0.5;
-        }
-
-        #[typekin::float(
-            domain = 0.0..=1.0,
-            without = domain_consts,
-            valid = admit, with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Level(f64);
-    }
-
-    pub(crate) mod checked_float {
-        pub(crate) const fn admit(raw: f64) -> bool {
-            return raw != 0.5;
-        }
-
-        #[typekin::float(
-            profile = checked,
-            domain = 0.0..=1.0,
-            without = domain_consts,
-            valid = admit, with = serde,
-            friend = _(f32) -> Math,
-        )]
-        pub(crate) struct Level(f64);
-    }
-
-    pub(crate) mod bitflag {
-        pub(crate) const fn admit(raw: u8) -> bool {
-            return raw != 7;
-        }
-
-        #[typekin::bitflag(
-            repr = u8,
-            serde = auto,
-            friend = self(u8) -> Bit,
-            integral = [valid = admit],
-        )]
-        pub(crate) enum Level {
-            Read = 1,
-            Write = 2,
-        }
-    }
-
-    pub(crate) mod bytes {
-        pub(crate) const fn admit(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = admit,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
-    pub(crate) mod text {
-        pub(crate) fn admit(text: &str) -> bool {
-            return !text.is_empty()
-                && text.bytes().all(|byte| byte.is_ascii_lowercase());
-        }
-
-        pub(crate) struct Source(pub(crate) &'static str);
-
-        pub(crate) fn source_text(source: Source) -> String {
-            return String::from(source.0);
-        }
-
-        #[typekin::text(
-            valid = admit,
             with = serde,
             friend = source_text(Source) -> Make,
         )]
@@ -2098,28 +1132,6 @@ pub(crate) mod const_raw {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const raw: u8 = 3;
-
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) const raw: u8 = 3;
 
@@ -2140,20 +1152,6 @@ pub(crate) mod const_raw {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Level(String);
-    }
-
-    pub(crate) mod duration {
-        pub(crate) const raw: u8 = 3;
-
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Level(Duration);
     }
 }
 
@@ -2226,28 +1224,6 @@ pub(crate) mod const_it {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const it: u8 = 3;
-
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) const it: u8 = 3;
 
@@ -2268,20 +1244,6 @@ pub(crate) mod const_it {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Level(String);
-    }
-
-    pub(crate) mod duration {
-        pub(crate) const it: u8 = 3;
-
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Level(Duration);
     }
 }
 
@@ -2354,28 +1316,6 @@ pub(crate) mod static_raw {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) static raw: u8 = 3;
-
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) static raw: u8 = 3;
 
@@ -2396,20 +1336,6 @@ pub(crate) mod static_raw {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Level(String);
-    }
-
-    pub(crate) mod duration {
-        pub(crate) static raw: u8 = 3;
-
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Level(Duration);
     }
 }
 
@@ -2482,28 +1408,6 @@ pub(crate) mod struct_value {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) struct value;
-
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            with = [serde, from_str, display],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) struct value;
 
@@ -2524,20 +1428,6 @@ pub(crate) mod struct_value {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Level(String);
-    }
-
-    pub(crate) mod duration {
-        pub(crate) struct value;
-
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Level(Duration);
     }
 }
 
@@ -2631,20 +1521,6 @@ pub(crate) mod type_u8 {
         )]
         pub(crate) struct Level(String);
     }
-
-    pub(crate) mod duration {
-        pub(crate) type u8 = u16;
-
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            with = [serde, math_add],
-            friend = _(Duration) -> [Make, Rel],
-        )]
-        pub(crate) struct Level(Duration);
-    }
 }
 
 /// `error = F`.
@@ -2686,27 +1562,6 @@ pub(crate) mod error_f {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            error = F,
-            with = [serde, from_str],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -2725,19 +1580,6 @@ pub(crate) mod error_f {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Level(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            error = F,
-            with = serde,
-            friend = _(Duration) -> Make,
-        )]
-        pub(crate) struct Level(Duration);
     }
 }
 
@@ -2780,27 +1622,6 @@ pub(crate) mod error_t {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            error = T,
-            with = [serde, from_str],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -2819,19 +1640,6 @@ pub(crate) mod error_t {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Level(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            error = T,
-            with = serde,
-            friend = _(Duration) -> Make,
-        )]
-        pub(crate) struct Level(Duration);
     }
 }
 
@@ -2874,27 +1682,6 @@ pub(crate) mod error_seal {
         }
     }
 
-    pub(crate) mod bytes {
-        pub(crate) const fn not_zero(bytes: &[u8; 4]) -> bool {
-            return !matches!(
-                bytes,
-                [
-                    0,
-                    0,
-                    0,
-                    0
-                ]
-            );
-        }
-
-        #[typekin::bytes(
-            valid = not_zero,
-            error = Seal,
-            with = [serde, from_str],
-        )]
-        pub(crate) struct Level([u8; 4]);
-    }
-
     pub(crate) mod text {
         pub(crate) fn is_slug(text: &str) -> bool {
             return !text.is_empty()
@@ -2913,19 +1700,6 @@ pub(crate) mod error_seal {
             friend = source_text(Source) -> Make,
         )]
         pub(crate) struct Level(String);
-    }
-
-    pub(crate) mod duration {
-        use core::time::Duration;
-
-        #[typekin::duration(
-            unit = secs,
-            domain = 1..=60,
-            error = Seal,
-            with = serde,
-            friend = _(Duration) -> Make,
-        )]
-        pub(crate) struct Level(Duration);
     }
 }
 

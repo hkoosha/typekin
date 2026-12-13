@@ -17,11 +17,6 @@ use syn::parse::{
 };
 
 use crate::domain::float::MathProvider;
-use crate::domain::int::ResolvedDomain;
-use crate::domain::syntax::{
-    Const,
-    Domain,
-};
 use crate::integral::conv::Produce;
 use crate::integral::flags::{
     IntegralFlag,
@@ -71,13 +66,11 @@ use crate::zmachinery::zz_lib::{
 use crate::zmachinery::zz_lit::LitCfg;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
-    Int,
     N,
     Num,
     OPS,
     OpKind,
     OpSpec,
-    Width,
 };
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -356,135 +349,6 @@ impl WrapperWide {
     }
 }
 
-/// The settings of `#[typekin::version]` (ADR 0017): the versions this
-/// build reads, the version it writes, and the name of the error
-/// `require_supported` returns. `supported` is the integral domain
-/// language, but no validation: every raw value is a version.
-#[derive(Clone, Default)]
-pub(crate) struct VersionCfg {
-    /// `supported = SET`.
-    supported: Option<Domain>,
-    /// `current = VALUE`: a constant of the domain language.
-    current: Option<Const>,
-    /// `error = Name`: the error's name, else `{Type}Unsupported`.
-    pub(crate) error: Option<Ident>,
-    /// `supported` and `current` resolved for the value type: by
-    /// `Cfg::settle_version`.
-    resolved: Option<(ResolvedDomain, [Int; Width::COUNT])>,
-}
-
-impl VersionCfg {
-    /// Parses the value of `supported`, `current`, or `error`; `false` for
-    /// any other key. `error` only names the generated error, which
-    /// `require_supported` always returns, so `error = ()` is an error.
-    fn parse_attr(
-        &mut self,
-        attr: Key,
-        rest: ParseStream,
-    ) -> syn::Result<bool> {
-        match attr {
-            Key::Supported => self.supported = Some(rest.parse()?),
-            Key::Current => self.current = Some(rest.parse()?),
-            Key::Error => {
-                let span = rest.span();
-                self.error = match zz::parse_error(rest)? {
-                    zz::ErrorChoice::Named(name) => Some(name),
-                    zz::ErrorChoice::Unit => {
-                        return span.fail(
-                            "`require_supported` always returns a generated \
-                            error; `error = Name` names it",
-                        );
-                    }
-                };
-            }
-            _ => return Ok(false),
-        }
-        return Ok(true);
-    }
-
-    /// `supported` and `current` are required.
-    fn check_complete(&self) -> syn::Result<()> {
-        if self.supported.is_none() {
-            return Span::call_site().fail(
-                "a version needs `supported = SET`, the versions this build \
-                reads",
-            );
-        }
-        if self.current.is_none() {
-            return Span::call_site().fail(
-                "a version needs `current = VALUE`, the version this build \
-                writes",
-            );
-        }
-        return Ok(());
-    }
-
-    /// Resolves `supported` for `raw` at every pointer width, and checks
-    /// that `current` is a `raw` value in it there.
-    fn settle(
-        &mut self,
-        raw: N,
-    ) -> syn::Result<()> {
-        let supported = self.supported.as_ref().expect("checked at parse");
-        let current = self.current.as_ref().expect("checked at parse");
-        let resolved = supported.resolve_as(
-            raw,
-            false,
-            (
-                "supported",
-                "a version needs values this build does not read",
-            ),
-        )?;
-        let values = current.int_values(raw)?;
-        let text = supported.text();
-        let verdicts = Width::ALL.map(|width| {
-            let value = values[width.index()];
-            let (min, max) = raw.bounds_for_pointer_width(width);
-            if value < min || value > max {
-                return Some(format!(
-                    "`current` is not a {} value: {value}",
-                    raw.name()
-                ));
-            }
-            if !resolved.contains(value, width) {
-                return Some(format!(
-                    "`current` is not in `supported`: {value} is outside \
-                    `{text}`"
-                ));
-            }
-            return None;
-        });
-        if let Some(position) = verdicts.iter().position(Option::is_some) {
-            let verdict =
-                verdicts[position].clone().expect("a failing verdict");
-            return match verdicts.iter().all(|it| *it == verdicts[position]) {
-                true => current.span.fail(verdict),
-                false => current.span.fail(format!(
-                    "{verdict} at {}-bit pointer width",
-                    Width::ALL[position]
-                )),
-            };
-        }
-        self.resolved = Some((resolved, values));
-        return Ok(());
-    }
-
-    /// `supported` as written.
-    pub(crate) fn supported_text(&self) -> &str {
-        return self.supported.as_ref().map_or("", Domain::text);
-    }
-
-    /// `supported`, resolved for the value type.
-    pub(crate) fn supported(&self) -> &ResolvedDomain {
-        return &self.resolved.as_ref().expect("settled before emission").0;
-    }
-
-    /// `current` at each pointer width.
-    pub(crate) fn current(&self) -> [Int; Width::COUNT] {
-        return self.resolved.as_ref().expect("settled before emission").1;
-    }
-}
-
 /// The root configuration as it opens operator slots.
 struct Level<'a> {
     flags: IntegralFlags,
@@ -538,7 +402,6 @@ pub(crate) struct Cfg {
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: IntegralFlags,
     pub(crate) non_zero: NonZeroPolicy,
-    pub(crate) wrapping_storage: bool,
     pub(crate) ty_out: Produce,
     pub(crate) profile: Profiles,
     /// Every operator's slots, from `settle`.
@@ -570,9 +433,9 @@ pub(crate) struct Cfg {
     /// Why the validation has no `Within` form when the validation's own
     /// reason would name a generated callback: packed sets it.
     pub(crate) opaque: Option<crate::domain::within::Opaque>,
-    /// `#[typekin::version]`'s own settings; `None` for every other entry
-    /// point.
-    pub(crate) version: Option<VersionCfg>,
+    /// The `Within` source form when validation is a generated callback,
+    /// holding every value the type can hold: packed's claimed bits.
+    pub(crate) source_form: Option<crate::domain::within::Form>,
     /// The runtime this wrapper implements (`with = rt`, ADR 0038), at
     /// `rt_path` or `::typekin::rt`.
     pub(crate) rt: Option<Rt>,
@@ -585,10 +448,6 @@ impl Cfg {
             NonZeroPolicy::Require => true,
             NonZeroPolicy::Suppress => false,
         };
-    }
-
-    pub(crate) fn requires_wrapping_storage(&self) -> bool {
-        return self.wrapping_storage;
     }
 
     /// Whether the value field holds only values typekin validated: it is
@@ -621,12 +480,12 @@ impl Cfg {
             .syntax
             .clone()
             .unwrap_or_else(|| zz::Messages::raw_syntax(raw));
-        let messages =
-            zz::Messages::new(ty, self.verdict(), syntax, &self.wide.wording);
-        return match &self.version {
-            Some(version) => messages.with_supported(version.supported_text()),
-            None => messages,
-        };
+        return zz::Messages::new(
+            ty,
+            self.verdict(),
+            syntax,
+            &self.wide.wording,
+        );
     }
 
     /// An integral another family embeds (a bitflag's value type, a packed
@@ -655,7 +514,7 @@ impl Cfg {
     }
 
     /// Whether `rt` moves the forwards of `table` into the runtime's
-    /// traits: those of its flag (`core_int`, `core_ascii`, `core_float`,
+    /// traits: those of its flag (`core_bits`, …, `core_ascii`, `core_float`,
     /// `float_math`), where the traits' default bodies are the inline ones
     /// (without `checked`). Elsewhere they stay inline.
     pub(crate) fn rt_forwards(
@@ -663,7 +522,13 @@ impl Cfg {
         table: Table,
     ) -> bool {
         let flag = match table {
-            Table::CoreInt => IntegralFlag::CoreInt,
+            Table::CoreBits => IntegralFlag::CoreBits,
+            Table::CoreBytes => IntegralFlag::CoreBytes,
+            Table::CoreMath => IntegralFlag::CoreMath,
+            Table::CoreWrapping => IntegralFlag::CoreWrapping,
+            Table::CoreSaturating => IntegralFlag::CoreSaturating,
+            Table::CoreOverflowing => IntegralFlag::CoreOverflowing,
+            Table::CoreStrict => IntegralFlag::CoreStrict,
             Table::CoreAscii => IntegralFlag::CoreAscii,
             Table::CoreFloat => IntegralFlag::CoreFloat,
             Table::FloatMath => IntegralFlag::FloatMath,
@@ -672,11 +537,13 @@ impl Cfg {
     }
 
     /// Whether `rt` moves the `try_into_*` conversions into the runtime's
-    /// `TryIntoPrim`: a type with `try_into`. They never panic, so no
-    /// setting changes their bodies.
+    /// `TryIntoPrim`: a type with `try_into` and every target, so not one
+    /// without `into_float`. They never panic, so no setting changes their
+    /// bodies.
     pub(crate) fn rt_conversions(&self) -> bool {
         return self.flags.has(IntegralFlag::Rt)
-            && self.flags.has(IntegralFlag::TryInto);
+            && self.flags.has(IntegralFlag::TryInto)
+            && self.flags.has(IntegralFlag::IntoFloat);
     }
 
     /// Whether `rt` moves `next`, `saturating_next`, and `checked_next`
@@ -700,22 +567,16 @@ impl Cfg {
     /// of the type match as patterns; the wrapper is then not its own
     /// `Rel` friend, whose impls would overlap the derive. Not where
     /// typekin cannot derive it: on a generic wrapper the derive would bound
-    /// the parameters, the user declares the item, a const `==` meets
-    /// `Wrapping` storage, whose `PartialEq` is not const, or the field is a
+    /// the parameters, the user declares the item, or the field is a
     /// pattern type, which has no `PartialEq`. Those compare with
     /// themselves as a `Rel` friend.
     pub(crate) fn structural_eq(
         &self,
         generic: bool,
     ) -> bool {
-        let konst_eq = self.konst_for(&[
-            Konsts::PartialEq,
-            Konsts::Comparison,
-        ]);
         return self.flags.has(IntegralFlag::PartialEq)
             && !generic
             && !self.user_declared
-            && !(konst_eq && self.wrapping_storage)
             && self.storage_span(Storage::Pattern).is_none();
     }
 
@@ -904,14 +765,6 @@ impl Cfg {
                         checked profiles",
                     );
                 }
-                if let Some((true, span)) =
-                    self.explicit_flag(IntegralFlag::NonZero)
-                {
-                    return span.fail(
-                        "non_zero requires an integer type; exclude zero with \
-                        domain = !{0.0}",
-                    );
-                }
                 if let Some((storage, span)) = self.wide.storage
                     && storage != Storage::Default
                 {
@@ -987,64 +840,6 @@ impl Cfg {
             rejects,
             "a `domain`, a `valid` callback, or the `checked` profile",
         )?;
-        return Ok(());
-    }
-
-    /// A version's `supported` and `current`, settled for the value type
-    /// `raw` of the field typed `field` (ADR 0017): an unsigned integer.
-    pub(crate) fn settle_version(
-        &mut self,
-        raw: Num,
-        field: &syn::Type,
-    ) -> syn::Result<()> {
-        let Some(version) = &mut self.version
-        else {
-            return Ok(());
-        };
-        return match raw {
-            Num::Int(raw) if !raw.is_signed() => version.settle(raw),
-            _ => field.fail(
-                "a version is an unsigned integer: u8, u16, u32, u64, u128, \
-                or usize",
-            ),
-        };
-    }
-
-    /// What a version rules out once its flags are layered (ADR 0017):
-    /// it needs `supported` and `current`, and it has no arithmetic, no
-    /// steps, no `non_zero` validation, and no friend that computes.
-    fn check_version(&mut self) -> syn::Result<()> {
-        let Some(version) = &self.version
-        else {
-            return Ok(());
-        };
-        version.check_complete()?;
-        self.deny_flags(IntegralFlag::ARITHMETIC, |flag| {
-            return format!(
-                "a version has no arithmetic; remove `with = {}`",
-                flag.name()
-            );
-        });
-        self.flags.clear(IntegralFlag::COUNTER);
-        self.deny_flags(&[IntegralFlag::NonZero], |_| {
-            return "a version accepts every raw value; `non_zero` would \
-                reject 0"
-                .to_string();
-        });
-        for friend in &self.friends {
-            for capability in [
-                Capability::Math,
-                Capability::Bit,
-            ] {
-                if let Some(written) = friend.capability(capability) {
-                    return written.fail(format!(
-                        "a version has no arithmetic; give the friend `Make` \
-                        or `Rel` instead of `{}`",
-                        capability.name()
-                    ));
-                }
-            }
-        }
         return Ok(());
     }
 
@@ -1210,25 +1005,41 @@ impl Cfg {
         if self.profile.iter().any(Profile::checks) {
             self.wide.panic_at = PanicAt::Nothing;
         }
+        self.resolve_non_zero()?;
         self.check_kind_settings()?;
-        self.resolve_non_zero();
         self.resolve_layers();
         self.settle_flags()?;
         self.settle_rt()?;
-        self.check_version()?;
-        self.resolve_storage_layer();
         return self.check_denied();
     }
 
-    /// The `non_zero` storage policy, which validation also needs.
-    fn resolve_non_zero(&mut self) {
-        self.non_zero = match self.explicit_flag(IntegralFlag::NonZero) {
-            Some((true, _)) => NonZeroPolicy::Require,
+    /// The `non_zero` storage policy: inferred from the domain unless
+    /// `without = non_zero` suppresses it. Only packed requires it, after
+    /// resolution; `with = non_zero`, at the root or in a profile, is an
+    /// error.
+    fn resolve_non_zero(&mut self) -> syn::Result<()> {
+        let flag = IntegralFlag::NonZero;
+        let on = self
+            .root
+            .flag(flag)
+            .into_iter()
+            .chain(
+                self.profile
+                    .iter()
+                    .filter_map(|it| it.settings().flag(flag)),
+            )
+            .find(|(on, _)| *on);
+        if let Some((_, span)) = on {
+            return span.fail(
+                "`with = non_zero` is not supported; exclude zero in the \
+                `domain` instead",
+            );
+        }
+        self.non_zero = match self.explicit_flag(flag) {
             Some((false, _)) => NonZeroPolicy::Suppress,
-            None => NonZeroPolicy::Infer,
+            _ => NonZeroPolicy::Infer,
         };
-        self.validation
-            .require_non_zero(self.non_zero == NonZeroPolicy::Require);
+        return Ok(());
     }
 
     /// The flag layers in order: defaults, kind defaults, each profile
@@ -1384,9 +1195,7 @@ impl Cfg {
         let fails = match arithmetic {
             Arithmetic::Checked | Arithmetic::Primitive => true,
             Arithmetic::Saturating => false,
-            Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
-                self.validation.has_validation()
-            }
+            Arithmetic::PrimitiveWrapping => self.validation.has_validation(),
         };
         if fails && self.wide.panic_at.fallible() {
             return span.fail(
@@ -1424,11 +1233,6 @@ impl Cfg {
                 flag.name(),
             );
         });
-    }
-
-    /// The storage the profiles require.
-    fn resolve_storage_layer(&mut self) {
-        self.wrapping_storage = self.profile.requires_wrapping_storage();
     }
 
     pub(crate) fn konst_for(
@@ -1522,11 +1326,6 @@ impl Cfg {
         site: Site,
     ) -> syn::Result<()> {
         return zz::parse_inner(input, site, |attr, rest| {
-            if let Some(version) = &mut self.version
-                && version.parse_attr(attr, rest)?
-            {
-                return Ok(true);
-            }
             if self.validation.parse_attr(attr, rest)?
                 || self.wide.parse_attr(attr, rest)?
             {
@@ -1586,17 +1385,12 @@ impl Cfg {
         profile: ProfileKind,
         kind: Kind,
     ) -> syn::Result<Self> {
-        let site = match profile {
-            ProfileKind::Version => Site::Version,
-            _ => Site::FixedProfile,
-        };
         let mut this = Self {
             profile: Profiles::one(Profile::from_name(profile)),
             kind,
-            version: (site == Site::Version).then(VersionCfg::default),
             ..Default::default()
         };
-        this.parse_attrs(input, site)?;
+        this.parse_attrs(input, Site::FixedProfile)?;
         this.resolve()?;
         return Ok(this);
     }

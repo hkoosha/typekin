@@ -387,8 +387,7 @@ fn arith_traits(variant: Variant) -> TokenStream {
         };
     };
     let binary = forms(quote! { __lhs: W::Raw, __rhs: W::Raw });
-    let amount =
-        forms(quote! { __lhs: W::Raw, __rhs: ::core::primitive::usize });
+    let amount = forms(quote! { __lhs: W::Raw, __rhs: ::core::primitive::u32 });
     let unary = forms(quote! { __lhs: W::Raw });
     let types = RUNTIME_ARITHS.iter().map(|arith| {
         let name = format_ident!("{}", arith.name);
@@ -396,9 +395,9 @@ fn arith_traits(variant: Variant) -> TokenStream {
             Some(Arithmetic::Primitive) => {
                 "The raw operators, checked by rustc (`int`)."
             }
-            Some(
-                Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping,
-            ) => "Wrapping arithmetic (`circular`, `delta`, `wrapping`).",
+            Some(Arithmetic::PrimitiveWrapping) => {
+                "Wrapping arithmetic (`circular`, `delta`, `wrapping`)."
+            }
             Some(Arithmetic::Checked) => {
                 "Checked arithmetic failing with `FAILURE_OVERFLOW`, or \
                 `FAILURE_DIVISION_BY_ZERO` on a zero divisor (`sequential`, \
@@ -496,7 +495,7 @@ fn core_bound(
     let name = format_ident!("{}", spec.trait_name);
     let bound = match spec.kind {
         OpKind::Shift => {
-            quote! { ::core::ops::#name<::core::primitive::usize, Output = W::Raw> }
+            quote! { ::core::ops::#name<::core::primitive::u32, Output = W::Raw> }
         }
         _ => quote! { ::core::ops::#name<Output = W::Raw> },
     };
@@ -556,8 +555,8 @@ fn arith_bodies(
                 core_bound(variant, spec),
             ],
         )),
-        Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
-            let value = computed(Arithmetic::PrimitiveWrapping, spec);
+        Arithmetic::PrimitiveWrapping => {
+            let value = computed(arithmetic, spec);
             let report = match is_division(spec) {
                 true => unless_zero(value.clone()),
                 false => some(value.clone()),
@@ -654,7 +653,7 @@ fn arith_impl(
         }
         OpKind::Shift => (
             quote! { ArithAmount },
-            quote! { __lhs: W::Raw, __rhs: ::core::primitive::usize },
+            quote! { __lhs: W::Raw, __rhs: ::core::primitive::u32 },
         ),
         OpKind::Unary => (quote! { ArithUnary }, quote! { __lhs: W::Raw }),
     };
@@ -840,7 +839,7 @@ fn per_wrapper(
         _ => (
             quote! { Shift },
             quote! { ArithAmount },
-            quote! { __rhs: ::core::primitive::usize, },
+            quote! { __rhs: ::core::primitive::u32, },
             quote! { __lhs, __rhs },
             "The shifts of a wrapper by a raw amount, under its expansion's \
             `Token`.",

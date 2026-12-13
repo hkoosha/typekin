@@ -7,7 +7,12 @@ use std::panic::AssertUnwindSafe;
 use crate::*;
 
 /// Validated: a result outside the domain panics.
-#[typekin::integral(konst = none, domain = ..=100, friend = _(u16) -> Make)]
+#[typekin::integral(
+    konst = none,
+    domain = ..=100,
+    friend = _(u16) -> Make,
+    with = core_saturating,
+)]
 pub(crate) struct Percent(u8);
 
 /// Unvalidated: only Rust's arithmetic and the primitive's functions

@@ -87,7 +87,7 @@ struct SeqOffset<D: Direction>(i32);
   directional."
 - **`Wrapping<u32>` as the model or as the field.** `Wrapping<u32>` is just as much a round-robin counter. It defines
   `<`, and sequence numbers must not have that. A `Seq(Wrapping<u32>)` field is still rejected (one primitive field);
-  `Wrapping` storage comes from the `wrapping` profile instead (ADR 0012, ADR 0014).
+  the `wrapping` profile gives its arithmetic instead (ADR 0014).
 - **Offsets always signed (like a signed `Duration`).** Window sizes and payload lengths are naturally unsigned, so both
   are allowed.
 - **Names for `delta`:** `offset` (picked first on the claim that an offset is signed-only, which was wrong: "My

@@ -1,7 +1,7 @@
 # ADR 0029: Packed records
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/packed.rs` (`Cfg`, `Maker`, `PackedFlag`, `PackedName`, `fit_proof`, `non_zero_proof`,
   `integral_cfg`, `reject_integral_flags`), `typekin-macros/src/integral/maker.rs` (`ekran_with`),
   `typekin-macros/examples/my_packed.rs`, `typekin-macros/src/ztests/e2e/test_packed.rs`,
@@ -97,19 +97,23 @@ pub struct PageHeader {
 
 - Every wrapper field gets a fit proof: a constant that rustc evaluates during `cargo check`. Only rustc knows the
   field's raw type and domain, so the proof reads the field type's published `Within` items (`WITHIN_RAW`,
-  `WITHIN_FORM`, `WITHIN_TABLE`, `WITHIN_NO_FORM`; ADR 0026) and reuses the shared subset check:
+  `WITHIN_FORM`, `WITHIN_TABLE`, `WITHIN_NO_FORM`; ADR 0026) and reuses the shared check's first step, the least member
+  outside a range (`__typekin_within_outside`), which is all a window needs; only the `non_zero` proof below emits the
+  whole subset check:
   - a raw type narrower than the window is an error (`window wider than the bits of F`): the representation would stop
     being canonical;
   - a raw type exactly as wide as the window needs no check;
-  - a wider raw type's form (or, below 8 bits, its table) must lie in the window's range as the raw type reads it
-    (signed or unsigned). A value that does not fit fails with the least counterexample, never a mask:
-    `Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: 64` (ADR 0007).
+  - a wider raw type's 8-bit table (below 8 bits, where it publishes one; it is exact), else its form, must lie in the
+    window's range as the raw type reads it (signed or unsigned). A value that does not fit fails with the least
+    counterexample, never a mask: `Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: 64`
+    (ADR 0007).
   - A field type with neither a form nor a usable table (`valid` callbacks, for one; ADR 0026) fails with its
     `WITHIN_NO_FORM` reason, so such a field's window must be exactly as wide as its raw type.
 - **`with = non_zero`** is opt-in. The record is then stored as `NonZero`, validation also rejects zero, and a constant
-  proves that some wrapper field excludes zero (`cannot prove non_zero for PageHeader: every field admits zero`). A
-  record with only `bool` and primitive fields is an error at the flag. `try_make`'s unchecked `NonZero` construction
-  never depends on the proof, since validation rejects zero; the proof only guarantees that `make` cannot panic.
+  proves that some wrapper field excludes zero, by its table where it publishes one, else by its form
+  (`cannot prove non_zero for PageHeader: every field admits zero`). A record with only `bool` and primitive fields is
+  an error at the flag. `try_make`'s unchecked `NonZero` construction never depends on the proof, since validation
+  rejects zero; the proof only guarantees that `make` cannot panic.
 
 ### Configuration
 
@@ -127,10 +131,11 @@ pub struct PageHeader {
   `const`, so each wrapper field type needs a const `try_make`; a field type declared with `konst = none` needs
   `konst = none` on the record.
 - The record's integral core comes from `integral::maker::ekran_with`: `try_make`, `raw()`, the comparisons, `Hash`,
-  Serde, and the `Within` source items, which let a packed record be a field of another. It has no `of`, and its raw
-  integer gets no built-in friend capability (`Cfg::primitive` is empty; ADR 0024): the raw integer is no field value.
-  It publishes no `MIN`, `MAX`, or `DOMAIN` (ADR 0023). Under `with = rt` the core implements `Typekin`; everything
-  packed-specific stays generated (ADR 0038).
+  Serde, and the `Within` source items, which let a packed record be a field of another. Its form is the hull of its
+  claimed bits, `0..=` their mask, since unclaimed bits are zero, so it fits any window that holds its highest claimed
+  bit. It has no `of`, and its raw integer gets no built-in friend capability (`Cfg::primitive` is empty; ADR 0024): the
+  raw integer is no field value. It publishes no `MIN`, `MAX`, or `DOMAIN` (ADR 0023). Under `with = rt` the core
+  implements `Typekin`; everything packed-specific stays generated (ADR 0038).
 
 ## Evidence
 

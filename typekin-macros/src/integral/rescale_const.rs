@@ -7,9 +7,12 @@
 // generated scope of every target with a `Rescale` friend, where rustc's
 // const evaluator reads the forms wrapper sources publish and the map runs
 // on every call; `typekin-rt` holds it as `rt::rescale`, which `rt` targets
-// import (`rt::engines`). One implementation serves all, which shapes the
-// file: `//` comments only (those above items become the runtime's docs),
-// `::core` paths, no `use`, no edition-specific syntax, `__typekin`-prefixed
+// import (`rt::engines`). A target emits the parts under the headings that
+// it calls (`rt::engines::Part`): the map, and the hull for a wrapper
+// source; the runtime all of them. One implementation serves all, which
+// shapes the file: `//` comments only (those above items become the
+// runtime's docs), `::core` paths, no `use`, no edition-specific syntax,
+// `__typekin`-prefixed
 // items (the generated scope is the caller's module when
 // unhidden, `HideIn::Off`), `pub(crate)` for typekin's own use of the module (the
 // emitted copy drops it), and stable `const fn` throughout. The generated
@@ -22,11 +25,15 @@
 // primitive integer), so one implementation covers every integer type up
 // to `u128` and `i128`: the distance between two values of one type is
 // their bits' `wrapping_sub`, exact below `2^128`. Nothing here can panic
-// at run time: the map uses wrapping operations only, and its divisor, the
-// source hull's span, is a constant the proof shows nonzero.
+// at run time: the map's arithmetic wraps or stays in range, and it divides
+// only by its divisor, the source hull's span, a constant the proof shows
+// nonzero, and by that divisor's high half once its top bit is set.
 //
 // `__TypekinRescalePiece` repeats `__TypekinWithinPiece`: each engine file
 // stands alone.
+
+// -----------------------------------------------------------------------------
+// Hull
 
 // What a published form gives a `Rescale` target to scale from.
 pub(crate) enum __TypekinRescaleHull {
@@ -39,16 +46,6 @@ pub(crate) enum __TypekinRescaleHull {
     Holes,
     // Fewer than two members: there is no scale.
     Point,
-}
-
-// How a rescaled value between two integers rounds.
-pub(crate) enum __TypekinRescaleRound {
-    // To the nearer integer, a tie away from zero.
-    HalfAway,
-    // Down, toward negative infinity.
-    Floor,
-    // Up, toward positive infinity.
-    Ceil,
 }
 
 // The two's-complement bits of a sign-magnitude value.
@@ -139,7 +136,21 @@ pub(crate) const fn __typekin_rescale_hull(
     return __TypekinRescaleHull::Interval(__least, __span);
 }
 
+// -----------------------------------------------------------------------------
+// Map
+
+// How a rescaled value between two integers rounds.
+pub(crate) enum __TypekinRescaleRound {
+    // To the nearer integer, a tie away from zero.
+    HalfAway,
+    // Down, toward negative infinity.
+    Floor,
+    // Up, toward positive infinity.
+    Ceil,
+}
+
 // `__left * __right` as 256 bits: `(high, low)`.
+#[inline(always)]
 const fn __typekin_rescale_wide(
     __left: ::core::primitive::u128,
     __right: ::core::primitive::u128,
@@ -161,11 +172,74 @@ const fn __typekin_rescale_wide(
     return (__high, (__middle << 64) | (__low & __half));
 }
 
+// One digit of `__typekin_rescale_divide`: `(__top * 2^64 + __next) /
+// __divisor` and its remainder, for `__top < __divisor`, `__next < 2^64`,
+// and the divisor's top bit set. The estimate from the divisor's high half
+// is at most two above the digit, and the test against its low half takes
+// it down to the digit (Knuth's algorithm D, two-digit divisor).
+#[inline(always)]
+const fn __typekin_rescale_digit(
+    __top: ::core::primitive::u128,
+    __next: ::core::primitive::u128,
+    __divisor: ::core::primitive::u128,
+) -> (::core::primitive::u128, ::core::primitive::u128) {
+    let __base = 1u128 << 64;
+    let __divisor_high = __divisor >> 64;
+    let __divisor_low = __divisor & (__base - 1);
+    let mut __digit = __top / __divisor_high;
+    let mut __rest = __top.wrapping_sub(__digit.wrapping_mul(__divisor_high));
+    if __digit >= __base
+        || __digit.wrapping_mul(__divisor_low) > ((__rest << 64) | __next)
+    {
+        __digit = __digit.wrapping_sub(1);
+        __rest = __rest.wrapping_add(__divisor_high);
+        if __rest < __base
+            && (__digit >= __base
+                || __digit.wrapping_mul(__divisor_low)
+                    > ((__rest << 64) | __next))
+        {
+            __digit = __digit.wrapping_sub(1);
+        }
+    }
+    // The remainder is below `__divisor`: its low 128 bits are exact.
+    let __remainder =
+        ((__top << 64) | __next).wrapping_sub(__digit.wrapping_mul(__divisor));
+    return (__digit, __remainder);
+}
+
+// `(__high * 2^128 + __low) / __divisor` and its remainder, exact, for
+// `__high < __divisor`: the quotient fits a `u128`. Long division in two
+// 64-bit digits, the operands shifted so that the divisor's top bit is set.
+#[inline(always)]
+const fn __typekin_rescale_divide(
+    __high: ::core::primitive::u128,
+    __low: ::core::primitive::u128,
+    __divisor: ::core::primitive::u128,
+) -> (::core::primitive::u128, ::core::primitive::u128) {
+    let __shift = __divisor.leading_zeros();
+    let __divisor = __divisor << __shift;
+    let __top = match __shift {
+        0 => __high,
+        _ => (__high << __shift) | (__low >> (128 - __shift)),
+    };
+    let __low = __low << __shift;
+    let (__first, __top) =
+        __typekin_rescale_digit(__top, __low >> 64, __divisor);
+    let (__second, __rest) = __typekin_rescale_digit(
+        __top,
+        __low & (::core::primitive::u64::MAX as ::core::primitive::u128),
+        __divisor,
+    );
+    return ((__first << 64) | __second, __rest >> __shift);
+}
+
 // `__left * __right / __divisor` and its remainder, exact, for
 // `__left <= __divisor` and `__divisor > 0`: the quotient is at most
 // `__right`. Both operands below `2^64` multiply in a `u128`; otherwise the
-// 256-bit product is divided bit by bit. A caller passes `__divisor` and
-// `__right` as constants, so only one branch remains.
+// 256-bit product is divided in 64-bit digits. It is always inlined, into
+// the runtime's callers too, and they pass `__divisor` and `__right` as
+// constants, so only one branch remains.
+#[inline(always)]
 pub(crate) const fn __typekin_rescale_muldiv(
     __left: ::core::primitive::u128,
     __right: ::core::primitive::u128,
@@ -177,23 +251,9 @@ pub(crate) const fn __typekin_rescale_muldiv(
         let __product = __left.wrapping_mul(__right);
         return (__product / __divisor, __product % __divisor);
     }
-    // `__left <= __divisor` puts `__high` below `__divisor`: the remainder
-    // stays below it, so each step's subtraction is exact.
+    // `__left <= __divisor` puts `__high` below `__divisor`.
     let (__high, __low) = __typekin_rescale_wide(__left, __right);
-    let mut __remainder = __high;
-    let mut __quotient = 0u128;
-    let mut __bit = 128;
-    while __bit > 0 {
-        __bit -= 1;
-        let __carry = __remainder >> 127;
-        __remainder = (__remainder << 1) | ((__low >> __bit) & 1);
-        __quotient <<= 1;
-        if __carry != 0 || __remainder >= __divisor {
-            __remainder = __remainder.wrapping_sub(__divisor);
-            __quotient |= 1;
-        }
-    }
-    return (__quotient, __remainder);
+    return __typekin_rescale_divide(__high, __low, __divisor);
 }
 
 // `__value`, a member of the source hull `(least bits, span)`, mapped

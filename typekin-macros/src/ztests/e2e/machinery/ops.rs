@@ -713,6 +713,7 @@ pub const STORAGE_OPERATIONS: &[Operation] = &[
         "raw_assumed_index",
         "wrapped_assumed_index",
     ),
+    Operation::new("int proven sum", "raw_swing_grows", "wrapped_swing_grows"),
     Operation::new(
         "niche storage complement comparison",
         "raw_niche_not_lt",
@@ -742,6 +743,42 @@ pub const STORAGE_OPERATIONS: &[Operation] = &[
         "niche storage shift chain",
         "raw_niche_shift_accum",
         "wrapped_niche_shift_accum",
+    ),
+];
+
+/// `int`'s proven sum against the same hand-written code without
+/// `unchecked_add`: at opt-level 1, LLVM uses the no-wrap fact U3 states
+/// (`(lhs + rhs) > lhs` becomes `rhs > 0`); from opt-level 2 it infers the
+/// fact from the operands' hull itself.
+pub const STORAGE_NO_WRAP_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "int sum without the no-wrap fact",
+        "raw_swing_grows_wrapping",
+        "wrapped_swing_grows",
+    ),
+];
+
+/// Narrow storage's enum (a hull of at most 256 values) against
+/// hand-written code on the narrow primitive that states the hull with
+/// `assert_unchecked` (U1), as narrow storage of the primitive does:
+/// identical from opt-level 2, and never longer at opt-level 1, where LLVM
+/// keeps the checks an assumption should remove but not those the enum's
+/// range removes.
+pub const STORAGE_NARROW_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "narrow enum storage index",
+        "raw_narrow_index",
+        "wrapped_narrow_index",
+    ),
+    Operation::new(
+        "narrow enum storage divisor",
+        "raw_narrow_divisor",
+        "wrapped_narrow_divisor",
+    ),
+    Operation::new(
+        "narrow enum storage write",
+        "raw_narrow_store",
+        "wrapped_narrow_store",
     ),
 ];
 
@@ -885,8 +922,40 @@ pub const RT_INT_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `with = rt` beyond integers: `FlagSet` and `UnitDuration` defaults equal
-/// the hand-written operation and check.
+/// `Rescale`: the runtime's map (`rt::rescale`) equals the inline
+/// expansion's copy, and an enum-storage target's map equals a
+/// primitive-storage target's with the steps clamped to the target's span,
+/// its storage range test folded away.
+pub const RESCALE_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "rt rescale half",
+        "raw_rt_rescale_half",
+        "wrapped_rt_rescale_half",
+    ),
+    Operation::new(
+        "rt rescale wide",
+        "raw_rt_rescale_wide",
+        "wrapped_rt_rescale_wide",
+    ),
+    Operation::new(
+        "rescale enum storage",
+        "raw_rescale_enum",
+        "wrapped_rescale_enum",
+    ),
+];
+
+/// `Rescale`: a primitive-storage target's map differs from the clamped one
+/// (`Expect::DiffEach`): only storage that tests a range clamps.
+pub const RESCALE_UNCLAMPED_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "rescale primitive storage unclamped",
+        "raw_rescale_enum",
+        "wrapped_rescale_primitive",
+    ),
+];
+
+/// `with = rt` beyond integers: `FlagSet` defaults equal the hand-written
+/// operation and check.
 pub const RT_KINDS_OPERATIONS: &[Operation] = &[
     Operation::new(
         "rt flags union",
@@ -902,11 +971,6 @@ pub const RT_KINDS_OPERATIONS: &[Operation] = &[
         "rt flags from_bits_retain",
         "raw_rt_flags_retain",
         "wrapped_rt_flags_retain",
-    ),
-    Operation::new(
-        "rt duration checked_add",
-        "raw_rt_duration_checked_add",
-        "wrapped_rt_duration_checked_add",
     ),
 ];
 

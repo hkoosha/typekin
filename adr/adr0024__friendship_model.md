@@ -3,19 +3,19 @@
 - Status: Accepted (partly implemented: the runtime protocol of ADR 0038 is not)
 - Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend`, `Capability`, `CapabilityPolicy`, `Protocol`,
-  `Construction`, `Reporting`, `TryMakeWith`, `emit_protocol`, `assert_copy`), `typekin-macros/src/integral/friend.rs`
-  (`BUILTIN_RULES`, `fix_friendship`, `add_safe_cast_make_friends`, `protocol_capabilities`, `protocol_trait_used`,
-  `own_friendship`, `protocol_friend`, `friend_constructors`), `typekin-macros/src/integral/profile.rs`
-  (`ProfileSpec::primitive`), `typekin-macros/src/integral/cfg.rs` (`Cfg::primitive`, `Cfg::without_of`),
-  `typekin-macros/src/integral/items.rs` (`make_fn_conv_of`, `fn_conv_try_of`, `make_try_make_friend`),
-  `typekin-macros/src/packed.rs` (`integral_cfg`), `typekin-macros/src/friendship.rs` (`FriendsName`, `Scope`,
-  `emit_constructor`, `emit_friendship`), `typekin-macros/src/text/maker.rs` (`make_friendship`),
-  `typekin-macros/src/duration.rs` (`FRIENDS`), `typekin-macros/examples/my_friend.rs`,
+  `Protocol::provides`, `Construction`, `Reporting`, `TryMakeWith`, `custom_make`, `custom_try_make`, `emit_protocol`,
+  `assert_copy`), `xscript/shared_bench/bench.py`, `typekin-macros/src/integral/friend.rs` (`BUILTIN_RULES`,
+  `fix_friendship`, `add_safe_cast_make_friends`, `protocol_capabilities`, `protocol_trait_used`, `own_friendship`,
+  `protocol_friend`, `friend_constructors`), `typekin-macros/src/integral/profile.rs` (`ProfileSpec::primitive`),
+  `typekin-macros/src/integral/cfg.rs` (`Cfg::primitive`, `Cfg::without_of`), `typekin-macros/src/integral/items.rs`
+  (`make_fn_conv_of`, `fn_conv_try_of`, `make_try_make_friend`), `typekin-macros/src/packed.rs` (`integral_cfg`),
+  `typekin-macros/src/friendship.rs` (`FriendsName`, `Scope`, `emit_constructor`, `emit_friendship`),
+  `typekin-macros/src/text/maker.rs` (`make_friendship`), `typekin-macros/examples/my_friend.rs`,
   `typekin-macros/examples/my_friendship.rs`, `typekin-macros/examples/my_friendships.rs`,
   `typekin-macros/src/ztests/unit/t_friendship.rs`, `typekin-macros/src/ztests/e2e/test_friendship.rs`, PHILOSOPHY.md
   "Friendship Is an Infallible Contract"; ADR 0001, ADR 0003, ADR 0004, ADR 0007, ADR 0008, ADR 0010, ADR 0012, ADR
   0013, ADR 0014, ADR 0018, ADR 0019, ADR 0020, ADR 0022, ADR 0025, ADR 0026, ADR 0027, ADR 0028, ADR 0029, ADR 0030,
-  ADR 0035, ADR 0038, ADR 0040
+  ADR 0038, ADR 0040
 
 ## Context
 
@@ -23,7 +23,7 @@ A wrapper needs to say which other types may construct it and take part in its o
 of them becomes the wrapper's value. Rust's `From`/`Into` gives one global edge per type pair and carries no
 permissions: a global `Into<u32> for Source` cannot say that `Source` feeds `TargetA`'s `u32` one way and `TargetB`'s
 another, and `From` grants construction only, not arithmetic or comparison. Every family (integral, float, bitflag,
-text, duration) needs the same machinery, and crates outside typekin want it for their own types.
+text) needs the same machinery, and crates outside typekin want it for their own types.
 
 Friendship converts indirectly through a relation (PHILOSOPHY.md):
 
@@ -38,10 +38,10 @@ The target owns relation-to-target construction; each friend only supplies the t
 ### The protocol
 
 - **A full protocol, not a marker trait.** Each target gets a relation type (the value a friend converts to: an
-  integral's raw primitive, a text's owner, a duration's `Duration`), a seal trait, and one capability trait per
-  capability that extends the seal. Friends implement these traits. A typekin family emits them inside the item's
-  `const _: () = { .. }` scope (`zz_lib::lint_scope`, ADR 0001), so nothing outside can name the traits or add impls;
-  the generic constructors that bound on them carry `#[allow(private_bounds)]`.
+  integral's raw primitive, a text's owner), a seal trait, and one capability trait per capability that extends the
+  seal. Friends implement these traits. A typekin family emits them inside the item's `const _: () = { .. }` scope
+  (`zz_lib::lint_scope`, ADR 0001), so nothing outside can name the traits or add impls; the generic constructors that
+  bound on them carry `#[allow(private_bounds)]`.
 
 - **Under `with = rt` the traits are the runtime's** (`rt::Seal<W, Token>`, `rt::TryMake`, `rt::Make`, `rt::Math`, …;
   ADR 0038), generic over the target and a zero-sized `Token` the scope declares instead. The token keeps the same
@@ -81,9 +81,9 @@ The target owns relation-to-target construction; each friend only supplies the t
     be a `Make` friend: `make` and `try_make` test its value against the raw type's range before the `as` and fail on it
     as on an invalid value, so `0x1_0000_0007u64` is never stored as 7 (a type without validation whose `error = Name`
     has no `Invalid` variant rejects such a friend at expansion).
-  - Integral and float default an omitted capability list to `Math`; text, duration, and the bitflag root to none. A
-    friend that grants nothing (`-> []`, or an omitted list where the default is none) is an error at the friend, and so
-    is a friend declared twice, at the second declaration (ADR 0022).
+  - Integral and float default an omitted capability list to `Math`; text and the bitflag root to none. A friend that
+    grants nothing (`-> []`, or an omitted list where the default is none) is an error at the friend, and so is a friend
+    declared twice, at the second declaration (ADR 0022).
   - The `typekin` marker before a declaration and `via Type` after its source are properties of the friend, not
     capabilities (ADR 0025).
 
@@ -131,12 +131,11 @@ The target owns relation-to-target construction; each friend only supplies the t
   wrapper's: beside `PartialEq<u8> for u8` it makes `byte == "5".parse().unwrap()` ambiguous (E0283) in a crate that
   never names the wrapper. The flag needs the primitive to hold `Rel` (by its profile, or a declared friend); without it
   the flag is an error. Only the raw primitive gets them: another `Rel` friend may be a typekin wrapper whose own friend
-  impls could overlap. A duration emits them for `_(Duration) -> Rel` (ADR 0035).
+  impls could overlap.
 - **Per family**, a capability a site does not accept is an error at the capability. Integral targets and a bitflag's
   nested `integral = [..]` accept all six. Floats accept `Make`, `Math` (implying `Make` only), and `Rel`, and primitive
   `Rel`/`Math` friends must convert exactly (ADR 0004). The bitflag root accepts `Bit` only, implying nothing, for the
-  enum-left operators (ADR 0028). Text accepts `Make` only, since it always compares with itself (ADR 0030). A duration
-  accepts `Make` and `Rel` (ADR 0035).
+  enum-left operators (ADR 0028). Text accepts `Make` only, since it always compares with itself (ADR 0030).
 
 ### Built-in friends and same-type operations
 
@@ -144,8 +143,8 @@ The target owns relation-to-target construction; each friend only supplies the t
   `Math`, `Bit`, and `Rel` by default, a float's `Math` and `Rel`. Each profile row says what it leaves
   (`ProfileSpec::primitive`, ADR 0014): `None` keeps the earlier grant (`int`, `wrapping`, `checked`, `step`),
   `Some(&[Rel])` is `limit`'s, and `Some(&[])` the other restricted profiles' (`sequential`, `circular`, `delta`,
-  `point`, `nominal`, `counter`, `saturating`, `version`), layered in profile order into `Cfg::primitive`. A packed
-  record's integral core sets it empty: its raw integer is no field value (`integral_cfg`, ADR 0029).
+  `point`, `nominal`, `counter`, `saturating`), layered in profile order into `Cfg::primitive`. A packed record's
+  integral core sets it empty: its raw integer is no field value (`integral_cfg`, ADR 0029).
 - **Raw `Make`.** An unvalidated wrapper's primitive also gets `Make`, and so does every other primitive that converts
   into it without loss (`can_safe_cast_to`, an `as` cast, gated by `cfg` where only some pointer widths allow it, ADR
   0003). A validated wrapper has no automatic `Make`; its raw entry point is `try_make` (ADR 0018).
@@ -185,10 +184,10 @@ The target owns relation-to-target construction; each friend only supplies the t
   ```
 
   The rejection is what the type's inherent `try_make` reports: the raw value or the `error = Name` enum (integral,
-  float, bitflag value types); text's `()` or its `Name`; a duration's `Duration` or its `Name` (ADR 0007). `of` and
-  `try_of` are `const` together (`Konsts::Of`, `Konsts::Conversion`, ADR 0010); `try_of` is `#[track_caller]` only where
-  a friend's `try_make` can still panic (without `checked`, only in the storage's write test, ADR 0012). A function
-  never changes its signature with `checked`: `try_of` is the same function on a checked type.
+  float, bitflag value types); text's `()` or its `Name` (ADR 0007). `of` and `try_of` are `const` together
+  (`Konsts::Of`, `Konsts::Conversion`, ADR 0010); `try_of` is `#[track_caller]` only where a friend's `try_make` can
+  still panic (without `checked`, only in the storage's write test, ADR 0012). A function never changes its signature
+  with `checked`: `try_of` is the same function on a checked type.
 
 - **`Make` has `try_make`.** The shared protocol emitter owns it (`Construction::reporting`): under `checked`,
   `Reporting::Instead(_or_err)`, so `Make` has `try_make` alone; without it, `Reporting::Beside(path)`, a constructor
@@ -202,11 +201,10 @@ The target owns relation-to-target construction; each friend only supplies the t
 - **Per family.** Integral (with every fixed-profile entry point, float, and bitflag value types) builds `try_make`
   without `checked` through private helpers: `_try_make(Raw) -> Result<Self, Rejection>`, emitted only where a friend
   holds `Make`, and a `typekin` friend's `_typekin_try_{n}`; both are `const` as `_or_err` is. Text has its own
-  `TextMake` trait with `make_text` and `try_make_text` (ADR 0030). A duration builds `try_make` through its inherent
-  `try_make`.
+  `TextMake` trait with `make_text` and `try_make_text` (ADR 0030).
 
 - **No flag for either.** `of` and `try_of` exist together on every type with `Make` friends, except a packed record's
-  integral core, which has neither (`Cfg::without_of`, ADR 0029). Text and duration have both as well.
+  integral core, which has neither (`Cfg::without_of`, ADR 0029). Text has both as well.
 
 - **Not affected:** standalone `friends` (its `of` calls the user's `of_parts`, which has no rejection), the bitflag
   root (no `Make`), `packed` (no friend constructors), `Rescale` (no `Make`), and the runtime crate (`of`/`try_of` stay
@@ -234,8 +232,8 @@ impl Document {
 ```
 
 - **Keys:** `relation = Type` (required), `value = Type` (what conversions return; the relation by default),
-  `seal = Ident`, `conversion = Ident` (default `to_<snake(last segment of the relation)>`, or `convert`), `friend`,
-  `extra_caps = Ident | [Ident, ...]` (capability traits without a friend), and `scope = self | _ | [vis] module`.
+  `seal = Ident`, `conversion = Ident` (default `to_<snake(last segment of the relation)>`, or `convert`), `friend`, and
+  `scope = self | _ | [vis] module`.
 - **Capabilities are user names** (`Inspector`): typekin gives them no meaning beyond a trait the user's own code bounds
   on. Every friend also gets `Make`, since `of` takes every friend.
 - **Each capability trait declares and implements its own conversion; `Seal` is an empty marker.** A source converts one
@@ -257,13 +255,27 @@ impl Document {
 
 ### Emitters
 
-- **Three emitters stay separate:** the shared `emit_protocol` (integral, float, bitflag, duration), standalone
-  `friends` (`emit_friendship`), and text (`make_friendship`). `emit_protocol` puts the conversion on the seal;
-  standalone `friends` puts it on each capability. "A single configurable emitter would create a mode matrix over
-  observable expanded code. That is more fragile than the duplication it would remove." Under `rt`, `emit_protocol` and
-  text's emitter implement the runtime's traits (text's `TextMake` becomes `rt::TryMake` and `rt::Make`); standalone
-  `friends` has no runtime.
+- **Three emitters stay separate:** the shared `emit_protocol` (integral, float, bitflag), standalone `friends`
+  (`emit_friendship`), and text (`make_friendship`). `emit_protocol` puts the conversion on the seal; standalone
+  `friends` puts it on each capability. "A single configurable emitter would create a mode matrix over observable
+  expanded code. That is more fragile than the duplication it would remove." Under `rt`, `emit_protocol` and text's
+  emitter implement the runtime's traits (text's `TextMake` becomes `rt::TryMake` and `rt::Make`); standalone `friends`
+  has no runtime.
 - The protocol's constness follows `konst = nightly` (`konst_friendship`, ADR 0010).
+- `emit_protocol`'s `Make` trait provides `make` and `try_make` (`where Self: Sized`): `self` through the seal, then
+  `_or_panic` and the reporting constructor (`_try_make` or `_or_err`), where some friend constructs so. That friend's
+  impl is `impl __Make for u8 {}`; a `Within` or `typekin` friend (its own constructor) and a range-tested one
+  (`Narrow`) write their methods. Under `rt` the runtime's provided methods play that part (ADR 0038).
+
+## Evidence
+
+- **Provided `Make` methods.** `xscript/shared_bench/bench.py --shape make --runs 5`: 100 `u32` wrappers with
+  `domain = 1..=1000` and five primitive `Make` friends (`u8`, `u16`, `i8`, `i16`, `i32`); method as in ADR 0001's
+  Evidence (rustc 1.102.0-nightly cb1dc3302 2026-12-11, x86_64-unknown-linux-gnu, consumer `cargo check` in the dev
+  profile, least and median of 5 alternated runs, `#[typekin::integral]` expansion from `-Zmacro-stats`). Before
+  (`0ed1fc3`) 2.31 s / 2.35 s, 264,720 lines, 12,092,150 bytes; after (`799291e`) 2.30 s / 2.34 s, 261,520 lines,
+  11,971,190 bytes: 1% of the expansion, the check time within noise. Against base `3a7f03d` in a second run, the final
+  tree (`4622236`) checks in 2.28 s / 2.29 s against 2.29 s / 2.31 s, 11,983,790 against 12,081,350 bytes.
 
 ## Rejected alternatives
 
@@ -362,8 +374,8 @@ impl Document {
   must not compare with its primitive uses a restricted profile and declares the friends it wants.
 - A type whose friends and operators never use a capability carries no public trait for it, and under `rt` no impl of
   the runtime's.
-- The integral/bitflag/float/duration protocol, standalone `friends`, and text differ in where the conversion lives; a
-  change to one has to be checked against the others.
+- The integral/bitflag/float protocol, standalone `friends`, and text differ in where the conversion lives; a change to
+  one has to be checked against the others.
 - Several syntax reversals have no recorded reason (`_(T)`, `Self(T)`); do not re-open them without new evidence.
 - No proc-macro forwarding protocol is exposed. The forwarding experiment left `expandem` able to expand attributes
   produced by an earlier expansion, with `--max-expansion-depth` (default 128) against self-reproducing macros; typekin

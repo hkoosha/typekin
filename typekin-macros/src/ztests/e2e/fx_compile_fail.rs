@@ -61,11 +61,13 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OTHER_CRATE,
             &WITHIN_POINTER_WIDTH,
             &WITHIN_OF_UNDER_CHECKED,
+            &WITHIN_GENERIC_TARGET_CHECKED,
             &REFINE_CALLBACK_OUTSIDE_DOMAIN,
             &REFINE_NON_CONST_CALLBACK,
             &RESCALE_HOLEY_SOURCE,
             &RESCALE_POINT_SOURCE,
             &RESCALE_GRANTS_NO_MAKE,
+            &RESCALE_GENERIC_TARGET_CHECKED,
             &RT_WITHIN_OUTSIDE_DOMAIN,
             &RT_WITHIN_OPAQUE_SOURCE,
             &RT_WITHIN_OVER_BUDGET,
@@ -74,7 +76,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
             &PACKED_NON_CONST_FIELD,
-            &PACKED_PACKED_FIELD_NARROW,
+            &PACKED_PACKED_FIELD_TOO_WIDE,
             &PACKED_PLAIN_ENUM_FIELD,
             &PACKED_FLOAT_WRAPPER_FIELD,
             &PACKED_ALIASED_PRIMITIVE_FIELD,
@@ -83,7 +85,8 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 });
 
 /// Built, not checked: constants used only by generic code are evaluated
-/// where it is instantiated. `rt` for the cases of `rt` targets.
+/// where it is instantiated (a generic target's proofs of friends that
+/// mention its parameters). `rt` for the cases of `rt` targets.
 pub(crate) const REJECTED_BUILT: Fixture = Fixture {
     name: "rejected_built",
     toolchain: Toolchain::Nightly,
@@ -804,9 +807,10 @@ pub fn whole(raw: Raw) -> Whole {
 "#,
 };
 
-/// A generic target proves where it is instantiated; `cargo check` accepts
-/// the same code (`test_compile_pass`), which is why this case is built.
-/// `no_mangle` makes `half` a codegen root of the private case module.
+/// A generic target proves a friend that mentions its parameters where it
+/// is instantiated; `cargo check` accepts the same code
+/// (`test_compile_pass`), which is why this case is built. `no_mangle`
+/// makes `half` a codegen root of the private case module.
 pub(crate) const WITHIN_GENERIC_SOURCE: &str = r#"
 #[typekin::integral(domain = ..=100)]
 pub struct Tagged<D>(u16);
@@ -826,6 +830,21 @@ pub(crate) const WITHIN_GENERIC_TARGET: Rejection = Rejection {
     name: "within_refutes_a_generic_target_where_instantiated",
     expected: "Tagged<D> not within Half: value not in ..=50: 51",
     source: WITHIN_GENERIC_SOURCE,
+};
+
+/// A generic target proves a friend that does not mention its parameters
+/// in a free constant, which `cargo check` evaluates though nothing
+/// instantiates the target.
+pub(crate) const WITHIN_GENERIC_TARGET_CHECKED: Rejection = Rejection {
+    name: "within_refutes_a_generic_target_at_check",
+    expected: "Byte not within Half: value not in ..=50: 51",
+    source: r#"
+#[typekin::integral(domain = ..=100)]
+pub struct Byte(u16);
+
+#[typekin::integral(domain = ..=50, friend = _(Byte) -> Within)]
+pub struct Half<D>(u16);
+"#,
 };
 
 // -------------------------------------------------------------------------
@@ -941,11 +960,31 @@ pub fn percent(raw: u64) -> Percent {
 "#,
 };
 
-/// A generic target reads a wrapper source's hull where it is
-/// instantiated. `no_mangle` makes `carried` a codegen root of the private
-/// case module.
+/// A generic target reads the hull of a wrapper source that mentions its
+/// parameters where it is instantiated. `no_mangle` makes `carried` a
+/// codegen root of the private case module.
 pub(crate) const RESCALE_GENERIC_TARGET: Rejection = Rejection {
     name: "rescale_rejects_a_generic_target_where_instantiated",
+    expected: "cannot rescale Sparse<D> onto Carried: the domain of Sparse<D> is not one interval",
+    source: r#"
+#[typekin::integral(domain = ..=10 | 20..=30)]
+pub struct Sparse<D>(u8);
+
+#[typekin::integral(domain = ..=100, friend = _(Sparse<D>) -> Rescale)]
+pub struct Carried<D>(u8);
+
+#[unsafe(no_mangle)]
+pub fn carried(sparse: Sparse<u8>) -> Carried<u8> {
+    return Carried::rescale(sparse);
+}
+"#,
+};
+
+/// A generic target reads the hull of a wrapper source that does not
+/// mention its parameters in a free constant, which `cargo check`
+/// evaluates though nothing instantiates the target.
+pub(crate) const RESCALE_GENERIC_TARGET_CHECKED: Rejection = Rejection {
+    name: "rescale_rejects_a_generic_target_at_check",
     expected: "cannot rescale Sparse onto Carried: the domain of Sparse is not one interval",
     source: r#"
 #[typekin::integral(domain = ..=10 | 20..=30)]
@@ -953,11 +992,6 @@ pub struct Sparse(u8);
 
 #[typekin::integral(domain = ..=100, friend = _(Sparse) -> Rescale)]
 pub struct Carried<D>(u8);
-
-#[unsafe(no_mangle)]
-pub fn carried(sparse: Sparse) -> Carried<u8> {
-    return Carried::rescale(sparse);
-}
 "#,
 };
 
@@ -1048,20 +1082,20 @@ pub(crate) const RT_WITHIN_GENERIC_TARGET: Rejection = Rejection {
 
 pub(crate) const RT_RESCALE_GENERIC_TARGET: Rejection = Rejection {
     name: "rt_rescale_rejects_a_generic_target_where_instantiated",
-    expected: "cannot rescale Sparse onto Carried: the domain of Sparse is not one interval",
+    expected: "cannot rescale Sparse<D> onto Carried: the domain of Sparse<D> is not one interval",
     source: r#"
 #[typekin::integral(domain = ..=10 | 20..=30)]
-pub struct Sparse(u8);
+pub struct Sparse<D>(u8);
 
 #[typekin::integral(
     domain = ..=100,
     with = rt,
-    friend = _(Sparse) -> Rescale,
+    friend = _(Sparse<D>) -> Rescale,
 )]
 pub struct Carried<D>(u8);
 
 #[unsafe(no_mangle)]
-pub fn rt_carried(sparse: Sparse) -> Carried<u8> {
+pub fn rt_carried(sparse: Sparse<u8>) -> Carried<u8> {
     return Carried::rescale(sparse);
 }
 "#,
@@ -1136,21 +1170,23 @@ pub struct Record {
 "#,
 };
 
-/// A packed record's validation is generated: the reason names the record,
-/// not its internal callback.
-pub(crate) const PACKED_PACKED_FIELD_NARROW: Rejection = Rejection {
-    name: "packed_names_a_packed_field_narrower_than_its_repr",
-    expected: "cannot prove Inner fits bits 0..12 of Outer: Inner is a packed record, whose validation of unclaimed bits and fields is opaque to subdomain proofs",
+/// A packed record publishes the hull of its claimed bits: bits 0..8 and 10
+/// need 11 bits, so a 10-bit window is refuted.
+pub(crate) const PACKED_PACKED_FIELD_TOO_WIDE: Rejection = Rejection {
+    name: "packed_refutes_a_packed_field_too_wide_for_its_window",
+    expected: "Inner does not fit bits 0..10 of Outer: value needs more than 10 bits: 1024",
     source: r#"
 #[typekin::packed(repr = u16)]
 pub struct Inner {
     #[bits(0..8)]
     pub low: u8,
+    #[bit(10)]
+    pub flag: bool,
 }
 
 #[typekin::packed(repr = u16)]
 pub struct Outer {
-    #[bits(0..12)]
+    #[bits(0..10)]
     pub inner: Inner,
 }
 "#,

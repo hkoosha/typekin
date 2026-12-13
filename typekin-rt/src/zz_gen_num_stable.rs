@@ -14,24 +14,12 @@ pub trait Int: ::core::marker::Copy {
     const MAX: Self;
     const ZERO: Self;
     const ONE: Self;
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned;
     fn count_ones(self) -> ::core::primitive::u32;
     fn count_zeros(self) -> ::core::primitive::u32;
     fn leading_zeros(self) -> ::core::primitive::u32;
     fn trailing_zeros(self) -> ::core::primitive::u32;
     fn leading_ones(self) -> ::core::primitive::u32;
     fn trailing_ones(self) -> ::core::primitive::u32;
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self;
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self;
     fn isqrt(self) -> Self;
     fn highest_one(self) -> ::core::option::Option<::core::primitive::u32>;
     fn lowest_one(self) -> ::core::option::Option<::core::primitive::u32>;
@@ -47,9 +35,6 @@ pub trait Int: ::core::marker::Copy {
     ) -> ::core::option::Option<::core::primitive::u32>;
     fn checked_ilog2(self) -> ::core::option::Option<::core::primitive::u32>;
     fn checked_ilog10(self) -> ::core::option::Option<::core::primitive::u32>;
-    fn to_be_bytes(self) -> Self::Bytes;
-    fn to_le_bytes(self) -> Self::Bytes;
-    fn to_ne_bytes(self) -> Self::Bytes;
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -62,6 +47,17 @@ pub trait Int: ::core::marker::Copy {
     fn reverse_bits(self) -> Self;
     fn isolate_highest_one(self) -> Self;
     fn isolate_lowest_one(self) -> Self;
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self;
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self;
+    fn to_be_bytes(self) -> Self::Bytes;
+    fn to_le_bytes(self) -> Self::Bytes;
+    fn to_ne_bytes(self) -> Self::Bytes;
     fn to_be(self) -> Self;
     fn to_le(self) -> Self;
     fn from_be(value: Self) -> Self;
@@ -69,6 +65,18 @@ pub trait Int: ::core::marker::Copy {
     fn from_ne_bytes(bytes: Self::Bytes) -> Self;
     fn from_be_bytes(bytes: Self::Bytes) -> Self;
     fn from_le_bytes(bytes: Self::Bytes) -> Self;
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned;
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self;
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self;
     fn checked_div_euclid(
         self,
         rhs: Self,
@@ -85,31 +93,7 @@ pub trait Int: ::core::marker::Copy {
         self,
         rhs: Self,
     ) -> Self;
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self;
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self;
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self;
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self;
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self;
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self;
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self;
@@ -154,48 +138,23 @@ pub trait Int: ::core::marker::Copy {
         self,
         exp: ::core::primitive::u32,
     ) -> Self;
-    fn pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self;
-    fn strict_add(
+    fn saturating_add(
         self,
         rhs: Self,
     ) -> Self;
-    fn strict_sub(
+    fn saturating_sub(
         self,
         rhs: Self,
     ) -> Self;
-    fn strict_neg(self) -> Self;
-    fn strict_mul(
+    fn saturating_mul(
         self,
         rhs: Self,
     ) -> Self;
-    fn strict_div(
+    fn saturating_div(
         self,
         rhs: Self,
     ) -> Self;
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self;
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self;
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self;
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self;
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self;
-    fn strict_pow(
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self;
@@ -240,6 +199,47 @@ pub trait Int: ::core::marker::Copy {
         self,
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool);
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self;
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self;
+    fn strict_neg(self) -> Self;
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self;
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self;
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self;
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self;
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self;
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self;
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self;
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self;
     fn checked_add(
         self,
         __rhs: Self,
@@ -298,13 +298,6 @@ impl Int for usize {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -327,20 +320,6 @@ impl Int for usize {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -385,18 +364,6 @@ impl Int for usize {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -427,6 +394,32 @@ impl Int for usize {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -453,6 +446,27 @@ impl Int for usize {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <usize>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -483,53 +497,11 @@ impl Int for usize {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -606,85 +578,39 @@ impl Int for usize {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -759,6 +685,80 @@ impl Int for usize {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -873,13 +873,6 @@ impl Int for isize {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -902,20 +895,6 @@ impl Int for isize {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -960,18 +939,6 @@ impl Int for isize {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -1002,6 +969,32 @@ impl Int for isize {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -1028,6 +1021,27 @@ impl Int for isize {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <isize>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -1058,53 +1072,11 @@ impl Int for isize {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -1181,85 +1153,39 @@ impl Int for isize {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -1334,6 +1260,80 @@ impl Int for isize {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -1448,13 +1448,6 @@ impl Int for u8 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -1477,20 +1470,6 @@ impl Int for u8 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -1535,18 +1514,6 @@ impl Int for u8 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -1577,6 +1544,32 @@ impl Int for u8 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -1603,6 +1596,27 @@ impl Int for u8 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <u8>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -1633,53 +1647,11 @@ impl Int for u8 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -1756,85 +1728,39 @@ impl Int for u8 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -1909,6 +1835,80 @@ impl Int for u8 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -2023,13 +2023,6 @@ impl Int for u16 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -2052,20 +2045,6 @@ impl Int for u16 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -2110,18 +2089,6 @@ impl Int for u16 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -2152,6 +2119,32 @@ impl Int for u16 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -2178,6 +2171,27 @@ impl Int for u16 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <u16>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -2208,53 +2222,11 @@ impl Int for u16 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -2331,85 +2303,39 @@ impl Int for u16 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -2484,6 +2410,80 @@ impl Int for u16 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -2598,13 +2598,6 @@ impl Int for u32 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -2627,20 +2620,6 @@ impl Int for u32 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -2685,18 +2664,6 @@ impl Int for u32 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -2727,6 +2694,32 @@ impl Int for u32 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -2753,6 +2746,27 @@ impl Int for u32 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <u32>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -2783,53 +2797,11 @@ impl Int for u32 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -2906,85 +2878,39 @@ impl Int for u32 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -3059,6 +2985,80 @@ impl Int for u32 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -3173,13 +3173,6 @@ impl Int for u64 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -3202,20 +3195,6 @@ impl Int for u64 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -3260,18 +3239,6 @@ impl Int for u64 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -3302,6 +3269,32 @@ impl Int for u64 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -3328,6 +3321,27 @@ impl Int for u64 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <u64>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -3358,53 +3372,11 @@ impl Int for u64 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -3481,85 +3453,39 @@ impl Int for u64 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -3634,6 +3560,80 @@ impl Int for u64 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -3748,13 +3748,6 @@ impl Int for u128 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -3777,20 +3770,6 @@ impl Int for u128 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -3835,18 +3814,6 @@ impl Int for u128 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -3877,6 +3844,32 @@ impl Int for u128 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -3903,6 +3896,27 @@ impl Int for u128 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <u128>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -3933,53 +3947,11 @@ impl Int for u128 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -4056,85 +4028,39 @@ impl Int for u128 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -4209,6 +4135,80 @@ impl Int for u128 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -4323,13 +4323,6 @@ impl Int for i8 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -4352,20 +4345,6 @@ impl Int for i8 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -4410,18 +4389,6 @@ impl Int for i8 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -4452,6 +4419,32 @@ impl Int for i8 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -4478,6 +4471,27 @@ impl Int for i8 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <i8>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -4508,53 +4522,11 @@ impl Int for i8 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -4631,85 +4603,39 @@ impl Int for i8 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -4784,6 +4710,80 @@ impl Int for i8 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -4898,13 +4898,6 @@ impl Int for i16 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -4927,20 +4920,6 @@ impl Int for i16 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -4985,18 +4964,6 @@ impl Int for i16 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -5027,6 +4994,32 @@ impl Int for i16 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -5053,6 +5046,27 @@ impl Int for i16 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <i16>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -5083,53 +5097,11 @@ impl Int for i16 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -5206,85 +5178,39 @@ impl Int for i16 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -5359,6 +5285,80 @@ impl Int for i16 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -5473,13 +5473,6 @@ impl Int for i32 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -5502,20 +5495,6 @@ impl Int for i32 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -5560,18 +5539,6 @@ impl Int for i32 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -5602,6 +5569,32 @@ impl Int for i32 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -5628,6 +5621,27 @@ impl Int for i32 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <i32>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -5658,53 +5672,11 @@ impl Int for i32 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -5781,85 +5753,39 @@ impl Int for i32 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -5934,6 +5860,80 @@ impl Int for i32 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -6048,13 +6048,6 @@ impl Int for i64 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -6077,20 +6070,6 @@ impl Int for i64 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -6135,18 +6114,6 @@ impl Int for i64 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -6177,6 +6144,32 @@ impl Int for i64 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -6203,6 +6196,27 @@ impl Int for i64 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <i64>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -6233,53 +6247,11 @@ impl Int for i64 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -6356,85 +6328,39 @@ impl Int for i64 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -6509,6 +6435,80 @@ impl Int for i64 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -6623,13 +6623,6 @@ impl Int for i128 {
     const ZERO: Self = 0;
     const ONE: Self = 1;
     #[inline(always)]
-    fn abs_diff(
-        self,
-        rhs: Self,
-    ) -> Self::Unsigned {
-        return (&self).abs_diff(rhs);
-    }
-    #[inline(always)]
     fn count_ones(self) -> ::core::primitive::u32 {
         return (&self).count_ones();
     }
@@ -6652,20 +6645,6 @@ impl Int for i128 {
     #[inline(always)]
     fn trailing_ones(self) -> ::core::primitive::u32 {
         return (&self).trailing_ones();
-    }
-    #[inline(always)]
-    fn rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn isqrt(self) -> Self {
@@ -6710,18 +6689,6 @@ impl Int for i128 {
         return (&self).checked_ilog10();
     }
     #[inline(always)]
-    fn to_be_bytes(self) -> Self::Bytes {
-        return (&self).to_be_bytes();
-    }
-    #[inline(always)]
-    fn to_le_bytes(self) -> Self::Bytes {
-        return (&self).to_le_bytes();
-    }
-    #[inline(always)]
-    fn to_ne_bytes(self) -> Self::Bytes {
-        return (&self).to_ne_bytes();
-    }
-    #[inline(always)]
     fn rotate_left(
         self,
         n: ::core::primitive::u32,
@@ -6752,6 +6719,32 @@ impl Int for i128 {
         return (&self).isolate_lowest_one();
     }
     #[inline(always)]
+    fn unbounded_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shl(rhs);
+    }
+    #[inline(always)]
+    fn unbounded_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).unbounded_shr(rhs);
+    }
+    #[inline(always)]
+    fn to_be_bytes(self) -> Self::Bytes {
+        return (&self).to_be_bytes();
+    }
+    #[inline(always)]
+    fn to_le_bytes(self) -> Self::Bytes {
+        return (&self).to_le_bytes();
+    }
+    #[inline(always)]
+    fn to_ne_bytes(self) -> Self::Bytes {
+        return (&self).to_ne_bytes();
+    }
+    #[inline(always)]
     fn to_be(self) -> Self {
         return (&self).to_be();
     }
@@ -6778,6 +6771,27 @@ impl Int for i128 {
     #[inline(always)]
     fn from_le_bytes(bytes: Self::Bytes) -> Self {
         return <i128>::from_le_bytes(bytes);
+    }
+    #[inline(always)]
+    fn abs_diff(
+        self,
+        rhs: Self,
+    ) -> Self::Unsigned {
+        return (&self).abs_diff(rhs);
+    }
+    #[inline(always)]
+    fn rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).div_euclid(rhs);
     }
     #[inline(always)]
     fn checked_div_euclid(
@@ -6808,53 +6822,11 @@ impl Int for i128 {
         return (&self).midpoint(rhs);
     }
     #[inline(always)]
-    fn unbounded_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shl(rhs);
-    }
-    #[inline(always)]
-    fn unbounded_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).unbounded_shr(rhs);
-    }
-    #[inline(always)]
-    fn saturating_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_add(rhs);
-    }
-    #[inline(always)]
-    fn saturating_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_sub(rhs);
-    }
-    #[inline(always)]
-    fn saturating_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_mul(rhs);
-    }
-    #[inline(always)]
-    fn saturating_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).saturating_div(rhs);
-    }
-    #[inline(always)]
-    fn saturating_pow(
+    fn pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).saturating_pow(exp);
+        return (&self).pow(exp);
     }
     #[inline(always)]
     fn wrapping_add(
@@ -6931,85 +6903,39 @@ impl Int for i128 {
         return (&self).wrapping_pow(exp);
     }
     #[inline(always)]
-    fn pow(
+    fn saturating_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_add(rhs);
+    }
+    #[inline(always)]
+    fn saturating_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_sub(rhs);
+    }
+    #[inline(always)]
+    fn saturating_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_mul(rhs);
+    }
+    #[inline(always)]
+    fn saturating_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).saturating_div(rhs);
+    }
+    #[inline(always)]
+    fn saturating_pow(
         self,
         exp: ::core::primitive::u32,
     ) -> Self {
-        return (&self).pow(exp);
-    }
-    #[inline(always)]
-    fn strict_add(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_add(rhs);
-    }
-    #[inline(always)]
-    fn strict_sub(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_sub(rhs);
-    }
-    #[inline(always)]
-    fn strict_neg(self) -> Self {
-        return (&self).strict_neg();
-    }
-    #[inline(always)]
-    fn strict_mul(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_mul(rhs);
-    }
-    #[inline(always)]
-    fn strict_div(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem(rhs);
-    }
-    #[inline(always)]
-    fn strict_div_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_div_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_rem_euclid(
-        self,
-        rhs: Self,
-    ) -> Self {
-        return (&self).strict_rem_euclid(rhs);
-    }
-    #[inline(always)]
-    fn strict_shl(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shl(rhs);
-    }
-    #[inline(always)]
-    fn strict_shr(
-        self,
-        rhs: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_shr(rhs);
-    }
-    #[inline(always)]
-    fn strict_pow(
-        self,
-        exp: ::core::primitive::u32,
-    ) -> Self {
-        return (&self).strict_pow(exp);
+        return (&self).saturating_pow(exp);
     }
     #[inline(always)]
     fn overflowing_add(
@@ -7084,6 +7010,80 @@ impl Int for i128 {
         exp: ::core::primitive::u32,
     ) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_pow(exp);
+    }
+    #[inline(always)]
+    fn strict_add(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_add(rhs);
+    }
+    #[inline(always)]
+    fn strict_sub(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_sub(rhs);
+    }
+    #[inline(always)]
+    fn strict_neg(self) -> Self {
+        return (&self).strict_neg();
+    }
+    #[inline(always)]
+    fn strict_mul(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_mul(rhs);
+    }
+    #[inline(always)]
+    fn strict_div(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem(rhs);
+    }
+    #[inline(always)]
+    fn strict_div_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_div_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_rem_euclid(
+        self,
+        rhs: Self,
+    ) -> Self {
+        return (&self).strict_rem_euclid(rhs);
+    }
+    #[inline(always)]
+    fn strict_shl(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shl(rhs);
+    }
+    #[inline(always)]
+    fn strict_shr(
+        self,
+        rhs: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_shr(rhs);
+    }
+    #[inline(always)]
+    fn strict_pow(
+        self,
+        exp: ::core::primitive::u32,
+    ) -> Self {
+        return (&self).strict_pow(exp);
     }
     #[inline(always)]
     fn checked_add(
@@ -7190,6 +7190,7 @@ impl Int for i128 {
 }
 /// A signed primitive integer: the functions only signed integers have.
 pub trait SignedInt: Int {
+    fn checked_isqrt(self) -> ::core::option::Option<Self>;
     fn abs(self) -> Self;
     fn unsigned_abs(self) -> Self::Unsigned;
     fn signum(self) -> Self;
@@ -7197,14 +7198,17 @@ pub trait SignedInt: Int {
     fn is_negative(self) -> ::core::primitive::bool;
     fn cast_unsigned(self) -> Self::Unsigned;
     fn checked_abs(self) -> ::core::option::Option<Self>;
-    fn checked_isqrt(self) -> ::core::option::Option<Self>;
-    fn strict_abs(self) -> Self;
+    fn wrapping_abs(self) -> Self;
     fn saturating_neg(self) -> Self;
     fn saturating_abs(self) -> Self;
-    fn wrapping_abs(self) -> Self;
     fn overflowing_abs(self) -> (Self, ::core::primitive::bool);
+    fn strict_abs(self) -> Self;
 }
 impl SignedInt for isize {
+    #[inline(always)]
+    fn checked_isqrt(self) -> ::core::option::Option<Self> {
+        return (&self).checked_isqrt();
+    }
     #[inline(always)]
     fn abs(self) -> Self {
         return (&self).abs();
@@ -7234,12 +7238,8 @@ impl SignedInt for isize {
         return (&self).checked_abs();
     }
     #[inline(always)]
-    fn checked_isqrt(self) -> ::core::option::Option<Self> {
-        return (&self).checked_isqrt();
-    }
-    #[inline(always)]
-    fn strict_abs(self) -> Self {
-        return (&self).strict_abs();
+    fn wrapping_abs(self) -> Self {
+        return (&self).wrapping_abs();
     }
     #[inline(always)]
     fn saturating_neg(self) -> Self {
@@ -7250,16 +7250,20 @@ impl SignedInt for isize {
         return (&self).saturating_abs();
     }
     #[inline(always)]
-    fn wrapping_abs(self) -> Self {
-        return (&self).wrapping_abs();
-    }
-    #[inline(always)]
     fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
+    }
+    #[inline(always)]
+    fn strict_abs(self) -> Self {
+        return (&self).strict_abs();
     }
 }
 impl SignedInt for i8 {
     #[inline(always)]
+    fn checked_isqrt(self) -> ::core::option::Option<Self> {
+        return (&self).checked_isqrt();
+    }
+    #[inline(always)]
     fn abs(self) -> Self {
         return (&self).abs();
     }
@@ -7288,12 +7292,8 @@ impl SignedInt for i8 {
         return (&self).checked_abs();
     }
     #[inline(always)]
-    fn checked_isqrt(self) -> ::core::option::Option<Self> {
-        return (&self).checked_isqrt();
-    }
-    #[inline(always)]
-    fn strict_abs(self) -> Self {
-        return (&self).strict_abs();
+    fn wrapping_abs(self) -> Self {
+        return (&self).wrapping_abs();
     }
     #[inline(always)]
     fn saturating_neg(self) -> Self {
@@ -7304,16 +7304,20 @@ impl SignedInt for i8 {
         return (&self).saturating_abs();
     }
     #[inline(always)]
-    fn wrapping_abs(self) -> Self {
-        return (&self).wrapping_abs();
-    }
-    #[inline(always)]
     fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
+    }
+    #[inline(always)]
+    fn strict_abs(self) -> Self {
+        return (&self).strict_abs();
     }
 }
 impl SignedInt for i16 {
     #[inline(always)]
+    fn checked_isqrt(self) -> ::core::option::Option<Self> {
+        return (&self).checked_isqrt();
+    }
+    #[inline(always)]
     fn abs(self) -> Self {
         return (&self).abs();
     }
@@ -7342,12 +7346,8 @@ impl SignedInt for i16 {
         return (&self).checked_abs();
     }
     #[inline(always)]
-    fn checked_isqrt(self) -> ::core::option::Option<Self> {
-        return (&self).checked_isqrt();
-    }
-    #[inline(always)]
-    fn strict_abs(self) -> Self {
-        return (&self).strict_abs();
+    fn wrapping_abs(self) -> Self {
+        return (&self).wrapping_abs();
     }
     #[inline(always)]
     fn saturating_neg(self) -> Self {
@@ -7358,16 +7358,20 @@ impl SignedInt for i16 {
         return (&self).saturating_abs();
     }
     #[inline(always)]
-    fn wrapping_abs(self) -> Self {
-        return (&self).wrapping_abs();
-    }
-    #[inline(always)]
     fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
+    }
+    #[inline(always)]
+    fn strict_abs(self) -> Self {
+        return (&self).strict_abs();
     }
 }
 impl SignedInt for i32 {
     #[inline(always)]
+    fn checked_isqrt(self) -> ::core::option::Option<Self> {
+        return (&self).checked_isqrt();
+    }
+    #[inline(always)]
     fn abs(self) -> Self {
         return (&self).abs();
     }
@@ -7396,12 +7400,8 @@ impl SignedInt for i32 {
         return (&self).checked_abs();
     }
     #[inline(always)]
-    fn checked_isqrt(self) -> ::core::option::Option<Self> {
-        return (&self).checked_isqrt();
-    }
-    #[inline(always)]
-    fn strict_abs(self) -> Self {
-        return (&self).strict_abs();
+    fn wrapping_abs(self) -> Self {
+        return (&self).wrapping_abs();
     }
     #[inline(always)]
     fn saturating_neg(self) -> Self {
@@ -7412,16 +7412,20 @@ impl SignedInt for i32 {
         return (&self).saturating_abs();
     }
     #[inline(always)]
-    fn wrapping_abs(self) -> Self {
-        return (&self).wrapping_abs();
-    }
-    #[inline(always)]
     fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
+    }
+    #[inline(always)]
+    fn strict_abs(self) -> Self {
+        return (&self).strict_abs();
     }
 }
 impl SignedInt for i64 {
     #[inline(always)]
+    fn checked_isqrt(self) -> ::core::option::Option<Self> {
+        return (&self).checked_isqrt();
+    }
+    #[inline(always)]
     fn abs(self) -> Self {
         return (&self).abs();
     }
@@ -7450,12 +7454,8 @@ impl SignedInt for i64 {
         return (&self).checked_abs();
     }
     #[inline(always)]
-    fn checked_isqrt(self) -> ::core::option::Option<Self> {
-        return (&self).checked_isqrt();
-    }
-    #[inline(always)]
-    fn strict_abs(self) -> Self {
-        return (&self).strict_abs();
+    fn wrapping_abs(self) -> Self {
+        return (&self).wrapping_abs();
     }
     #[inline(always)]
     fn saturating_neg(self) -> Self {
@@ -7466,16 +7466,20 @@ impl SignedInt for i64 {
         return (&self).saturating_abs();
     }
     #[inline(always)]
-    fn wrapping_abs(self) -> Self {
-        return (&self).wrapping_abs();
-    }
-    #[inline(always)]
     fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
+    }
+    #[inline(always)]
+    fn strict_abs(self) -> Self {
+        return (&self).strict_abs();
     }
 }
 impl SignedInt for i128 {
     #[inline(always)]
+    fn checked_isqrt(self) -> ::core::option::Option<Self> {
+        return (&self).checked_isqrt();
+    }
+    #[inline(always)]
     fn abs(self) -> Self {
         return (&self).abs();
     }
@@ -7504,12 +7508,8 @@ impl SignedInt for i128 {
         return (&self).checked_abs();
     }
     #[inline(always)]
-    fn checked_isqrt(self) -> ::core::option::Option<Self> {
-        return (&self).checked_isqrt();
-    }
-    #[inline(always)]
-    fn strict_abs(self) -> Self {
-        return (&self).strict_abs();
+    fn wrapping_abs(self) -> Self {
+        return (&self).wrapping_abs();
     }
     #[inline(always)]
     fn saturating_neg(self) -> Self {
@@ -7520,20 +7520,20 @@ impl SignedInt for i128 {
         return (&self).saturating_abs();
     }
     #[inline(always)]
-    fn wrapping_abs(self) -> Self {
-        return (&self).wrapping_abs();
-    }
-    #[inline(always)]
     fn overflowing_abs(self) -> (Self, ::core::primitive::bool) {
         return (&self).overflowing_abs();
+    }
+    #[inline(always)]
+    fn strict_abs(self) -> Self {
+        return (&self).strict_abs();
     }
 }
 /// An unsigned primitive integer: the functions only unsigned integers have.
 pub trait UnsignedInt: Int {
     type Signed;
     fn is_power_of_two(self) -> ::core::primitive::bool;
-    fn cast_signed(self) -> Self::Signed;
     fn bit_width(self) -> ::core::primitive::u32;
+    fn cast_signed(self) -> Self::Signed;
     fn is_multiple_of(
         self,
         rhs: Self,
@@ -7560,12 +7560,12 @@ impl UnsignedInt for usize {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
-    fn cast_signed(self) -> Self::Signed {
-        return (&self).cast_signed();
-    }
-    #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn cast_signed(self) -> Self::Signed {
+        return (&self).cast_signed();
     }
     #[inline(always)]
     fn is_multiple_of(
@@ -7611,12 +7611,12 @@ impl UnsignedInt for u8 {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
-    fn cast_signed(self) -> Self::Signed {
-        return (&self).cast_signed();
-    }
-    #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn cast_signed(self) -> Self::Signed {
+        return (&self).cast_signed();
     }
     #[inline(always)]
     fn is_multiple_of(
@@ -7662,12 +7662,12 @@ impl UnsignedInt for u16 {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
-    fn cast_signed(self) -> Self::Signed {
-        return (&self).cast_signed();
-    }
-    #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn cast_signed(self) -> Self::Signed {
+        return (&self).cast_signed();
     }
     #[inline(always)]
     fn is_multiple_of(
@@ -7713,12 +7713,12 @@ impl UnsignedInt for u32 {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
-    fn cast_signed(self) -> Self::Signed {
-        return (&self).cast_signed();
-    }
-    #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn cast_signed(self) -> Self::Signed {
+        return (&self).cast_signed();
     }
     #[inline(always)]
     fn is_multiple_of(
@@ -7764,12 +7764,12 @@ impl UnsignedInt for u64 {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
-    fn cast_signed(self) -> Self::Signed {
-        return (&self).cast_signed();
-    }
-    #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn cast_signed(self) -> Self::Signed {
+        return (&self).cast_signed();
     }
     #[inline(always)]
     fn is_multiple_of(
@@ -7815,12 +7815,12 @@ impl UnsignedInt for u128 {
         return (&self).is_power_of_two();
     }
     #[inline(always)]
-    fn cast_signed(self) -> Self::Signed {
-        return (&self).cast_signed();
-    }
-    #[inline(always)]
     fn bit_width(self) -> ::core::primitive::u32 {
         return (&self).bit_width();
+    }
+    #[inline(always)]
+    fn cast_signed(self) -> Self::Signed {
+        return (&self).cast_signed();
     }
     #[inline(always)]
     fn is_multiple_of(
@@ -8093,17 +8093,10 @@ impl UnsignedIntNonConst for u128 {
         return (&self).carrying_mul_add(rhs, carry, add);
     }
 }
-/// A primitive float: the functions typekin forwards for every float, and its constants.
+/// A primitive float: the functions typekin forwards for every float.
 pub trait Float: ::core::marker::Copy {
     type Unsigned;
     type Bytes;
-    const RADIX: u32;
-    const MANTISSA_DIGITS: u32;
-    const DIGITS: u32;
-    const MIN_EXP: i32;
-    const MAX_EXP: i32;
-    const MIN_10_EXP: i32;
-    const MAX_10_EXP: i32;
     fn is_nan(self) -> ::core::primitive::bool;
     fn is_finite(self) -> ::core::primitive::bool;
     fn is_infinite(self) -> ::core::primitive::bool;
@@ -8140,13 +8133,6 @@ impl Float for f32 {
     type Unsigned = ::core::primitive::u32;
     type Bytes = [::core::primitive::u8;
         ::core::mem::size_of::<::core::primitive::f32>()];
-    const RADIX: u32 = <f32>::RADIX;
-    const MANTISSA_DIGITS: u32 = <f32>::MANTISSA_DIGITS;
-    const DIGITS: u32 = <f32>::DIGITS;
-    const MIN_EXP: i32 = <f32>::MIN_EXP;
-    const MAX_EXP: i32 = <f32>::MAX_EXP;
-    const MIN_10_EXP: i32 = <f32>::MIN_10_EXP;
-    const MAX_10_EXP: i32 = <f32>::MAX_10_EXP;
     #[inline(always)]
     fn is_nan(self) -> ::core::primitive::bool {
         return (&self).is_nan();
@@ -8258,13 +8244,6 @@ impl Float for f64 {
     type Unsigned = ::core::primitive::u64;
     type Bytes = [::core::primitive::u8;
         ::core::mem::size_of::<::core::primitive::f64>()];
-    const RADIX: u32 = <f64>::RADIX;
-    const MANTISSA_DIGITS: u32 = <f64>::MANTISSA_DIGITS;
-    const DIGITS: u32 = <f64>::DIGITS;
-    const MIN_EXP: i32 = <f64>::MIN_EXP;
-    const MAX_EXP: i32 = <f64>::MAX_EXP;
-    const MIN_10_EXP: i32 = <f64>::MIN_10_EXP;
-    const MAX_10_EXP: i32 = <f64>::MAX_10_EXP;
     #[inline(always)]
     fn is_nan(self) -> ::core::primitive::bool {
         return (&self).is_nan();

@@ -522,6 +522,21 @@ mod tests {
         let input = "friend = [_ -> Make]";
         assert!(syn::parse_str::<Cfg>(input).is_err(), "{input}");
     }
+
+    #[test]
+    fn reporting_error_without_literal_macro_emits_no_is_valid() {
+        let input = "len = 1..=8, error = TagError, without = lit_macro";
+        let config = syn::parse_str::<Cfg>(input);
+        assert!(config.is_ok(), "{input}");
+        let item = syn::parse_str::<syn::ItemStruct>("struct Tag(String);");
+        assert!(item.is_ok(), "{input}");
+        let expansion = ekran(config.unwrap(), item.unwrap());
+        assert!(expansion.is_ok(), "{input}");
+
+        let emitted = expansion.unwrap().to_string();
+
+        assert!(!emitted.contains("fn is_valid"), "{input}: {emitted}");
+    }
 }
 
 #[cfg(test)]

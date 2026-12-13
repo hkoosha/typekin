@@ -1135,6 +1135,28 @@ fn breakpoints_of(
     return Ok(());
 }
 
+/// The intervals on the value whose union `node` is, as `(lo, hi)` ends
+/// (`None` unbounded); `None` where it is not such a union.
+fn value_intervals(
+    node: &FNode
+) -> Option<Vec<(Option<&Bound>, Option<&Bound>)>> {
+    return match node {
+        FNode::Const(true) => Some(vec![(None, None)]),
+        FNode::Const(false) => Some(Vec::new()),
+        FNode::Interval { operand, lo, hi } if operand.call.is_none() => {
+            Some(vec![(lo.as_ref(), hi.as_ref())])
+        }
+        FNode::Or(items) => {
+            let mut result = Vec::new();
+            for item in items {
+                result.extend(value_intervals(item)?);
+            }
+            Some(result)
+        }
+        _ => None,
+    };
+}
+
 impl ResolvedFloatDomain {
     /// Membership of `value` (an exact `f32` value when the subject is
     /// `f32`).
@@ -1199,17 +1221,68 @@ impl ResolvedFloatDomain {
         return verdicts.all(|it| it == first).then_some(first);
     }
 
+    /// The `candidates` in ascending `total_cmp` order, each with whether
+    /// it is a member. A union of intervals on the value marks the run of
+    /// candidates each interval covers, found by binary search; any other
+    /// domain evaluates each candidate.
+    fn members(&self) -> Result<Vec<(f64, bool)>, String> {
+        let mut candidates = self.candidates()?;
+        candidates.sort_by(f64::total_cmp);
+        let Some(intervals) = value_intervals(&self.root)
+        else {
+            return Ok(candidates
+                .into_iter()
+                .map(|it| (it, self.contains(it)))
+                .collect());
+        };
+        // Interval tests are monotone along the order: `-0.0` and `0.0`,
+        // the one pair it splits that compares equal, pass alike, and no
+        // candidate is NaN.
+        let mut covers = vec![0isize; candidates.len() + 1];
+        for (lo, hi) in intervals {
+            let start = candidates.partition_point(|&it| {
+                return lo.is_some_and(|lo| match lo.inclusive {
+                    true => it < lo.value,
+                    false => it <= lo.value,
+                });
+            });
+            let end = candidates.partition_point(|&it| {
+                return hi.is_none_or(|hi| match hi.inclusive {
+                    true => it <= hi.value,
+                    false => it < hi.value,
+                });
+            });
+            if start < end {
+                covers[start] += 1;
+                covers[end] -= 1;
+            }
+        }
+        let mut covered = 0;
+        return Ok(candidates
+            .into_iter()
+            .zip(covers)
+            .map(|(it, change)| {
+                covered += change;
+                return (it, covered > 0);
+            })
+            .collect());
+    }
+
     /// The least and the greatest member that is a number, `+0.0` rather
     /// than `-0.0` where both pass; or why they are not found at
     /// expansion. Each extreme is one of the `candidates`.
     pub(crate) fn extremes(&self) -> Result<(f64, f64), String> {
-        let members = self
-            .candidates()?
-            .into_iter()
-            .filter(|it| self.contains(*it))
-            .collect::<Vec<_>>();
-        let least = members.iter().copied().min_by(f64::total_cmp);
-        let greatest = members.iter().copied().max_by(f64::total_cmp);
+        return self.extremes_of(&self.members()?);
+    }
+
+    /// `extremes` among `members`, in `members`' order.
+    fn extremes_of(
+        &self,
+        members: &[(f64, bool)],
+    ) -> Result<(f64, f64), String> {
+        let mut found = members.iter().filter(|(_, member)| *member);
+        let least = found.next().map(|(it, _)| *it);
+        let greatest = found.next_back().map(|(it, _)| *it).or(least);
         let (Some(least), Some(greatest)) = (least, greatest)
         else {
             return Err("the domain admits only NaN".to_string());
@@ -1231,19 +1304,25 @@ impl ResolvedFloatDomain {
         if self.contains(f64::NAN) || self.contains(-f64::NAN) {
             return None;
         }
-        let (least, greatest) = self.extremes().ok()?;
-        let candidates = self.candidates().ok()?;
-        return candidates
-            .into_iter()
-            .filter(|it| least <= *it && *it <= greatest)
-            .all(|it| self.contains(it))
+        let members = self.members().ok()?;
+        let (least, greatest) = self.extremes_of(&members).ok()?;
+        return members
+            .iter()
+            .filter(|(it, _)| least <= *it && *it <= greatest)
+            .all(|(_, member)| *member)
             .then_some((least, greatest));
     }
 
     /// Some NaN passes.
-    #[cfg(test)]
     pub(crate) fn admits_nan(&self) -> bool {
         return self.contains(f64::NAN) || self.contains(-f64::NAN);
+    }
+
+    /// Every valid `x` and `y` have a valid `min`, `max`, and `clamp`: each
+    /// returns one of its operands, except a NaN, whose sign `core` leaves
+    /// open, so a NaN must pass whatever its sign, or none may.
+    pub(crate) fn select_closed(&self) -> bool {
+        return self.contains(f64::NAN) == self.contains(-f64::NAN);
     }
 
     /// Both `+0.0` and `-0.0` pass: hashing must canonicalize the zero sign.
@@ -1260,6 +1339,23 @@ impl ResolvedFloatDomain {
     /// Every valid `x` has a valid `abs(x)`.
     pub(crate) fn abs_closed(&self) -> bool {
         return abs_closed(&self.root);
+    }
+
+    /// Every valid `x` has a valid `signum(x)`: `1.0` or `-1.0` by its sign,
+    /// and for a NaN a NaN, whose sign `core` leaves open. Each sign ×
+    /// category class the domain may admit asks for its answer.
+    pub(crate) fn signum_closed(&self) -> bool {
+        return Class::all()
+            .filter(|class| {
+                class.verdict(&self.root, self.subject) != Some(false)
+            })
+            .all(|class| match (class.category, class.negative) {
+                (FpCategory::Nan, _) => {
+                    self.contains(f64::NAN) && self.contains(-f64::NAN)
+                }
+                (_, true) => self.contains(-1.0),
+                (_, false) => self.contains(1.0),
+            });
     }
 
     /// The answer every valid value gives to the `core` query `function`

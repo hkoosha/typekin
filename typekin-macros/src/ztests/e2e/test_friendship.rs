@@ -6,16 +6,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn standalone_marker_gates_owned_document_construction() {
-        let _ = DocumentProtocol;
-        let document = construct_declared(Reader { id: 5 });
-        assert_eq!(
-            (document_id(&document), document_access(&document)),
-            (5, 0b001)
-        );
-    }
-
-    #[test]
     fn constructs_from_friend_with_constructor_capability() {
         let document = Document::of(Reader { id: 7 });
 

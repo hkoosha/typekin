@@ -1,7 +1,6 @@
 use serde_test::{
     Compact,
     Configure,
-    Readable,
     Token,
     assert_de_tokens_error,
     assert_tokens,
@@ -45,25 +44,6 @@ mod raw {
 }
 
 #[cfg(test)]
-mod count {
-    use super::*;
-
-    #[test]
-    fn duration_round_trips_as_its_count() {
-        let window = Window::try_from_count(30).unwrap();
-        assert_tokens(&window, &[Token::U64(30)]);
-    }
-
-    #[test]
-    fn duration_rejects_with_the_count() {
-        assert_de_tokens_error::<Window>(
-            &[Token::U64(61)],
-            "Window: secs not in 1..=60: 61",
-        );
-    }
-}
-
-#[cfg(test)]
 mod text {
     use super::*;
 
@@ -71,50 +51,6 @@ mod text {
     fn text_round_trips_as_str() {
         let code = Code::try_from_str("ab").unwrap();
         assert_tokens(&code, &[Token::Str("ab")]);
-    }
-}
-
-#[cfg(test)]
-mod hex {
-    use super::*;
-
-    #[test]
-    fn bytes_round_trip_as_a_tuple_in_compact_formats() {
-        let tag = Tag::try_from_bytes([
-            1,
-            2,
-        ])
-        .unwrap();
-        assert_tokens(
-            &tag.compact(),
-            &[
-                Token::Tuple { len: 2 },
-                Token::U8(1),
-                Token::U8(2),
-                Token::TupleEnd,
-            ],
-        );
-    }
-
-    #[test]
-    fn bytes_reject_the_length_of_the_text() {
-        assert_de_tokens_error::<Readable<Tag>>(
-            &[Token::Str("0a0")],
-            "Tag: text not 4 hex digits: 3",
-        );
-    }
-
-    #[test]
-    fn bytes_read_without_text_run_the_callbacks() {
-        assert_de_tokens_error::<Compact<Tag>>(
-            &[
-                Token::Tuple { len: 2 },
-                Token::U8(0),
-                Token::U8(0),
-                Token::TupleEnd,
-            ],
-            "Tag: value rejected by not_zero: 0000",
-        );
     }
 }
 

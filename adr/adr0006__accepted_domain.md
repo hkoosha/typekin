@@ -45,7 +45,7 @@ root `valid` callback belongs to what dependents see too, and since typekin cann
 ### The subset rule
 
 - The `refine` set must lie in `domain`, equal or proper, at every pointer width, unless `refine`'s callbacks reject the
-  values outside. Both domains resolve for the value type (`with = non_zero` folds into both).
+  values outside. Both domains resolve for the value type.
 - Without `refine` callbacks, expansion checks the subset with the shared `Form` subset check (`check_refines` over
   `subset`, the primitive `Within` sources use; written evidence in ADR 0005, E9-E11). A violation fails at the `refine`
   expression with a counterexample (`` `refine` is not within `domain`: 101 is outside `..=100` ``, a width suffix where
@@ -157,8 +157,8 @@ What `refine`'s callbacks change, beside the table above:
 - `refine` without `domain` is an error at `refine`
   (`` `refine` narrows a `domain`; declare the `domain` it narrows beside it ``), even with callbacks alone.
 - Floats reject it (`` `refine` requires an integer type; narrow the float `domain` itself ``), `text` rejects it
-  (`` `text` does not support `refine`; its `domain` is a set of literals ``), `packed` names it as a key it does not
-  take, and `version` rejects it (a version accepts every raw value).
+  (`` `text` does not support `refine`; its `domain` is a set of literals ``), and `packed` names it as a key it does
+  not take.
 - It is checked before callbacks, as `domain` is (ADR 0002). Generated documentation and failure messages show the
   accepted domain as written; the "Cannot fail validation" doc lines show `domain`.
 

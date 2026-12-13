@@ -643,8 +643,22 @@ pub(crate) enum TextName {
     /// published domain implies this one.
     TypekinImplied(usize),
     /// The private scan for the first character the character constraints
-    /// reject.
+    /// reject: its byte offset.
     CharacterScan,
+    /// The private cold function that names the character at a rejected
+    /// offset and the constraint that rejects it.
+    CharacterReport,
+    /// The private check of a `&str`, `Result<(), Error>`: the whole
+    /// validation `try_make` runs, which the ingress from a `&str` or a
+    /// `String` runs before it builds the owner.
+    Check,
+    /// The private check of a `&str` whose characters before a byte offset
+    /// pass, which an appending edit (`try_push`, `try_push_str`, `+`)
+    /// calls with the old length.
+    CheckFrom,
+    /// The private check `Deserialize` runs on the `&str` or `String` it
+    /// reads, with Serde's messages, before it builds the owner.
+    CheckSerde,
     /// `parsed`: the value as its `parsed = T` (ADR 0033).
     Parsed,
     /// `__typekin_literal`: the literal macro's hidden const check, which
@@ -686,6 +700,10 @@ impl NameKey for TextName {
                 format!("__TYPEKIN_TEXT_IMPLIED_{index}")
             }
             Self::CharacterScan => "__typekin_rejected_character".to_string(),
+            Self::CharacterReport => "__typekin_reported_character".to_string(),
+            Self::Check => "__typekin_check".to_string(),
+            Self::CheckFrom => "__typekin_check_from".to_string(),
+            Self::CheckSerde => "__typekin_check_serde".to_string(),
             Self::Parsed => "parsed".to_string(),
             Self::LiteralCheck => "__typekin_literal".to_string(),
             Self::LiteralProven => "__typekin_literal_proven".to_string(),

@@ -20,7 +20,6 @@ use crate::zmachinery::zz_lib::{
     ErrorArm,
     ErrorEnum,
     Failure,
-    Konst,
     Konsts,
     error_derive,
     unit_parse_error,
@@ -38,23 +37,18 @@ impl Maker {
                 names.push(self.ctx.names.item(IntegralName::ParseError));
             }
         }
-        if self.ctx.cfg.version.is_some() {
-            names.push(self.ctx.names.item(IntegralName::Unsupported));
-        }
         return names;
     }
 
-    /// The error types of `error = Name`, and a version's error, declared
-    /// with `visibility` beside the wrapper: in its lint scope callers
-    /// could not name them.
+    /// The error types of `error = Name`, declared with `visibility` beside
+    /// the wrapper: in its lint scope callers could not name them.
     pub(crate) fn ekran_errors(
         &self,
         visibility: &Visibility,
     ) -> TokenStream {
-        let unsupported = self.unsupported_error(visibility);
         let Some(error) = &self.ctx.error
         else {
-            return unsupported;
+            return TokenStream::new();
         };
         let enumeration = self.error_enum(error, visibility);
         let parse = self.ctx.cfg.flags.has(IntegralFlag::FromStr).then(|| {
@@ -69,7 +63,6 @@ impl Maker {
         return quote! {
             #enumeration
             #parse
-            #unsupported
         };
     }
 
@@ -127,54 +120,5 @@ impl Maker {
             arms,
         }
         .tokens();
-    }
-
-    /// A version's error (ADR 0017): the version `require_supported`
-    /// found outside `supported`, as its raw value. Its `message()` is
-    /// const like `require_supported`, and `Display` appends the version.
-    fn unsupported_error(
-        &self,
-        visibility: &Visibility,
-    ) -> TokenStream {
-        if self.ctx.cfg.version.is_none() {
-            return TokenStream::new();
-        }
-        let name = self.ctx.names.get(IntegralName::Unsupported);
-        let el = &self.el;
-        let derive = error_derive(true);
-        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
-        let doc = format!(
-            " A [`{}`] this build does not read: the version found.",
-            self.target.ident.unraw()
-        );
-        let message = self.message(Failure::Version);
-        let head = self.ctx.messages.head(Failure::Version);
-        return quote! {
-            #[doc = #doc]
-            #derive
-            #visibility struct #name(pub #el);
-
-            impl #name {
-                /// What failed, naming the type and the versions it reads.
-                #[must_use]
-                #[inline(always)]
-                pub #konst fn message(&self) -> &'static ::core::primitive::str {
-                    return #message;
-                }
-            }
-
-            impl ::core::fmt::Display for #name {
-                #[inline(always)]
-                fn fmt(
-                    &self,
-                    __formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    __formatter.write_str(#head)?;
-                    return ::core::write!(__formatter, "{}", self.0);
-                }
-            }
-
-            impl ::core::error::Error for #name {}
-        };
     }
 }

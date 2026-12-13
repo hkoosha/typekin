@@ -94,19 +94,6 @@ mod tests {
     }
 
     #[test]
-    fn non_zero_flag_folds_into_the_domain() {
-        assert_eq!(
-            size_of::<Option<PositiveNonZero>>(),
-            size_of::<PositiveNonZero>()
-        );
-        assert_eq!(PositiveNonZero::try_make(0), Err(0));
-        assert_eq!(
-            PositiveNonZero::try_make(1).map(PositiveNonZero::raw),
-            Ok(1)
-        );
-    }
-
-    #[test]
     fn per_width_domain_matches_the_target_width() {
         let maximum = 65_535;
         let above = 65_536;

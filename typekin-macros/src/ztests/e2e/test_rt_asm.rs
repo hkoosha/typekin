@@ -30,6 +30,53 @@ mod tests {
     }
 
     #[test]
+    fn unoptimized_rescale_asm_level0() {
+        assert_ok(&RT_INT, OptLevel::O0, Expect::DiffAny, RESCALE_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rescale_asm_level1() {
+        assert_ok(&RT_INT, OptLevel::O1, Expect::Match, RESCALE_OPERATIONS);
+    }
+
+    // On x86-64, LLVM schedules the inline copy's quotient differently from
+    // the runtime's (one more `mov`), as their inlining order differs.
+    #[test]
+    fn optimized_rescale_asm_level2() {
+        assert_not_longer(&RT_INT, OptLevel::O2, RESCALE_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rescale_asm_level3() {
+        assert_not_longer(&RT_INT, OptLevel::O3, RESCALE_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rescale_asm_level_s() {
+        assert_ok(&RT_INT, OptLevel::Os, Expect::Match, RESCALE_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rescale_unclamped_asm_level3() {
+        assert_ok(
+            &RT_INT,
+            OptLevel::O3,
+            Expect::DiffEach,
+            RESCALE_UNCLAMPED_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_rescale_unclamped_asm_level_s() {
+        assert_ok(
+            &RT_INT,
+            OptLevel::Os,
+            Expect::DiffEach,
+            RESCALE_UNCLAMPED_OPERATIONS,
+        );
+    }
+
+    #[test]
     fn unoptimized_rt_kinds_asm_level0() {
         assert_ok(
             &RT_KINDS,
@@ -142,6 +189,11 @@ mod opt_level_z {
     #[test]
     fn optimized_rt_asm_level_z() {
         assert_ok(&RT_INT, OptLevel::Oz, Expect::Match, RT_INT_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_rescale_asm_level_z() {
+        assert_ok(&RT_INT, OptLevel::Oz, Expect::Match, RESCALE_OPERATIONS);
     }
 
     #[test]

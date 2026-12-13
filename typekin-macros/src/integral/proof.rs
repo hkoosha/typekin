@@ -249,9 +249,9 @@ impl Maker {
     ) -> Policy {
         return match arithmetic {
             Arithmetic::Checked | Arithmetic::Saturating => Policy::Checked,
-            Arithmetic::Primitive
-            | Arithmetic::PrimitiveWrapping
-            | Arithmetic::WrapperWrapping => Policy::Wrapping,
+            Arithmetic::Primitive | Arithmetic::PrimitiveWrapping => {
+                Policy::Wrapping
+            }
         };
     }
 
@@ -298,9 +298,7 @@ impl Maker {
             Arithmetic::Primitive
             | Arithmetic::Checked
             | Arithmetic::Saturating => Policy::Checked,
-            Arithmetic::PrimitiveWrapping | Arithmetic::WrapperWrapping => {
-                Policy::Wrapping
-            }
+            Arithmetic::PrimitiveWrapping => Policy::Wrapping,
         };
         if operator.kind == OpKind::Unary {
             let Some((op, policy, _)) = op_closure(operator, policy)
@@ -515,8 +513,8 @@ impl Maker {
     }
 
     /// The question `prove` asks for `name`: an operator, named by its
-    /// `core::ops` method (`add`, `bitand`, `neg`), or a proven `core_int`
-    /// method.
+    /// `core::ops` method (`add`, `bitand`, `neg`), or a proven integer
+    /// forward (`core_math`, …).
     fn prove_target(
         &self,
         name: &Ident,
@@ -539,7 +537,7 @@ impl Maker {
         }
 
         let function = FnName::of(&text)?;
-        let forward = self.core_forward(function)?;
+        let (_, forward) = self.core_forward(function)?;
         let (op, policy) = forward.proof?;
         return Some(ProveTarget {
             op,
@@ -624,8 +622,10 @@ impl Maker {
 /// The closure question of `operator` under the profile's `arithmetic`
 /// policy, and its right-hand side; none for an operator that is never
 /// proven. Shared by the emitters' proofs and `prove`, so both ask the same
-/// question. Bit operators cannot overflow and are asked as wrapping.
-fn op_closure(
+/// question; a binary operator's is also asked for a raw or friend
+/// right-hand side (`Rhs::Full`). Bit operators cannot overflow and are
+/// asked as wrapping.
+pub(crate) fn op_closure(
     operator: &OpSpec,
     arithmetic: Policy,
 ) -> Option<(ClosureOp, Policy, Rhs)> {
@@ -660,7 +660,7 @@ struct ProveTarget {
 enum Emitter {
     /// An operator's slots (`Maker::slot_proven`).
     Operator(&'static OpSpec),
-    /// A `core_int` forward (`Maker::core_fwd_closed`).
+    /// An integer forward (`Maker::core_fwd_closed`).
     Forward(&'static CoreFwd),
 }
 
@@ -675,7 +675,7 @@ fn same_rhs(
     };
 }
 
-/// The operation as `prove` reports it: `-T`, `T >> usize`, `T + rhs` or
+/// The operation as `prove` reports it: `-T`, `T >> u32`, `T + rhs` or
 /// `T::name`.
 fn prove_expression(
     ty: &Ident,
@@ -686,7 +686,7 @@ fn prove_expression(
     let ty = ty.unraw();
     return match (target.symbol, target.rhs) {
         (Some(symbol), Rhs::Unary) => format!("{symbol}{ty}"),
-        (Some(symbol), Rhs::Shift) => format!("{ty} {symbol} usize"),
+        (Some(symbol), Rhs::Shift) => format!("{ty} {symbol} u32"),
         (Some(symbol), Rhs::SameDomain | Rhs::Full) => {
             format!("{ty} {symbol} {rhs}")
         }
@@ -738,10 +738,6 @@ fn closure_failure(
             "cannot prove `{expression}`: results may reach {lo}..={hi}, \
             outside `{domain}`"
         )),
-        Closure::Unevidenced => name.fail(format!(
-            "cannot prove `{expression}`: typekin has no written evidence \
-            for this rule"
-        )),
     };
 }
 
@@ -768,7 +764,7 @@ impl OperatorProof {
 }
 
 /// One `prove` entry: `math_div` (same-type right-hand side), `math_div(u8)`
-/// (a raw or friend right-hand side), or a `core_int` method name.
+/// (a raw or friend right-hand side), or an integer forward name.
 pub(crate) struct ProveItem {
     pub(crate) name: Ident,
     pub(crate) rhs: Option<Path>,

@@ -32,7 +32,7 @@ should behave on the surface as its raw value does, and stay as fast as plain Ru
 ### Typekin's checks run in every build
 
 - Validation runs on every path, in every build: ingress (`make`, `of`, `try_make`, friends, parsing, Serde, literal
-  macros), operators, `Neg`, the `core_int` forwards, `_result_or_panic`, `map`, `default_or_panic`, and the counter's
+  macros), operators, `Neg`, the `core_*` forwards, `_result_or_panic`, `map`, `default_or_panic`, and the counter's
   `next`. So does `sequential`'s overflow check (`checked_*`, failing with the `Overflow` literal, ADR 0007). No key,
   `cfg`, or Cargo feature turns them off or makes them debug-only, so every value is valid in every build.
 - A typekin check leaves the code only where a proof shows it cannot fail: closure proofs (`_proven`, `check_free`, ADR
@@ -78,8 +78,6 @@ For `+` and `/`, by profile (ADR 0014):
 - Typekin adds no precheck before an operation rustc checks and no message for it. An `int` type's `Step::forward`
   follows the primitive's own (ADR 0019), and the forwards call the primitive function, which panics as it does
   (`Panics`).
-- `sequential`'s shift tests a `usize` amount above `u32::MAX` first, so such an amount fails instead of being truncated
-  (2\^32 + k shifted by k on 64-bit targets): that check is `sequential`'s own, not rustc's.
 - Float arithmetic never panics in rustc; float results are validated.
 
 ### Stricter handling

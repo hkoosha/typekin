@@ -51,11 +51,6 @@ mod layout {
     }
 
     #[test]
-    fn opting_in_raises_the_limit() {
-        assert_eq!(size_of::<Option<Wide>>(), size_of::<u16>());
-    }
-
-    #[test]
     fn default_limit_keeps_a_large_hull_primitive() {
         assert_eq!(size_of::<Option<Thousand>>(), 2 * size_of::<u16>());
     }
@@ -261,5 +256,74 @@ mod narrow_storage {
         let rhs = Meters::try_make(20_000).unwrap();
 
         assert_eq!((lhs + rhs).raw(), 60_000);
+    }
+
+    #[test]
+    fn a_small_hull_gives_option_a_niche() {
+        assert_eq!(size_of::<Percent>(), size_of::<u8>());
+        assert_eq!(size_of::<Option<Percent>>(), 1);
+        assert_eq!(size_of::<Option<Tilt>>(), 1);
+        assert_eq!(size_of::<Option<Altitude>>(), 2);
+    }
+
+    #[test]
+    fn a_large_hull_or_safe_code_keeps_the_primitive() {
+        assert_eq!(size_of::<Option<Meters>>(), 2 * size_of::<u16>());
+        assert_eq!(size_of::<Option<Offset>>(), 2 * size_of::<i8>());
+    }
+
+    #[test]
+    fn every_unsigned_value_round_trips_through_the_enum() {
+        for raw in 0..=300 {
+            let expected = if raw <= 200 { Ok(raw) } else { Err(raw) };
+            let stored = Percent::try_make(raw).ok();
+
+            assert_eq!(Percent::try_make(raw).map(Percent::raw), expected);
+            assert_eq!(stored.map(Percent::raw), expected.ok());
+        }
+    }
+
+    #[test]
+    fn every_signed_value_round_trips_through_the_enum() {
+        for raw in -200..=200 {
+            let valid = (-100..=100).contains(&raw);
+            let expected = if valid { Ok(raw) } else { Err(raw) };
+            let stored = Tilt::try_make(raw).ok();
+
+            assert_eq!(Tilt::try_make(raw).map(Tilt::raw), expected);
+            assert_eq!(stored.map(Tilt::raw), expected.ok());
+        }
+    }
+
+    #[test]
+    fn every_value_away_from_zero_round_trips_through_the_enum() {
+        for raw in 900..=1200 {
+            let valid = (1000..=1100).contains(&raw);
+            let expected = if valid { Ok(raw) } else { Err(raw) };
+            let stored = Altitude::try_make(raw).ok();
+
+            assert_eq!(Altitude::try_make(raw).map(Altitude::raw), expected);
+            assert_eq!(stored.map(Altitude::raw), expected.ok());
+        }
+    }
+
+    #[test]
+    fn the_enum_is_built_and_read_in_const() {
+        const LOW: i64 = match Tilt::try_make(-100) {
+            Ok(it) => it.raw(),
+            Err(_) => 0,
+        };
+
+        assert_eq!(LOW, -100);
+    }
+
+    #[test]
+    fn operations_read_the_enum() {
+        let lhs = Percent::try_make(150).unwrap();
+        let rhs = Percent::try_make(50).unwrap();
+        let low = Tilt::try_make(-100).unwrap();
+
+        assert_eq!((lhs + rhs).raw(), 200);
+        assert_eq!((low * Tilt::try_make(-1).unwrap()).raw(), 100);
     }
 }

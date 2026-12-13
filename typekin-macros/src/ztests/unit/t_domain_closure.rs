@@ -6,12 +6,16 @@ mod tests {
         Policy,
         Rhs,
         eval,
+        evidenced,
     };
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
+    use crate::integral::proof::op_closure;
+    use crate::zmachinery::zz_forward::INT_TABLES;
     use crate::zmachinery::zz_values::{
         Int,
         N,
+        OPS,
         Width,
     };
 
@@ -46,6 +50,47 @@ mod tests {
 
     fn int(value: i128) -> Int {
         return Int::from_sign_magnitude(value < 0, value.unsigned_abs());
+    }
+
+    // -------------------------------------------------------------------------
+    // Evidence
+
+    /// Every combination the prover asks has written evidence: each
+    /// operator's closure question (`op_closure`, under every policy), with
+    /// a raw or friend right-hand side beside a same-type one, and each
+    /// integer forward's proof (every `core_*` group) with its right-hand
+    /// side.
+    #[test]
+    fn evidence_covers_every_combination_the_prover_asks() {
+        let mut asked = Vec::new();
+        for spec in OPS {
+            for policy in [
+                Policy::Checked,
+                Policy::Wrapping,
+                Policy::Saturating,
+            ] {
+                let Some((op, policy, rhs)) = op_closure(spec, policy)
+                else {
+                    continue;
+                };
+                asked.push((op, policy, rhs));
+                if rhs == Rhs::SameDomain {
+                    asked.push((op, policy, Rhs::Full));
+                }
+            }
+        }
+        for row in INT_TABLES.iter().flat_map(|it| it.rows()) {
+            if let Some((op, policy)) = row.proof {
+                asked.push((op, policy, row.rhs()));
+            }
+        }
+
+        for (op, policy, rhs) in asked {
+            assert!(
+                evidenced(op, policy, rhs),
+                "{op:?} {policy:?} {rhs:?} has no written evidence"
+            );
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1300,11 +1345,6 @@ mod tests {
                 Closure::Unknown { .. } => {}
                 Closure::Ineligible(atom) => {
                     panic!("{source}: ineligible at {atom}")
-                }
-                Closure::Unevidenced => {
-                    panic!(
-                        "{source}: {op:?} {policy:?} {rhs:?} has no evidence"
-                    )
                 }
             }
         }

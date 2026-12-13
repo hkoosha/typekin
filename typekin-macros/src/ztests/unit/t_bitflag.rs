@@ -413,7 +413,8 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "bitflag integral configuration does not support `non_zero`",
+            "`with = non_zero` is not supported; exclude zero in the \
+            `domain` instead",
         );
     }
 
@@ -639,21 +640,39 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_variant_named_like_the_core_int_bits() {
+    fn rejects_a_variant_named_like_the_core_bits_bits() {
         let input = "konst = none, repr = u8";
         let source = "enum Perm { Read = 1, BITS = 2 }";
         let error = expansion_error(input, source);
 
         assert_eq!(
             error.to_string(),
-            "`core_int` generates `PermValue::BITS`, the name of this \
+            "`core_bits` generates `PermValue::BITS`, the name of this \
             variant's constant; rename the variant or write \
-            `without = core_int` in integral = [..]",
+            `without = core_bits` in integral = [..]",
         );
         assert_eq!(
             error.span().start().column,
             source.find("BITS").unwrap(),
             "{source}",
+        );
+    }
+
+    #[test]
+    fn rejects_a_core_group_other_than_core_bits() {
+        let input = "konst = none, repr = u8, integral = [with = core_math]";
+        let source = "enum Perm { Read = 1 }";
+        let error = expansion_error(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "bitflag value types have no `core_math`; a set of flags keeps \
+            only `core_bits`",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("core_math").unwrap(),
+            "{input}",
         );
     }
 

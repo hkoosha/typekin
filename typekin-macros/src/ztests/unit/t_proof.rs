@@ -25,8 +25,7 @@ mod tests {
         let mut config = syn::parse_str::<Cfg>(input)?;
         // Storage follows the resolved domain, as `ekran` settles it.
         config.validation.resolve(el.into(), MathProvider::Core)?;
-        let storage =
-            StoragePlan::new(el, config.requires_non_zero_storage(), false);
+        let storage = StoragePlan::new(el, config.requires_non_zero_storage());
         return ekran_with(
             format_ident!("{}", name),
             Box::new(config),
@@ -81,7 +80,7 @@ mod tests {
         let expansion = proven_expansion_of(input, N::U008);
         let body = impl_body(
             &expansion,
-            ":: core :: ops :: Shr < :: core :: primitive :: usize >",
+            ":: core :: ops :: Shr < :: core :: primitive :: u32 >",
         );
 
         assert!(body.contains(PROOF_DOC), "{input}: {body}");
@@ -93,7 +92,7 @@ mod tests {
         let expansion = proven_expansion_of(input, N::U008);
         let body = impl_body(
             &expansion,
-            ":: core :: ops :: ShrAssign < :: core :: primitive :: usize >",
+            ":: core :: ops :: ShrAssign < :: core :: primitive :: u32 >",
         );
 
         assert!(body.contains(PROOF_DOC), "{input}: {body}");
@@ -268,6 +267,28 @@ mod tests {
     }
 
     #[test]
+    fn int_addition_proven_to_fit_is_unchecked_when_unsafe_is_allowed() {
+        let input = "domain = ..=1000";
+        let expansion = proven_expansion_of(input, N::U016);
+        let body = regular_form(&expansion, "AddRhs for Percent");
+
+        assert!(
+            body.contains("unsafe { __lhs . unchecked_add (__rhs) }"),
+            "{body}"
+        );
+    }
+
+    #[test]
+    fn int_addition_stays_the_operator_when_unsafe_is_denied() {
+        let input = "domain = ..=1000, unsafe_code = deny";
+        let expansion = proven_expansion_of(input, N::U016);
+        let body = regular_form(&expansion, "AddRhs for Percent");
+
+        assert!(body.contains("__lhs + __rhs"), "{body}");
+        assert!(!body.contains("unchecked_add"), "{body}");
+    }
+
+    #[test]
     fn eight_bit_integers_opt_out_of_proofs() {
         let input = "without = proven, domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
@@ -398,7 +419,7 @@ mod tests {
 
     #[test]
     fn prove_reports_a_width_specific_counterexample() {
-        let input = "domain = ..=70_000, prove = saturating_add";
+        let input = "domain = ..=70_000, with = core_saturating, prove = saturating_add";
         let expansion = expansion_of(input, N::USIZ);
         assert!(expansion.is_err(), "{input}");
 
@@ -487,7 +508,7 @@ mod tests {
 
     #[test]
     fn prove_rejects_a_method_of_a_disabled_group() {
-        let input = "domain = ..=100, without = core_int, prove = midpoint";
+        let input = "domain = ..=100, without = core_math, prove = midpoint";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 

@@ -1,10 +1,14 @@
 //! The runtime's proof engines (ADR 0038, phase 5): the `Within` subset
 //! check (`domain/within_const.rs`) and the `Rescale` arithmetic
 //! (`integral/rescale_const.rs`) as `typekin::rt::within` and
-//! `typekin::rt::rescale`. Typekin compiles each file and emits it, every
-//! item private, into an inline target (`inline`); the runtime holds it
-//! once, its public items renamed (`runtime`), and an `rt` target imports
-//! those under the names the generated code uses (`imports`).
+//! `typekin::rt::rescale`. Typekin compiles each file and emits the parts a
+//! target calls (`Part`), every item private, into an inline target
+//! (`inline`); the runtime holds each file whole, once, its public items
+//! renamed (`runtime`), and an `rt` target imports those of its parts under
+//! the names the generated code uses (`imports`).
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 use proc_macro2::{
     Delimiter,
@@ -19,6 +23,47 @@ use quote::{
 
 use crate::zmachinery::rt::base::Rt;
 
+/// The rule above a part's heading (`// {heading}`) in an engine's source.
+const RULE: &str = "// \
+    -----------------------------------------------------------------------------";
+
+/// A part of an engine's source, the lines from its heading to the next:
+/// a target emits only the parts it calls, after the lines above the first
+/// heading, which every part uses.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Part {
+    /// `within`: the message text, beside which a target emits the
+    /// panicking helpers (`domain::within::emit_messages`).
+    Messages,
+    /// `within`: the least member of a form outside `min..=max`.
+    Outside,
+    /// `within`: the subset check, which takes the `Outside` step first.
+    Subset,
+    /// `rescale`: the hull of a published form.
+    Hull,
+    /// `rescale`: the linear map.
+    Map,
+}
+
+impl Part {
+    /// The part this one calls.
+    fn needs(self) -> Option<Self> {
+        return match self {
+            Self::Subset => Some(Self::Outside),
+            _ => None,
+        };
+    }
+}
+
+/// One part of an engine: its heading in the source and its public items.
+struct Section {
+    part: Part,
+    heading: &'static str,
+    /// The public items, by their emitted names: what an `rt` target that
+    /// calls the part imports.
+    public: &'static [&'static str],
+}
+
 /// One engine: its source and how its names read in the runtime.
 pub(crate) struct Engine {
     /// The runtime module.
@@ -32,9 +77,10 @@ pub(crate) struct Engine {
     prefixes: &'static [&'static str],
     /// Names no prefix rule gives: `(emitted, runtime)`.
     exact: &'static [(&'static str, &'static str)],
-    /// The public items, by their emitted names: what an `rt` target
-    /// imports.
+    /// The public items above the first heading, by their emitted names.
     public: &'static [&'static str],
+    /// The parts, in source order.
+    sections: &'static [Section],
 }
 
 pub(crate) const WITHIN: Engine = Engine {
@@ -54,10 +100,29 @@ pub(crate) const WITHIN: Engine = Engine {
         "__TypekinWithinValue",
         "__TypekinWithinPiece",
         "__TypekinWithinForm",
-        "__TypekinWithin",
-        "__typekin_within_subset",
-        "__typekin_within_refute",
-        "__typekin_within_explain",
+    ],
+    sections: &[
+        Section {
+            part: Part::Messages,
+            heading: "Messages",
+            public: &[
+                "__typekin_within_refute",
+                "__typekin_within_explain",
+            ],
+        },
+        Section {
+            part: Part::Outside,
+            heading: "Outside the range",
+            public: &[],
+        },
+        Section {
+            part: Part::Subset,
+            heading: "Subset check",
+            public: &[
+                "__TypekinWithin",
+                "__typekin_within_subset",
+            ],
+        },
     ],
 };
 
@@ -72,16 +137,35 @@ pub(crate) const RESCALE: Engine = Engine {
         "__TypekinRescale",
     ],
     exact: &[("__typekin_rescale", "map")],
-    public: &[
-        "__TypekinRescaleHull",
-        "__TypekinRescaleRound",
-        "__TypekinRescalePiece",
-        "__typekin_rescale_hull",
-        "__typekin_rescale",
+    public: &[],
+    sections: &[
+        Section {
+            part: Part::Hull,
+            heading: "Hull",
+            public: &[
+                "__TypekinRescaleHull",
+                "__TypekinRescalePiece",
+                "__typekin_rescale_hull",
+            ],
+        },
+        Section {
+            part: Part::Map,
+            heading: "Map",
+            public: &[
+                "__TypekinRescaleRound",
+                "__typekin_rescale",
+            ],
+        },
     ],
 };
 
 impl Engine {
+    /// Every public item, by its emitted name.
+    fn public(&self) -> impl Iterator<Item = &'static str> {
+        let sections = self.sections.iter().flat_map(|it| it.public);
+        return self.public.iter().chain(sections).copied();
+    }
+
     /// `name` as the runtime calls it, for a public item; `None` for
     /// anything else, which keeps its name: a private helper's prefix keeps
     /// it apart from the locals of the same word.
@@ -89,7 +173,7 @@ impl Engine {
         &self,
         name: &str,
     ) -> Option<String> {
-        if !self.public.contains(&name) {
+        if !self.public().any(|it| it == name) {
             return None;
         }
         if let Some((_, it)) = self.exact.iter().find(|(it, _)| *it == name) {
@@ -110,7 +194,7 @@ impl Engine {
         &self,
         text: &str,
     ) -> String {
-        let mut names = self.public.to_vec();
+        let mut names = self.public().collect::<Vec<_>>();
         names.sort_by_key(|it| std::cmp::Reverse(it.len()));
         let mut result = text.to_owned();
         for name in names {
@@ -120,21 +204,76 @@ impl Engine {
         return result;
     }
 
-    /// The engine's items for an inline target's scope: its source, every
-    /// item private. The source's `pub(crate)` serves typekin's own use.
-    pub(crate) fn inline(&self) -> TokenStream {
-        let source = self.source.parse().expect("the engine is valid Rust");
-        return private(source);
+    /// The sections `parts` calls, with the parts they call in turn.
+    fn called(
+        &self,
+        parts: &[Part],
+    ) -> impl Iterator<Item = &Section> {
+        return self.sections.iter().filter(|section| {
+            return parts.iter().any(|&part| {
+                return part == section.part
+                    || part.needs() == Some(section.part);
+            });
+        });
     }
 
-    /// The engine's public items under the names the generated code uses,
+    /// The source lines above the first heading, then those of each called
+    /// section.
+    fn text(
+        &self,
+        parts: &[Part],
+    ) -> String {
+        let called = self.called(parts).collect::<Vec<_>>();
+        let mut result = String::new();
+        let mut keep = true;
+        let mut lines = self.source.lines();
+        while let Some(line) = lines.next() {
+            if line == RULE {
+                let heading = lines
+                    .next()
+                    .and_then(|it| it.strip_prefix("// "))
+                    .expect("a heading follows the rule");
+                keep = called.iter().any(|it| it.heading == heading);
+                continue;
+            }
+            if keep {
+                result.push_str(line);
+                result.push('\n');
+            }
+        }
+        return result;
+    }
+
+    /// The items of `parts` for an inline target's scope, every item
+    /// private. The source's `pub(crate)` serves typekin's own use. The
+    /// private source of each choice of parts is lexed and stripped once per
+    /// thread and kept as text (`PRIVATE`): a token stream is only valid in
+    /// the macro call that made it.
+    pub(crate) fn inline(
+        &self,
+        parts: &[Part],
+    ) -> TokenStream {
+        return PRIVATE.with_borrow_mut(|cache| {
+            let key = (self.module, parts.to_vec());
+            let text = cache.entry(key).or_insert_with(|| {
+                let source =
+                    self.text(parts).parse().expect("the engine is valid Rust");
+                return private(source).to_string();
+            });
+            return text.parse().expect("the engine is valid Rust");
+        });
+    }
+
+    /// The public items of `parts` under the names the generated code uses,
     /// for an `rt` target's scope in place of the inline copy.
     pub(crate) fn imports(
         &self,
         rt: &Rt,
+        parts: &[Part],
     ) -> TokenStream {
         let module = rt.item(self.module);
-        let items = self.public.iter().map(|emitted| {
+        let called = self.called(parts).flat_map(|it| it.public);
+        let items = self.public.iter().chain(called).map(|emitted| {
             let runtime = self.runtime(emitted).expect("a public item");
             let (runtime, emitted) =
                 (format_ident!("{runtime}"), format_ident!("{emitted}"));
@@ -145,6 +284,12 @@ impl Engine {
             use #module::{#(#items),*};
         };
     }
+}
+
+thread_local! {
+    /// Each engine's `inline` source by module and parts, as text.
+    static PRIVATE: RefCell<BTreeMap<(&'static str, Vec<Part>), String>> =
+        const { RefCell::new(BTreeMap::new()) };
 }
 
 /// Whether `group`, after `previous`, completes a `pub(crate)`.

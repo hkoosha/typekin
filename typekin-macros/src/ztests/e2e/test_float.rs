@@ -425,6 +425,15 @@ mod conversions {
         let converted: Result<i32, ()> = value.try_into();
         assert_eq!(converted, Ok(3));
     }
+
+    #[test]
+    fn primitive_converts_from_the_float_wrapper() {
+        let small = Small::make(0.5);
+        let meters = Meters::make(3.0);
+
+        assert_eq!(f64::from(small), 0.5);
+        assert_eq!(i32::try_from(meters), Ok(3));
+    }
 }
 
 #[cfg(test)]
@@ -722,13 +731,6 @@ mod core_float {
     fn visible_field_negation_validates_its_result() {
         let outside = ExposedSigned(5.0);
         let _ = -outside;
-    }
-
-    #[test]
-    fn core_float_consts_describe_the_raw_type() {
-        assert_eq!(Meters::MANTISSA_DIGITS, f64::MANTISSA_DIGITS);
-        assert_eq!(Small::DIGITS, f32::DIGITS);
-        assert_eq!(Small::MAX_EXP, f32::MAX_EXP);
     }
 
     #[test]

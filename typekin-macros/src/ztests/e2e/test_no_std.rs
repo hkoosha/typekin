@@ -96,16 +96,6 @@ mod without_alloc_and_serde_and_stable {
     }
 
     #[test]
-    fn bytes_compile_in_no_std_without_alloc_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &BYTES);
-    }
-
-    #[test]
-    fn duration_compiles_in_no_std_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &DURATION);
-    }
-
-    #[test]
     fn runtime_traits_compile_in_no_std_on_stable() {
         assert_compiles(&STABLE_CHECKED, &RUNTIME);
     }
@@ -123,11 +113,6 @@ mod without_alloc_and_serde_and_stable {
     #[test]
     fn runtime_float_traits_compile_in_no_std_on_stable() {
         assert_compiles(&STABLE_CHECKED, &RUNTIME_FLOAT);
-    }
-
-    #[test]
-    fn runtime_duration_and_bytes_traits_compile_in_no_std_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &RUNTIME_DURATION_BYTES);
     }
 
     #[test]

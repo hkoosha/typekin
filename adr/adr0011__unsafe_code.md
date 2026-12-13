@@ -1,14 +1,15 @@
 # ADR 0011: Generated `unsafe` code (`unsafe_code`), and where UB can arise
 
 - Status: Accepted (implemented)
-- Date: 2026-11-28 (revised 2026-12-11)
+- Date: 2026-11-28 (revised 2026-12-12)
 - Related: `typekin-macros/src/integral/cfg.rs` (`UnsafeCode`, `WrapperWide::unsafe_code`),
   `typekin-macros/src/integral/storage.rs` (`Cfg::generates_unsafe`, `Cfg::assumed_hull`, `Cfg::settle_as_ref`,
   `Cfg::settle_pattern_storage`, `StoragePlan`), `typekin-macros/src/integral/compute.rs` (`Maker::unproven`),
   `typekin-macros/src/zmachinery/zz_lib.rs` (`unsafe_block`), `Cargo.toml` (`rust-version`),
   `typekin-macros/src/ztests/unit/t_domain_prover.rs`, `typekin-macros/src/ztests/e2e/test_miri.rs`,
-  `typekin-macros/src/ztests/e2e/test_storage_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_storage.rs`; ADR 0005,
-  ADR 0006, ADR 0008, ADR 0009, ADR 0010, ADR 0012, ADR 0018, ADR 0025, ADR 0026, ADR 0039, ADR 0040
+  `typekin-macros/src/ztests/e2e/test_storage_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_storage.rs`,
+  `xscript/storage_asm/compare.py`; ADR 0005, ADR 0006, ADR 0008, ADR 0009, ADR 0010, ADR 0012, ADR 0018, ADR 0025, ADR
+  0026, ADR 0039, ADR 0040
 
 ## Context
 
@@ -41,8 +42,8 @@ The places where an invalid value becomes undefined behavior must be known and d
 - **Where the key is taken.** Integral and its fixed-profile entry points, and the bitflag root, which forwards it to
   its value type (`WrapperWide::embed`). Every other site rejects it at the key with a targeted diagnostic: floats
   (`Cfg::check_kind_settings`; a float form waits for a measured gain, so float output never contains generated
-  `unsafe`), and `text`, `packed` and bitflag's nested `integral = [..]` (`REJECTIONS`). `duration` and `bytes` have no
-  such key. `Cfg::generates_unsafe` decides: integers under `allow`.
+  `unsafe`), and `text`, `packed` and bitflag's nested `integral = [..]` (`REJECTIONS`). `Cfg::generates_unsafe`
+  decides: integers under `allow`.
 
   ``` text
   float types generate no `unsafe` code; remove `unsafe_code`
@@ -87,20 +88,23 @@ The places where an invalid value becomes undefined behavior must be known and d
 |                                                    | writes after validation, a proof, | zero test                 |
 |                                                    | or a `Within` proof               | (`storage_expression`)    |
 +----------------------------------------------------+-----------------------------------+---------------------------+
-| U3 `unchecked_add`/`sub`/`mul`                     | operations proven free of         | `wrapping_*`; adds LLVM's |
-|                                                    | overflow (ADR 0005)               | no-wrap facts             |
+| U3 `unchecked_add`/`sub`/`mul`                     | operations proven free of         | `wrapping_*` (`int`: the  |
+|                                                    | overflow (ADR 0005)               | raw operator); adds       |
+|                                                    |                                   | LLVM's no-wrap facts      |
 +----------------------------------------------------+-----------------------------------+---------------------------+
 | U5 a range test, then `transmute` from the raw     | enum storage writes               | the safe `match`, which   |
-| value                                              | (`__typekin_store`)               | LLVM compiles to a jump   |
-|                                                    |                                   | or lookup table (ADR      |
-|                                                    |                                   | 0012)                     |
+| value                                              | (`__typekin_store`); narrow       | LLVM compiles to a jump   |
+|                                                    | storage's enum, after validation  | or lookup table (ADR      |
+|                                                    | or a proof, from the narrowed     | 0012)                     |
+|                                                    | value (range test in debug builds |                           |
+|                                                    | only)                             |                           |
 +----------------------------------------------------+-----------------------------------+---------------------------+
 | U6 `transmute` into and out of a pattern type      | pattern storage                   | the hull at any size,     |
 |                                                    | (`storage = pattern`, ADR 0012)   | with no read-side         |
 |                                                    |                                   | assumption                |
 +----------------------------------------------------+-----------------------------------+---------------------------+
 | U7 a pointer cast from `&NonZero<T>` to `&T`       | `AsRef<raw>` on `NonZero`         | the missing borrow: under |
-|                                                    | storage, inside `Wrapping` or not | `deny` there is no        |
+|                                                    | storage                           | `deny` there is no        |
 |                                                    | (`StoragePlan::extract_ref`)      | `AsRef<raw>` on `NonZero` |
 |                                                    |                                   | storage                   |
 +----------------------------------------------------+-----------------------------------+---------------------------+
@@ -119,9 +123,9 @@ The places where an invalid value becomes undefined behavior must be known and d
 - **U6** writes test the hull only in debug builds and panic with the storage's message; reads `transmute` back, which
   is always sound since every value of a pattern type is a value of its raw type. Both are valid in `const fn`. LLVM
   learns the range from the type at every load and parameter, so reads assume nothing.
-- **U7** borrows the `NonZero` (out of `Wrapping` by field access) and casts the reference to `&T`: sound because
-  `NonZero<T>` and `Wrapping<T>` are `#[repr(transparent)]` with documented same-layout guarantees, and every
-  `NonZero<T>` value is a valid `T`. A `debug_assert!` compares the borrow with `get()`.
+- **U7** borrows the `NonZero` and casts the reference to `&T`: sound because `NonZero<T>` is `#[repr(transparent)]`
+  with a documented same-layout guarantee, and every `NonZero<T>` value is a valid `T`. A `debug_assert!` compares the
+  borrow with `get()`.
   - Under `deny`, `AsRef` is off by default on `NonZero` storage, and an explicit `with = as_ref` is an error
     (`Cfg::settle_as_ref`):
 
@@ -205,6 +209,15 @@ type, and a consumer that forbids or denies `unsafe` code sets `unsafe_code = de
 - **The analyses** (`t_domain_prover`, ADR 0005): no counterexample on every domain of one and two intervals of narrow
   types or on sampled wide ones; mutated rules make the sweeps fail.
 - **U3 tokens**: `t_proof`. **Diagnostics**: `t_integral` (and the float, text, bitflag and packed rejections).
+- **U3 under `int`** (`xscript/storage_asm/compare.py`, rustc 1.102.0-nightly cb1dc3302 2026-12-11,
+  x86_64-unknown-linux-gnu, `--release` with one codegen unit at opt-levels 1, 2, 3, s and z; before: `wt/base10` at
+  `3a7f03d`, `int`'s raw operator; after: `unchecked_*` where the overflow obligation holds; one build per opt-level,
+  deterministic, so no statistic). Of 15 `int` probes (`+`, `-`, `*` on `i32`, `u64`, `u32` with a hole, `u16`, a
+  `checked_add`, a fold, comparisons of a result with an operand), 14 are identical at every opt-level, as LLVM already
+  infers the no-wrap facts from the hull reads assume (U1); `(lhs + rhs) > lhs` on `-1000..=1000` becomes `rhs > 0` at
+  opt-level 1 only (14 to 13 instructions). The `STORAGE` case pins it: `int proven sum` matches hand-written
+  `unchecked_add` at opt-levels 1, 2, 3, s and z, and `STORAGE_NO_WRAP_OPERATIONS` differs from the same code with
+  `wrapping_add` at opt-level 1.
 - **Miri** (`test_miri.rs`, `cargo miri test --release`): the forms on valid values in a release build, every `u8`/`i8`
   value of each niche encoding (`MIRI_NICHE_STORAGE`) and of pattern storage (`MIRI_PATTERN_STORAGE`), a `sequential`
   sum of values stored through a `pub` field reaching the checked arithmetic, not U3 (`MIRI_VISIBLE_FIELD`), and a value

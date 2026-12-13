@@ -40,11 +40,9 @@ use crate::zmachinery::zz_values::{
     by_width,
 };
 
-/// The most values enum storage covers by default (ADR 0012, Q21).
-const ENUM_STORAGE_DEFAULT: u128 = 256;
-
-/// The most values enum storage covers with `storage = enum`.
-const ENUM_STORAGE_MAX: u128 = 4096;
+/// The most values enum storage covers, chosen or asked for with
+/// `storage = enum` (ADR 0012, Q21).
+const ENUM_STORAGE_MAX: u128 = 256;
 
 /// How many values `lo..=hi` holds, where that fits `u128`.
 fn hull_values((lo, hi): (Int, Int)) -> Option<u128> {
@@ -117,10 +115,10 @@ fn niche_code(
 /// The storage of the value: what `storage = narrow | pattern | niche`
 /// asks for (`Cfg::settle_narrow_storage`, `settle_pattern_storage`,
 /// `settle_niche_storage`), else enum storage where
-/// `Cfg::settle_enum_storage` chooses it, else `NonZero` or the primitive,
-/// inside `Wrapping` or not. Under `unsafe_code = allow` its writes skip
-/// the safe test and its reads assume the domain's hull
-/// (`Cfg::assumed_hull`) where the storage type does not state it.
+/// `Cfg::settle_enum_storage` chooses it, else `NonZero` or the primitive.
+/// Under `unsafe_code = allow` its writes skip the safe test and its reads
+/// assume the domain's hull (`Cfg::assumed_hull`) where the storage type
+/// does not state it.
 pub(crate) fn storage_plan(
     cfg: &mut Cfg,
     target: &IntegralTarget,
@@ -131,31 +129,43 @@ pub(crate) fn storage_plan(
     let niche = cfg.settle_niche_storage(raw)?;
     let hull = cfg.settle_enum_storage(raw)?;
     let plan = match (narrow, pattern, niche, hull) {
-        (Some(narrow), ..) => StoragePlan::narrow(raw, narrow),
+        (Some(narrow), ..) => {
+            let enumerated = cfg.narrow_enum_hull(raw).map(|(lo, hi)| {
+                return (lo, hi, storage_enum_name(target));
+            });
+            StoragePlan::narrow(raw, narrow, enumerated)
+        }
         (_, Some(hull), ..) => StoragePlan::pattern(raw, hull),
         (_, _, Some(codes), _) => StoragePlan::niche(raw, codes),
         (_, _, _, Some(hull)) => {
-            let names =
-                Names::<IntegralName>::default().resolve(target.ident.clone());
-            let name = names.get(IntegralName::StorageEnum);
-            StoragePlan::enumerated(raw, hull, name)
+            StoragePlan::enumerated(raw, hull, storage_enum_name(target))
         }
-        (None, None, None, None) => StoragePlan::new(
-            raw,
-            cfg.requires_non_zero_storage(),
-            cfg.requires_wrapping_storage(),
-        ),
+        (None, None, None, None) => {
+            StoragePlan::new(raw, cfg.requires_non_zero_storage())
+        }
     };
     if !cfg.generates_unsafe(raw) {
         return Ok(plan);
     }
     let assumed = match plan.base {
-        Base::Enum { .. } | Base::Pattern { .. } => None,
-        Base::Plain | Base::NonZero | Base::Narrow(_) | Base::Niche(_) => {
+        Base::Enum { .. }
+        | Base::Pattern { .. }
+        | Base::Narrow {
+            enumerated: Some(_),
+            ..
+        } => None,
+        Base::Plain | Base::NonZero | Base::Narrow { .. } | Base::Niche(_) => {
             cfg.assumed_hull(raw)
         }
     };
     return Ok(plan.unchecked(assumed, target.ident.span()));
+}
+
+/// The name of the enum that enum storage, or narrow storage's enum,
+/// declares beside `target`.
+fn storage_enum_name(target: &IntegralTarget) -> Ident {
+    let names = Names::<IntegralName>::default().resolve(target.ident.clone());
+    return names.get(IntegralName::StorageEnum);
 }
 
 /// `value` as an unsuffixed literal, negated where negative.
@@ -201,7 +211,7 @@ fn hull_members(
     };
 }
 
-/// What holds the raw value, inside `Wrapping` or not.
+/// What holds the raw value.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Base {
     /// The raw type itself.
@@ -213,8 +223,15 @@ pub(crate) enum Base {
     /// be stored (ADR 0012).
     Enum { lo: Int, hi: Int, name: Ident },
     /// The narrower primitive `ty` of the raw type's signedness, which
-    /// holds the hull (`storage = narrow`): `size_of` shrinks.
-    Narrow(N),
+    /// holds the hull (`storage = narrow`): `size_of` shrinks. Where the
+    /// hull `lo..=hi` holds at most `ENUM_STORAGE_MAX` values under
+    /// `unsafe_code = allow`, the field is the enum `name`, `#[repr(ty)]`,
+    /// with one variant per value of the hull as in `Enum`
+    /// (`enumerated`), so `Option` takes a niche.
+    Narrow {
+        ty: N,
+        enumerated: Option<(Int, Int, Ident)>,
+    },
     /// `::core::num::NonZero*` holding the raw value encoded per pointer
     /// width so that an excluded value lands on 0 (`storage = niche`, ADR
     /// 0034): `Option` takes that niche.
@@ -265,7 +282,6 @@ impl Niche {
 pub(crate) struct StoragePlan {
     pub(crate) raw: Num,
     pub(crate) base: Base,
-    pub(crate) wrapping: bool,
     /// `unsafe_code = allow` (ADR 0011): writes that validation or a proof
     /// already checked skip the storage's safe test (U2, U5, U6), and
     /// `NonZero` storage lends the raw value by a pointer cast (U7).
@@ -280,13 +296,12 @@ pub(crate) struct StoragePlan {
 
 impl StoragePlan {
     pub(crate) fn primitive(raw: impl Into<Num>) -> Self {
-        return Self::new(raw, false, false);
+        return Self::new(raw, false);
     }
 
     pub(crate) fn new(
         raw: impl Into<Num>,
         non_zero: bool,
-        wrapping: bool,
     ) -> Self {
         return Self {
             raw: raw.into(),
@@ -294,7 +309,6 @@ impl StoragePlan {
                 true => Base::NonZero,
                 false => Base::Plain,
             },
-            wrapping,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
@@ -310,22 +324,25 @@ impl StoragePlan {
         return Self {
             raw: raw.into(),
             base: Base::Enum { lo, hi, name },
-            wrapping: false,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
         };
     }
 
-    /// Narrow storage: the raw value in the primitive `narrow`.
+    /// Narrow storage: the raw value in the primitive `narrow`, or in the
+    /// enum `name`, `#[repr(narrow)]`, over `lo..=hi` (`enumerated`).
     pub(crate) fn narrow(
         raw: impl Into<Num>,
         narrow: N,
+        enumerated: Option<(Int, Int, Ident)>,
     ) -> Self {
         return Self {
             raw: raw.into(),
-            base: Base::Narrow(narrow),
-            wrapping: false,
+            base: Base::Narrow {
+                ty: narrow,
+                enumerated,
+            },
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
@@ -340,7 +357,6 @@ impl StoragePlan {
         return Self {
             raw: raw.into(),
             base: Base::Niche(codes),
-            wrapping: false,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
@@ -357,7 +373,6 @@ impl StoragePlan {
         return Self {
             raw: raw.into(),
             base: Base::Pattern { lo, hi },
-            wrapping: false,
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
@@ -390,7 +405,7 @@ impl StoragePlan {
     }
 
     pub(crate) fn rewrites_field(&self) -> bool {
-        return self.base != Base::Plain || self.wrapping;
+        return self.base != Base::Plain;
     }
 
     /// Whether writing a raw value to the storage can panic: `NonZero`
@@ -405,7 +420,7 @@ impl StoragePlan {
     pub(crate) fn unstorable(&self) -> Failure {
         return match self.base {
             Base::Enum { .. }
-            | Base::Narrow(_)
+            | Base::Narrow { .. }
             | Base::Niche(_)
             | Base::Pattern { .. } => Failure::Unstorable,
             Base::Plain | Base::NonZero => Failure::Zero,
@@ -415,8 +430,21 @@ impl StoragePlan {
     /// The primitive the field holds: the raw type, or narrow storage's.
     fn held(&self) -> Num {
         return match self.base {
-            Base::Narrow(narrow) => Num::Int(narrow),
+            Base::Narrow { ty, .. } => Num::Int(ty),
             _ => self.raw,
+        };
+    }
+
+    /// The hull, the name, and the `repr` primitive of the enum the field
+    /// holds: enum storage's, or narrow storage's enum.
+    fn enum_parts(&self) -> Option<(Int, Int, &Ident, Num)> {
+        return match &self.base {
+            Base::Enum { lo, hi, name } => Some((*lo, *hi, name, self.raw)),
+            Base::Narrow {
+                ty,
+                enumerated: Some((lo, hi, name)),
+            } => Some((*lo, *hi, name, Num::Int(*ty))),
+            _ => None,
         };
     }
 
@@ -430,24 +458,19 @@ impl StoragePlan {
 
     pub(crate) fn field_type(&self) -> TokenStream {
         let raw = self.raw;
-        let storage = match &self.base {
+        return match &self.base {
             Base::NonZero | Base::Niche(_) => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 quote! { ::core::num::#non_zero }
             }
-            Base::Enum { name, .. } => quote! { #name },
-            Base::Narrow(narrow) => {
-                quote! { #narrow }
-            }
+            Base::Enum { name, .. }
+            | Base::Narrow {
+                enumerated: Some((_, _, name)),
+                ..
+            } => quote! { #name },
+            Base::Narrow { ty, .. } => quote! { #ty },
             Base::Pattern { .. } => self.pattern_type(),
             Base::Plain => quote! { #raw },
-        };
-
-        return if self.wrapping {
-            quote! { ::core::num::Wrapping<#storage> }
-        }
-        else {
-            storage
         };
     }
 
@@ -491,6 +514,23 @@ impl StoragePlan {
         }};
     }
 
+    /// Whether a release build's write tests the value against the hull:
+    /// enum storage under every level, plain narrow storage outside
+    /// `unsafe_code = allow` (`storage_expression`).
+    pub(crate) fn tests_hull_on_write(&self) -> bool {
+        return match &self.base {
+            Base::Enum { .. } => true,
+            Base::Narrow {
+                enumerated: None, ..
+            } => !self.unchecked,
+            Base::Plain
+            | Base::NonZero
+            | Base::Niche(_)
+            | Base::Narrow { .. }
+            | Base::Pattern { .. } => false,
+        };
+    }
+
     /// The storage holding `raw`. `NonZero` storage checks for zero with the
     /// safe constructor (niche storage the encoded value), enum storage for
     /// its hull with the enum's constructor, narrow storage that the value
@@ -498,9 +538,10 @@ impl StoragePlan {
     /// `unstorable`, whether or not validation already ruled the value out;
     /// a validating constructor takes `refusable` instead where there is
     /// one. Under `unsafe_code = allow`, `NonZero` and niche storage are
-    /// built with `new_unchecked` (U2), narrow storage casts, and pattern
-    /// storage transmutes (U6), each testing only in debug builds; enum
-    /// storage keeps its hull test under every level.
+    /// built with `new_unchecked` (U2), narrow storage casts (its enum
+    /// casts and transmutes, U5), and pattern storage transmutes (U6), each
+    /// testing only in debug builds; enum storage keeps its hull test under
+    /// every level.
     pub(crate) fn storage_expression(
         &self,
         raw: TokenStream,
@@ -517,7 +558,7 @@ impl StoragePlan {
                 }
             };
         };
-        let storage = match &self.base {
+        return match &self.base {
             Base::NonZero | Base::Niche(_) if self.unchecked => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 let coded = self.niche_coded(raw, false);
@@ -564,7 +605,32 @@ impl StoragePlan {
                     }
                 }
             }
-            Base::Narrow(narrow) => {
+            Base::Narrow {
+                ty: narrow,
+                enumerated: Some((lo, hi, name)),
+            } => {
+                let raw_ty = self.raw;
+                let held = hull_test(*lo, *hi, &quote! { __value });
+                let build = self.unsafe_block(quote! {
+                    ::core::mem::transmute::<#narrow, #name>(__value as #narrow)
+                });
+                quote! {
+                    {
+                        let __value: #raw_ty = #raw;
+                        #[allow(unused_comparisons)]
+                        let __held = #held;
+                        if ::core::cfg!(debug_assertions) && !__held {
+                            #panic
+                        }
+                        // SAFETY: validation or a proof (ADR 0005) ruled out
+                        // every value outside the hull, each of which is the
+                        // discriminant of a variant (U5); debug builds test
+                        // it above.
+                        #build
+                    }
+                }
+            }
+            Base::Narrow { ty: narrow, .. } => {
                 let raw_ty = self.raw;
                 let guard = match self.unchecked {
                     true => quote! { ::core::cfg!(debug_assertions) && },
@@ -582,8 +648,6 @@ impl StoragePlan {
             }
             Base::Plain => raw,
         };
-
-        return self.holding(storage);
     }
 
     /// The safe constructor of the field's content from `raw`, an
@@ -613,20 +677,6 @@ impl StoragePlan {
     /// Whether the storage has a `refusable` constructor.
     pub(crate) fn refuses(&self) -> bool {
         return self.refusable(&TokenStream::new()).is_some();
-    }
-
-    /// The field holding `content`, the storage's own value: in `Wrapping`
-    /// or not.
-    pub(crate) fn holding(
-        &self,
-        content: TokenStream,
-    ) -> TokenStream {
-        return if self.wrapping {
-            quote! { ::core::num::Wrapping(#content) }
-        }
-        else {
-            content
-        };
     }
 
     pub(crate) fn extract(
@@ -661,20 +711,13 @@ impl StoragePlan {
         &self,
         storage: TokenStream,
     ) -> TokenStream {
-        let storage = if self.wrapping {
-            quote! { (#storage).0 }
-        }
-        else {
-            storage
-        };
-
         let raw = self.raw;
         return match self.base {
             Base::NonZero => quote! { (#storage).get() },
             Base::Niche(_) => {
                 self.niche_coded(quote! { (#storage).get() }, true)
             }
-            Base::Enum { .. } | Base::Narrow(_) => {
+            Base::Enum { .. } | Base::Narrow { .. } => {
                 quote! { ((#storage) as #raw) }
             }
             Base::Pattern { .. } => {
@@ -704,13 +747,9 @@ impl StoragePlan {
         &self,
         storage: TokenStream,
     ) -> Option<TokenStream> {
-        let field = match self.wrapping {
-            true => quote! { (#storage).0 },
-            false => storage,
-        };
         let raw = self.raw;
         return match self.base {
-            Base::Plain => Some(quote! { &#field }),
+            Base::Plain => Some(quote! { &#storage }),
             Base::NonZero if self.unchecked => {
                 let non_zero = format_ident!("{}", self.non_zero_name());
                 // U7 goes once `rust-version` (Cargo.toml) reaches 1.101,
@@ -723,7 +762,7 @@ impl StoragePlan {
                 });
                 Some(quote! {
                     {
-                        let __non_zero: &::core::num::#non_zero = &#field;
+                        let __non_zero: &::core::num::#non_zero = &#storage;
                         // SAFETY: `NonZero<T>` has the layout of `T` and its
                         // values are valid `T`s, so a shared borrow of one
                         // reads as a `T` (U7); debug builds compare below.
@@ -738,7 +777,7 @@ impl StoragePlan {
             }
             Base::NonZero
             | Base::Enum { .. }
-            | Base::Narrow(_)
+            | Base::Narrow { .. }
             | Base::Niche(_)
             | Base::Pattern { .. } => None,
         };
@@ -758,7 +797,7 @@ impl StoragePlan {
     /// What the storage holds, for the annotated type's `# Layout` doc
     /// paragraph: the stored type, which bit patterns are valid, and the
     /// key that keeps the primitive. `None` where the field holds the raw
-    /// type (or `Wrapping` of it) and reads assume nothing.
+    /// type and reads assume nothing.
     pub(crate) fn layout_doc(&self) -> Option<String> {
         let raw = self.raw.name();
         let assumed = self.assumed.filter(|_| self.unchecked);
@@ -783,20 +822,30 @@ impl StoragePlan {
             }
             Base::NonZero => {
                 let non_zero = self.non_zero_name();
-                let stored = match self.wrapping {
-                    true => format!("`Wrapping<{non_zero}>`"),
-                    false => format!("`{non_zero}`"),
-                };
                 let valid = "the bit pattern 0 is invalid".to_string();
-                (stored, valid, "without = non_zero")
+                (format!("`{non_zero}`"), valid, "without = non_zero")
             }
             Base::Enum { lo, hi, .. } => (
                 format!("a `#[repr({raw})]` enum over `{lo}..={hi}`"),
                 format!("only the bit patterns of `{lo}..={hi}` are valid"),
                 "storage = default",
             ),
-            Base::Narrow(narrow) => {
-                let narrow = narrow.name();
+            Base::Narrow {
+                ty,
+                enumerated: Some((lo, hi, _)),
+            } => {
+                let narrow = ty.name();
+                (
+                    format!("a `#[repr({narrow})]` enum over `{lo}..={hi}`"),
+                    format!(
+                        "only the bit patterns of `{lo}..={hi}` are valid, \
+                        and its size is that of `{narrow}`, not `{raw}`"
+                    ),
+                    "storage = default",
+                )
+            }
+            Base::Narrow { ty, .. } => {
+                let narrow = ty.name();
                 (
                     format!("`{narrow}`"),
                     format!("its size is that of `{narrow}`, not `{raw}`"),
@@ -859,24 +908,25 @@ impl StoragePlan {
         return per_width.join(", ");
     }
 
-    /// The enum of enum storage, declared beside the item: one variant per
-    /// value of the hull, `#[repr(raw)]`, and its `const` constructor, which
-    /// tests the hull and builds the variant with a `match`, or under
-    /// `unsafe_code = allow` with `transmute` (U5), which LLVM
-    /// folds where the `match` became a jump table. It derives `Copy`,
+    /// The enum of enum storage, or of narrow storage's enum, declared
+    /// beside the item: one variant per value of the hull, `#[repr]` of the
+    /// raw type (narrow storage: of its primitive). It derives `Copy`,
     /// `clone` and `partial_eq` (the wrapper's own derives, const where
-    /// those are) and `Eq`: the wrapper's traits go through `raw()`.
+    /// those are) and `Eq`: the wrapper's traits go through `raw()`. Enum
+    /// storage's has a `const` constructor, which tests the hull and builds
+    /// the variant with a `match`, or under `unsafe_code = allow` with
+    /// `transmute` (U5), which LLVM folds where the `match` became a jump
+    /// table; narrow storage writes by `transmute` (`storage_expression`).
     pub(crate) fn declaration(
         &self,
         clone: &TokenStream,
         partial_eq: &TokenStream,
     ) -> TokenStream {
-        let Base::Enum { lo, hi, name } = &self.base
+        let Some((lo, hi, name, repr)) = self.enum_parts()
         else {
             return TokenStream::new();
         };
-        let raw = self.raw;
-        let members = hull_members(*lo, *hi);
+        let members = hull_members(lo, hi);
         let variants = members
             .iter()
             .map(|it| match it {
@@ -886,7 +936,44 @@ impl StoragePlan {
             .collect::<Vec<_>>();
         let values = members.iter().map(|it| int_literal(*it));
         let values = values.collect::<Vec<_>>();
-        let held = hull_test(*lo, *hi, &quote! { __raw });
+        let store = matches!(self.base, Base::Enum { .. }).then(|| {
+            return self.store(lo, hi, name, &variants, &values);
+        });
+        // Built by `transmute`, the variants are never named.
+        let dead_code = self.unchecked.then(|| quote! { #[allow(dead_code)] });
+        let copy = derive_attr(quote! { ::core::marker::Copy });
+        let eq = derive_attr(quote! { ::core::cmp::Eq });
+        // `repr` takes the primitive's name, never a path.
+        let repr = format_ident!("{}", repr.name());
+        return quote! {
+            #[doc(hidden)]
+            #dead_code
+            #copy
+            #clone
+            #partial_eq
+            #eq
+            #[repr(#repr)]
+            enum #name {
+                #(#variants = #values,)*
+            }
+
+            #store
+        };
+    }
+
+    /// Enum storage's `const` constructor of the enum `name` over
+    /// `lo..=hi`: a range test and `transmute` under `unsafe_code = allow`
+    /// (U5), else a `match` over the `variants` and their `values`.
+    fn store(
+        &self,
+        lo: Int,
+        hi: Int,
+        name: &Ident,
+        variants: &[Ident],
+        values: &[TokenStream],
+    ) -> TokenStream {
+        let raw = self.raw;
+        let held = hull_test(lo, hi, &quote! { __raw });
         let transmute = self.unsafe_block(quote! {
             ::core::mem::transmute::<#raw, Self>(__raw)
         });
@@ -906,24 +993,7 @@ impl StoragePlan {
                 };
             },
         };
-        // Built by `transmute`, the variants are never named.
-        let dead_code = self.unchecked.then(|| quote! { #[allow(dead_code)] });
-        let copy = derive_attr(quote! { ::core::marker::Copy });
-        let eq = derive_attr(quote! { ::core::cmp::Eq });
-        // `repr` takes the primitive's name, never a path.
-        let repr = format_ident!("{}", self.raw.name());
         return quote! {
-            #[doc(hidden)]
-            #dead_code
-            #copy
-            #clone
-            #partial_eq
-            #eq
-            #[repr(#repr)]
-            enum #name {
-                #(#variants = #values,)*
-            }
-
             impl #name {
                 #[inline(always)]
                 #[allow(unused_comparisons)]
@@ -1010,13 +1080,12 @@ impl Cfg {
     }
 
     /// The hull `lo..=hi` enum storage covers, or `None` for another
-    /// storage. `storage = enum` asks for it, up to `ENUM_STORAGE_MAX`
-    /// values. Without `storage`, it is chosen where the domain's hull is
-    /// the same at every pointer width, narrower than the raw type, and
-    /// holds at most `ENUM_STORAGE_DEFAULT` values, except under
-    /// `unsafe_code = deny`, where the safe construction's `match` can
-    /// compile to a table. It needs the field to itself: a value field the
-    /// wrapper owns (`Cfg::owns_value`) outside `Wrapping` storage.
+    /// storage. `storage = enum` asks for it; without `storage`, it is
+    /// chosen where the domain's hull is the same at every pointer width,
+    /// narrower than the raw type, and holds at most `ENUM_STORAGE_MAX`
+    /// values (both ways), except under `unsafe_code = deny`, where the safe
+    /// construction's `match` can compile to a table. It needs the field to
+    /// itself: a value field the wrapper owns (`Cfg::owns_value`).
     /// `AsRef<raw>` is then off, and asking for it is an error.
     pub(crate) fn settle_enum_storage(
         &mut self,
@@ -1031,11 +1100,7 @@ impl Cfg {
         if explicit.is_none() && deny {
             return Ok(None);
         }
-        let limit = match explicit {
-            Some(_) => ENUM_STORAGE_MAX,
-            None => ENUM_STORAGE_DEFAULT,
-        };
-        let hull = match self.enum_hull(raw, limit) {
+        let hull = match self.enum_hull(raw, ENUM_STORAGE_MAX) {
             Ok(hull) => hull,
             Err(reason) => {
                 return match explicit {
@@ -1113,6 +1178,20 @@ impl Cfg {
         return Ok(Some(narrow));
     }
 
+    /// The hull narrow storage's enum covers, `#[repr(narrow)]`, which
+    /// gives `Option` a niche: as automatic enum storage, a hull of at most
+    /// `ENUM_STORAGE_MAX` values under `unsafe_code = allow`. `None` keeps
+    /// the narrow primitive.
+    fn narrow_enum_hull(
+        &self,
+        raw: Num,
+    ) -> Option<(Int, Int)> {
+        if !self.generates_unsafe(raw) {
+            return None;
+        }
+        return self.enum_hull(raw, ENUM_STORAGE_MAX).ok();
+    }
+
     /// The hull `storage = pattern` stores the value over, as
     /// `pattern_type!(raw is lo..=hi)` (U6): it needs what enum storage
     /// needs, at any hull size, and `unsafe_code = allow`, and turns
@@ -1188,8 +1267,7 @@ impl Cfg {
 
     /// The integer type of a field that rewritten storage (enum, narrow,
     /// niche, pattern) has to itself, or what it lacks: a value field the
-    /// wrapper owns (`owns_value`: private, hidden, declared by typekin),
-    /// outside `Wrapping` storage.
+    /// wrapper owns (`owns_value`: private, hidden, declared by typekin).
     fn owns_field(
         &self,
         raw: Num,
@@ -1200,9 +1278,6 @@ impl Cfg {
         };
         if !self.owns_value() {
             return Err("a private value field".to_string());
-        }
-        if self.wrapping_storage {
-            return Err("a field outside `Wrapping` storage".to_string());
         }
         return Ok(int);
     }

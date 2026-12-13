@@ -250,7 +250,11 @@ pub(crate) const RUNTIME_INT_CONST: Case = Case {
     source: r#"
 use typekin::rt::prelude::*;
 
-#[typekin::integral(domain = 1..=1000, konst = nightly, with = rt)]
+#[typekin::integral(
+    domain = 1..=1000,
+    konst = nightly,
+    with = [rt, core_wrapping],
+)]
 pub struct Load(u16);
 
 #[typekin::counter(domain = 1..=3, konst = nightly, with = rt)]
@@ -302,30 +306,6 @@ pub const EMPTY: (usize, bool) = empty_length();
 "#,
 };
 
-/// `konst = nightly`: `UnitDuration`'s checked operations in constants.
-pub(crate) const RUNTIME_DURATION_CONST: Case = Case {
-    name: "runtime_duration_traits_are_const_under_nightly_konst",
-    source: r#"
-use core::time::Duration;
-
-use typekin::rt::prelude::*;
-
-#[typekin::duration(unit = secs, domain = 1..=60, konst = nightly, with = rt)]
-pub struct Window(Duration);
-
-const fn window(count: u64) -> Window {
-    return match Window::try_from_count(count) {
-        Ok(it) => it,
-        Err(_) => panic!("valid window rejected"),
-    };
-}
-
-pub const DOUBLED: Option<Window> = window(20).checked_mul(2);
-pub const TOO_LONG: Option<Window> = window(40).checked_add(window(40));
-pub const COUNT: u64 = UnitDuration::count(window(7));
-"#,
-};
-
 /// `konst = nightly`: `FlagEnum` and `FlagSet` in constants; matching
 /// `from_name` in a `const fn` needs `const_cmp`.
 pub(crate) const RUNTIME_BITFLAG_CONST: Case = Case {
@@ -347,15 +327,11 @@ pub const FLAG: Result<Perm, PermValue> = PermValue::Exec.into_flag();
 "#,
 };
 
-/// `konst = nightly`: the base traits of bytes and a packed record in
-/// constants.
-pub(crate) const RUNTIME_BYTES_PACKED_CONST: Case = Case {
-    name: "runtime_bytes_and_packed_base_traits_are_const_under_nightly_konst",
+/// `konst = nightly`: the base traits of a packed record in constants.
+pub(crate) const RUNTIME_PACKED_CONST: Case = Case {
+    name: "runtime_packed_base_traits_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::prelude::*;
-
-#[typekin::bytes(konst = nightly, with = rt)]
-pub struct Uid([u8; 2]);
 
 #[typekin::packed(repr = u8, konst = nightly, with = rt)]
 pub struct Frame {
@@ -363,7 +339,6 @@ pub struct Frame {
     pub on: bool,
 }
 
-pub const UID: [u8; 2] = Typekin::raw(Uid::construct([1, 2]));
 pub const FRAME: u8 = match Frame::try_construct(1) {
     Ok(it) => Typekin::raw(it),
     Err(_) => panic!("valid frame rejected"),
@@ -392,9 +367,8 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
             &RUNTIME_INT_CONST,
             &RUNTIME_FLOAT_CONST,
             &RUNTIME_TEXT_CONST,
-            &RUNTIME_DURATION_CONST,
             &RUNTIME_BITFLAG_CONST,
-            &RUNTIME_BYTES_PACKED_CONST,
+            &RUNTIME_PACKED_CONST,
         ]),
     );
 });
@@ -440,7 +414,8 @@ pub fn positive(port: Port) -> Positive {
 };
 
 /// The negative control of `test_compile_fail`'s built case: `cargo check`
-/// never instantiates the generic target, so it accepts the refuted edge.
+/// never instantiates the generic target, so it accepts the refuted edge of
+/// a friend that mentions the target's parameters.
 pub(crate) const WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
     name: "within_generic_target_proves_only_where_instantiated",
     source: WITHIN_GENERIC_SOURCE,
@@ -493,40 +468,4 @@ const _: () = assert!(VALUE.raw() == 9);
 
 pub(crate) static DEPENDENT: LazyLock<Checked> = LazyLock::new(|| {
     return check(&DEPENDENT_CONST, &cases(&[&CONST_PARAMETER_TYPES]));
-});
-
-/// Generated code a consumer can reach with Clippy's default lints denied.
-pub(crate) const CLIPPY_CONSUMER: Fixture = Fixture {
-    name: "clippy_consumer",
-    toolchain: Toolchain::Nightly,
-    target: None,
-    header: "
-#![deny(clippy::all)]
-",
-    features: &[],
-    dependencies: r#"serde = { version = "1", features = ["derive"] }"#,
-};
-
-/// The `{type}_serde` module lies outside the lint scope, and its domain
-/// check compares both bounds (`clippy::manual_range_contains`).
-pub(crate) const DURATION_SERDE_MODULE: Case = Case {
-    name: "duration_serde_module_passes_clippy",
-    source: r#"
-use core::time::Duration;
-
-#[typekin::duration(unit = millis, domain = 1..=300_000, with = serde)]
-pub struct Timeout(Duration);
-
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct Settings {
-    #[serde(with = "timeout_serde")]
-    pub timeout: Duration,
-    #[serde(with = "timeout_serde::option")]
-    pub retry: Option<Duration>,
-}
-"#,
-};
-
-pub(crate) static CLIPPY: LazyLock<Checked> = LazyLock::new(|| {
-    return clippy(&CLIPPY_CONSUMER, &cases(&[&DURATION_SERDE_MODULE]));
 });

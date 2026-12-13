@@ -49,6 +49,11 @@ pub(crate) struct TextSite {
     pub(crate) text: TokenStream,
     /// The validated rebuild of a `String`: `Self::try_make`.
     pub(crate) build: TokenStream,
+    /// The rebuild after an append where it checks only the appended part:
+    /// an expression over `__value`, the `String`, whose first `__base`
+    /// bytes were the text, giving the `Result`. `None` rebuilds by
+    /// `build`.
+    pub(crate) appended: Option<TokenStream>,
     /// The error of the edits.
     pub(crate) error: TokenStream,
     /// `pub` for an inherent function; nothing for a trait method.
@@ -75,13 +80,15 @@ impl TextSite {
     }
 
     /// An edit: the `String` taken, `call` on it, then rebuilt. `panics`:
-    /// whether `call` panics on its index.
+    /// whether `call` panics on its index; `appends`: whether `call` only
+    /// appends, so the site's `appended` rebuild applies.
     fn edit<'a>(
         &'a self,
         name: FnName,
         parameters: TokenStream,
         call: TokenStream,
         panics: bool,
+        appends: bool,
     ) -> TextMethod<'a> {
         let track_caller = Self::track(panics);
         return TextMethod {
@@ -91,13 +98,23 @@ impl TextSite {
             render: Box::new(move |name| {
                 let (take, build, error, visibility) =
                     (&self.take, &self.build, &self.error, &self.visibility);
+                let body = match (appends, &self.appended) {
+                    (true, Some(appended)) => quote! {
+                        let __base = __value.len();
+                        __value.#call;
+                        return #appended;
+                    },
+                    _ => quote! {
+                        __value.#call;
+                        return #build(__value);
+                    },
+                };
                 return quote! {
                     #[inline(always)]
                     #track_caller
                     #visibility fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
                         let mut __value = #take;
-                        __value.#call;
-                        return #build(__value);
+                        #body
                     }
                 };
             }),
@@ -195,24 +212,28 @@ impl TextSite {
                 quote! { , __character: ::core::primitive::char },
                 quote! { push(__character) },
                 false,
+                true,
             ),
             self.edit(
                 FnName::PushStr,
                 quote! { , __text: &::core::primitive::str },
                 quote! { push_str(__text) },
                 false,
+                true,
             ),
             self.edit(
                 FnName::Insert,
                 quote! { , __index: ::core::primitive::usize, __character: ::core::primitive::char },
                 quote! { insert(__index, __character) },
                 true,
+                false,
             ),
             self.edit(
                 FnName::InsertStr,
                 quote! { , __index: ::core::primitive::usize, __text: &::core::primitive::str },
                 quote! { insert_str(__index, __text) },
                 true,
+                false,
             ),
             replace_range,
             self.edit(
@@ -220,8 +241,15 @@ impl TextSite {
                 quote! { , __length: ::core::primitive::usize },
                 quote! { truncate(__length) },
                 true,
+                false,
             ),
-            self.edit(FnName::Clear, quote! {}, quote! { clear() }, false),
+            self.edit(
+                FnName::Clear,
+                quote! {},
+                quote! { clear() },
+                false,
+                false,
+            ),
             retain,
         ];
     }

@@ -209,7 +209,6 @@ pub(crate) enum NestedBeforeDisabledRoot {
 pub(crate) struct DefaultBits(pub(crate) u8);
 pub(crate) struct CheckedBits(pub(crate) u8);
 pub(crate) struct BitOnlyBits(pub(crate) u8);
-pub(crate) struct MathOnlyBits(pub(crate) u8);
 
 pub(crate) const fn default_bits(source: DefaultBits) -> u8 {
     source.0
@@ -220,10 +219,6 @@ pub(crate) const fn checked_bits(source: CheckedBits) -> u8 {
 }
 
 pub(crate) const fn bit_only_bits(source: BitOnlyBits) -> u8 {
-    source.0
-}
-
-pub(crate) const fn math_only_bits(source: MathOnlyBits) -> u8 {
     source.0
 }
 
@@ -248,7 +243,6 @@ pub(crate) enum EvenDefault {
             default_bits(DefaultBits) -> Make,
             checked_bits(CheckedBits) -> [Make],
             bit_only_bits(BitOnlyBits) -> Bit,
-            math_only_bits(MathOnlyBits) -> Math,
         ],
         valid = is_even,
         domain = 0..=6,

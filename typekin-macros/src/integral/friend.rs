@@ -46,6 +46,7 @@ use crate::zmachinery::zz_friend::{
     ProtocolFriend,
     Reporting,
     TryMakeWith,
+    any_friend_has,
     emit_protocol,
     primitive,
     upsert_friend,
@@ -834,7 +835,6 @@ impl Maker {
         let body = self.compute(OpRef::Checked {
             spec: operator,
             slot,
-            konst: self.rhs_konst(operator),
         });
         let target = self.target.ty();
         let checked = format_ident!("{}", operator.checked.name());
@@ -915,6 +915,22 @@ impl Maker {
             {
                 return <#bounded as #path>::#checked(self, __rhs);
             }
+        };
+    }
+
+    /// Whether `slot` has a right-hand type, and so impls: a friend slot
+    /// only where some friend holds its capability. Without one, its
+    /// blanket `{Op}Rhs` impl would apply to no type, since only the
+    /// declaration names the seal.
+    pub(crate) fn slot_dispatches(
+        &self,
+        slot: &Slot,
+    ) -> bool {
+        return match slot.rhs {
+            RhsKind::Friend(capability) => {
+                any_friend_has(&self.ctx.cfg.friends, capability)
+            }
+            RhsKind::Same | RhsKind::Amount | RhsKind::Unary => true,
         };
     }
 
@@ -1171,25 +1187,14 @@ impl Maker {
     }
 
     /// Whether something uses `capability`'s protocol trait: a friend
-    /// holding it, a root slot dispatching on its friends, or `of` and
-    /// `try_of` (`Make`).
+    /// holding it, or `of` and `try_of` (`Make`). A root slot dispatching on
+    /// its friends has impls only beside such a friend (`slot_dispatches`).
     fn protocol_trait_used(
         &self,
         capability: Capability,
     ) -> bool {
         let cfg = &self.ctx.cfg;
-        let dispatching = || {
-            return OPS.iter().any(|operator| {
-                return cfg.slots.of(operator.op).iter().any(|slot| {
-                    return matches!(
-                        slot.rhs,
-                        RhsKind::Friend(it) if it == capability,
-                    );
-                });
-            });
-        };
-        return cfg.friends.iter().any(|it| it.has(capability))
-            || dispatching()
+        return any_friend_has(&cfg.friends, capability)
             || (capability == Capability::Make && !cfg.without_of);
     }
 
@@ -1423,10 +1428,18 @@ impl Maker {
             )),
         };
         let error = self.ctx.error.as_ref().map(|it| quote! { #it });
+        // The provided `make` and `try_make` (`Construction`): as those of
+        // a friend without a constructor or a range test of its own.
+        let make_panics = match self.fixed_form() {
+            None => self.rejecting_write_panics(),
+            Some(_) => self.validation_panics(),
+        };
         return Construction {
             or_panic,
             reporting,
             error,
+            make_panics,
+            try_make_panics: self.rejecting_write_panics(),
         };
     }
 

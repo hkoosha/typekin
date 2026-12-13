@@ -6,7 +6,6 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::zmachinery::zz_hex_bytes;
 use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_methods_bitflag::{
     SERDE_FLAG_EXPECTED,
@@ -18,7 +17,6 @@ use crate::zmachinery::zz_methods_bitflag::{
 pub(crate) fn serde_module() -> TokenStream {
     let raw = raw_fns();
     let text = text_fns();
-    let hex = hex_fns();
     let flags = flag_fns();
     return quote! {
         /// The bodies of the Serde impls typekin generates under `rt`
@@ -29,26 +27,21 @@ pub(crate) fn serde_module() -> TokenStream {
             use super::{
                 FlagEnum,
                 FlagSet,
-                HexBytes,
                 Text,
                 Typekin,
-                UnitDuration,
                 flags,
-                hex,
             };
 
             #raw
 
             #text
 
-            #hex
-
             #flags
         }
     };
 }
 
-/// A wrapper as its raw value, and a duration as its count.
+/// A wrapper as its raw value.
 fn raw_fns() -> TokenStream {
     return quote! {
         /// `__value` as its raw value.
@@ -87,38 +80,6 @@ fn raw_fns() -> TokenStream {
             };
         }
 
-        /// A duration as its count.
-        #[inline(always)]
-        pub fn serialize_count<__T, __S>(
-            __value: &__T,
-            __serializer: __S,
-        ) -> ::core::result::Result<__S::Ok, __S::Error>
-        where
-            __T: UnitDuration + ::core::marker::Copy,
-            __S: ::serde::Serializer,
-        {
-            return ::serde::Serializer::serialize_u64(__serializer, UnitDuration::count(*__value));
-        }
-
-        /// A count, validated through `try_from_count`; a rejection is
-        /// `FAILURE_VALUE` and the count.
-        #[inline(always)]
-        pub fn deserialize_count<'__de, __T, __D>(
-            __deserializer: __D,
-        ) -> ::core::result::Result<__T, __D::Error>
-        where
-            __T: UnitDuration,
-            __D: ::serde::Deserializer<'__de>,
-        {
-            let __count = <::core::primitive::u64 as ::serde::Deserialize<'__de>>::deserialize(__deserializer)?;
-            return match __T::try_from_count(__count) {
-                ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
-                ::core::result::Result::Err(_) => {
-                    ::core::result::Result::Err(rejected(__T::FAILURE_VALUE, __count))
-                }
-            };
-        }
-
         /// A rejection (ADR 0007): the static `message`, then `: ` and the
         /// `__context` read.
         #[inline(always)]
@@ -149,158 +110,6 @@ fn text_fns() -> TokenStream {
             __S: ::serde::Serializer,
         {
             return ::serde::Serializer::serialize_str(__serializer, Text::as_str(__value));
-        }
-    };
-}
-
-/// Bytes as hex text in human-readable formats, the array's own form (a
-/// tuple of `N` bytes, or a byte string read) otherwise.
-fn hex_fns() -> TokenStream {
-    let serialized = zz_hex_bytes::serialize_body(
-        &quote! { __T::encode(&__bytes) },
-        &quote! { __text.as_ref() },
-        &quote! { N },
-        &quote! { &__bytes },
-    );
-    let visit_seq = zz_hex_bytes::visit_seq_body(&quote! { N });
-    let visit_bytes = zz_hex_bytes::visit_bytes_body(
-        &quote! { [::core::primitive::u8; N] },
-        &quote! { __E },
-    );
-    return quote! {
-        /// `__value` as its hex digits, or a tuple of its bytes.
-        #[inline(always)]
-        pub fn serialize_hex<const N: ::core::primitive::usize, __T, __S>(
-            __value: &__T,
-            __serializer: __S,
-        ) -> ::core::result::Result<__S::Ok, __S::Error>
-        where
-            __T: HexBytes<N> + ::core::marker::Copy,
-            __S: ::serde::Serializer,
-        {
-            let __bytes = Typekin::raw(*__value);
-            #serialized
-        }
-
-        /// Hex digits of either case, or `N` bytes, validated through
-        /// `try_construct`.
-        #[inline(always)]
-        pub fn deserialize_hex<'__de, const N: ::core::primitive::usize, __T, __D>(
-            __deserializer: __D,
-        ) -> ::core::result::Result<__T, __D::Error>
-        where
-            __T: HexBytes<N>,
-            __D: ::serde::Deserializer<'__de>,
-        {
-            if ::serde::Deserializer::is_human_readable(&__deserializer) {
-                return ::serde::Deserializer::deserialize_str(
-                    __deserializer,
-                    HexVisitor::<N, __T>(::core::marker::PhantomData),
-                );
-            }
-            return ::serde::Deserializer::deserialize_tuple(
-                __deserializer,
-                N,
-                BytesVisitor::<N, __T>(::core::marker::PhantomData),
-            );
-        }
-
-        /// Reads the hex text, either case.
-        struct HexVisitor<const N: ::core::primitive::usize, __T>(::core::marker::PhantomData<__T>);
-
-        impl<'__de, const N: ::core::primitive::usize, __T: HexBytes<N>> ::serde::de::Visitor<'__de> for HexVisitor<N, __T> {
-            type Value = __T;
-
-            #[inline(always)]
-            fn expecting(
-                &self,
-                __formatter: &mut ::core::fmt::Formatter<'_>,
-            ) -> ::core::fmt::Result {
-                return __formatter.write_fmt(::core::format_args!("{} hex digits", 2 * N));
-            }
-
-            #[inline(always)]
-            fn visit_str<__E>(
-                self,
-                __text: &::core::primitive::str,
-            ) -> ::core::result::Result<__T, __E>
-            where
-                __E: ::serde::de::Error,
-            {
-                let __bytes = match __T::decode(__text) {
-                    ::core::result::Result::Ok(__bytes) => __bytes,
-                    ::core::result::Result::Err(hex::Rejection::Length(__count)) => {
-                        return ::core::result::Result::Err(rejected(__T::FAILURE_SYNTAX, __count));
-                    }
-                    ::core::result::Result::Err(hex::Rejection::Digit(__character)) => {
-                        return ::core::result::Result::Err(rejected(
-                            __T::FAILURE_HEX_DIGIT,
-                            __character.escape_debug(),
-                        ));
-                    }
-                };
-                return match __T::try_construct(__bytes) {
-                    ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
-                    ::core::result::Result::Err(_) => {
-                        ::core::result::Result::Err(rejected(__T::FAILURE_VALUE, __text))
-                    }
-                };
-            }
-        }
-
-        /// Reads `N` bytes: a tuple, as `[u8; N]` writes itself, or a byte
-        /// string.
-        struct BytesVisitor<const N: ::core::primitive::usize, __T>(::core::marker::PhantomData<__T>);
-
-        impl<'__de, const N: ::core::primitive::usize, __T: HexBytes<N>> ::serde::de::Visitor<'__de> for BytesVisitor<N, __T> {
-            type Value = __T;
-
-            #[inline(always)]
-            fn expecting(
-                &self,
-                __formatter: &mut ::core::fmt::Formatter<'_>,
-            ) -> ::core::fmt::Result {
-                return __formatter.write_fmt(::core::format_args!("{} bytes", N));
-            }
-
-            #[inline(always)]
-            fn visit_seq<__A>(
-                self,
-                mut __sequence: __A,
-            ) -> ::core::result::Result<__T, __A::Error>
-            where
-                __A: ::serde::de::SeqAccess<'__de>,
-            {
-                #visit_seq
-            }
-
-            #[inline(always)]
-            fn visit_bytes<__E>(
-                self,
-                __value: &[::core::primitive::u8],
-            ) -> ::core::result::Result<__T, __E>
-            where
-                __E: ::serde::de::Error,
-            {
-                #visit_bytes
-            }
-        }
-
-        /// Validates bytes read without text; a rejection appends them as
-        /// hex.
-        #[inline(always)]
-        fn __admit<const N: ::core::primitive::usize, __T, __E>(__bytes: [::core::primitive::u8; N]) -> ::core::result::Result<__T, __E>
-        where
-            __T: HexBytes<N>,
-            __E: ::serde::de::Error,
-        {
-            return match __T::try_construct(__bytes) {
-                ::core::result::Result::Ok(__it) => ::core::result::Result::Ok(__it),
-                ::core::result::Result::Err(_) => ::core::result::Result::Err(rejected(
-                    __T::FAILURE_VALUE,
-                    hex::HexText(__T::encode(&__bytes)),
-                )),
-            };
         }
     };
 }

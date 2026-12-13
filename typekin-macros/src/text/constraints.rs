@@ -6,9 +6,13 @@
 //! A text's characters pass when they lie in its accepted set: `chars` (every
 //! character without it), minus what `forbid` lists and `allow` does not,
 //! minus the other case under `case`. Typekin computes that set once, as
-//! sorted ranges of code points, and emits one pass over the bytes: ASCII
-//! bytes test a 128-bit mask, other characters are skipped, rejected, or
-//! decoded and matched, as the set's part above ASCII decides.
+//! sorted ranges of code points, and emits one pass over the bytes, each
+//! looked up in a 256-entry table: ASCII bytes pass or reject, other
+//! characters are skipped, rejected, or decoded and matched, as the set's
+//! part above ASCII decides.
+
+use std::cell::OnceCell;
+use std::collections::HashMap;
 
 use proc_macro2::{
     Ident,
@@ -254,13 +258,6 @@ impl CharSet {
         return !self.intersect(that).is_empty();
     }
 
-    /// Bit `b` is set when the set holds the ASCII byte `b`.
-    fn ascii_mask(&self) -> u128 {
-        return (0..0x80_u32)
-            .filter(|it| self.holds(*it))
-            .fold(0, |mask, it| mask | (1 << it));
-    }
-
     fn holds(
         &self,
         point: u32,
@@ -372,30 +369,71 @@ impl CharList {
                 key.name(),
             ));
         }
+        let sets = members.iter().map(Member::set).vec();
+        if let Some((index, holder)) = Self::first_held(&members, &sets) {
+            let (member, holder) = (&members[index], &members[holder]);
+            let message = match sets[index] == holder.set() {
+                true => format!("duplicated `{}`", member.spelled()),
+                false => format!(
+                    "`{}` is already in `{}`",
+                    member.spelled(),
+                    holder.spelled(),
+                ),
+            };
+            return member.span().fail(message);
+        }
+        let set = CharSet::of(sets.iter().flat_map(|it| it.0.iter().copied()));
+        return Ok(Self { span, members, set });
+    }
+
+    /// The first member another one holds, and the first member holding
+    /// it, by index: `j` holds `i` when `sets[i] ⊆ sets[j]`, an equal set
+    /// only when `j` comes first. A character is held by a class with it
+    /// or by an earlier equal character, and a class by another class
+    /// (every class has more than one character), so each member is
+    /// compared with the distinct classes and the first index of its
+    /// character, not with every other member.
+    fn first_held(
+        members: &[Member],
+        sets: &[CharSet],
+    ) -> Option<(usize, usize)> {
+        let mut first_char = HashMap::<u32, usize>::new();
+        // Each class listed, at its first index.
+        let mut classes = Vec::<(CharClass, usize)>::new();
         for (index, member) in members.iter().enumerate() {
-            let set = member.set();
-            let holder = members.iter().enumerate().find(|(other, it)| {
-                let them = it.set();
-                return *other != index
-                    && set.is_subset(&them)
-                    && (set != them || *other < index);
-            });
-            if let Some((_, holder)) = holder {
-                let message = match set == holder.set() {
-                    true => format!("duplicated `{}`", member.spelled()),
-                    false => format!(
-                        "`{}` is already in `{}`",
-                        member.spelled(),
-                        holder.spelled(),
-                    ),
-                };
-                return member.span().fail(message);
+            match member {
+                Member::Char(it) => {
+                    first_char.entry(u32::from(it.value())).or_insert(index);
+                }
+                Member::Class(class, _) => {
+                    if !classes.iter().any(|it| it.0 == *class) {
+                        classes.push((*class, index));
+                    }
+                }
             }
         }
-        let set = members
-            .iter()
-            .fold(CharSet::of([]), |set, it| set.union(&it.set()));
-        return Ok(Self { span, members, set });
+        let classes = classes
+            .into_iter()
+            .map(|(class, first)| (class.set(), first))
+            .vec();
+        return members.iter().zip(sets).enumerate().find_map(
+            |(index, (member, set))| {
+                let by_char = match member {
+                    Member::Char(it) => first_char
+                        .get(&u32::from(it.value()))
+                        .copied()
+                        .filter(|first| *first < index),
+                    Member::Class(..) => None,
+                };
+                let by_class = classes.iter().filter_map(|(them, first)| {
+                    let held =
+                        set.is_subset(them) && (set != them || *first < index);
+                    return held.then_some(*first);
+                });
+                let holder = by_char.into_iter().chain(by_class).min()?;
+                return Some((index, holder));
+            },
+        );
     }
 }
 
@@ -623,6 +661,10 @@ pub(crate) struct Constraints {
     allow: Option<CharList>,
     case: Option<(Case, Span)>,
     pub(crate) parsed: Option<Parsed>,
+    /// `rules()`, computed at its first use.
+    rules: OnceCell<Vec<(CharRule, CharSet)>>,
+    /// `accepted()`, computed at its first use.
+    accepted: OnceCell<Option<CharSet>>,
 }
 
 impl Constraints {
@@ -641,6 +683,8 @@ impl Constraints {
             Key::Parsed => self.parsed = Some(input.parse()?),
             _ => return Ok(false),
         }
+        self.rules.take();
+        self.accepted.take();
         return Ok(true);
     }
 
@@ -817,33 +861,40 @@ impl Constraints {
 
     /// The character constraints present, in attribution order, each
     /// with the characters it rejects.
-    fn rules(&self) -> Vec<(CharRule, CharSet)> {
-        let chars = self
-            .chars
-            .as_ref()
-            .map(|it| (CharRule::Chars, it.set.complement()));
-        let forbid = self
-            .forbid
-            .as_ref()
-            .map(|_| (CharRule::Forbid, self.forbidden()));
-        let case = self
-            .case
-            .as_ref()
-            .map(|(case, _)| (CharRule::Case, case.rejected()));
-        return chars.into_iter().chain(forbid).chain(case).collect();
+    fn rules(&self) -> &[(CharRule, CharSet)] {
+        return self.rules.get_or_init(|| {
+            let chars = self
+                .chars
+                .as_ref()
+                .map(|it| (CharRule::Chars, it.set.complement()));
+            let forbid = self
+                .forbid
+                .as_ref()
+                .map(|_| (CharRule::Forbid, self.forbidden()));
+            let case = self
+                .case
+                .as_ref()
+                .map(|(case, _)| (CharRule::Case, case.rejected()));
+            return chars.into_iter().chain(forbid).chain(case).collect();
+        });
     }
 
     /// The characters a text may hold; `None` without a character
     /// constraint, where it may hold every one.
-    pub(crate) fn accepted(&self) -> Option<CharSet> {
-        let rules = self.rules();
-        if rules.is_empty() {
-            return None;
-        }
-        let rejected = rules
-            .iter()
-            .fold(CharSet::of([]), |all, (_, it)| all.union(it));
-        return Some(rejected.complement());
+    pub(crate) fn accepted(&self) -> Option<&CharSet> {
+        return self
+            .accepted
+            .get_or_init(|| {
+                let rules = self.rules();
+                if rules.is_empty() {
+                    return None;
+                }
+                let rejected = CharSet::of(
+                    rules.iter().flat_map(|(_, it)| it.0.iter().copied()),
+                );
+                return Some(rejected.complement());
+            })
+            .as_ref();
     }
 
     /// Whether a key constrains the text itself: `len` or a character
@@ -868,7 +919,7 @@ impl Constraints {
     /// verdict.
     pub(crate) fn rejecting_keys(&self) -> Vec<Key> {
         let len = self.len.as_ref().map(|_| Key::Len);
-        let rules = self.rules().into_iter().map(|(rule, _)| rule.key());
+        let rules = self.rules().iter().map(|(rule, _)| rule.key());
         return len.into_iter().chain(rules).collect();
     }
 
@@ -879,114 +930,177 @@ impl Constraints {
 
     /// The character constraints present, in attribution order.
     pub(crate) fn char_rules(&self) -> Vec<CharRule> {
-        return self.rules().into_iter().map(|(rule, _)| rule).collect();
+        return self.rules().iter().map(|(rule, _)| *rule).collect();
     }
 
-    /// The private `const fn #scan(value: &str) -> Option<(usize, char,
-    /// u8)>`: the first character of `value` the character constraints
-    /// reject, its byte offset, and the code of the rule that rejects it
-    /// (`CharRule::code`). One pass over the bytes: an ASCII byte tests
-    /// the mask; above ASCII the accepted set decides whether to skip the
-    /// byte, reject the character, or decode and match it. Nothing
-    /// without a character constraint.
-    pub(crate) fn scan_fn(
+    /// The private character scan and its cold report; nothing without a
+    /// character constraint.
+    ///
+    /// - `const fn #scan(value: &str, from: usize) -> Option<usize>`: the
+    ///   byte offset of the first character from `from` on (a character
+    ///   boundary) that the character constraints reject. One pass over
+    ///   the bytes, each looked up in a `const` table of 256 entries
+    ///   (`byte_table`): pass, reject, or (a leading byte above ASCII
+    ///   where the accepted set holds some characters there and not
+    ///   others) decode the character and match its code point.
+    /// - `const fn #report(value: &str, offset: usize) -> (char, u8)`,
+    ///   `#[cold]`: the character at a rejected offset and the code of the
+    ///   rule that rejects it (`CharRule::code`), for an error that names
+    ///   them. It decodes only where a character above ASCII can be
+    ///   rejected.
+    pub(crate) fn scan_fns(
         &self,
         scan: &Ident,
+        report: &Ident,
     ) -> TokenStream {
         let Some(accepted) = self.accepted()
         else {
             return TokenStream::new();
         };
-        let mask: proc_macro2::Literal =
-            format!("0x{:X}_u128", accepted.ascii_mask())
-                .parse()
-                .expect("a hexadecimal literal");
-        let code = quote! { code };
-        let classify = self.classify(&code);
-        let classify_ascii =
-            self.classify(&quote! { (__byte as ::core::primitive::u32) });
         let above = accepted.intersect(&CharSet::above_ascii());
-        let reject = quote! {
-            let __character = match ::core::char::from_u32(code) {
-                ::core::option::Option::Some(__character) => __character,
-                ::core::option::Option::None => {
-                    ::core::panic!("typekin text decoding invariant violated")
-                }
-            };
-            return ::core::option::Option::Some((__offset, __character, #classify));
+        let decodes = !above.is_empty() && above != CharSet::above_ascii();
+        let table = Self::byte_table(accepted, &above, decodes);
+        let some_offset = quote! {
+            return ::core::option::Option::Some(__offset);
         };
-        let decode = |width: TokenStream| {
-            return quote! {
-                let (code, #width) = if __byte < 0xE0 {
-                    (
-                        ((__byte as ::core::primitive::u32 & 0x1F) << 6)
-                            | (__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F),
-                        2,
-                    )
+        let step = match decodes {
+            false => quote! {
+                if TABLE[__byte as ::core::primitive::usize] != 0 {
+                    #some_offset
                 }
-                else if __byte < 0xF0 {
-                    (
-                        ((__byte as ::core::primitive::u32 & 0x0F) << 12)
-                            | ((__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F) << 6)
-                            | (__bytes[__offset + 2] as ::core::primitive::u32 & 0x3F),
-                        3,
-                    )
+                __offset += 1;
+            },
+            true => {
+                let decode = Self::decode();
+                let admitted = above.condition(&quote! { __code });
+                quote! {
+                    match TABLE[__byte as ::core::primitive::usize] {
+                        0 => __offset += 1,
+                        1 => {
+                            #some_offset
+                        }
+                        _ => {
+                            let (__code, __width) = #decode;
+                            if !#admitted {
+                                #some_offset
+                            }
+                            __offset += __width;
+                        }
+                    }
                 }
-                else {
-                    (
-                        ((__byte as ::core::primitive::u32 & 0x07) << 18)
-                            | ((__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F) << 12)
-                            | ((__bytes[__offset + 2] as ::core::primitive::u32 & 0x3F) << 6)
-                            | (__bytes[__offset + 3] as ::core::primitive::u32 & 0x3F),
-                        4,
-                    )
+            }
+        };
+        let classify = self.classify(&quote! { __code });
+        // A rejected character above ASCII is decoded, unless every one
+        // there passes.
+        let named = match above == CharSet::above_ascii() {
+            true => quote! {
+                let __code = __byte as ::core::primitive::u32;
+                return (__byte as ::core::primitive::char, #classify);
+            },
+            false => quote! {
+                // Cold, so decoded by a short loop: the leading byte's
+                // ones count the bytes, its bits after them start the code
+                // point, and each continuation byte adds six bits.
+                let mut __code = __byte as ::core::primitive::u32;
+                if __byte >= 0x80 {
+                    let __width = __byte.leading_ones() as ::core::primitive::usize;
+                    __code &= 0x7F >> __width;
+                    let mut __index = 1;
+                    while __index < __width {
+                        __code = (__code << 6) | (__bytes[__offset + __index] as ::core::primitive::u32 & 0x3F);
+                        __index += 1;
+                    }
+                }
+                let __character = match ::core::char::from_u32(__code) {
+                    ::core::option::Option::Some(__character) => __character,
+                    ::core::option::Option::None => {
+                        ::core::panic!("typekin text decoding invariant violated")
+                    }
                 };
-            };
-        };
-        let non_ascii = if above == CharSet::above_ascii() {
-            // Every character above ASCII passes: skip its bytes, which
-            // are all above ASCII too.
-            quote! { __offset += 1; }
-        }
-        else if above.is_empty() {
-            let decode = decode(quote! { _ });
-            quote! {
-                #decode
-                #reject
-            }
-        }
-        else {
-            let decode = decode(quote! { width });
-            let admitted = above.condition(&code);
-            quote! {
-                #decode
-                if !#admitted {
-                    #reject
-                }
-                __offset += width;
-            }
+                return (__character, #classify);
+            },
         };
         return quote! {
-            /// The first character the character constraints reject: its
-            /// byte offset, the character, and the constraint (`0` chars,
-            /// `1` forbid, `2` case).
-            #[inline(always)]
-            const fn #scan(__value: &::core::primitive::str) -> ::core::option::Option<(::core::primitive::usize, ::core::primitive::char, ::core::primitive::u8)> {
+            /// The byte offset of the first character from `__offset` on
+            /// that the character constraints reject.
+            #[inline]
+            const fn #scan(__value: &::core::primitive::str, mut __offset: ::core::primitive::usize) -> ::core::option::Option<::core::primitive::usize> {
+                const TABLE: [::core::primitive::u8; 256] = *#table;
                 let __bytes = __value.as_bytes();
-                let mut __offset = 0;
                 while __offset < __bytes.len() {
                     let __byte = __bytes[__offset];
-                    if __byte < 0x80 {
-                        if (#mask >> __byte) & 1 == 0 {
-                            return ::core::option::Option::Some((__offset, __byte as ::core::primitive::char, #classify_ascii));
-                        }
-                        __offset += 1;
-                    }
-                    else {
-                        #non_ascii
-                    }
+                    #step
                 }
                 return ::core::option::Option::None;
+            }
+
+            /// The character at `__offset`, which the scan rejected, and
+            /// the constraint that rejects it (`0` chars, `1` forbid, `2`
+            /// case).
+            #[cold]
+            const fn #report(__value: &::core::primitive::str, __offset: ::core::primitive::usize) -> (::core::primitive::char, ::core::primitive::u8) {
+                let __bytes = __value.as_bytes();
+                let __byte = __bytes[__offset];
+                #named
+            }
+        };
+    }
+
+    /// The scan's table, `[u8; 256]` by byte as one byte string literal
+    /// (one token, not 256): `0` passes, `1` rejects, `2` (only where it
+    /// `decodes`) decodes. An ASCII byte is its character; a byte above
+    /// ASCII passes where every character there does, and rejects where
+    /// none does.
+    fn byte_table(
+        accepted: &CharSet,
+        above: &CharSet,
+        decodes: bool,
+    ) -> proc_macro2::Literal {
+        let high = match (decodes, above.is_empty()) {
+            (true, _) => 2_u8,
+            (false, true) => 1,
+            (false, false) => 0,
+        };
+        let entries = (0..=0xFF_u32)
+            .map(|byte| {
+                return match byte < 0x80 {
+                    true => u8::from(!accepted.holds(byte)),
+                    false => high,
+                };
+            })
+            .vec();
+        return proc_macro2::Literal::byte_string(&entries);
+    }
+
+    /// `(code, width)`: the code point and byte width of the character
+    /// whose leading byte, above ASCII, is `__byte` at `__offset` in
+    /// `__bytes`.
+    fn decode() -> TokenStream {
+        return quote! {
+            if __byte < 0xE0 {
+                (
+                    ((__byte as ::core::primitive::u32 & 0x1F) << 6)
+                        | (__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F),
+                    2,
+                )
+            }
+            else if __byte < 0xF0 {
+                (
+                    ((__byte as ::core::primitive::u32 & 0x0F) << 12)
+                        | ((__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F) << 6)
+                        | (__bytes[__offset + 2] as ::core::primitive::u32 & 0x3F),
+                    3,
+                )
+            }
+            else {
+                (
+                    ((__byte as ::core::primitive::u32 & 0x07) << 18)
+                        | ((__bytes[__offset + 1] as ::core::primitive::u32 & 0x3F) << 12)
+                        | ((__bytes[__offset + 2] as ::core::primitive::u32 & 0x3F) << 6)
+                        | (__bytes[__offset + 3] as ::core::primitive::u32 & 0x3F),
+                    4,
+                )
             }
         };
     }
@@ -1017,12 +1131,14 @@ impl Constraints {
         );
     }
 
-    /// The declarative conjuncts on `value`, a `&str`: the length, then
-    /// no rejected character.
+    /// The declarative conjuncts on `value`, a `&str` whose characters
+    /// before the byte offset `from` are known to pass: the length, then
+    /// no rejected character from `from` on.
     pub(crate) fn declared_conditions(
         &self,
         scan: &Ident,
         value: &TokenStream,
+        from: &TokenStream,
     ) -> Vec<TokenStream> {
         let length = self
             .len
@@ -1030,7 +1146,7 @@ impl Constraints {
             .map(|it| it.condition(&quote! { (#value).len() }));
         let characters = self.accepted().map(|_| {
             return quote! {
-                ::core::option::Option::is_none(&Self::#scan(#value))
+                ::core::option::Option::is_none(&Self::#scan(#value, #from))
             };
         });
         return length.into_iter().chain(characters).collect();
@@ -1046,13 +1162,15 @@ impl Constraints {
         return Some(quote! { ::core::result::Result::is_ok(&#from_str) });
     }
 
-    /// Statements that check `value`, a `&str`, in order (length,
-    /// characters, `parsed`) and return `fail(rejection)` at the first
-    /// rejection.
+    /// Statements that check `value`, a `&str` whose characters before
+    /// the byte offset `from` are known to pass, in order (length,
+    /// characters from `from` on, `parsed`) and return `fail(rejection)`
+    /// at the first rejection. `scan` and `report` are `scan_fns`'.
     pub(crate) fn rejections(
         &self,
-        scan: &Ident,
+        (scan, report): (&Ident, &Ident),
         value: &TokenStream,
+        from: &TokenStream,
         fail: impl Fn(Rejection) -> TokenStream,
     ) -> TokenStream {
         let length = self.len.as_ref().map(|it| {
@@ -1069,8 +1187,8 @@ impl Constraints {
             let found = |rule| {
                 return fail(Rejection::Character {
                     rule,
-                    character: quote! { __found.1 },
-                    offset: quote! { __found.0 },
+                    character: quote! { __found.0 },
+                    offset: quote! { __offset },
                 });
             };
             let rules = self.char_rules();
@@ -1084,7 +1202,7 @@ impl Constraints {
                     });
                     let last = found(*last);
                     quote! {
-                        match __found.2 {
+                        match __found.1 {
                             #(#arms)*
                             _ => #last,
                         }
@@ -1093,7 +1211,8 @@ impl Constraints {
                 [] => unreachable!("a character constraint is present"),
             };
             return quote! {
-                if let ::core::option::Option::Some(__found) = Self::#scan(#value) {
+                if let ::core::option::Option::Some(__offset) = Self::#scan(#value, #from) {
+                    let __found = Self::#report(#value, __offset);
                     return #failed;
                 }
             };
@@ -1144,7 +1263,9 @@ impl Constraints {
     /// The characters a text's values hold, as published in
     /// `__TYPEKIN_TEXT_V1_CHARS: &[(u32, u32)]`.
     pub(crate) fn published_chars(&self) -> TokenStream {
-        return self.accepted().unwrap_or_else(CharSet::full).published();
+        return self
+            .accepted()
+            .map_or_else(|| CharSet::full().published(), CharSet::published);
     }
 
     /// Whether the published length and characters of `source` lie in

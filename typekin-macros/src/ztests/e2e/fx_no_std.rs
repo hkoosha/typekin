@@ -448,136 +448,6 @@ pub fn transform<'a, T: ?Sized, const SPACE: u8>(raw: u32) -> u32 {
 "#,
 };
 
-pub(crate) const BYTES: Case = Case {
-    name: "bytes_compile_in_no_std_without_alloc_on_stable",
-    source: r#"
-const fn not_zero(bytes: &[u8; 6]) -> bool {
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] != 0 {
-            return true;
-        }
-        index += 1;
-    }
-    return false;
-}
-
-#[typekin::bytes(
-    fmt = hex_upper,
-    valid = not_zero,
-    error = MacError,
-    with = [display, from_str, serde],
-)]
-pub struct Mac([u8; 6]);
-
-pub const fn build_mac(bytes: [u8; 6]) -> Result<Mac, MacError> {
-    return Mac::try_from_bytes(bytes);
-}
-
-pub fn parse_mac(text: &str) -> Result<Mac, MacParseError> {
-    return text.parse();
-}
-
-pub fn write_mac(mac: Mac, out: &mut dyn core::fmt::Write) -> core::fmt::Result {
-    return write!(out, "{mac} {mac:?}");
-}
-
-pub fn as_error(error: &MacError) -> &dyn core::error::Error {
-    return error;
-}
-"#,
-};
-
-pub(crate) const DURATION: Case = Case {
-    name: "duration_compiles_in_no_std_on_stable",
-    source: r#"
-use core::time::Duration;
-
-#[typekin::duration(
-    unit = millis,
-    domain = 1..=300_000,
-    error = TimeoutError,
-    with = [serde, from_str, display, math_add, math_div],
-    friend = _(Duration) -> [Make, Rel],
-)]
-pub struct Timeout(Duration);
-
-pub const QUICK: Timeout = timeout!(250);
-
-pub fn build_timeout(value: Duration) -> Result<Timeout, TimeoutError> {
-    return Timeout::try_make(value);
-}
-
-pub fn count_timeout(count: u64) -> Result<Timeout, TimeoutCountError> {
-    return Timeout::try_from_count(count);
-}
-
-pub fn parse_timeout(value: &str) -> Result<Timeout, TimeoutParseError> {
-    return value.parse();
-}
-
-pub fn double(value: Timeout) -> Option<Timeout> {
-    return value.checked_add(value);
-}
-
-pub fn longer(value: Timeout, than: Duration) -> bool {
-    return value > than;
-}
-
-pub struct Settings {
-    pub timeout: Duration,
-    pub retry: Option<Duration>,
-}
-
-impl serde::Serialize for Settings {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        use serde::ser::SerializeStruct as _;
-
-        struct Plain<'a>(&'a Duration);
-        impl serde::Serialize for Plain<'_> {
-            fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-            where
-                S: serde::Serializer,
-            {
-                return timeout_serde::serialize(self.0, serializer);
-            }
-        }
-        struct Maybe<'a>(&'a Option<Duration>);
-        impl serde::Serialize for Maybe<'_> {
-            fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-            where
-                S: serde::Serializer,
-            {
-                return timeout_serde::option::serialize(self.0, serializer);
-            }
-        }
-
-        let mut fields = serializer.serialize_struct("Settings", 2)?;
-        fields.serialize_field("timeout", &Plain(&self.timeout))?;
-        fields.serialize_field("retry", &Maybe(&self.retry))?;
-        return fields.end();
-    }
-}
-
-pub fn read_timeout<'de, D>(deserializer: D) -> Result<Duration, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    return timeout_serde::deserialize(deserializer);
-}
-
-pub fn read_retry<'de, D>(deserializer: D) -> Result<Option<Duration>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    return timeout_serde::option::deserialize(deserializer);
-}
-"#,
-};
-
 /// The runtime traits on stable: plain impls, in a `no_std` crate.
 pub(crate) const RUNTIME: Case = Case {
     name: "runtime_traits_compile_in_no_std_on_stable",
@@ -647,7 +517,7 @@ pub struct Wide(u32);
 #[typekin::integral(domain = ..=1000, with = rt, friend = _(Lower) -> Rescale)]
 pub struct Scaled(u16);
 
-pub fn ones<T: CoreInt>(it: T) -> u32 {
+pub fn ones<T: CoreBits>(it: T) -> u32 {
     return it.count_ones();
 }
 
@@ -701,33 +571,6 @@ pub fn larger(lhs: Reading, rhs: Reading) -> Reading {
 pub fn whole(ratio: Ratio) -> Option<u8> {
     return ratio.try_into_u8().ok();
 }
-
-pub const DIGITS: u32 = Ratio::MANTISSA_DIGITS;
-"#,
-};
-
-/// `UnitDuration` and `HexBytes` on stable, in a `no_std` crate without
-/// the runtime's `alloc`: neither needs it.
-pub(crate) const RUNTIME_DURATION_BYTES: Case = Case {
-    name: "runtime_duration_and_bytes_traits_compile_in_no_std_on_stable",
-    source: r#"
-use core::time::Duration;
-
-use typekin::rt::prelude::*;
-
-#[typekin::duration(unit = millis, domain = 1..=1000, with = rt)]
-pub struct Timeout(Duration);
-
-#[typekin::bytes(with = [rt, display, from_str])]
-pub struct Uid([u8; 4]);
-
-pub fn doubled(timeout: Timeout) -> Option<Timeout> {
-    return timeout.checked_mul(2);
-}
-
-pub fn digits(uid: Uid) -> [u8; 8] {
-    return Uid::encode(&uid.raw());
-}
 "#,
 };
 
@@ -759,20 +602,12 @@ pub fn parsed(text: &str) -> Option<PermValue> {
 };
 
 /// `rt::serde` on stable, in a `no_std` crate without `alloc`: the Serde
-/// impls of an integer, bytes, a duration, and a bitflag forward to it.
+/// impls of an integer and a bitflag forward to it.
 pub(crate) const RUNTIME_SERDE: Case = Case {
     name: "runtime_serde_helpers_compile_in_no_std_on_stable",
     source: r#"
-use core::time::Duration;
-
 #[typekin::integral(domain = 1..=1023, with = [rt, serde])]
 pub struct Port(u16);
-
-#[typekin::bytes(with = [rt, serde])]
-pub struct Uid([u8; 4]);
-
-#[typekin::duration(unit = secs, domain = 1..=60, with = [rt, serde])]
-pub struct Window(Duration);
 
 #[typekin::bitflag(repr = u8, with = rt, serde = auto)]
 pub enum Perm {
@@ -791,13 +626,10 @@ pub(crate) static STABLE_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
         &STABLE,
         &cases(&[
             &GENERIC,
-            &BYTES,
-            &DURATION,
             &RUNTIME,
             &RUNTIME_PRIMITIVES,
             &RUNTIME_INT,
             &RUNTIME_FLOAT,
-            &RUNTIME_DURATION_BYTES,
             &RUNTIME_BITFLAG,
             &RUNTIME_SERDE,
         ]),

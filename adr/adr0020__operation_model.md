@@ -7,11 +7,11 @@
   `settle_panic_at`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Assign`, `IntegralFlag::of_op`),
   `typekin-macros/src/integral/compute.rs` (`Maker::compute`, `Body`), `typekin-macros/src/integral/maker.rs`
   (`Maker::construction`), `typekin-macros/src/integral/conv.rs` (`Produce`), `typekin-macros/src/integral/friend.rs`
-  (`rhs_impl`, `rhs_operator_impls`, `rhs_assign_impls`), `typekin-macros/src/integral/impls.rs` (`make_operator`,
-  `impl_rel_friends`), `typekin-macros/src/duration.rs` (`make_rel`), `typekin-macros/examples/my_tcp.rs`,
-  `typekin-macros/src/ztests/e2e/test_integral_generic.rs` (`caller_operators`), `xscript/rhs_bench/bench.py`; ADR 0001,
-  ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0012, ADR 0013, ADR 0014, ADR 0015, ADR 0017, ADR 0018, ADR 0019, ADR
-  0021, ADR 0024, ADR 0028, ADR 0035, ADR 0038
+  (`rhs_impl`, `rhs_operator_impls`, `rhs_assign_impls`, `slot_dispatches`), `typekin-macros/src/integral/impls.rs`
+  (`make_operator`, `impl_rel_friends`), `typekin-macros/examples/my_tcp.rs`,
+  `typekin-macros/src/ztests/e2e/test_integral_generic.rs` (`caller_operators`), `xscript/rhs_bench/bench.py`,
+  `xscript/macro_cost_bench/bench.py`; ADR 0001, ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0012, ADR 0013, ADR 0014,
+  ADR 0015, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0028, ADR 0038
 
 ## Context
 
@@ -94,7 +94,8 @@ Every generated operation passes through five stages, each with one owner:
 
   - arithmetic operators: the same type (`self_math`), then `RhsKind::Friend(Math)`;
   - bitwise operators: the same type (`self_bit`), then `RhsKind::Friend(Bit)`;
-  - shifts: a raw `usize` amount (`RhsKind::Amount`);
+  - shifts: a raw `u32` amount (`RhsKind::Amount`), as core's `checked_shl`, `rotate_left`, and `pow` take; a literal
+    amount infers it;
   - unary operators: `RhsKind::Unary`.
 
   A generic wrapper has no same-type slot: a separate `Self` impl would overlap its friend impl, so it is its own `Math`
@@ -124,7 +125,9 @@ Every generated operation passes through five stages, each with one owner:
   (`type Output`, the operator's method, and, where the operator has a checked form, `type Value` and the checked
   method; ADR 0021). Each slot has one `{Op}Rhs` impl that holds the body: the raw operands, the computation, then the
   construction or the `produce` callback. A friend slot's impl is one blanket `impl<T: Cap + Seal> {Op}Rhs for T`, so
-  each body is written once.
+  each body is written once. It is emitted only where some friend holds `Cap`, declared or the wrapper's own primitive
+  (`slot_dispatches`): the seal is unnameable outside the declaration, so without such a friend the impl applies to no
+  type.
 - The inline trait is `#[doc(hidden)]` and as visible as the items beside the annotated one: the operator impls name its
   `Output`, and a private trait is rejected by the privacy check where a public wrapper exposes that projection, while a
   more visible trait would put a less visible `Output` into a more visible interface (E0446). The trait and its impls
@@ -146,9 +149,8 @@ Every generated operation passes through five stages, each with one owner:
   call of the runtime's `Unary` or `Shift` default (ADR 0038).
 - **Comparisons follow the same rule**: each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`
   (`impl_rel_friends`, bounded on `R: Seal + Copy`, `[const] Seal` where they are `const`, the runtime's seal under
-  `rt`; a duration's `make_rel`, bounded on `R: Copy`). Their bodies are short, so they stay in each impl without a
-  trait between, with and without `rt`. What `Rel` means, its `Copy` requirement, and the primitive comparing on the
-  left are ADR 0024; same-type comparison is ADR 0019.
+  `rt`). Their bodies are short, so they stay in each impl without a trait between, with and without `rt`. What `Rel`
+  means, its `Copy` requirement, and the primitive comparing on the left are ADR 0024; same-type comparison is ADR 0019.
 - A bitflag enum's own bit operators with its root `Bit` friends (`impl<T: FlagBit + FlagSeal> BitAnd<T> for MyFlag`;
   under `rt`, `T: rt::Bit<V, Token>` with the root's own token) stay one blanket impl: the enum is never generic, so
   rustc rules out the overlap with a caller's own impl (ADR 0028).
@@ -177,12 +179,10 @@ Every generated operation passes through five stages, each with one owner:
   impl. An assignment is `const` exactly when its operator is.
 - `without = assign` removes every assignment. An explicit `with = assign` is an error beside a non-`Self` `produce`
   ("produce cannot generate assignment operators"), under the `checked` profile ("assign cannot report failure; the
-  `checked` profile removes assignment operators"), on a `version` (ADR 0017), and where no operator would carry one
-  (`nominal`, `limit`).
-- The flag category lists (`RESTRICTED_OPERATORS`, `UNSATURATED`, `ADDITIVE_MATH`, …) name operators only; `ARITHMETIC`
-  names `assign` once. `IntegralFlag::of_op` returns the operator flag.
-- Bitflag value types take the flag through `integral = [without = assign]`. A `duration`'s opt-in operators come with
-  their assignments (ADR 0035).
+  `checked` profile removes assignment operators"), and where no operator would carry one (`nominal`, `limit`).
+- The flag category lists (`RESTRICTED_OPERATORS`, `UNSATURATED`, `ADDITIVE_MATH`, …) name operators only.
+  `IntegralFlag::of_op` returns the operator flag.
+- Bitflag value types take the flag through `integral = [without = assign]`.
 
 ## Evidence
 
@@ -240,6 +240,18 @@ Wall times of three runs on one workstation vary by a few percent; the line coun
 its compile time are accepted: about 85 lines and no measurable compile time for a default wrapper, up to about 10% more
 lines and 4–9% more compile time with several `Math` friends or a generic wrapper, and no runtime cost. In exchange a
 caller can put their own right-hand type beside the generated operators and comparisons.
+
+### Friend slots without a friend
+
+A friend slot whose capability no friend holds gets no impls (`slot_dispatches`): before, its blanket `{Op}Rhs` impl was
+emitted for no type. Measured 2026-12-12 with `xscript/macro_cost_bench/bench.py --runs 5 --cases sat100` (100
+`#[typekin::saturating(domain = 1..=N)] pub struct Sn(u32);`, whose primitive is no `Math` friend; best of 5 of `touch`
+and `cargo +nightly rustc --profile check -- -Ztime-passes`, dependencies built, proc macro unoptimized as in the `dev`
+profile; rustc 1.102.0-nightly (cb1dc3302 2026-12-11), x86_64-unknown-linux-gnu), against the same tree with
+`integral/friend.rs` and `integral/impls.rs` as on `wt/base10` (commit `3a7f03d`): `cargo check` 1.23 s → 1.11 s,
+`macro_expand_crate` 0.40 s → 0.35 s, `coherence_checking` 0.094 s → 0.083 s; expansion (`expandem --fix`, non-blank
+lines) 107,801 → 94,201. A default integer or bitflag, whose primitive holds `Math` and `Bit`, expands identically
+(`bitflag200`, `u32v100`): fewer default operators, not this, is what shortens those.
 
 ## Rejected alternatives
 

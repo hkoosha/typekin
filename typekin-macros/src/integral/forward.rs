@@ -29,11 +29,11 @@ use crate::integral::maker::Maker;
 use crate::zmachinery::rt::rows::ROW_TRAITS;
 use crate::zmachinery::zz_forward::{
     Arg,
-    CORE_INT,
     CheckedForm,
     CoreFwd,
     FwdKonst,
     Gate,
+    INT_TABLES,
     Panics,
     Plain,
     Recv,
@@ -57,8 +57,14 @@ use crate::zmachinery::zz_lib::{
 use crate::zmachinery::zz_values::FnName;
 
 /// The forward tables, each with the flag that generates its rows.
-const FORWARDS: [(IntegralFlag, Table); 4] = [
-    (IntegralFlag::CoreInt, Table::CoreInt),
+const FORWARDS: [(IntegralFlag, Table); 10] = [
+    (IntegralFlag::CoreBits, Table::CoreBits),
+    (IntegralFlag::CoreBytes, Table::CoreBytes),
+    (IntegralFlag::CoreMath, Table::CoreMath),
+    (IntegralFlag::CoreWrapping, Table::CoreWrapping),
+    (IntegralFlag::CoreSaturating, Table::CoreSaturating),
+    (IntegralFlag::CoreOverflowing, Table::CoreOverflowing),
+    (IntegralFlag::CoreStrict, Table::CoreStrict),
     (IntegralFlag::CoreAscii, Table::CoreAscii),
     (IntegralFlag::CoreFloat, Table::CoreFloat),
     (IntegralFlag::FloatMath, Table::FloatMath),
@@ -101,8 +107,8 @@ impl Maker {
         return stream;
     }
 
-    /// The constness of the `core_int` or `core_float` forwards (by kind)
-    /// and of their result helpers.
+    /// The constness of the integer or `core_float` forwards (by kind) and
+    /// of their result helpers.
     pub(crate) fn core_konst(&self) -> Option<TokenStream> {
         let family = match self.ctx.cfg.kind {
             Kind::Int => Konsts::CoreInt,
@@ -114,12 +120,12 @@ impl Maker {
         ]));
     }
 
-    /// `core_int` items that are not functions: `BITS`, which the runtime's
-    /// `CoreInt` holds under `rt`.
-    pub(crate) fn make_core_int(&self) -> TokenStream {
+    /// `core_bits` items that are not functions: `BITS`, which the
+    /// runtime's `CoreBits` holds under `rt`.
+    pub(crate) fn make_core_bits(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::CoreInt)
-            || cfg.rt_forwards(Table::CoreInt)
+        if !cfg.flags.has(IntegralFlag::CoreBits)
+            || cfg.rt_forwards(Table::CoreBits)
         {
             return TokenStream::new();
         }
@@ -136,27 +142,34 @@ impl Maker {
         };
     }
 
-    /// The `CORE_INT` row for `name`, when this wrapper has the function.
+    /// The integer forward row for `name` with the flag of its group, when
+    /// this wrapper has the function.
     pub(crate) fn core_forward(
         &self,
         name: FnName,
-    ) -> Option<&'static CoreFwd> {
-        return CoreFwd::of(CORE_INT, name)
-            .filter(|it| self.core_fwd_exists(it.when));
+    ) -> Option<(IntegralFlag, &'static CoreFwd)> {
+        return FORWARDS
+            .into_iter()
+            .filter(|(_, table)| INT_TABLES.contains(table))
+            .find_map(|(flag, table)| {
+                return CoreFwd::of(table.rows(), name).map(|row| (flag, row));
+            })
+            .filter(|(_, it)| self.core_fwd_exists(it.when));
     }
 
-    /// `core_int` is on, and `name`'s row applies to this wrapper and has a
-    /// form.
+    /// `name`'s group flag is on, and its row applies to this wrapper and
+    /// has a form.
     pub(crate) fn forward_generated(
         &self,
         name: FnName,
     ) -> bool {
-        let flag = IntegralFlag::CoreInt;
-        return self.ctx.cfg.flags.has(flag)
-            && self.core_forward(name).is_some_and(|row| {
-                let body = self.compute(OpRef::Forward { row, flag });
-                return self.core_fwd_form(row, body.fails).is_some();
-            });
+        return self.core_forward(name).is_some_and(|(flag, row)| {
+            if !self.ctx.cfg.flags.has(flag) {
+                return false;
+            }
+            let body = self.compute(OpRef::Forward { row, flag });
+            return self.core_fwd_form(row, body.fails).is_some();
+        });
     }
 
     /// The row's sign and gate hold for this wrapper.
@@ -167,7 +180,7 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         let gate = match when.gate {
             Gate::Always => true,
-            Gate::NightlyKonst => matches!(cfg.wide.konst, Konst::Nightly),
+            Gate::Nightly => cfg.flags.has(IntegralFlag::Nightly),
             Gate::Std => cfg.math == MathProvider::Std,
             Gate::Unordered => !cfg.flags.has(IntegralFlag::Ord),
         };
@@ -517,10 +530,11 @@ impl Maker {
     }
 
     /// Under `rt`, the forward tables it moves (`Cfg::rt_forwards`) as
-    /// impls of the runtime's wrapper traits (`CoreInt`, …), one per row
-    /// trait of the raw type. Their default methods validate every `Self`
-    /// result; a row closed over the domain overrides its method and its
-    /// checked form with the inline bodies, which skip validation.
+    /// impls of the runtime's wrapper traits (`CoreBits`, …), one per row
+    /// trait of the raw type that holds the table. Their default methods
+    /// validate every `Self` result; a row closed over the domain overrides
+    /// its method and its checked form with the inline bodies, which skip
+    /// validation.
     pub(crate) fn make_rt_forwards(&self) -> TokenStream {
         let Some(rt) = self.ctx.cfg.rt.as_ref()
         else {
@@ -532,21 +546,22 @@ impl Maker {
             if !self.ctx.cfg.rt_forwards(table) {
                 continue;
             }
-            let traits = ROW_TRAITS.iter().filter(|it| {
-                return it.table == table
-                    && self.core_fwd_exists(When {
-                        sign: it.sign,
-                        gate: it.gate,
-                    });
+            let traits = ROW_TRAITS.iter().filter_map(|it| {
+                let wrapper = it.wrapper(table)?;
+                let exists = self.core_fwd_exists(When {
+                    sign: it.sign,
+                    gate: it.gate,
+                });
+                return exists.then_some((it, wrapper));
             });
-            for it in traits {
+            for (it, wrapper) in traits {
                 let overrides = it
-                    .rows(false)
+                    .rows_of(table, false)
                     .map(|row| self.rt_overrides(row, flag))
                     .collect();
                 stream.extend(self.impl_trait(
                     is_konst && it.konst,
-                    rt.item(it.wrapper.name),
+                    rt.item(wrapper.name),
                     overrides,
                 ));
             }

@@ -250,6 +250,36 @@ mod tokens {
     }
 
     #[test]
+    fn primitive_sources_emit_no_hull() {
+        let config = "domain = ..=100, friend = _(u8) -> Rescale";
+        let expansion = expanded(config, "pub struct Percent(u8);");
+
+        assert!(
+            expansion.contains("const fn __typekin_rescale ("),
+            "{config}: {expansion}"
+        );
+        assert!(
+            !expansion.contains("__typekin_rescale_hull"),
+            "{config}: {expansion}"
+        );
+    }
+
+    #[test]
+    fn wrapper_sources_emit_no_subset_check() {
+        let config = "domain = ..=100, friend = _(Level) -> Rescale";
+        let expansion = expanded(config, "pub struct Percent(u8);");
+
+        assert!(
+            expansion.contains("const fn __typekin_within_explain"),
+            "{config}: {expansion}"
+        );
+        assert!(
+            !expansion.contains("__typekin_within_subset"),
+            "{config}: {expansion}"
+        );
+    }
+
+    #[test]
     fn wrapper_sources_are_forced_during_check() {
         let config = "domain = ..=100, friend = _(Level) -> Rescale";
         let expansion = expanded(config, "pub struct Percent(u8);");
@@ -389,6 +419,50 @@ mod arithmetic {
         assert_eq!(__typekin_rescale_muldiv(max - 1, max, max), (max - 1, 0));
         assert_eq!(__typekin_rescale_muldiv(0, max, max), (0, 0));
         assert_eq!(__typekin_rescale_muldiv(1, max, max), (1, 0));
+    }
+
+    /// Divisors at the 64-bit digit boundaries, and with all-ones low
+    /// halves, where the estimate of a quotient digit from the divisor's
+    /// high half overshoots most.
+    #[test]
+    fn wide_division_at_digit_boundaries() {
+        let mut divisors = Vec::new();
+        for shift in 0..128 {
+            let power = 1u128 << shift;
+            divisors.extend([
+                power,
+                power | (power - 1),
+                power | 1,
+            ]);
+            divisors.push(power | u128::from(u64::MAX));
+        }
+        let rights = [
+            u128::MAX,
+            u128::MAX - 1,
+            1 << 64,
+            (1 << 64) + 1,
+            u128::from(u64::MAX) << 64,
+        ];
+        for divisor in divisors {
+            for right in rights {
+                for left in [
+                    divisor,
+                    divisor - 1,
+                    divisor / 2,
+                    1,
+                ] {
+                    let (quotient, remainder) =
+                        __typekin_rescale_muldiv(left, right, divisor);
+
+                    assert!(remainder < divisor, "{left} {right} {divisor}");
+                    assert_eq!(
+                        recombined(quotient, divisor, remainder),
+                        product(left, right),
+                        "{left} {right} {divisor}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

@@ -1,14 +1,21 @@
-//! `with = rt`: the runtime's default methods (`CoreInt`, `TryIntoPrim`,
+//! `with = rt`: the runtime's default methods (`CoreWrapping`, `TryIntoPrim`,
 //! `Counter`, `CoreFloat`, `FloatMath`) inline into the code a hand-written
-//! check gives, and a proven override into the bare operation. The runtime
-//! panics through `Option::expect` with the type's message
+//! check gives, and a proven override into the bare operation; its `Rescale`
+//! map (`rt::rescale`) into the code the inline expansion's copy gives. The
+//! runtime panics through `Option::expect` with the type's message
 //! (the runtime's `fail`), written out here; the probes that panic take their
 //! caller's location (`#[track_caller]`, so the Rust ABI). The code stays safe
-//! (`unsafe_code = deny`) on primitive storage: the domains admit zero.
+//! (`unsafe_code = deny`) on primitive storage: the domains admit zero. The
+//! exception, `GaugeEnum`, is an enum-storage `Rescale` target: its map
+//! equals `GaugeHalf`'s with the steps clamped, which `GaugeHalf`'s lacks.
 
 use typekin::rt::prelude::*;
 
-#[typekin::integral(domain = ..=1000, unsafe_code = deny, with = rt)]
+#[typekin::integral(
+    domain = ..=1000,
+    unsafe_code = deny,
+    with = [rt, core_wrapping],
+)]
 pub struct Level(u16);
 
 #[typekin::counter(domain = ..=1000, unsafe_code = deny, with = rt)]
@@ -16,6 +23,35 @@ pub struct Turn(u16);
 
 #[typekin::float(domain = 0.0..=1.0, math = std, with = rt)]
 pub struct Share(f64);
+
+#[typekin::integral(domain = ..=200, unsafe_code = deny)]
+pub struct Gauge(u8);
+
+#[typekin::integral(
+    domain = ..=100,
+    unsafe_code = deny,
+    friend = _(Gauge) -> Rescale,
+)]
+pub struct GaugeHalf(u8);
+
+#[typekin::integral(
+    domain = ..=100,
+    unsafe_code = deny,
+    with = rt,
+    friend = _(Gauge) -> Rescale,
+)]
+pub struct RtGaugeHalf(u8);
+
+#[typekin::integral(unsafe_code = deny, friend = _(Gauge) -> Rescale)]
+pub struct GaugeWide(u128);
+
+#[typekin::integral(unsafe_code = deny, with = rt, friend = _(Gauge) -> Rescale)]
+pub struct RtGaugeWide(u128);
+
+/// Enum storage (`unsafe_code = allow`): the map's result lies in the hull,
+/// so the storage's range test folds away.
+#[typekin::integral(domain = ..=100, friend = _(Gauge) -> Rescale)]
+pub struct GaugeEnum(u8);
 
 /// `Option::expect`'s panic with `message`, as the runtime's `fail` writes it.
 #[inline(always)]
@@ -173,9 +209,56 @@ pub fn wrapped_rt_float_sqrt(it: Share) -> f64 {
     return it.sqrt().raw();
 }
 
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn raw_rt_rescale_half(it: Gauge) -> u8 {
+    return GaugeHalf::rescale(it).raw();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn wrapped_rt_rescale_half(it: Gauge) -> u8 {
+    return RtGaugeHalf::rescale(it).raw();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn raw_rt_rescale_wide(it: Gauge) -> u128 {
+    return GaugeWide::rescale(it).raw();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn wrapped_rt_rescale_wide(it: Gauge) -> u128 {
+    return RtGaugeWide::rescale(it).raw();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn wrapped_rescale_primitive(it: Gauge) -> u8 {
+    return GaugeHalf::rescale(it).raw();
+}
+
+/// A primitive-storage target's map with its steps clamped to the target's
+/// span: what an enum-storage target emits, and what a primitive-storage
+/// one does not.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn raw_rescale_enum(it: Gauge) -> u8 {
+    return GaugeHalf::rescale(it).raw().min(100);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn wrapped_rescale_enum(it: Gauge) -> u8 {
+    return GaugeEnum::rescale(it).raw();
+}
+
 pub fn main() {
     let (low, high) = (Level::try_make(300).unwrap(), Level::make_clamped(900));
     let share = Share::try_make(1.0).unwrap();
+    let (odd, top) =
+        (Gauge::try_make(101).unwrap(), Gauge::try_make(200).unwrap());
     assert_eq!(raw_rt_wrapping_add(300, 400), 700);
     assert_eq!(wrapped_rt_wrapping_add(low, low), 600);
     assert_eq!(raw_rt_checked_wrapping_sub(300, 900), None);
@@ -192,4 +275,12 @@ pub fn main() {
     assert_eq!(wrapped_rt_float_recip(share), 1.0);
     assert_eq!(raw_rt_float_sqrt(1.0), 1.0);
     assert_eq!(wrapped_rt_float_sqrt(share), 1.0);
+    assert_eq!(raw_rt_rescale_half(odd), 51);
+    assert_eq!(wrapped_rt_rescale_half(odd), 51);
+    assert_eq!(raw_rt_rescale_wide(top), u128::MAX);
+    assert_eq!(wrapped_rt_rescale_wide(top), u128::MAX);
+    assert_eq!(wrapped_rt_rescale_wide(odd), raw_rt_rescale_wide(odd));
+    assert_eq!(wrapped_rescale_primitive(odd), 51);
+    assert_eq!(raw_rescale_enum(odd), 51);
+    assert_eq!(wrapped_rescale_enum(odd), 51);
 }

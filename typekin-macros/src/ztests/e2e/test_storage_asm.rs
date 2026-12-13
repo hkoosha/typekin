@@ -45,6 +45,16 @@ mod tests {
     }
 
     #[test]
+    fn proven_int_sums_state_no_wrap_level1() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::O1,
+            Expect::DiffEach,
+            STORAGE_NO_WRAP_OPERATIONS,
+        );
+    }
+
+    #[test]
     fn unsafe_forms_are_not_longer_level2() {
         assert_not_longer(&STORAGE, OptLevel::O2, STORAGE_DEFAULT_OPERATIONS);
     }
@@ -143,6 +153,51 @@ mod tests {
             STORAGE_PATTERN_OPERATIONS,
         );
     }
+
+    #[test]
+    fn unoptimized_narrow_storage_asm_level0() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::O0,
+            Expect::DiffAny,
+            STORAGE_NARROW_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn narrow_storage_is_not_longer_than_assumptions_level1() {
+        assert_not_longer(&STORAGE, OptLevel::O1, STORAGE_NARROW_OPERATIONS);
+    }
+
+    #[test]
+    fn optimized_narrow_storage_asm_level2() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::O2,
+            Expect::Match,
+            STORAGE_NARROW_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_narrow_storage_asm_level3() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::O3,
+            Expect::Match,
+            STORAGE_NARROW_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_narrow_storage_asm_level_s() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::Os,
+            Expect::Match,
+            STORAGE_NARROW_OPERATIONS,
+        );
+    }
 }
 
 #[cfg(test)]
@@ -176,6 +231,16 @@ mod opt_level_z {
             OptLevel::Oz,
             Expect::Match,
             STORAGE_PATTERN_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_narrow_storage_asm_level_z() {
+        assert_ok(
+            &STORAGE,
+            OptLevel::Oz,
+            Expect::Match,
+            STORAGE_NARROW_OPERATIONS,
         );
     }
 }

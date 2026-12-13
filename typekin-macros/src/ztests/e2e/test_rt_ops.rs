@@ -1,5 +1,3 @@
-use core::time::Duration;
-
 use typekin::rt::{
     Arith,
     Sequential,
@@ -311,28 +309,6 @@ mod friends {
     fn typekin_text_friend_builds() {
         let status = Status::of(Source("published".to_string()));
         assert_eq!(AnyStatus::of(status).raw(), "published");
-    }
-
-    #[test]
-    fn duration_friend_builds() {
-        let friend = Duration::from_millis(5);
-        assert_eq!(Timeout::of(friend).raw(), friend);
-    }
-
-    #[test]
-    fn duration_friend_rejection_is_reported() {
-        let friend = Duration::from_secs(120);
-        let this = Timeout::try_of(friend);
-        assert!(this.is_err(), "{friend:?}");
-    }
-
-    #[test]
-    fn duration_compares_with_its_rel_friend() {
-        let (timeout, friend) = (
-            Timeout::of(Duration::from_millis(5)),
-            Duration::from_millis(9),
-        );
-        assert!(timeout < friend, "{timeout:?} < {friend:?}");
     }
 
     #[test]

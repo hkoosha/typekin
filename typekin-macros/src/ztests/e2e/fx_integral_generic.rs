@@ -100,6 +100,15 @@ where
     }
 }
 
+/// `primitive_left` beside a `Self` predicate: in the impls on `u64`,
+/// `Self` still names the wrapper.
+#[typekin::integral(with = primitive_left)]
+pub(crate) struct SelfBoundLeft<T>(u64)
+where
+    T: OwnIdentity<Self>;
+
+impl OwnIdentity<SelfBoundLeft<OnlySelf>> for OnlySelf {}
+
 #[typekin::tree(
     Direction {
         In,

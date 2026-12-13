@@ -44,8 +44,8 @@ where its values are checked, by the typekin type's own validation.
   ```
 
 - **Sites.** Integral targets (with their profile entry points and bitflag value types' nested `integral = [..]`) and
-  text targets accept it. Floats, durations, and standalone `friends` reject it ("`typekin` friends need an integer or
-  text target"), the bitflag root too ("bitflag root friends do not construct; declare a `typekin` friend in
+  text targets accept it. Floats and standalone `friends` reject it ("`typekin` friends need an integer or text
+  target"), the bitflag root too ("bitflag root friends do not construct; declare a `typekin` friend in
   `integral = [friend = ...]`", ADR 0028).
 
 - **Diagnostics** (at the marker or the conversion):
@@ -153,9 +153,9 @@ where its values are checked, by the typekin type's own validation.
   - `via` the friend itself: "the friend converts into itself; remove `via`";
   - `via` the target (`Self` or its own name): "a type is always within itself; `via` must name another type" and, for a
     `typekin` friend, "a type always admits its own values; `via` must name another type";
-  - floats, text, durations, and standalone `friends` ("`via` friends need an integer target"), and the bitflag root
-    ("bitflag root friends do not construct; declare a `via` friend in `integral = [friend = ...]`"). Bitflag value
-    types take `via` in their nested `integral = [..]`, as they take `Within`.
+  - floats, text, and standalone `friends` ("`via` friends need an integer target"), and the bitflag root ("bitflag root
+    friends do not construct; declare a `via` friend in `integral = [friend = ...]`"). Bitflag value types take `via` in
+    their nested `integral = [..]`, as they take `Within`.
 
 ### Trust
 
@@ -204,6 +204,6 @@ where its values are checked, by the typekin type's own validation.
   `typekin` via; `typekin_raw_values`: the raw value and never a user `Into`, with and without `via`, a wider source's
   value that does not fit is rejected; `table_tiers`: a 128-bit target, a callback indexing a table), `test_panic_at.rs`
   (`via` friends keep `of` under `checked`), `t_integral_within.rs` (`typekin_diagnostics`, `via`), one rejection each
-  in `t_bitflag.rs`, `t_friendship.rs`, `t_text.rs`, and `t_duration.rs`, the compile-fail cases
-  `TYPEKIN_FRIEND_UNPUBLISHED`, `TYPEKIN_FRIEND_LOSSY`, and `WITHIN_VIA_OUTSIDE_DOMAIN`, and the assembly case
-  `typekin friend implied` with `unmarked typekin friend` as its negative control (ADR 0040).
+  in `t_bitflag.rs`, `t_friendship.rs`, and `t_text.rs`, the compile-fail cases `TYPEKIN_FRIEND_UNPUBLISHED`,
+  `TYPEKIN_FRIEND_LOSSY`, and `WITHIN_VIA_OUTSIDE_DOMAIN`, and the assembly case `typekin friend implied` with
+  `unmarked typekin friend` as its negative control (ADR 0040).

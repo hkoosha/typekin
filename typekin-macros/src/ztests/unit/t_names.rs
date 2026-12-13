@@ -123,47 +123,6 @@ mod float {
 }
 
 #[cfg(test)]
-mod version {
-    use syn::ItemStruct;
-    use syn::parse::{
-        Parse,
-        ParseStream,
-    };
-
-    use super::check::rejected;
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
-    use crate::integral::profile::ProfileKind;
-
-    struct VersionCfg(Cfg);
-
-    impl Parse for VersionCfg {
-        fn parse(input: ParseStream) -> syn::Result<Self> {
-            return Cfg::parse_with_profile(input, ProfileKind::Version)
-                .map(Self);
-        }
-    }
-
-    #[test]
-    fn error_named_like_the_type_fails_at_the_name() {
-        let config = "supported = 1..=3, current = 2, error = Schema";
-        let message = rejected(
-            config,
-            "struct Schema(u8);",
-            "Schema",
-            |config: VersionCfg, item: ItemStruct| {
-                ekran(Box::new(config.0), item)
-            },
-        );
-
-        assert_eq!(
-            message,
-            "`Schema` is the name of the type itself; choose another name",
-        );
-    }
-}
-
-#[cfg(test)]
 mod bitflag {
     use syn::ItemEnum;
 
@@ -294,82 +253,6 @@ mod text {
         assert_eq!(
             message,
             "`Slug` is the name of the type itself; choose another name",
-        );
-    }
-}
-
-#[cfg(test)]
-mod bytes {
-    use syn::ItemStruct;
-
-    use super::check::rejected;
-    use crate::bytes::{
-        Cfg,
-        ekran,
-    };
-
-    #[test]
-    fn error_named_like_the_parse_error_fails_at_the_name() {
-        let config = "valid = not_zero, error = UidParseError, with = from_str";
-        let message = rejected(
-            config,
-            "struct Uid([u8; 4]);",
-            "UidParseError",
-            |config: Cfg, item: ItemStruct| ekran(config, item),
-        );
-
-        assert_eq!(
-            message,
-            "`UidParseError` is also the name of an item typekin generates \
-            beside `Uid`; choose another name",
-        );
-    }
-}
-
-#[cfg(test)]
-mod duration {
-    use syn::ItemStruct;
-
-    use super::check::rejected;
-    use crate::duration::{
-        Cfg,
-        ekran,
-    };
-
-    fn duration(
-        config: &str,
-        at: &str,
-    ) -> String {
-        return rejected(
-            config,
-            "struct Timeout(core::time::Duration);",
-            at,
-            |config: Cfg, item: ItemStruct| ekran(config, item),
-        );
-    }
-
-    #[test]
-    fn error_named_like_the_count_error_fails_at_the_name() {
-        assert_eq!(
-            duration(
-                "unit = secs, domain = 1..=60, error = TimeoutCountError",
-                "TimeoutCountError",
-            ),
-            "`TimeoutCountError` is also the name of an item typekin \
-            generates beside `Timeout`; choose another name",
-        );
-    }
-
-    #[test]
-    fn error_named_like_the_serde_module_fails_at_the_name() {
-        assert_eq!(
-            duration(
-                "unit = secs, domain = 1..=60, error = timeout_serde, with = \
-                serde",
-                "timeout_serde",
-            ),
-            "`timeout_serde` is also the name of an item typekin generates \
-            beside `Timeout`; choose another name",
         );
     }
 }

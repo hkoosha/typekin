@@ -91,7 +91,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_storage_preserves_generic_arithmetic() {
+    fn wrapping_profile_preserves_generic_arithmetic() {
         let maximum = Wrapped::<NotTraits>::make(u8::MAX);
         let one = Wrapped::<NotTraits>::make(1);
         let result = maximum + one;
@@ -102,7 +102,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_storage_lends_its_raw_value() {
+    fn wrapping_profile_lends_its_raw_value() {
         let raw = 7;
         let value = Wrapped::<NotTraits>::make(raw);
 
@@ -146,6 +146,16 @@ mod tests {
 
         assert!(below < value);
         assert!(same == value);
+    }
+
+    #[test]
+    fn primitive_on_the_left_keeps_self_predicates_on_the_wrapper() {
+        let value = SelfBoundLeft::<OnlySelf>::make(5);
+        let same = 5u64;
+        let below = 4u64;
+
+        assert!(same == value);
+        assert!(below < value);
     }
 
     #[test]
@@ -217,8 +227,8 @@ mod tests {
         value |= 4u32;
         value &= 6u32;
         value ^= 2u32;
-        value <<= 1usize;
-        value >>= 1usize;
+        value <<= 1u32;
+        value >>= 1u32;
 
         assert_eq!(value.raw(), 4);
         assert_panics(|| {
@@ -247,7 +257,7 @@ mod tests {
         let source = Producing::<NotTraits>::make(6);
         let output: Tagged<NotTraits> = source + Producing::make(2);
         let bit_output: Tagged<NotTraits> = source ^ 3u32;
-        let shift_output: Tagged<NotTraits> = source << 1usize;
+        let shift_output: Tagged<NotTraits> = source << 1u32;
 
         assert_eq!(output.raw(), 8);
         assert_eq!(bit_output.raw(), 5);
@@ -262,6 +272,16 @@ mod tests {
 
         assert_eq!(result.raw(), 5);
         assert_eq!(WhereSelf::<OnlySelf>::of(7u8).raw(), 7);
+    }
+
+    #[test]
+    fn primitive_converts_from_a_generic_wrapper() {
+        let tagged = Tagged::<str>::make(70_000);
+        let point = WhereSelf::<OnlySelf>::make(7);
+
+        assert_eq!(u64::from(tagged), 70_000);
+        assert_eq!(u16::try_from(tagged), Err(()));
+        assert_eq!(u8::from(point), 7);
     }
 
     #[test]

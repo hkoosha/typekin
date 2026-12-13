@@ -33,7 +33,6 @@ use syn::{
 use crate::integral::cfg::{
     Cfg,
     Kind,
-    NonZeroPolicy,
     PanicAt,
     Translation,
     translate,
@@ -80,6 +79,7 @@ use crate::zmachinery::zz_lib::{
     Validation,
     check_attributes,
     derive_attr,
+    inlines_validation,
     lint_scope,
     repr_transparent,
     take_derive,
@@ -134,7 +134,6 @@ pub(crate) fn ekran(
     let field_visibility = field.vis.clone();
     attr.visible_value = !is_private(&field_visibility);
     attr.settle(raw, target.has_generics())?;
-    attr.settle_version(raw, &field.ty)?;
     let storage = storage_plan(&mut attr, &target, raw)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
     check_attributes(&item, &LINT_ATTRIBUTES, &ITEM_ATTRS, attr.flags)?;
@@ -299,7 +298,7 @@ fn value_privacy(
             .fail("generic integral types require a private value field");
     }
     if storage.rewrites_field() && cfg.visible_value {
-        return field_visibility.fail(visible_storage(cfg, storage));
+        return field_visibility.fail(visible_storage(storage));
     }
     if cfg.kind == Kind::Float && !cfg.owns_value() {
         cfg.require_private_totality();
@@ -309,20 +308,9 @@ fn value_privacy(
 
 /// Why a visible value field cannot hold `storage`, which rewrites it: the
 /// storage named, and the key that keeps the primitive where one does.
-fn visible_storage(
-    cfg: &Cfg,
-    storage: &StoragePlan,
-) -> &'static str {
-    if storage.wrapping {
-        return "the `wrapping` profile stores the value in `Wrapping`, which \
-            needs a private tuple field";
-    }
-    return match (&storage.base, cfg.non_zero) {
-        (Base::NonZero, NonZeroPolicy::Require) => {
-            "`with = non_zero` stores the value as `NonZero`, which needs a \
-            private tuple field"
-        }
-        (Base::NonZero, _) => {
+fn visible_storage(storage: &StoragePlan) -> &'static str {
+    return match &storage.base {
+        Base::NonZero => {
             "the domain excludes zero, so the value is stored as `NonZero`, \
             which needs a private tuple field; make the field private, or \
             keep the primitive with `without = non_zero`"
@@ -534,7 +522,7 @@ impl IntegralTarget {
         return quote! { #marker<#name> };
     }
 
-    fn uses_generic_names(
+    pub(crate) fn uses_generic_names(
         &self,
         tokens: TokenStream,
     ) -> bool {
@@ -934,6 +922,10 @@ pub(crate) struct Ctx {
     pub(crate) where_clause: TokenStream,
     pub(crate) rhs_ty: Ident,
     pub(crate) validation: TokenStream,
+    /// Whether the checks that run in release builds inline `validation`
+    /// rather than call `__is_valid` (`Maker::validate`): while it is small
+    /// (`zz_lib::inlines_validation`).
+    pub(crate) inline_validation: bool,
     pub(crate) self_raw: TokenStream,
     /// `Self::raw`, through which generated code reads the value.
     pub(crate) raw_fn: Path,
@@ -958,10 +950,6 @@ impl Ctx {
         let mut names = Names::<IntegralName>::default();
         if let Some(name) = cfg.wide.error.named() {
             names.choose(IntegralName::Error, name.clone());
-        }
-        if let Some(name) = cfg.version.as_ref().and_then(|it| it.error.clone())
-        {
-            names.choose(IntegralName::Unsupported, name);
         }
         let names = names.resolve(target.ident.clone());
         let error = cfg
@@ -993,6 +981,7 @@ impl Ctx {
         );
         let validation =
             cfg.validation.emit(&quote! { __value }).to_token_stream();
+        let inline_validation = inlines_validation(&validation);
         let self_raw = storage.extract(quote! { self.0 });
         let failure = match translate(true, cfg.wide.panic_at, false) {
             Some(Translation::Pass) => Some(match &error {
@@ -1012,6 +1001,7 @@ impl Ctx {
             where_clause,
             rhs_ty,
             validation,
+            inline_validation,
             self_raw,
             raw_fn,
             fp_or_panic,
@@ -1332,14 +1322,18 @@ impl Maker {
 
     /// The statements ending a constructor's body: the raw value named
     /// `raw` checked as `check` says, then `Self` built from it, else
-    /// `on_invalid`.
+    /// `on_invalid`. A check that runs only in debug builds calls
+    /// `__is_valid`; one that runs in every build, `validate`.
     pub(crate) fn construction(
         &self,
         raw: TokenStream,
         check: Check,
         on_invalid: OnInvalid,
     ) -> TokenStream {
-        let validation = self.ctx.cfg.validation.emit(&raw);
+        let validation = match check {
+            Check::Validate => self.validate(&raw),
+            Check::Guarded(_) | Check::DebugOnly(_) => self.validate_call(&raw),
+        };
         return self.construction_by(validation, raw, check, on_invalid);
     }
 
@@ -1351,7 +1345,7 @@ impl Maker {
         second: TokenStream,
     ) -> TokenStream {
         let force = self.refine_force();
-        let validation = self.ctx.cfg.validation.emit(&raw);
+        let validation = self.validate_call(&raw);
         let built = self.construct_self(raw);
         let body = validation.construct(
             Check::DebugOnly(CLAMP_VIOLATED),
@@ -1359,6 +1353,37 @@ impl Maker {
             quote! { (#built, #second) },
         );
         return quote! { #force #body };
+    }
+
+    /// The type's validation of `raw` where it runs in release builds: the
+    /// condition itself (`ValidationCfg::emit`) while it is small, else a
+    /// call of `__is_valid` (`validate_call`). A bool-returning call costs
+    /// optimized code (LLVM folds the condition's short circuits into
+    /// selects), so only a condition whose copies cost more is shared.
+    pub(crate) fn validate(
+        &self,
+        raw: &TokenStream,
+    ) -> Validation {
+        if self.ctx.inline_validation {
+            return self.ctx.cfg.validation.emit(raw);
+        }
+        return self.validate_call(raw);
+    }
+
+    /// The type's validation of `raw` as one call of `__is_valid`
+    /// (`make_is_valid`), nothing to check without validation: where it
+    /// never runs in release builds (`debug_assert!`s) or only in constant
+    /// evaluation, and where `validate` shares it.
+    pub(crate) fn validate_call(
+        &self,
+        raw: &TokenStream,
+    ) -> Validation {
+        let is_valid = self.ctx.names.get(IntegralName::IsValidFn);
+        return self
+            .ctx
+            .cfg
+            .validation
+            .emit_call(&quote! { Self::#is_valid }, raw);
     }
 
     /// A constructor named `name` that a proof spares validation
@@ -1410,9 +1435,7 @@ impl Maker {
             (&check, self.storage.refusable(&raw))
             && validation.checks()
         {
-            let constructed = self
-                .target
-                .construct_storage(self.storage.holding(quote! { __value }));
+            let constructed = self.target.construct_storage(quote! { __value });
             let body =
                 validation.construct_stored(on_invalid, stored, constructed);
             return quote! { #force #body };
@@ -1432,13 +1455,17 @@ impl Maker {
     }
 
     /// Primitive conversion targets: lossless ones with `safe`, lossy ones
-    /// without (`lossless`).
+    /// without (`lossless`); `f32` and `f64` only with `into_float`.
     pub(crate) fn cast_targets(
         &self,
         safe: bool,
     ) -> impl Iterator<Item = (Num, TokenStream)> + '_ {
         let held = self.held();
+        let float = self.ctx.cfg.flags.has(IntegralFlag::IntoFloat);
         return Num::items().filter_map(move |target| {
+            if !float && matches!(target, Num::Float(_)) {
+                return None;
+            }
             let cfg = pointer_width_cfg(|width| {
                 return self.lossless(&held, target, width) == safe;
             })?;
@@ -1508,12 +1535,10 @@ impl Maker {
         &self,
         domain_consts: Option<&DomainConsts>,
     ) -> syn::Result<TokenStream> {
-        let core_int = self.make_core_int();
-        let core_float = self.make_core_float();
+        let core_bits = self.make_core_bits();
         let forwards = self.make_forwards();
         let domain_consts = self.make_domain_consts(domain_consts);
         let first = self.make_first()?;
-        let version = self.make_version();
         let make_clamped = self.make_make_clamped();
         let from_f64_clamped = self.make_from_f64_clamped();
         let items = [
@@ -1528,10 +1553,10 @@ impl Maker {
             self.make_precedes(),
             domain_consts,
             first,
-            version,
             self.make_counter(),
             make_clamped,
             from_f64_clamped,
+            self.make_is_valid(),
             self.make_fn_make_try(),
             self.make_or_panic(),
             self.make_or_err(),
@@ -1541,6 +1566,7 @@ impl Maker {
             self.make_rescaled(),
             self.make_typekin_friends(),
             self.make_within_proofs(),
+            self.make_within_check(),
             self.make_refine_proof(),
             self.make_rescale_hulls(),
             self.make_within_source(),
@@ -1552,18 +1578,14 @@ impl Maker {
         let impl_generics = &self.ctx.impl_generics;
         let where_clause = &self.ctx.where_clause;
         return Ok(quote! {
-            #core_int
-            #core_float
+            #core_bits
             #forwards
 
             impl #impl_generics #ty #where_clause {
                 #(#items)*
             }
 
-            #[allow(clippy::unnecessary_cast)]
-            impl #impl_generics #ty #where_clause {
-                #bit_access
-            }
+            #bit_access
         });
     }
 

@@ -1,21 +1,23 @@
 # ADR 0001: Code-generation architecture
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin/`, `typekin-macros/`, `typekin-rt/`; `typekin-macros/src/lib.rs` (`expand`, `expand_hideable`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`, `KonstRow`, `derive_attr`),
-  `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `FlagRow::preset_on`, `FlagRow::preset_off`, `Flag::of`,
-  `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`, `typekin-macros/src/integral/maker.rs` (`ekran`),
-  `typekin-macros/src/ztests/unit/t_order.rs`, `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `AGENTS.md`
-  (Implementation conventions); ADR 0010, ADR 0012, ADR 0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR
-  0030, ADR 0037, ADR 0038, ADR 0039
+  `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`, `KonstRow`, `derive_attr`,
+  `inlines_validation`), `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `FlagRow::preset_on`,
+  `FlagRow::preset_off`, `Flag::of`, `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`,
+  `typekin-macros/src/integral/maker.rs` (`ekran`, `validate`, `validate_call`), `typekin-macros/src/integral/items.rs`
+  (`make_is_valid`), `typekin-macros/src/ztests/unit/t_order.rs`,
+  `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `xscript/shared_bench/bench.py`, `AGENTS.md` (Implementation
+  conventions), `typekin/src/lib.rs` (compile-time tip), `xscript/macro_cost_bench/bench.py`; ADR 0010, ADR 0012, ADR
+  0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR 0026, ADR 0030, ADR 0037, ADR 0038, ADR 0039, ADR 0040
 
 ## Context
 
-Typekin generates a lot of code from several families (integral and float, bitflag, packed, text, duration, bytes,
-marker trees, friends). These are the structural choices about how that code is written: how the crates and modules are
-laid out, what models a generated item, how names, flags and rejected keys are kept, and how emitters and their output
-are ordered. Several were tried the other way first.
+Typekin generates a lot of code from several families (integral and float, bitflag, packed, text, marker trees,
+friends). These are the structural choices about how that code is written: how the crates and modules are laid out, what
+models a generated item, how names, flags and rejected keys are kept, and how emitters and their output are ordered.
+Several were tried the other way first.
 
 Before the one-owner rule, every concept was written down several times in the source (see Evidence), and the emission
 order differed from site to site while being treated as public output.
@@ -35,7 +37,7 @@ order differed from site to site while being treated as public output.
   `src/ztests/` (`unit/`, and `e2e/` with its `machinery/`; ADR 0039). A new generator family may add its own directory
   at the root; any other new level (a directory, a module file under another module, a `mod` declared from a non-root
   module, a `#[path]` module) needs the user's approval. A family without parts stays one file at the root
-  (`src/bitflag.rs`, `src/packed.rs`, `src/duration.rs`, `src/bytes.rs`, `src/friendship.rs`, `src/marker_tree.rs`).
+  (`src/bitflag.rs`, `src/packed.rs`, `src/friendship.rs`, `src/marker_tree.rs`).
 - **`mod.rs` declares, a named child holds the code.** A `mod.rs` holds only module declarations (with their attributes)
   and comments. A directory's own code lives in a child named for what it holds (`integral/maker.rs`,
   `domain/syntax.rs`, `rt/base.rs`), never in `mod.rs` and never in a child named after its parent. Children drop their
@@ -44,8 +46,8 @@ order differed from site to site while being treated as public output.
   private items.
 - **`zz_` marks shared machinery,** never a macro entry point; the `zz_*` files live in `src/zmachinery/`. Shared
   machinery (`zz_*`, `src/domain/`, and `src/zmachinery/rt/` apart from `render/`) never imports a family module. A
-  `zz_*` file that serves one family without a directory ends with that family's name (`zz_methods_bitflag`,
-  `zz_methods_duration`) and imports only that family; a module that serves a family with a directory lives in it.
+  `zz_*` file that serves one family without a directory ends with that family's name (`zz_methods_bitflag`) and imports
+  only that family; a module that serves a family with a directory lives in it.
 
 ### Every concept has one owner
 
@@ -77,33 +79,32 @@ iterate the tables; no per-site list or order array is kept beside one.
   the group `const` (ADR 0010 owns what the groups mean).
 
 - **Generated names come from a names table.** Each family's key enum (`IntegralName`, `BitflagName`, `TextName`,
-  `FriendsName`, `DurationName`, …) implements `zz_names::NameKey`. An emitter that spells a generated public name, or
-  one a user can choose, writes `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!` or
-  `fresh_ident`. The table keeps the defaults and their spans; no logic compares a generated name, decisions use the
-  key. The one exception checks the names a user chose (`error = Name`, `value_name`, a version's `error`, `seal`): each
-  is compared, at the key, with the type and every other item typekin declares beside it (`{Type}ParseError`,
-  `{Type}CountError`, a bitflag's value type, `{Type}Values`, a duration's Serde module, a `friends` protocol's
-  capability traits, the other chosen names), and a chosen name may not take the reserved `__` prefix
+  `FriendsName`, …) implements `zz_names::NameKey`. An emitter that spells a generated public name, or one a user can
+  choose, writes `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!` or `fresh_ident`. The
+  table keeps the defaults and their spans; no logic compares a generated name, decisions use the key. The one exception
+  checks the names a user chose (`error = Name`, `value_name`, `seal`): each is compared, at the key, with the type and
+  every other item typekin declares beside it (`{Type}ParseError`, a bitflag's value type, `{Type}Values`, a `friends`
+  protocol's capability traits, the other chosen names), and a chosen name may not take the reserved `__` prefix
   (`zz_names::check_beside`, run as `Envelope::export` adds each re-export). rustc would otherwise report `E0428` at the
   attribute.
 
 - **Generated names cannot capture the caller's.** The hidden module sees the caller's items through `use super::*`, so
   every name generated code introduces is reserved: a type-namespace name that can meet a user's (a protocol trait such
-  as `__Make`, `__Seal`, `__AddRhs`, a runtime token, a private helper item such as bytes' `__Hex`, `__Rejection`,
-  `__encode`, a Serde visitor) defaults to a `__` prefix, as do generic parameters (`__T`, `__F`, `'__de`) and every
-  generated local and parameter (`__value`, `__raw`, `__rhs`); `Self` names the type wherever the scope allows.
-  `Span::mixed_site()` alone is not enough: it keeps a caller's callback from resolving to a local, but a caller's
-  lowercase `const`, `static`, or unit struct of the local's name still turns the binding into a pattern. Primitives are
-  written `::core::primitive::u8` (`N`, `F`, and `Num` are `ToTokens`), which a caller's `type u8 = u16;` cannot shadow;
-  `#[repr(..)]` keeps the bare name. The same holds for the literal macro's `macro_rules!` arms and for the source
-  typekin emits verbatim, the proof engines `domain/within_const.rs` and `integral/rescale_const.rs`: their parameters
-  and locals are `__`-prefixed and their primitives `::core::primitive::u128`. Names starting with `__` are typekin's; a
-  caller's own `__` names may collide (`src/ztests/e2e/fx_hygiene.rs`), and a key may not choose one.
+  as `__Make`, `__Seal`, `__AddRhs`, a runtime token, a private helper item such as `__{Type}Storage`, a Serde visitor)
+  defaults to a `__` prefix, as do generic parameters (`__T`, `__F`, `'__de`) and every generated local and parameter
+  (`__value`, `__raw`, `__rhs`); `Self` names the type wherever the scope allows. `Span::mixed_site()` alone is not
+  enough: it keeps a caller's callback from resolving to a local, but a caller's lowercase `const`, `static`, or unit
+  struct of the local's name still turns the binding into a pattern. Primitives are written `::core::primitive::u8`
+  (`N`, `F`, and `Num` are `ToTokens`), which a caller's `type u8 = u16;` cannot shadow; `#[repr(..)]` keeps the bare
+  name. The same holds for the literal macro's `macro_rules!` arms and for the source typekin emits verbatim, the proof
+  engines `domain/within_const.rs` and `integral/rescale_const.rs`: their parameters and locals are `__`-prefixed and
+  their primitives `::core::primitive::u128`. Names starting with `__` are typekin's; a caller's own `__` names may
+  collide (`src/ztests/e2e/fx_hygiene.rs`), and a key may not choose one.
 
 - **Rejected keys are a table, reported at the key.** `parse_inner` reads every `key = value` list at a `Site` (`Root`,
-  `FixedProfile`, `Version`, `Nested`, `Packed`, `Text`, `Bytes`, `Refine`, `Duration`). `REJECTIONS` holds
-  `(Site, Key, message)` rows, and `rejection(site, key)` is asked before the family sees the key, so a key a site rules
-  out is reported at the key, not at the call site or the value:
+  `FixedProfile`, `Nested`, `Packed`, `Text`, `Refine`). `REJECTIONS` holds `(Site, Key, message)` rows, and
+  `rejection(site, key)` is asked before the family sees the key, so a key a site rules out is reported at the key, not
+  at the call site or the value:
 
   ``` text
   error: unsafe_code belongs on the bitflag root, not in integral = [..]
@@ -112,11 +113,11 @@ iterate the tables; no per-site list or order array is kept beside one.
   A key the family does not take is named by the site where that is clearer (`` `packed` does not support `KEY` ``,
   `` `refine = [..]` takes `domain` and `valid`, not `KEY` ``) and is an unknown attribute elsewhere.
 
-- **Operations, forwards and profiles are rows.** `OpSpec` rows in `OPS` (the operators), `CoreFwd` rows in `CORE_INT`,
-  `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII` (every generated function that calls the primitive function of its own name,
-  shared by the integral and float forwards, the runtime's primitive layer, and `domain` typing), and one `ProfileSpec`
-  per profile in `PROFILES`. How a row becomes generated code (slots, `Maker::compute`, construction, `translate`) is
-  ADR 0020.
+- **Operations, forwards and profiles are rows.** `OpSpec` rows in `OPS` (the operators), `CoreFwd` rows in the integer
+  group tables (`CORE_BITS`, …, `CORE_STRICT`), `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII` (every generated function that
+  calls the primitive function of its own name, shared by the integral and float forwards, the runtime's primitive
+  layer, and `domain` typing), and one `ProfileSpec` per profile in `PROFILES`. How a row becomes generated code (slots,
+  `Maker::compute`, construction, `translate`) is ADR 0020.
 
 - **Each table asserts its order.** Every table keeps one compile-time assertion that row `i` holds variant `i`, so a
   new name is a variant plus its row:
@@ -182,6 +183,15 @@ iterate the tables; no per-site list or order array is kept beside one.
 - **Refactors leave the output alone.** A refactor keeps the set of generated items and the tokens inside each item
   unchanged, compared with `expandem` over every `src/ztests/e2e` file with a typekin attribute, order-insensitively and
   ignoring trailing commas and spacing. An intended output change is its own decision.
+- **Validation is written once where its copies cost.** A validated integral or float wrapper emits one private
+  `#[inline(always)]` `__is_valid(raw) -> bool` (names table, reserved `__`), `const` wherever a const item may run
+  validation. Checks that never run in release builds (the `debug_assert!`s of `_proven`, `_within`, `_rescaled`, and
+  the clamping constructors) and checks that run only in constant evaluation (`WITHIN_TABLE`, the `Within` proofs' table
+  tier, ADR 0026) call it. Checks that run in release builds (`try_make`, the `_or_panic` family, `FromStr`, `map`,
+  `within_read`, the bitflag root's nested validation) repeat the condition while it has at most 128 tokens
+  (`zz_lib::inlines_validation`, decided once per wrapper) and call `__is_valid` above that: a bool-returning call
+  changes optimized code, and a small condition's copies cost nothing measurable (Evidence). `typekin` friends'
+  constructors keep their own checks, which skip what the friend implies (ADR 0025).
 - **No compatibility or migration code.** Typekin assumes no users before 1.0.0: a breaking syntax change ships without
   aliases, legacy parsing, or diagnostics that explain what changed.
 
@@ -198,6 +208,74 @@ The source did not get smaller, against the estimate made beforehand (about 29.2
 after): the tables and shared emitters removed about 750 lines, and the slot/`compute`/`translate` model and the
 function-attribute rule (ADR 0019) added them back while the old helper layer and both operator paths still stood. The
 gain is one place per concept, not fewer lines.
+
+### `__is_valid`
+
+`xscript/shared_bench/bench.py --runs 5` (rustc 1.102.0-nightly cb1dc3302 2026-12-11, x86_64-unknown-linux-gnu, a
+consumer's `cargo check` in the dev profile, so the proc macro unoptimized; 100 wrappers per shape; the least and the
+median of 5 runs, alternated between the trees on a shared, loaded machine; expansion from `-Zmacro-stats`, the whole
+crate). Base is `3a7f03d`; "always" calls `__is_valid` at every check (commits `a6033e9`..`799291e`, with ADR 0026's and
+ADR 0024's changes); "final" inlines conditions of at most 128 tokens at the checks that run in release builds
+(`4622236`):
+
++------------------------------------+---------+--------------+--------------+------------+-------------+
+| shape                              | tree    | `check` best | `check` med. | exp. lines | exp. bytes  |
++====================================+=========+=============:+=============:+===========:+============:+
+| `domain = {200 values}` on `u32`   | base    | 9.67 s       | 9.86 s       | 359,240    | 53,916,350  |
++------------------------------------+---------+--------------+--------------+------------+-------------+
+|                                    | always  | 7.11 s       | 7.32 s       | 276,840    | 18,569,270  |
++------------------------------------+---------+--------------+--------------+------------+-------------+
+|                                    | final   | 7.20 s       | 7.40 s       | 276,840    | 18,569,270  |
++------------------------------------+---------+--------------+--------------+------------+-------------+
+| `domain = 1..=1000` on `u32`       | base    | 2.16 s       | 2.19 s       | 248,220    | 11,358,970  |
++------------------------------------+---------+--------------+--------------+------------+-------------+
+|                                    | always  | 2.13 s       | 2.15 s       | 248,420    | 11,361,290  |
++------------------------------------+---------+--------------+--------------+------------+-------------+
+|                                    | final   | 2.18 s       | 2.19 s       | 248,420    | 11,373,890  |
++------------------------------------+---------+--------------+--------------+------------+-------------+
+
+A roster's condition (about 200 comparisons) was copied into about ten constructors: one copy cuts its expansion from
+539 KB to 186 KB per wrapper and `cargo check` by about a quarter. A one-interval condition is a dozen tokens; sharing
+it changes nothing measurable (the added `__is_valid` is 0.1% of the expansion).
+
+The always-call version failed assembly comparisons (ADR 0040; `test_domain_asm`, `test_error_asm`, `test_cross_asm`)
+that the inline condition passes: a bool-returning helper materializes the condition as a value, whose short circuits
+LLVM then folds differently. In `asm_case_domain_int.rs`, `wrapped_bounded` (`(abs in ..=1000) & !mul(7)`) took 11
+instructions against the raw 9 at opt-levels 2 and 3 (an `abs` by `neg`/`cmovs` in place of `lea`/`cmp`;
+`domain_int_is_never_longer_than_written` failed too) and 13 against 12 on AArch64 at opt-level 3; `wrapped_code` and
+`wrapped_code64` (`(count_ones in {1}) | (rem_euclid(16) in {3})`) differed at opt-levels `s` and `z` on the host and
+`z` on ARMv7. In `asm_case_error.rs`, `wrapped_error_from_str` (`..=60000`) differed at opt-levels 1, `s`, and `z` (17
+instructions against 15 at `z`). The largest condition of any assembly case, `(-5..12 | 87..) & !{10} & !mul(3)`, has
+about 45 tokens: 128 keeps every case inline with room, while a roster of a dozen values or more is shared.
+
+### An optimized proc macro
+
+Typekin's expansion runs on every rebuild of a consumer crate, and cargo builds proc macros unoptimized in the `dev`
+profile; the crate docs (`typekin/src/lib.rs`) and the README recommend `[profile.dev.build-override] opt-level = 3`.
+Measured 2026-12-12 on branch `wt/cost` (this repository with the Phase 10 macro-cost changes) with
+`xscript/macro_cost_bench/bench.py --runs 3`, once plain and once with `--opt3`: best of 3 of `touch` and
+`cargo +nightly rustc --profile check -- -Ztime-passes` with the dependencies built; rustc 1.102.0-nightly (cb1dc3302
+2026-12-11), x86_64-unknown-linux-gnu, 32 threads. Seconds, `cargo check` wall time / `macro_expand_crate`:
+
++-----------------------------------------------+---------------+---------------+
+| Case                                          | unoptimized   | `opt-level 3` |
++===============================================+==============:+==============:+
+| 200 `bitflag(repr = u8)`, three variants      | 3.78 / 0.98   | 3.62 / 0.64   |
++-----------------------------------------------+---------------+---------------+
+| 100 `integral(domain = 1..=N)` on `u32`       | 2.35 / 0.76   | 2.13 / 0.47   |
++-----------------------------------------------+---------------+---------------+
+| 100 `saturating(domain = 1..=N)` on `u32`     | 1.07 / 0.35   | 0.93 / 0.22   |
++-----------------------------------------------+---------------+---------------+
+| 60 `integral` on `u32` with a lens union      | 1.40 / 0.47   | 1.17 / 0.28   |
++-----------------------------------------------+---------------+---------------+
+| 100 `Within` targets of one wrapper source    | 2.99 / 0.99   | 2.56 / 0.55   |
++-----------------------------------------------+---------------+---------------+
+| one `f64` domain of 4800 intervals            | 2.13 / 0.42   | 1.93 / 0.22   |
++-----------------------------------------------+---------------+---------------+
+
+Expansion takes 34 to 48% less, `cargo check` 4 to 16%: the rest is rustc on the output. The first build after a clean
+pays once for the optimized proc macro and its dependencies: a crate of one wrapper checked from scratch in 2.9 s
+unoptimized and 10.4 s optimized (`CARGO_BUILD_JOBS=6`).
 
 ## Rejected alternatives
 

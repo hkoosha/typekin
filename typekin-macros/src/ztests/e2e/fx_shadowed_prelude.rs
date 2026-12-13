@@ -493,19 +493,6 @@ pub(crate) mod shadowed {
         pub(crate) access: u8,
     }
 
-    #[typekin::friends(
-        relation = (u32, u8),
-        scope = declared_protocol,
-        extra_caps = [Declared],
-    )]
-    pub(crate) struct DeclaredProtocol;
-
-    impl DeclaredProtocol {
-        fn of_parts(_: (u32, u8)) -> Self {
-            return Self;
-        }
-    }
-
     impl Document {
         fn of_parts(parts: (u32, u8)) -> Self {
             return Self {

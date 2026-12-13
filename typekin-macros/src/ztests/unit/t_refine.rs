@@ -118,17 +118,6 @@ mod subset {
     }
 
     #[test]
-    fn non_zero_folds_into_both_domains() {
-        let input = "with = non_zero, domain = ..=100, refine = ..=50";
-        let resolved = resolution(input, N::U008);
-        assert!(resolved.is_ok(), "{input}: {:?}", resolved.err());
-        let config = resolved.unwrap();
-
-        assert_eq!(config.validation.domain_text(), "(..=50) & !{0}");
-        assert_eq!(config.validation.api_domain_text(), "(..=100) & !{0}");
-    }
-
-    #[test]
     fn rejects_refine_without_domain() {
         let input = "refine = ..=50";
         let error = resolve_error(input, N::U008);
@@ -464,11 +453,8 @@ mod proofs {
         config
             .validation
             .resolve(N::U008.into(), MathProvider::Core)?;
-        let storage = StoragePlan::new(
-            N::U008,
-            config.requires_non_zero_storage(),
-            false,
-        );
+        let storage =
+            StoragePlan::new(N::U008, config.requires_non_zero_storage());
         return ekran_with(
             format_ident!("Pct"),
             Box::new(config),
@@ -632,23 +618,12 @@ mod proofs {
     }
 
     #[test]
-    fn domain_consts_need_their_removal_beside_refine_callbacks() {
+    fn domain_consts_drop_beside_refine_callbacks() {
         let input = "domain = ..=100, refine = [valid = is_even]";
-        let expansion = expansion_of(input);
-        assert!(expansion.is_err(), "{input}");
-        let error = expansion.unwrap_err();
+        let expansion = expanded(input);
 
-        assert_eq!(
-            error.to_string(),
-            "`MIN` and `MAX` need the smallest and the largest valid value at \
-            expansion time, but `valid = is_even` is opaque; add \
-            `without = domain_consts`"
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("is_even").unwrap(),
-            "{input}"
-        );
+        assert!(!expansion.contains("pub const DOMAIN"), "{expansion}");
+        assert!(!expansion.contains("pub const MIN"), "{expansion}");
     }
 
     #[test]

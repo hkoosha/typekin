@@ -70,18 +70,13 @@ mod tests {
     }
 
     #[test]
-    fn runtime_duration_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_DURATION_CONST);
-    }
-
-    #[test]
     fn runtime_bitflag_traits_are_const_under_nightly_konst() {
         assert_compiles(&LITERAL, &RUNTIME_BITFLAG_CONST);
     }
 
     #[test]
-    fn runtime_bytes_and_packed_base_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_BYTES_PACKED_CONST);
+    fn runtime_packed_base_traits_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &RUNTIME_PACKED_CONST);
     }
 }
 
@@ -112,15 +107,5 @@ mod refine {
     #[test]
     fn refine_generic_type_proves_only_where_instantiated() {
         assert_compiles(&LITERAL, &REFINE_GENERIC_UNINSTANTIATED);
-    }
-}
-
-#[cfg(test)]
-mod clippy {
-    use super::*;
-
-    #[test]
-    fn duration_serde_module_passes_clippy() {
-        assert_compiles(&CLIPPY, &DURATION_SERDE_MODULE);
     }
 }

@@ -110,8 +110,4 @@ z-check-expansions:
 new it:
   file="$(printf '%s' '{{ it }}' | tr '-' '_')"; \
   printf 'fn main(){}\n' > "{{ macros }}/examples/my_$file.rs"; \
-  printf 'fn main(){}\n' > "{{ macros }}/examples/my_${file}_exp.rs"; \
-  printf \
-    '[[example]]\nname = "my_%s"\npath = "examples/my_%s.rs"\n[[example]]\nname = "my_%s_exp"\npath = "examples/my_%s_exp.rs"\n' \
-    "$file" "$file" "$file" "$file" \
-    >> '{{ macros }}/Cargo.toml'
+  printf 'fn main(){}\n' > "{{ macros }}/examples/my_${file}_exp.rs"

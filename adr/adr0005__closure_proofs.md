@@ -1,7 +1,7 @@
 # ADR 0005: Closure proofs
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-11)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/domain/closure.rs` (`ResolvedDomain::closure`, `analyze`, `intervals`, `interval_count`,
   `fits`, `fits_in`, `excludes_in`, `successor_closed`, `EVIDENCE`, `MAX_INTERVALS`),
   `typekin-macros/src/domain/within.rs` (`Shape`, `sample`, `ResolvedDomain::values`, `MAX_EVALUATIONS`, `MAX_PIECES`),
@@ -10,14 +10,15 @@
   `prove_target`, `op_closure`, `DEFAULT_BUDGET`, `MAX_BUDGET`), `typekin-macros/src/integral/compute.rs` (`panicking`,
   `check_free`, `unproven`), `typekin-macros/src/integral/cfg.rs` (`settle_proven`),
   `typekin-macros/src/integral/items.rs` (`make_proven`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Structural`,
-  the `proof` column of `CORE_INT`), `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg::neg_closed`,
-  `abs_closed`), `typekin-macros/src/domain/int.rs` and `typekin-macros/src/domain/float.rs` (`symmetric`,
-  `abs_closed`), `typekin-macros/src/ztests/unit/t_domain_closure.rs`,
-  `typekin-macros/src/ztests/unit/t_domain_prover.rs`, `typekin-macros/src/ztests/unit/t_proof.rs`,
-  `typekin-macros/src/ztests/e2e/test_domain.rs`, `typekin-macros/examples/my_proven.rs`, README "The Catch"; ADR 0002
-  (domain), ADR 0003 (pointer widths), ADR 0006 (`refine`), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0011
-  (`unsafe_code`), ADR 0014 (profiles, `next`), ADR 0016 (`saturating`), ADR 0020 (slots), ADR 0021 (checked forms), ADR
-  0026 (`Within`), ADR 0029 (packed)
+  the `proof` column of the integer group tables), `typekin-macros/src/zmachinery/zz_lib.rs`
+  (`ValidationCfg::neg_closed`, `abs_closed`), `typekin-macros/src/domain/int.rs` and
+  `typekin-macros/src/domain/float.rs` (`symmetric`, `abs_closed`),
+  `typekin-macros/src/ztests/unit/t_domain_closure.rs`, `typekin-macros/src/ztests/unit/t_domain_prover.rs`,
+  `typekin-macros/src/ztests/unit/t_proof.rs`, `typekin-macros/src/ztests/e2e/test_domain.rs`,
+  `typekin-macros/examples/my_proven.rs`, `xscript/select_asm/count.py`, README "The Catch"; ADR 0002 (domain), ADR 0003
+  (pointer widths), ADR 0006 (`refine`), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0011 (`unsafe_code`), ADR
+  0014 (profiles, `next`), ADR 0016 (`saturating`), ADR 0020 (slots), ADR 0021 (checked forms), ADR 0026 (`Within`), ADR
+  0029 (packed)
 
 ## Context
 
@@ -31,8 +32,8 @@ Something has to know that the result is in range.
 
 - typekin proves closure itself at expansion time: interval arithmetic over the resolved domain. For an operation, a
   right-hand side and an overflow policy, `ResolvedDomain::closure` answers `Proven` (every result of valid operands is
-  valid at every pointer width), `Refuted` (a counterexample), `Unknown` (the hull of reachable results), `Ineligible`
-  (the first atom it cannot read), or `Unevidenced` (no written evidence for the rule).
+  valid at every pointer width), `Refuted` (a counterexample), `Unknown` (the hull of reachable results), or
+  `Ineligible` (the first atom it cannot read).
 
 - A proven result constructs through `_proven`, which skips validation, keeps
   `::core::debug_assert!(validation, "typekin closure proof violated")`, and builds through the normal storage path. It
@@ -62,11 +63,11 @@ Something has to know that the result is in range.
   +------------------------------------------------------------------------------------+--------------+
   | checked forms of operators with wrapping arithmetic                                | `Wrapping`   |
   +------------------------------------------------------------------------------------+--------------+
-  | `core_int` forwards `checked_*`, `strict_*`, `midpoint`, `isqrt`, `unbounded_shr`  | `Checked`    |
+  | integer forwards `checked_*`, `strict_*`, `midpoint`, `isqrt`, `unbounded_shr`     | `Checked`    |
   +------------------------------------------------------------------------------------+--------------+
-  | `core_int` forwards `saturating_*`                                                 | `Saturating` |
+  | integer forwards `saturating_*`                                                    | `Saturating` |
   +------------------------------------------------------------------------------------+--------------+
-  | `core_int` forwards `wrapping_*`, `abs`, `rem_euclid`, `div_euclid`                | `Wrapping`   |
+  | integer forwards `wrapping_*`, `abs`, `rem_euclid`, `div_euclid`                   | `Wrapping`   |
   +------------------------------------------------------------------------------------+--------------+
 
   A plain operator panics with overflow checks and wraps without them (Cargo's `overflow-checks`, ADR 0009); the wrapped
@@ -88,10 +89,11 @@ Something has to know that the result is in range.
   `` … takes no `prove` ``).
 - The domain's values must be a union of intervals at every width. `ResolvedDomain::intervals` reads its plain intervals
   on the value, else the exact form `ResolvedDomain::values(width)` where that form has modulus 1 (E15). Holes (`!{c}`,
-  `!(a..b)`, the `!= 0` of `with = non_zero`) and lenses with breakpoints only (`abs`, `abs_diff`, `div_euclid`,
-  `isqrt`, `leading_zeros`, `is_power_of_two`, …) are eligible, and so is `ilog2`, which typing has already turned into
-  intervals (ADR 0002). Periodic atoms (`mul`, `rem_euclid`, `trailing_zeros`), lenses without a shape (`count_ones`),
-  and forms over the caps (`MAX_EVALUATIONS`, `MAX_PIECES`) are ineligible, reported with their atom.
+  `!(a..b)`, the `!= 0` of packed's `with = non_zero`) and lenses with breakpoints only (`abs`, `abs_diff`,
+  `div_euclid`, `isqrt`, `leading_zeros`, `is_power_of_two`, …) are eligible, and so is `ilog2`, which typing has
+  already turned into intervals (ADR 0002). Periodic atoms (`mul`, `rem_euclid`, `trailing_zeros`), lenses without a
+  shape (`count_ones`), and forms over the caps (`MAX_EVALUATIONS`, `MAX_PIECES`) are ineligible, reported with their
+  atom.
 - **One owner.** Every reader of the domain's intervals takes them from `intervals`: closure proofs, the obligations
   (`fits`, `excludes_in`), `next`'s `successor_closed` (ADR 0014), and the budget (`interval_count`). A hole counts the
   intervals it leaves against the budget: `..=100 & !{10} & !{20}` has 3.
@@ -100,8 +102,10 @@ Something has to know that the result is in range.
 
 - Proofs need formal evidence; tests serve only as regression checks. Each rule has a written lemma over the exact
   integers, with the per-width bounds as parameters (E1-E15 below); no solver or model checker is involved.
-- Only the `ClosureOp` × `Policy` × `Rhs` combinations listed in `EVIDENCE` may return `Closure::Proven`; any other
-  answers `Closure::Unevidenced`, and `prove` reports it.
+- Only the `ClosureOp` × `Policy` × `Rhs` combinations listed in `EVIDENCE` may return `Closure::Proven`. Every
+  combination the prover asks is listed: a unit test (`t_domain_closure.rs`) enumerates them from the operators' closure
+  questions (`op_closure`) and the `core_int` rows' proofs, and `closure` asserts it (decided 2026-12-12; the
+  `Closure::Unevidenced` answer it replaced was unreachable).
 
 ### Budget and the `proven` flag
 
@@ -123,8 +127,9 @@ at every pointer width for valid operands:
 - **`-x`**: a signed domain excludes `MIN` (E14); the wrapping form computes the same.
 
 `valid` callbacks only reject more values, so the domain alone decides an obligation. Under `unsafe_code = allow` a
-proven `+`, `-`, `*` is written `unchecked_*` (U3), with a `debug_assert!` of the fact (ADR 0011). A proof never changes
-a signature: it changes how a form is computed and adds the doc line.
+proven `+`, `-`, `*` is written `unchecked_*` (U3), with a `debug_assert!` of the fact (ADR 0011); `int`'s raw operator
+becomes the same `unchecked_*` under the same overflow obligation, though it has no check for the proof to remove. A
+proof never changes a signature: it changes how a form is computed and adds the doc line.
 
 ### Structural `Neg` and `abs`
 
@@ -132,6 +137,10 @@ a signature: it changes how a form is computed and adds the doc line.
   `Neg` for symmetric atoms (`-a..=a`, `!{0}`, `mul(c)`, images of `unsigned_abs`/`abs`), and `abs` additionally for
   intervals with a non-negative lower bound and the positive predicates (`is_positive`, `is_power_of_two`; floats
   `is_sign_positive`); `&` and `|` keep the property. No callbacks.
+- `signum` skips validation the same way where every result it can give is valid at every width: an integer domain holds
+  `-1` where it has a negative value and `1` where it has a positive one (read from its intervals); a float domain holds
+  `-1.0` where it may admit a sign-negative number, `1.0` where it may admit a sign-positive one, and NaN of both signs
+  where it admits NaN (`core` leaves the sign of `signum(NaN)` open). No callbacks.
 - These proofs do not depend on `proven` or the budget, and they cover floats, which have no closure proofs (ADR 0004).
   `prove = [neg]` and `prove = [abs]` accept them.
 
@@ -142,8 +151,8 @@ a signature: it changes how a form is computed and adds the doc line.
   never consults it, so `prove` cannot change which `_proven` paths exist. It raises the budget like `max_proof_budget`.
 - An entry names an operator by its `core::ops` method (`add`, `sub`, `mul`, `div`, `rem`, `bitand`, `bitor`, `bitxor`,
   `shl`, `shr`, `not`, `neg`; a same-type right-hand side), the same with a primitive integer or friend right-hand side
-  (`div(u8)`), or a `core_int` method that has a proof (`midpoint`, `isqrt`, `wrapping_add`, …). An operator's checked
-  forms are the operator's (ADR 0021) and are not listed separately.
+  (`div(u8)`), or an integer `core_*` method that has a proof (`midpoint`, `isqrt`, `wrapping_add`, …). An operator's
+  checked forms are the operator's (ADR 0021) and are not listed separately.
 
 ``` rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
@@ -159,8 +168,7 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 Likewise `domain = ..=100 & !{50}` with `prove = [div]` reports that `100 / 2 = 50` lies outside the domain. A
 counterexample that holds only at some widths ends in `at {width}-bit pointer width`. Without a counterexample the error
 names the reachable results (`` cannot prove `{expression}`: results may reach {lo}..={hi}, outside `{domain}` ``); an
-ineligible domain names its atom (`` `prove` needs an interval domain; `{atom}` is opaque to closure proofs ``), and a
-rule without evidence says so (`` cannot prove `{expression}`: typekin has no written evidence for this rule ``). Other
+ineligible domain names its atom (`` `prove` needs an interval domain; `{atom}` is opaque to closure proofs ``). Other
 errors: an unknown or ungenerated operation, a right-hand side type on a method or one that is neither a primitive
 integer nor a friend, no domain, `valid` callbacks, the `checked` profile, a float type
 (`closure proofs support integer wrappers only`).
@@ -352,6 +360,15 @@ regression checks; they are not the evidence. `t_proof.rs` checks proven and unp
 obligations, the U3 tokens, and the `prove` diagnostics (a wide lens domain's proof, a hole's counterexample);
 `test_domain.rs` uses `prove` lists over a lens domain and a domain with a hole.
 
+### Structural `signum`
+
+`signum` of an `i32` with `domain = -1..=1`, measured as ADR 0004's closed float forwards are
+(`xscript/select_asm/count.py`, probe `sign_signum`: x86_64-unknown-linux-gnu, rustc 1.102.0-nightly (cb1dc3302
+2026-12-11), `--release`, opt-level 3, `codegen-units = 1`, one deterministic build each, before `wt/base10`
+(`3a7f03d`)): 2 instructions before and after. LLVM already drops the check from the result's range, so release code
+gains nothing; the gain is that the forward exists under `checked`, and its correctness rests on the sweeps
+(`t_domain_prover.rs`, `facts::signum_closed_holds_on_every_value`).
+
 ## Rejected alternatives
 
 - **Letting LLVM find closure from `assert_unchecked(valid(raw))` on every field read.** LLVM learns one interval plus
@@ -380,7 +397,7 @@ obligations, the U3 tokens, and the `prove` diagnostics (a wide lens domain's pr
   0026).
 - **`prove` entries named by the operator flags (`math_div`).** The operator flags are preset flags the profiles set
   (ADR 0014), named nowhere in the configuration; the `core::ops` method names the operator as Rust does, beside the
-  `core_int` method names.
+  integer `core_*` method names.
 - **Proofs that remove typekin's prechecks of rustc's checks.** A configuration in which typekin prechecked what rustc
   checks (division by zero, `MIN / -1`, the panics of `ilog2`, `isqrt` and `next_power_of_two`) in every build let a
   proof remove those prechecks, and under `unsafe_code = allow` assume a proven divisor nonzero. With rustc's checks

@@ -141,16 +141,6 @@ mod integer {
     }
 
     #[test]
-    fn non_zero_alone_is_a_domain() {
-        let min = NonZeroOnly::MIN.raw();
-        let max = NonZeroOnly::MAX.raw();
-
-        assert_eq!(min, 1);
-        assert_eq!(max, u8::MAX);
-        assert_eq!(NonZeroOnly::DOMAIN, "!{0}");
-    }
-
-    #[test]
     fn bitflag_value_type_publishes_them_on_request() {
         let min = ModeValue::MIN.raw();
         let max = ModeValue::MAX.raw();
@@ -178,6 +168,47 @@ mod pointer_width_64 {
 }
 
 #[cfg(test)]
+mod unvalidated {
+    use super::*;
+
+    #[test]
+    fn unsigned_publishes_the_raw_extremes() {
+        let min = Plain::MIN.raw();
+        let max = Plain::MAX.raw();
+
+        assert_eq!(min, u8::MIN);
+        assert_eq!(max, u8::MAX);
+    }
+
+    #[test]
+    fn signed_publishes_the_raw_extremes() {
+        let min = PlainSigned::MIN.raw();
+        let max = PlainSigned::MAX.raw();
+
+        assert_eq!(min, i16::MIN);
+        assert_eq!(max, i16::MAX);
+    }
+
+    #[test]
+    fn usize_publishes_the_host_extremes() {
+        let min = PlainSize::MIN.raw();
+        let max = PlainSize::MAX.raw();
+
+        assert_eq!(min, usize::MIN);
+        assert_eq!(max, usize::MAX);
+    }
+
+    #[test]
+    fn float_publishes_the_infinities() {
+        let min = PlainFloat::MIN.raw();
+        let max = PlainFloat::MAX.raw();
+
+        assert_eq!(min, f64::NEG_INFINITY);
+        assert_eq!(max, f64::INFINITY);
+    }
+}
+
+#[cfg(test)]
 // The absence checks name constants (`MIN`) where a function would go.
 #[allow(non_snake_case)]
 mod absence {
@@ -192,10 +223,46 @@ mod absence {
     }
 
     #[test]
-    fn no_domain_publishes_none() {
-        assert_no_associated_fn!(Plain, MIN);
-        assert_no_associated_fn!(Plain, MAX);
+    fn no_domain_publishes_no_domain() {
         assert_no_associated_fn!(Plain, DOMAIN);
+        assert_no_associated_fn!(PlainSigned, DOMAIN);
+        assert_no_associated_fn!(PlainSize, DOMAIN);
+        assert_no_associated_fn!(PlainFloat, DOMAIN);
+    }
+
+    #[test]
+    fn without_domain_consts_publishes_none_without_a_domain() {
+        assert_no_associated_fn!(PlainQuiet, MIN);
+        assert_no_associated_fn!(PlainQuiet, MAX);
+        assert_no_associated_fn!(PlainQuiet, DOMAIN);
+    }
+
+    #[test]
+    fn callback_without_a_domain_publishes_none() {
+        assert_no_associated_fn!(PlainOdd, MIN);
+        assert_no_associated_fn!(PlainOdd, MAX);
+        assert_no_associated_fn!(PlainOdd, DOMAIN);
+    }
+
+    #[test]
+    fn callback_publishes_none_by_default() {
+        assert_no_associated_fn!(Odd, MIN);
+        assert_no_associated_fn!(Odd, MAX);
+        assert_no_associated_fn!(Odd, DOMAIN);
+    }
+
+    #[test]
+    fn domain_without_a_form_publishes_none_by_default() {
+        assert_no_associated_fn!(Sparse, MIN);
+        assert_no_associated_fn!(Sparse, MAX);
+        assert_no_associated_fn!(Sparse, DOMAIN);
+    }
+
+    #[test]
+    fn float_lens_publishes_none_by_default() {
+        assert_no_associated_fn!(Magnitude, MIN);
+        assert_no_associated_fn!(Magnitude, MAX);
+        assert_no_associated_fn!(Magnitude, DOMAIN);
     }
 
     #[test]

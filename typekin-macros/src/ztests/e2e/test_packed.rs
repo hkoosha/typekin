@@ -345,6 +345,39 @@ mod nesting {
     }
 
     #[test]
+    fn eleven_bit_record_round_trips_in_an_eleven_bit_window() {
+        let eleven = Eleven::make(ElevenValues {
+            low: 0xFF,
+            level: Level::try_make(5).unwrap(),
+        });
+        let holder = ElevenHolder::make(ElevenHolderValues {
+            eleven,
+            level: Level::try_make(1).unwrap(),
+        });
+
+        assert_eq!(holder.eleven(), eleven);
+        assert_eq!(holder.level(), Level::try_make(1).unwrap());
+        assert_eq!(holder.raw(), eleven.raw() << 5 | 1);
+        assert_eq!(ElevenHolder::try_make(holder.raw()), Ok(holder));
+    }
+
+    #[test]
+    fn eight_bit_record_round_trips_in_a_window_narrower_than_its_hull() {
+        for raw in 1..=3u8 {
+            let slack = Slack::make(SlackValues {
+                trit: Trit::try_make(raw).unwrap(),
+            });
+            let holder = SlackHolder::make(SlackHolderValues {
+                slack,
+                tag: Tag::try_make(63).unwrap(),
+            });
+
+            assert_eq!(holder.slack(), slack, "{raw}");
+            assert_eq!(holder.raw(), 63 << 2 | raw, "{raw}");
+        }
+    }
+
+    #[test]
     fn every_bitflag_value_round_trips_in_a_narrow_window() {
         for bits in 0..=0b111u8 {
             let access = AccessValue::try_make(bits).unwrap();

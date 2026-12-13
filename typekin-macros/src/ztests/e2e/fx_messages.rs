@@ -20,7 +20,7 @@ pub(crate) fn is_name(value: &str) -> bool {
 }
 
 /// A domain verdict.
-#[typekin::integral(domain = 200..=60000)]
+#[typekin::integral(domain = 200..=60000, with = core_saturating)]
 pub(crate) struct IntervalMs(u32);
 
 /// A callback verdict, each callback by its last segment.
@@ -85,7 +85,7 @@ pub(crate) fn panic_message(
     domain = 1..=10,
     noun = "retry limit",
     error = RetryLimitError,
-    with = serde,
+    with = [serde, core_saturating],
     friend = self(u8),
 )]
 pub(crate) struct RetryLimit(u8);
@@ -96,7 +96,7 @@ pub(crate) struct RetryLimit(u8);
     noun = "retry limit",
     message = "retries must be 1 to 10",
     error = RetriesError,
-    with = serde,
+    with = [serde, core_saturating],
     friend = self(u8),
 )]
 pub(crate) struct Retries(u8);
@@ -106,6 +106,7 @@ pub(crate) struct Retries(u8);
     domain = 1..=10,
     message = "attempts must be 1 to 10",
     friend = self(u8),
+    with = core_saturating,
 )]
 pub(crate) struct Attempts(u8);
 

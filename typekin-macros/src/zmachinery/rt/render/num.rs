@@ -1,9 +1,10 @@
 //! Renders the runtime's primitive layer, `typekin::rt::num` (ADR 0038): the
 //! primitives as traits, so that runtime code generic over a wrapper's raw
 //! type calls the functions typekin forwards. One method per row of the
-//! forward tables (`CORE_INT`, `CORE_FLOAT`, `CORE_ASCII`), core's checked
-//! operators, the primitives' constants, and the `try_into_*` conversions,
-//! whose bodies are the integral wrappers' own (`integral::cast`).
+//! forward tables (`CORE_BITS`, …, `CORE_FLOAT`, `CORE_ASCII`), core's
+//! checked operators, the primitives' constants, and the `try_into_*`
+//! conversions, whose bodies are the integral wrappers' own
+//! (`integral::cast`).
 
 use proc_macro2::TokenStream;
 use quote::{
@@ -25,7 +26,6 @@ use crate::zmachinery::rt::rows::{
 };
 use crate::zmachinery::zz_forward::{
     Arg,
-    CORE_FLOAT_CONSTS,
     CoreFwd,
     Plain,
     Ret,
@@ -325,7 +325,7 @@ fn extra_methods(extras: Extras) -> Vec<Method> {
                 Method::unsigned_bits(),
             ])
             .collect(),
-        Extras::None | Extras::Float => Vec::new(),
+        Extras::None => Vec::new(),
     };
 }
 
@@ -386,13 +386,6 @@ fn extra_consts(extras: Extras) -> Vec<Const> {
             literal("ZERO", quote! { 0 }),
             literal("ONE", quote! { 1 }),
         ],
-        Extras::Float => CORE_FLOAT_CONSTS
-            .iter()
-            .map(|(name, ty)| {
-                let ty = format_ident!("{ty}");
-                return Const::own(name, quote! { #ty });
-            })
-            .collect(),
     };
 }
 

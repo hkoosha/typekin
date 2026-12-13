@@ -1,5 +1,5 @@
 //! Renders the runtime's wrapper traits (ADR 0038) into its trait modules:
-//! the wrapper side of each row trait (`CoreInt`, `CoreAscii`, …), whose
+//! the wrapper side of each row trait (`CoreBits`, `CoreAscii`, …), whose
 //! default methods call the raw type's primitive trait and validate every
 //! `Self` result; `TryIntoPrim`; and `Counter`.
 
@@ -22,13 +22,12 @@ use crate::zmachinery::rt::render::traits::{
     doc,
 };
 use crate::zmachinery::rt::rows::{
-    Extras,
     ROW_TRAITS,
     RowTrait,
+    Wrapper,
 };
 use crate::zmachinery::zz_forward::{
     Arg,
-    CORE_FLOAT_CONSTS,
     CheckedForm,
     CoreFwd,
     Panics,
@@ -37,9 +36,7 @@ use crate::zmachinery::zz_forward::{
     Ret,
     RetEl,
 };
-use crate::zmachinery::zz_hex_bytes;
 use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_methods_duration::MathOp;
 use crate::zmachinery::zz_values::Num;
 
 /// `match Self::try_construct(value) { Ok(it) => it, Err(_) => fail }`.
@@ -291,10 +288,12 @@ impl RowMethod<'_> {
     }
 }
 
-/// The supertraits of a wrapper trait: its parent's (or `Typekin`), with the
-/// raw type bound to the primitive trait, `[const]` in a `const trait`.
+/// The supertraits of `wrapper`, a wrapper trait of `it`: its parent's (or
+/// `Typekin`), with the raw type bound to the primitive trait, `[const]` in
+/// a `const trait`.
 fn wrapper_bounds(
     it: &RowTrait,
+    wrapper: &Wrapper,
     variant: Variant,
 ) -> TokenStream {
     let konst = it.konst && variant.nightly();
@@ -305,8 +304,8 @@ fn wrapper_bounds(
     let prim = format_ident!("{}", it.name);
     let raw = maybe(quote! { crate::num::#prim });
     let typekin = maybe(quote! { Typekin<Raw: #raw> });
-    let parent = it.supertrait().map(|parent| {
-        let name = format_ident!("{}", parent.wrapper.name);
+    let parent = wrapper.supertrait.map(|parent| {
+        let name = format_ident!("{parent}");
         return maybe(quote! { #name });
     });
     return match parent {
@@ -315,16 +314,15 @@ fn wrapper_bounds(
     };
 }
 
-/// The primitive's constants a wrapper trait repeats: `BITS` of an integer
-/// (its `MIN` and `MAX` are the domain's), and a float's.
-fn wrapper_consts(it: &RowTrait) -> TokenStream {
-    let consts: &[(&str, &str)] = match it.extras {
-        Extras::None => &[],
-        Extras::Int => &[("BITS", "u32")],
-        Extras::Float => CORE_FLOAT_CONSTS,
-    };
+/// The primitive's constants `wrapper`, a wrapper trait of `it`, repeats:
+/// `BITS` of an integer (its `MIN` and `MAX` are the domain's).
+fn wrapper_consts(
+    it: &RowTrait,
+    wrapper: &Wrapper,
+) -> TokenStream {
     let prim = format_ident!("{}", it.name);
-    return consts
+    return wrapper
+        .consts
         .iter()
         .map(|(name, ty)| {
             let doc = doc(&format!("The primitive's `{name}`."));
@@ -337,14 +335,15 @@ fn wrapper_consts(it: &RowTrait) -> TokenStream {
         .collect();
 }
 
-/// One wrapper trait of a row trait, under the runtime feature its
+/// `wrapper`, a wrapper trait of `it`, under the runtime feature its
 /// primitive trait needs.
 fn row_wrapper(
     it: &'static RowTrait,
+    wrapper: &Wrapper,
     variant: Variant,
 ) -> TokenStream {
-    let name = format_ident!("{}", it.wrapper.name);
-    let doc = doc(it.wrapper.doc);
+    let name = format_ident!("{}", wrapper.name);
+    let doc = doc(wrapper.doc);
     let konst = match it.konst {
         true => variant.konst(),
         false => TokenStream::new(),
@@ -352,21 +351,23 @@ fn row_wrapper(
     let std = it
         .needs_std(variant.nightly())
         .then(|| quote! { #[cfg(feature = "std")] });
-    let bounds = wrapper_bounds(it, variant);
-    let consts = wrapper_consts(it);
-    let methods = it.rows(variant.nightly()).flat_map(|row| {
-        let method = RowMethod {
-            row,
-            owner: it,
-            variant,
-        };
-        return [
-            Some(method.method()),
-            method.checked(),
-        ]
-        .into_iter()
-        .flatten();
-    });
+    let bounds = wrapper_bounds(it, wrapper, variant);
+    let consts = wrapper_consts(it, wrapper);
+    let methods =
+        it.rows_of(wrapper.table, variant.nightly())
+            .flat_map(|row| {
+                let method = RowMethod {
+                    row,
+                    owner: it,
+                    variant,
+                };
+                return [
+                    Some(method.method()),
+                    method.checked(),
+                ]
+                .into_iter()
+                .flatten();
+            });
     return quote! {
         #doc
         #std
@@ -468,202 +469,21 @@ fn counter(variant: Variant) -> TokenStream {
     };
 }
 
-/// `UnitDuration`: a `Duration` held as a whole number of one unit, with
-/// its count and the `checked_*` operations on counts
-/// (`zz_methods_duration`) as defaults.
-fn unit_duration(variant: Variant) -> TokenStream {
-    let konst = variant.konst();
-    let typekin =
-        variant.bound(quote! { Typekin<Raw = ::core::time::Duration> });
-    let drops = variant.nightly().then(|| {
-        return quote! {
-            where
-                Self: [const] ::core::marker::Destruct,
-                Self::CountError: [const] ::core::marker::Destruct,
-        };
-    });
-    let count = quote! { Self::count };
-    let try_from_count = quote! { Self::try_from_count };
-    let methods = MathOp::items().map(|op| {
-        let name = format_ident!("checked_{}", op.name());
-        let doc = op.checked_doc();
-        let rhs_ty = op.rhs_ty();
-        let body = op.checked_body(&count, &try_from_count);
-        return quote! {
-            #[doc = #doc]
-            #[must_use]
-            #[inline(always)]
-            fn #name(
-                self,
-                __rhs: #rhs_ty,
-            ) -> ::core::option::Option<Self>
-            #drops
-            {
-                #body
-            }
-        };
-    });
-    let doc = doc("A `Duration` held as a whole number of one unit, whose \
-        count the type validates (`duration`).");
-    return quote! {
-        #doc
-        pub #konst trait UnitDuration: #typekin {
-            /// `try_from_count`'s error: the count, or the type's
-            /// `{Type}CountError`.
-            type CountError;
-
-            /// The number of units this duration holds.
-            fn count(self) -> ::core::primitive::u64;
-
-            /// The duration of `__count` units, when the type's domain admits
-            /// the count.
-            fn try_from_count(
-                __count: ::core::primitive::u64,
-            ) -> ::core::result::Result<Self, Self::CountError>;
-
-            #(#methods)*
-        }
-    };
-}
-
-/// `HexBytes<N>` and the codec it calls, `hex` (`zz_hex_bytes`): `N` bytes
-/// written as `2N` hex digits in the type's case, read in either.
-fn hex_bytes() -> TokenStream {
-    let lower = zz_hex_bytes::table(false);
-    let upper = zz_hex_bytes::table(true);
-    let encode = zz_hex_bytes::encode_loop(
-        &quote! { __digits },
-        &quote! { __text },
-        &quote! { __bytes },
-    );
-    let decode = zz_hex_bytes::decode_body(
-        &quote! { N },
-        &quote! { 2 * N },
-        &quote! { Rejection },
-    );
-    let pad = zz_hex_bytes::pad_body(
-        &quote! { let __text = self.0.as_ref(); },
-        &quote! { __text },
-    );
-    let doc = doc("Fixed-width bytes written as hex digits (`bytes`).");
-    return quote! {
-        #doc
-        pub trait HexBytes<const N: ::core::primitive::usize>: Typekin<Raw = [::core::primitive::u8; N]> {
-            /// The hex digits of `N` bytes, `[u8; 2 * N]`, which stable Rust
-            /// cannot name from `N`.
-            type Text: ::core::marker::Copy
-                + ::core::convert::AsRef<[::core::primitive::u8]>
-                + ::core::convert::AsMut<[::core::primitive::u8]>;
-
-            /// `Text`, zeroed: the buffer `encode` writes.
-            const BLANK: Self::Text;
-
-            /// Whether the digits are upper case (`fmt = hex_upper`).
-            const UPPER: ::core::primitive::bool;
-
-            /// `__bytes` as `2N` hex digits in the type's case.
-            #[inline]
-            fn encode(__bytes: &[::core::primitive::u8; N]) -> Self::Text {
-                let mut __text = Self::BLANK;
-                hex::encode(__bytes, Self::UPPER, __text.as_mut());
-                return __text;
-            }
-
-            /// The bytes of `2N` hex digits of either case.
-            #[inline]
-            fn decode(
-                __text: &::core::primitive::str,
-            ) -> ::core::result::Result<[::core::primitive::u8; N], hex::Rejection> {
-                return hex::decode(__text);
-            }
-        }
-
-        /// The hex codec of [`HexBytes`]: writing and reading never
-        /// allocates.
-        pub mod hex {
-            /// Why a text is not the hex digits of `N` bytes.
-            #[derive(
-                ::core::clone::Clone,
-                ::core::marker::Copy,
-                ::core::fmt::Debug,
-                ::core::cmp::PartialEq,
-                ::core::cmp::Eq,
-            )]
-            pub enum Rejection {
-                /// This many characters, all hex digits, not `2N`.
-                Length(::core::primitive::usize),
-                /// The first character that is not a hex digit.
-                Digit(::core::primitive::char),
-            }
-
-            /// `__bytes` as hex digits into `__text`, which holds two per byte,
-            /// most significant nibble first.
-            // A loop over every byte, so `#[inline]`, not `always`: the
-            // optimizer decides.
-            #[inline]
-            #[allow(
-                clippy::chunks_exact_to_as_chunks,
-                reason = "the loop is the one `bytes` emits inline, whose \
-                    text is an array"
-            )]
-            pub fn encode(__bytes: &[::core::primitive::u8], __upper: ::core::primitive::bool, __text: &mut [::core::primitive::u8]) {
-                let __digits: &[::core::primitive::u8; 16] = match __upper {
-                    true => #upper,
-                    false => #lower,
-                };
-                #encode
-            }
-
-            /// The bytes of `2N` hex digits of either case. The first
-            /// character that is not a hex digit is reported before the
-            /// length.
-            // A loop over every digit, so `#[inline]`, not `always`: the
-            // optimizer decides.
-            #[inline]
-            pub fn decode<const N: ::core::primitive::usize>(
-                __text: &::core::primitive::str,
-            ) -> ::core::result::Result<[::core::primitive::u8; N], Rejection> {
-                #decode
-            }
-
-            /// Hex digits (`HexBytes::Text`) as `Display` and `Debug`,
-            /// padded as the formatter asks.
-            #[derive(::core::clone::Clone, ::core::marker::Copy)]
-            pub struct HexText<__T>(pub __T);
-
-            impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>> ::core::fmt::Display for HexText<__T> {
-                #[inline(always)]
-                fn fmt(
-                    &self,
-                    __formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    #pad
-                }
-            }
-
-            impl<__T: ::core::convert::AsRef<[::core::primitive::u8]>> ::core::fmt::Debug for HexText<__T> {
-                #[inline(always)]
-                fn fmt(
-                    &self,
-                    __formatter: &mut ::core::fmt::Formatter<'_>,
-                ) -> ::core::fmt::Result {
-                    return ::core::fmt::Display::fmt(self, __formatter);
-                }
-            }
-        }
-    };
-}
 /// `Text`, `TextString`, and `TextEdit`: the text family's methods
 /// (`text::methods`) as default methods, on the `&str` every owner lends
 /// (`as_str`), and on the `String` a `String` text lends (`as_string`) or
-/// gives up (`Typekin::raw`), rebuilt through `try_construct`. `Text` needs
-/// no feature; the other two need `alloc`.
+/// gives up (`Typekin::raw`), rebuilt through `try_construct`, or after an
+/// append through `try_construct_appended`. `Text` needs no feature; the
+/// other two need `alloc`.
 fn text(variant: Variant) -> TokenStream {
     let site = TextSite {
         take: quote! { Typekin::raw(self) },
         read: quote! { <Self as TextString>::as_string(self) },
         text: quote! { <Self as Text>::as_str(self) },
         build: quote! { Self::try_construct },
+        appended: Some(
+            quote! { Self::try_construct_appended(__value, __base) },
+        ),
         error: quote! { Self::Error },
         visibility: None,
         konst: None,
@@ -698,6 +518,15 @@ fn text(variant: Variant) -> TokenStream {
         `String`, read.");
     let edit_doc = doc("A text wrapper's checked edits: each takes the \
         `String`, edits it, and validates the result through \
+        `try_construct`, or after an append through \
+        `try_construct_appended`.");
+    let appended_doc = doc("`try_construct` of `__value`, a `String` whose \
+        first `__appended_from` bytes are the text of a valid wrapper and the \
+        rest was appended to it, with `try_construct`'s result and error. \
+        The default validates the whole `String`; typekin overrides it where \
+        the validation is only declarative constraints, checking the new \
+        length and the characters from `__appended_from` on. `try_push` and \
+        `try_push_str` call it; a hand-written override must agree with \
         `try_construct`.");
     let as_string_doc = doc("The `String` this text holds.");
     return quote! {
@@ -721,6 +550,15 @@ fn text(variant: Variant) -> TokenStream {
         #edit_doc
         #[cfg(feature = "alloc")]
         pub trait TextEdit: TextString {
+            #appended_doc
+            #[inline(always)]
+            fn try_construct_appended(
+                __value: ::alloc::string::String,
+                __appended_from: ::core::primitive::usize,
+            ) -> ::core::result::Result<Self, Self::Error> {
+                return Self::try_construct(__value);
+            }
+
             #edits
         }
     };
@@ -731,17 +569,19 @@ fn text(variant: Variant) -> TokenStream {
 pub(crate) fn wrappers(
     variant: Variant
 ) -> (TokenStream, Vec<(Ident, Option<&'static str>)>) {
-    let rows = ROW_TRAITS.iter().map(|it| row_wrapper(it, variant));
+    let rows = ROW_TRAITS.iter().flat_map(|it| {
+        return it.wrappers.iter().map(|wrapper| {
+            return row_wrapper(it, wrapper, variant);
+        });
+    });
     let try_into = try_into_prim(variant);
     let counter = counter(variant);
     let text = text(variant);
-    let unit_duration = unit_duration(variant);
-    let hex_bytes = hex_bytes();
     let names = ROW_TRAITS
         .iter()
-        .map(|it| {
+        .flat_map(|it| {
             let std = it.needs_std(variant.nightly()).then_some("std");
-            return (it.wrapper.name, std);
+            return it.wrappers.iter().map(move |wrapper| (wrapper.name, std));
         })
         .chain([
             ("TryIntoPrim", None),
@@ -749,8 +589,6 @@ pub(crate) fn wrappers(
             ("Text", None),
             ("TextString", Some("alloc")),
             ("TextEdit", Some("alloc")),
-            ("UnitDuration", None),
-            ("HexBytes", None),
         ])
         .map(|(name, feature)| (format_ident!("{name}"), feature))
         .collect();
@@ -762,10 +600,6 @@ pub(crate) fn wrappers(
         #counter
 
         #text
-
-        #unit_duration
-
-        #hex_bytes
     };
     return (tokens, names);
 }

@@ -263,6 +263,11 @@ mod within {
     fn within_refutes_a_generic_target_where_instantiated() {
         assert_rejected(&BUILT, &WITHIN_GENERIC_TARGET);
     }
+
+    #[test]
+    fn within_refutes_a_generic_target_at_check() {
+        assert_rejected(&CHECKED, &WITHIN_GENERIC_TARGET_CHECKED);
+    }
 }
 
 #[cfg(test)]
@@ -308,6 +313,11 @@ mod rescale {
     fn rescale_rejects_a_generic_target_where_instantiated() {
         assert_rejected(&BUILT, &RESCALE_GENERIC_TARGET);
     }
+
+    #[test]
+    fn rescale_rejects_a_generic_target_at_check() {
+        assert_rejected(&CHECKED, &RESCALE_GENERIC_TARGET_CHECKED);
+    }
 }
 
 #[cfg(test)]
@@ -335,8 +345,8 @@ mod packed {
     }
 
     #[test]
-    fn packed_names_a_packed_field_narrower_than_its_repr() {
-        assert_rejected(&CHECKED, &PACKED_PACKED_FIELD_NARROW);
+    fn packed_refutes_a_packed_field_too_wide_for_its_window() {
+        assert_rejected(&CHECKED, &PACKED_PACKED_FIELD_TOO_WIDE);
     }
 
     #[test]

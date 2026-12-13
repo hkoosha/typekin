@@ -399,9 +399,7 @@ impl Parse for CapabilityName {
     }
 }
 
-pub(crate) fn parse_capabilities(
-    input: ParseStream
-) -> syn::Result<BTreeSet<Ident>> {
+fn parse_capabilities(input: ParseStream) -> syn::Result<BTreeSet<Ident>> {
     let capabilities = one_or_list::<CapabilityName>(input)?
         .map(|CapabilityName(capability)| capability)
         .set();
@@ -865,6 +863,12 @@ pub(crate) struct Construction {
     /// `try_make`'s error: `error = Name`, or the type's own rejection
     /// (`None`: the relation, the rejected value).
     pub(crate) error: Option<TokenStream>,
+    /// Whether the `Make` trait's provided `make` can panic: the one of a
+    /// friend without a constructor or a range test of its own, through
+    /// `or_panic`.
+    pub(crate) make_panics: bool,
+    /// Whether its provided `try_make` can panic: through `reporting`.
+    pub(crate) try_make_panics: bool,
 }
 
 /// How `Make`'s `try_make` reports failure: every protocol that constructs
@@ -1036,6 +1040,17 @@ impl Protocol {
         return self.construction.is_some() && capability == Capability::Make;
     }
 
+    /// Whether the `Make` trait provides `make` and `try_make`: where some
+    /// friend holding it constructs as they do (`custom_make`,
+    /// `custom_try_make`), so that its impl leaves them out.
+    fn provides(&self) -> bool {
+        return self.friends.iter().any(|friend| {
+            let mut capabilities = friend.capabilities.values();
+            return capabilities.any(|it| *it == Capability::Make)
+                && !(custom_make(friend) && custom_try_make(friend));
+        });
+    }
+
     /// `try_make`'s error: `error = Name`, else the relation.
     fn error(&self) -> TokenStream {
         let relation = &self.relation;
@@ -1122,13 +1137,33 @@ fn emit_capability_declaration(
     let seal = &protocol.seal;
     let capability = capability.capability;
     let target = &protocol.target;
+    let provided = (capability == Capability::Make)
+        .then_some(protocol.construction.as_ref())
+        .flatten()
+        .filter(|_| protocol.provides());
     let make = protocol.makes(capability).then(|| {
-        return quote! { fn make(self) -> #target; };
+        return match provided {
+            Some(construction) => emit_friend_make(
+                protocol,
+                header,
+                None,
+                construction,
+                capability,
+            ),
+            None => quote! { fn make(self) -> #target; },
+        };
     });
     let try_make = protocol.tries(capability).then(|| {
-        let error = protocol.error();
-        return quote! {
-            fn try_make(self) -> ::core::result::Result<#target, #error>;
+        return match provided {
+            Some(construction) => {
+                emit_friend_try_make(protocol, header, None, construction)
+            }
+            None => {
+                let error = protocol.error();
+                quote! {
+                    fn try_make(self) -> ::core::result::Result<#target, #error>;
+                }
+            }
         };
     });
 
@@ -1205,21 +1240,26 @@ fn emit_friend_capability(
     let capability_cfg = friend.capability_cfgs.get(&capability);
     let methods = protocol.construction.as_ref().map(|construction| {
         let make = protocol.makes(capability).then(|| {
-            return emit_friend_make(
-                protocol,
-                header,
-                friend,
-                construction,
-                capability,
-            );
+            let custom = capability != Capability::Make || custom_make(friend);
+            return custom.then(|| {
+                return emit_friend_make(
+                    protocol,
+                    header,
+                    Some(friend),
+                    construction,
+                    capability,
+                );
+            });
         });
         let try_make = protocol.tries(capability).then(|| {
-            return emit_friend_try_make(
-                protocol,
-                header,
-                friend,
-                construction,
-            );
+            return custom_try_make(friend).then(|| {
+                return emit_friend_try_make(
+                    protocol,
+                    header,
+                    Some(friend),
+                    construction,
+                );
+            });
         });
         return quote! {
             #make
@@ -1274,27 +1314,24 @@ fn emit_runtime_capability(
     return match capability {
         Capability::Make => {
             let try_make = protocol.tries(capability).then(|| {
-                let custom =
-                    !matches!(friend.try_make_with, TryMakeWith::Target)
-                        || friend.narrow.is_some();
+                let custom = custom_try_make(friend);
                 let method = custom.then(|| {
                     return emit_friend_try_make(
                         protocol,
                         header,
-                        friend,
+                        Some(friend),
                         construction,
                     );
                 });
                 return implementation("TryMake", method);
             });
             let make = protocol.makes(capability).then(|| {
-                let custom =
-                    friend.make_with.is_some() || friend.narrow.is_some();
+                let custom = custom_make(friend);
                 let method = custom.then(|| {
                     return emit_friend_make(
                         protocol,
                         header,
-                        friend,
+                        Some(friend),
                         construction,
                         capability,
                     );
@@ -1311,7 +1348,7 @@ fn emit_runtime_capability(
                 return emit_friend_make(
                     protocol,
                     header,
-                    friend,
+                    Some(friend),
                     construction,
                     capability,
                 );
@@ -1326,15 +1363,31 @@ fn emit_runtime_capability(
     };
 }
 
+/// Whether `friend`'s `Make::make` is its own: it constructs through its
+/// own constructor (`_within`, a `typekin` friend's) or reads its raw value
+/// with a range test (`narrow`). Otherwise the provided one (the trait's,
+/// or under `rt` the runtime's default) constructs.
+fn custom_make(friend: &ProtocolFriend) -> bool {
+    return friend.make_with.is_some() || friend.narrow.is_some();
+}
+
+/// Whether `friend`'s `Make::try_make` is its own, as `custom_make` says
+/// for `make`.
+fn custom_try_make(friend: &ProtocolFriend) -> bool {
+    return !matches!(friend.try_make_with, TryMakeWith::Target)
+        || friend.narrow.is_some();
+}
+
 /// `let raw = ..;`: `self` converted through the seal, or read as
 /// `friend.narrow` says, failing as `fail` says where it does not fit.
+/// `None`: the `Make` trait's provided methods, which convert.
 fn friend_raw(
     protocol: &Protocol,
     header: &ProtocolHeader,
-    friend: &ProtocolFriend,
+    friend: Option<&ProtocolFriend>,
     fail: impl FnOnce(&Narrow) -> TokenStream,
 ) -> TokenStream {
-    if let Some(narrow) = &friend.narrow {
+    if let Some(narrow) = friend.and_then(|it| it.narrow.as_ref()) {
         return narrow.raw(&protocol.relation, &fail(narrow));
     }
     let seal = protocol.seal_path(header);
@@ -1346,16 +1399,17 @@ fn friend_raw(
 
 /// A friend's `make`: through its own constructor (`_within`, a `typekin`
 /// friend's) or the validating one; a `Rescale` friend's rescales `self`.
+/// `None`: the `Make` trait's provided `make`, which validates.
 fn emit_friend_make(
     protocol: &Protocol,
     header: &ProtocolHeader,
-    friend: &ProtocolFriend,
+    friend: Option<&ProtocolFriend>,
     construction: &Construction,
     capability: Capability,
 ) -> TokenStream {
     let target = &protocol.target;
-    if let (Capability::Rescale, Some(rescale)) = (capability, &friend.rescale)
-    {
+    let rescale = friend.and_then(|it| it.rescale.as_ref());
+    if let (Capability::Rescale, Some(rescale)) = (capability, rescale) {
         let RescaleMake {
             raw,
             constructor,
@@ -1375,16 +1429,18 @@ fn emit_friend_make(
         };
     }
     let raw = friend_raw(protocol, header, friend, |it| it.panic.clone());
-    let FnAttrs { track_caller, .. } =
-        FnAttrs::of(friend.make_panics, Output::Unmarked);
-    let constructor =
-        friend.make_with.as_ref().unwrap_or(&construction.or_panic);
-    let doc = &friend.doc;
+    let panics = friend.map_or(construction.make_panics, |it| it.make_panics);
+    let FnAttrs { track_caller, .. } = FnAttrs::of(panics, Output::Unmarked);
+    let constructor = friend
+        .and_then(|it| it.make_with.as_ref())
+        .unwrap_or(&construction.or_panic);
+    let doc = friend.and_then(|it| it.doc.as_ref());
+    let sized = friend.is_none().then(provided_bound);
     return quote! {
         #doc
         #[inline(always)]
         #track_caller
-        fn make(self) -> #target {
+        fn make(self) -> #target #sized {
             #raw
             return #constructor(__raw);
         }
@@ -1394,11 +1450,12 @@ fn emit_friend_make(
 /// A friend's `try_make`: the target's reporting constructor or the
 /// friend's own over its raw value, or `Ok` of what `make` builds where
 /// that cannot fail. Through `_or_err` (`Reporting::Instead`) without
-/// `error = Name`, the error is the rejected raw value.
+/// `error = Name`, the error is the rejected raw value. `None`: the `Make`
+/// trait's provided `try_make`, through the reporting constructor.
 fn emit_friend_try_make(
     protocol: &Protocol,
     header: &ProtocolHeader,
-    friend: &ProtocolFriend,
+    friend: Option<&ProtocolFriend>,
     construction: &Construction,
 ) -> TokenStream {
     let target = &protocol.target;
@@ -1407,9 +1464,14 @@ fn emit_friend_try_make(
         let rejected = &it.rejected;
         return quote! { return ::core::result::Result::Err(#rejected); };
     });
-    let FnAttrs { track_caller, .. } =
-        FnAttrs::of(friend.try_make_panics, Output::Unmarked);
-    let reporting = match (&friend.try_make_with, &construction.reporting) {
+    let panics =
+        friend.map_or(construction.try_make_panics, |it| it.try_make_panics);
+    let FnAttrs { track_caller, .. } = FnAttrs::of(panics, Output::Unmarked);
+    let try_make_with = friend.map_or(&TryMakeWith::Target, |it| {
+        return &it.try_make_with;
+    });
+    let make_with = friend.and_then(|it| it.make_with.as_ref());
+    let reporting = match (try_make_with, &construction.reporting) {
         (TryMakeWith::Make, _) => None,
         (TryMakeWith::Own(own), _) => Some(own),
         (
@@ -1419,8 +1481,7 @@ fn emit_friend_try_make(
     };
     let body = match (reporting, &construction.reporting, &construction.error) {
         (None, ..) => {
-            let constructor =
-                friend.make_with.as_ref().unwrap_or(&construction.or_panic);
+            let constructor = make_with.unwrap_or(&construction.or_panic);
             quote! { ::core::result::Result::Ok(#constructor(__raw)) }
         }
         (Some(constructor), Reporting::Beside(_), _) => {
@@ -1440,21 +1501,29 @@ fn emit_friend_try_make(
             }
         },
     };
-    let doc = match &friend.try_make_with {
+    let doc = match try_make_with {
         TryMakeWith::Target => None,
-        TryMakeWith::Own(_) | TryMakeWith::Make => friend.doc.as_ref(),
+        TryMakeWith::Own(_) | TryMakeWith::Make => {
+            friend.and_then(|it| it.doc.as_ref())
+        }
     };
+    let sized = friend.is_none().then(provided_bound);
     return quote! {
         #doc
         #[inline(always)]
         #track_caller
         fn try_make(
             self,
-        ) -> ::core::result::Result<#target, #error> {
+        ) -> ::core::result::Result<#target, #error> #sized {
             #raw
             return #body;
         }
     };
+}
+
+/// The bound of a provided method that takes `self` by value.
+fn provided_bound() -> TokenStream {
+    return quote! { where Self: ::core::marker::Sized };
 }
 
 /// `friend`'s seal impl, then its capability impls.

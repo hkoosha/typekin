@@ -1,7 +1,5 @@
 //! Declarations whose types arrive as `macro_rules!` `$t:ty` fragments.
 
-use core::time::Duration;
-
 use crate::fx_macro_fragments::*;
 
 #[cfg(test)]
@@ -67,29 +65,6 @@ mod fragments {
 
         let port: u16 = this.unwrap().parsed();
         assert_eq!(port, 443);
-    }
-
-    #[test]
-    fn bytes_array_from_a_fragment() {
-        let raw = [
-            0x01,
-            0x02,
-            0xab,
-            0xff,
-        ];
-        let tag = Tag4::from_bytes(raw);
-
-        assert_eq!(tag.raw(), raw);
-        assert_eq!(format!("{tag:?}"), "Tag4(0102abff)");
-    }
-
-    #[test]
-    fn duration_field_from_a_fragment() {
-        let count = 90;
-        let this = Seconds::try_from_count(count);
-        assert!(this.is_ok(), "{count}");
-
-        assert_eq!(this.unwrap().raw(), Duration::from_secs(count));
     }
 
     #[test]

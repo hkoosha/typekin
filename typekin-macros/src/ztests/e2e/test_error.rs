@@ -230,6 +230,12 @@ mod messages {
     }
 
     #[test]
+    fn string_text_unit_message_is_const() {
+        const MESSAGE: &str = SlugError.message();
+        assert_eq!(MESSAGE, "Slug: value rejected by is_slug");
+    }
+
+    #[test]
     fn parse_error_names_the_raw_type_and_the_domain() {
         let error = DelayParseError;
         assert_eq!(

@@ -4,7 +4,7 @@
 //! A source publishes its raw type, its form per pointer width (or why it
 //! has none), and for 8-bit raw types the table of its validation, all from
 //! its API domain (`domain`, not `refine`; ADR 0006). A target proves each
-//! wrapper friend in an associated constant that rustc evaluates: the table
+//! wrapper friend in a constant that rustc evaluates: the table
 //! against the target's own (accepted) validation when both are
 //! const-callable, else the source's form against the target's with the
 //! shared check. Primitive sources are decided here, at expansion. The
@@ -35,7 +35,10 @@ use crate::domain::within_const::{
 };
 use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
-use crate::zmachinery::rt::engines::WITHIN;
+use crate::zmachinery::rt::engines::{
+    Part,
+    WITHIN,
+};
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -201,8 +204,9 @@ impl Maker {
 
     /// The values the wrapper can hold at `width`, as dependents see them:
     /// every raw value where it does not own its value field
-    /// (`Cfg::owns_value`), else what the API domain admits (ADR 0006:
-    /// `refine` narrows what is held, never what is published).
+    /// (`Cfg::owns_value`), a generated validation's own form (packed's),
+    /// else what the API domain admits (ADR 0006: `refine` narrows what is
+    /// held, never what is published).
     fn source_form(
         &self,
         width: Width,
@@ -211,6 +215,9 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         if !cfg.owns_value() {
             return Ok(Form::full(repr, width));
+        }
+        if let Some(form) = &cfg.source_form {
+            return Ok(form.clone());
         }
         let form = cfg.validation.api_form(repr, width);
         return form.map_err(|it| cfg.opaque.clone().unwrap_or(it));
@@ -247,7 +254,10 @@ impl Maker {
             return quote! { ::core::option::Option::None };
         }
         let el = &self.el;
-        let validation = cfg.validation.api_emit(&quote! { __value });
+        let validation = match cfg.validation.refined() {
+            true => cfg.validation.api_emit(&quote! { __value }),
+            false => self.validate_call(&quote! { __value }),
+        };
         return quote! {
             {
                 let mut __table = [false; 256];
@@ -463,6 +473,25 @@ impl Maker {
             .expect("`Within` friends are planned");
     }
 
+    /// Whether a generic target's proof of `friend` does not mention the
+    /// target's parameters (or `Self`): neither its domain source nor, for
+    /// the table tier, the target's validation. Such a proof is a free
+    /// constant that `cargo check` evaluates, not an associated one forced
+    /// where the target is instantiated.
+    fn within_free(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        let target = &self.target;
+        if !target.has_generics() {
+            return false;
+        }
+        let path = friend.domain_source().to_token_stream();
+        let validation = self.validation_konst()
+            && target.uses_generic_names(self.ctx.validation.clone());
+        return !target.uses_generic_names(path) && !validation;
+    }
+
     // -------------------------------------------------------------------------
     // Target side: emission
 
@@ -489,7 +518,8 @@ impl Maker {
 
     /// The seal conversion of a `Within` friend: the raw value of its
     /// domain source, cast losslessly once proven. A generic target's proof
-    /// runs where the conversion is instantiated.
+    /// that mentions its parameters runs where the conversion is
+    /// instantiated.
     pub(crate) fn within_conversion(
         &self,
         friend: &Friend,
@@ -497,7 +527,7 @@ impl Maker {
         let value = self.domain_source_raw(friend, self.el);
         let force = match self.within_proof(friend) {
             WithinProof::Compiled { index, .. }
-                if self.target.has_generics() =>
+                if self.target.has_generics() && !self.within_free(friend) =>
             {
                 let target = self.target.ty();
                 let proof =
@@ -572,7 +602,8 @@ impl Maker {
         return quote! { #[doc = #doc] };
     }
 
-    /// The proof constants, one per friend rustc proves.
+    /// The proof constants, one per friend rustc proves, except a generic
+    /// target's free ones (`ekran_within`).
     pub(crate) fn make_within_proofs(&self) -> TokenStream {
         return self
             .within
@@ -582,9 +613,12 @@ impl Maker {
                 else {
                     return None;
                 };
+                if self.within_free(friend) {
+                    return None;
+                }
                 let name =
                     self.ctx.names.get(IntegralName::WithinProof(*index));
-                let body = self.within_proof_body(friend, *primitive);
+                let body = self.within_proof_call(friend, *primitive);
                 return Some(quote! {
                     #[doc(hidden)]
                     const #name: () = #body;
@@ -593,11 +627,13 @@ impl Maker {
             .collect();
     }
 
-    /// The shared check and message helpers (under `rt`, the runtime's,
-    /// imported), then the constants that force a non-generic target's
-    /// proofs, its `typekin` friends' implied checks, and its `refine`
-    /// proof, during `cargo check`. `Rescale` friends that rustc proves
-    /// explain a missing form with the message helpers too.
+    /// The message helpers, and the shared check where a wrapper source's
+    /// proof or a `typekin` friend's implied checks run it (under `rt`, the
+    /// runtime's, imported), then the constants that force a non-generic
+    /// target's proofs, its `typekin` friends' implied checks, and its
+    /// `refine` proof, during `cargo check`, and a generic target's free
+    /// proofs (`within_free`). `Rescale` friends that rustc proves explain a
+    /// missing form with the message helpers too.
     pub(crate) fn ekran_within(&self) -> TokenStream {
         let names = &self.ctx.names;
         let proofs = self
@@ -625,10 +661,29 @@ impl Maker {
             return TokenStream::new();
         }
 
+        // Primitive sources and `refine` read tables and run the target's
+        // validation, wrapper sources and `typekin` friends compare forms.
+        let forms = !implied.is_empty()
+            || self.within.iter().any(|(_, proof)| {
+                return matches!(
+                    proof,
+                    WithinProof::Compiled {
+                        primitive: None,
+                        ..
+                    }
+                );
+            });
+        let parts: &[Part] = match forms {
+            true => &[
+                Part::Messages,
+                Part::Subset,
+            ],
+            false => &[Part::Messages],
+        };
         let engine = match self.ctx.cfg.rt.as_ref() {
-            Some(rt) => WITHIN.imports(rt),
+            Some(rt) => WITHIN.imports(rt, parts),
             None => {
-                let check = WITHIN.inline();
+                let check = WITHIN.inline(parts);
                 let messages = emit_messages();
                 quote! {
                     #check
@@ -648,10 +703,25 @@ impl Maker {
                 #refine
             }
         });
+        let free = self
+            .within
+            .iter()
+            .filter_map(|(friend, proof)| match proof {
+                WithinProof::Compiled { primitive, .. }
+                    if self.within_free(friend) =>
+                {
+                    let body = self.within_proof_body(friend, *primitive);
+                    Some(quote! { const _: () = #body; })
+                }
+                _ => None,
+            })
+            .collect::<TokenStream>();
         return quote! {
             #engine
 
             #forced
+
+            #free
         };
     }
 
@@ -744,14 +814,127 @@ impl Maker {
         return Some(quote! { let () = <#target>::#name; });
     }
 
-    /// A proof constant's body: the table tier when the source has a table
-    /// and the target's validation is const-callable, else the form tier.
+    /// The shared proof of the `Within` friends whose proof constants are
+    /// associated (`within_free` keeps a generic target's free ones
+    /// inline): one associated `const fn` taking the source's published
+    /// table, signedness, form, and why it has none, with the messages'
+    /// heads, so that each proof constant is one call
+    /// (`within_proof_call`). Its body is `within_proof_body`'s, checking
+    /// the table with `__is_valid`.
+    pub(crate) fn make_within_check(&self) -> TokenStream {
+        let associated = self.within.iter().any(|(friend, proof)| {
+            return matches!(proof, WithinProof::Compiled { .. })
+                && !self.within_free(friend);
+        });
+        if !associated {
+            return TokenStream::new();
+        }
+        let name = self.ctx.names.get(IntegralName::WithinCheckFn);
+        let heads = ProofHeads::parameters();
+        let form = self.within_form_tier(
+            &quote! { __source },
+            &quote! { __why },
+            &heads,
+        );
+        let body = match self.validation_konst() {
+            true => {
+                let validation =
+                    self.validate_call(&quote! { __value }).into_token_stream();
+                let table_tier = self.within_table_tier(
+                    &quote! { __signed },
+                    &validation,
+                    &heads,
+                );
+                quote! {
+                    if let ::core::option::Option::Some(__table) = __table {
+                        #table_tier
+                    }
+                    else {
+                        #form
+                    }
+                }
+            }
+            false => form,
+        };
+        let ProofHeads {
+            range,
+            domain,
+            cannot,
+            budget,
+        } = heads;
+        return quote! {
+            const fn #name(
+                __table: ::core::option::Option<[::core::primitive::bool; 256]>,
+                __signed: ::core::primitive::bool,
+                __source: ::core::option::Option<(
+                    ::core::primitive::u128,
+                    &[(::core::primitive::u128, ::core::primitive::bool, ::core::primitive::u128, ::core::primitive::bool, ::core::primitive::u128)],
+                )>,
+                __why: &::core::primitive::str,
+                __heads: (
+                    &::core::primitive::str,
+                    &::core::primitive::str,
+                    &::core::primitive::str,
+                    &::core::primitive::str,
+                ),
+            ) {
+                let (#range, #domain, #cannot, #budget) = __heads;
+                #body
+            }
+        };
+    }
+
+    /// An associated proof constant's body: the shared check
+    /// (`make_within_check`) on the source's published items, an 8-bit
+    /// primitive source as its full table.
+    fn within_proof_call(
+        &self,
+        friend: &Friend,
+        primitive: Option<N>,
+    ) -> TokenStream {
+        let names = &self.ctx.names;
+        let check = names.get(IntegralName::WithinCheckFn);
+        let (table, signed, form, why) = match primitive {
+            Some(source) => (
+                quote! { ::core::option::Option::Some([true; 256]) },
+                source.is_signed().into_token_stream(),
+                quote! { ::core::option::Option::None },
+                quote! { "" },
+            ),
+            None => {
+                let path = friend.domain_source();
+                let table = names.get(IntegralName::WithinTable);
+                let raw = names.get(IntegralName::WithinRaw);
+                let form = names.get(IntegralName::WithinForm);
+                let why = names.get(IntegralName::WithinNoForm);
+                (
+                    quote! { <#path>::#table },
+                    quote! { <#path>::#raw.0 },
+                    quote! { <#path>::#form },
+                    quote! { <#path>::#why },
+                )
+            }
+        };
+        let ProofTexts {
+            range,
+            domain,
+            cannot,
+            budget,
+        } = ProofTexts::new(self, friend);
+        return quote! {
+            Self::#check(#table, #signed, #form, #why, (#range, #domain, #cannot, #budget))
+        };
+    }
+
+    /// A free proof constant's body (`within_free`): the table tier when
+    /// the source has a table and the target's validation is
+    /// const-callable, else the form tier.
     fn within_proof_body(
         &self,
         friend: &Friend,
         primitive: Option<N>,
     ) -> TokenStream {
-        let texts = ProofTexts::new(self, friend);
+        let heads = ProofHeads::literals(&ProofTexts::new(self, friend));
         let (table, form) = match primitive {
             Some(_) => {
                 (quote! { ::core::option::Option::Some([true; 256]) }, None)
@@ -767,7 +950,7 @@ impl Maker {
                     Some(self.within_form_tier(
                         &quote! { <#path>::#form },
                         &quote! { <#path>::#why },
-                        &texts,
+                        &heads,
                     )),
                 )
             }
@@ -785,7 +968,8 @@ impl Maker {
                 form.expect("primitive table proofs need const validation");
             return quote! { { #form } };
         }
-        let table_tier = self.within_table_tier(&signed, &texts);
+        let table_tier =
+            self.within_table_tier(&signed, &self.ctx.validation, &heads);
         let otherwise = form.map(|form| quote! { else { #form } });
         return quote! {
             {
@@ -798,16 +982,16 @@ impl Maker {
     }
 
     /// Each value the source's table admits must fit the raw type and pass
-    /// the target's own validation.
+    /// the target's own `validation`.
     fn within_table_tier(
         &self,
         signed: &TokenStream,
-        texts: &ProofTexts,
+        validation: &TokenStream,
+        heads: &ProofHeads,
     ) -> TokenStream {
         let el = &self.el;
-        let validation = &self.ctx.validation;
         let (lo, hi) = self.table_bounds();
-        let ProofTexts { range, domain, .. } = texts;
+        let ProofHeads { range, domain, .. } = heads;
         return quote! {
             let __signed: ::core::primitive::bool = #signed;
             let mut __index = 0usize;
@@ -839,14 +1023,14 @@ impl Maker {
         &self,
         source_form: &TokenStream,
         source_why: &TokenStream,
-        texts: &ProofTexts,
+        heads: &ProofHeads,
     ) -> TokenStream {
-        let ProofTexts {
+        let ProofHeads {
             range,
             domain,
             cannot,
             budget,
-        } = texts;
+        } = heads;
         let (min, max) = self.raw_extremes();
         let checks = Width::ALL.map(|width| {
             return match self.target_form(width) {
@@ -1382,6 +1566,41 @@ impl ProofTexts {
                 {__TYPEKIN_WITHIN_BUDGET}: "
             ),
             cannot,
+        };
+    }
+}
+
+/// A proof's message heads (`ProofTexts`) as its body names them: literals,
+/// or the shared check's parameters (`make_within_check`).
+struct ProofHeads {
+    range: TokenStream,
+    domain: TokenStream,
+    cannot: TokenStream,
+    budget: TokenStream,
+}
+
+impl ProofHeads {
+    fn literals(texts: &ProofTexts) -> Self {
+        let ProofTexts {
+            range,
+            domain,
+            cannot,
+            budget,
+        } = texts;
+        return Self {
+            range: quote! { #range },
+            domain: quote! { #domain },
+            cannot: quote! { #cannot },
+            budget: quote! { #budget },
+        };
+    }
+
+    fn parameters() -> Self {
+        return Self {
+            range: quote! { __range },
+            domain: quote! { __domain },
+            cannot: quote! { __cannot },
+            budget: quote! { __budget },
         };
     }
 }

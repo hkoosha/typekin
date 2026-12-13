@@ -72,26 +72,4 @@ mod tests {
         let this = text_error(it);
         assert_eq!(this.to_string(), "`rt_path` needs `with = rt`");
     }
-
-    #[test]
-    fn duration_rt_path_needs_rt() {
-        let it = "unit = secs, rt_path = ::my_rt";
-        let this = syn::parse_str::<crate::duration::Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "`rt_path` needs `with = rt`"
-        );
-    }
-
-    #[test]
-    fn bytes_rt_path_needs_rt() {
-        let it = "rt_path = ::my_rt";
-        let this = syn::parse_str::<crate::bytes::Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        assert_eq!(
-            this.unwrap_err().to_string(),
-            "`rt_path` needs `with = rt`"
-        );
-    }
 }

@@ -7,10 +7,12 @@
 //! `STORAGE_DEFAULT_OPERATIONS` pairs those safe probes with the default
 //! ones, which must not be longer. `STORAGE_MATCH_OPERATIONS` pins why U5
 //! exists: enum storage built from a narrower type by the safe `match`
-//! keeps a lookup table. Pattern storage (U6) matches U1's
-//! `assert_unchecked` of the hull; niche storage (ADR 0012) matches
-//! hand-written code on the encoded `NonZero`, including a register-only
-//! chain of fallible constructions per encoding.
+//! keeps a lookup table. Pattern storage (U6) and narrow storage's enum
+//! match U1's `assert_unchecked` of the hull; niche storage (ADR 0012)
+//! matches hand-written code on the encoded `NonZero`, including a
+//! register-only chain of fallible constructions per encoding. `int`'s
+//! proven sum matches `unchecked_add` (U3), and
+//! `STORAGE_NO_WRAP_OPERATIONS` shows what that buys at opt-level 1.
 
 use core::hint::assert_unchecked;
 use core::num::{
@@ -275,6 +277,131 @@ pub extern "C" fn wrapped_storage_widened_safe(
     return match SafeWidened::try_make(raw as u32) {
         Ok(widened) => {
             *out = widened;
+            true
+        }
+        Err(_) => false,
+    };
+}
+
+/// `int` arithmetic proven free of overflow: `unchecked_add` (U3), as
+/// `sequential` has, and reads that assume the hull (U1). Its operators
+/// produce the raw `i32` unvalidated, so the probes have no panic, whose
+/// location would differ from hand-written code's.
+#[typekin::integral(domain = -1000..=1000, produce = i32)]
+pub struct Swing(i32);
+
+/// `Swing`'s raw value of `raw`, with the hull its reads assume.
+#[inline(always)]
+fn swing_raw(raw: i32) -> i32 {
+    // SAFETY: the caller passes a value in `-1000..=1000`.
+    unsafe { assert_unchecked((-1000 <= raw) & (raw <= 1000)) };
+    return raw;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_swing_grows(
+    lhs: i32,
+    rhs: i32,
+) -> bool {
+    let (lhs, rhs) = (swing_raw(lhs), swing_raw(rhs));
+    // SAFETY: both lie in `-1000..=1000`, so the sum fits.
+    return unsafe { lhs.unchecked_add(rhs) } > lhs;
+}
+
+/// `raw_swing_grows` without the no-wrap fact: LLVM keeps the sum at
+/// opt-level 1.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_swing_grows_wrapping(
+    lhs: i32,
+    rhs: i32,
+) -> bool {
+    let (lhs, rhs) = (swing_raw(lhs), swing_raw(rhs));
+    return lhs.wrapping_add(rhs) > lhs;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_swing_grows(
+    lhs: Swing,
+    rhs: Swing,
+) -> bool {
+    return (lhs + rhs) > lhs.raw();
+}
+
+/// Narrow storage of a hull of at most 256 values: an enum over `u8`,
+/// against hand-written code on a `u8` that assumes the hull, as narrow
+/// storage of the primitive does (U1).
+#[typekin::integral(domain = 1..=200, storage = narrow)]
+pub struct Narrowed(u32);
+
+pub static NARROW_TABLE: [u16; 201] = {
+    let mut table = [0u16; 201];
+    let mut index = 0;
+    while index < 201 {
+        table[index] = (index * 13 % 65_536) as u16;
+        index += 1;
+    }
+    table
+};
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_narrow_index(narrow: u8) -> u16 {
+    // SAFETY: the caller passes a value in `1..=200`.
+    unsafe { assert_unchecked((1 <= narrow) & (narrow <= 200)) };
+    return NARROW_TABLE[narrow as usize];
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_narrow_index(narrow: Narrowed) -> u16 {
+    return NARROW_TABLE[narrow.raw() as usize];
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_narrow_divisor(
+    value: u32,
+    narrow: u8,
+) -> u32 {
+    // SAFETY: the caller passes a value in `1..=200`.
+    unsafe { assert_unchecked((1 <= narrow) & (narrow <= 200)) };
+    return value / narrow as u32;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_narrow_divisor(
+    value: u32,
+    narrow: Narrowed,
+) -> u32 {
+    return value / narrow.raw();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_narrow_store(
+    raw: u32,
+    out: &mut u8,
+) -> bool {
+    if (1 <= raw) & (raw <= 200) {
+        *out = raw as u8;
+        return true;
+    }
+    return false;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_narrow_store(
+    raw: u32,
+    out: &mut Narrowed,
+) -> bool {
+    return match Narrowed::try_make(raw) {
+        Ok(narrowed) => {
+            *out = narrowed;
             true
         }
         Err(_) => false,
@@ -659,6 +786,34 @@ pub fn main() {
         if held {
             assert_eq!(stored, widened.raw());
             assert_eq!(stored, safe.raw());
+        }
+    }
+    for (lhs, rhs) in [
+        (-1000, 0),
+        (-500, 1),
+        (0, -1),
+        (999, 1),
+    ] {
+        let swing = |raw: i32| Swing::try_make(raw).unwrap();
+        let grows = raw_swing_grows(lhs, rhs);
+        assert_eq!(grows, raw_swing_grows_wrapping(lhs, rhs));
+        assert_eq!(grows, wrapped_swing_grows(swing(lhs), swing(rhs)));
+    }
+    for raw in 0..=255u32 {
+        let mut stored = 0;
+        let mut narrowed = Narrowed::try_make(1).unwrap();
+        let held = raw_narrow_store(raw, &mut stored);
+        assert_eq!(held, wrapped_narrow_store(raw, &mut narrowed));
+        if held {
+            assert_eq!(u32::from(stored), narrowed.raw());
+            assert_eq!(
+                raw_narrow_index(stored),
+                wrapped_narrow_index(narrowed)
+            );
+            assert_eq!(
+                raw_narrow_divisor(7000, stored),
+                wrapped_narrow_divisor(7000, narrowed),
+            );
         }
     }
     for raw in [

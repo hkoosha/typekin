@@ -11,9 +11,8 @@
   `typekin-macros/src/integral/items.rs` (`makes_raw`), `typekin-macros/src/integral/friend.rs` (`protocol_trait_used`),
   `typekin-macros/src/integral/cfg.rs` (`Cfg::deny_flags`, `Cfg::check_denied`), `typekin-macros/src/text/maker.rs`
   (`make_forwards`, `ITEM_ATTRS`), `typekin-macros/src/bitflag.rs` (`ITEM_ATTRS`),
-  `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII`); ADR 0001, ADR
-  0004, ADR 0005, ADR 0013, ADR 0014, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0026, ADR 0028, ADR 0030, ADR 0031,
-  ADR 0034, ADR 0038
+  `typekin-macros/src/zmachinery/zz_forward.rs` (the `CORE_*` tables, `FLOAT_MATH`); ADR 0001, ADR 0004, ADR 0005, ADR
+  0013, ADR 0014, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0026, ADR 0028, ADR 0030, ADR 0031, ADR 0034, ADR 0038
 
 ## Context
 
@@ -28,10 +27,10 @@ expresses something a profile does not.
 
 ### One macro per family, generating by default
 
-- Each family has one macro (`integral` and its fixed-profile entry points, `float`, `bitflag`, `text`, `packed`,
-  `duration`, `bytes`; ADR 0001). It generates the usual derives by default, each a trait flag in the family's `FlagRow`
-  table that `without` turns off (the list and what each impl does: ADR 0019). A trait flag holds the trait's inherent
-  functions: `into` is `Into` and every `into_*`, `try_into` is `TryInto` and every `try_into_*` (ADR 0018).
+- Each family has one macro (`integral` and its fixed-profile entry points, `float`, `bitflag`, `text`, `packed`; ADR
+  0001). It generates the usual derives by default, each a trait flag in the family's `FlagRow` table that `without`
+  turns off (the list and what each impl does: ADR 0019). A trait flag holds the trait's inherent functions: `into` is
+  `From<Self> for P` and every `into_*`, `try_into` is `TryFrom<Self> for P` and every `try_into_*` (ADR 0018).
 
 - **Single items have no switch.** `of`, `try_of`, `make`, `try_make`, `_or_panic`, `raw` and the layout assertions
   exist wherever the type has them (ADR 0018); no flag names one. A caller trims the API by profile (`nominal`, `limit`,
@@ -63,10 +62,12 @@ expresses something a profile does not.
 
 ### `core` forwards come in groups
 
-- Every generated function that calls the primitive function of its own name is a row of `CORE_INT`, `CORE_FLOAT`,
-  `FLOAT_MATH`, or `CORE_ASCII`, and each table is one group with one flag: `core_int`, `core_float`, `float_math`,
-  `core_ascii`. A caller who wants their own `count_ones` writes `without = core_int` and defines the methods they keep.
-  Constants (`BITS`, `RADIX`, …) stay with their group's flag.
+- Every generated function that calls the primitive function of its own name is a row of `CORE_BITS`, `CORE_BYTES`,
+  `CORE_MATH`, `CORE_WRAPPING`, `CORE_SATURATING`, `CORE_OVERFLOWING`, `CORE_STRICT`, `CORE_FLOAT`, `FLOAT_MATH`, or
+  `CORE_ASCII`, and each table is one group with one flag: `core_bits`, `core_bytes`, `core_math`, `core_wrapping`,
+  `core_saturating`, `core_overflowing`, `core_strict`, `core_float`, `float_math`, `core_ascii` (which integer rows go
+  where, and which are on by default, is ADR 0018). A caller who wants their own `count_ones` writes
+  `without = core_bits` and defines the methods they keep. Constants (`BITS`) stay with their group's flag.
 
 - An operator's `checked_*` form follows its operator, which the profile decides, and `checked_all` (ADR 0021); a
   forward's `checked_*` form follows its group.
@@ -91,7 +92,7 @@ expresses something a profile does not.
 - **Generated code never calls a public function a flag can remove.** `Deref`, `AsRef`, `Debug`, `Hash`, `Eq`/`Ord`,
   `FromStr`, Serde, the operators and the runtime impls read the raw value or the field (the runtime's bodies are
   written from the storage, ADR 0038), so turning any group off still compiles. The one forward a trait impl makes is to
-  the inherent functions its own flag holds (`Into::into` to `into_*`).
+  the inherent functions its own flag holds (`From::from` to `into_*`).
 
 ### No friend flags
 
@@ -108,8 +109,8 @@ expresses something a profile does not.
 
 - A flag that is unknown, duplicated, or given in both `with` and `without` is an error at the flag (`duplicated flags`,
   `` flag specified in both `with` and `without` ``).
-- An explicit `with` of something the type cannot have is an error at the flag (`core_int requires an integer type` on a
-  float; the owner-dependent text flags; ADR 0004, ADR 0031).
+- An explicit `with` of something the type cannot have is an error at the flag (`core_bits requires an integer type` on
+  a float; the owner-dependent text flags; ADR 0004, ADR 0031).
 - **Settlement never drops an explicit `with` silently.** Settlement turns off a flag that `with` can name only through
   `Cfg::deny_flags`, which records why when a `with` asks for it; one pass, `Cfg::check_denied`, after resolution, after
   settlement for the declaration, and before emission, reports it at the flag
@@ -144,11 +145,11 @@ expresses something a profile does not.
 - **Keeping `fn_make` and `fn_conv_of` for trimming the API.** A profile already owns the API's shape, and one flag per
   item is the per-function surface above under other names.
 - **User flags for operators and item groups** (`math_add` … `math_xor`, `math_not`, `math_neg`, `first`, `fn_next`,
-  `fn_saturating_next`, `fn_checked_next`, `fn_make_clamped`, `fn_from_f64_clamped`, `map`, and duration's
-  `fn_from_count_clamped`). Implemented first: the profiles used them as presets, and each needed denials that guarded
-  an explicit `with` (`saturating`'s `%` and bitwise operators, a circular counter or clamping constructor, unsigned
-  `Neg`). The owner's decision: a profile may turn these on or off as it wishes, and the configuration surface exposes
-  nothing about them; the clamping constructors exist wherever the domain allows (ADR 0027).
+  `fn_saturating_next`, `fn_checked_next`, `fn_make_clamped`, `fn_from_f64_clamped`, and `map`). Implemented first: the
+  profiles used them as presets, and each needed denials that guarded an explicit `with` (`saturating`'s `%` and bitwise
+  operators, a circular counter or clamping constructor, unsigned `Neg`). The owner's decision: a profile may turn these
+  on or off as it wishes, and the configuration surface exposes nothing about them; the clamping constructors exist
+  wherever the domain allows (ADR 0027).
 - **Group flags `arith`, `bitwise` and `neg`, or one `next` flag for the counter API.** They would let a caller restore
   operators or items a profile removed; profiles are the only source.
 - **Flags for the friend protocol** (`self_friend_make`, `self_friend_math_ops`, `self_friend_math_bit`,
@@ -183,7 +184,7 @@ expresses something a profile does not.
 - Opting out of one forward means opting out of its group and writing the rest by hand; a new group, text's included, is
   a new `FlagRow`.
 - Every new forward is a row of one of the group tables, and generated impls must not call public forwards.
-- `without` of a flag the type does not have is accepted silently (`without = core_int` on a float); only the explicit
+- `without` of a flag the type does not have is accepted silently (`without = core_bits` on a float); only the explicit
   `with` is an error.
 - An unused friend callback must still have the type the protocol expects.
 - A caller derive beside typekin's own is an error that names the flag to turn off, never a silent duplicate; a caller

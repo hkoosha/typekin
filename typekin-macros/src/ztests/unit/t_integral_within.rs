@@ -262,6 +262,32 @@ mod tokens {
     }
 
     #[test]
+    fn wrapper_source_emits_the_subset_check() {
+        let config = "domain = ..=255, friend = _(Percent) -> Within";
+        let expansion = expanded(config, "pub struct Byte(u16);");
+
+        assert!(
+            expansion.contains("const fn __typekin_within_subset"),
+            "{config}: {expansion}"
+        );
+    }
+
+    #[test]
+    fn refine_proof_emits_no_subset_check() {
+        let config = "domain = ..=100, refine = [domain = ..=200, valid = odd]";
+        let expansion = expanded(config, "pub struct Byte(u16);");
+
+        assert!(
+            expansion.contains("const fn __typekin_within_refute"),
+            "{config}: {expansion}"
+        );
+        assert!(
+            !expansion.contains("__typekin_within_subset"),
+            "{config}: {expansion}"
+        );
+    }
+
+    #[test]
     fn make_is_documented_as_proven() {
         let config = "domain = ..=255, friend = _(Percent) -> Within";
         let expansion = expanded(config, "pub struct Byte(u16);");

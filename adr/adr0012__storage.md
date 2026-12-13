@@ -1,14 +1,15 @@
 # ADR 0012: Storage
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/integral/storage.rs` (`storage_plan`, `StoragePlan`, `Base`, `Niche`,
-  `settle_enum_storage`, `settle_narrow_storage`, `settle_niche_storage`, `niche_code`, `settle_pattern_storage`,
-  `owns_field`, `settle_as_ref`, `deny_storage_as_ref`), `typekin-macros/src/integral/cfg.rs` (`Storage`,
-  `NonZeroPolicy`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Nightly`),
+  `settle_enum_storage`, `settle_narrow_storage`, `narrow_enum_hull`, `settle_niche_storage`, `niche_code`,
+  `settle_pattern_storage`, `owns_field`, `settle_as_ref`, `deny_storage_as_ref`), `typekin-macros/src/integral/cfg.rs`
+  (`Storage`, `NonZeroPolicy`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Nightly`),
   `typekin-macros/src/zmachinery/zz_lib.rs` (`Validation::construct_stored`), `typekin-macros/examples/my_storage.rs`,
-  `typekin-macros/src/ztests/e2e/test_storage_asm.rs`; ADR 0001, ADR 0002, ADR 0003, ADR 0005, ADR 0006, ADR 0007, ADR
-  0008, ADR 0009, ADR 0010, ADR 0011, ADR 0014, ADR 0018, ADR 0019, ADR 0028, ADR 0029, ADR 0039, ADR 0040
+  `typekin-macros/src/ztests/e2e/test_storage_asm.rs`, `xscript/storage_asm/compare.py`; ADR 0001, ADR 0002, ADR 0003,
+  ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0014, ADR 0018, ADR 0019, ADR 0028, ADR
+  0029, ADR 0039, ADR 0040
 
 ## Context
 
@@ -22,7 +23,6 @@ An integral wrapper declares a primitive field. Its physical representation can 
   user's code. Without `unsafe`, rustc and LLVM learn a domain through two channels only: the storage type's validity
   range (`range` on parameters, `!range` on loads, surviving calls and memory), and a dominating branch inside one
   inlined body, lost at the next store or call. Typekin's knowledge reaches LLVM through the choice of storage.
-- `Wrapping<P>` keeps the wrapping semantics in the type.
 
 Generated code should take whatever shape lets rustc and LLVM see the domain, without a second configuration system and
 without changing the API.
@@ -35,7 +35,7 @@ without changing the API.
   primitive `P`. A visible field with a storage that rewrites it is an error
   (`integral storage can only rewrite a private tuple field`).
 
-- **`StoragePlan { raw, base, wrapping, unchecked, assumed, unsafe_span }`** is resolved once at the macro boundary
+- **`StoragePlan { raw, base, unchecked, assumed, unsafe_span }`** is resolved once at the macro boundary
   (`storage_plan`). Every read of the field goes through `extract` (`extract_ref` for a borrow), every write through
   `storage_expression` or `refusable`: validated, proven, `Within`, `typekin`-friend, built-result and bitflag
   value-type construction alike. A new storage kind is a `Base` arm (ADR 0001). `unchecked` and `assumed` carry
@@ -53,7 +53,8 @@ without changing the API.
   | `Enum { lo, hi, name }` | `__{Type}Storage`, `#[repr(P)]`, one variant per      | automatic for small hulls, or   |
   |                         | value of `lo..=hi`                                    | `storage = enum`                |
   +-------------------------+-------------------------------------------------------+---------------------------------+
-  | `Narrow(N)`             | the narrowest fixed-width primitive holding the hull  | `storage = narrow`              |
+  | `Narrow { ty,`          | the narrowest fixed-width primitive holding the hull, | `storage = narrow`              |
+  | `enumerated }`          | or an enum over it, `#[repr(ty)]`, for a small hull   |                                 |
   +-------------------------+-------------------------------------------------------+---------------------------------+
   | `Niche(codes)`          | `NonZeroP` holding the value encoded per pointer      | `storage = niche`               |
   |                         | width                                                 |                                 |
@@ -61,12 +62,10 @@ without changing the API.
   | `Pattern { lo, hi }`    | `::core::pat::pattern_type!(P is lo..=hi)`            | `storage = pattern`             |
   +-------------------------+-------------------------------------------------------+---------------------------------+
 
-  `wrapping` puts `Plain` or `NonZero` inside `::core::num::Wrapping` (`Wrapping<NonZeroP>` combined).
-
 - **Layout.** The wrapper's `size_of` and `align_of` equal those of the primitive the field holds, asserted in a
   generated constant (`layout_assertions`): the raw type, or narrow storage's. Enum, `NonZero`, niche and pattern
-  storage add niches, so `Option<W>` can shrink. These are observable layout facts and the crate documentation states
-  them.
+  storage, and narrow storage's enum, add niches, so `Option<W>` can shrink. These are observable layout facts and the
+  crate documentation states them.
 
 - **Packed records** build their representation through the same plan, primitive or `NonZero` (ADR 0029).
 
@@ -76,15 +75,14 @@ without changing the API.
 bitflag's nested `integral = [..]`. Floats take only `default` (`storage = enum requires an integer type`).
 
 - **Omitted**, typekin chooses: enum storage where its default applies (below), else `NonZero` for a domain without
-  zero, else the primitive; `Wrapping` around the latter two under the `wrapping` profile.
+  zero, else the primitive. The profile plays no part: `wrapping` stores its value as `int` does.
 - **`default`**: the primitive, or `NonZero` for a domain without zero; never enum storage.
 - **`enum`, `narrow`, `niche`, `pattern`**: that storage, or an error at the key naming what it lacks
-  (`enum storage needs a hull of at most 4096 values`, `narrow storage needs a private value field`, …).
+  (`enum storage needs a hull of at most 256 values`, `narrow storage needs a private value field`, …).
 
 **Rewritten storage owns the field.** Enum, narrow, niche and pattern storage need a value field the wrapper owns
-(`Cfg::owns_value`: private, hidden, declared by typekin) and no `Wrapping` storage (`Cfg::owns_field`). They hold no
-raw value to lend, so `AsRef<raw>` is off beside them, and an explicit `with = as_ref` is an error, automatic enum
-storage included:
+(`Cfg::owns_value`: private, hidden, declared by typekin; `Cfg::owns_field`). They hold no raw value to lend, so
+`AsRef<raw>` is off beside them, and an explicit `with = as_ref` is an error, automatic enum storage included:
 
 ``` text
 as_ref cannot borrow the raw value of enum storage; use `storage = default` to keep the primitive
@@ -98,8 +96,10 @@ Their hulls and encodings are the accepted domain's (`refine`, ADR 0006); `valid
   pointer width (the exact zero probe, ADR 0002; every width, ADR 0003), the field becomes `NonZeroP`. An unprovable
   domain silently keeps primitive storage.
 
-- **`non_zero` is three-state** (`NonZeroPolicy`): unset infers; `with = non_zero` adds `value != 0` to validation and
-  requires `NonZero` storage; `without = non_zero` suppresses the storage only and leaves the domain unchanged.
+- **`non_zero` has two user states** (`NonZeroPolicy`): unset infers; `without = non_zero` suppresses the storage only
+  and leaves the domain unchanged. `with = non_zero`, at the root or in a profile, is an error
+  (`` `with = non_zero` is not supported; exclude zero in the `domain` instead ``). `NonZeroPolicy::Require` is set only
+  by packed's own `with = non_zero` (ADR 0029).
 
 - **`AsRef<raw>`** exists under `unsafe_code = allow`, the default (U7, ADR 0011). Under `deny` it is off, and an
   explicit `with = as_ref` is an error:
@@ -109,23 +109,12 @@ Their hulls and encodings are the accepted domain's (`refine`, ADR 0006); `valid
   borrow it by a pointer cast, or `without = non_zero` to store the primitive
   ```
 
-### `Wrapping` storage
-
-- **Chosen by the profile.** The field is `Wrapping<P>` (or `Wrapping<NonZeroP>`) when the effective profile, the last
-  layer that carries arithmetic (ADR 0014), is `wrapping` (`Profiles::requires_wrapping_storage`). A `wrapping` layer
-  that a later arithmetic overrides does not force it. `circular` and `delta` wrap with the primitive's `wrapping_*` on
-  primitive storage; only `wrapping` keeps the semantics in the type.
-- Its arithmetic, `Wrapping(lhs) op Wrapping(rhs)` at runtime and `wrapping_*` in `const`, is ADR 0014's; same-type `==`
-  under a `const` `==` goes through the `Rel` friend impls (ADR 0019).
-- Enum, narrow, niche and pattern storage reject `Wrapping` storage
-  (`` enum storage needs a field outside `Wrapping` storage ``).
-
 ### Enum storage
 
 - **The default where it is free.** Without `storage`, a private validated integral is stored as an enum when its
   accepted domain's hull has at most 256 values, is the same at every pointer width (ADR 0003), and is narrower than the
   raw type (every validated `u8`/`i8` qualifies), the field is owned as above, and `unsafe_code` is `allow` (the
-  default, ADR 0011). `storage = enum` asks for it also under `deny`, up to 4096 values.
+  default, ADR 0011). `storage = enum` asks for it also under `deny`, up to the same 256 values (`ENUM_STORAGE_MAX`).
 - **Not automatic** under `unsafe_code = deny`, where the safe construction's `match` compiles to a table (Evidence).
 - **The enum covers every value of the hull, holes included**; holes stay validation's job. Variants are `V{n}` and
   `M{n}` (for `-n`), the enum is `#[doc(hidden)]`, `#[repr(P)]`, named from the names table
@@ -145,13 +134,20 @@ size per target. It needs what enum storage needs, at any hull size. It changes 
 Writes test that the value survives the narrowing (in every build under `deny`, in debug builds under `allow`) and cast;
 reads cast back.
 
+Where the hull holds at most 256 values (`ENUM_STORAGE_MAX`) under `unsafe_code = allow`, the field is an enum over the
+narrow primitive instead, `#[repr(narrow)]`, with one variant per value of the hull as enum storage has
+(`Base::Narrow { enumerated }`), so `Option<W>` keeps the size of `W` (`domain = ..=200` on `u32`: 1 byte, not 2).
+Writes are validation or a proof, then a cast and `transmute` (U5, ADR 0011) behind a debug-build hull test; reads are
+`as` and assume nothing, as the enum states the hull. Under `deny` it keeps the primitive: the safe `match` would
+compile to a table, as for enum storage.
+
 ### Niche storage
 
 `storage = niche` maps one excluded value onto 0 and stores the result in `NonZeroP`, so `Option<W>` keeps `W`'s size
 for a domain that `NonZero` storage cannot serve.
 
 - **When it applies:** the domain admits 0 at every pointer width, and excludes at least one value at every width. A
-  domain without 0, or `with = non_zero`, has `NonZero` storage already, so `storage = niche` there is an error:
+  domain without 0 has `NonZero` storage already, so `storage = niche` there is an error:
 
   ``` text
   niche storage needs a domain that admits 0; this one excludes 0, so `NonZero` storage already gives `Option` its
@@ -242,11 +238,11 @@ documentation therefore gets up to two generated paragraphs, after the item's do
   callbacks, `refine`'s published domain where it differs (ADR 0006), and what a failing operation does: it panics and
   the fallible forms report it, or under the `checked` profile (ADR 0008) nothing generated panics.
 - **`# Layout`**, where the stored bits are not the raw type's or reads assume a hull (`StoragePlan::layout_doc`): what
-  is stored (enum, `NonZero` with or without `Wrapping`, niche with its encoding per pointer width where that differs,
-  narrow, pattern), which bit patterns are valid, U1's assumed hull under `unsafe_code = allow` (ADR 0011), that
-  building the type from other bits is undefined behavior and the lints stay silent, so the raw primitive crosses FFI
-  and `try_make` builds it, and which key keeps the primitive (`storage = default`, `without = non_zero`,
-  `unsafe_code = deny`, which also drops U1's read assumption). Primitive storage without U1 gets none.
+  is stored (enum, `NonZero`, niche with its encoding per pointer width where that differs, narrow, pattern), which bit
+  patterns are valid, U1's assumed hull under `unsafe_code = allow` (ADR 0011), that building the type from other bits
+  is undefined behavior and the lints stay silent, so the raw primitive crosses FFI and `try_make` builds it, and which
+  key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = deny`, which also drops U1's read
+  assumption). Primitive storage without U1 gets none.
 
 Bitflag value types and packed records are declared by their families and get neither. A consumer cannot observe a doc
 attribute, so unit tests (`t_integral`, `layout_doc_*`, `domain_doc_*`) pin the text.
@@ -360,7 +356,33 @@ The `STORAGE` case (ADR 0040, rustc 1.102.0-nightly 2026-11-28, x86-64):
 - niche storage: a comparison and a register-only chain of fallible constructions (the `accum` hazard below) per
   encoding, against hand-written code on the encoded `NonZero`: identical at opt-levels 1, 2, 3, s and z. The
   hand-written chain must build a `Result` as `try_make` does; a direct `match` on the condition compiles differently at
-  opt-levels 1, s and z.
+  opt-levels 1, s and z;
+- narrow storage's enum (`STORAGE_NARROW_OPERATIONS`, rustc 1.102.0-nightly 2026-12-11): an index, a divisor and a
+  validated write of `1..=200` on a `u32` against hand-written code on a `u8` that states the hull with
+  `assert_unchecked` (U1), as narrow storage of the primitive does: identical at opt-levels 2, 3, s and z, never longer
+  at opt-level 1.
+
+### Narrow storage's enum
+
+`xscript/storage_asm/compare.py` (rustc 1.102.0-nightly cb1dc3302 2026-12-11, x86_64-unknown-linux-gnu, `--release` with
+one codegen unit at opt-levels 1, 2, 3, s and z; before: `wt/base10` at `3a7f03d`, narrow storage always the primitive;
+after: the enum). One build per opt-level, deterministic, so no statistic. `size_of::<Option<W>>()`:
+
++--------------------------------+--------+-------+
+| `storage = narrow` wrapper     | before | after |
++================================+========+=======+
+| `..=200` on `u32` (`u8`)       | 2      | 1     |
++--------------------------------+--------+-------+
+| `-100..=100` on `i64` (`i8`)   | 2      | 1     |
++--------------------------------+--------+-------+
+| `1000..=1100` on `u32` (`u16`) | 4      | 2     |
++--------------------------------+--------+-------+
+
+Of the 14 narrow probes (reads by value and through a reference, an index, a divisor, validated writes, a comparison, a
+halving, `+`, a proven `sequential` sum, a slice sum, `try_make(..).ok()`), every one at every opt-level is identical
+before and after or shorter after: at opt-level 1 the divisors drop the zero test (11 to 5 instructions), and the proven
+sum and `try_make(..).ok()` lose one instruction; `try_make(..).ok()` returns the one-byte `Option` (4 instructions
+after, 4 or 5 before).
 
 ### Niche encodings: measurements
 
@@ -990,22 +1012,24 @@ Speed relative to plain storage (plain in ns per operation); above 1 is faster.
 - **`non_zero` as a plain boolean, or `without = non_zero` weakening the domain.** Storage and semantics are separate
   concerns.
 - **Rewriting public fields.** Silently changes a public type and lets consumers depend on storage internals.
-- **Mandatory `Wrapping` storage for `circular`.** User correction: "No, not mandatory Wrapping storage for circular
-  profile. Only for wrapping profile." Hence the split between wrapping arithmetic on the primitive and `Wrapping`
-  storage.
-- **`wrapping` as an alias of `circular`, or without a physical `Wrapping`.** Real `Wrapping` keeps the semantic type
-  information and leaves room for Rust-specific optimizations.
-- **A decorative `Wrapping` field with primitive `wrapping_*` everywhere.** Would not express the standard wrapper's
-  semantics; only `const` code lowers to `wrapping_*`, because `Wrapping`'s operators are not `const`.
+- **`Wrapping<P>` storage for the `wrapping` profile** (removed 2026-12-12). The field was `Wrapping<P>` (or
+  `Wrapping<NonZeroP>`) under an effective `wrapping` profile. It kept enum, narrow, niche and pattern storage away from
+  `wrapping` types, needed a structural-`==` exception (`Wrapping`'s `PartialEq` is not `const`), and lowered to the
+  primitive's `wrapping_*` in `const` code anyway. `wrapping` now computes with the primitive's `wrapping_*` on the
+  storage any profile gets, as `circular` and `delta` do (ADR 0014).
 - **Storage per operation slot.** One Rust type has one field representation.
-- **Sticky wrapping** (any earlier `wrapping` layer forces `Wrapping` storage). Layering decides which profile is
-  effective (ADR 0014).
+- **`with = non_zero` on integral wrappers** (removed 2026-12-12). It added `value != 0` to validation and required
+  `NonZero` storage, which a domain without zero (`1..`, `!{0}`) states and selects itself. Packed records keep their
+  own `with = non_zero`, which rustc proves from the fields (ADR 0029); it sets `NonZeroPolicy::Require` internally.
+- **`storage = enum` up to 4096 values** (capped at 256 on 2026-12-12). The explicit key now has the automatic limit,
+  `ENUM_STORAGE_MAX`.
 
 ## Consequences
 
-- User `unsafe` that transmutes an out-of-hull primitive into an enum- or pattern-stored wrapper, or an encoded 0 into
-  niche storage (FFI, `bytemuck`, `transmute`), is undefined behavior; with primitive storage under `unsafe_code = deny`
-  it is only an invalid value (ADR 0011). `Option<W>` can shrink. Both are documented.
+- User `unsafe` that transmutes an out-of-hull primitive into an enum- or pattern-stored wrapper (narrow storage's enum
+  included), or an encoded 0 into niche storage (FFI, `bytemuck`, `transmute`), is undefined behavior; with primitive
+  storage under `unsafe_code = deny` it is only an invalid value (ADR 0011). `Option<W>` can shrink. Both are
+  documented.
 - `NonZero` inference and enum, narrow and pattern hulls depend on the domain resolver being exact at 16, 32 and 64 bits
   (ADR 0003); a hull that differs between widths keeps the other storage.
 - Niche storage pays where `Option<W>` (or `Result<W, ()>`, which uses the same niche) sits in memory: collections,

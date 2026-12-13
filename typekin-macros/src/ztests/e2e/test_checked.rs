@@ -101,7 +101,7 @@ mod operators {
     }
 
     #[test]
-    fn exists_without_core_int() {
+    fn exists_without_core_groups() {
         let max = Bare::make(i32::MAX);
 
         let sum = max.checked_add(Bare::make(1));

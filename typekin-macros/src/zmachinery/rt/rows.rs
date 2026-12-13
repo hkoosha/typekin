@@ -1,7 +1,8 @@
-//! The runtime's traits over the forward rows (ADR 0038): each row of
-//! `CORE_INT`, `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII` is a method of one
-//! primitive trait (`typekin::rt::num`) and, where a family's wrapper forwards
-//! it under `rt`, of one wrapper trait whose default method calls the
+//! The runtime's traits over the forward rows (ADR 0038): each row of the
+//! integer tables (`CORE_BITS`, …), `CORE_FLOAT`, `FLOAT_MATH`, and
+//! `CORE_ASCII` is a method of one primitive trait (`typekin::rt::num`) and,
+//! where a family's wrapper forwards it under `rt`, of the wrapper trait of
+//! its table on that primitive trait, whose default method calls the
 //! primitive's. The generator writes both from this table; the integral
 //! emitter reads which wrapper trait holds a row.
 
@@ -58,8 +59,6 @@ pub(crate) enum Extras {
     /// `BITS`, `MIN`, `MAX`, `ZERO`, `ONE`, `is_zero`, and core's checked
     /// operators.
     Int,
-    /// `CORE_FLOAT_CONSTS`.
-    Float,
 }
 
 /// Where the primitive functions of a trait's rows come from, and so what
@@ -77,18 +76,24 @@ pub(crate) enum Provider {
     Std,
 }
 
-/// The wrapper trait of a row trait: a wrapper whose raw type implements the
-/// primitive trait gets its rows as default methods.
+/// A wrapper trait of a row trait: a wrapper whose raw type implements the
+/// primitive trait gets the rows of `table` as default methods, where the
+/// table's flag is on.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct Wrapper {
+    pub(crate) table: Table,
     pub(crate) name: &'static str,
     pub(crate) doc: &'static str,
+    /// The wrapper trait it extends; `None`: only `Typekin`.
+    pub(crate) supertrait: Option<&'static str>,
+    /// The primitive's constants it repeats, each with its type.
+    pub(crate) consts: &'static [(&'static str, &'static str)],
 }
 
-/// The rows of `table` for `sign` and `gate` whose primitive function is
-/// `const` (`konst`) or not: a `const impl` needs every method `const`, so
-/// the others get traits of their own, and a wrapper implements a gated
-/// trait only where its gate holds.
+/// The rows of `sign` and `gate` whose primitive function is `const`
+/// (`konst`) or not, of the tables its wrapper traits hold: a `const impl`
+/// needs every method `const`, so the others get traits of their own, and a
+/// wrapper implements a gated trait only where its gate holds.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct RowTrait {
     /// The primitive trait, in `typekin::rt::num`.
@@ -96,16 +101,32 @@ pub(crate) struct RowTrait {
     pub(crate) doc: &'static str,
     /// The primitive trait it extends; `Copy` for a root.
     pub(crate) supertrait: Option<&'static str>,
-    pub(crate) table: Table,
     pub(crate) sign: Sign,
-    /// The gate of its rows: `Always` (with `NightlyKonst` rows in the
-    /// nightly module), `Unordered`, or `Std`.
+    /// The gate of its rows: `Always` (with `Nightly` rows in the nightly
+    /// module), `Unordered`, or `Std`.
     pub(crate) gate: Gate,
     pub(crate) konst: bool,
     pub(crate) provider: Provider,
     pub(crate) prims: Prims,
     pub(crate) extras: Extras,
-    pub(crate) wrapper: Wrapper,
+    /// One per table, in output order.
+    pub(crate) wrappers: &'static [Wrapper],
+}
+
+/// A wrapper trait without constants.
+const fn wrapper(
+    table: Table,
+    name: &'static str,
+    doc: &'static str,
+    supertrait: Option<&'static str>,
+) -> Wrapper {
+    return Wrapper {
+        table,
+        name,
+        doc,
+        supertrait,
+        consts: &[],
+    };
 }
 
 /// The row traits, in output order; a supertrait comes first.
@@ -115,215 +136,333 @@ pub(crate) const ROW_TRAITS: &[RowTrait] = &[
         doc: "A primitive integer: the functions typekin forwards for every \
             integer, core's checked operators, and its constants.",
         supertrait: None,
-        table: Table::CoreInt,
         sign: Sign::Any,
         gate: Gate::Always,
         konst: true,
         provider: Provider::Core,
         prims: Prims::Ints,
         extras: Extras::Int,
-        wrapper: Wrapper {
-            name: "CoreInt",
-            doc: "An integer wrapper's `core_int` functions: the primitive's, \
-                with every `Self` result validated.",
-        },
+        wrappers: &[
+            Wrapper {
+                consts: &[("BITS", "u32")],
+                ..wrapper(
+                    Table::CoreBits,
+                    "CoreBits",
+                    "An integer wrapper's `core_bits` functions and `BITS`: \
+                    the primitive's, with every `Self` result validated.",
+                    None,
+                )
+            },
+            wrapper(
+                Table::CoreBytes,
+                "CoreBytes",
+                "An integer wrapper's `core_bytes` functions: the \
+                primitive's, with every `Self` result validated.",
+                None,
+            ),
+            wrapper(
+                Table::CoreMath,
+                "CoreMath",
+                "An integer wrapper's `core_math` functions: the \
+                primitive's, with every `Self` result validated.",
+                None,
+            ),
+            wrapper(
+                Table::CoreWrapping,
+                "CoreWrapping",
+                "An integer wrapper's `core_wrapping` functions: the \
+                primitive's, with every `Self` result validated.",
+                None,
+            ),
+            wrapper(
+                Table::CoreSaturating,
+                "CoreSaturating",
+                "An integer wrapper's `core_saturating` functions: the \
+                primitive's, with every `Self` result validated.",
+                None,
+            ),
+            wrapper(
+                Table::CoreOverflowing,
+                "CoreOverflowing",
+                "An integer wrapper's `core_overflowing` functions: the \
+                primitive's, with every `Self` result validated.",
+                None,
+            ),
+            wrapper(
+                Table::CoreStrict,
+                "CoreStrict",
+                "An integer wrapper's `core_strict` functions: the \
+                primitive's, with every `Self` result validated.",
+                None,
+            ),
+        ],
     },
     RowTrait {
         name: "SignedInt",
         doc: "A signed primitive integer: the functions only signed integers \
             have.",
         supertrait: Some("Int"),
-        table: Table::CoreInt,
         sign: Sign::Signed,
         gate: Gate::Always,
         konst: true,
         provider: Provider::Core,
         prims: Prims::SignedInts,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "SignedCoreInt",
-            doc: "The `core_int` functions of a signed integer wrapper.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::CoreBits,
+                "SignedCoreBits",
+                "The `core_bits` functions of a signed integer wrapper.",
+                Some("CoreBits"),
+            ),
+            wrapper(
+                Table::CoreMath,
+                "SignedCoreMath",
+                "The `core_math` functions of a signed integer wrapper.",
+                Some("CoreMath"),
+            ),
+            wrapper(
+                Table::CoreWrapping,
+                "SignedCoreWrapping",
+                "The `core_wrapping` functions of a signed integer wrapper.",
+                Some("CoreWrapping"),
+            ),
+            wrapper(
+                Table::CoreSaturating,
+                "SignedCoreSaturating",
+                "The `core_saturating` functions of a signed integer wrapper.",
+                Some("CoreSaturating"),
+            ),
+            wrapper(
+                Table::CoreOverflowing,
+                "SignedCoreOverflowing",
+                "The `core_overflowing` functions of a signed integer \
+                wrapper.",
+                Some("CoreOverflowing"),
+            ),
+            wrapper(
+                Table::CoreStrict,
+                "SignedCoreStrict",
+                "The `core_strict` functions of a signed integer wrapper.",
+                Some("CoreStrict"),
+            ),
+        ],
     },
     RowTrait {
         name: "UnsignedInt",
         doc: "An unsigned primitive integer: the functions only unsigned \
             integers have.",
         supertrait: Some("Int"),
-        table: Table::CoreInt,
         sign: Sign::Unsigned,
         gate: Gate::Always,
         konst: true,
         provider: Provider::Core,
         prims: Prims::UnsignedInts,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "UnsignedCoreInt",
-            doc: "The `core_int` functions of an unsigned integer wrapper.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::CoreBits,
+                "UnsignedCoreBits",
+                "The `core_bits` functions of an unsigned integer wrapper.",
+                Some("CoreBits"),
+            ),
+            wrapper(
+                Table::CoreMath,
+                "UnsignedCoreMath",
+                "The `core_math` functions of an unsigned integer wrapper.",
+                Some("CoreMath"),
+            ),
+        ],
     },
     RowTrait {
         name: "UnsignedIntNonConst",
         doc: "The functions of an unsigned primitive integer that are not \
             `const`.",
         supertrait: Some("UnsignedInt"),
-        table: Table::CoreInt,
         sign: Sign::Unsigned,
         gate: Gate::Always,
         konst: false,
         provider: Provider::Core,
         prims: Prims::UnsignedInts,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "UnsignedCoreIntNonConst",
-            doc: "The `core_int` functions of an unsigned integer wrapper that \
-                are not `const`.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::CoreMath,
+                "UnsignedCoreMathNonConst",
+                "The `core_math` functions of an unsigned integer wrapper that \
+            are not `const`.",
+                Some("UnsignedCoreMath"),
+            ),
+        ],
     },
     RowTrait {
         name: "Float",
         doc: "A primitive float: the functions typekin forwards for every \
-            float, and its constants.",
+            float.",
         supertrait: None,
-        table: Table::CoreFloat,
         sign: Sign::Any,
         gate: Gate::Always,
         konst: true,
         provider: Provider::Core,
         prims: Prims::Floats,
-        extras: Extras::Float,
-        wrapper: Wrapper {
-            name: "CoreFloat",
-            doc: "A float wrapper's `core_float` functions and constants: the \
-                primitive's, with every `Self` result validated.",
-        },
+        extras: Extras::None,
+        wrappers: &[
+            wrapper(
+                Table::CoreFloat,
+                "CoreFloat",
+                "A float wrapper's `core_float` functions: the primitive's, with \
+            every `Self` result validated.",
+                None,
+            ),
+        ],
     },
     RowTrait {
         name: "FloatUnordered",
         doc: "`min`, `max`, and `clamp` of a primitive float: the functions \
             `Ord` provides for a wrapper that has it.",
         supertrait: Some("Float"),
-        table: Table::CoreFloat,
         sign: Sign::Any,
         gate: Gate::Unordered,
         konst: true,
         provider: Provider::Core,
         prims: Prims::Floats,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "CoreFloatUnordered",
-            doc: "`min`, `max`, and `clamp` of a float wrapper without `Ord`.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::CoreFloat,
+                "CoreFloatUnordered",
+                "`min`, `max`, and `clamp` of a float wrapper without `Ord`.",
+                Some("CoreFloat"),
+            ),
+        ],
     },
     RowTrait {
         name: "FloatNonConst",
         doc: "The functions of a primitive float that are not `const`.",
         supertrait: Some("Float"),
-        table: Table::CoreFloat,
         sign: Sign::Any,
         gate: Gate::Always,
         konst: false,
         provider: Provider::Core,
         prims: Prims::Floats,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "CoreFloatNonConst",
-            doc: "The `core_float` functions of a float wrapper that are not \
-                `const`.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::CoreFloat,
+                "CoreFloatNonConst",
+                "The `core_float` functions of a float wrapper that are not \
+            `const`.",
+                Some("CoreFloat"),
+            ),
+        ],
     },
     RowTrait {
         name: "FloatMath",
         doc: "The float math `::core::fNN::math` has that is `const`: the \
             rounding family and `mul_add`.",
         supertrait: Some("Float"),
-        table: Table::FloatMath,
         sign: Sign::Any,
         gate: Gate::Always,
         konst: true,
         provider: Provider::Math,
         prims: Prims::Floats,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "FloatMath",
-            doc: "A float wrapper's `float_math` functions that are `const`, \
-                with every result validated.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::FloatMath,
+                "FloatMath",
+                "A float wrapper's `float_math` functions that are `const`, with \
+            every result validated.",
+                Some("CoreFloat"),
+            ),
+        ],
     },
     RowTrait {
         name: "FloatMathNonConst",
         doc: "The float math `::core::fNN::math` has that is not `const`.",
         supertrait: Some("FloatMath"),
-        table: Table::FloatMath,
         sign: Sign::Any,
         gate: Gate::Always,
         konst: false,
         provider: Provider::Math,
         prims: Prims::Floats,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "FloatMathNonConst",
-            doc: "A float wrapper's `float_math` functions that are not \
-                `const`.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::FloatMath,
+                "FloatMathNonConst",
+                "A float wrapper's `float_math` functions that are not `const`.",
+                Some("FloatMath"),
+            ),
+        ],
     },
     RowTrait {
         name: "FloatMathStd",
         doc: "The float math only `std` has: powers, logarithms, and the \
             trigonometric functions.",
         supertrait: Some("FloatMath"),
-        table: Table::FloatMath,
         sign: Sign::Any,
         gate: Gate::Std,
         konst: false,
         provider: Provider::Std,
         prims: Prims::Floats,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "FloatMathStd",
-            doc: "A float wrapper's `float_math` functions under `math = std`.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::FloatMath,
+                "FloatMathStd",
+                "A float wrapper's `float_math` functions under `math = std`.",
+                Some("FloatMath"),
+            ),
+        ],
     },
     RowTrait {
         name: "Ascii",
         doc: "`u8` as an ASCII byte: the queries and case conversions.",
         supertrait: None,
-        table: Table::CoreAscii,
         sign: Sign::Any,
         gate: Gate::Always,
         konst: true,
         provider: Provider::Core,
         prims: Prims::Byte,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "CoreAscii",
-            doc: "A `u8` wrapper's `core_ascii` functions: the queries, and \
-                the case conversions validated.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::CoreAscii,
+                "CoreAscii",
+                "A `u8` wrapper's `core_ascii` functions: the queries, and the \
+            case conversions validated.",
+                None,
+            ),
+        ],
     },
     RowTrait {
         name: "AsciiNonConst",
         doc: "The functions of an ASCII byte that are not `const`.",
         supertrait: Some("Ascii"),
-        table: Table::CoreAscii,
         sign: Sign::Any,
         gate: Gate::Always,
         konst: false,
         provider: Provider::Core,
         prims: Prims::Byte,
         extras: Extras::None,
-        wrapper: Wrapper {
-            name: "CoreAsciiNonConst",
-            doc: "The `core_ascii` functions of a `u8` wrapper that are not \
-                `const`.",
-        },
+        wrappers: &[
+            wrapper(
+                Table::CoreAscii,
+                "CoreAsciiNonConst",
+                "The `core_ascii` functions of a `u8` wrapper that are not \
+            `const`.",
+                Some("CoreAscii"),
+            ),
+        ],
     },
 ];
 
 impl RowTrait {
     /// Whether `row` of `table` is a method of this trait in the runtime's
-    /// `nightly` module or its stable one: its table, sign, gate, and
-    /// constness; a `NightlyKonst` row only in the nightly module.
+    /// `nightly` module or its stable one: a table one of its wrapper traits
+    /// holds, and the row's sign, gate, and constness; a `Nightly` row only
+    /// in the nightly module.
     pub(crate) fn includes(
         &self,
         table: Table,
@@ -335,13 +474,21 @@ impl RowTrait {
             (Gate::Always, Gate::Always)
             | (Gate::Unordered, Gate::Unordered)
             | (Gate::Std, Gate::Std) => true,
-            (Gate::NightlyKonst, Gate::Always) => nightly,
+            (Gate::Nightly, Gate::Always) => nightly,
             _ => false,
         };
-        return table == self.table
+        return self.wrapper(table).is_some()
             && row.when.sign == self.sign
             && konst == self.konst
             && gated;
+    }
+
+    /// The wrapper trait holding `table`'s rows of this trait.
+    pub(crate) fn wrapper(
+        &self,
+        table: Table,
+    ) -> Option<&'static Wrapper> {
+        return self.wrappers.iter().find(|it| it.table == table);
     }
 
     #[cfg_attr(not(test), allow(dead_code))]
@@ -350,16 +497,28 @@ impl RowTrait {
         return ROW_TRAITS.iter().find(|it| it.name == name);
     }
 
+    /// The rows of `table` this trait holds.
+    pub(crate) fn rows_of(
+        &self,
+        table: Table,
+        nightly: bool,
+    ) -> impl Iterator<Item = &'static CoreFwd> {
+        return table
+            .rows()
+            .iter()
+            .filter(move |row| self.includes(table, row, nightly));
+    }
+
+    /// Every row this trait holds, its wrapper traits' tables in order.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn rows(
         &self,
         nightly: bool,
     ) -> impl Iterator<Item = &'static CoreFwd> {
         return self
-            .table
-            .rows()
+            .wrappers
             .iter()
-            .filter(move |row| self.includes(self.table, row, nightly));
+            .flat_map(move |it| self.rows_of(it.table, nightly));
     }
 
     /// The runtime feature its stable or nightly module needs for it:

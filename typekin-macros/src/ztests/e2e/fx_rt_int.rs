@@ -1,17 +1,25 @@
 use typekin::rt::{
     Bounded,
     CoreAscii,
-    CoreInt,
+    CoreBits,
+    CoreBytes,
+    CoreMath,
+    CoreWrapping,
     Counter,
-    SignedCoreInt,
+    SignedCoreBits,
+    SignedCoreMath,
     TryIntoPrim,
     Typekin,
-    UnsignedCoreInt,
-    UnsignedCoreIntNonConst,
+    UnsignedCoreBits,
+    UnsignedCoreMath,
+    UnsignedCoreMathNonConst,
 };
 
 /// Validated: the runtime's default methods validate every `Self` result.
-#[typekin::integral(domain = 1..=1000, with = rt)]
+#[typekin::integral(
+    domain = 1..=1000,
+    with = [rt, core_wrapping, core_overflowing],
+)]
 pub(crate) struct Load(u16);
 
 /// Signed, and symmetric: `abs` and `signum` are closed over the domain.
@@ -19,7 +27,7 @@ pub(crate) struct Load(u16);
 pub(crate) struct Offset(i32);
 
 /// Unvalidated: every result is valid, but the primitive can still panic.
-#[typekin::integral(with = rt)]
+#[typekin::integral(with = [rt, core_wrapping])]
 pub(crate) struct Count(u32);
 
 #[typekin::integral(with = [rt, core_ascii])]
@@ -46,14 +54,17 @@ pub(crate) struct Serial(u8);
 #[typekin::integral(domain = 1..=1000, profile = checked, with = rt)]
 pub(crate) struct CheckedLoad(u16);
 
-pub(crate) fn is_core_int<T: CoreInt>() {}
+/// The traits of the groups on by default.
+pub(crate) fn is_default_groups<T: CoreBits + CoreBytes + CoreMath>() {}
 
-pub(crate) fn is_signed_core_int<T: SignedCoreInt>() {}
+pub(crate) fn is_signed_groups<T: SignedCoreBits + SignedCoreMath>() {}
 
-pub(crate) fn is_unsigned_core_int<
-    T: UnsignedCoreInt + UnsignedCoreIntNonConst,
+pub(crate) fn is_unsigned_groups<
+    T: UnsignedCoreBits + UnsignedCoreMath + UnsignedCoreMathNonConst,
 >() {
 }
+
+pub(crate) fn is_wrapping<T: CoreWrapping>() {}
 
 pub(crate) fn is_core_ascii<T: CoreAscii>() {}
 

@@ -99,6 +99,18 @@ mod tests {
     }
 
     #[test]
+    fn rejects_a_character_before_the_first_class_holding_it() {
+        let input = "chars = ['a', ascii_alphanumeric, ascii_lowercase]";
+        let error = parse_error(input);
+
+        assert_eq!(
+            error.to_string(),
+            "`'a'` is already in `ascii_alphanumeric`",
+        );
+        assert_eq!(error.span().start().column, column(input, "'a'", 0));
+    }
+
+    #[test]
     fn rejects_a_class_inside_another() {
         let input = "chars = [ascii_digit, ascii_alphanumeric]";
         let error = parse_error(input);

@@ -445,10 +445,10 @@ mod tests {
 
         assert_eq!(
             error,
-            "unknown domain function sqrt; available for u8: abs_diff, \
-            count_ones, count_zeros, leading_zeros, trailing_zeros, \
-            leading_ones, trailing_ones, rem_euclid, div_euclid, isqrt, \
-            ilog2, is_power_of_two"
+            "unknown domain function sqrt; available for u8: count_ones, \
+            count_zeros, leading_zeros, trailing_zeros, leading_ones, \
+            trailing_ones, isqrt, ilog2, abs_diff, rem_euclid, div_euclid, \
+            is_power_of_two"
         );
     }
 
@@ -459,10 +459,10 @@ mod tests {
 
         assert_eq!(
             error,
-            "unknown domain function sqrt; available for i8: abs, \
-            unsigned_abs, abs_diff, signum, count_ones, count_zeros, \
-            leading_zeros, trailing_zeros, leading_ones, trailing_ones, \
-            rem_euclid, div_euclid, is_positive, is_negative"
+            "unknown domain function sqrt; available for i8: count_ones, \
+            count_zeros, leading_zeros, trailing_zeros, leading_ones, \
+            trailing_ones, abs, unsigned_abs, abs_diff, signum, rem_euclid, \
+            div_euclid, is_positive, is_negative"
         );
     }
 

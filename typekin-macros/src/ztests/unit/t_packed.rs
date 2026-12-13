@@ -175,15 +175,15 @@ mod configuration {
 
     #[test]
     fn rejects_operator_flag_at_its_span() {
-        let it = "repr = u32, with = [ord, core_int]";
+        let it = "repr = u32, with = [ord, core_bits]";
         let this = syn::parse_str::<crate::packed::Cfg>(it);
         assert!(this.is_err(), "{it}");
         let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "`packed` does not support `core_int`");
+        assert_eq!(error.to_string(), "`packed` does not support `core_bits`");
         assert_eq!(
             error.span().start().column,
-            it.find("core_int").unwrap(),
+            it.find("core_bits").unwrap(),
             "{it}",
         );
     }
@@ -660,6 +660,28 @@ mod tokens {
     fn emits_no_operator_impls() {
         let expansion = expanded("repr = u32", RECORD);
         assert!(!expansion.contains(":: core :: ops ::"), "{expansion}");
+    }
+
+    #[test]
+    fn fit_proofs_emit_no_subset_check() {
+        let expansion = expanded("repr = u32", RECORD);
+        assert!(
+            expansion.contains("const fn __typekin_within_outside"),
+            "{expansion}"
+        );
+        assert!(
+            !expansion.contains("__typekin_within_subset"),
+            "{expansion}"
+        );
+    }
+
+    #[test]
+    fn non_zero_proof_emits_the_subset_check() {
+        let expansion = expanded("repr = u32, with = non_zero", RECORD);
+        assert!(
+            expansion.contains("const fn __typekin_within_subset"),
+            "{expansion}"
+        );
     }
 
     #[test]

@@ -45,8 +45,8 @@ choices look like simplifiable boilerplate; this records why they are not. The i
   raw value for every storage.
 
 - **Where typekin cannot derive it**, the wrapper compares with itself as one of its own `Rel` friends: a generic
-  wrapper (the derive would bound the parameters), a bitflag value type the user declares, `Wrapping` storage under a
-  const `==` (`Wrapping`'s `PartialEq` is not const), and pattern storage, whose field has no `PartialEq` (ADR 0012).
+  wrapper (the derive would bound the parameters), a bitflag value type the user declares, and pattern storage, whose
+  field has no `PartialEq` (ADR 0012).
 
 - **`Copy` and `Clone`** are derived except on a generic wrapper (a derive would bound the parameters) and on pattern
   storage (ADR 0012); there typekin writes them by hand.
@@ -88,7 +88,7 @@ choices look like simplifiable boilerplate; this records why they are not. The i
 - It is an error at its name without `with = nightly` (ADR 0010), beside a circular profile (wraparound breaks `Step`'s
   successor laws), on a float, and beside `checked` where a step can fail (`Cfg::settle_step`, below); at the first
   callback beside `valid` callbacks; and at the domain where the accepted domain is not one interval at every pointer
-  width (`Maker::plan_step`). `Wrapping` storage is allowed.
+  width (`Maker::plan_step`).
 
 - **Over one interval** the raw steps between two valid values are all valid, so `steps_between` forwards to the
   primitive's. `forward_checked` and `backward_checked` take the primitive's checked step through `Maker::compute`

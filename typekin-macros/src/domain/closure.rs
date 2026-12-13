@@ -64,9 +64,9 @@ pub(crate) enum Policy {
     /// by zero, signed `MIN / -1` and `MIN % -1`, `isqrt` of a negative,
     /// `abs`/`neg` of MIN, shift amount >= BITS.
     Checked,
-    /// Results wrap modulo 2^BITS (`wrapping_*`, `Wrapping<T>`, and plain
-    /// operators, which may wrap in release). Division by zero still yields
-    /// no value; `MIN / -1` = MIN, `MIN % -1` = 0; shift amounts are masked.
+    /// Results wrap modulo 2^BITS (`wrapping_*`, and plain operators, which
+    /// may wrap in release). Division by zero still yields no value;
+    /// `MIN / -1` = MIN, `MIN % -1` = 0; shift amounts are masked.
     Wrapping,
     /// Results clamp to the type range (`saturating_*`). Division by zero
     /// yields no value. Shifts behave as under `Checked`.
@@ -108,9 +108,6 @@ pub(crate) enum Closure {
     },
     /// No proof and no counterexample found: results may reach `lo..=hi`.
     Unknown { lo: Int, hi: Int, width: Width },
-    /// The combination of operation, policy and right-hand side has no
-    /// written evidence (`EVIDENCE`), so it is never proven.
-    Unevidenced,
 }
 
 /// One row of written evidence: the combinations of an operation, the
@@ -122,9 +119,10 @@ struct Evidence {
     rhs: &'static [Rhs],
 }
 
-/// The combinations with written evidence. Only these may be proven. Each
-/// lemma holds under every policy (E8 maps a hull through each), so a row
-/// lists the operations it covers and their right-hand sides.
+/// The combinations with written evidence. Only these may be proven, and
+/// every combination the prover asks is one of them. Each lemma holds
+/// under every policy (E8 maps a hull through each), so a row lists the
+/// operations it covers and their right-hand sides.
 const EVIDENCE: &[Evidence] = {
     use ClosureOp::*;
     use Policy::*;
@@ -200,7 +198,7 @@ const EVIDENCE: &[Evidence] = {
 };
 
 /// Whether written evidence covers `op` under `policy` with `rhs`.
-fn evidenced(
+pub(crate) fn evidenced(
     op: ClosureOp,
     policy: Policy,
     rhs: Rhs,
@@ -414,7 +412,8 @@ pub(crate) fn eval(
 
 impl ResolvedDomain {
     /// Every result of `op` on valid operands is valid at every width, a
-    /// counterexample, or neither; never proven without written evidence.
+    /// counterexample, or neither. Every combination the prover asks has
+    /// written evidence (`EVIDENCE`; a unit test checks the reachable ones).
     pub(crate) fn closure(
         &self,
         op: ClosureOp,
@@ -428,15 +427,16 @@ impl ResolvedDomain {
                 assert!(!op.is_unary(), "{op:?} is unary");
             }
         }
-        if !evidenced(op, policy, rhs) {
-            return Closure::Unevidenced;
-        }
+        assert!(
+            evidenced(op, policy, rhs),
+            "{op:?} {policy:?} {rhs:?} has no written evidence"
+        );
 
         let mut domains = Vec::with_capacity(Width::COUNT);
         for width in Width::ALL {
             match self.intervals(width) {
-                Ok(it) => domains.push(it),
-                Err(atom) => return Closure::Ineligible(atom),
+                Ok(it) => domains.push(it.clone()),
+                Err(atom) => return Closure::Ineligible(atom.clone()),
             }
         }
 
@@ -452,29 +452,53 @@ impl ResolvedDomain {
         });
     }
 
+    /// Every valid value's `signum` is valid at every width: the domain
+    /// holds `-1` where it has a negative value and `1` where it has a
+    /// positive one (`0`'s is itself).
+    pub(crate) fn signum_closed(&self) -> bool {
+        let zero = Int::NonNegative(0);
+        return self.every_width(|_, it| {
+            let (Some((lo, _)), Some((_, hi))) = (it.first(), it.last())
+            else {
+                return true;
+            };
+            return (*lo >= zero || it.contains(Int::Negative(1)))
+                && (*hi <= zero || it.contains(Int::NonNegative(1)));
+        });
+    }
+
     /// The domain's values at `width` as intervals: its plain intervals on
     /// the value, else its exact form where that has modulus 1 (E15), else
     /// the first atom that is not a plain interval. Holes and lenses count
-    /// the intervals they leave against the budget.
+    /// the intervals they leave against the budget. Computed once per
+    /// `analysis`.
     pub(crate) fn intervals(
         &self,
         width: Width,
-    ) -> Result<IntervalSet, String> {
-        let ty = self.subject.at(width);
-        let atom = match intervals(&self.per_width[width.index()], ty) {
-            Ok(it) => return Ok(IntervalSet::new(it)),
-            Err(atom) => atom,
-        };
-        // A period above 1 is never read as intervals; skip its sampling.
-        if !self.segments(width).is_ok_and(|(_, modulus)| modulus == 1) {
-            return Err(atom);
-        }
-        return match self.values(width) {
-            Ok(form) if form.modulus == 1 => Ok(IntervalSet::new(
-                form.pieces.iter().map(|it| (it.lo, it.hi)).collect(),
-            )),
-            _ => Err(atom),
-        };
+    ) -> Result<&IntervalSet, &String> {
+        let index = self.analysis(width);
+        return self.intervals[index]
+            .get_or_init(|| {
+                let node = &self.per_width[index];
+                if let Some(it) = plain_intervals(node, self.subject.at(width))
+                {
+                    return Ok(IntervalSet::new(it));
+                }
+                let atom = blocking_atom(node, self.subject.at(width));
+                // A period above 1 is never read as intervals; skip its
+                // sampling.
+                if !self.segments(width).is_ok_and(|(_, modulus)| modulus == 1)
+                {
+                    return Err(atom);
+                }
+                return match self.values(width) {
+                    Ok(form) if form.modulus == 1 => Ok(IntervalSet::new(
+                        form.pieces.iter().map(|it| (it.lo, it.hi)).collect(),
+                    )),
+                    _ => Err(atom),
+                };
+            })
+            .as_ref();
     }
 
     /// At every width, the domain is a union of intervals that `holds`
@@ -485,7 +509,7 @@ impl ResolvedDomain {
     ) -> bool {
         return Width::ALL.into_iter().all(|width| {
             let ty = self.subject.at(width);
-            return self.intervals(width).is_ok_and(|it| holds(ty, &it));
+            return self.intervals(width).is_ok_and(|it| holds(ty, it));
         });
     }
 
@@ -585,17 +609,17 @@ pub(crate) fn fits_in(
     });
 }
 
-/// `node` as inclusive intervals on a value of `ty`, in any order, or the
-/// first atom that is not one.
-fn intervals(
+/// `node` as inclusive intervals on a value of `ty`, in any order; `None`
+/// where some atom is not one.
+pub(crate) fn plain_intervals(
     node: &RNode,
     ty: IntTy,
-) -> Result<Vec<(Int, Int)>, String> {
+) -> Option<Vec<(Int, Int)>> {
     return match node {
-        RNode::Const(true) => Ok(vec![(ty.min, ty.max)]),
-        RNode::Const(false) => Ok(Vec::new()),
+        RNode::Const(true) => Some(vec![(ty.min, ty.max)]),
+        RNode::Const(false) => Some(Vec::new()),
         RNode::Interval { operand, lo, hi } if operand.is_subject() => {
-            Ok(vec![
+            Some(vec![
                 (
                     lo.as_ref().map_or(ty.min, |it| it.value),
                     hi.as_ref().map_or(ty.max, |it| it.value),
@@ -605,15 +629,30 @@ fn intervals(
         RNode::Or(items) => {
             let mut result = Vec::new();
             for item in items {
-                result.extend(intervals(item, ty)?);
+                result.extend(plain_intervals(item, ty)?);
             }
-            Ok(result)
+            Some(result)
         }
-        RNode::And(items) => Err(items
+        _ => None,
+    };
+}
+
+/// The first atom of `node`, which `plain_intervals` rejects, that is not a
+/// plain interval: an `&&` of plain intervals is one atom.
+fn blocking_atom(
+    node: &RNode,
+    ty: IntTy,
+) -> String {
+    let first = |items: &[RNode]| {
+        return items
             .iter()
-            .find_map(|it| intervals(it, ty).err())
-            .unwrap_or_else(|| render(node))),
-        _ => Err(render(node)),
+            .find(|it| plain_intervals(it, ty).is_none())
+            .map(|it| blocking_atom(it, ty));
+    };
+    return match node {
+        RNode::Or(items) => first(items).expect("an item is not plain"),
+        RNode::And(items) => first(items).unwrap_or_else(|| render(node)),
+        _ => render(node),
     };
 }
 

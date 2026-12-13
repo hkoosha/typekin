@@ -31,7 +31,7 @@ use typekin::rt::prelude::*;
 #[typekin::integral(domain = 1..=200, with = rt, storage = enum)]
 pub struct Level(u8);
 
-#[typekin::integral(domain = 1.., with = rt)]
+#[typekin::integral(domain = 1.., with = [rt, core_wrapping])]
 pub struct Count(u32);
 
 #[typekin::counter(domain = 1..=100, with = rt)]
@@ -206,6 +206,35 @@ fn every_value_round_trips() {
 "#,
 };
 
+/// Narrow storage's enum built by a cast and `transmute` (U5) and read by
+/// `as`.
+pub(crate) const MIRI_NARROW_STORAGE: Case = Case {
+    name: "narrow_storage",
+    source: r#"
+#[typekin::integral(domain = ..=200, storage = narrow)]
+pub struct Percent(u32);
+
+#[typekin::integral(domain = -100..=100, storage = narrow)]
+pub struct Tilt(i64);
+
+#[test]
+fn every_unsigned_value_round_trips() {
+    for raw in 0..=300 {
+        let percent = Percent::try_make(raw).ok().map(Percent::raw);
+        assert_eq!(percent, (raw <= 200).then_some(raw));
+    }
+}
+
+#[test]
+fn every_signed_value_round_trips() {
+    for raw in -200..=200 {
+        let tilt = Tilt::try_make(raw).ok().map(Tilt::raw);
+        assert_eq!(tilt, (-100..=100).contains(&raw).then_some(raw));
+    }
+}
+"#,
+};
+
 /// `NonZero` storage built with `new_unchecked` (U2) and read with the
 /// hull assumed (U1).
 pub(crate) const MIRI_NON_ZERO_STORAGE: Case = Case {
@@ -226,15 +255,12 @@ fn valid_values_round_trip() {
 "#,
 };
 
-/// `NonZero` storage, also inside `Wrapping`, lent by a pointer cast (U7).
+/// `NonZero` storage lent by a pointer cast (U7).
 pub(crate) const MIRI_NON_ZERO_BORROW: Case = Case {
     name: "non_zero_borrow",
     source: r#"
 #[typekin::integral(domain = 1..)]
 pub struct Id(u64);
-
-#[typekin::integral(profile = wrapping {}, with = non_zero)]
-pub struct Turn(u16);
 
 #[test]
 fn a_borrow_reads_the_stored_value() {
@@ -244,19 +270,10 @@ fn a_borrow_reads_the_stored_value() {
         assert_eq!(*borrowed, raw);
     }
 }
-
-#[test]
-fn a_borrow_through_wrapping_reads_the_stored_value() {
-    for raw in [1, 2, u16::MAX] {
-        let turn = Turn::try_make(raw).unwrap();
-        let borrowed: &u16 = turn.as_ref();
-        assert_eq!(*borrowed, raw);
-    }
-}
 "#,
 };
 
-/// Proven `sequential` operations: `unchecked_*` (U3).
+/// Proven `sequential` and `int` operations: `unchecked_*` (U3).
 pub(crate) const MIRI_PROVEN_OPERATIONS: Case = Case {
     name: "proven_operations",
     source: r#"
@@ -271,6 +288,22 @@ fn score(raw: i32) -> Score {
 fn sums_match_the_primitive() {
     for (lhs, rhs) in [(1, 1), (1, 999), (500, 500)] {
         assert_eq!((score(lhs) + score(rhs)).raw(), lhs + rhs);
+    }
+}
+
+#[typekin::integral(domain = -1000..=1000)]
+pub struct Swing(i32);
+
+fn swing(raw: i32) -> Swing {
+    return Swing::try_make(raw).unwrap();
+}
+
+#[test]
+fn int_operations_match_the_primitive() {
+    for (lhs, rhs) in [(-1000, 0), (-10, 100), (999, 1), (0, -1000)] {
+        assert_eq!((swing(lhs) + swing(rhs)).raw(), lhs + rhs);
+        assert_eq!((swing(lhs) * swing(rhs)).raw(), lhs * rhs);
+        assert_eq!((swing(rhs) - swing(lhs)).raw(), rhs - lhs);
     }
 }
 "#,

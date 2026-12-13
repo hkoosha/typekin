@@ -21,6 +21,7 @@ mod tests {
     use crate::zmachinery::zz_forward::{
         CoreFwd,
         Gate,
+        INT_TABLES,
         Table,
     };
     use crate::zmachinery::zz_lib::Named as _;
@@ -228,7 +229,7 @@ mod tests {
         for row in table.rows() {
             let name = row.name.name();
             let stable = match row.when.gate {
-                Gate::NightlyKonst => 0,
+                Gate::Nightly => 0,
                 _ => 1,
             };
             assert_eq!(holding(row, true), 1, "{name}");
@@ -238,7 +239,9 @@ mod tests {
 
     #[test]
     fn every_integer_forward_has_one_primitive_trait() {
-        assert_one_trait_per_row(Table::CoreInt);
+        for table in INT_TABLES {
+            assert_one_trait_per_row(table);
+        }
     }
 
     #[test]

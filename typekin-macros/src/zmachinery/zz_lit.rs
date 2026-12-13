@@ -181,8 +181,8 @@ pub(crate) struct LitMacro {
     /// declaration's hash: the value may name a constant of the caller's
     /// (`port!(VALUE)`), which a fixed name would shadow.
     konst: Ident,
-    /// The const constructor the expansion calls: `try_make`, a duration's
-    /// `try_from_count`, or a text's literal check.
+    /// The const constructor the expansion calls: `try_make`, or a text's
+    /// literal check.
     constructor: Ident,
     /// The runtime constructor that turns the proof `constructor` returns
     /// into the value; `None` where `constructor` returns the value.
@@ -348,15 +348,6 @@ impl LitMacro {
             constructor: Ident::new("try_make", Span::call_site()),
             build: None,
         });
-    }
-
-    /// This macro calling `constructor` in place of `try_make`.
-    pub(crate) fn constructing_with(
-        mut self,
-        constructor: Ident,
-    ) -> Self {
-        self.constructor = constructor;
-        return self;
     }
 
     /// This macro checking with `check`, a `const fn(&'static str) ->

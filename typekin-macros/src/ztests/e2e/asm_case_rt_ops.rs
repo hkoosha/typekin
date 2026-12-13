@@ -124,7 +124,7 @@ pub fn wrapped_rt_ops_checked_mul(
 #[track_caller]
 pub fn raw_rt_ops_shl(
     lhs: i16,
-    rhs: usize,
+    rhs: u32,
 ) -> i16 {
     let value = lhs << rhs;
     if (value >= -100) & (value <= 100) {
@@ -138,7 +138,7 @@ pub fn raw_rt_ops_shl(
 #[track_caller]
 pub fn wrapped_rt_ops_shl(
     lhs: OpsOffset,
-    rhs: usize,
+    rhs: u32,
 ) -> i16 {
     return (lhs << rhs).raw();
 }

@@ -33,26 +33,10 @@ use crate::zmachinery::zz_values::Op;
 pub(crate) enum Arithmetic {
     Primitive,
     PrimitiveWrapping,
-    WrapperWrapping,
     Checked,
     /// The primitive's `saturating_*`, then clamped to the hull of the
     /// accepted domain: every result is valid (ADR 0016).
     Saturating,
-}
-
-impl Arithmetic {
-    /// The arithmetic with the same results that `const` code can call:
-    /// the operators of `Wrapping` are not const, the primitive's
-    /// `wrapping_*` methods are.
-    pub(crate) fn konst(self) -> Self {
-        return match self {
-            Self::WrapperWrapping => Self::PrimitiveWrapping,
-            Self::Primitive
-            | Self::PrimitiveWrapping
-            | Self::Checked
-            | Self::Saturating => self,
-        };
-    }
 }
 
 /// One of the runtime's arithmetic types (ADR 0038): the operators of an
@@ -64,8 +48,7 @@ pub(crate) struct RuntimeArith {
     pub(crate) arithmetic: Option<Arithmetic>,
 }
 
-/// The runtime's arithmetic types. Both wrapping arithmetics are
-/// `Wrapping`: the runtime reads `raw()` and never sees `Wrapping` storage.
+/// The runtime's arithmetic types.
 pub(crate) const RUNTIME_ARITHS: &[RuntimeArith] = &[
     RuntimeArith {
         name: "Primitive",
@@ -93,7 +76,6 @@ impl RuntimeArith {
     /// The runtime type of an integer's `arithmetic`, or of a float's
     /// (`None`).
     pub(crate) fn of(arithmetic: Option<Arithmetic>) -> &'static Self {
-        let arithmetic = arithmetic.map(Arithmetic::konst);
         return RUNTIME_ARITHS
             .iter()
             .find(|it| it.arithmetic == arithmetic)
@@ -118,15 +100,10 @@ pub(crate) struct ProfileSpec {
     primitive: Option<&'static [Capability]>,
     /// Whether an `f32`/`f64` value field accepts the profile.
     pub(crate) float: bool,
-    /// Whether the profile selects `Wrapping` storage.
-    wrapping_storage: bool,
     /// Whether values wrap around: no linear ordering and no `range`.
     circular: bool,
     /// Whether `precedes` is generated.
     precedes: bool,
-    /// Whether only its own macro selects the profile: `profile = NAME`
-    /// rejects it.
-    entry_only: bool,
     /// Whether the profile reports every failure instead of panicking
     /// (`PanicAt::Nothing`, ADR 0008): `checked`, a modifier that selects
     /// no arithmetic and combines with any other profile.
@@ -134,7 +111,7 @@ pub(crate) struct ProfileSpec {
 }
 
 /// Every profile's row, at its kind's index.
-const PROFILES: [ProfileSpec; 13] = [
+const PROFILES: [ProfileSpec; 12] = [
     ProfileSpec {
         kind: ProfileKind::Int,
         arithmetic: Some(Arithmetic::Primitive),
@@ -142,10 +119,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: None,
         float: true,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
     ProfileSpec {
@@ -159,10 +134,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: Some(&[]),
         float: false,
-        wrapping_storage: false,
         circular: true,
         precedes: true,
-        entry_only: false,
         checked: false,
     },
     // `circular` with `precedes` off.
@@ -177,10 +150,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: Some(&[]),
         float: false,
-        wrapping_storage: false,
         circular: true,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
     ProfileSpec {
@@ -193,23 +164,19 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: Some(&[]),
         float: false,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
     ProfileSpec {
         kind: ProfileKind::Wrapping,
-        arithmetic: Some(Arithmetic::WrapperWrapping),
+        arithmetic: Some(Arithmetic::PrimitiveWrapping),
         preset_off: &[],
         preset_on: &[],
         primitive: None,
         float: false,
-        wrapping_storage: true,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
     ProfileSpec {
@@ -223,10 +190,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: Some(&[]),
         float: true,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
     ProfileSpec {
@@ -243,10 +208,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: Some(&[]),
         float: false,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
     // `sequential` without operators, stepped by `next` from `FIRST`.
@@ -261,10 +224,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: IntegralFlag::COUNTER,
         primitive: Some(&[]),
         float: false,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
     // `int` without operators or fallible conversions: compared with the
@@ -281,31 +242,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: Some(&[Capability::Rel]),
         float: false,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
-        checked: false,
-    },
-    // `nominal` with linear ordering: versions compare. Only
-    // `#[typekin::version]` selects it, which adds the supported set.
-    ProfileSpec {
-        kind: ProfileKind::Version,
-        arithmetic: None,
-        preset_off: &[
-            IntegralFlag::SATURATING_OFF,
-            IntegralFlag::RESTRICTED_OPERATORS,
-            IntegralFlag::ADDITIVE_MATH,
-            IntegralFlag::FALLIBLE_CONVERSIONS,
-            IntegralFlag::NOMINAL_OFF,
-        ],
-        preset_on: &[],
-        primitive: Some(&[]),
-        float: false,
-        wrapping_storage: false,
-        circular: false,
-        precedes: false,
-        entry_only: true,
         checked: false,
     },
     // Arithmetic that saturates at the accepted domain's bounds: `+`, `-`,
@@ -320,10 +258,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: Some(&[]),
         float: false,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
     // Every failure reported, none panicking: operators return `Result`,
@@ -337,10 +273,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: None,
         float: true,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: true,
     },
     // The nightly `Step` (ADR 0014): a modifier like `checked`, selecting
@@ -353,10 +287,8 @@ const PROFILES: [ProfileSpec; 13] = [
         preset_on: &[],
         primitive: None,
         float: false,
-        wrapping_storage: false,
         circular: false,
         precedes: false,
-        entry_only: false,
         checked: false,
     },
 ];
@@ -382,7 +314,6 @@ pub(crate) enum ProfileKind {
     Nominal,
     Counter,
     Limit,
-    Version,
     Saturating,
     Checked,
     Step,
@@ -399,7 +330,6 @@ impl Named for ProfileKind {
         (Self::Nominal, "nominal"),
         (Self::Counter, "counter"),
         (Self::Limit, "limit"),
-        (Self::Version, "version"),
         (Self::Saturating, "saturating"),
         (Self::Checked, "checked"),
         (Self::Step, "step"),
@@ -535,12 +465,6 @@ impl Parse for Profile {
         let span = input.span();
         let mut profile = Self::from_name(input.parse()?);
         profile.span = span;
-        if profile.kind.spec().entry_only {
-            return span.fail(format!(
-                "the {0} profile is its own macro; use #[typekin::{0}]",
-                profile.kind.name(),
-            ));
-        }
 
         if input.peek(syn::token::Brace) {
             let content;
@@ -577,12 +501,6 @@ impl Profiles {
             .rev()
             .find_map(Profile::arithmetic)
             .unwrap_or(Arithmetic::Primitive);
-    }
-
-    pub(crate) fn requires_wrapping_storage(&self) -> bool {
-        return self
-            .effective()
-            .is_some_and(|profile| profile.kind.spec().wrapping_storage);
     }
 
     pub(crate) fn is_circular(&self) -> bool {
@@ -669,7 +587,7 @@ impl Parse for Profiles {
 pub(crate) enum RhsKind {
     /// The wrapper itself: `Add for Ty`.
     Same,
-    /// A raw `usize` amount: a shift's bits.
+    /// A raw `u32` amount: a shift's bits.
     Amount,
     /// Any friend holding the capability, converted by the seal: one
     /// `{Op}Rhs` impl over `T: Math + Seal`, and `Add<F> for Ty` for each

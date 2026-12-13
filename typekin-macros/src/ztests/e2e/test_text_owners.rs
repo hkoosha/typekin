@@ -126,6 +126,20 @@ mod reads {
     }
 
     #[test]
+    fn every_owner_equals_a_str() {
+        let string = StringTag::try_from_str("abc").unwrap();
+        let boxed = BoxTag::try_from_str("abc").unwrap();
+        let shared = ArcTag::try_from_str("abc").unwrap();
+        let borrowed = StaticTag::try_make("abc").unwrap();
+        assert!(string == "abc" && string == *"abc", "{string}");
+        assert!(boxed == "abc" && boxed == *"abc", "{boxed}");
+        assert!(shared == "abc" && shared == *"abc", "{shared}");
+        assert!(borrowed == "abc" && borrowed == *"abc", "{borrowed}");
+        assert!(string != "abd" && boxed != *"ab", "{string} {boxed}");
+        assert_eq!(shared, "abc");
+    }
+
+    #[test]
     fn static_str_text_is_copy() {
         let tag = StaticTag::try_make("abc").unwrap();
         let copy = tag;
@@ -166,6 +180,14 @@ mod absent {
         assert_not_impl!(StaticTag: FromStr);
         assert_not_impl!(StaticTag: serde::de::DeserializeOwned);
         assert_no_associated_fn!(StaticTag, try_from_str);
+        assert_not_impl!(StaticTag: TryFrom<&'static str>);
+        assert_not_impl!(StaticTag: TryFrom<String>);
+    }
+
+    #[test]
+    fn str_does_not_compare_with_text() {
+        assert_not_impl!(str: PartialEq<BoxTag>);
+        assert_not_impl!(&'static str: PartialEq<StaticTag>);
     }
 
     #[test]
@@ -193,6 +215,57 @@ mod from_str {
     fn parse_reports_the_named_error() {
         let value = "icmp";
         assert_eq!(value.parse::<BoxProto>(), Err(BoxProtoError));
+    }
+}
+
+#[cfg(test)]
+mod try_from {
+    use super::*;
+
+    #[test]
+    fn string_text_tries_from_str_and_string() {
+        let tag = StringTag::try_from("abc").unwrap();
+        let owned: StringTag = String::from("abc").try_into().unwrap();
+        assert_eq!((tag.as_str(), owned.as_str()), ("abc", "abc"));
+        assert_eq!(StringTag::try_from("ABC"), Err(()));
+        assert_eq!(StringTag::try_from(String::from("")), Err(()));
+    }
+
+    #[test]
+    fn box_str_text_tries_from_str_and_string() {
+        let tag = BoxTag::try_from("abc").unwrap();
+        let owned: BoxTag = String::from("abc").try_into().unwrap();
+        assert_eq!((tag.as_str(), owned.as_str()), ("abc", "abc"));
+        assert_eq!(BoxTag::try_from("ABC"), Err(()));
+        assert_eq!(BoxTag::try_from(String::from("a-c")), Err(()));
+    }
+
+    #[test]
+    fn arc_str_text_tries_from_str_and_string() {
+        let tag = ArcTag::try_from("abc").unwrap();
+        let owned: ArcTag = String::from("abc").try_into().unwrap();
+        assert_eq!((tag.as_str(), owned.as_str()), ("abc", "abc"));
+        assert_eq!(ArcTag::try_from(""), Err(()));
+        assert_eq!(ArcTag::try_from(String::from("ABC")), Err(()));
+    }
+
+    #[test]
+    fn try_from_reports_the_from_str_error() {
+        let (proto, code) = ("icmp", "abcde");
+        let parsed = proto.parse::<BoxProto>();
+        assert_eq!(parsed, Err(BoxProtoError));
+        assert_eq!(BoxProto::try_from(proto), parsed);
+        assert_eq!(BoxProto::try_from(String::from(proto)), parsed);
+        let expected = code.parse::<ArcCode>();
+        assert_eq!(expected, Err(ArcCodeError::Length { length: 5 }));
+        assert_eq!(ArcCode::try_from(code), expected);
+        assert_eq!(ArcCode::try_from(String::from(code)), expected);
+    }
+
+    #[test]
+    fn unvalidated_box_str_text_tries_from_string() {
+        let note = BoxNote::try_from(String::from("abc"));
+        assert_eq!(note.map(|it| it.into_inner()), Ok(Box::<str>::from("abc")));
     }
 }
 
@@ -366,6 +439,151 @@ mod allocation {
         assert_eq!(
             (tag.map(StaticTag::into_inner), allocations),
             (Ok(value), 0)
+        );
+    }
+
+    /// A `String` holding `text` with room to spare, so converting it to a
+    /// `Box<str>` would reallocate.
+    fn roomy(text: &str) -> String {
+        let mut value = String::with_capacity(32);
+        value.push_str(text);
+        return value;
+    }
+
+    #[test]
+    fn try_from_str_rejects_without_allocating() {
+        let (rejected, allocations) =
+            allocations_during(|| StringTag::try_from_str("Abc"));
+
+        assert_eq!((rejected.is_err(), allocations), (true, 0));
+        assert_eq!(
+            StringTag::try_from_str("abc"),
+            StringTag::try_make("abc".to_owned()),
+        );
+    }
+
+    #[test]
+    fn from_str_rejects_without_allocating() {
+        let (rejected, allocations) =
+            allocations_during(|| "Abc".parse::<StringTag>());
+
+        assert_eq!((rejected.is_err(), allocations), (true, 0));
+        assert_eq!(
+            "abc".parse::<StringTag>(),
+            StringTag::try_make("abc".to_owned()),
+        );
+    }
+
+    #[test]
+    fn try_from_a_str_rejects_without_allocating() {
+        let (rejected, allocations) =
+            allocations_during(|| BoxProto::try_from("sctp"));
+
+        assert_eq!((rejected.unwrap_err(), allocations), (BoxProtoError, 0));
+        assert_eq!(
+            BoxProto::try_from("tcp"),
+            BoxProto::try_make(Box::from("tcp")),
+        );
+    }
+
+    #[test]
+    fn box_str_try_from_a_string_rejects_without_allocating() {
+        let value = roomy("Abc");
+
+        let (rejected, allocations) =
+            allocations_during(|| BoxTag::try_from(value));
+
+        assert_eq!((rejected.is_err(), allocations), (true, 0));
+        assert_eq!(
+            BoxTag::try_from(roomy("abc")),
+            BoxTag::try_make(Box::from("abc")),
+        );
+    }
+
+    #[test]
+    fn arc_str_try_from_a_string_rejects_without_allocating() {
+        let value = roomy("abcdefghi");
+
+        let (rejected, allocations) =
+            allocations_during(|| ArcCode::try_from(value));
+
+        assert_eq!(
+            (rejected.unwrap_err(), allocations),
+            (ArcCodeError::Length { length: 9 }, 0),
+        );
+        assert_eq!(
+            ArcCode::try_from(roomy("abc")),
+            ArcCode::try_make(Arc::from("abc")),
+        );
+    }
+
+    /// A deserializer error that keeps nothing, so it allocates nothing:
+    /// what remains is the text's own allocations.
+    #[derive(Debug)]
+    struct Rejected;
+
+    impl core::fmt::Display for Rejected {
+        fn fmt(
+            &self,
+            formatter: &mut core::fmt::Formatter<'_>,
+        ) -> core::fmt::Result {
+            return formatter.write_str("rejected");
+        }
+    }
+
+    impl std::error::Error for Rejected {}
+
+    impl serde::de::Error for Rejected {
+        fn custom<T: core::fmt::Display>(_: T) -> Self {
+            return Rejected;
+        }
+    }
+
+    fn from_str_deserializer(
+        text: &str
+    ) -> serde::de::value::StrDeserializer<'_, Rejected> {
+        return serde::de::IntoDeserializer::into_deserializer(text);
+    }
+
+    fn from_string_deserializer(
+        text: String
+    ) -> serde::de::value::StringDeserializer<Rejected> {
+        return serde::de::IntoDeserializer::into_deserializer(text);
+    }
+
+    #[test]
+    fn deserialize_of_a_str_rejects_without_allocating() {
+        let deserializer = from_str_deserializer("Abc");
+
+        let (rejected, allocations) = allocations_during(|| {
+            return <BoxTag as serde::Deserialize>::deserialize(deserializer);
+        });
+
+        assert_eq!((rejected.is_err(), allocations), (true, 0));
+        assert_eq!(
+            <BoxTag as serde::Deserialize>::deserialize(from_str_deserializer(
+                "abc"
+            ))
+            .unwrap(),
+            BoxTag::try_from_str("abc").unwrap(),
+        );
+    }
+
+    #[test]
+    fn deserialize_of_a_string_rejects_without_allocating() {
+        let deserializer = from_string_deserializer(roomy("Abc"));
+
+        let (rejected, allocations) = allocations_during(|| {
+            return <ArcTag as serde::Deserialize>::deserialize(deserializer);
+        });
+
+        assert_eq!((rejected.is_err(), allocations), (true, 0));
+        assert_eq!(
+            <ArcTag as serde::Deserialize>::deserialize(
+                from_string_deserializer(roomy("abc"))
+            )
+            .unwrap(),
+            ArcTag::try_from_str("abc").unwrap(),
         );
     }
 }

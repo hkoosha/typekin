@@ -78,7 +78,7 @@ pub extern "C" fn wrapped_percent_bitand(
 #[inline(never)]
 pub extern "C" fn raw_percent_shr(
     lhs: u8,
-    rhs: usize,
+    rhs: u32,
 ) -> u8 {
     return lhs >> rhs;
 }
@@ -87,7 +87,7 @@ pub extern "C" fn raw_percent_shr(
 #[inline(never)]
 pub extern "C" fn wrapped_percent_shr(
     lhs: Percent,
-    rhs: usize,
+    rhs: u32,
 ) -> Percent {
     return lhs >> rhs;
 }
@@ -172,7 +172,7 @@ pub fn main() {
                 );
             }
         }
-        for amount in 0..8usize {
+        for amount in 0..8u32 {
             assert_eq!(
                 raw_percent_shr(lhs, amount),
                 wrapped_percent_shr(wrapped, amount).raw()

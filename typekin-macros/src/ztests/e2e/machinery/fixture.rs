@@ -7,8 +7,7 @@
 //! Compile-pass and rejection cases never share a crate: rustc may skip
 //! later checks (such as constant evaluation) once it has reported errors.
 //! [`compile`] runs `cargo build` instead, for errors only monomorphization
-//! reports, such as constants evaluated in generic code, [`clippy`] runs
-//! Clippy, whose lints the fixture's header denies, [`miri`] runs the
+//! reports, such as constants evaluated in generic code, [`miri`] runs the
 //! cases' tests under Miri, which reports undefined behavior, and
 //! [`test_asserted`] runs them with debug assertions and without overflow
 //! checks, so every proof's `debug_assert!` sees wrapped results.
@@ -231,15 +230,6 @@ pub fn compile(
     cases: &[(&'static str, &'static str)],
 ) -> Checked {
     return run(fixture, cases, &["build"]);
-}
-
-/// Runs Clippy on one crate holding every case of `fixture`: a lint the
-/// fixture's header denies fails it.
-pub fn clippy(
-    fixture: &Fixture,
-    cases: &[(&'static str, &'static str)],
-) -> Checked {
-    return run(fixture, cases, &["clippy"]);
 }
 
 /// Runs the tests of every case of `fixture` under Miri (nightly), in a

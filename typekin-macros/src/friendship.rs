@@ -30,7 +30,6 @@ use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
     VIA_TARGET,
-    parse_capabilities,
 };
 use crate::zmachinery::zz_hide::{
     inner_visibility,
@@ -123,7 +122,6 @@ pub(crate) struct Cfg {
     scope: Option<Scope>,
     /// One entry per source: repeated declarations name one conversion.
     friends: BTreeSet<Friend>,
-    extra_caps: BTreeSet<Ident>,
 }
 
 /// A `friend` entry and where it starts, for the diagnostics of a repeated
@@ -256,12 +254,11 @@ impl Cfg {
     /// Every capability trait the protocol declares; the constructor
     /// always adds `Make`.
     fn capabilities(&self) -> BTreeSet<Ident> {
-        let mut capabilities = self.extra_caps.clone();
-        capabilities.extend(
-            self.friends
-                .iter()
-                .flat_map(|friend| friend.capabilities.iter().cloned()),
-        );
+        let mut capabilities: BTreeSet<Ident> = self
+            .friends
+            .iter()
+            .flat_map(|friend| friend.capabilities.iter().cloned())
+            .collect();
         capabilities.insert(Capability::Make.ident());
 
         return capabilities;
@@ -310,7 +307,6 @@ impl Parse for Cfg {
             names: Names::default(),
             scope: None,
             friends: BTreeSet::new(),
-            extra_caps: BTreeSet::new(),
         };
 
         zz::parse_inner(input, zz::Site::Root, |attr, stream| {
@@ -329,7 +325,6 @@ impl Parse for Cfg {
                         this.declare(declared)?;
                     }
                 }
-                Key::ExtraCaps => this.extra_caps = parse_capabilities(stream)?,
                 _ => return Ok(false),
             };
 

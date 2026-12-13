@@ -25,8 +25,3 @@ pub(crate) fn is_core_float<T: CoreFloat>() {}
 pub(crate) fn is_unordered<T: CoreFloatUnordered>() {}
 
 pub(crate) fn is_float_math_std<T: FloatMathStd>() {}
-
-/// `RADIX` through the runtime alone.
-pub(crate) fn radix<T: CoreFloat>() -> u32 {
-    return T::RADIX;
-}

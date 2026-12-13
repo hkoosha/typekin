@@ -85,12 +85,6 @@ mod floats {
         let (negative, positive) = (-0.0_f32, 0.0_f32);
         assert_eq!(total_cmp(negative, positive), Ordering::Less);
     }
-
-    #[test]
-    fn constants_are_the_primitive_constants() {
-        assert_eq!(mantissa_digits::<f32>(), f32::MANTISSA_DIGITS);
-        assert_eq!(mantissa_digits::<f64>(), f64::MANTISSA_DIGITS);
-    }
 }
 
 #[cfg(test)]

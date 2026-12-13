@@ -6,11 +6,11 @@
   `inline_checked_form`, `checked_result`, `make_operator`), `typekin-macros/src/integral/friend.rs` (`rhs_trait_decl`,
   `rhs_checked_method`, `rhs_checked_form`), `typekin-macros/src/integral/forward.rs` (`has_checked_forward`,
   `checked_fwd_tokens`, `option_constructor`), `typekin-macros/src/integral/compute.rs` (`OpRef::Checked`,
-  `OpRef::CheckedForward`, `OpRef::Next`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CheckedForm`, `CORE_INT`),
+  `OpRef::CheckedForward`, `OpRef::Next`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CheckedForm`, `CORE_*`),
   `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`), `typekin-macros/src/integral/flags.rs`
   (`IntegralFlag::CheckedAll`, `IntegralFlag::FnCheckedNext`, `IntegralName::CheckedFn`, `IntegralName::CheckedNextFn`),
   `typekin-macros/src/integral/proof.rs` (`prove_target`); ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0014,
-  ADR 0018, ADR 0019, ADR 0020, ADR 0022, ADR 0028, ADR 0035
+  ADR 0018, ADR 0019, ADR 0020, ADR 0022, ADR 0028
 
 ## Context
 
@@ -62,10 +62,10 @@ or a failure:
   `try_` convention (`try_make`, `try_of`, `try_into_*`).
 
 - **Operators.** An operator's checked form is named by its `OpSpec` row's `checked` column (`checked_add`,
-  `checked_bitor`, `checked_not`) and exists with the operator, whatever `core_int` says. It exists where the operator
-  is generated and some slot can fail before proofs (a validated `Self` result, or a computation rustc or `sequential`
-  can make panic), or under `with = checked_all` (`has_checked_form`). Bit operators and the wrapping `+` of an
-  unvalidated type get none by default.
+  `checked_bitor`, `checked_not`) and exists with the operator, whatever `core_*` says. It exists where the operator is
+  generated and some slot can fail before proofs (a validated `Self` result, or a computation rustc or `sequential` can
+  make panic), or under `with = checked_all` (`has_checked_form`). Bit operators and the wrapping `+` of an unvalidated
+  type get none by default.
 
 - **Dispatch.** A binary operator's `{Op}Rhs` trait (ADR 0020) gains `type Value` and the checked method; every slot's
   impl computes `OpRef::Checked` (the operator with every failure reported: `None` wherever the regular form fails or
@@ -80,11 +80,11 @@ or a failure:
       T: AddRhs,
   ```
 
-  Shifts by a raw amount and the unary operators carry their checked form inline: `checked_shl(self, rhs: usize)`
-  follows its operator rather than core's `u32`, and `checked_neg(self)`, `checked_not(self)`.
+  Shifts by a raw amount and the unary operators carry their checked form inline: `checked_shl(self, rhs: u32)`, as
+  core's, and `checked_neg(self)`, `checked_not(self)`.
 
 - **Forwards.** Core's own `checked_*` forwards are the checked forms of their rows (`CheckedForm::Row`: `checked_pow`
-  for `pow`). A `CORE_INT` row whose `Self` result has no core counterpart gets a generated `checked_{name}`
+  for `pow`). An integer row whose `Self` result has no core counterpart gets a generated `checked_{name}`
   (`CheckedForm::Generated`, `checked_wrapping_div`) where the row can fail before proofs (validation, or a panicking
   primitive function) or under `checked_all`. None (`CheckedForm::None`) for raw results, `Option`s, tuples,
   constructors, `strict_*`, and float `clamp`, whose bounds panic.
@@ -127,8 +127,8 @@ or a failure:
 - **A helper function per operation.** Implemented first and removed: deduplication only; it hides the body from the
   form and costs a call at opt-level 0. The helpers validated every call since the first commit (`ce1d57a`), so chaining
   them never deferred validation. Their removal flags (`fn_math_*`) could remove a helper an operator still called.
-- **Checked forms on `Self` only** (the `core_int` forwards `checked_add` … `checked_shr`, off by default under most
-  profiles). `checked_op<R>` follows its operator's right-hand sides and exists with the operator.
+- **Checked forms on `Self` only** (forwards `checked_add` … `checked_shr`, off by default under most profiles).
+  `checked_op<R>` follows its operator's right-hand sides and exists with the operator.
 - **No checked form for `next`.** By default `next()` panics at the end of the domain, and `saturating_next()` does not
   say that it stopped; consumers would make the whole wrapper `checked` to get a non-panicking increment, changing the
   signature of every other operation.
@@ -138,5 +138,5 @@ or a failure:
 
 - Stable `const` code has no checked operator forms: `checked_op<R>` is `const` only with its operator, which needs
   `konst = nightly` (ADR 0010). Core-named `checked_*` forwards of other rows stay `const` as their rows are.
-- An operator's checked form exists under `without = core_int`.
+- An operator's checked form exists with every `core_*` group off.
 - The defaults keep `a + b`: a default type's operators panic on failure and have a `checked_*` beside them.

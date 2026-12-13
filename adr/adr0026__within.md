@@ -1,15 +1,16 @@
 # ADR 0026: `Within` friends and the items sources publish for proofs
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/integral/within.rs` (`make_within_source`, `within_read_fn`, `source_form`,
-  `within_table`, `plan_within`, `within_proof_body`, `make_within`), `typekin-macros/src/domain/within.rs` (`Form`,
-  `Opaque`, `ResolvedDomain::values`, `MAX_MODULUS`, `MAX_EVALUATIONS`, `MAX_PIECES`),
-  `typekin-macros/src/domain/within_const.rs` (`__typekin_within_subset`, `__TYPEKIN_WITHIN_BUDGET`),
-  `typekin-macros/src/integral/flags.rs` (`IntegralName::WithinRaw`, `WithinForm`, `WithinNoForm`, `WithinTable`,
-  `WithinReadFn`), `typekin-macros/src/zmachinery/zz_friend.rs` (`Capability::Within`, `check_within`),
+  `within_table`, `plan_within`, `make_within_check`, `within_proof_call`, `within_proof_body`, `make_within`),
+  `xscript/shared_bench/bench.py`, `typekin-macros/src/domain/within.rs` (`Form`, `Opaque`, `ResolvedDomain::values`,
+  `MAX_MODULUS`, `MAX_EVALUATIONS`, `MAX_PIECES`), `typekin-macros/src/domain/within_const.rs`
+  (`__typekin_within_subset`, `__TYPEKIN_WITHIN_BUDGET`), `typekin-macros/src/integral/flags.rs`
+  (`IntegralName::WithinRaw`, `WithinForm`, `WithinNoForm`, `WithinTable`, `WithinReadFn`),
+  `typekin-macros/src/zmachinery/zz_friend.rs` (`Capability::Within`, `check_within`),
   `typekin-macros/examples/my_within.rs`; ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR 0011, ADR 0012, ADR
-  0014, ADR 0017, ADR 0018, ADR 0024, ADR 0025, ADR 0027, ADR 0028, ADR 0029, ADR 0038, ADR 0040
+  0014, ADR 0018, ADR 0024, ADR 0025, ADR 0027, ADR 0028, ADR 0029, ADR 0038, ADR 0040
 
 ## Context
 
@@ -45,9 +46,9 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
   (`` `Within` converts through the source's raw value; write `_(Percent)` ``). A friend that is no typekin type proves
   itself through one it converts into, `_(Foo) via Bar -> Within` (ADR 0025).
 - **Sources** are integral wrappers, bitflag value types, packed records, and primitive integers. A float source is an
-  error (`` `Within` supports integer sources only ``); float targets, text, and duration reject the capability; the
-  bitflag root rejects it (`` `Within` belongs in the nested `integral = [...]` friend list ``), whose value types take
-  it (ADR 0028). `_(Self)` or the type's own name fails with `a type is always within itself; remove this friend`.
+  error (`` `Within` supports integer sources only ``); float targets and text reject the capability; the bitflag root
+  rejects it (`` `Within` belongs in the nested `integral = [...]` friend list ``), whose value types take it (ADR
+  0028). `_(Self)` or the type's own name fails with `a type is always within itself; remove this friend`.
 - **Beside the `typekin` marker** it is an error: `Within` is the marker plus the requirement that nothing is left to
   check (ADR 0025).
 - **Construction.** The proven constructor `_within` skips validation, writes through the same storage path as every
@@ -93,17 +94,18 @@ Every integer wrapper publishes documented public items for proofs over its valu
   `(residue, lo)`.
 - **What they describe.** The API domain, `domain`, never `refine` (ADR 0006): it over-approximates every value the type
   holds, so a dependent's proof stays sound when `refine` changes. With a visible value field the form is every raw
-  value (sound, proves nothing) and the table all `true`; so is a type without validation. The table runs the root's
+  value (sound, proves nothing) and the table all `true`; so is a type without validation. A packed record's form is the
+  hull of its claimed bits, `0..=` their mask, since unclaimed bits are zero (ADR 0029). The table runs the root's
   callbacks only, and is published only where they are const-callable.
 - **`within_read`** validates as `try_make` does and returns `Option<Self>` whatever the source's `error`, so a packed
   record reads each wrapper field through one signature. It is `const` exactly where `try_make` is (ADR 0010: it loses
   `const` under `konst = read` beside callbacks). It is the only published constructor, and it validates.
 - **The value** is read through `raw()`, which every wrapper has under that name (ADR 0018); there is no separate
   accessor for proofs.
-- **Who publishes.** Every integer wrapper: integral and every fixed-profile entry point, `nominal` and `version`
-  included (ADR 0014, ADR 0017), bitflag value types, and packed records, in their integral core. Floats publish
-  nothing. No flag withdraws the items, so every integer type is a source of every proof; a user item of the same name
-  (`WITHIN_RAW`, `within_read`, …) collides and is renamed.
+- **Who publishes.** Every integer wrapper: integral and every fixed-profile entry point, `nominal` included (ADR 0014),
+  bitflag value types, and packed records, in their integral core. Floats publish nothing. No flag withdraws the items,
+  so every integer type is a source of every proof; a user item of the same name (`WITHIN_RAW`, `within_read`, …)
+  collides and is renamed.
 - **Documented API, no prefix.** The items are associated items on the type, `pub`, documented, without `__`, a version
   tag, or `#[doc(hidden)]`: everything another crate's generated code reads is public, documented API. Text types
   publish theirs under the same rule (ADR 0030). Constants the target computes for itself (`__TYPEKIN_WITHIN_PROOF_{n}`,
@@ -129,8 +131,10 @@ Every integer wrapper publishes documented public items for proofs over its valu
 
 - **One subset check.** `domain/within_const.rs` holds one plain stable `const fn` subset check over sign-magnitude
   values (`__typekin_within_subset`), with a walk budget of `__TYPEKIN_WITHIN_BUDGET = 65_536` steps, far below rustc's
-  `long_running_const_eval`. Typekin compiles it for primitive sources and emits its text verbatim, items private, into
-  each target for rustc; an `rt` target imports the same file from `rt::within` (ADR 0038).
+  `long_running_const_eval`. Typekin compiles it for primitive sources and emits its text, items private, into each
+  target for rustc: the parts the target calls (ADR 0038's proof engines), the message helpers alone where no form is
+  compared (primitive sources' tables, `refine`, `Rescale` hulls); an `rt` target imports the same file from
+  `rt::within` (ADR 0038).
 - **Primitive sources** are decided at expansion (the macro sees both sides): the source's whole range per width against
   the target's form. A refutation is an error at the friend with the least counterexample. Where the target has no form
   (callbacks) and the source is 8-bit, rustc decides instead by running the target's validation on all 256 values, if
@@ -141,12 +145,19 @@ Every integer wrapper publishes documented public items for proofs over its valu
     used even where a form exists: it is exact by construction, independent of the analyzer;
   - otherwise the **form tier**: the source's `WITHIN_FORM` against the target's form at the compiled width, with the
     shared check; a missing form on either side fails with its reason.
+  - Both tiers are written once per target, in the private associated `const fn __within_check` (names table), which
+    takes the source's `WITHIN_TABLE`, `WITHIN_RAW.0`, `WITHIN_FORM`, and `WITHIN_NO_FORM` and the messages' heads; each
+    proof constant is one call of it (an 8-bit primitive source passes its full table). The table tier checks with the
+    target's `__is_valid` (ADR 0001). A generic target's free proof (below) keeps the tiers inline, since it names
+    neither `Self` nor the target's parameters.
 - **Target side.** The target's form is its accepted validation (`refine` included, ADR 0006), so a target with
   callbacks proves only through the table tier. Under `konst = read` a target's callbacks are not const-callable, so a
   target with callbacks cannot prove a wrapper source (ADR 0010).
 - **Forcing.** Non-generic targets force each proof during `cargo check`
-  (`const _: () = <T>::__TYPEKIN_WITHIN_PROOF_0;`); generic ones force it in the friend's conversion, so `cargo build`
-  reports it where the conversion is instantiated.
+  (`const _: () = <T>::__TYPEKIN_WITHIN_PROOF_0;`). A generic target's proof that names none of its parameters (nor
+  `Self`), neither in the domain source nor, for the table tier, in the target's validation, is a free
+  `const _: () = …;` holding the proof itself, so `cargo check` reports it too; any other generic proof is forced in the
+  friend's conversion, so `cargo build` reports it where the conversion is instantiated.
 - **Failures** follow ADR 0007's format (`Byte not within Positive: value not in 1..: 0`); a missing form appends its
   `WITHIN_NO_FORM` reason after `cannot prove Wide within Narrow:`.
 
@@ -186,9 +197,29 @@ alternatives".
 - **8-bit tables only.** Exhaustive const evaluation of 2\^16 values checks in 0.22 s, while 2\^20 values trip the
   deny-by-default `long_running_const_eval` lint after 2.35 s (development machine, rustc's evaluation of the table
   walk).
+
 - **Zero cost.** The assembly case `typekin-macros/src/ztests/e2e/asm_case_within.rs` compares a proven `of` with the
   bare cast at opt-levels 1, 2, 3, `s`, and `z` (`NonZero` storage on both sides and a signed primitive source
   included); its control pairs the same casts with validating friends, which must still differ (ADR 0040).
+
+- **One check per target.** Each further `Within` friend repeated the target's form literals per width and the table
+  walk: 10 targets on `u32` with a 31-conjunct domain (`0..=1_000_000 & !{a} & …`) and 10 `Within` friends each,
+  `xscript/shared_bench/bench.py --shape within --runs 5` (method as in ADR 0001's Evidence: rustc 1.102.0-nightly
+  cb1dc3302 2026-12-11, x86_64-unknown-linux-gnu, consumer `cargo check` in the dev profile, least and median of 5
+  alternated runs, `#[typekin::integral]` expansion of the whole crate from `-Zmacro-stats`):
+
+  +------------------------------------------------+--------------+--------------+------------+-------------+
+  | tree                                           | `check` best | `check` med. | exp. lines | exp. bytes  |
+  +================================================+=============:+=============:+===========:+============:+
+  | base `3a7f03d`                                 | 0.67 s       | 0.69 s       | 65,020     | 3,568,980   |
+  +------------------------------------------------+--------------+--------------+------------+-------------+
+  | `__is_valid` at every check (`a6033e9`)        | 0.63 s       | 0.65 s       | 63,940     | 3,418,180   |
+  +------------------------------------------------+--------------+--------------+------------+-------------+
+  | and `__within_check` (`0ed1fc3`)               | 0.55 s       | 0.57 s       | 55,440     | 2,623,330   |
+  +------------------------------------------------+--------------+--------------+------------+-------------+
+
+  The final tree (`4622236`, ADR 0001's threshold), in a second run against base: 0.57 s against 0.69 s (medians 0.57
+  and 0.70), 2,622,750 against 3,568,980 bytes.
 
 ## Rejected alternatives
 
@@ -240,10 +271,10 @@ alternatives".
 
 - **A capability trait for `Within`.** It only alters `Make` routing.
 
-- **A flag withdrawing the items (`without = within_source`), turned off by `nominal` and `version`.** Published items
-  are API the author may not want: dependents compile against the domain they describe, and their names are taken on the
-  type. But a colliding user item is cheaper to rename, the flag was the only reason `nominal` needed a special case,
-  and a `nominal` value's raw value is readable through `raw()` anyway.
+- **A flag withdrawing the items (`without = within_source`), turned off by `nominal`.** Published items are API the
+  author may not want: dependents compile against the domain they describe, and their names are taken on the type. But a
+  colliding user item is cheaper to rename, the flag was the only reason `nominal` needed a special case, and a
+  `nominal` value's raw value is readable through `raw()` anyway.
 
 - **Hidden, versioned names** (`__TYPEKIN_WITHIN_V1_*`, `__typekin_within_v1_read`, `__TYPEKIN_TEXT_V1_*`,
   `#[doc(hidden)]`). Implemented first and removed (`669e0b1`): they had to be `pub` for other crates, so they were
@@ -328,9 +359,9 @@ alternatives".
 
 - 16-bit and wider sources with callbacks or very irregular domains cannot be proven (`Opaque`); users fall back to
   `try_of`, a `typekin` friend (which skips what it can, ADR 0025), or validation.
-- Every integer wrapper's rustdoc shows the published items, and every integer type, `nominal` and `version` included,
-  can be a `Within`, `typekin`, and `Rescale` source; a user item named `within_read` or `WITHIN_*` on a typekin type
-  collides with the generated one and is renamed.
+- Every integer wrapper's rustdoc shows the published items, and every integer type, `nominal` included, can be a
+  `Within`, `typekin`, and `Rescale` source; a user item named `within_read` or `WITHIN_*` on a typekin type collides
+  with the generated one and is renamed.
 - No wrapper publishes an accepted-domain form or an unchecked constructor; dependents see `domain`, and narrowing
   `refine` never breaks them.
 - A wrong form or subset check can break the domain invariant (undefined behavior under `unsafe_code = allow`): keep the

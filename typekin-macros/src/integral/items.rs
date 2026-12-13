@@ -51,7 +51,7 @@ use crate::zmachinery::zz_values::{
     pointer_width_cfg,
 };
 
-/// Bit-access part types after the halves, in output order.
+/// Bit-access part types, in output order.
 const BIT_PARTS: [N; 4] = [
     N::U008,
     N::U016,
@@ -154,18 +154,29 @@ impl Maker {
         };
     }
 
-    /// The bit-access items, which `Cfg::settle` leaves on only for an
-    /// unsigned value.
+    /// The bit-access block, which `Cfg::settle` leaves on only for an
+    /// unsigned value; none where it would be empty.
     pub(crate) fn ekran_bit_access_items(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::BitAccess) {
             return TokenStream::new();
         }
 
-        let mut stream = self.bit_access_halves();
-        stream.extend(BIT_PARTS.into_iter().map(|part| {
-            return self.bit_access_parts(part);
-        }));
-        return stream;
+        let parts = BIT_PARTS
+            .into_iter()
+            .map(|part| self.bit_access_parts(part))
+            .collect::<TokenStream>();
+        if parts.is_empty() {
+            return parts;
+        }
+        let ty = &self.ctx.ty;
+        let impl_generics = &self.ctx.impl_generics;
+        let where_clause = &self.ctx.where_clause;
+        return quote! {
+            #[allow(clippy::unnecessary_cast)]
+            impl #impl_generics #ty #where_clause {
+                #parts
+            }
+        };
     }
 
     /// Every `part`-sized slice of the raw value, low to high, each behind
@@ -200,41 +211,6 @@ impl Maker {
                 });
             })
             .collect::<TokenStream>();
-    }
-
-    /// The low and high halves, from the `BIT_PARTS` row of half the width;
-    /// none for `usize`.
-    fn bit_access_halves(&self) -> TokenStream {
-        let repr = self.repr();
-        let half = BIT_PARTS.into_iter().find(|part| {
-            return repr != N::USIZ
-                && 2 * part.bits_for_pointer_width(Width::W64)
-                    == repr.bits_for_pointer_width(Width::W64);
-        });
-        let Some(half) = half
-        else {
-            return TokenStream::new();
-        };
-
-        let names = &self.ctx.names;
-        let ty = half;
-        let low = names.get(IntegralName::LowHalf(half));
-        let high = names.get(IntegralName::HighHalf(half));
-        let low_part = names.get(IntegralName::BitPart(half, 0));
-        let high_part = names.get(IntegralName::BitPart(half, 1));
-        return quote! {
-            #[must_use]
-            #[inline(always)]
-            pub const fn #low(self) -> #ty {
-                return self.#low_part();
-            }
-
-            #[must_use]
-            #[inline(always)]
-            pub const fn #high(self) -> #ty {
-                return self.#high_part();
-            }
-        };
     }
 
     /// `of` and `try_of`. `of` takes the friends whose `make` cannot fail
@@ -663,13 +639,14 @@ impl Maker {
         ));
     }
 
-    /// `DOMAIN`, the domain as written, and `MIN` and `MAX`, the smallest
-    /// and the largest valid value, built without validation (integers at
-    /// each pointer width that has them, as `FIRST`); `None` where the flag
-    /// is off or, by default, there is no domain. Where `MIN` and `MAX` are
-    /// not found at expansion (`valid` callbacks, a domain without a form
-    /// or bounds) the flag is an error, as `FIRST` is; an explicit
-    /// `with = domain_consts` is also one on a type without a domain.
+    /// `DOMAIN`, the domain as written, where there is one, and `MIN` and
+    /// `MAX`, the smallest and the largest valid value, built without
+    /// validation (integers at each pointer width that has them, as
+    /// `FIRST`; without a domain the raw type's extremes, a float's
+    /// infinities); `None` where the flag is off or, by default, `MIN` and
+    /// `MAX` are not found at expansion (`valid` callbacks, a domain
+    /// without a form or bounds). An explicit `with = domain_consts` is an
+    /// error there.
     pub(crate) fn domain_consts(&self) -> syn::Result<Option<DomainConsts>> {
         if !self.ctx.cfg.flags.has(IntegralFlag::DomainConsts) {
             return Ok(None);
@@ -681,15 +658,6 @@ impl Maker {
                 Some((true, span)) => Some(span),
                 _ => None,
             };
-        if validation.resolved().is_none()
-            && validation.float_domain().is_none()
-        {
-            return match explicit {
-                Some(span) => span.fail(DomainConsts::NO_DOMAIN),
-                None => Ok(None),
-            };
-        }
-
         let consts = match (self.num, validation.callbacks.is_empty()) {
             (Num::Int(_), _) => self.int_bounds(),
             (Num::Float(_), true) => self.float_bounds(),
@@ -697,10 +665,21 @@ impl Maker {
                 Err(Opaque::callbacks(&validation.callbacks).cause())
             }
         };
-        return match consts {
-            Ok(consts) => Ok(Some(consts)),
-            Err(cause) => self.domain_consts_error(&cause, explicit),
+        return match (consts, explicit) {
+            (Ok(consts), _) => Ok(Some(consts)),
+            (Err(cause), Some(span)) => {
+                span.fail(DomainConsts::refusal(&cause))
+            }
+            (Err(_), None) => Ok(None),
         };
+    }
+
+    /// The domain as written, `None` without one.
+    pub(crate) fn written_domain(&self) -> Option<String> {
+        let validation = &self.ctx.cfg.validation;
+        return (validation.resolved().is_some()
+            || validation.float_domain().is_some())
+        .then(|| validation.domain_text());
     }
 
     /// The inherent `DOMAIN`, `MIN`, and `MAX` of `consts`.
@@ -720,26 +699,12 @@ impl Maker {
         );
     }
 
-    /// `MIN` and `MAX` cannot be found: at an explicit `with`, else at the
-    /// first callback, else at the domain.
-    fn domain_consts_error<T>(
-        &self,
-        cause: &str,
-        explicit: Option<Span>,
-    ) -> syn::Result<T> {
-        let message = DomainConsts::refusal(cause, explicit.is_some());
-        return match explicit {
-            Some(span) => span.fail(message),
-            None => self.ctx.cfg.validation.fail_at(message),
-        };
-    }
-
     /// An integer type's `MIN` and `MAX` at each pointer width that has
     /// them, or why validation has no form.
     fn int_bounds(&self) -> Result<DomainConsts, String> {
         let extremes = self.extremes().map_err(|why| why.cause())?;
         return Ok(DomainConsts::new(
-            self.ctx.cfg.validation.domain_text(),
+            self.written_domain(),
             extremes,
             |value| self.construct_self(self.extreme_tokens(value)),
         ));
@@ -1205,6 +1170,44 @@ impl Maker {
         };
     }
 
+    /// `__is_valid`: the type's validation of a raw value, which every
+    /// constructor that checks it calls (`Maker::validate`) rather than
+    /// repeating the condition; none without validation. `const` wherever
+    /// a const item may run validation (`is_valid_konst`).
+    pub(crate) fn make_is_valid(&self) -> TokenStream {
+        if !self.ctx.cfg.validation.has_validation() {
+            return TokenStream::new();
+        }
+        let name = self.ctx.names.get(IntegralName::IsValidFn);
+        let el = &self.el;
+        let validation = &self.ctx.validation;
+        let konst = Konst::konst(self.is_valid_konst());
+        let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
+        return quote! {
+            #must_use
+            #[inline(always)]
+            #konst fn #name(__value: #el) -> ::core::primitive::bool {
+                return #validation;
+            }
+        };
+    }
+
+    /// Whether `__is_valid` is `const`: an integer's where validation runs
+    /// in const items (`validation_konst`); a float domain's functions need
+    /// not be const (`math`), so a float's only where a const item runs it:
+    /// a const validating function, or `_proven`.
+    fn is_valid_konst(&self) -> bool {
+        let cfg = &self.ctx.cfg;
+        return match self.num {
+            Num::Int(_) => self.validation_konst(),
+            Num::Float(_) => {
+                cfg.konst_validating(&[Konsts::TryMake])
+                    || cfg.helper_konst()
+                    || self.has_proven()
+            }
+        };
+    }
+
     pub(crate) fn make_fn_make_try(&self) -> TokenStream {
         let el = &self.el;
         let rejection = self.rejection();
@@ -1227,7 +1230,7 @@ impl Maker {
     /// `Typekin::try_construct` shares.
     pub(crate) fn try_make_body(&self) -> (Option<TokenStream>, TokenStream) {
         return self.try_make_body_by(|| {
-            return self.ctx.cfg.validation.emit(&quote! { __it });
+            return self.validate(&quote! { __it });
         });
     }
 
@@ -1275,7 +1278,7 @@ impl Maker {
         let name = self.ctx.names.get(IntegralName::OrPanic);
         return self.or_panic_fn(
             &name,
-            || self.ctx.cfg.validation.emit(&quote! { __it }),
+            || self.validate(&quote! { __it }),
             false,
         );
     }
@@ -1341,7 +1344,7 @@ impl Maker {
         let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);
         return self.try_make_friend_fn(
             &name,
-            || self.ctx.cfg.validation.emit(&quote! { __it }),
+            || self.validate(&quote! { __it }),
             false,
         );
     }
@@ -1379,7 +1382,7 @@ impl Maker {
         let name = self.ctx.names.get(IntegralName::OrErr);
         return self.or_err_fn(
             &name,
-            || self.ctx.cfg.validation.emit(&quote! { __it }),
+            || self.validate(&quote! { __it }),
             false,
         );
     }
@@ -1443,70 +1446,5 @@ impl Maker {
             },
             true,
         );
-    }
-
-    /// A version's API (ADR 0017): `CURRENT`, built without a check (it
-    /// lies in `supported` at every pointer width, checked at expansion),
-    /// `SUPPORTED` as written, `is_supported`, and `require_supported`,
-    /// which returns `Maker::unsupported_error` with the version found.
-    pub(crate) fn make_version(&self) -> TokenStream {
-        let Some(version) = &self.ctx.cfg.version
-        else {
-            return TokenStream::new();
-        };
-        let repr = self.repr();
-        let values = version.current();
-        let current = self.per_width_self_const(
-            &self.ctx.names.get(IntegralName::CurrentConst),
-            " The version this build writes.",
-            Width::ALL.map(|width| {
-                return Some(Extreme::of(
-                    values[width.index()],
-                    repr.at(width),
-                ));
-            }),
-        );
-        let text = version.supported_text();
-        let supported = self.ctx.names.get(IntegralName::SupportedConst);
-        let is_supported = self.ctx.names.get(IntegralName::IsSupportedFn);
-        let require = self.ctx.names.get(IntegralName::RequireSupportedFn);
-        let error = self.ctx.names.get(IntegralName::Unsupported);
-        let condition = version.supported().emit(&quote! { __value });
-        let raw = &self.ctx.self_raw;
-        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
-        let is_doc = format!(
-            " Whether this build reads this version: whether it lies in \
-            `{text}`."
-        );
-        let require_doc = format!(
-            " This version where this build reads it (it lies in `{text}`), \
-            else the error carrying it."
-        );
-        return quote! {
-            #current
-
-            /// The versions this build reads, as written.
-            pub const #supported: &'static ::core::primitive::str = #text;
-
-            #[doc = #is_doc]
-            #[must_use]
-            #[inline(always)]
-            pub #konst fn #is_supported(self) -> ::core::primitive::bool {
-                let __value = #raw;
-                return #condition;
-            }
-
-            #[doc = #require_doc]
-            #[inline(always)]
-            pub #konst fn #require(
-                self,
-            ) -> ::core::result::Result<Self, #error> {
-                let __value = #raw;
-                if #condition {
-                    return ::core::result::Result::Ok(self);
-                }
-                return ::core::result::Result::Err(#error(__value));
-            }
-        };
     }
 }

@@ -207,7 +207,7 @@ pub extern "C" fn wrapped_not_u32(value: MyU32) -> MyU32 {
 #[inline(never)]
 pub extern "C" fn raw_shl_u32(
     lhs: u32,
-    rhs: usize,
+    rhs: u32,
 ) -> u32 {
     return lhs << rhs;
 }
@@ -216,7 +216,7 @@ pub extern "C" fn raw_shl_u32(
 #[inline(never)]
 pub extern "C" fn wrapped_shl_u32(
     lhs: MyU32,
-    rhs: usize,
+    rhs: u32,
 ) -> MyU32 {
     return lhs << rhs;
 }
@@ -225,7 +225,7 @@ pub extern "C" fn wrapped_shl_u32(
 #[inline(never)]
 pub extern "C" fn raw_shr_u32(
     lhs: u32,
-    rhs: usize,
+    rhs: u32,
 ) -> u32 {
     return lhs >> rhs;
 }
@@ -234,7 +234,7 @@ pub extern "C" fn raw_shr_u32(
 #[inline(never)]
 pub extern "C" fn wrapped_shr_u32(
     lhs: MyU32,
-    rhs: usize,
+    rhs: u32,
 ) -> MyU32 {
     return lhs >> rhs;
 }
@@ -242,7 +242,7 @@ pub extern "C" fn wrapped_shr_u32(
 pub fn main() {
     let lhs = 0b1101_0110u32;
     let rhs = 0b0011_1011u32;
-    let shift = 3usize;
+    let shift = 3u32;
     let lhs_wrapped = MyU32::make(lhs);
     let rhs_wrapped = MyU32::make(rhs);
 

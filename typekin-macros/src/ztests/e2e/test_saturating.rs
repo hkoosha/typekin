@@ -143,8 +143,8 @@ mod operators {
         assert_not_impl!(Volume: core::ops::BitXor<Volume>);
         assert_not_impl!(Volume: core::ops::BitXorAssign<Volume>);
         assert_not_impl!(Volume: core::ops::Not);
-        assert_not_impl!(Volume: core::ops::Shl<usize>);
-        assert_not_impl!(Volume: core::ops::Shr<usize>);
+        assert_not_impl!(Volume: core::ops::Shl<u32>);
+        assert_not_impl!(Volume: core::ops::Shr<u32>);
         assert_not_impl!(Volume: core::ops::Neg);
         assert_not_impl!(Balance: core::ops::Rem<Balance>);
     }

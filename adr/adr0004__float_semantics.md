@@ -10,11 +10,12 @@
   `typekin-macros/src/integral/flags.rs` (`TOTALITY_FLAGS`), `typekin-macros/src/integral/profile.rs`
   (`ProfileSpec::float`, `Profile::accepts_float`), `typekin-macros/src/integral/friend.rs`
   (`reject_lossy_float_relations`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_FLOAT`, `FLOAT_MATH`,
-  `CORE_FLOAT_CONSTS`, `Gate::Unordered`), `typekin-macros/src/ztests/unit/t_float.rs`,
-  `typekin-macros/src/ztests/e2e/test_float.rs`, `typekin-macros/src/ztests/e2e/test_float_asm.rs`,
-  `typekin-macros/src/ztests/e2e/asm_case_my_i32.rs`, PHILOSOPHY.md; ADR 0002 (domain language), ADR 0005 (proofs), ADR
-  0008 (`checked`), ADR 0009 (rustc's checks), ADR 0010 (constness, `with = nightly`), ADR 0011 (unsafe code), ADR 0014
-  (profiles), ADR 0018 (conversions), ADR 0019 (trait impls), ADR 0023 (`MIN`/`MAX`), ADR 0024 (friendship)
+  `Gate::Unordered`), `typekin-macros/src/ztests/unit/t_float.rs`, `typekin-macros/src/ztests/e2e/test_float.rs`,
+  `typekin-macros/src/ztests/e2e/test_float_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_my_i32.rs`,
+  `xscript/select_asm/count.py`, `xscript/macro_cost_bench/bench.py`, PHILOSOPHY.md; ADR 0002 (domain language), ADR
+  0005 (proofs), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0010 (constness, `with = nightly`), ADR 0011
+  (unsafe code), ADR 0014 (profiles), ADR 0018 (conversions), ADR 0019 (trait impls), ADR 0023 (`MIN`/`MAX`), ADR 0024
+  (friendship)
 
 ## Context
 
@@ -75,9 +76,11 @@ decisions.
   instructions, x86_64/aarch64); the `+ 0.0` is left out when the domain admits at most one zero.
 - `raw()` carries no assume hints (`assert_unchecked` and the like), and floats reject `unsafe_code` with a targeted
   diagnostic (ADR 0011): float output never contains generated `unsafe`; a float form waits for a measured gain.
-- `min`, `max` and `clamp` are forwarded only to types without `Ord` (`Gate::Unordered`), validating their result; an
-  `Ord` type uses `Ord`'s, which select valid values without validation. `Ord::max(+0.0, -0.0)` follows `cmp` (equal →
-  the second argument), not IEEE `max`.
+- `min`, `max` and `clamp` are forwarded only to types without `Ord` (`Gate::Unordered`). Each returns one of its
+  operands, except a NaN, whose sign `core` leaves open (`min`/`max` of two NaNs, `clamp` of one), so they validate
+  their result only where a NaN passes the domain with one sign only, or passes it beside `valid` callbacks
+  (`Structural::Select`); otherwise `min` and `max` also exist under `checked`. An `Ord` type uses `Ord`'s, which select
+  valid values without validation. `Ord::max(+0.0, -0.0)` follows `cmp` (equal → the second argument), not IEEE `max`.
 
 ### Queries and constants
 
@@ -86,10 +89,10 @@ decisions.
   (`` Always `false`: every value in the domain `…` answers alike (decided by typekin at expansion). ``). Exact for
   NaN/±inf/±0, conservative for subnormal/normal. Only with a private field: `ExposedUnit(f64::NAN).is_nan()` stays
   `true`. `valid` callbacks do not block it, since they only narrow. `classify()` is not folded.
-- Forwarded constants are only format metadata (`RADIX`, `MANTISSA_DIGITS`, `DIGITS`, `MIN_EXP`, `MAX_EXP`,
-  `MIN_10_EXP`, `MAX_10_EXP`, typed `u32`/`i32`; `CORE_FLOAT_CONSTS`): they describe the storage format, so no domain
-  can invalidate them. `Self`-typed primitive constants (`NAN`, `EPSILON`, `PI`, the primitive's `MAX`) are not
-  forwarded; typekin's `MIN`/`MAX` are the domain's extremes (ADR 0023).
+- No primitive constant is forwarded. `Self`-typed ones (`NAN`, `EPSILON`, `PI`, the primitive's `MAX`) could be
+  invalid; typekin's `MIN`/`MAX` are the domain's extremes (ADR 0023). The format metadata (`RADIX`, `MANTISSA_DIGITS`,
+  `DIGITS`, `MIN_EXP`, `MAX_EXP`, `MIN_10_EXP`, `MAX_10_EXP`) was forwarded until 2026-12-12 and dropped: the
+  primitive's own constant (`f64::MANTISSA_DIGITS`) says the same.
 
 ### Arithmetic and folds
 
@@ -143,6 +146,40 @@ decisions.
 +--------------------------------------------------+----------------------------------------------------------+
 | float → int, bounds tested before the round trip | 1–2 more than the round trip first (O1/Os/Oz)            |
 +--------------------------------------------------+----------------------------------------------------------+
+
+The extremes and the hull a float domain clamps into (`ResolvedFloatDomain::extremes`, `interval`) are read from its
+candidates (the breakpoints of both signs, each with its neighbours) sorted by `total_cmp`. Where the domain is a union
+of intervals on the value, each interval marks the run of candidates it covers by binary search instead of every
+candidate evaluating the whole domain, which was `12n × n` for `n` intervals. Measured 2026-12-12 with
+`xscript/macro_cost_bench/bench.py --runs 3 --cases float4800` (one `f64` `float` whose domain is a union of 4800
+intervals; best of 3 of `touch` and `cargo +nightly rustc --profile check -- -Ztime-passes`, dependencies built, proc
+macro unoptimized as in the `dev` profile; rustc 1.102.0-nightly (cb1dc3302 2026-12-11), x86_64-unknown-linux-gnu):
+`cargo check` 5.49 s and `macro_expand_crate` 3.77 s on `wt/base10` (commit `3a7f03d`), 2.13 s and 0.42 s after. The
+rest of the check is rustc on the 4800-interval condition. The results are unchanged (`t_float`).
+
+### Closed `min`, `max`, `clamp`, and `signum`
+
+Instructions of one probe per forward (`xscript/select_asm/count.py`): a `#[no_mangle]` function calling it, built with
+`cargo +nightly rustc --release` (opt-level 3, `codegen-units = 1`, `-Z merge-functions=disabled`) for
+x86_64-unknown-linux-gnu with rustc 1.102.0-nightly (cb1dc3302 2026-12-11), counted in the emitted Intel-syntax assembly
+(lines of the body that are not labels, directives, or comments; the cold panic path included). The counts are
+deterministic, one build each. Before is `wt/base10` (`3a7f03d`), which validated every result; after is the change that
+added `Structural::Select` and `Structural::Signum`.
+
++----------------------------------------------------------+--------+-------+
+| Probe (domain)                                           | before | after |
++==========================================================+=======:+======:+
+| `min` (`0.0..=1.0`, `without = ord`)                     | 20     | 9     |
++----------------------------------------------------------+--------+-------+
+| `max` (`0.0..=1.0`, `without = ord`)                     | 20     | 9     |
++----------------------------------------------------------+--------+-------+
+| `clamp` (`0.0..=1.0`, `without = ord`; core's bounds     | 31     | 20    |
+| panic stays)                                             |        |       |
++----------------------------------------------------------+--------+-------+
+| `min` (`!{0.5}`, NaN of both signs)                      | 17     | 9     |
++----------------------------------------------------------+--------+-------+
+| `signum` (`-1.0..=1.0`)                                  | 19     | 9     |
++----------------------------------------------------------+--------+-------+
 
 ## Rejected alternatives
 

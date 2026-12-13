@@ -242,59 +242,6 @@ mod tests {
     }
 
     #[test]
-    fn domain_consts_reject_a_type_without_a_domain() {
-        let input = "with = domain_consts";
-        let error = item_failure(input, "struct Plain(u8);");
-
-        assert_eq!(
-            error.to_string(),
-            "`domain_consts` publishes the domain, but there is none; add a \
-            `domain` or remove `with = domain_consts`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("domain_consts").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_a_callback_by_default() {
-        let input = "domain = 1..=9, valid = is_odd";
-        let error = item_failure(input, "struct Odd(u8);");
-
-        assert_eq!(
-            error.to_string(),
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but `valid = is_odd` is opaque; add \
-            `without = domain_consts`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("is_odd").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_an_opaque_domain_by_default() {
-        let input = "domain = count_ones in {3}";
-        let error = item_failure(input, "struct Three(u16);");
-
-        assert_eq!(
-            error.to_string(),
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain uses `count_ones`; add \
-            `without = domain_consts`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("count_ones").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn domain_consts_opt_out_accepts_callbacks() {
         let input = "domain = 1..=9, valid = is_odd, without = domain_consts";
         let expansion = item_expansion(input, "struct Odd(u8);").to_string();
@@ -355,15 +302,40 @@ mod tests {
     }
 
     #[test]
-    fn requested_non_zero_storage_requires_a_private_field() {
-        let input = "with = non_zero";
-        let source = "struct Code(pub u8);";
-        let error = item_error(input, source);
+    fn rejects_with_non_zero_at_the_flag() {
+        let input = "domain = ..=100, with = non_zero";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.err().unwrap();
 
         assert_eq!(
-            error,
-            "`with = non_zero` stores the value as `NonZero`, which needs a \
-            private tuple field",
+            error.to_string(),
+            "`with = non_zero` is not supported; exclude zero in the \
+            `domain` instead",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("non_zero").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_with_non_zero_in_a_profile() {
+        let input = "without = non_zero, profile = int { with = non_zero }";
+        let this = syn::parse_str::<Cfg>(input);
+        assert!(this.is_err(), "{input}");
+        let error = this.err().unwrap();
+
+        assert_eq!(
+            error.to_string(),
+            "`with = non_zero` is not supported; exclude zero in the \
+            `domain` instead",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.rfind("non_zero").unwrap(),
+            "{input}",
         );
     }
 
@@ -416,11 +388,11 @@ mod tests {
 
     #[test]
     fn requested_enum_storage_needs_a_small_hull() {
-        let input = "domain = ..=5000, storage = enum";
+        let input = "domain = ..=256, storage = enum";
         let source = "struct Large(u16);";
         let error = item_error(input, source);
 
-        assert_eq!(error, "enum storage needs a hull of at most 4096 values");
+        assert_eq!(error, "enum storage needs a hull of at most 256 values");
     }
 
     #[test]
@@ -497,20 +469,6 @@ mod tests {
     }
 
     #[test]
-    fn niche_storage_rejects_a_required_non_zero() {
-        let input = "domain = ..=100, with = non_zero, storage = niche";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "niche storage needs a domain that admits 0; this one excludes \
-            0, so `NonZero` storage already gives `Option` its niche; remove \
-            `storage = niche`",
-        );
-    }
-
-    #[test]
     fn niche_storage_needs_a_domain() {
         let input = "storage = niche";
         let source = "struct Code(u32);";
@@ -544,18 +502,6 @@ mod tests {
         let error = item_error(input, source);
 
         assert_eq!(error, "niche storage needs a private value field");
-    }
-
-    #[test]
-    fn niche_storage_rejects_wrapping_storage() {
-        let input = "profile = wrapping {}, domain = ..=100, storage = niche";
-        let source = "struct Code(u32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "niche storage needs a field outside `Wrapping` storage",
-        );
     }
 
     #[test]
@@ -689,19 +635,6 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_storage_requires_a_private_field() {
-        let input = "profile = wrapping {}";
-        let source = "struct Code(pub u8);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "the `wrapping` profile stores the value in `Wrapping`, which \
-            needs a private tuple field",
-        );
-    }
-
-    #[test]
     fn denied_non_zero_storage_rejects_an_explicit_as_ref() {
         let input = "domain = 1.., with = as_ref, unsafe_code = deny";
         let source = "struct Code(u32);";
@@ -752,7 +685,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_storage_calls_no_unsafe_code() {
+    fn wrapping_step_calls_no_unsafe_code() {
         let input = "profile = [wrapping {}, step], with = nightly";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
@@ -843,6 +776,22 @@ mod tests {
             expansion.contains(
                 "Stored as `u32`, but every read assumes `0..=1000` \
                 (`unsafe_code = allow`)"
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn layout_doc_states_narrow_enum_storage() {
+        let input = "domain = ..=200, storage = narrow";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(
+            expansion.contains(
+                "Stored as a `#[repr(u8)]` enum over `0..=200`: only the bit \
+                patterns of `0..=200` are valid, and its size is that of \
+                `u8`, not `u32`."
             ),
             "{expansion}",
         );
@@ -1188,12 +1137,12 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_arithmetic_uses_wrapper_ops_at_runtime() {
+    fn wrapping_arithmetic_uses_wrapping_methods_at_runtime() {
         let input = "konst = none, profile = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("Wrapping (__lhs) + :: core :: num :: Wrapping"),
+            expansion.contains("__lhs . wrapping_add (__rhs)"),
             "{input}: {expansion}"
         );
     }
@@ -1278,7 +1227,7 @@ mod tests {
             }
         }
 
-        let input = "profile = circular { with = core_int }";
+        let input = "profile = circular { with = core_bits }";
         let this = syn::parse_str::<Nested>(input);
         assert!(this.is_ok(), "{input}");
         let config = this.unwrap().0;
@@ -2349,19 +2298,6 @@ mod tests {
     }
 
     #[test]
-    fn default_rejects_non_zero_storage() {
-        let input = "with = non_zero";
-        let source = "#[derive(Default)] struct Positive(u8);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "`Default` builds 0, which the domain does not admit; admit 0 or \
-            remove `Default`",
-        );
-    }
-
-    #[test]
     fn default_or_panic_rejects_a_derived_default_at_the_derive() {
         let input = "valid = is_small, with = default_or_panic";
         let source = "#[derive(Default)] struct Small(u8);";
@@ -2612,71 +2548,19 @@ mod storage_type {
     }
 
     #[test]
-    fn wrapping_profile_selects_wrapping_storage() {
+    fn wrapping_profile_keeps_the_primitive() {
         let config = "konst = none, profile = wrapping {}";
-        let storage = storage_of(config, "struct Sequence(u8);");
-
-        assert_eq!(
-            storage,
-            ":: core :: num :: Wrapping < :: core :: primitive :: u8 >",
-            "{config}"
-        );
-    }
-
-    #[test]
-    fn wrapping_non_zero_storage_wraps_the_non_zero_type() {
-        let config = "konst = none, profile = wrapping {}, with = non_zero";
-        let storage = storage_of(config, "struct Sequence(u8);");
-
-        assert_eq!(
-            storage,
-            ":: core :: num :: Wrapping < :: core :: num :: NonZeroU8 >",
-            "{config}"
-        );
-    }
-
-    #[test]
-    fn wrapping_point_keeps_wrapping_storage() {
-        let config = "konst = none, profile = [wrapping, point], produce = u8";
-        let storage = storage_of(config, "struct Point(u8);");
-
-        assert_eq!(
-            storage,
-            ":: core :: num :: Wrapping < :: core :: primitive :: u8 >",
-            "{config}"
-        );
-    }
-
-    #[test]
-    fn last_wrapping_profile_selects_wrapping_storage() {
-        let config = "konst = none, profile = [circular {}, wrapping {}]";
-        let storage = storage_of(config, "struct Sequence(u8);");
-
-        assert_eq!(
-            storage,
-            ":: core :: num :: Wrapping < :: core :: primitive :: u8 >",
-            "{config}"
-        );
-    }
-
-    #[test]
-    fn later_circular_profile_restores_primitive_storage() {
-        let config = "konst = none, profile = [wrapping {}, circular {}]";
         let storage = storage_of(config, "struct Sequence(u8);");
 
         assert_eq!(storage, "u8", "{config}");
     }
 
     #[test]
-    fn generic_wrapping_storage_wraps_the_non_zero_type() {
-        let config = "konst = none, domain = 2..=100, profile = wrapping {}";
-        let storage = storage_of(config, "struct Checked<T>(u32);");
+    fn wrapping_profile_takes_non_zero_storage() {
+        let config = "konst = none, profile = wrapping {}, domain = 1..";
+        let storage = storage_of(config, "struct Sequence(u8);");
 
-        assert_eq!(
-            storage,
-            ":: core :: num :: Wrapping < :: core :: num :: NonZeroU32 >",
-            "{config}"
-        );
+        assert_eq!(storage, ":: core :: num :: NonZeroU8", "{config}");
     }
 }
 

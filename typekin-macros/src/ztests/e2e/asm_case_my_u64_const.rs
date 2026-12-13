@@ -172,7 +172,7 @@ pub extern "C" fn wrapped_not_u64(value: MyU64Const) -> MyU64Const {
 #[inline(never)]
 pub extern "C" fn raw_shl_u64(
     lhs: u64,
-    rhs: usize,
+    rhs: u32,
 ) -> u64 {
     return lhs << rhs;
 }
@@ -181,7 +181,7 @@ pub extern "C" fn raw_shl_u64(
 #[inline(never)]
 pub extern "C" fn wrapped_shl_u64(
     lhs: MyU64Const,
-    rhs: usize,
+    rhs: u32,
 ) -> MyU64Const {
     return lhs << rhs;
 }
@@ -190,7 +190,7 @@ pub extern "C" fn wrapped_shl_u64(
 #[inline(never)]
 pub extern "C" fn raw_shr_u64(
     lhs: u64,
-    rhs: usize,
+    rhs: u32,
 ) -> u64 {
     return lhs >> rhs;
 }
@@ -199,7 +199,7 @@ pub extern "C" fn raw_shr_u64(
 #[inline(never)]
 pub extern "C" fn wrapped_shr_u64(
     lhs: MyU64Const,
-    rhs: usize,
+    rhs: u32,
 ) -> MyU64Const {
     return lhs >> rhs;
 }
@@ -207,7 +207,7 @@ pub extern "C" fn wrapped_shr_u64(
 pub fn main() {
     let lhs = 0b1101_0110u64 << 32;
     let rhs = 0b0011_1011u64;
-    let shift = 3usize;
+    let shift = 3u32;
     let lhs_wrapped = MyU64Const::make(lhs);
     let rhs_wrapped = MyU64Const::make(rhs);
 

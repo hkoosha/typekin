@@ -65,7 +65,7 @@ pub fn members<R, T>(
 }
 
 /// Shift amounts, past the bit width included.
-pub fn amounts() -> Vec<usize> {
+pub fn amounts() -> Vec<u32> {
     return (0..16).collect();
 }
 
@@ -178,8 +178,8 @@ pub fn every_operator<T, R>(
         + BitAnd<R, Output = T>
         + BitOr<R, Output = T>
         + BitXor<R, Output = T>
-        + Shl<usize, Output = T>
-        + Shr<usize, Output = T>,
+        + Shl<u32, Output = T>
+        + Shr<u32, Output = T>,
     R: Copy + Debug,
 {
     additive(values, valid);

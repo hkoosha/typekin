@@ -4,16 +4,20 @@
 //! Both hulls must be one interval at every pointer width. The target's is
 //! decided here, at expansion, from its validation's form. A primitive
 //! source's hull is its whole type; a wrapper source's comes from the form
-//! it publishes for `Within` (its API domain), read in an associated
-//! constant that rustc evaluates and that fails to compile where the form
-//! is missing or not one interval. The map itself is
+//! it publishes for `Within` (its API domain), read in a constant that
+//! rustc evaluates and that fails to compile where the form is missing or
+//! not one interval. The map itself is
 //! `integral::rescale_const`, emitted with its items private.
 
 use proc_macro2::{
     Literal,
     TokenStream,
 };
-use quote::quote;
+use quote::{
+    ToTokens as _,
+    format_ident,
+    quote,
+};
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
 
@@ -21,7 +25,10 @@ use crate::integral::cfg::Round;
 use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
 use crate::integral::within::per_width_const;
-use crate::zmachinery::rt::engines::RESCALE;
+use crate::zmachinery::rt::engines::{
+    Part,
+    RESCALE,
+};
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -154,32 +161,58 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Emission
 
-    /// The map's helpers, private (under `rt`, the runtime's, imported),
-    /// and the constants that force a non-generic target's wrapper sources
-    /// to be proven during `cargo check`; a generic target proves them where
-    /// its `make` is instantiated.
+    /// The map's helpers, with the hull's for a wrapper source, private
+    /// (under `rt`, the runtime's, imported), and the constants that force
+    /// wrapper sources to be proven during `cargo check`: a non-generic
+    /// target's hulls, and a generic target's where the source does not
+    /// mention its parameters (or `Self`). A generic target proves other
+    /// sources where its `make` is instantiated.
     pub(crate) fn ekran_rescale(&self) -> TokenStream {
         if self.rescale.is_empty() {
             return TokenStream::new();
         }
-        let helpers = match self.ctx.cfg.rt.as_ref() {
-            Some(rt) => RESCALE.imports(rt),
-            None => RESCALE.inline(),
+        let parts: &[Part] = match self.rescale_compiled() {
+            true => &[
+                Part::Hull,
+                Part::Map,
+            ],
+            false => &[Part::Map],
         };
-        let forced = (!self.target.has_generics()).then(|| {
-            let target = self.target.ty();
-            let names = self
-                .rescale
-                .iter()
-                .enumerate()
-                .filter(|(_, it)| it.domain_primitive().is_none())
-                .map(|(index, _)| {
+        let helpers = match self.ctx.cfg.rt.as_ref() {
+            Some(rt) => RESCALE.imports(rt, parts),
+            None => RESCALE.inline(parts),
+        };
+        let wrappers = self
+            .rescale
+            .iter()
+            .enumerate()
+            .filter(|(_, it)| it.domain_primitive().is_none());
+        let forced = match self.target.has_generics() {
+            false => {
+                let target = self.target.ty();
+                let names = wrappers.map(|(index, _)| {
                     self.ctx.names.get(IntegralName::RescaleHulls(index))
                 });
-            quote! {
-                #(const _: (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) = <#target>::#names;)*
+                quote! {
+                    #(const _: (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) = <#target>::#names;)*
+                }
             }
-        });
+            true => wrappers
+                .filter(|(_, it)| {
+                    let path = it.domain_source().to_token_stream();
+                    return !self.target.uses_generic_names(path);
+                })
+                .map(|(_, friend)| {
+                    return per_width_const(
+                        &TokenStream::new(),
+                        &TokenStream::new(),
+                        &format_ident!("_"),
+                        &quote! { (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) },
+                        self.rescale_hull_values(friend),
+                    );
+                })
+                .collect(),
+        };
         return quote! {
             #helpers
 
@@ -194,29 +227,37 @@ impl Maker {
         if self.rescale.is_empty() {
             return TokenStream::new();
         }
-        let targets = self
-            .interval_hulls()
-            .expect("`plan_rescale` found the target's hulls");
         return self
             .rescale
             .iter()
             .enumerate()
             .map(|(index, friend)| {
                 let name = self.ctx.names.get(IntegralName::RescaleHulls(index));
-                let values = Width::ALL.map(|width| {
-                    let (lo, span) = hull_tokens(targets[width.index()]);
-                    let source = self.rescale_source_hull(friend, width);
-                    return quote! { { let (__lo, __span) = #source; (__lo, __span, #lo, #span) } };
-                });
                 return per_width_const(
                     &TokenStream::new(),
                     &TokenStream::new(),
                     &name,
                     &quote! { (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) },
-                    values,
+                    self.rescale_hull_values(friend),
                 );
             })
             .collect();
+    }
+
+    /// `friend`'s hulls at each pointer width, as `make_rescale_hulls`
+    /// publishes them.
+    fn rescale_hull_values(
+        &self,
+        friend: &Friend,
+    ) -> [TokenStream; Width::COUNT] {
+        let targets = self
+            .interval_hulls()
+            .expect("`plan_rescale` found the target's hulls");
+        return Width::ALL.map(|width| {
+            let (lo, span) = hull_tokens(targets[width.index()]);
+            let source = self.rescale_source_hull(friend, width);
+            return quote! { { let (__lo, __span) = #source; (__lo, __span, #lo, #span) } };
+        });
     }
 
     /// The source hull of `friend` at `width`, `(least_bits, span)`: a
@@ -261,7 +302,11 @@ impl Maker {
     /// How `friend`'s `make` rescales: its domain source's raw value (a
     /// `via` friend converts into its `via` type with `Into` first) as
     /// two's-complement bits, mapped onto the target's hull, then built
-    /// through `_rescaled`.
+    /// through `_rescaled`. Where the storage tests its hull on release
+    /// writes (`StoragePlan::tests_hull_on_write`), the map's steps are clamped to the
+    /// target's span: they never exceed it, and the clamp shows the
+    /// optimizer that the value lies in the hull, so the test and its panic
+    /// fold away. Other storage keeps the map alone, without the `cmov`.
     pub(crate) fn rescale_make(
         &self,
         friend: &Friend,
@@ -282,17 +327,35 @@ impl Maker {
         let rescaled = names.get(IntegralName::RescaledFn);
         let constructor =
             self.target.qualify_path(&parse_quote! { Self::#rescaled });
+        let map = quote! {
+            __typekin_rescale(
+                #value,
+                (__hulls.0, __hulls.1),
+                (__hulls.2, __hulls.3),
+                #signed,
+                #round,
+            )
+        };
+        let ranged = self.storage.tests_hull_on_write();
+        let bits = match ranged {
+            true => quote! {
+                let __steps = #map.wrapping_sub(__hulls.2);
+                let __steps = if __steps > __hulls.3 {
+                    __hulls.3
+                }
+                else {
+                    __steps
+                };
+                __hulls.2.wrapping_add(__steps)
+            },
+            false => map,
+        };
         return RescaleMake {
             raw: quote! {
                 {
                     let __hulls = <#target>::#hulls;
-                    __typekin_rescale(
-                        #value,
-                        (__hulls.0, __hulls.1),
-                        (__hulls.2, __hulls.3),
-                        #signed,
-                        #round,
-                    ) as #el
+                    let __bits: ::core::primitive::u128 = { #bits };
+                    __bits as #el
                 }
             },
             constructor,

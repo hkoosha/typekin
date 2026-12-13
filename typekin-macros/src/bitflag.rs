@@ -9,6 +9,7 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::{
+    ToTokens as _,
     format_ident,
     quote,
     quote_spanned,
@@ -441,7 +442,7 @@ impl Maker {
 
     /// The value type's own constants share the namespace of the variants'
     /// constants, so none may be a variant's name: the published `Within`
-    /// constants always (ADR 0026), `BITS` with an inline `core_int`, and
+    /// constants always (ADR 0026), `BITS` with an inline `core_bits`, and
     /// `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
     fn check_variant_constants(&self) -> syn::Result<()> {
         let int = &self.cfg.int;
@@ -460,14 +461,14 @@ impl Maker {
                 "",
             );
         });
-        let bits = (int.flags.has(IntegralFlag::CoreInt)
-            && !int.rt_forwards(Table::CoreInt))
+        let bits = (int.flags.has(IntegralFlag::CoreBits)
+            && !int.rt_forwards(Table::CoreBits))
         .then(|| {
             return (
-                format_ident!("{CORE_INT_BITS}"),
-                "`core_int` generates",
+                format_ident!("{CORE_BITS_BITS}"),
+                "`core_bits` generates",
                 "",
-                " or write `without = core_int` in integral = [..]",
+                " or write `without = core_bits` in integral = [..]",
             );
         });
         let domain = [
@@ -537,7 +538,24 @@ impl Maker {
             self.storage = self.storage.clone().unchecked(None, span);
         }
         self.check_variant_constants()?;
-        let validation = self.cfg.int.validation.emit(&quote! { __bits });
+        // The value type's validation, or a call of its `__is_valid` where
+        // that is large (`zz::inlines_validation`).
+        let bits = quote! { __bits };
+        let inline = self.cfg.int.validation.emit(&bits);
+        let validation = match zz::inlines_validation(&inline.to_token_stream())
+        {
+            true => inline,
+            false => {
+                let value_type = &self.vl;
+                let is_valid = Names::<IntegralName>::default()
+                    .resolve(value_type.clone())
+                    .get(IntegralName::IsValidFn);
+                self.cfg
+                    .int
+                    .validation
+                    .emit_call(&quote! { #value_type::#is_valid }, &bits)
+            }
+        };
         let vl = self.ekran_vl();
         let vl_impl = self.ekran_vl_impl();
         let checked_values = self.vl_checked_values();
@@ -1462,7 +1480,7 @@ impl Maker {
             .collect();
     }
 
-    /// `Shl<usize>` or `Shr<usize>` for the enum, through the value type.
+    /// `Shl<u32>` or `Shr<u32>` for the enum, through the value type.
     fn ty_shift_impl(
         &self,
         op: &OpSpec,
@@ -1481,12 +1499,12 @@ impl Maker {
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
         return quote! {
-            #konst impl ::core::ops::#operator<::core::primitive::usize> for #ty {
+            #konst impl ::core::ops::#operator<::core::primitive::u32> for #ty {
                 type Output = #value;
 
                 #[inline(always)]
                 #track_caller
-                fn #method(self, __rhs: ::core::primitive::usize) -> Self::Output {
+                fn #method(self, __rhs: ::core::primitive::u32) -> Self::Output {
                     return self.into_value() #symbol __rhs;
                 }
             }
@@ -1547,7 +1565,8 @@ impl Maker {
         };
     }
 
-    /// `PartialEq<#vl>` and `PartialOrd<#vl>` for the enum.
+    /// `PartialEq<#vl>` and `PartialOrd<#vl>` for the enum, and its mirror
+    /// `PartialEq<#ty>` for the value.
     fn ty_comparison_impls(&self) -> TokenStream {
         let ty = &self.ty;
         let value = &self.vl;
@@ -1562,6 +1581,13 @@ impl Maker {
                 #konst impl ::core::cmp::PartialEq<#value> for #ty {
                     #[inline(always)]
                     fn eq(&self, __rhs: &#value) -> ::core::primitive::bool {
+                        return self.raw() == __rhs.raw();
+                    }
+                }
+
+                #konst impl ::core::cmp::PartialEq<#ty> for #value {
+                    #[inline(always)]
+                    fn eq(&self, __rhs: &#ty) -> ::core::primitive::bool {
                         return self.raw() == __rhs.raw();
                     }
                 }
@@ -1880,9 +1906,9 @@ fn known() -> Ident {
     return format_ident!("KNOWN");
 }
 
-/// `core_int`'s `BITS`, which `integral::forward` publishes on the value
+/// `core_bits`'s `BITS`, which `integral::forward` publishes on the value
 /// type beside the variants' constants.
-const CORE_INT_BITS: &str = "BITS";
+const CORE_BITS_BITS: &str = "BITS";
 
 // =============================================================================
 
@@ -2025,9 +2051,10 @@ impl Cfg {
 }
 
 /// The nested `integral = [..]` configuration (also `[]` when absent): the
-/// default profile, resolved, without `produce`, `non_zero`,
-/// `storage = narrow | pattern`, or `Neg`. `Maker::ekran` rejects a domain
-/// that excludes zero once the domain is resolved.
+/// default profile, resolved, without `produce`,
+/// `storage = narrow | pattern`, `Neg`, `+ - * / %`, or the conversions to
+/// `f32` and `f64`. `Maker::ekran` rejects a domain that excludes zero once
+/// the domain is resolved.
 fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
     let mut int = integral::cfg::Cfg::parse_with_konst_unresolved(content)?;
     if !int.ty_out.is_self() {
@@ -2042,11 +2069,6 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
         );
     }
     int.resolve()?;
-    if int.non_zero == integral::cfg::NonZeroPolicy::Require {
-        return content.span().fail(
-            "bitflag integral configuration does not support `non_zero`",
-        );
-    }
     match int.wide.storage {
         Some((Storage::Narrow, span)) => {
             return span.fail(
@@ -2067,6 +2089,14 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
         return span
             .fail("`rt` belongs on the bitflag root, not in integral = [..]");
     }
+    // A set of flags is no number: no `+ - * / %` (their assignments follow
+    // them) and no conversions to `f32` and `f64`; shifts stay (ADR 0028).
+    int.deny_flags(NOT_A_NUMBER, |flag| {
+        let name = flag.name();
+        return format!(
+            "bitflag value types have no `{name}`; a set of flags is no number"
+        );
+    });
     // Two's-complement negation means nothing for a set of flags; its
     // complement is `!` (ADR 0028).
     int.deny_flags(IntegralFlag::NEG, |flag| {
@@ -2076,8 +2106,38 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
             of flags is `!`"
         );
     });
+    // A set of flags has bits, not a magnitude: of the `core_*` groups it
+    // keeps `core_bits`.
+    int.deny_flags(
+        &[
+            IntegralFlag::CoreBytes,
+            IntegralFlag::CoreMath,
+            IntegralFlag::CoreWrapping,
+            IntegralFlag::CoreSaturating,
+            IntegralFlag::CoreOverflowing,
+            IntegralFlag::CoreStrict,
+            IntegralFlag::CoreAscii,
+        ],
+        |flag| {
+            let name = flag.name();
+            return format!(
+                "bitflag value types have no `{name}`; a set of flags keeps \
+                only `core_bits`"
+            );
+        },
+    );
     return Ok(int);
 }
+
+/// What the value type drops beside `Neg`: `parse_integral`.
+const NOT_A_NUMBER: &[IntegralFlag] = &[
+    IntegralFlag::MathAdd,
+    IntegralFlag::MathSub,
+    IntegralFlag::MathMul,
+    IntegralFlag::MathDiv,
+    IntegralFlag::MathRem,
+    IntegralFlag::IntoFloat,
+];
 
 // =============================================================================
 
