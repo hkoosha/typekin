@@ -91,6 +91,7 @@ use crate::zmachinery::zz_names::{
 use crate::zmachinery::zz_quote::{
     Emission,
     quote,
+    quote_into,
 };
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
@@ -1256,32 +1257,44 @@ impl Maker {
         path: TokenStream,
         body: TokenStream,
     ) -> TokenStream {
-        let ty = &self.ctx.ty;
-        let impl_generics = &self.ctx.impl_generics;
-        let where_clause = &self.ctx.where_clause;
-        let konst = Konst::konst(is_konst);
-        return quote! {
-            #konst impl #impl_generics #path for #ty #where_clause {
-                #body
-            }
-        };
+        let mut stream = TokenStream::new();
+        self.append_trait(is_konst, path, body, &mut stream);
+        return stream;
     }
 
-    /// `impl_trait` over the target's generics extended with `parameters`
+    /// Write one impl directly into a group of trait impls.
+    pub(crate) fn append_trait(
+        &self,
+        is_konst: bool,
+        path: TokenStream,
+        body: TokenStream,
+        out: &mut TokenStream,
+    ) {
+        self.append_trait_with(is_konst, &[], &[], path, body, out);
+    }
+
+    /// `append_trait` over the target's generics extended with `parameters`
     /// (lifetimes join the lifetimes, the rest go last) and `predicates`.
-    pub(crate) fn impl_trait_with(
+    pub(crate) fn append_trait_with(
         &self,
         is_konst: bool,
         parameters: &[GenericParam],
         predicates: &[syn::WherePredicate],
         path: TokenStream,
         body: TokenStream,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let ty = &self.ctx.ty;
-        let (impl_generics, where_clause) =
-            self.target.impl_header(parameters, predicates);
+        let extended;
+        let (impl_generics, where_clause) = match (parameters, predicates) {
+            ([], []) => (&self.ctx.impl_generics, &self.ctx.where_clause),
+            _ => {
+                extended = self.target.impl_header(parameters, predicates);
+                (&extended.0, &extended.1)
+            }
+        };
         let konst = Konst::konst(is_konst);
-        return quote! {
+        quote_into! { out =>
             #konst impl #impl_generics #path for #ty #where_clause {
                 #body
             }

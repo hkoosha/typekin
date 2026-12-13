@@ -1,7 +1,4 @@
-use proc_macro2::{
-    Ident,
-    TokenStream,
-};
+use proc_macro2::TokenStream;
 use quote::format_ident;
 use syn::{
     Path,
@@ -54,6 +51,7 @@ use crate::zmachinery::zz_lib::{
 use crate::zmachinery::zz_quote::{
     binding,
     quote,
+    quote_into,
 };
 use crate::zmachinery::zz_values::FnName;
 
@@ -219,7 +217,7 @@ impl Maker {
         };
     }
 
-    /// One forward, named `name`, from a row of `flag`'s table: the
+    /// One forward from a row of `flag`'s table: the
     /// signature and the attributes around `core_fwd_body`. A forward is an
     /// inherent function that returns a value. It can panic where the
     /// primitive function does (the row's `panics`), and one that builds
@@ -228,11 +226,15 @@ impl Maker {
         &self,
         row: &CoreFwd,
         flag: IntegralFlag,
-        name: &Ident,
         translation: Translation,
         body: &Body,
         site: Site,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
+        let name = match site {
+            Site::Inherent => self.ctx.names.get(IntegralName::from(row.name)),
+            Site::Trait => format_ident!("{}", row.name.name()),
+        };
         let receiver = row.recv.receiver();
         let declared = self.core_fwd_parameters(row);
         let parameters = receiver.into_iter().chain(declared);
@@ -256,7 +258,7 @@ impl Maker {
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         let (doc, body) = self.core_fwd_body(row, flag, translation, body);
 
-        return quote! {
+        quote_into! { out =>
             #doc
             #must_use
             #[inline(always)]
@@ -491,31 +493,26 @@ impl Maker {
             for it in rows {
                 let body = self.compute(OpRef::Forward { row: it, flag });
                 if let Some(translation) = self.core_fwd_form(it, body.fails) {
-                    let name = self.ctx.names.get(IntegralName::from(it.name));
-                    forwards.extend(self.core_fwd_tokens(
+                    self.core_fwd_tokens(
                         it,
                         flag,
-                        &name,
                         translation,
                         &body,
                         Site::Inherent,
-                    ));
+                        &mut forwards,
+                    );
                 }
                 if self.has_checked_forward(it) {
-                    let name = self
-                        .ctx
-                        .names
-                        .get(IntegralName::from((Form::Checked, it.name)));
-                    forwards.extend(self.checked_fwd_tokens(
+                    self.checked_fwd_tokens(
                         it,
                         flag,
-                        &name,
                         Site::Inherent,
-                    ));
+                        &mut forwards,
+                    );
                 }
             }
         }
-        forwards.extend(self.operator_checked_forms());
+        self.operator_checked_forms(&mut forwards);
         if forwards.is_empty() {
             return forwards;
         }
@@ -556,15 +553,16 @@ impl Maker {
                 return exists.then_some((it, wrapper));
             });
             for (it, wrapper) in traits {
-                let overrides = it
-                    .rows_of(table, false)
-                    .map(|row| self.rt_overrides(row, flag))
-                    .collect();
-                stream.extend(self.impl_trait(
+                let mut overrides = TokenStream::new();
+                for row in it.rows_of(table, false) {
+                    self.rt_overrides(row, flag, &mut overrides);
+                }
+                self.append_trait(
                     is_konst && it.konst,
                     rt.item(wrapper.name),
                     overrides,
-                ));
+                    &mut stream,
+                );
             }
         }
         return stream;
@@ -577,36 +575,22 @@ impl Maker {
         &self,
         row: &CoreFwd,
         flag: IntegralFlag,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let closed = self.ctx.cfg.validation.has_validation()
             && self.core_fwd_closed(row);
         if !closed && self.decided_query(row).is_none() {
-            return TokenStream::new();
+            return;
         }
         let body = self.compute(OpRef::Forward { row, flag });
         let Some(translation) = self.core_fwd_form(row, body.fails)
         else {
-            return TokenStream::new();
+            return;
         };
-        let name = format_ident!("{}", row.name.name());
-        let mut stream = self.core_fwd_tokens(
-            row,
-            flag,
-            &name,
-            translation,
-            &body,
-            Site::Trait,
-        );
+        self.core_fwd_tokens(row, flag, translation, &body, Site::Trait, out);
         if closed && row.checked == CheckedForm::Generated {
-            let name = format_ident!("checked_{}", row.name.name());
-            stream.extend(self.checked_fwd_tokens(
-                row,
-                flag,
-                &name,
-                Site::Trait,
-            ));
+            self.checked_fwd_tokens(row, flag, Site::Trait, out);
         }
-        return stream;
     }
 
     /// Whether `row` gets a generated `checked_{name}`: where its form can
@@ -622,16 +606,23 @@ impl Maker {
             && (can_fail || self.ctx.cfg.flags.has(IntegralFlag::CheckedAll));
     }
 
-    /// The generated `checked_{name}` of a forward, named `name`: the
+    /// The generated `checked_{name}` of a forward: the
     /// call, `None` where the primitive function would panic, validated
     /// into an `Option`. Its parameters and constness are the forward's.
     fn checked_fwd_tokens(
         &self,
         row: &CoreFwd,
         flag: IntegralFlag,
-        name: &Ident,
         site: Site,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
+        let name = match site {
+            Site::Inherent => self
+                .ctx
+                .names
+                .get(IntegralName::from((Form::Checked, row.name))),
+            Site::Trait => format_ident!("checked_{}", row.name.name()),
+        };
         let body = self.compute(OpRef::CheckedForward { row, flag });
         let Some(receiver) = row.recv.receiver()
         else {
@@ -652,7 +643,7 @@ impl Maker {
         );
         let constructor = self.option_constructor(body.fails);
         let value = &body.tokens;
-        return quote! {
+        quote_into! { out =>
             #doc
             #must_use
             #[inline(always)]

@@ -488,17 +488,11 @@ fn text(variant: Variant) -> TokenStream {
         access_konst: None,
         vec: quote! { ::alloc::vec::Vec },
     };
-    let methods = site.methods();
     let group = |group: TextGroup| {
-        return methods
-            .iter()
-            .filter(move |it| it.group == group)
-            .map(|it| {
-                let name =
-                    format_ident!("{}{}", it.form.prefix(), it.name.name());
-                return (it.render)(&name);
-            })
-            .collect::<TokenStream>();
+        return site.methods(
+            |it| it == group,
+            |form, name| format_ident!("{}{}", form.prefix(), name.name()),
+        );
     };
     let (reads, string_reads, edits) = (
         group(TextGroup::Read),

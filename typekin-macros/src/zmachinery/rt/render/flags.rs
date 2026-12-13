@@ -21,7 +21,6 @@ use crate::zmachinery::zz_methods_bitflag::{
     ENUM_FAILURES,
     EnumSite,
     FlagSite,
-    FlagTrait,
     IterKind,
     ParseFailure,
 };
@@ -185,15 +184,8 @@ fn flag_set(variant: Variant) -> TokenStream {
         },
         ops: BitOps { int: Some(int) },
     };
-    let methods = site.methods();
-    let of = |holder: FlagTrait| {
-        return methods
-            .iter()
-            .filter(move |it| it.holder == holder)
-            .map(|it| it.tokens.clone())
-            .collect::<TokenStream>();
-    };
-    let (set, non_const) = (of(FlagTrait::Set), of(FlagTrait::SetNonConst));
+    let mut non_const = TokenStream::new();
+    let set = site.methods(Some(&mut non_const));
     let trait_doc =
         doc("A bitflag's value type: a set of flags of `Flag`, with \
         unknown bits, validated through `try_construct`.");

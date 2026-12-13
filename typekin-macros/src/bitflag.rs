@@ -99,6 +99,7 @@ use crate::zmachinery::zz_names::{
 use crate::zmachinery::zz_quote::{
     Emission,
     quote,
+    quote_into,
     quote_spanned,
 };
 use crate::zmachinery::zz_runner::{
@@ -759,16 +760,17 @@ impl Maker {
     fn ekran_vl_impl(&self) -> TokenStream {
         let vl = &self.vl;
         let named = self.vl_named_values();
-        let methods = match self.cfg.int.rt.as_ref() {
-            Some(_) => Vec::new(),
-            None => self.inline_site().methods(),
-        };
-        let methods = methods.iter().map(|it| &it.tokens);
+        let methods = self
+            .cfg
+            .int
+            .rt
+            .is_none()
+            .then(|| self.inline_site().methods(None));
 
         return quote! {
             impl #vl {
                 #named
-                #(#methods)*
+                #methods
             }
         };
     }
@@ -803,16 +805,14 @@ impl Maker {
     fn vl_named_values(&self) -> TokenStream {
         let ty = &self.ty;
         let el = &self.el;
-        return self
-            .items
-            .iter()
-            .map(|it| {
-                return quote! {
-                    #[allow(non_upper_case_globals)]
-                    pub const #it: Self = Self::_or_panic(#ty::#it as #el);
-                };
-            })
-            .collect();
+        let mut values = TokenStream::new();
+        for it in &self.items {
+            quote_into! { &mut values =>
+                #[allow(non_upper_case_globals)]
+                pub const #it: Self = Self::_or_panic(#ty::#it as #el);
+            };
+        }
+        return values;
     }
 
     /// With validation, one `const _` per variant, at the variant, that
@@ -1552,24 +1552,26 @@ impl Maker {
     /// order, each through the value type.
     fn ty_operator_impls(&self) -> TokenStream {
         let flags = &self.cfg.int.flags;
-        return OPS
+        let mut impls = TokenStream::new();
+        for op in OPS
             .iter()
             .filter(|op| flags.has(IntegralFlag::of_op(op.op)))
-            .map(|op| {
-                return match op.kind {
-                    OpKind::Bitwise => self.ty_bit_operator_impl(op),
-                    OpKind::Shift => self.ty_shift_impl(op),
-                    OpKind::Arith | OpKind::Unary => TokenStream::new(),
-                };
-            })
-            .collect();
+        {
+            match op.kind {
+                OpKind::Bitwise => self.ty_bit_operator_impl(op, &mut impls),
+                OpKind::Shift => self.ty_shift_impl(op, &mut impls),
+                OpKind::Arith | OpKind::Unary => {}
+            }
+        }
+        return impls;
     }
 
     /// `Shl<u32>` or `Shr<u32>` for the enum, through the value type.
     fn ty_shift_impl(
         &self,
         op: &OpSpec,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let ty = &self.ty;
         let value = &self.vl;
         let konst = Konst::konst(self.cfg.int.konst_for(&op.konsts()));
@@ -1583,7 +1585,7 @@ impl Maker {
             || integral::compute::arithmetic_panics(arithmetic, op);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
-        return quote! {
+        quote_into! { out =>
             #konst impl ::core::ops::#operator<::core::primitive::u32> for #ty {
                 type Output = #value;
 
@@ -1602,7 +1604,8 @@ impl Maker {
     fn ty_bit_operator_impl(
         &self,
         op: &OpSpec,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let ty = &self.ty;
         let value = &self.vl;
         let (seal, bit_capability, conversion) = match self.root_runtime() {
@@ -1632,7 +1635,7 @@ impl Maker {
         let method = format_ident!("{}", op.method);
         let symbol = op.token();
         let track_caller = self.track_retain();
-        return quote! {
+        quote_into! { out =>
             #konst impl<__T> ::core::ops::#operator<__T> for #ty
             where
                 __T: #bit_capability + #bounds,

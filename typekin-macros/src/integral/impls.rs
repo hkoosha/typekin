@@ -43,7 +43,10 @@ use crate::zmachinery::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_into,
+};
 use crate::zmachinery::zz_values::{
     Int,
     Num,
@@ -100,30 +103,29 @@ impl Maker {
         let seal = self.ctx.friends.seal_with_arguments();
         let conversion = self.ctx.friends.conversion();
         let bound = Konst::bound(is_konst, seal.clone());
-        return self
-            .ctx
-            .cfg
-            .friends
-            .iter()
-            .filter(|friend| friend.has(Capability::Rel))
-            .map(|friend| {
-                let friend_ty = friend.ty_tokens();
-                let rhs_ty =
-                    self.target.external_type(&parse_quote! { #friend_ty });
-                let raw = quote! { <#rhs_ty as #seal>::#conversion(*__rhs) };
-                return self.impl_trait_with(
-                    is_konst,
-                    &[],
-                    &[
-                        parse_quote! {
-                            #rhs_ty: #bound + ::core::marker::Copy
-                        },
-                    ],
-                    path(&rhs_ty),
-                    body(&rhs_ty, &raw),
-                );
-            })
-            .collect::<TokenStream>();
+        let mut stream = TokenStream::new();
+        for friend in &self.ctx.cfg.friends {
+            if !friend.has(Capability::Rel) {
+                continue;
+            }
+            let friend_ty = friend.ty_tokens();
+            let rhs_ty =
+                self.target.external_type(&parse_quote! { #friend_ty });
+            let raw = quote! { <#rhs_ty as #seal>::#conversion(*__rhs) };
+            self.append_trait_with(
+                is_konst,
+                &[],
+                &[
+                    parse_quote! {
+                        #rhs_ty: #bound + ::core::marker::Copy
+                    },
+                ],
+                path(&rhs_ty),
+                body(&rhs_ty, &raw),
+                &mut stream,
+            );
+        }
+        return stream;
     }
 
     /// The hull of a validated `step` type at each pointer width: its
@@ -514,13 +516,14 @@ impl Maker {
 
         let mut stream =
             self.impl_trait(false, quote! { ::serde::Serialize }, serialize);
-        stream.extend(self.impl_trait_with(
+        self.append_trait_with(
             false,
             &[parse_quote! { #de }],
             &[],
             quote! { ::serde::Deserialize<#de> },
             deserialize,
-        ));
+            &mut stream,
+        );
         return stream;
     }
 
@@ -566,56 +569,49 @@ impl Maker {
         let (impl_generics, where_clause) =
             self.target.external_header(&[], &[]);
         let konst = Konst::konst(is_konst);
-        return self
-            .cast_targets(safe)
-            .map(|(it, cfg)| {
-                let target = it;
-                let (path, body) = match safe {
-                    true => {
-                        let conv = self.ctx.names.get(IntegralName::Into(it));
-                        (
-                            quote! { ::core::convert::From<#ty> },
-                            quote! {
-                                #[inline(always)]
-                                fn from(__value: #ty) -> Self {
-                                    return <#ty>::#conv(__value);
-                                }
-                            },
-                        )
+        let path = match safe {
+            true => quote! { ::core::convert::From<#ty> },
+            false => quote! { ::core::convert::TryFrom<#ty> },
+        };
+        let provider = rt.map(|rt| {
+            let try_into_prim = rt.item("TryIntoPrim");
+            quote! { as #try_into_prim }
+        });
+        let mut stream = TokenStream::new();
+        for (target, cfg) in self.cast_targets(safe) {
+            let body = match safe {
+                true => {
+                    let conv = self.ctx.names.get(IntegralName::Into(target));
+                    quote! {
+                        #[inline(always)]
+                        fn from(__value: #ty) -> Self {
+                            return <#ty>::#conv(__value);
+                        }
                     }
-                    false => {
-                        let conv =
-                            self.ctx.names.get(IntegralName::TryInto(it));
-                        let call = match &rt {
-                            Some(rt) => {
-                                let try_into_prim = rt.item("TryIntoPrim");
-                                quote! { <#ty as #try_into_prim>::#conv }
-                            }
-                            None => quote! { <#ty>::#conv },
-                        };
-                        (
-                            quote! { ::core::convert::TryFrom<#ty> },
-                            quote! {
-                                type Error = ();
+                }
+                false => {
+                    let conv =
+                        self.ctx.names.get(IntegralName::TryInto(target));
+                    quote! {
+                        type Error = ();
 
-                                #[inline(always)]
-                                fn try_from(
-                                    __value: #ty,
-                                ) -> ::core::result::Result<Self, Self::Error> {
-                                    return #call(__value);
-                                }
-                            },
-                        )
+                        #[inline(always)]
+                        fn try_from(
+                            __value: #ty,
+                        ) -> ::core::result::Result<Self, Self::Error> {
+                            return <#ty #provider>::#conv(__value);
+                        }
                     }
-                };
-                return quote! {
-                    #cfg
-                    #konst impl #impl_generics #path for #target #where_clause {
-                        #body
-                    }
-                };
-            })
-            .collect::<TokenStream>();
+                }
+            };
+            quote_into! { &mut stream =>
+                #cfg
+                #konst impl #impl_generics #path for #target #where_clause {
+                    #body
+                }
+            };
+        }
+        return stream;
     }
 
     pub(crate) fn make_debug(&self) -> TokenStream {
@@ -780,25 +776,29 @@ impl Maker {
         }
         let held = self.held();
         let raw_fn = &self.ctx.raw_fn;
-        let overrides = Num::items().filter_map(|target| {
-            let cfg = pointer_width_cfg(|width| {
+        let mut overrides = TokenStream::new();
+        for target in Num::items() {
+            let Some(cfg) = pointer_width_cfg(|width| {
                 return self.lossless(&held, target, width)
                     && !self.num.can_safe_cast_to(target, width);
-            })?;
+            })
+            else {
+                continue;
+            };
             let name = format_ident!("try_into_{}", target.name());
-            return Some(quote! {
+            quote_into! { &mut overrides =>
                 #cfg
                 #[inline(always)]
                 #[allow(clippy::unnecessary_cast)]
                 fn #name(self) -> ::core::result::Result<#target, ()> {
                     return ::core::result::Result::Ok(#raw_fn(self) as #target);
                 }
-            });
-        });
+            };
+        }
         return self.impl_trait(
             self.ctx.cfg.konst_for(&[Konsts::Rt]),
             rt.item("TryIntoPrim"),
-            overrides.collect(),
+            overrides,
         );
     }
 
@@ -971,10 +971,11 @@ impl Maker {
     /// The operator impls: rows in `OPS` order, each row's slots in slot
     /// order, each slot's forms in form order.
     pub(crate) fn make_operators(&self) -> TokenStream {
-        return OPS
-            .iter()
-            .map(|operator| self.make_operator(operator))
-            .collect::<TokenStream>();
+        let mut stream = TokenStream::new();
+        for operator in OPS {
+            self.make_operator(operator, &mut stream);
+        }
+        return stream;
     }
 
     /// Whether `operator` has a checked form (`checked_add`): the operator
@@ -1009,26 +1010,28 @@ impl Maker {
     /// The operators' checked forms, in `OPS` order: a binary operator's
     /// dispatches through its `{Op}Rhs` trait, a shift's by a raw amount
     /// and a unary operator's compute themselves.
-    pub(crate) fn operator_checked_forms(&self) -> TokenStream {
-        return OPS
-            .iter()
-            .filter(|it| self.has_checked_form(it))
-            .map(|operator| {
-                let name =
-                    self.ctx.names.get(IntegralName::from(operator.checked));
-                if operator.kind.has_operand() {
-                    return self.rhs_checked_form(operator, &name);
-                }
-                let slot = self
-                    .ctx
-                    .cfg
-                    .slots
-                    .of(operator.op)
-                    .first()
-                    .expect("a checked form has its operator");
-                return self.inline_checked_form(operator, slot, &name);
-            })
-            .collect::<TokenStream>();
+    pub(crate) fn operator_checked_forms(
+        &self,
+        out: &mut TokenStream,
+    ) {
+        for operator in OPS {
+            if !self.has_checked_form(operator) {
+                continue;
+            }
+            let name = self.ctx.names.get(IntegralName::from(operator.checked));
+            if operator.kind.has_operand() {
+                self.rhs_checked_form(operator, &name, out);
+                continue;
+            }
+            let slot = self
+                .ctx
+                .cfg
+                .slots
+                .of(operator.op)
+                .first()
+                .expect("a checked form has its operator");
+            self.inline_checked_form(operator, slot, &name, out);
+        }
     }
 
     /// The checked form, named `name`, of a unary operator or a shift by a
@@ -1039,7 +1042,8 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
         name: &Ident,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let is_konst = self.rhs_konst(operator);
         let body = self.compute(OpRef::Checked {
             spec: operator,
@@ -1074,7 +1078,7 @@ impl Maker {
             must_use,
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
-        return quote! {
+        quote_into! { out =>
             #doc
             #must_use
             #[inline(always)]
@@ -1152,37 +1156,32 @@ impl Maker {
     fn make_operator(
         &self,
         operator: &OpSpec,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let slots = self.ctx.cfg.slots.of(operator.op);
         if !operator.kind.has_operand() {
-            return slots
-                .iter()
-                .map(|slot| self.make_inline_operator(operator, slot))
-                .collect::<TokenStream>();
+            for slot in slots {
+                self.make_inline_operator(operator, slot, out);
+            }
+            return;
         }
-        let mut stream = TokenStream::new();
         for slot in slots.iter().filter(|slot| self.slot_dispatches(slot)) {
             let body = self.compute(OpRef::Operator {
                 spec: operator,
                 slot,
             });
             let forms = self.slot_forms(slot, &body);
-            stream.extend(self.rhs_impl(operator, slot, &body, &forms.value));
-            stream.extend(self.rhs_operator_impls(
-                operator,
-                slot,
-                &body,
-                &forms.value,
-            ));
+            self.rhs_impl(operator, slot, &body, &forms.value, out);
+            self.rhs_operator_impls(operator, slot, &body, &forms.value, out);
             if let Some(assign) = &forms.assign {
-                stream.extend(self.rhs_assign_impls(
+                self.rhs_assign_impls(
                     operator,
                     slot,
                     self.rhs_panics(slot, &body, assign),
-                ));
+                    out,
+                );
             }
         }
-        return stream;
     }
 
     /// The forms `slot` can get, each with what it does with `body` failing
@@ -1218,30 +1217,32 @@ impl Maker {
         &self,
         operator: &OpSpec,
         slot: &Slot,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let is_konst = self.rhs_konst(operator);
         let body = self.compute(OpRef::Operator {
             spec: operator,
             slot,
         });
         let forms = self.slot_forms(slot, &body);
-        let mut stream = self.inline_value_impl(
+        self.inline_value_impl(
             operator,
             slot,
             &forms.value,
             &body,
             is_konst,
+            out,
         );
         if let Some(assign) = &forms.assign {
-            stream.extend(self.inline_assign_impl(
+            self.inline_assign_impl(
                 operator,
                 slot,
                 assign,
                 &body,
                 is_konst,
-            ));
+                out,
+            );
         }
-        return stream;
     }
 
     /// A unary operator, or a shift by a raw `u32` amount: the raw
@@ -1254,7 +1255,8 @@ impl Maker {
         form: &SlotForm,
         body: &Body,
         is_konst: bool,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let output = self.output_of(slot, false, body.fails, form.translation);
         let output_ty = output.ty();
         let trait_name = format_ident!("{}", operator.trait_name);
@@ -1298,7 +1300,7 @@ impl Maker {
         let doc = self.slot_proof_doc(operator, slot);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(form.panics, Output::Unmarked);
-        return self.impl_trait(
+        self.append_trait(
             is_konst,
             path,
             quote! {
@@ -1314,6 +1316,7 @@ impl Maker {
                     #result
                 }
             },
+            out,
         );
     }
 
@@ -1326,7 +1329,8 @@ impl Maker {
         form: &SlotForm,
         body: &Body,
         is_konst: bool,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let trait_name = format_ident!("{}Assign", operator.trait_name);
         let method = format_ident!("{}_assign", operator.method);
         let operation = format_ident!("{}", operator.method);
@@ -1347,7 +1351,7 @@ impl Maker {
         let doc = self.slot_proof_doc(operator, slot);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(form.panics, Output::Unmarked);
-        return self.impl_trait(
+        self.append_trait(
             is_konst,
             quote! { ::core::ops::#trait_name<::core::primitive::u32> },
             quote! {
@@ -1361,6 +1365,7 @@ impl Maker {
                     #assignment
                 }
             },
+            out,
         );
     }
 
@@ -1380,7 +1385,7 @@ impl Maker {
             }
             let format = format_ident!("{}", name);
             let path = quote! { ::core::fmt::#format };
-            stream.extend(self.impl_trait(
+            self.append_trait(
                 false,
                 path,
                 quote! {
@@ -1393,7 +1398,8 @@ impl Maker {
                         return ::core::fmt::#format::fmt(&__raw, __f);
                     }
                 },
-            ));
+                &mut stream,
+            );
         }
 
         return stream;

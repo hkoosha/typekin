@@ -46,7 +46,6 @@ use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
     Failure,
     FnAttrs,
-    Form,
     Konst,
     Konsts,
     Named as _,
@@ -66,6 +65,7 @@ use crate::zmachinery::zz_names::{
 use crate::zmachinery::zz_quote::{
     Emission,
     quote,
+    quote_into,
 };
 use crate::zmachinery::zz_runner::{
     MkErr,
@@ -1272,19 +1272,10 @@ impl TextMaker {
             return TokenStream::new();
         }
         let ty = &self.ty;
-        let site = self.inline_site();
-        let forwards = site
-            .methods()
-            .into_iter()
-            .filter(|it| self.owner.has(it.group))
-            .map(|it| {
-                let name = match it.form {
-                    Form::Regular => self.names.get(TextName::from(it.name)),
-                    form => self.names.get(TextName::from((form, it.name))),
-                };
-                return (it.render)(&name);
-            })
-            .collect::<TokenStream>();
+        let forwards = self.inline_site().methods(
+            |group| self.owner.has(group),
+            |form, name| self.names.get(TextName::from((form, name))),
+        );
 
         return quote! {
             impl #ty {
@@ -1742,13 +1733,16 @@ impl TextMaker {
     /// The `TextMake` trait, its impls for the `Make` friends, `of`, and
     /// `try_of`.
     fn make_friendship(&self) -> TokenStream {
-        let makers = self
+        let mut impls = TokenStream::new();
+        for friend in self
             .cfg
             .friends
             .iter()
             .filter(|friend| friend.has(Capability::Make))
-            .collect::<Vec<_>>();
-        if makers.is_empty() {
+        {
+            self.make_friend_impl(friend, &mut impls);
+        }
+        if impls.is_empty() {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1757,13 +1751,7 @@ impl TextMaker {
         let FnAttrs {
             must_use,
             track_caller,
-        } = FnAttrs::of(
-            !makers.is_empty() && self.validation_panics(),
-            Output::Value,
-        );
-        let impls = makers
-            .into_iter()
-            .map(|friend| self.make_friend_impl(friend));
+        } = FnAttrs::of(self.validation_panics(), Output::Value);
         let implied = self.typekin_implied();
         let owners = self.typekin_owner_checks();
         let owner_into = self.make_owner_into();
@@ -1807,7 +1795,7 @@ impl TextMaker {
 
             #owner_into
 
-            #(#impls)*
+            #impls
 
             impl #ty {
                 #[allow(private_bounds)]
@@ -1856,31 +1844,31 @@ impl TextMaker {
             return TokenStream::new();
         }
         let source_owner = self.names.get(TextName::SourceOwner);
-        return self
-            .typekin_friends()
-            .map(|friend| {
-                let source = self.friend_type(friend);
-                let written = spelled(&source);
-                let arms = TextOwner::all()
-                    .filter(|it| !it.converts_to(self.owner))
-                    .map(|owner| {
-                        let index = owner as u8;
-                        let panic = zz::panic_with(&format!(
-                            "{}: cannot borrow a `{}` source for `'static`: \
-                            {written}",
-                            self.ty.unraw(),
-                            owner.name(),
-                        ));
-                        return quote! { #index => #panic, };
-                    });
-                return quote! {
-                    const _: () = match <#source>::#source_owner {
-                        #(#arms)*
-                        _ => {}
-                    };
+        let mut checks = TokenStream::new();
+        for friend in self.typekin_friends() {
+            let source = self.friend_type(friend);
+            let written = spelled(&source);
+            let mut arms = TokenStream::new();
+            for owner in
+                TextOwner::all().filter(|it| !it.converts_to(self.owner))
+            {
+                let index = owner as u8;
+                let panic = zz::panic_with(&format!(
+                    "{}: cannot borrow a `{}` source for `'static`: \
+                    {written}",
+                    self.ty.unraw(),
+                    owner.name(),
+                ));
+                quote_into! { &mut arms => #index => #panic, }
+            }
+            quote_into! { &mut checks =>
+                const _: () = match <#source>::#source_owner {
+                    #arms
+                    _ => {}
                 };
-            })
-            .collect();
+            }
+        }
+        return checks;
     }
 
     /// The `typekin` friends, in declaration order: friend `n` reads the
@@ -1917,31 +1905,29 @@ impl TextMaker {
             return TokenStream::new();
         }
         let ty = &self.ty;
-        let (consts, checks): (Vec<_>, Vec<_>) = self
-            .typekin_friends()
-            .enumerate()
-            .map(|(index, friend)| {
-                let name = self.names.get(TextName::TypekinImplied(index));
-                let value = self.typekin_implied_value(friend);
-                let constant = quote! {
-                    #[doc(hidden)]
-                    const #name: ::core::primitive::bool = #value;
-                };
-                let check =
-                    quote! { const _: ::core::primitive::bool = #ty::#name; };
-                return (constant, check);
-            })
-            .unzip();
+        let mut consts = TokenStream::new();
+        let mut checks = TokenStream::new();
+        for (index, friend) in self.typekin_friends().enumerate() {
+            let name = self.names.get(TextName::TypekinImplied(index));
+            let value = self.typekin_implied_value(friend);
+            quote_into! { &mut consts =>
+                #[doc(hidden)]
+                const #name: ::core::primitive::bool = #value;
+            }
+            quote_into! { &mut checks =>
+                const _: ::core::primitive::bool = #ty::#name;
+            }
+        }
         if consts.is_empty() {
             return TokenStream::new();
         }
 
         return quote! {
             impl #ty {
-                #(#consts)*
+                #consts
             }
 
-            #(#checks)*
+            #checks
         };
     }
 
@@ -2085,7 +2071,13 @@ impl TextMaker {
         let trait_name = self.names.get(TextName::OwnerTrait);
         let raw = &self.raw;
         let is_konst = self.is_friendship_konst();
-        let impls = TextOwner::all().map(|source| {
+        let konst = Konst::konst(is_konst);
+        let mut out = quote! {
+            #konst trait #trait_name {
+                fn into_owner(self) -> #raw;
+            }
+        };
+        for source in TextOwner::all() {
             let source_raw = source.raw(self.cfg.std);
             let converted =
                 source.converted_to(self.owner, self.cfg.std, &quote! { self });
@@ -2095,7 +2087,7 @@ impl TextMaker {
             let body = converted.unwrap_or_else(|| {
                 return zz::panic_with("typekin text owner invariant violated");
             });
-            return quote! {
+            quote_into! { &mut out =>
                 #konst impl #trait_name for #source_raw {
                     #[inline(always)]
                     #track_caller
@@ -2103,37 +2095,30 @@ impl TextMaker {
                         return #body;
                     }
                 }
-            };
-        });
-        let konst = Konst::konst(is_konst);
-
-        return quote! {
-            #konst trait #trait_name {
-                fn into_owner(self) -> #raw;
             }
-
-            #(#impls)*
-        };
+        }
+        return out;
     }
 
     /// `impl TextMake for #friend`: `make_text` and `try_make_text`.
     fn make_friend_impl(
         &self,
         friend: &Friend,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let ty = &self.ty;
         let error = &self.error;
         let konst = Konst::konst(self.is_friendship_konst());
         let friend_ty = self.friend_type(friend);
-        let (value, implied) = self.friend_value(friend);
+        let (value, implied) = self.friend_value(friend, &friend_ty);
         let make = self.make_friend_body(&value, implied.as_ref());
-        let try_make = self.try_make_friend_body(&value, implied.as_ref());
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.validation_panics(), Output::Unmarked);
         let Some(runtime) = self.runtime()
         else {
             let seal = self.names.get(TextName::MakeTrait);
-            return quote! {
+            let try_make = self.try_make_friend_body(&value, implied.as_ref());
+            quote_into! { out =>
                 #konst impl #seal for #friend_ty {
                     #[inline(always)]
                     #track_caller
@@ -2148,7 +2133,8 @@ impl TextMaker {
                         #try_make
                     }
                 }
-            };
+            }
+            return;
         };
         // The runtime's `try_make` is `try_make` over the friend's owner;
         // a `typekin` friend's skips what its source implies. Its `make`
@@ -2160,6 +2146,7 @@ impl TextMaker {
             runtime.path("Make", ty),
         );
         let try_make = implied.is_some().then(|| {
+            let try_make = self.try_make_friend_body(&value, implied.as_ref());
             return quote! {
                 #[inline(always)]
                 fn try_make(
@@ -2169,7 +2156,7 @@ impl TextMaker {
                 }
             };
         });
-        return quote! {
+        quote_into! { out =>
             #konst impl #seal for #friend_ty {
                 #[inline(always)]
                 fn conversion(self) -> #raw {
@@ -2188,7 +2175,7 @@ impl TextMaker {
                     #make
                 }
             }
-        };
+        }
     }
 
     /// Whether validating a text and panicking on an invalid one can
@@ -2205,11 +2192,11 @@ impl TextMaker {
     fn friend_value(
         &self,
         friend: &Friend,
+        source: &TokenStream,
     ) -> (TokenStream, Option<Ident>) {
         return match &friend.conv {
             Some(conv) => (quote! { #conv(self) }, None),
             None => {
-                let source = self.friend_type(friend);
                 let index = self
                     .typekin_friends()
                     .position(|it| it == friend)

@@ -56,7 +56,10 @@ use crate::zmachinery::zz_lib::{
     Output,
     panic_with,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_into,
+};
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
@@ -506,14 +509,14 @@ impl Maker {
         visibility: &Visibility,
     ) -> TokenStream {
         let slots = &self.ctx.cfg.slots;
-        return OPS
-            .iter()
-            .filter(|operator| {
-                return operator.kind.has_operand()
-                    && !slots.of(operator.op).is_empty();
-            })
-            .map(|operator| self.rhs_trait_decl(operator, visibility))
-            .collect::<TokenStream>();
+        let mut stream = TokenStream::new();
+        for operator in OPS {
+            if operator.kind.has_operand() && !slots.of(operator.op).is_empty()
+            {
+                self.rhs_trait_decl(operator, visibility, &mut stream);
+            }
+        }
+        return stream;
     }
 
     /// The `{Op}Rhs` trait a binary operator dispatches through.
@@ -538,7 +541,8 @@ impl Maker {
         &self,
         operator: &OpSpec,
         visibility: &Visibility,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let target = self.target.ty();
         let generics = self.target.external_generics();
         let (parameters, _, where_clause) = generics.split_for_impl();
@@ -558,7 +562,7 @@ impl Maker {
             };
         });
 
-        return quote! {
+        quote_into! { out =>
             #[doc(hidden)]
             #[allow(private_interfaces)]
             #visibility #konst trait #trait_name #parameters #where_clause {
@@ -644,7 +648,8 @@ impl Maker {
         slot: &Slot,
         body: &Body,
         form: &SlotForm,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let translation = form.translation;
         let is_konst = self.rhs_konst(operator);
         let side = self.rhs_side(slot, is_konst);
@@ -661,10 +666,11 @@ impl Maker {
                 where_clause,
                 ..
             } = side;
-            return quote! {
+            quote_into! { out =>
                 #konst impl #parameters #slot_path for #target
                 #where_clause {}
             };
+            return;
         }
         let trait_name = self.rhs_trait(operator.op);
         let method = format_ident!("{}", operator.method);
@@ -692,80 +698,79 @@ impl Maker {
         };
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.rhs_panics(slot, body, form), Output::Unmarked);
+        let mut emit = |side: RhsSide| {
+            let runtime = self.rt_dispatch(operator, &side.ty);
+            let rt_checked = runtime.is_some();
+            let checked =
+                (rt_checked || self.has_checked_form(operator)).then(|| {
+                    return self.rhs_checked_method(
+                        operator,
+                        slot,
+                        &side,
+                        rt_checked,
+                    );
+                });
+            let RhsSide {
+                parameters,
+                where_clause,
+                ty: rhs_ty,
+                raw: rhs,
+            } = side;
+            let (signature, lhs) = match &runtime {
+                Some((rhs_path, _)) => {
+                    quote_into! { out =>
+                        #konst impl #parameters #rhs_path for #target
+                    };
+                    (quote! { (self, __rhs: #rhs_ty) }, quote! { self })
+                }
+                None => {
+                    quote_into! { out =>
+                        #konst impl #parameters #trait_name #arguments
+                            for #rhs_ty
+                    };
+                    (
+                        quote! { (__lhs: #target, __rhs: #rhs_ty) },
+                        quote! { __lhs },
+                    )
+                }
+            };
+            quote_into! { out =>
+                #where_clause {
+                    type Output = #output_ty;
+
+                    #doc
+                    #[inline(always)]
+                    #track_caller
+                    fn #method #signature -> Self::Output {
+                        let __lhs = #raw_fn(#lhs);
+                        let __rhs = #rhs;
+                        let __value = #operation;
+                        #result
+                    }
+
+                    #checked
+                }
+            };
+        };
         // The runtime's dispatch takes the right-hand type as a parameter:
         // an override over every friend `T` would overlap the runtime's
         // impl for a type a downstream crate could add, so it names each.
-        let sides = match (&runtime, &slot.rhs) {
-            (Some(_), RhsKind::Friend(_)) => {
-                let seal = self.ctx.friends.seal_with_arguments();
-                self.rhs_types(slot)
-                    .into_iter()
-                    .map(|ty| {
-                        let (parameters, where_clause) =
-                            self.rhs_operator_header(slot, &ty, is_konst);
-                        return RhsSide {
-                            parameters,
-                            where_clause,
-                            raw: quote! { <#ty as #seal>::conversion(__rhs) },
-                            ty,
-                        };
-                    })
-                    .vec()
-            }
-            _ => vec![side],
-        };
-        return sides
-            .into_iter()
-            .map(|side| {
-                let runtime = self.rt_dispatch(operator, &side.ty);
-                let rt_checked = runtime.is_some();
-                let checked =
-                    (rt_checked || self.has_checked_form(operator)).then(|| {
-                        return self.rhs_checked_method(
-                            operator, slot, &side, rt_checked,
-                        );
-                    });
-                let RhsSide {
+        if runtime.is_some() && matches!(slot.rhs, RhsKind::Friend(_)) {
+            let seal = self.ctx.friends.seal_with_arguments();
+            for ty in self.rhs_types(slot) {
+                let (parameters, where_clause) =
+                    self.rhs_operator_header(slot, &ty, is_konst);
+                emit(RhsSide {
                     parameters,
                     where_clause,
-                    ty: rhs_ty,
-                    raw: rhs,
-                } = side;
-                let (header, signature, lhs) = match &runtime {
-                    Some((rhs_path, _)) => (
-                        quote! { #konst impl #parameters #rhs_path for #target },
-                        quote! { (self, __rhs: #rhs_ty) },
-                        quote! { self },
-                    ),
-                    None => (
-                        quote! {
-                            #konst impl #parameters #trait_name #arguments
-                                for #rhs_ty
-                        },
-                        quote! { (__lhs: #target, __rhs: #rhs_ty) },
-                        quote! { __lhs },
-                    ),
-                };
-                return quote! {
-                    #header
-                    #where_clause {
-                        type Output = #output_ty;
-
-                        #doc
-                        #[inline(always)]
-                        #track_caller
-                        fn #method #signature -> Self::Output {
-                            let __lhs = #raw_fn(#lhs);
-                            let __rhs = #rhs;
-                            let __value = #operation;
-                            #result
-                        }
-
-                        #checked
-                    }
-                };
-            })
-            .collect::<TokenStream>();
+                    raw: quote! { <#ty as #seal>::conversion(__rhs) },
+                    ty,
+                });
+            }
+        }
+        else {
+            emit(side);
+        }
     }
 
     /// Under the runtime's operators, the paths of `operator`'s runtime
@@ -879,7 +884,8 @@ impl Maker {
         &self,
         operator: &OpSpec,
         name: &Ident,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let generics = self.target.external_generics();
         let (_, arguments, _) = generics.split_for_impl();
         let checked = format_ident!("{}", operator.checked.name());
@@ -899,7 +905,7 @@ impl Maker {
             must_use,
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
-        return quote! {
+        quote_into! { out =>
             #must_use
             #[inline(always)]
             #track_caller
@@ -992,7 +998,8 @@ impl Maker {
         slot: &Slot,
         body: &Body,
         form: &SlotForm,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let target = self.target.ty();
         let generics = self.target.external_generics();
         let (_, arguments, _) = generics.split_for_impl();
@@ -1007,38 +1014,34 @@ impl Maker {
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.rhs_panics(slot, body, form), Output::Unmarked);
 
-        return self
-            .rhs_types(slot)
-            .iter()
-            .map(|rhs_ty| {
-                let (parameters, where_clause) =
-                    self.rhs_operator_header(slot, rhs_ty, is_konst);
-                let dispatch = match self.rt_dispatch(operator, rhs_ty) {
-                    Some((path, _)) => quote! { <#target as #path> },
-                    None => quote! { <#rhs_ty as #trait_name #arguments> },
-                };
-                return quote! {
-                    #[allow(private_bounds)]
-                    #konst impl #parameters ::core::ops::#operation<#rhs_ty>
-                        for #target
-                    #where_clause {
-                        type Output = #output_ty;
+        for rhs_ty in self.rhs_types(slot) {
+            let (parameters, where_clause) =
+                self.rhs_operator_header(slot, &rhs_ty, is_konst);
+            let dispatch = match self.rt_dispatch(operator, &rhs_ty) {
+                Some((path, _)) => quote! { <#target as #path> },
+                None => quote! { <#rhs_ty as #trait_name #arguments> },
+            };
+            quote_into! { out =>
+                #[allow(private_bounds)]
+                #konst impl #parameters ::core::ops::#operation<#rhs_ty>
+                    for #target
+                #where_clause {
+                    type Output = #output_ty;
 
-                        #[inline(always)]
-                        #track_caller
-                        fn #method(
+                    #[inline(always)]
+                    #track_caller
+                    fn #method(
+                        self,
+                        __rhs: #rhs_ty,
+                    ) -> Self::Output {
+                        return #dispatch::#method(
                             self,
-                            __rhs: #rhs_ty,
-                        ) -> Self::Output {
-                            return #dispatch::#method(
-                                self,
-                                __rhs,
-                            );
-                        }
+                            __rhs,
+                        );
                     }
-                };
-            })
-            .collect::<TokenStream>();
+                }
+            };
+        }
     }
 
     /// `core::ops::{Op}Assign<R> for Target` for each right-hand type `R`
@@ -1049,7 +1052,8 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
         panics: bool,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let target = self.target.ty();
         let generics = self.target.external_generics();
         let (_, arguments, _) = generics.split_for_impl();
@@ -1063,37 +1067,33 @@ impl Maker {
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(panics, Output::Unmarked);
 
-        return self
-            .rhs_types(slot)
-            .iter()
-            .map(|rhs_ty| {
-                let (parameters, where_clause) =
-                    self.rhs_operator_header(slot, rhs_ty, is_konst);
-                let dispatch = match self.rt_dispatch(operator, rhs_ty) {
-                    Some((path, _)) => quote! { <#target as #path> },
-                    None => quote! { <#rhs_ty as #trait_name #arguments> },
-                };
-                return quote! {
-                    #[allow(private_bounds)]
-                    #konst impl #parameters ::core::ops::#assign_trait<#rhs_ty>
-                        for #target
-                    #where_clause {
-                        #doc
-                        #[inline(always)]
-                        #track_caller
-                        fn #assign_method(
-                            &mut self,
-                            __rhs: #rhs_ty,
-                        ) {
-                            *self = #dispatch::#method(
-                                *self,
-                                __rhs,
-                            );
-                        }
+        for rhs_ty in self.rhs_types(slot) {
+            let (parameters, where_clause) =
+                self.rhs_operator_header(slot, &rhs_ty, is_konst);
+            let dispatch = match self.rt_dispatch(operator, &rhs_ty) {
+                Some((path, _)) => quote! { <#target as #path> },
+                None => quote! { <#rhs_ty as #trait_name #arguments> },
+            };
+            quote_into! { out =>
+                #[allow(private_bounds)]
+                #konst impl #parameters ::core::ops::#assign_trait<#rhs_ty>
+                    for #target
+                #where_clause {
+                    #doc
+                    #[inline(always)]
+                    #track_caller
+                    fn #assign_method(
+                        &mut self,
+                        __rhs: #rhs_ty,
+                    ) {
+                        *self = #dispatch::#method(
+                            *self,
+                            __rhs,
+                        );
                     }
-                };
-            })
-            .collect::<TokenStream>();
+                }
+            };
+        }
     }
 
     pub(crate) fn ekran_friendship(
@@ -1511,26 +1511,26 @@ impl Maker {
                     self.saturation_consts(),
                 );
             });
-        let per_wrapper = [
-            (OpKind::Unary, "Unary"),
-            (OpKind::Shift, "Shift"),
-        ]
-        .into_iter()
-        .filter(|(kind, _)| self.rt_routes(Some(*kind)))
-        .map(|(_, name)| {
-            return self.impl_trait(
-                is_konst,
-                runtime.tokened(name),
-                TokenStream::new(),
-            );
-        });
-        return quote! {
+        let mut stream = quote! {
             #producer
             #aspects
             #reported
             #saturation
-            #(#per_wrapper)*
         };
+        for (kind, name) in [
+            (OpKind::Unary, "Unary"),
+            (OpKind::Shift, "Shift"),
+        ] {
+            if self.rt_routes(Some(kind)) {
+                self.append_trait(
+                    is_konst,
+                    runtime.tokened(name),
+                    TokenStream::new(),
+                    &mut stream,
+                );
+            }
+        }
+        return stream;
     }
 
     /// The runtime's `Produce` of the root's `produce`: `Validated`,

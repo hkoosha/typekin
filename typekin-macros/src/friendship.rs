@@ -46,6 +46,7 @@ use crate::zmachinery::zz_names::{
 };
 use crate::zmachinery::zz_quote::{
     quote,
+    quote_into,
     quote_spanned,
 };
 use crate::zmachinery::zz_runner::MkErr;
@@ -521,32 +522,22 @@ fn emit_friendship(
         false => TokenStream::new(),
     };
 
-    let friend_impls = cfg
-        .friends
-        .iter()
-        .map(|friend| emit_friend(names, friend, &seal, &conversion, types));
-
-    let capability_declarations =
-        cfg.capabilities().into_iter().map(|capability| {
-            let capability = capability_trait(names, &capability);
-            return quote! {
-                #[allow(unused, dead_code)]
-                #trait_visibility trait #capability: #seal {
-                    fn #conversion(self) -> #value;
-                }
-            };
-        });
-
-    let items = quote! {
-        #trait_visibility trait #seal {
-        }
-
-        #(#capability_declarations)*
-
-        #(#friend_impls)*
-
-        #constructor
+    let mut items = quote! {
+        #trait_visibility trait #seal {}
     };
+    for capability in cfg.capabilities() {
+        let capability = capability_trait(names, &capability);
+        quote_into! { &mut items =>
+            #[allow(unused, dead_code)]
+            #trait_visibility trait #capability: #seal {
+                fn #conversion(self) -> #value;
+            }
+        };
+    }
+    for friend in &cfg.friends {
+        emit_friend(names, friend, &seal, &conversion, types, &mut items);
+    }
+    items.extend(constructor);
 
     return scope.wrap(items);
 }
@@ -557,7 +548,8 @@ fn emit_friend(
     seal: &Ident,
     conversion: &Ident,
     types: &FriendshipTypes,
-) -> TokenStream {
+    out: &mut TokenStream,
+) {
     let ty = match friend.ty.path().is_ident("Self") {
         true => types.target.clone(),
         false => anchored(friend.ty.path(), types.in_module),
@@ -568,9 +560,10 @@ fn emit_friend(
         types.in_module,
     );
 
-    let capability_impls = friend.capabilities.iter().map(|capability| {
+    quote_into! { out => impl #seal for #ty {} };
+    for capability in &friend.capabilities {
         let capability = capability_trait(names, capability);
-        return quote! {
+        quote_into! { out =>
             impl #capability for #ty {
                 #[inline(always)]
                 fn #conversion(self) -> #value {
@@ -578,12 +571,7 @@ fn emit_friend(
                 }
             }
         };
-    });
-
-    return quote! {
-        impl #seal for #ty {}
-        #(#capability_impls)*
-    };
+    }
 }
 
 /// `tokens`, a type or path written in the item's module, as the protocol's

@@ -14,7 +14,10 @@ use crate::zmachinery::zz_lib::{
     Failure,
     Named,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_into,
+};
 
 /// How a site combines bits: the primitive's operators (a type's own
 /// code), or the runtime's `num::Int` methods at `int`, which generic code
@@ -137,22 +140,6 @@ impl BitOps {
     }
 }
 
-/// Where a value-type method lives in the runtime: `FlagSet` (`const`
-/// under `rt_nightly`), or `FlagSetNonConst` (iterators, and `contains`,
-/// generic over `Into`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum FlagTrait {
-    Set,
-    SetNonConst,
-}
-
-/// One value-type method, rendered.
-pub(crate) struct FlagMethod {
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub(crate) holder: FlagTrait,
-    pub(crate) tokens: TokenStream,
-}
-
 /// One instance of the value-type methods: the inline inherent functions,
 /// or the runtime trait's defaults.
 pub(crate) struct FlagSite {
@@ -190,34 +177,28 @@ pub(crate) struct FlagSite {
 }
 
 impl FlagSite {
-    /// The methods, in the order of the inline value type's impl.
-    pub(crate) fn methods(&self) -> Vec<FlagMethod> {
-        let mut methods = self.construction();
-        methods.extend(self.known_bits());
-        methods.extend(self.names());
-        methods.extend(self.iteration());
-        methods.extend(self.queries());
-        methods.extend(self.algebra());
-        methods.extend(self.operations());
+    /// The inline impl's methods, in order. The runtime splits the iterators
+    /// and generic `contains` off into `FlagSetNonConst`.
+    pub(crate) fn methods(
+        &self,
+        mut non_const: Option<&mut TokenStream>,
+    ) -> TokenStream {
+        let mut methods = TokenStream::new();
+        self.construction(&mut methods);
+        self.known_bits(&mut methods);
+        self.names(&mut methods);
+        self.iteration(non_const.as_deref_mut().unwrap_or(&mut methods));
+        self.queries(non_const, &mut methods);
+        self.algebra(&mut methods);
+        self.operations(&mut methods);
         return methods;
     }
 
-    fn set(tokens: TokenStream) -> FlagMethod {
-        return FlagMethod {
-            holder: FlagTrait::Set,
-            tokens,
-        };
-    }
-
-    fn set_non_const(tokens: TokenStream) -> FlagMethod {
-        return FlagMethod {
-            holder: FlagTrait::SetNonConst,
-            tokens,
-        };
-    }
-
     /// `bits`, `from_bits_retain`, `empty`, and the `all*` values.
-    fn construction(&self) -> Vec<FlagMethod> {
+    fn construction(
+        &self,
+        out: &mut TokenStream,
+    ) {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
         let (raw, bits, from_bits, known, zero) = (
@@ -228,146 +209,132 @@ impl FlagSite {
             &self.zero,
         );
         let all_unknown = self.ops.not(known);
-        return [
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn bits(self) -> #raw {
-                    return #bits;
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn from_bits_retain(__bits: #raw) -> Self {
-                    return #from_bits;
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn empty() -> Self {
-                    return Self::from_bits_retain(#zero);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn all() -> Self {
-                    return Self::from_bits_retain(#known);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn all_unknown() -> Self {
-                    return Self::from_bits_retain(#all_unknown);
-                }
-            },
-        ]
-        .into_iter()
-        .map(Self::set)
-        .collect();
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn bits(self) -> #raw {
+                return #bits;
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn from_bits_retain(__bits: #raw) -> Self {
+                return #from_bits;
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn empty() -> Self {
+                return Self::from_bits_retain(#zero);
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn all() -> Self {
+                return Self::from_bits_retain(#known);
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn all_unknown() -> Self {
+                return Self::from_bits_retain(#all_unknown);
+            }
+        };
     }
 
     /// Splitting bits into the declared (known) and the other ones.
-    fn known_bits(&self) -> Vec<FlagMethod> {
+    fn known_bits(
+        &self,
+        out: &mut TokenStream,
+    ) {
         let (visibility, konst, track_caller, raw) =
             (&self.visibility, &self.konst, &self.track_caller, &self.raw);
         let known_mask = &self.known;
         let unknown_mask = self.ops.not(known_mask);
-        let known = self.ops.and(&quote! { self.bits() }, known_mask);
-        let unknown = self.ops.and(&quote! { self.bits() }, &unknown_mask);
+        let bits = quote! { self.bits() };
+        let known = self.ops.and(&bits, known_mask);
+        let unknown = self.ops.and(&bits, &unknown_mask);
         let contains_unknown =
             self.ops.nonzero(&quote! { self.unknown_bits() });
-        let retains_unknown = self
-            .ops
-            .nonzero(&self.ops.and(&quote! { __bits }, &unknown_mask));
-        let truncated = self.ops.and(&quote! { __bits }, known_mask);
-        return [
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn known_bits(self) -> #raw {
-                    return #known;
+        let input = quote! { __bits };
+        let retains_unknown =
+            self.ops.nonzero(&self.ops.and(&input, &unknown_mask));
+        let truncated = self.ops.and(&input, known_mask);
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn known_bits(self) -> #raw {
+                return #known;
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn unknown_bits(self) -> #raw {
+                return #unknown;
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn into_known_bits(self) -> Self {
+                return Self::from_bits_retain(self.known_bits());
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn into_unknown_bits(self) -> Self {
+                return Self::from_bits_retain(self.unknown_bits());
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn contains_unknown_bits(self) -> ::core::primitive::bool {
+                return #contains_unknown;
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn from_bits(__bits: #raw) -> ::core::option::Option<Self> {
+                return if #retains_unknown {
+                    ::core::option::Option::None
                 }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn unknown_bits(self) -> #raw {
-                    return #unknown;
+                else {
+                    ::core::option::Option::Some(Self::from_bits_retain(__bits))
+                };
+            }
+
+            #[inline(always)]
+            #visibility #konst fn try_as_known_bits_only(
+                self,
+            ) -> ::core::result::Result<Self, Self> {
+                return if self.contains_unknown_bits() {
+                    ::core::result::Result::Err(self)
                 }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn into_known_bits(self) -> Self {
-                    return Self::from_bits_retain(self.known_bits());
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn into_unknown_bits(self) -> Self {
-                    return Self::from_bits_retain(self.unknown_bits());
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn contains_unknown_bits(self) -> ::core::primitive::bool {
-                    return #contains_unknown;
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn from_bits(__bits: #raw) -> ::core::option::Option<Self> {
-                    return if #retains_unknown {
-                        ::core::option::Option::None
-                    }
-                    else {
-                        ::core::option::Option::Some(Self::from_bits_retain(__bits))
-                    };
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #visibility #konst fn try_as_known_bits_only(
-                    self,
-                ) -> ::core::result::Result<Self, Self> {
-                    return if self.contains_unknown_bits() {
-                        ::core::result::Result::Err(self)
-                    }
-                    else {
-                        ::core::result::Result::Ok(self)
-                    };
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn from_bits_truncate(__bits: #raw) -> Self {
-                    return Self::from_bits_retain(#truncated);
-                }
-            },
-        ]
-        .into_iter()
-        .map(Self::set)
-        .collect();
+                else {
+                    ::core::result::Result::Ok(self)
+                };
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn from_bits_truncate(__bits: #raw) -> Self {
+                return Self::from_bits_retain(#truncated);
+            }
+        };
     }
 
     /// `from_name` and `into_flag`: between flag names, flags and values.
-    fn names(&self) -> Vec<FlagMethod> {
+    fn names(
+        &self,
+        out: &mut TokenStream,
+    ) {
         let (visibility, konst, track_caller, flag) = (
             &self.visibility,
             &self.konst,
@@ -378,48 +345,45 @@ impl FlagSite {
         let same = self
             .ops
             .eq(&quote! { __flag.raw() }, &quote! { self.bits() });
-        return [
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #from_konst fn from_name(
-                    __name: &::core::primitive::str,
-                ) -> ::core::option::Option<Self> {
-                    return match #flag::from_name(__name) {
-                        ::core::option::Option::Some(__flag @ _) => {
-                            ::core::option::Option::Some(__flag.into_value())
-                        }
-                        ::core::option::Option::None => ::core::option::Option::None,
-                    };
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #visibility #konst fn into_flag(self) -> ::core::result::Result<#flag, Self> {
-                    let __items = #flag::items();
-                    let __max = __items.len();
-                    let mut __i = 0;
-
-                    while __i < __max {
-                        let __flag = __items[__i];
-                        if #same {
-                            return ::core::result::Result::Ok(__flag);
-                        }
-                        __i += 1;
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #from_konst fn from_name(
+                __name: &::core::primitive::str,
+            ) -> ::core::option::Option<Self> {
+                return match #flag::from_name(__name) {
+                    ::core::option::Option::Some(__flag @ _) => {
+                        ::core::option::Option::Some(__flag.into_value())
                     }
+                    ::core::option::Option::None => ::core::option::Option::None,
+                };
+            }
 
-                    return ::core::result::Result::Err(self);
+            #[inline(always)]
+            #visibility #konst fn into_flag(self) -> ::core::result::Result<#flag, Self> {
+                let __items = #flag::items();
+                let __max = __items.len();
+                let mut __i = 0;
+
+                while __i < __max {
+                    let __flag = __items[__i];
+                    if #same {
+                        return ::core::result::Result::Ok(__flag);
+                    }
+                    __i += 1;
                 }
-            },
-        ]
-        .into_iter()
-        .map(Self::set)
-        .collect();
+
+                return ::core::result::Result::Err(self);
+            }
+        };
     }
 
     /// The iterators over flags, values and names.
-    fn iteration(&self) -> Vec<FlagMethod> {
+    fn iteration(
+        &self,
+        out: &mut TokenStream,
+    ) {
         let (visibility, flag) = (&self.visibility, &self.flag);
         let items = &self.items;
         let iterator_konst = &self.konst_iterator;
@@ -427,287 +391,253 @@ impl FlagSite {
         let same = self
             .ops
             .eq(&quote! { __flag.raw() }, &quote! { self.bits() });
-        return [
-            quote! {
-                #[inline(always)]
-                #visibility #iterator_konst fn iter_known_flags(
-                    self,
-                ) -> impl ::core::iter::Iterator<Item = #flag> {
-                    return #iter_flags {
-                        source: self.bits(),
-                        remaining: self.bits(),
-                        index: 0,
-                    };
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #visibility #iterator_konst fn iter(
-                    self,
-                ) -> impl ::core::iter::Iterator<Item = Self> {
-                    return #iter_values {
-                        source: self.bits(),
-                        remaining: self.bits(),
-                        index: 0,
-                    };
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #visibility fn iter_names(
-                    self,
-                ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self)> {
-                    return self
-                        .iter_known_flags()
-                        .map(|__flag| (__flag.name(), __flag.into_value()));
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #visibility fn iter_defined_names(
-                ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self)> {
-                    return #items.map(|__flag| (__flag.name(), __flag.into_value()));
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #visibility fn iter_equal_names(
-                    self,
-                ) -> impl ::core::iter::Iterator<Item = &'static ::core::primitive::str> {
-                    return #items
-                        .filter(move |__flag| {
-                            return #same;
-                        })
-                        .map(|__flag| __flag.name());
-                }
-            },
-        ]
-        .into_iter()
-        .map(Self::set_non_const)
-        .collect();
+        quote_into! { out =>
+            #[inline(always)]
+            #visibility #iterator_konst fn iter_known_flags(
+                self,
+            ) -> impl ::core::iter::Iterator<Item = #flag> {
+                return #iter_flags {
+                    source: self.bits(),
+                    remaining: self.bits(),
+                    index: 0,
+                };
+            }
+
+            #[inline(always)]
+            #visibility #iterator_konst fn iter(
+                self,
+            ) -> impl ::core::iter::Iterator<Item = Self> {
+                return #iter_values {
+                    source: self.bits(),
+                    remaining: self.bits(),
+                    index: 0,
+                };
+            }
+
+            #[inline(always)]
+            #visibility fn iter_names(
+                self,
+            ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self)> {
+                return self
+                    .iter_known_flags()
+                    .map(|__flag| (__flag.name(), __flag.into_value()));
+            }
+
+            #[inline(always)]
+            #visibility fn iter_defined_names(
+            ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, Self)> {
+                return #items.map(|__flag| (__flag.name(), __flag.into_value()));
+            }
+
+            #[inline(always)]
+            #visibility fn iter_equal_names(
+                self,
+            ) -> impl ::core::iter::Iterator<Item = &'static ::core::primitive::str> {
+                return #items
+                    .filter(move |__flag| {
+                        return #same;
+                    })
+                    .map(|__flag| __flag.name());
+            }
+        };
     }
 
     /// `is_empty` … `contains_all`.
-    fn queries(&self) -> Vec<FlagMethod> {
+    fn queries(
+        &self,
+        non_const: Option<&mut TokenStream>,
+        out: &mut TokenStream,
+    ) {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
         let known = &self.known;
-        let empty = self.ops.is_zero(&quote! { self.bits() });
-        let all = self
-            .ops
-            .eq(&self.ops.and(&quote! { self.bits() }, known), known);
-        let exactly_all = self.ops.eq(&quote! { self.bits() }, known);
-        let both = self
-            .ops
-            .and(&quote! { self.bits() }, &quote! { __that.bits() });
+        let (this, that) = (quote! { self.bits() }, quote! { __that.bits() });
+        let empty = self.ops.is_zero(&this);
+        let all = self.ops.eq(&self.ops.and(&this, known), known);
+        let exactly_all = self.ops.eq(&this, known);
+        let both = self.ops.and(&this, &that);
         let intersects = self.ops.nonzero(&both);
-        let contains_all = self.ops.eq(&both, &quote! { __that.bits() });
-        return vec![
-            Self::set(quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn is_empty(self) -> ::core::primitive::bool {
-                    return #empty;
-                }
-            }),
-            Self::set(quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn is_all(self) -> ::core::primitive::bool {
-                    return #all;
-                }
-            }),
-            Self::set(quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn is_exactly_all_known_bits(self) -> ::core::primitive::bool {
-                    return #exactly_all;
-                }
-            }),
-            Self::set(quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn intersects(self, __that: Self) -> ::core::primitive::bool {
-                    return #intersects;
-                }
-            }),
-            Self::set_non_const(quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility fn contains<__T>(self, __that: __T) -> ::core::primitive::bool
-                where
-                    __T: ::core::convert::Into<Self>,
-                {
-                    return self.contains_all(__that.into());
-                }
-            }),
-            Self::set(quote! {
-                #[must_use]
-                #[inline(always)]
-                #visibility #konst fn contains_all(self, __that: Self) -> ::core::primitive::bool {
-                    return #contains_all;
-                }
-            }),
-        ];
+        let contains_all = self.ops.eq(&both, &that);
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn is_empty(self) -> ::core::primitive::bool {
+                return #empty;
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn is_all(self) -> ::core::primitive::bool {
+                return #all;
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn is_exactly_all_known_bits(self) -> ::core::primitive::bool {
+                return #exactly_all;
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn intersects(self, __that: Self) -> ::core::primitive::bool {
+                return #intersects;
+            }
+        };
+        quote_into! { non_const.unwrap_or(out) =>
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility fn contains<__T>(self, __that: __T) -> ::core::primitive::bool
+            where
+                __T: ::core::convert::Into<Self>,
+            {
+                return self.contains_all(__that.into());
+            }
+        };
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn contains_all(self, __that: Self) -> ::core::primitive::bool {
+                return #contains_all;
+            }
+        };
     }
 
     /// The set algebra: `truncated` … `clear`.
-    fn algebra(&self) -> Vec<FlagMethod> {
+    fn algebra(
+        &self,
+        out: &mut TokenStream,
+    ) {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
         let (this, that) = (quote! { self.bits() }, quote! { __that.bits() });
         let inserted = self.ops.or(&this, &that);
         let removed = self.ops.and(&this, &self.ops.not(&that));
         let toggled = self.ops.xor(&this, &that);
-        return [
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn truncated(self) -> Self {
-                    return Self::from_bits_retain(self.known_bits());
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn truncated(self) -> Self {
+                return Self::from_bits_retain(self.known_bits());
+            }
+
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn truncate(&mut self) {
+                *self = self.truncated();
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn inserted(self, __that: Self) -> Self {
+                return Self::from_bits_retain(#inserted);
+            }
+
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn insert(&mut self, __that: Self) {
+                *self = self.inserted(__that);
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn removed(self, __that: Self) -> Self {
+                return Self::from_bits_retain(#removed);
+            }
+
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn remove(&mut self, __that: Self) {
+                *self = self.removed(__that);
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn toggled(self, __that: Self) -> Self {
+                return Self::from_bits_retain(#toggled);
+            }
+
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn toggle(&mut self, __that: Self) {
+                *self = self.toggled(__that);
+            }
+
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn set(&mut self, __that: Self, __value: ::core::primitive::bool) {
+                if __value {
+                    self.insert(__that);
                 }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn truncate(&mut self) {
-                    *self = self.truncated();
+                else {
+                    self.remove(__that);
                 }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn inserted(self, __that: Self) -> Self {
-                    return Self::from_bits_retain(#inserted);
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn insert(&mut self, __that: Self) {
-                    *self = self.inserted(__that);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn removed(self, __that: Self) -> Self {
-                    return Self::from_bits_retain(#removed);
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn remove(&mut self, __that: Self) {
-                    *self = self.removed(__that);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn toggled(self, __that: Self) -> Self {
-                    return Self::from_bits_retain(#toggled);
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn toggle(&mut self, __that: Self) {
-                    *self = self.toggled(__that);
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn set(&mut self, __that: Self, __value: ::core::primitive::bool) {
-                    if __value {
-                        self.insert(__that);
-                    }
-                    else {
-                        self.remove(__that);
-                    }
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn clear(&mut self) {
-                    *self = Self::empty();
-                }
-            },
-        ]
-        .into_iter()
-        .map(Self::set)
-        .collect();
+            }
+
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn clear(&mut self) {
+                *self = Self::empty();
+            }
+        };
     }
 
     /// The set algebra, continued: `intersection` … `complement`.
-    fn operations(&self) -> Vec<FlagMethod> {
+    fn operations(
+        &self,
+        out: &mut TokenStream,
+    ) {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
-        let intersection = self
-            .ops
-            .and(&quote! { self.bits() }, &quote! { __that.bits() });
-        let complemented = self
-            .ops
-            .and(&self.ops.not(&quote! { self.bits() }), &self.known);
-        return [
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn intersection(self, __that: Self) -> Self {
-                    return Self::from_bits_retain(#intersection);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn union(self, __that: Self) -> Self {
-                    return self.inserted(__that);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn difference(self, __that: Self) -> Self {
-                    return self.removed(__that);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn symmetric_difference(self, __that: Self) -> Self {
-                    return self.toggled(__that);
-                }
-            },
-            quote! {
-                #[must_use]
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn complemented(self) -> Self {
-                    return Self::from_bits_retain(#complemented);
-                }
-            },
-            quote! {
-                #[inline(always)]
-                #track_caller
-                #visibility #konst fn complement(&mut self) {
-                    *self = self.complemented();
-                }
-            },
-        ]
-        .into_iter()
-        .map(Self::set)
-        .collect();
+        let bits = quote! { self.bits() };
+        let intersection = self.ops.and(&bits, &quote! { __that.bits() });
+        let complemented = self.ops.and(&self.ops.not(&bits), &self.known);
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn intersection(self, __that: Self) -> Self {
+                return Self::from_bits_retain(#intersection);
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn union(self, __that: Self) -> Self {
+                return self.inserted(__that);
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn difference(self, __that: Self) -> Self {
+                return self.removed(__that);
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn symmetric_difference(self, __that: Self) -> Self {
+                return self.toggled(__that);
+            }
+
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn complemented(self) -> Self {
+                return Self::from_bits_retain(#complemented);
+            }
+
+            #[inline(always)]
+            #track_caller
+            #visibility #konst fn complement(&mut self) {
+                *self = self.complemented();
+            }
+        };
     }
 }
 
@@ -743,12 +673,13 @@ impl EnumSite {
         &self,
         doc: TokenStream,
         signature: TokenStream,
-        body: TokenStream,
-    ) -> TokenStream {
+        body: &TokenStream,
+        out: &mut TokenStream,
+    ) {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
         let doc = self.docs.then_some(doc);
-        return quote! {
+        quote_into! { out =>
             #doc
             #[must_use]
             #[inline(always)]
@@ -762,25 +693,31 @@ impl EnumSite {
     /// `all()`: every variant.
     pub(crate) fn all(&self) -> TokenStream {
         let output = &self.output;
-        return self.function(
+        let mut method = TokenStream::new();
+        self.function(
             quote! {
                 /// Every variant.
             },
             quote! { all() -> #output },
-            self.all.clone(),
+            &self.all,
+            &mut method,
         );
+        return method;
     }
 
     /// `inserted`: both variants.
     pub(crate) fn inserted(&self) -> TokenStream {
         let output = &self.output;
-        return self.function(
+        let mut method = TokenStream::new();
+        self.function(
             quote! {
                 /// Both variants.
             },
             quote! { inserted(self, __that: Self) -> #output },
-            quote! { return self.into_value().inserted(__that.into_value()); },
+            &quote! { return self.into_value().inserted(__that.into_value()); },
+            &mut method,
         );
+        return method;
     }
 
     /// The value type's constructors, delegated: `from_bits_retain`,
@@ -788,47 +725,50 @@ impl EnumSite {
     pub(crate) fn delegates(&self) -> TokenStream {
         let (value, output, raw) = (&self.value, &self.output, &self.raw);
         let all_unknown = &self.all_unknown;
-        return [
-            self.function(
-                quote! {
-                    /// `Value::from_bits_retain`.
-                },
-                quote! { from_bits_retain(__bits: #raw) -> #output },
-                quote! { return #value::from_bits_retain(__bits); },
-            ),
-            self.function(
-                quote! {
-                    /// `Value::empty`.
-                },
-                quote! { empty() -> #output },
-                quote! { return #value::empty(); },
-            ),
-            self.function(
-                quote! {
-                    /// `Value::all_unknown`.
-                },
-                quote! { all_unknown() -> #output },
-                quote! { return #all_unknown; },
-            ),
-            self.function(
-                quote! {
-                    /// `Value::from_bits`.
-                },
-                quote! {
-                    from_bits(__bits: #raw) -> ::core::option::Option<#output>
-                },
-                quote! { return #value::from_bits(__bits); },
-            ),
-            self.function(
-                quote! {
-                    /// `Value::from_bits_truncate`.
-                },
-                quote! { from_bits_truncate(__bits: #raw) -> #output },
-                quote! { return #value::from_bits_truncate(__bits); },
-            ),
-        ]
-        .into_iter()
-        .collect();
+        let mut methods = TokenStream::new();
+        self.function(
+            quote! {
+                /// `Value::from_bits_retain`.
+            },
+            quote! { from_bits_retain(__bits: #raw) -> #output },
+            &quote! { return #value::from_bits_retain(__bits); },
+            &mut methods,
+        );
+        self.function(
+            quote! {
+                /// `Value::empty`.
+            },
+            quote! { empty() -> #output },
+            &quote! { return #value::empty(); },
+            &mut methods,
+        );
+        self.function(
+            quote! {
+                /// `Value::all_unknown`.
+            },
+            quote! { all_unknown() -> #output },
+            &quote! { return #all_unknown; },
+            &mut methods,
+        );
+        self.function(
+            quote! {
+                /// `Value::from_bits`.
+            },
+            quote! {
+                from_bits(__bits: #raw) -> ::core::option::Option<#output>
+            },
+            &quote! { return #value::from_bits(__bits); },
+            &mut methods,
+        );
+        self.function(
+            quote! {
+                /// `Value::from_bits_truncate`.
+            },
+            quote! { from_bits_truncate(__bits: #raw) -> #output },
+            &quote! { return #value::from_bits_truncate(__bits); },
+            &mut methods,
+        );
+        return methods;
     }
 }
 

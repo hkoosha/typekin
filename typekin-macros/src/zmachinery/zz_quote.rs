@@ -1,5 +1,5 @@
-//! `quote!` and `quote_spanned!`, which write generated bindings with their
-//! final names (ADR 0001).
+//! `quote!`, `quote_into!` and `quote_spanned!`, which write generated
+//! bindings with their final names (ADR 0001).
 //!
 //! Generated bindings are written `__name`, with `@ _` in refutable
 //! patterns, so that no caller name can capture them. Where no caller name
@@ -330,6 +330,16 @@ macro_rules! after {
             $crate::zmachinery::zz_quote::stringify!($ident),
         );
     };
+}
+
+/// Append a row directly to the group's stream. Use the same token walk
+/// as `quote!`, but borrow the destination once instead of building and
+/// extending by an intermediate stream for each row.
+macro_rules! quote_into {
+    ($out:expr => $($tt:tt)*) => {{
+        let mut _s: &mut $crate::zmachinery::zz_quote::TokenStream = $out;
+        $crate::zmachinery::zz_quote::quote_each_token!{_s $($tt)*}
+    }};
 }
 
 // typekin: end
@@ -1457,6 +1467,7 @@ pub(crate) use quote_bind_into_iter;
 pub(crate) use quote_bind_next_or_break;
 pub(crate) use quote_each_token;
 pub(crate) use quote_each_token_spanned;
+pub(crate) use quote_into;
 pub(crate) use quote_spanned;
 pub(crate) use quote_spanned_with_expanded_span;
 pub(crate) use quote_token;

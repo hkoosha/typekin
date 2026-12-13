@@ -16,7 +16,10 @@ use crate::zmachinery::zz_lib::{
     Form,
     Output,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_into,
+};
 use crate::zmachinery::zz_values::FnName;
 
 /// The runtime trait a method belongs to.
@@ -65,14 +68,6 @@ pub(crate) struct TextSite {
     pub(crate) vec: TokenStream,
 }
 
-/// One method, rendered under the name its site gives it.
-pub(crate) struct TextMethod<'a> {
-    pub(crate) form: Form,
-    pub(crate) name: FnName,
-    pub(crate) group: TextGroup,
-    pub(crate) render: Box<dyn Fn(&Ident) -> TokenStream + 'a>,
-}
-
 impl TextSite {
     /// `#[track_caller]` where the `String` operation can panic.
     fn track(panics: bool) -> Option<TokenStream> {
@@ -82,276 +77,239 @@ impl TextSite {
     /// An edit: the `String` taken, `call` on it, then rebuilt. `panics`:
     /// whether `call` panics on its index; `appends`: whether `call` only
     /// appends, so the site's `appended` rebuild applies.
-    fn edit<'a>(
-        &'a self,
-        name: FnName,
+    fn edit(
+        &self,
+        name: Ident,
         parameters: TokenStream,
         call: TokenStream,
         panics: bool,
         appends: bool,
-    ) -> TextMethod<'a> {
+        out: &mut TokenStream,
+    ) {
         let track_caller = Self::track(panics);
-        return TextMethod {
-            form: Form::Try,
-            name,
-            group: TextGroup::Edit,
-            render: Box::new(move |name| {
-                let (take, build, error, visibility) =
-                    (&self.take, &self.build, &self.error, &self.visibility);
-                let body = match (appends, &self.appended) {
-                    (true, Some(appended)) => quote! {
-                        let __base = __value.len();
-                        __value.#call;
-                        return #appended;
-                    },
-                    _ => quote! {
-                        __value.#call;
-                        return #build(__value);
-                    },
-                };
-                return quote! {
-                    #[inline(always)]
-                    #track_caller
-                    #visibility fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
-                        let mut __value = #take;
-                        #body
-                    }
-                };
-            }),
+        let (take, build, error, visibility) =
+            (&self.take, &self.build, &self.error, &self.visibility);
+        let body = match (appends, &self.appended) {
+            (true, Some(appended)) => quote! {
+                let __base = __value.len();
+                __value.#call;
+                return #appended;
+            },
+            _ => quote! {
+                __value.#call;
+                return #build(__value);
+            },
         };
+        quote_into! { out =>
+            #[inline(always)]
+            #track_caller
+            #visibility fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
+                let mut __value = #take;
+                #body
+            }
+        }
     }
 
     /// A read by the `str` (`Str`, `Read`) or `String` (`StringRead`)
     /// method of the same name; `as_str` is the `&str` itself.
-    fn access<'a>(
-        &'a self,
-        name: FnName,
+    fn access(
+        &self,
+        name: Ident,
         output: TokenStream,
         group: TextGroup,
-    ) -> TextMethod<'a> {
-        return TextMethod {
-            form: Form::Regular,
-            name,
-            group,
-            render: Box::new(move |name| {
-                let (read, text, konst, visibility) = (
-                    &self.read,
-                    &self.text,
-                    &self.access_konst,
-                    &self.visibility,
-                );
-                let body = match group {
-                    TextGroup::Str => quote! { #text },
-                    TextGroup::Read => quote! { (#text).#name() },
-                    TextGroup::StringRead | TextGroup::Edit => {
-                        quote! { #read.#name() }
-                    }
-                };
-                return quote! {
-                    #[must_use]
-                    #[inline(always)]
-                    #visibility #konst fn #name(&self) -> #output {
-                        return #body;
-                    }
-                };
-            }),
+        out: &mut TokenStream,
+    ) {
+        let (read, text, konst, visibility) =
+            (&self.read, &self.text, &self.access_konst, &self.visibility);
+        let body = match group {
+            TextGroup::Str => quote! { #text },
+            TextGroup::Read => quote! { (#text).#name() },
+            TextGroup::StringRead | TextGroup::Edit => {
+                quote! { #read.#name() }
+            }
         };
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn #name(&self) -> #output {
+                return #body;
+            }
+        }
     }
 
     /// The edits. Each `String` method is called in the function itself,
     /// not in a closure, so `#[track_caller]` reports the caller when it
     /// panics.
-    fn edits(&self) -> Vec<TextMethod<'_>> {
+    fn edits(
+        &self,
+        name: impl Fn(FnName) -> Ident,
+        out: &mut TokenStream,
+    ) {
         let take = &self.take;
         let build = &self.build;
         let error = &self.error;
         let visibility = &self.visibility;
-        let replace_range = {
-            let track_caller = Self::track(true);
-            TextMethod {
-                form: Form::Try,
-                name: FnName::ReplaceRange,
-                group: TextGroup::Edit,
-                render: Box::new(move |name| {
-                    return quote! {
-                        #[inline(always)]
-                        #track_caller
-                        #visibility fn #name<__R>(self, __range: __R, __text: &::core::primitive::str) -> ::core::result::Result<Self, #error>
-                        where
-                            __R: ::core::ops::RangeBounds<::core::primitive::usize>,
-                        {
-                            let mut __value = #take;
-                            __value.replace_range(__range, __text);
-                            return #build(__value);
-                        }
-                    };
-                }),
+        self.edit(
+            name(FnName::Push),
+            quote! { , __character: ::core::primitive::char },
+            quote! { push(__character) },
+            false,
+            true,
+            out,
+        );
+        self.edit(
+            name(FnName::PushStr),
+            quote! { , __text: &::core::primitive::str },
+            quote! { push_str(__text) },
+            false,
+            true,
+            out,
+        );
+        self.edit(
+            name(FnName::Insert),
+            quote! { , __index: ::core::primitive::usize, __character: ::core::primitive::char },
+            quote! { insert(__index, __character) },
+            true,
+            false,
+            out,
+        );
+        self.edit(
+            name(FnName::InsertStr),
+            quote! { , __index: ::core::primitive::usize, __text: &::core::primitive::str },
+            quote! { insert_str(__index, __text) },
+            true,
+            false,
+            out,
+        );
+        let replace_range = name(FnName::ReplaceRange);
+        let track_caller = Self::track(true);
+        quote_into! { out =>
+            #[inline(always)]
+            #track_caller
+            #visibility fn #replace_range<__R>(self, __range: __R, __text: &::core::primitive::str) -> ::core::result::Result<Self, #error>
+            where
+                __R: ::core::ops::RangeBounds<::core::primitive::usize>,
+            {
+                let mut __value = #take;
+                __value.replace_range(__range, __text);
+                return #build(__value);
             }
-        };
-        let retain = TextMethod {
-            form: Form::Try,
-            name: FnName::Retain,
-            group: TextGroup::Edit,
-            render: Box::new(move |name| {
-                return quote! {
-                    #[inline(always)]
-                    #visibility fn #name<__F>(self, __predicate: __F) -> ::core::result::Result<Self, #error>
-                    where
-                        __F: ::core::ops::FnMut(::core::primitive::char) -> ::core::primitive::bool,
-                    {
-                        let mut __value = #take;
-                        __value.retain(__predicate);
-                        return #build(__value);
-                    }
+        }
+        self.edit(
+            name(FnName::Truncate),
+            quote! { , __length: ::core::primitive::usize },
+            quote! { truncate(__length) },
+            true,
+            false,
+            out,
+        );
+        self.edit(
+            name(FnName::Clear),
+            quote! {},
+            quote! { clear() },
+            false,
+            false,
+            out,
+        );
+        let retain = name(FnName::Retain);
+        let remove = name(FnName::Remove);
+        let pop = name(FnName::Pop);
+        quote_into! { out =>
+            #[inline(always)]
+            #visibility fn #retain<__F>(self, __predicate: __F) -> ::core::result::Result<Self, #error>
+            where
+                __F: ::core::ops::FnMut(::core::primitive::char) -> ::core::primitive::bool,
+            {
+                let mut __value = #take;
+                __value.retain(__predicate);
+                return #build(__value);
+            }
+
+            #[inline(always)]
+            #track_caller
+            #visibility fn #remove(self, __index: ::core::primitive::usize) -> ::core::result::Result<(Self, ::core::primitive::char), #error> {
+                let mut __value = #take;
+                let __removed = __value.remove(__index);
+                return match #build(__value) {
+                    ::core::result::Result::Ok(__value @ _) => ::core::result::Result::Ok((__value, __removed)),
+                    ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
                 };
-            }),
-        };
-        return vec![
-            self.edit(
-                FnName::Push,
-                quote! { , __character: ::core::primitive::char },
-                quote! { push(__character) },
-                false,
-                true,
-            ),
-            self.edit(
-                FnName::PushStr,
-                quote! { , __text: &::core::primitive::str },
-                quote! { push_str(__text) },
-                false,
-                true,
-            ),
-            self.edit(
-                FnName::Insert,
-                quote! { , __index: ::core::primitive::usize, __character: ::core::primitive::char },
-                quote! { insert(__index, __character) },
-                true,
-                false,
-            ),
-            self.edit(
-                FnName::InsertStr,
-                quote! { , __index: ::core::primitive::usize, __text: &::core::primitive::str },
-                quote! { insert_str(__index, __text) },
-                true,
-                false,
-            ),
-            replace_range,
-            self.edit(
-                FnName::Truncate,
-                quote! { , __length: ::core::primitive::usize },
-                quote! { truncate(__length) },
-                true,
-                false,
-            ),
-            self.edit(
-                FnName::Clear,
-                quote! {},
-                quote! { clear() },
-                false,
-                false,
-            ),
-            retain,
-        ];
+            }
+
+            #[inline(always)]
+            #visibility fn #pop(self) -> ::core::result::Result<(Self, ::core::option::Option<::core::primitive::char>), #error> {
+                let mut __value = #take;
+                let __popped = __value.pop();
+                return match #build(__value) {
+                    ::core::result::Result::Ok(__value @ _) => ::core::result::Result::Ok((__value, __popped)),
+                    ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
+                };
+            }
+        }
     }
 
-    /// The edits that also return what they take out, and the reads.
-    fn reads(&self) -> Vec<TextMethod<'_>> {
-        let take = &self.take;
-        let build = &self.build;
-        let error = &self.error;
-        let visibility = &self.visibility;
-        let konst = &self.konst;
-        let vec = &self.vec;
-        // `String::remove` panics on an index out of bounds or inside a
-        // character.
-        let track_remove = Self::track(true);
-        let remove = TextMethod {
-            form: Form::Try,
-            name: FnName::Remove,
-            group: TextGroup::Edit,
-            render: Box::new(move |name| {
-                return quote! {
-                    #[inline(always)]
-                    #track_remove
-                    #visibility fn #name(self, __index: ::core::primitive::usize) -> ::core::result::Result<(Self, ::core::primitive::char), #error> {
-                        let mut __value = #take;
-                        let __removed = __value.remove(__index);
-                        return match #build(__value) {
-                            ::core::result::Result::Ok(__value @ _) => ::core::result::Result::Ok((__value, __removed)),
-                            ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
-                        };
-                    }
-                };
-            }),
-        };
-        let pop = TextMethod {
-            form: Form::Try,
-            name: FnName::Pop,
-            group: TextGroup::Edit,
-            render: Box::new(move |name| {
-                return quote! {
-                    #[inline(always)]
-                    #visibility fn #name(self) -> ::core::result::Result<(Self, ::core::option::Option<::core::primitive::char>), #error> {
-                        let mut __value = #take;
-                        let __popped = __value.pop();
-                        return match #build(__value) {
-                            ::core::result::Result::Ok(__value @ _) => ::core::result::Result::Ok((__value, __popped)),
-                            ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
-                        };
-                    }
-                };
-            }),
-        };
-        let into_bytes = TextMethod {
-            form: Form::Regular,
-            name: FnName::IntoBytes,
-            group: TextGroup::StringRead,
-            render: Box::new(move |name| {
-                return quote! {
-                    #[must_use]
-                    #[inline(always)]
-                    #visibility #konst fn #name(self) -> #vec<::core::primitive::u8> {
-                        return #take.#name();
-                    }
-                };
-            }),
-        };
-        return vec![
-            remove,
-            pop,
-            into_bytes,
+    /// The site's groups in output order: the edits, then the reads.
+    pub(crate) fn methods(
+        &self,
+        has: impl Fn(TextGroup) -> bool,
+        name: impl Fn(Form, FnName) -> Ident,
+    ) -> TokenStream {
+        let mut methods = TokenStream::new();
+        if has(TextGroup::Edit) {
+            self.edits(|it| name(Form::Try, it), &mut methods);
+        }
+        let name = |it| name(Form::Regular, it);
+        let string = has(TextGroup::StringRead);
+        if string {
+            let into_bytes = name(FnName::IntoBytes);
+            let take = &self.take;
+            let visibility = &self.visibility;
+            let konst = &self.konst;
+            let vec = &self.vec;
+            quote_into! { &mut methods =>
+                #[must_use]
+                #[inline(always)]
+                #visibility #konst fn #into_bytes(self) -> #vec<::core::primitive::u8> {
+                    return #take.#into_bytes();
+                }
+            }
+        }
+        if has(TextGroup::Str) {
             self.access(
-                FnName::AsStr,
+                name(FnName::AsStr),
                 quote! { &::core::primitive::str },
                 TextGroup::Str,
-            ),
+                &mut methods,
+            );
+        }
+        if has(TextGroup::Read) {
             self.access(
-                FnName::AsBytes,
+                name(FnName::AsBytes),
                 quote! { &[::core::primitive::u8] },
                 TextGroup::Read,
-            ),
+                &mut methods,
+            );
             self.access(
-                FnName::Len,
+                name(FnName::Len),
                 quote! { ::core::primitive::usize },
                 TextGroup::Read,
-            ),
+                &mut methods,
+            );
             self.access(
-                FnName::IsEmpty,
+                name(FnName::IsEmpty),
                 quote! { ::core::primitive::bool },
                 TextGroup::Read,
-            ),
+                &mut methods,
+            );
+        }
+        if string {
             self.access(
-                FnName::Capacity,
+                name(FnName::Capacity),
                 quote! { ::core::primitive::usize },
                 TextGroup::StringRead,
-            ),
-        ];
-    }
-
-    /// Every method, in output order: the edits, then the reads.
-    pub(crate) fn methods(&self) -> Vec<TextMethod<'_>> {
-        let mut methods = self.edits();
-        methods.extend(self.reads());
+                &mut methods,
+            );
+        }
         return methods;
     }
 }

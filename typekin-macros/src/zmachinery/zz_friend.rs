@@ -41,6 +41,7 @@ use crate::zmachinery::zz_lib::{
 };
 use crate::zmachinery::zz_quote::{
     quote,
+    quote_into,
     quote_spanned,
 };
 use crate::zmachinery::zz_runner::{
@@ -1066,44 +1067,45 @@ impl Protocol {
 
 pub(crate) fn emit_protocol(protocol: Protocol) -> TokenStream {
     let header = ProtocolHeader::new(&protocol);
-    let declarations = match &protocol.runtime {
+    let mut stream = match &protocol.runtime {
         Some(runtime) => runtime.declaration(),
         None => {
-            let seal = emit_seal_declaration(&protocol, &header);
-            let capabilities = protocol.capabilities.iter().map(|it| {
-                return emit_capability_declaration(&protocol, &header, it);
-            });
-            quote! {
-                #seal
-                #(#capabilities)*
+            let mut declarations = TokenStream::new();
+            if protocol.emit_seal {
+                emit_seal_declaration(&protocol, &header, &mut declarations);
             }
+            for capability in &protocol.capabilities {
+                emit_capability_declaration(
+                    &protocol,
+                    &header,
+                    capability,
+                    &mut declarations,
+                );
+            }
+            declarations
         }
     };
-    let target_seal = protocol.target_conversion.as_ref().map(|body| {
-        return emit_seal_impl(
+    if let Some(body) = &protocol.target_conversion {
+        emit_seal_impl(
             &protocol,
             &header,
             &protocol.target,
             &TokenStream::new(),
             body,
+            &mut stream,
         );
-    });
-    let friend_impls = protocol.friends.iter().map(|friend| {
-        return emit_protocol_friend(&protocol, &header, friend);
-    });
-
-    return quote! {
-        #declarations
-
-        #target_seal
-        #(#friend_impls)*
-    };
+    }
+    for friend in &protocol.friends {
+        emit_protocol_friend(&protocol, &header, friend, &mut stream);
+    }
+    return stream;
 }
 
 fn emit_seal_declaration(
     protocol: &Protocol,
     header: &ProtocolHeader,
-) -> Option<TokenStream> {
+    out: &mut TokenStream,
+) {
     let ProtocolHeader {
         konst,
         parameters,
@@ -1114,20 +1116,19 @@ fn emit_seal_declaration(
     let conversion = &protocol.conversion;
     let relation = &protocol.relation;
 
-    return protocol.emit_seal.then(|| {
-        quote! {
-            #konst trait #seal #parameters #where_clause {
-                fn #conversion(self) -> #relation;
-            }
+    quote_into! { out =>
+        #konst trait #seal #parameters #where_clause {
+            fn #conversion(self) -> #relation;
         }
-    });
+    };
 }
 
 fn emit_capability_declaration(
     protocol: &Protocol,
     header: &ProtocolHeader,
     capability: &ProtocolCapability,
-) -> TokenStream {
+    out: &mut TokenStream,
+) {
     let ProtocolHeader {
         konst,
         bonst,
@@ -1169,7 +1170,7 @@ fn emit_capability_declaration(
         };
     });
 
-    return quote! {
+    quote_into! { out =>
         #konst trait #name #parameters:
             #bonst #seal #arguments
         #where_clause {
@@ -1186,7 +1187,8 @@ fn emit_seal_impl(
     ty: &dyn ToTokens,
     cfg: &TokenStream,
     body: &TokenStream,
-) -> TokenStream {
+    out: &mut TokenStream,
+) {
     let ProtocolHeader {
         konst,
         parameters,
@@ -1197,7 +1199,7 @@ fn emit_seal_impl(
     let conversion = protocol.conversion_name();
     let relation = &protocol.relation;
 
-    return quote! {
+    quote_into! { out =>
         #cfg
         #konst impl #parameters #seal for #ty
         #where_clause {
@@ -1221,7 +1223,8 @@ fn emit_friend_capability(
     friend: &ProtocolFriend,
     name: &Ident,
     capability: Capability,
-) -> TokenStream {
+    out: &mut TokenStream,
+) {
     if let Some(runtime) = &protocol.runtime {
         return emit_runtime_capability(
             protocol,
@@ -1229,6 +1232,7 @@ fn emit_friend_capability(
             friend,
             runtime,
             capability,
+            out,
         );
     }
     let ProtocolHeader {
@@ -1240,40 +1244,37 @@ fn emit_friend_capability(
     } = header;
     let ty = &friend.ty;
     let capability_cfg = friend.capability_cfgs.get(&capability);
-    let methods = protocol.construction.as_ref().map(|construction| {
-        let make = protocol.makes(capability).then(|| {
-            let custom = capability != Capability::Make || custom_make(friend);
-            return custom.then(|| {
-                return emit_friend_make(
+    let make = protocol.construction.as_ref().and_then(|construction| {
+        let custom = capability != Capability::Make || custom_make(friend);
+        return (protocol.makes(capability) && custom).then(|| {
+            emit_friend_make(
+                protocol,
+                header,
+                Some(friend),
+                construction,
+                capability,
+            )
+        });
+    });
+    let try_make = protocol.construction.as_ref().and_then(|construction| {
+        return (protocol.tries(capability) && custom_try_make(friend)).then(
+            || {
+                emit_friend_try_make(
                     protocol,
                     header,
                     Some(friend),
                     construction,
-                    capability,
-                );
-            });
-        });
-        let try_make = protocol.tries(capability).then(|| {
-            return custom_try_make(friend).then(|| {
-                return emit_friend_try_make(
-                    protocol,
-                    header,
-                    Some(friend),
-                    construction,
-                );
-            });
-        });
-        return quote! {
-            #make
-            #try_make
-        };
+                )
+            },
+        );
     });
 
-    return quote! {
+    quote_into! { out =>
         #capability_cfg
         #konst impl #parameters #name #arguments for #ty
         #where_clause {
-            #methods
+            #make
+            #try_make
         }
     };
 }
@@ -1288,7 +1289,8 @@ fn emit_runtime_capability(
     friend: &ProtocolFriend,
     runtime: &RuntimeProtocol,
     capability: Capability,
-) -> TokenStream {
+    out: &mut TokenStream,
+) {
     let ProtocolHeader {
         konst,
         parameters,
@@ -1298,9 +1300,9 @@ fn emit_runtime_capability(
     let ty = &friend.ty;
     let target = &protocol.target;
     let cfg = friend.capability_cfgs.get(&capability);
-    let implementation = |name: &str, methods: Option<TokenStream>| {
+    let mut implementation = |name: &str, methods: Option<TokenStream>| {
         let path = runtime.path(name, target);
-        return quote! {
+        quote_into! { out =>
             #cfg
             #konst impl #parameters #path for #ty
             #where_clause {
@@ -1313,9 +1315,9 @@ fn emit_runtime_capability(
         let name = RuntimeProtocol::capability_trait(capability);
         return implementation(name, None);
     };
-    return match capability {
+    match capability {
         Capability::Make => {
-            let try_make = protocol.tries(capability).then(|| {
+            if protocol.tries(capability) {
                 let custom = custom_try_make(friend);
                 let method = custom.then(|| {
                     return emit_friend_try_make(
@@ -1325,9 +1327,9 @@ fn emit_runtime_capability(
                         construction,
                     );
                 });
-                return implementation("TryMake", method);
-            });
-            let make = protocol.makes(capability).then(|| {
+                implementation("TryMake", method);
+            }
+            if protocol.makes(capability) {
                 let custom = custom_make(friend);
                 let method = custom.then(|| {
                     return emit_friend_make(
@@ -1338,11 +1340,7 @@ fn emit_runtime_capability(
                         capability,
                     );
                 });
-                return implementation("Make", method);
-            });
-            quote! {
-                #try_make
-                #make
+                implementation("Make", method);
             }
         }
         Capability::Within | Capability::Rescale => {
@@ -1533,22 +1531,26 @@ fn emit_protocol_friend(
     protocol: &Protocol,
     header: &ProtocolHeader,
     friend: &ProtocolFriend,
-) -> TokenStream {
-    let seal_impl = friend.conversion.as_ref().map(|body| {
-        return emit_seal_impl(
+    out: &mut TokenStream,
+) {
+    if let Some(body) = &friend.conversion {
+        emit_seal_impl(
             protocol,
             header,
             &friend.ty,
             &friend.seal_cfg,
             body,
+            out,
         );
-    });
-    let capability_impls = friend.capabilities.iter().map(|(name, it)| {
-        return emit_friend_capability(protocol, header, friend, name, *it);
-    });
-
-    return quote! {
-        #seal_impl
-        #(#capability_impls)*
-    };
+    }
+    for (name, capability) in &friend.capabilities {
+        emit_friend_capability(
+            protocol,
+            header,
+            friend,
+            name,
+            *capability,
+            out,
+        );
+    }
 }

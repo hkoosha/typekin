@@ -328,7 +328,8 @@ impl Maker {
         let raw = &body.tokens;
         let result =
             self.result_constructed(body.fails, translation, quote! { __raw });
-        return self.impl_trait_with(
+        let mut stream = TokenStream::new();
+        self.append_trait_with(
             false,
             &fold.parameters(),
             &[],
@@ -343,7 +344,9 @@ impl Maker {
                     return #result;
                 }
             },
+            &mut stream,
         );
+        return stream;
     }
 
     /// A fold as an impl of the `Result` that passes `failure` on: every

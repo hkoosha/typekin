@@ -37,7 +37,10 @@ use crate::zmachinery::zz_lib::{
     Output,
     Validation,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_into,
+};
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     Int,
@@ -159,10 +162,10 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let parts = BIT_PARTS
-            .into_iter()
-            .map(|part| self.bit_access_parts(part))
-            .collect::<TokenStream>();
+        let mut parts = TokenStream::new();
+        for part in BIT_PARTS {
+            self.bit_access_parts(part, &mut parts);
+        }
         if parts.is_empty() {
             return parts;
         }
@@ -182,7 +185,8 @@ impl Maker {
     fn bit_access_parts(
         &self,
         part: N,
-    ) -> TokenStream {
+        out: &mut TokenStream,
+    ) {
         let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
         let repr = self.repr();
@@ -193,22 +197,23 @@ impl Maker {
             &format!("0x{}", "F".repeat(bits / 4)),
             Span::call_site(),
         );
-        return (0..repr.bits_for_pointer_width(Width::W64) / bits)
-            .filter_map(|i| {
-                let cfg = pointer_width_cfg(|width| {
-                    return repr.bits_for_pointer_width(width) >= bits * (i + 1);
-                })?;
-                let name = self.ctx.names.get(IntegralName::BitPart(part, i));
-                return Some(quote! {
-                    #cfg
-                    #[must_use]
-                    #[inline(always)]
-                    pub const fn #name(self) -> #ty {
-                        return ((#raw_fn(self) >> (#shift * #i)) & (#mask as #el)) as #ty;
-                    }
-                });
+        for i in 0..repr.bits_for_pointer_width(Width::W64) / bits {
+            let Some(cfg) = pointer_width_cfg(|width| {
+                return repr.bits_for_pointer_width(width) >= bits * (i + 1);
             })
-            .collect::<TokenStream>();
+            else {
+                continue;
+            };
+            let name = self.ctx.names.get(IntegralName::BitPart(part, i));
+            quote_into! { out =>
+                #cfg
+                #[must_use]
+                #[inline(always)]
+                pub const fn #name(self) -> #ty {
+                    return ((#raw_fn(self) >> (#shift * #i)) & (#mask as #el)) as #ty;
+                }
+            };
+        }
     }
 
     /// `of` and `try_of`. `of` takes the friends whose `make` cannot fail
@@ -392,23 +397,21 @@ impl Maker {
         }
 
         let raw_fn = &self.ctx.raw_fn;
-        return self
-            .cast_targets(true)
-            .map(|(it, cfg)| {
-                let target = it;
-                let conv = self.ctx.names.get(IntegralName::Into(it));
-                return quote! {
-                    #cfg
-                    #[must_use]
-                    #[inline(always)]
-                    #[allow(clippy::unnecessary_cast)]
-                    pub const fn #conv(self) -> #target {
-                        let __it = #raw_fn(self);
-                        return __it as #target;
-                    }
-                };
-            })
-            .collect::<TokenStream>();
+        let mut methods = TokenStream::new();
+        for (target, cfg) in self.cast_targets(true) {
+            let conv = self.ctx.names.get(IntegralName::Into(target));
+            quote_into! { &mut methods =>
+                #cfg
+                #[must_use]
+                #[inline(always)]
+                #[allow(clippy::unnecessary_cast)]
+                pub const fn #conv(self) -> #target {
+                    let __it = #raw_fn(self);
+                    return __it as #target;
+                }
+            };
+        }
+        return methods;
     }
 
     /// `try_map`, and `map` where an invalid mapped value may panic: `map`
@@ -496,22 +499,21 @@ impl Maker {
         }
 
         let raw_fn = &self.ctx.raw_fn;
-        return self.cast_targets(true)
-            .map(|(it, cfg)| {
-                let target = it;
-                let conv = self.ctx.names.get(IntegralName::TryInto(it));
-                return quote! {
-                    #cfg
-                    #[inline(always)]
-                    #[allow(clippy::unnecessary_cast)]
-                    pub const fn #conv(self) -> ::core::result::Result<#target, ()> {
-                        return ::core::result::Result::Ok(
-                            #raw_fn(self) as #target
-                        );
-                    }
-                };
-            })
-            .collect::<TokenStream>();
+        let mut methods = TokenStream::new();
+        for (target, cfg) in self.cast_targets(true) {
+            let conv = self.ctx.names.get(IntegralName::TryInto(target));
+            quote_into! { &mut methods =>
+                #cfg
+                #[inline(always)]
+                #[allow(clippy::unnecessary_cast)]
+                pub const fn #conv(self) -> ::core::result::Result<#target, ()> {
+                    return ::core::result::Result::Ok(
+                        #raw_fn(self) as #target
+                    );
+                }
+            };
+        }
+        return methods;
     }
 
     pub(crate) fn make_fn_conv_try_into_lossy(&self) -> TokenStream {
@@ -522,26 +524,25 @@ impl Maker {
 
         let raw_fn = &self.ctx.raw_fn;
         let held = self.held();
-        return self.cast_targets(false)
-            .flat_map(|(it, cfg)| {
-                let target = it;
-                let name = self.ctx.names.get(IntegralName::TryInto(it));
-                let bodies = cast::lossy_bodies(self.num, it, cfg, |width| {
-                    return self.lossless(&held, it, width);
-                });
-                return bodies.into_iter().map(move |(cfg, body)| {
-                    return quote! {
-                        #cfg
-                        #[inline(always)]
-                        #[allow(clippy::unnecessary_cast)]
-                        pub const fn #name(self) -> ::core::result::Result<#target, ()> {
-                            let __r = #raw_fn(self);
-                            #body
-                        }
-                    };
-                });
-            })
-            .collect::<TokenStream>();
+        let mut methods = TokenStream::new();
+        for (target, cfg) in self.cast_targets(false) {
+            let name = self.ctx.names.get(IntegralName::TryInto(target));
+            let bodies = cast::lossy_bodies(self.num, target, cfg, |width| {
+                return self.lossless(&held, target, width);
+            });
+            for (cfg, body) in bodies {
+                quote_into! { &mut methods =>
+                    #cfg
+                    #[inline(always)]
+                    #[allow(clippy::unnecessary_cast)]
+                    pub const fn #name(self) -> ::core::result::Result<#target, ()> {
+                        let __r = #raw_fn(self);
+                        #body
+                    }
+                };
+            }
+        }
+        return methods;
     }
 
     pub(crate) fn make_precedes(&self) -> TokenStream {
