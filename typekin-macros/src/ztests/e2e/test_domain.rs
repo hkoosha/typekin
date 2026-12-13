@@ -401,6 +401,61 @@ mod tests {
     }
 
     #[test]
+    fn prove_accepts_multiples_under_checked_arithmetic() {
+        let large = CheckedTriple::try_make(252);
+        let three = CheckedTriple::try_make(3);
+        let six = CheckedTriple::try_make(6);
+        assert!(large.is_ok() && three.is_ok() && six.is_ok());
+        let large = large.unwrap();
+        let three = three.unwrap();
+        let six = six.unwrap();
+
+        assert_eq!((large + three).raw(), 255, "{large:?} + {three:?}");
+        assert_eq!((six - three).raw(), 3, "{six:?} - {three:?}");
+        assert_eq!(six.strict_mul(three).raw(), 18, "{six:?} * {three:?}");
+        assert_panics(move || large + six);
+    }
+
+    #[test]
+    fn prove_accepts_power_of_two_multiples_that_wrap() {
+        let large = Quad::try_make(252);
+        let eight = Quad::try_make(8);
+        assert!(large.is_ok() && eight.is_ok());
+        let large = large.unwrap();
+        let eight = eight.unwrap();
+
+        assert_eq!(large.wrapping_add(eight).raw(), 4, "{large:?}");
+        assert_eq!(eight.wrapping_sub(large).raw(), 12, "{eight:?}");
+        assert_eq!(large.wrapping_mul(eight).raw(), 224, "{large:?}");
+    }
+
+    #[test]
+    fn prove_accepts_bit_operations_that_keep_low_bits_clear() {
+        let left = Sixteenths::try_make(0x30);
+        let right = Sixteenths::try_make(0x50);
+        assert!(left.is_ok() && right.is_ok());
+        let left = left.unwrap();
+        let right = right.unwrap();
+
+        assert_eq!((left & right).raw(), 0x10, "{left:?} & {right:?}");
+        assert_eq!((left | right).raw(), 0x70, "{left:?} | {right:?}");
+        assert_eq!((left ^ right).raw(), 0x60, "{left:?} ^ {right:?}");
+        assert_eq!((left << 2).raw(), 0xC0, "{left:?} << 2");
+    }
+
+    #[test]
+    fn prove_accepts_a_domain_over_the_proof_work() {
+        let zero = SparseHigh::try_make(0);
+        let large = SparseHigh::try_make(17);
+        assert!(zero.is_ok() && large.is_ok());
+        let zero = zero.unwrap();
+        let large = large.unwrap();
+
+        assert_eq!(large.strict_mul(zero).raw(), 0, "{large:?} * {zero:?}");
+        assert_panics(move || large.strict_mul(large));
+    }
+
+    #[test]
     fn callback_validates_an_otherwise_proven_division() {
         let four = EvenPercent::try_make(4);
         let six = EvenPercent::try_make(6);

@@ -228,11 +228,13 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `api_view` and the `api_*` accessors describe the API domain: the published `Within` constants, `Maker::held`,
   `prove`'s first check, and the "Cannot fail validation" doc lines follow it (`Maker::on_api`).
 - Closure proofs (`domain::closure`) decide at expansion time that an operation on valid operands always yields a valid
-  result, at every pointer width. Only integer domains whose values are a union of intervals at every width, without
-  `valid` callbacks, qualify: plain intervals, or holes and lenses whose exact form has modulus 1 (ADR 0005 E15;
-  periodic atoms such as `mul` stay ineligible). Every proof step needs written evidence (`EVIDENCE`, which a unit test
-  shows complete). The `proven` flag is on by default for every integer; a domain qualifies when it has at most 8
-  intervals at every width (`DEFAULT_BUDGET`), or 16 (`MAX_BUDGET`) with `with = max_proof_budget` or `prove = [...]`.
+  result, at every pointer width. Only integer domains with an exact form at every width (`closure_form`: plain
+  intervals, holes, lenses, and periodic atoms such as `mul`), without `valid` callbacks, qualify; results carry a
+  congruence (`+`, `-`, `*`) and known bits (`&`, `|`, `^`, `>>`, `<<`) beside their interval (ADR 0005 E16-E26). Every
+  proof step needs written evidence (`EVIDENCE` rows by `Rule`, which a unit test shows complete). The `proven` flag is
+  on by default for every integer; a proof evaluates at most `DEFAULT_WORK` (64) operand part pairs per width, or
+  `MAX_WORK` (256) with `with = max_proof_budget` or `prove = [...]`, widening larger operands by merging their nearest
+  parts (E27) and checking results against the exact domain; a form of more than `MAX_PIECES` pieces gets no proof.
   `prove = [...]` lists operations that must be proven (beside `without = proven` it is an error): expansion fails with
   a counterexample when one is not closed over the API domain, or when the emitters still validate it (`slot_proven`,
   `core_fwd_closed`, over the accepted domain); a right-hand side type (`div(u8)`) must be a friend holding the

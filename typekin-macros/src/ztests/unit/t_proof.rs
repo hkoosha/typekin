@@ -172,13 +172,18 @@ mod tests {
         assert!(body.contains(MAKE_PROVEN), "{input}: {body}");
     }
 
-    /// A domain of eight intervals, the default budget.
+    /// A domain of eight intervals, the default work's parts.
     const EIGHT_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
         | 16..=17 | 19..=20 | 22..=23";
 
-    /// A domain of nine intervals, one past the default budget.
+    /// A domain of nine intervals, one part past the default work.
     const NINE_INTERVALS: &str = "1..=2 | 4..=5 | 7..=8 | 10..=11 | 13..=14 \
         | 16..=17 | 19..=20 | 22..=23 | 25..=26";
+
+    /// The masks `2^k - 1` up to 1023: closed under a same-type `&` (the
+    /// lesser of two), not under a raw one, and no longer shown so once
+    /// widening to the default work's eight parts joins 0 to 7.
+    const MASKS: &str = "{0, 1, 3, 7, 15, 31, 63, 127, 255, 511, 1023}";
 
     /// The `{Op}Rhs` method of the operator impl `header` names, without
     /// its checked form.
@@ -207,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn default_budget_covers_eight_intervals() {
+    fn default_work_covers_eight_intervals() {
         let body = sequential_add("", EIGHT_INTERVALS);
 
         assert!(body.contains("wrapping_add"), "{body}");
@@ -215,25 +220,42 @@ mod tests {
     }
 
     #[test]
-    fn default_budget_skips_nine_intervals() {
+    fn widened_intervals_still_fit() {
         let body = sequential_add("", NINE_INTERVALS);
-
-        assert!(body.contains("checked_add"), "{body}");
-    }
-
-    #[test]
-    fn max_proof_budget_raises_the_budget() {
-        let body = sequential_add("with = max_proof_budget,", NINE_INTERVALS);
 
         assert!(body.contains("wrapping_add"), "{body}");
         assert!(!body.contains("checked_add"), "{body}");
     }
 
-    #[test]
-    fn explicit_proven_keeps_the_default_budget() {
-        let body = sequential_add("with = proven,", NINE_INTERVALS);
+    /// The same-type `&` of `MASKS` under `flags`.
+    fn masks_bitand(flags: &str) -> String {
+        let input = format!("{flags} domain = {MASKS}");
+        let expansion = proven_expansion_of(&input, N::U016);
+        return regular_form(&expansion, "BitAndRhs for Percent").to_string();
+    }
 
-        assert!(body.contains("checked_add"), "{body}");
+    /// A same-type result built without validation.
+    const PROVEN: &str = "Percent :: _proven (__value)";
+
+    #[test]
+    fn default_work_widens_eleven_points() {
+        let body = masks_bitand("");
+
+        assert!(!body.contains(PROVEN), "{body}");
+    }
+
+    #[test]
+    fn max_proof_budget_raises_the_work() {
+        let body = masks_bitand("with = max_proof_budget,");
+
+        assert!(body.contains(PROVEN), "{body}");
+    }
+
+    #[test]
+    fn explicit_proven_keeps_the_default_work() {
+        let body = masks_bitand("with = proven,");
+
+        assert!(!body.contains(PROVEN), "{body}");
     }
 
     #[test]
@@ -310,18 +332,10 @@ mod tests {
     }
 
     #[test]
-    fn prove_raises_the_budget() {
-        let symmetric = "-11..=-10 | -8..=-7 | -5..=-4 | -2..=-2 | 0..=0 \
-            | 2..=2 | 4..=5 | 7..=8 | 10..=11";
-        let input = format!(
-            "profile = sequential, unsafe_code = deny, domain = {symmetric}, \
-            prove = neg"
-        );
-        let expansion = proven_expansion_of(&input, N::I016);
-        let body = regular_form(&expansion, "AddRhs for Percent");
+    fn prove_raises_the_work() {
+        let body = masks_bitand("prove = bitand,");
 
-        assert!(body.contains("wrapping_add"), "{input}: {body}");
-        assert!(!body.contains("checked_add"), "{input}: {body}");
+        assert!(body.contains(PROVEN), "{body}");
     }
 
     #[test]
@@ -457,15 +471,31 @@ mod tests {
     }
 
     #[test]
+    fn prove_reports_a_counterexample_over_the_proof_work() {
+        let odd = "{1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, \
+            33, 35, 37, 39}";
+        let input = format!("domain = {odd}, prove = add");
+        let expansion = expansion_of(&input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            format!(
+                "`Percent + Percent` is not closed: 1 + 1 = 2 is outside `{odd}`"
+            )
+        );
+    }
+
+    #[test]
     fn prove_rejects_an_opaque_domain() {
-        let input = "domain = ..=100 & !mul(3), prove = div";
+        let input = "domain = ..=100 & !(count_ones in {1}), prove = div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
-            "`prove` needs an interval domain; `!mul(3)` is opaque to \
-            closure proofs"
+            "`prove` needs an interval domain; `count_ones in !{1}` is \
+            opaque to closure proofs"
         );
     }
 

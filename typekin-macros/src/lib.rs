@@ -411,11 +411,15 @@ mod ztests;
 /// right-hand side, and pointer width, whether the domain makes a check
 /// impossible to fail, and drops it: validation of a closed result, and
 /// the overflow or division-by-zero test the domain rules out. A proof
-/// needs written evidence for the operation and runs when each domain has
-/// at most 8 intervals at every width; `with = max_proof_budget` raises that
-/// to 16, `without = proven` turns proofs off. `prove = [..]` lists
-/// operations that must be proven (and raises the budget to 16 too) and
-/// fails expansion with a counterexample otherwise.
+/// needs written evidence for the operation; each proof evaluates at most
+/// 64 operand part pairs per width (8 parts of a same-type operand), merging
+/// the nearest parts of larger domains into fewer, and
+/// `with = max_proof_budget` raises that to 256 (16 parts). Domains of
+/// intervals, holes, lenses, and multiples (`mul`, `rem_euclid`) qualify;
+/// `<<`, `>>` and the bit operators also use the known bits of the domain.
+/// `without = proven` turns proofs off. `prove = [..]` lists operations that
+/// must be proven (and raises the work too) and fails expansion with a
+/// counterexample otherwise.
 /// Under `checked` nothing is proven.
 ///
 /// `refine` narrows what a type accepts without changing what other types

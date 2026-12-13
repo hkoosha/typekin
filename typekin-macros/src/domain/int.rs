@@ -45,7 +45,6 @@ use crate::zmachinery::zz_values::{
     FnName,
     Int,
     IntTy,
-    IntervalSet,
     N,
     Width,
     by_width,
@@ -475,16 +474,16 @@ pub(crate) enum RNode {
 
 /// A domain resolved for one value type: per-width normalized expressions
 /// and exact zero membership. A fixed-width type's expressions are the same
-/// at every width: they are built once, and so are the forms and intervals
-/// read from them (`analysis`), which stay per width (ADR 0003).
+/// at every width: they are built once, and so are the forms read from them
+/// (`analysis`), which stay per width (ADR 0003).
 #[derive(Clone)]
 pub(crate) struct ResolvedDomain {
     pub(crate) subject: N,
     pub(crate) per_width: [RNode; Width::COUNT],
     /// `values` at each width's `analysis`, computed once.
     pub(super) forms: [OnceCell<Result<Form, Opaque>>; Width::COUNT],
-    /// `intervals` at each width's `analysis`, computed once.
-    pub(super) intervals: [OnceCell<Result<IntervalSet, String>>; Width::COUNT],
+    /// `closure_form` at each width's `analysis`, computed once.
+    pub(super) closure_forms: [OnceCell<Result<Form, String>>; Width::COUNT],
 }
 
 impl ResolvedDomain {
@@ -509,7 +508,7 @@ impl ResolvedDomain {
             subject,
             per_width,
             forms: Default::default(),
-            intervals: Default::default(),
+            closure_forms: Default::default(),
         };
     }
 

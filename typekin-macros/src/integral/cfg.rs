@@ -901,9 +901,10 @@ impl Cfg {
         return Ok(());
     }
 
-    /// Closure proofs (`proven`) are on by default for every integer; the
-    /// budget (`Maker::proven`) then decides by the domain's interval
-    /// count, which `max_proof_budget` (implied by `prove = [..]`) raises.
+    /// Closure proofs (`proven`) are on by default for every integer; their
+    /// work (`Maker::proof_work`) bounds the operand parts each proof
+    /// evaluates, which `max_proof_budget` (implied by `prove = [..]`)
+    /// raises.
     fn settle_proven(
         &mut self,
         raw: Num,

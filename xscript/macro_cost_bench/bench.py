@@ -47,6 +47,15 @@ The shapes of the binding release (ADR 0001), 100 each:
   type (`Imports::Block`, its scope split around the friend's items);
 - `hole100`: `integral(domain = (1..=N) & !{3})`, whose validation writes
   `__value != 3`, so the expansion is written twice (`zz_quote::retrying`).
+
+The closure-proof shapes of ADR 0005:
+- `mul60`: 60 `integral(domain = mul(3) & ..=N)`, whose operations the
+  congruence rules decide;
+- `intervals200`: 10 `integral` whose domains are unions of 200 intervals,
+  over the proof's work budget, so its operands are widened;
+- `enum20`, `enum20prove`: 20 `u8` `integral(valid = is_even)` with a
+  `const fn` callback, without and with `prove = [add, sub, mul, bitand,
+  bitor, bitxor, shr]`, which rustc proves by enumeration.
 """
 
 import argparse
@@ -150,7 +159,33 @@ CASES = {
         lambda it: f"#[typekin::integral(domain = (1..={it + 5}) & !{{3}})]\n"
         f"pub struct H{it}(u32);\n",
     ),
+    "mul60": lambda: repeat(
+        60,
+        lambda it: f"#[typekin::integral(domain = mul(3) & ..={3 * it + 30})]\n"
+        f"pub struct M{it}(u32);\n",
+    ),
+    "intervals200": lambda: repeat(
+        10,
+        lambda it: "#[typekin::integral(domain = "
+        + " | ".join(f"{10 * k + it}..={10 * k + it + 4}" for k in range(200))
+        + f")]\npub struct V{it}(u32);\n",
+    ),
+    "enum20": lambda: ENUM_CALLBACK
+    + repeat(
+        20,
+        lambda it: "#[typekin::integral(valid = is_even)]\n"
+        f"pub struct E{it}(u8);\n",
+    ),
+    "enum20prove": lambda: ENUM_CALLBACK
+    + repeat(
+        20,
+        lambda it: "#[typekin::integral(valid = is_even, prove = [add, sub, "
+        "mul, bitand, bitor, bitxor, shr])]\n"
+        f"pub struct E{it}(u8);\n",
+    ),
 }
+
+ENUM_CALLBACK = "pub const fn is_even(value: u8) -> bool { value % 2 == 0 }\n"
 
 
 def manifest(

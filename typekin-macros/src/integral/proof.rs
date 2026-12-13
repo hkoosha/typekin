@@ -67,13 +67,14 @@ pub(crate) enum Proving {
     Api,
 }
 
-/// The intervals per width a domain may have for proofs by default
-/// (ADR 0005, Q11).
-const DEFAULT_BUDGET: usize = 8;
+/// The operand part pairs a closure proof may evaluate at each width by
+/// default (ADR 0005): the pairs of 8 parts. A domain with more parts is
+/// widened to fit (`domain::closure`, E27), never refused.
+pub(crate) const DEFAULT_WORK: usize = 64;
 
-/// The intervals per width a domain may have for proofs the user opts into;
-/// the analysis attempts no more (`domain::closure::MAX_INTERVALS`).
-const MAX_BUDGET: usize = 16;
+/// The operand part pairs a closure proof may evaluate where the user opts
+/// in (`with = max_proof_budget`, `prove = [...]`): the pairs of 16 parts.
+pub(crate) const MAX_WORK: usize = 256;
 
 impl Maker {
     /// The validation proofs read: the accepted domain's, or the API
@@ -178,39 +179,35 @@ impl Maker {
             return proven;
         }
         let proven = self.proof_validation().resolved().is_some_and(|it| {
-            return self.within_budget(it)
-                && it.closure(op, rhs, policy) == Closure::Proven;
+            return it.closure(op, rhs, policy, self.proof_work())
+                == Closure::Proven;
         });
         self.proofs.borrow_mut().push((key, proven));
         return proven;
     }
 
-    /// Whether `domain` is small enough for a proof: at most
-    /// `DEFAULT_BUDGET` intervals at every width, or `MAX_BUDGET` where the
+    /// The work a proof may do: `DEFAULT_WORK`, or `MAX_WORK` where the
     /// user opts in (`with = max_proof_budget`, `prove = [...]`). Cost grows
-    /// with the interval count, not the value count.
-    fn within_budget(
-        &self,
-        domain: &ResolvedDomain,
-    ) -> bool {
+    /// with the operand parts, not the value count; over it the operands
+    /// are widened.
+    fn proof_work(&self) -> usize {
         let cfg = &self.ctx.cfg;
-        let budget = match !cfg.prove.is_empty()
+        return match !cfg.prove.is_empty()
             || cfg.flags.has(IntegralFlag::MaxProofBudget)
         {
-            true => MAX_BUDGET,
-            false => DEFAULT_BUDGET,
+            true => MAX_WORK,
+            false => DEFAULT_WORK,
         };
-        return domain.interval_count().is_some_and(|it| it <= budget);
     }
 
-    /// Whether a §4.1 obligation `holds` of the domain, so a check typekin
-    /// adds (`sequential`'s) can go: without `checked`, with proofs
-    /// on and within budget, over a value field the wrapper owns
+    /// Whether a §4.1 obligation `holds` of the domain within the proof's
+    /// work, so a check typekin adds (`sequential`'s) can go: without
+    /// `checked`, with proofs on, over a value field the wrapper owns
     /// (`Cfg::owns_value`). `valid` callbacks only reject more values, so
     /// the domain alone decides.
     pub(crate) fn obligation(
         &self,
-        holds: impl FnOnce(&ResolvedDomain) -> bool,
+        holds: impl FnOnce(&ResolvedDomain, usize) -> bool,
     ) -> bool {
         let cfg = &self.ctx.cfg;
         return matches!(self.num, Num::Int(_))
@@ -220,7 +217,7 @@ impl Maker {
             && cfg
                 .validation
                 .resolved()
-                .is_some_and(|it| self.within_budget(it) && holds(it));
+                .is_some_and(|it| holds(it, self.proof_work()));
     }
 
     /// The right-hand side a proof about `operator` for `slot` ranges
@@ -428,19 +425,9 @@ impl Maker {
         if validation.refined() {
             self.check_prove_over(item, &target, rhs, &expression, validation)?;
         }
-        let over_budget = validation
-            .resolved()
-            .is_some_and(|it| !self.within_budget(it));
-        return match over_budget {
-            true => name.fail(format!(
-                "cannot prove `{expression}`: the domain has more than \
-                {MAX_BUDGET} intervals at some pointer width"
-            )),
-            false => name.fail(format!(
-                "cannot prove `{expression}`: typekin still validates its \
-                result"
-            )),
-        };
+        return name.fail(format!(
+            "cannot prove `{expression}`: typekin still validates its result"
+        ));
     }
 
     /// The structural shortcut, then the closure proof of `target` over
@@ -473,7 +460,7 @@ impl Maker {
             unreachable!("an integer domain is resolved before `prove`");
         };
         let domain = validation.domain_text();
-        let closure = resolved.closure(target.op, rhs, target.policy);
+        let closure = resolved.closure(target.op, rhs, target.policy, MAX_WORK);
         return closure_failure(
             item,
             expression,

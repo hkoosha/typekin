@@ -304,6 +304,39 @@ fn signed() {
     negation(&values, valid);
     each(&values, Signed::abs, valid);
 }
+
+#[typekin::integral(domain = mul(4))]
+pub struct Fourfold(u8);
+
+#[typekin::integral(domain = mul(3))]
+pub struct Triple(u8);
+
+#[typekin::integral(domain = mul(2))]
+pub struct Even(i8);
+
+#[test]
+fn fourfold() {
+    let values = members(Fourfold::try_make, u8::MIN..=u8::MAX);
+    let raws = (u8::MIN..=u8::MAX).collect::<Vec<_>>();
+    every_operator(&values, &raws, |it| Fourfold::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn triple() {
+    let values = members(Triple::try_make, u8::MIN..=u8::MAX);
+    let raws = (u8::MIN..=u8::MAX).collect::<Vec<_>>();
+    every_operator(&values, &raws, |it| Triple::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn even() {
+    let values = members(Even::try_make, i8::MIN..=i8::MAX);
+    let raws = (i8::MIN..=i8::MAX).collect::<Vec<_>>();
+    let valid = |it: &Even| Even::try_make(it.raw()).is_ok();
+    every_operator(&values, &raws, valid);
+    negation(&values, valid);
+    each(&values, Even::abs, valid);
+}
 "#,
 };
 
@@ -377,6 +410,38 @@ fn signed() {
     every_operator(&values, &raws, valid);
     negation(&values, valid);
 }
+
+#[typekin::wrapping(domain = mul(4))]
+pub struct Fourfold(u8);
+
+#[typekin::wrapping(domain = mul(3))]
+pub struct Triple(u8);
+
+#[typekin::wrapping(domain = mul(2))]
+pub struct Even(i8);
+
+#[test]
+fn fourfold() {
+    let values = members(Fourfold::try_make, u8::MIN..=u8::MAX);
+    let raws = (u8::MIN..=u8::MAX).collect::<Vec<_>>();
+    every_operator(&values, &raws, |it| Fourfold::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn triple() {
+    let values = members(Triple::try_make, u8::MIN..=u8::MAX);
+    let raws = (u8::MIN..=u8::MAX).collect::<Vec<_>>();
+    every_operator(&values, &raws, |it| Triple::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn even() {
+    let values = members(Even::try_make, i8::MIN..=i8::MAX);
+    let raws = (i8::MIN..=i8::MAX).collect::<Vec<_>>();
+    let valid = |it: &Even| Even::try_make(it.raw()).is_ok();
+    every_operator(&values, &raws, valid);
+    negation(&values, valid);
+}
 "#,
 };
 
@@ -441,6 +506,35 @@ fn negative() {
 fn signed() {
     let values = members(Signed::try_make, i8::MIN..=i8::MAX);
     let valid = |it: &Signed| Signed::try_make(it.raw()).is_ok();
+    additive(&values, valid);
+    negation(&values, valid);
+}
+
+#[typekin::sequential(domain = mul(4))]
+pub struct Fourfold(u8);
+
+#[typekin::sequential(domain = mul(3))]
+pub struct Triple(u8);
+
+#[typekin::sequential(domain = mul(2))]
+pub struct Even(i8);
+
+#[test]
+fn fourfold() {
+    let values = members(Fourfold::try_make, u8::MIN..=u8::MAX);
+    additive(&values, |it| Fourfold::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn triple() {
+    let values = members(Triple::try_make, u8::MIN..=u8::MAX);
+    additive(&values, |it| Triple::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn even() {
+    let values = members(Even::try_make, i8::MIN..=i8::MAX);
+    let valid = |it: &Even| Even::try_make(it.raw()).is_ok();
     additive(&values, valid);
     negation(&values, valid);
 }
@@ -511,6 +605,35 @@ fn signed() {
     additive(&values, valid);
     negation(&values, valid);
 }
+
+#[typekin::circular(domain = mul(4))]
+pub struct Fourfold(u8);
+
+#[typekin::circular(domain = mul(3))]
+pub struct Triple(u8);
+
+#[typekin::circular(domain = mul(2))]
+pub struct Even(i8);
+
+#[test]
+fn fourfold() {
+    let values = members(Fourfold::try_make, u8::MIN..=u8::MAX);
+    additive(&values, |it| Fourfold::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn triple() {
+    let values = members(Triple::try_make, u8::MIN..=u8::MAX);
+    additive(&values, |it| Triple::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn even() {
+    let values = members(Even::try_make, i8::MIN..=i8::MAX);
+    let valid = |it: &Even| Even::try_make(it.raw()).is_ok();
+    additive(&values, valid);
+    negation(&values, valid);
+}
 "#,
 };
 
@@ -575,6 +698,35 @@ fn negative() {
 fn signed() {
     let values = members(Signed::try_make, i8::MIN..=i8::MAX);
     let valid = |it: &Signed| Signed::try_make(it.raw()).is_ok();
+    additive(&values, valid);
+    negation(&values, valid);
+}
+
+#[typekin::delta(domain = mul(4))]
+pub struct Fourfold(u8);
+
+#[typekin::delta(domain = mul(3))]
+pub struct Triple(u8);
+
+#[typekin::delta(domain = mul(2))]
+pub struct Even(i8);
+
+#[test]
+fn fourfold() {
+    let values = members(Fourfold::try_make, u8::MIN..=u8::MAX);
+    additive(&values, |it| Fourfold::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn triple() {
+    let values = members(Triple::try_make, u8::MIN..=u8::MAX);
+    additive(&values, |it| Triple::try_make(it.raw()).is_ok());
+}
+
+#[test]
+fn even() {
+    let values = members(Even::try_make, i8::MIN..=i8::MAX);
+    let valid = |it: &Even| Even::try_make(it.raw()).is_ok();
     additive(&values, valid);
     negation(&values, valid);
 }

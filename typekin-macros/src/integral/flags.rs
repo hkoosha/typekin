@@ -514,8 +514,8 @@ pub(crate) enum IntegralFlag {
     NonZero,
     /// Closure proofs, on by default for every integer.
     Proven,
-    /// The closure-proof budget raised from `DEFAULT_BUDGET` to
-    /// `MAX_BUDGET` intervals at every width.
+    /// The closure-proof work raised from `DEFAULT_WORK` to `MAX_WORK`
+    /// operand part pairs at every width.
     MaxProofBudget,
     /// A checked form (`checked_*`) for every operation, also those that
     /// cannot fail.

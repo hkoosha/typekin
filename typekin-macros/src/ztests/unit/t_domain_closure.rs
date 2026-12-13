@@ -5,12 +5,17 @@ mod tests {
         ClosureOp,
         Policy,
         Rhs,
+        Rule,
         eval,
         evidenced,
     };
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
-    use crate::integral::proof::op_closure;
+    use crate::integral::proof::{
+        DEFAULT_WORK,
+        MAX_WORK,
+        op_closure,
+    };
     use crate::zmachinery::zz_forward::INT_TABLES;
     use crate::zmachinery::zz_values::{
         Int,
@@ -45,7 +50,12 @@ mod tests {
         rhs: Rhs,
         policy: Policy,
     ) -> Closure {
-        return resolved(source, subject).closure(op, rhs, policy);
+        return resolved(source, subject).closure(
+            op,
+            rhs,
+            policy,
+            DEFAULT_WORK,
+        );
     }
 
     fn int(value: i128) -> Int {
@@ -87,7 +97,7 @@ mod tests {
 
         for (op, policy, rhs) in asked {
             assert!(
-                evidenced(op, policy, rhs),
+                evidenced(Rule::Intervals, op, policy, rhs),
                 "{op:?} {policy:?} {rhs:?} has no written evidence"
             );
         }
@@ -159,45 +169,129 @@ mod tests {
     }
 
     #[test]
-    fn holes_count_as_intervals() {
-        let source = "..=100 & !{10} & !{20}";
-        let domain = resolved(source, N::U008);
-
-        assert_eq!(domain.interval_count(), Some(3), "{source}");
-    }
-
-    #[test]
-    fn divisible_atom_is_ineligible() {
+    fn divisible_atom_is_closed_under_checked_add() {
         let source = "mul(3)";
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Div,
+            ClosureOp::Add,
             Rhs::SameDomain,
+            Policy::Checked,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn divisible_atom_is_closed_under_checked_mul() {
+        let source = "mul(3)";
+        let closure = closure(
+            source,
+            N::I016,
+            ClosureOp::Mul,
+            Rhs::SameDomain,
+            Policy::Checked,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn divisible_atom_is_not_closed_under_a_primitive_add() {
+        let source = "mul(3)";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::Add,
+            Rhs::Full,
             Policy::Checked,
         );
 
         assert_eq!(
             closure,
-            Closure::Ineligible(String::from("mul(3)")),
+            Closure::Refuted {
+                lhs: int(0),
+                rhs: Some(int(1)),
+                result: int(1),
+                width: Width::W16,
+                all_widths: true,
+            },
             "{source}"
         );
     }
 
     #[test]
-    fn negated_divisible_atom_is_ineligible() {
+    fn power_of_two_multiples_survive_wrapping() {
+        let source = "mul(4)";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::Add,
+            Rhs::SameDomain,
+            Policy::Wrapping,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn other_multiples_do_not_survive_wrapping() {
+        let source = "mul(3)";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::Add,
+            Rhs::SameDomain,
+            Policy::Wrapping,
+        );
+
+        assert_eq!(
+            closure,
+            Closure::Refuted {
+                lhs: int(3),
+                rhs: Some(int(255)),
+                result: int(2),
+                width: Width::W16,
+                all_widths: true,
+            },
+            "{source}"
+        );
+    }
+
+    #[test]
+    fn single_value_scales_the_modulus() {
+        let source = "{2} | mul(4)";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::Mul,
+            Rhs::SameDomain,
+            Policy::Checked,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn negated_divisible_atom_is_eligible() {
         let source = "..=100 & !mul(3)";
         let closure = closure(
             source,
             N::U008,
-            ClosureOp::Div,
+            ClosureOp::Add,
             Rhs::SameDomain,
             Policy::Checked,
         );
 
         assert_eq!(
             closure,
-            Closure::Ineligible(String::from("!mul(3)")),
+            Closure::Refuted {
+                lhs: int(1),
+                rhs: Some(int(2)),
+                result: int(3),
+                width: Width::W16,
+                all_widths: true,
+            },
             "{source}"
         );
     }
@@ -250,7 +344,7 @@ mod tests {
 
     #[test]
     fn lens_with_argument_renders_its_call() {
-        let source = "rem_euclid(16) in {3}";
+        let source = "rem_euclid(2000) in {3}";
         let closure = closure(
             source,
             N::U032,
@@ -261,7 +355,25 @@ mod tests {
 
         assert_eq!(
             closure,
-            Closure::Ineligible(String::from("rem_euclid(16) in {3}")),
+            Closure::Ineligible(String::from("rem_euclid(2000) in {3}")),
+            "{source}"
+        );
+    }
+
+    #[test]
+    fn atom_without_a_form_is_named_beside_one_with() {
+        let source = "mul(3) & count_ones in {1}";
+        let closure = closure(
+            source,
+            N::U032,
+            ClosureOp::Div,
+            Rhs::SameDomain,
+            Policy::Checked,
+        );
+
+        assert_eq!(
+            closure,
+            Closure::Ineligible(String::from("count_ones in {1}")),
             "{source}"
         );
     }
@@ -294,6 +406,7 @@ mod tests {
             ClosureOp::Midpoint,
             Rhs::SameDomain,
             Policy::Checked,
+            DEFAULT_WORK,
         );
 
         assert_eq!(closure, Closure::Proven, "{source}");
@@ -479,6 +592,113 @@ mod tests {
                 lhs: int(1),
                 rhs: Some(int(16)),
                 result: int(17),
+                width: Width::W16,
+                all_widths: true,
+            },
+            "{source}"
+        );
+    }
+
+    #[test]
+    fn bitor_keeps_low_bits_clear() {
+        let source = "mul(16)";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::BitOr,
+            Rhs::SameDomain,
+            Policy::Wrapping,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn bitand_by_primitive_can_clear_every_bit() {
+        let source = "mul(16) & 32..";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::BitAnd,
+            Rhs::Full,
+            Policy::Wrapping,
+        );
+
+        assert!(
+            matches!(closure, Closure::Refuted { result, .. } if result == int(0)),
+            "{source}: {closure:?}"
+        );
+    }
+
+    #[test]
+    fn bitxor_keeps_even_values_even() {
+        let source = "mul(2)";
+        let closure = closure(
+            source,
+            N::I008,
+            ClosureOp::BitXor,
+            Rhs::SameDomain,
+            Policy::Wrapping,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn shl_keeps_low_bits_clear() {
+        let source = "mul(16)";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::Shl,
+            Rhs::Shift,
+            Policy::Wrapping,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    #[test]
+    fn shl_out_of_a_small_interval_is_not_closed() {
+        let source = "..=15";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::Shl,
+            Rhs::Shift,
+            Policy::Checked,
+        );
+
+        assert_eq!(
+            closure,
+            Closure::Refuted {
+                lhs: int(1),
+                rhs: Some(int(4)),
+                result: int(16),
+                width: Width::W16,
+                all_widths: true,
+            },
+            "{source}"
+        );
+    }
+
+    #[test]
+    fn shr_moves_low_bits_out_of_a_class() {
+        let source = "..=15 & mul(4)";
+        let closure = closure(
+            source,
+            N::U008,
+            ClosureOp::Shr,
+            Rhs::Shift,
+            Policy::Checked,
+        );
+
+        assert_eq!(
+            closure,
+            Closure::Refuted {
+                lhs: int(4),
+                rhs: Some(int(1)),
+                result: int(2),
                 width: Width::W16,
                 all_widths: true,
             },
@@ -692,34 +912,70 @@ mod tests {
         );
     }
 
+    /// Zero and the values from 16 with every tenth one left out: 25
+    /// pieces, whose products are 0 or overflow.
+    const HOLED_HIGH: &str = "{0} | 16.. & !{20, 30, 40, 50, 60, 70, 80, 90, \
+        100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, \
+        240, 250}";
+
     #[test]
-    fn domain_beyond_interval_cap_is_unknown() {
-        let source = "-1..=0 | 2..=2 | -3..=-3 | 4..=4 | -5..=-5 | 6..=6 | -7..=-7 | 8..=8 | -9..=-9 | 10..=10 | -11..=-11 | 12..=12 | -13..=-13 | 14..=14 | -15..=-15 | 16..=16 | -17..=-17";
+    fn domain_over_the_work_is_proven_by_widening() {
+        let source = HOLED_HIGH;
         let closure = closure(
             source,
-            N::I008,
-            ClosureOp::Not,
-            Rhs::Unary,
+            N::U008,
+            ClosureOp::Mul,
+            Rhs::SameDomain,
             Policy::Checked,
         );
 
-        assert_eq!(
-            closure,
-            Closure::Unknown {
-                lo: int(-128),
-                hi: int(127),
-                width: Width::W16,
-            },
-            "{source}"
+        assert_eq!(closure, Closure::Proven, "{source}");
+    }
+
+    /// The masks `2^k - 1` up to 1023: eleven points closed under `&`, of
+    /// which widening to eight parts joins 0 to 7 into one interval.
+    const MASKS: &str = "{0, 1, 3, 7, 15, 31, 63, 127, 255, 511, 1023}";
+
+    #[test]
+    fn widening_can_lose_a_proof() {
+        let source = MASKS;
+        let closure = closure(
+            source,
+            N::U016,
+            ClosureOp::BitAnd,
+            Rhs::SameDomain,
+            Policy::Wrapping,
         );
+
+        assert!(
+            matches!(closure, Closure::Unknown { .. }),
+            "{source}: {closure:?}"
+        );
+    }
+
+    #[test]
+    fn more_work_keeps_the_parts_apart() {
+        let source = MASKS;
+        let closure = resolved(source, N::U016).closure(
+            ClosureOp::BitAnd,
+            Rhs::SameDomain,
+            Policy::Wrapping,
+            MAX_WORK,
+        );
+
+        assert_eq!(closure, Closure::Proven, "{source}");
     }
 
     #[test]
     fn refutation_recomputes_outside_domain() {
         let source = "..=100";
         let domain = resolved(source, N::U008);
-        let closure =
-            domain.closure(ClosureOp::Add, Rhs::SameDomain, Policy::Checked);
+        let closure = domain.closure(
+            ClosureOp::Add,
+            Rhs::SameDomain,
+            Policy::Checked,
+            DEFAULT_WORK,
+        );
         let Closure::Refuted {
             lhs,
             rhs: Some(rhs),
@@ -989,7 +1245,7 @@ mod tests {
         /// Endpoints combined into every `lo..=hi` domain.
         const ENDPOINTS: &[&str];
         const UNIONS: &[&str];
-        /// Holes and lenses whose exact form is a union of intervals.
+        /// Holes, lenses, and periodic atoms: domains with an exact form.
         const SHAPED: &[&str];
 
         fn all() -> Vec<Self>;
@@ -1036,6 +1292,12 @@ mod tests {
             "div_euclid(10) in 2..=5",
             "isqrt !in {7}",
             "leading_zeros in 2..=4",
+            "mul(3)",
+            "mul(4)",
+            "mul(4) & 10..=200",
+            "..=100 & !mul(3)",
+            "{2} | mul(4)",
+            "rem_euclid(8) in {1, 5}",
         ];
 
         fn all() -> Vec<Self> {
@@ -1090,6 +1352,11 @@ mod tests {
             "is_positive",
             "abs_diff(-100) in 50..",
             "div_euclid(10) in -5..=5",
+            "mul(3)",
+            "mul(4)",
+            "-64..=64 & mul(8)",
+            "!mul(2)",
+            "{-3} | mul(6)",
         ];
 
         fn all() -> Vec<Self> {
@@ -1289,7 +1556,7 @@ mod tests {
                 .iter()
                 .filter(|it| rhs != Rhs::SameDomain || case.valid(it.unwrap()))
                 .collect::<Vec<_>>();
-            let closure = case.domain.closure(op, rhs, policy);
+            let closure = case.domain.closure(op, rhs, policy, DEFAULT_WORK);
             match closure {
                 Closure::Proven => {
                     for a in &lhs_values {
@@ -2026,6 +2293,52 @@ mod tests {
             ClosureOp::UnboundedShr,
             Policy::Wrapping,
             |a: u8, s| Some(a.unbounded_shr(s)),
+        );
+    }
+
+    #[test]
+    fn u8_checked_shl_amount_is_sound() {
+        assert_shift_sound(ClosureOp::Shl, Policy::Checked, |a: u8, s| {
+            a.checked_shl(s)
+        });
+    }
+
+    #[test]
+    fn u8_wrapping_shl_amount_is_sound() {
+        assert_shift_sound(ClosureOp::Shl, Policy::Wrapping, |a: u8, s| {
+            Some(a.wrapping_shl(s))
+        });
+    }
+
+    #[test]
+    fn u8_unbounded_shl_amount_is_sound() {
+        assert_shift_sound(
+            ClosureOp::UnboundedShl,
+            Policy::Checked,
+            |a: u8, s| Some(a.unbounded_shl(s)),
+        );
+    }
+
+    #[test]
+    fn u8_eval_matches_checked_shl() {
+        assert_shift_eval(ClosureOp::Shl, Policy::Checked, |a: u8, s| {
+            a.checked_shl(s)
+        });
+    }
+
+    #[test]
+    fn u8_eval_matches_wrapping_shl() {
+        assert_shift_eval(ClosureOp::Shl, Policy::Wrapping, |a: u8, s| {
+            Some(a.wrapping_shl(s))
+        });
+    }
+
+    #[test]
+    fn u8_eval_matches_unbounded_shl() {
+        assert_shift_eval(
+            ClosureOp::UnboundedShl,
+            Policy::Checked,
+            |a: u8, s| Some(a.unbounded_shl(s)),
         );
     }
 
@@ -2870,6 +3183,52 @@ mod tests {
             ClosureOp::UnboundedShr,
             Policy::Wrapping,
             |a: i8, s| Some(a.unbounded_shr(s)),
+        );
+    }
+
+    #[test]
+    fn i8_checked_shl_amount_is_sound() {
+        assert_shift_sound(ClosureOp::Shl, Policy::Checked, |a: i8, s| {
+            a.checked_shl(s)
+        });
+    }
+
+    #[test]
+    fn i8_wrapping_shl_amount_is_sound() {
+        assert_shift_sound(ClosureOp::Shl, Policy::Wrapping, |a: i8, s| {
+            Some(a.wrapping_shl(s))
+        });
+    }
+
+    #[test]
+    fn i8_unbounded_shl_amount_is_sound() {
+        assert_shift_sound(
+            ClosureOp::UnboundedShl,
+            Policy::Checked,
+            |a: i8, s| Some(a.unbounded_shl(s)),
+        );
+    }
+
+    #[test]
+    fn i8_eval_matches_checked_shl() {
+        assert_shift_eval(ClosureOp::Shl, Policy::Checked, |a: i8, s| {
+            a.checked_shl(s)
+        });
+    }
+
+    #[test]
+    fn i8_eval_matches_wrapping_shl() {
+        assert_shift_eval(ClosureOp::Shl, Policy::Wrapping, |a: i8, s| {
+            Some(a.wrapping_shl(s))
+        });
+    }
+
+    #[test]
+    fn i8_eval_matches_unbounded_shl() {
+        assert_shift_eval(
+            ClosureOp::UnboundedShl,
+            Policy::Checked,
+            |a: i8, s| Some(a.unbounded_shl(s)),
         );
     }
 
@@ -3774,6 +4133,38 @@ mod tests {
     }
 
     #[test]
+    fn u128_checked_shl_amount_is_sound() {
+        assert_shift_sound(ClosureOp::Shl, Policy::Checked, |a: u128, s| {
+            a.checked_shl(s)
+        });
+    }
+
+    #[test]
+    fn u128_wrapping_shl_amount_is_sound() {
+        assert_shift_sound(ClosureOp::Shl, Policy::Wrapping, |a: u128, s| {
+            Some(a.wrapping_shl(s))
+        });
+    }
+
+    #[test]
+    fn u128_unbounded_shl_amount_is_sound() {
+        assert_shift_sound(
+            ClosureOp::UnboundedShl,
+            Policy::Checked,
+            |a: u128, s| Some(a.unbounded_shl(s)),
+        );
+    }
+
+    #[test]
+    fn u128_eval_matches_unbounded_shl() {
+        assert_shift_eval(
+            ClosureOp::UnboundedShl,
+            Policy::Checked,
+            |a: u128, s| Some(a.unbounded_shl(s)),
+        );
+    }
+
+    #[test]
     fn u128_checked_neg_is_sound() {
         assert_unary_sound(ClosureOp::Neg, Policy::Checked, |a: u128| {
             a.checked_neg()
@@ -4622,6 +5013,38 @@ mod tests {
             ClosureOp::UnboundedShr,
             Policy::Wrapping,
             |a: i128, s| Some(a.unbounded_shr(s)),
+        );
+    }
+
+    #[test]
+    fn i128_checked_shl_amount_is_sound() {
+        assert_shift_sound(ClosureOp::Shl, Policy::Checked, |a: i128, s| {
+            a.checked_shl(s)
+        });
+    }
+
+    #[test]
+    fn i128_wrapping_shl_amount_is_sound() {
+        assert_shift_sound(ClosureOp::Shl, Policy::Wrapping, |a: i128, s| {
+            Some(a.wrapping_shl(s))
+        });
+    }
+
+    #[test]
+    fn i128_unbounded_shl_amount_is_sound() {
+        assert_shift_sound(
+            ClosureOp::UnboundedShl,
+            Policy::Checked,
+            |a: i128, s| Some(a.unbounded_shl(s)),
+        );
+    }
+
+    #[test]
+    fn i128_eval_matches_unbounded_shl() {
+        assert_shift_eval(
+            ClosureOp::UnboundedShl,
+            Policy::Checked,
+            |a: i128, s| Some(a.unbounded_shl(s)),
         );
     }
 

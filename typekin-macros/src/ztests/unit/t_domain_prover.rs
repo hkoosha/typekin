@@ -24,6 +24,11 @@ mod machinery {
         Rhs,
         analyze,
     };
+    use crate::domain::within::{
+        Form,
+        Piece,
+        first_member,
+    };
     use crate::zmachinery::zz_values::{
         Int,
         IntTy,
@@ -51,9 +56,11 @@ mod machinery {
         ClosureOp::Midpoint,
     ];
 
-    pub(crate) const SHIFTS: [ClosureOp; 2] = [
+    pub(crate) const SHIFTS: [ClosureOp; 4] = [
         ClosureOp::Shr,
         ClosureOp::UnboundedShr,
+        ClosureOp::Shl,
+        ClosureOp::UnboundedShl,
     ];
 
     pub(crate) const UNARY: [ClosureOp; 4] = [
@@ -211,7 +218,10 @@ mod machinery {
             ClosureOp::Abs => {
                 a.checked_abs().map_or_else(|| beyond(true), value)
             }
-            ClosureOp::Shr | ClosureOp::UnboundedShr => {
+            ClosureOp::Shr
+            | ClosureOp::UnboundedShr
+            | ClosureOp::Shl
+            | ClosureOp::UnboundedShl => {
                 unreachable!("shifts are evaluated by `shift`")
             }
         };
@@ -251,7 +261,10 @@ mod machinery {
             },
             ClosureOp::Not => value(!a & mask(ty.bits)),
             ClosureOp::Abs => value(a),
-            ClosureOp::Shr | ClosureOp::UnboundedShr => {
+            ClosureOp::Shr
+            | ClosureOp::UnboundedShr
+            | ClosureOp::Shl
+            | ClosureOp::UnboundedShl => {
                 unreachable!("shifts are evaluated by `shift`")
             }
         };
@@ -303,10 +316,11 @@ mod machinery {
         return it;
     }
 
-    /// A shift by `amount`: `Shr` masks under `Wrapping` (the amount
-    /// modulo the width) and has no value past the width otherwise;
-    /// `UnboundedShr` shifts every amount past the width (negative ones
-    /// included) by the width.
+    /// A shift by `amount`: `Shr` and `Shl` mask under `Wrapping` (the
+    /// amount modulo the width) and have no value past the width otherwise;
+    /// `UnboundedShr` and `UnboundedShl` shift every amount past the width
+    /// (negative ones included) by the width. A left shift drops the bits
+    /// past the width.
     fn shift(
         op: ClosureOp,
         policy: Policy,
@@ -316,18 +330,26 @@ mod machinery {
     ) -> Option<Int> {
         let bits = ty.bits as u128;
         let in_range = !amount.is_negative() && amount.magnitude() < bits;
-        let by = match (op, policy) {
-            (ClosureOp::Shr, Policy::Wrapping) => {
+        let unbounded =
+            matches!(op, ClosureOp::UnboundedShr | ClosureOp::UnboundedShl);
+        let by = match (unbounded, policy) {
+            (false, Policy::Wrapping) => {
                 let rest = amount.magnitude() % bits;
                 match amount.is_negative() && rest != 0 {
                     true => bits - rest,
                     false => rest,
                 }
             }
-            (ClosureOp::Shr, _) if !in_range => return None,
-            (ClosureOp::UnboundedShr, _) if !in_range => bits,
+            (false, _) if !in_range => return None,
+            (true, _) if !in_range => bits,
             _ => amount.magnitude(),
         };
+        if matches!(op, ClosureOp::Shl | ClosureOp::UnboundedShl) {
+            return Some(match by >= 128 {
+                true => Int::NonNegative(0),
+                false => reduce(ty, lhs.pattern() << by),
+            });
+        }
         if ty.signed {
             let a = lhs.to_i128();
             return Some(Int::from_i128(match by >= 128 {
@@ -352,7 +374,7 @@ mod machinery {
         lhs: Int,
         rhs: Option<Int>,
     ) -> Option<Int> {
-        if matches!(op, ClosureOp::Shr | ClosureOp::UnboundedShr) {
+        if SHIFTS.contains(&op) {
             let amount = rhs.expect("a shift has an amount");
             return shift(op, policy, ty, lhs, amount);
         }
@@ -454,20 +476,121 @@ mod machinery {
         return result;
     }
 
+    /// The moduli of the class generators: powers of two, which survive
+    /// wrapping, and others, which do not.
+    pub(crate) const MODULI: [u128; 5] = [
+        2,
+        3,
+        4,
+        5,
+        8,
+    ];
+
+    /// The members of `residue`'s class modulo `modulus` in `ty`.
+    fn class_members(
+        ty: IntTy,
+        modulus: u128,
+        residue: u128,
+    ) -> Vec<Int> {
+        let step = Int::NonNegative(modulus);
+        return values(ty)
+            .into_iter()
+            .filter(|it| {
+                let rest = it.checked_rem_euclid(step).expect("a modulus");
+                return rest.magnitude() == residue;
+            })
+            .collect();
+    }
+
+    /// Every range of every class of `modulus` in `ty`.
+    fn class_ranges(
+        ty: IntTy,
+        modulus: u128,
+    ) -> Vec<Piece> {
+        let mut result = Vec::new();
+        for residue in 0..modulus {
+            let members = class_members(ty, modulus, residue);
+            for (index, lo) in members.iter().enumerate() {
+                for hi in &members[index..] {
+                    result.push(Piece {
+                        residue,
+                        lo: *lo,
+                        hi: *hi,
+                    });
+                }
+            }
+        }
+        return result;
+    }
+
+    /// Every form of one residue class over a range (`mul(m) & lo..=hi`
+    /// shifted), for each of `MODULI`.
+    pub(crate) fn classes(ty: IntTy) -> Vec<Form> {
+        let mut result = Vec::new();
+        for modulus in MODULI {
+            for piece in class_ranges(ty, modulus) {
+                result.push(Form {
+                    modulus,
+                    pieces: vec![piece],
+                });
+            }
+        }
+        return result;
+    }
+
+    /// Every form of two residue classes of the moduli 2, 3, and 4, each
+    /// over its own range (`!mul(3)` cut to ranges).
+    pub(crate) fn class_unions(ty: IntTy) -> Vec<Form> {
+        let mut result = Vec::new();
+        for modulus in [
+            2,
+            3,
+            4,
+        ] {
+            let ranges = class_ranges(ty, modulus);
+            for first in &ranges {
+                for second in &ranges {
+                    if first.residue < second.residue {
+                        result.push(Form {
+                            modulus,
+                            pieces: vec![
+                                *first,
+                                *second,
+                            ],
+                        });
+                    }
+                }
+            }
+        }
+        return result;
+    }
+
+    /// Interval domains as forms of modulus 1.
+    pub(crate) fn forms(domains: Vec<Vec<(Int, Int)>>) -> Vec<Form> {
+        return domains
+            .into_iter()
+            .map(|it| Form::of_intervals(&IntervalSet::new(it)))
+            .collect();
+    }
+
     pub(crate) fn holds(
-        domain: &[(Int, Int)],
+        domain: &Form,
         value: Int,
     ) -> bool {
-        return domain.iter().any(|(lo, hi)| *lo <= value && value <= *hi);
+        return domain.contains(value);
     }
 
     /// Every member of a small domain.
-    pub(crate) fn members(domain: &[(Int, Int)]) -> Vec<Int> {
-        return domain
+    pub(crate) fn members(domain: &Form) -> Vec<Int> {
+        let step = domain.modulus as usize;
+        let mut result = domain
+            .pieces
             .iter()
-            .flat_map(|(lo, hi)| lo.to_i128()..=hi.to_i128())
+            .flat_map(|it| (it.lo.to_i128()..=it.hi.to_i128()).step_by(step))
             .map(Int::from_i128)
-            .collect();
+            .collect::<Vec<_>>();
+        result.sort();
+        return result;
     }
 
     /// Every right-hand operand of a small domain of `ty`: the domain's
@@ -475,7 +598,7 @@ mod machinery {
     /// width (the semantics repeat beyond it), or none.
     fn operands(
         ty: IntTy,
-        domain: &[(Int, Int)],
+        domain: &Form,
         rhs: Rhs,
     ) -> Vec<Option<Int>> {
         return match rhs {
@@ -512,7 +635,7 @@ mod machinery {
     /// admits.
     pub(crate) fn admits(
         ty: IntTy,
-        domain: &[(Int, Int)],
+        domain: &Form,
         rhs: Rhs,
         operand: Option<Int>,
     ) -> bool {
@@ -530,7 +653,7 @@ mod machinery {
     pub(crate) fn assert_refutation(
         case: &str,
         ty: IntTy,
-        domain: &[(Int, Int)],
+        domain: &Form,
         (op, rhs, policy): (ClosureOp, Rhs, Policy),
         (lhs, operand, result): (Int, Option<Int>, Int),
     ) {
@@ -557,7 +680,7 @@ mod machinery {
         fn lhs(
             self,
             ty: IntTy,
-            domain: &[(Int, Int)],
+            domain: &Form,
         ) -> Vec<Int> {
             return match self {
                 Self::Every => members(domain),
@@ -568,7 +691,7 @@ mod machinery {
         fn rhs(
             self,
             ty: IntTy,
-            domain: &[(Int, Int)],
+            domain: &Form,
             rhs: Rhs,
         ) -> Vec<Option<Int>> {
             return match (self, rhs) {
@@ -592,24 +715,35 @@ mod machinery {
         }
     }
 
-    /// Each interval's ends, their neighbors inside, and its quarters.
+    /// Each piece's ends, the members next to them, and its quarters, moved
+    /// up to the next member of the piece's class.
     pub(crate) fn samples(
         ty: IntTy,
-        domain: &[(Int, Int)],
+        domain: &Form,
     ) -> Vec<Int> {
+        let step = Int::NonNegative(domain.modulus);
         let mut result = Vec::new();
-        for (lo, hi) in domain {
+        for Piece { residue, lo, hi } in &domain.pieces {
+            let (lo, hi) = (*lo, *hi);
             let span = hi.pattern().wrapping_sub(lo.pattern());
-            for quarter in 0..=4 {
-                let offset = span / 4 * quarter;
-                result.push(reduce(ty, lo.pattern().wrapping_add(offset)));
+            let mut near = (0..=4)
+                .map(|quarter| {
+                    let offset = span / 4 * quarter;
+                    return reduce(ty, lo.pattern().wrapping_add(offset));
+                })
+                .collect::<Vec<_>>();
+            near.extend(lo.checked_add(step));
+            near.extend(hi.checked_sub(step));
+            for it in near {
+                result.extend(
+                    first_member(it, *residue, domain.modulus)
+                        .filter(|it| lo <= *it && *it <= hi),
+                );
             }
             result.extend([
-                *lo,
-                *hi,
+                lo,
+                hi,
             ]);
-            result.extend(lo.successor().filter(|it| it <= hi));
-            result.extend(hi.predecessor().filter(|it| it >= lo));
         }
         result.sort();
         result.dedup();
@@ -664,22 +798,16 @@ mod machinery {
     }
 
     /// The prover's verdict on `domain` at each pointer width (`types`; the
-    /// domain lies in the narrowest), checked against the reference on
-    /// `operands`.
+    /// domain lies in the narrowest), with at most `work` operand part
+    /// pairs, checked against the reference on `operands`.
     pub(crate) fn verify(
         types: [IntTy; Width::COUNT],
-        domain: &[(Int, Int)],
+        domain: &Form,
         combo: (ClosureOp, Rhs, Policy),
-        operands: Operands,
+        (operands, work): (Operands, usize),
         tally: &Tally,
     ) {
         let (op, rhs, policy) = combo;
-        let set = IntervalSet::new(domain.to_vec());
-        let sets = [
-            set.clone(),
-            set.clone(),
-            set,
-        ];
         let case = || {
             let bits = types.map(|it| it.bits);
             let signed = types[0].signed;
@@ -688,7 +816,7 @@ mod machinery {
                 {policy:?}"
             );
         };
-        match analyze(op, rhs, policy, types, &sets) {
+        match analyze(op, rhs, policy, types, [domain; 3], work) {
             Closure::Proven => {
                 for ty in types {
                     let right = operands.rhs(ty, domain, rhs);
@@ -744,11 +872,22 @@ mod machinery {
     }
 
     /// Every combination on every domain, spread over the machine's
-    /// threads.
+    /// threads, without widening.
     pub(crate) fn sweep(
         types: [IntTy; Width::COUNT],
-        domains: &[Vec<(Int, Int)>],
+        domains: &[Form],
         operands: Operands,
+    ) -> Tally {
+        return sweep_widened(types, domains, operands, usize::MAX);
+    }
+
+    /// `sweep` with at most `work` operand part pairs, so that operands of
+    /// more parts are widened (E27).
+    pub(crate) fn sweep_widened(
+        types: [IntTy; Width::COUNT],
+        domains: &[Form],
+        operands: Operands,
+        work: usize,
     ) -> Tally {
         let combos = combos();
         let tally = Tally::default();
@@ -766,6 +905,7 @@ mod machinery {
                         }
                         let combo = combos[index % combos.len()];
                         let domain = &domains[index / combos.len()];
+                        let operands = (operands, work);
                         verify(types, domain, combo, operands, &tally);
                     }
                 });
@@ -829,6 +969,9 @@ mod reference {
             (Shr, Checked) => a.checked_shr(amount),
             (Shr, Wrapping) => Some(a.wrapping_shr(amount)),
             (UnboundedShr, _) => Some(a.unbounded_shr(amount)),
+            (Shl, Checked) => a.checked_shl(amount),
+            (Shl, Wrapping) => Some(a.wrapping_shl(amount)),
+            (UnboundedShl, _) => Some(a.unbounded_shl(amount)),
             (Neg, Checked) => a.checked_neg(),
             (Neg, Wrapping) => Some(a.wrapping_neg()),
             (Not, _) => Some(!a),
@@ -875,6 +1018,9 @@ mod reference {
             (Shr, Checked) => a.checked_shr(amount),
             (Shr, Wrapping) => Some(a.wrapping_shr(amount)),
             (UnboundedShr, _) => Some(a.unbounded_shr(amount)),
+            (Shl, Checked) => a.checked_shl(amount),
+            (Shl, Wrapping) => Some(a.wrapping_shl(amount)),
+            (UnboundedShl, _) => Some(a.unbounded_shl(amount)),
             (Neg, Checked) => a.checked_neg(),
             (Neg, Wrapping) => Some(a.wrapping_neg()),
             (Neg, Saturating) => Some(a.saturating_neg()),
@@ -1024,7 +1170,8 @@ mod reference {
 }
 
 /// The prover against the reference on every domain of one interval, and
-/// of two, of narrow types: the slice the fast set runs.
+/// of two, of narrow types, and on every form of one residue class: the
+/// slice the fast set runs.
 #[cfg(test)]
 mod sweeps {
     use super::machinery::*;
@@ -1033,25 +1180,27 @@ mod sweeps {
     #[test]
     fn unsigned_four_bit_intervals() {
         let ty = IntTy::of(false, 4);
-        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
     fn signed_four_bit_intervals() {
         let ty = IntTy::of(true, 4);
-        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
     fn unsigned_four_bit_unions() {
         let ty = IntTy::of(false, 4);
-        sweep([ty; 3], &unions(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(unions(ty)), Operands::Every).assert_decisive();
     }
 
     #[test]
     fn signed_four_bit_unions() {
         let ty = IntTy::of(true, 4);
-        sweep([ty; 3], &unions(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(unions(ty)), Operands::Every).assert_decisive();
     }
 
     /// Pointer-sized types: the domain of the narrowest width, 4, 5, and 6
@@ -1064,7 +1213,8 @@ mod sweeps {
             6,
         ]
         .map(|bits| IntTy::of(false, bits));
-        sweep(types, &intervals(types[0]), Operands::Every).assert_decisive();
+        sweep(types, &forms(intervals(types[0])), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
@@ -1075,12 +1225,65 @@ mod sweeps {
             6,
         ]
         .map(|bits| IntTy::of(true, bits));
-        sweep(types, &intervals(types[0]), Operands::Every).assert_decisive();
+        sweep(types, &forms(intervals(types[0])), Operands::Every)
+            .assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_four_bit_classes() {
+        let ty = IntTy::of(false, 4);
+        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_four_bit_classes() {
+        let ty = IntTy::of(true, 4);
+        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_pointer_width_classes() {
+        let types = [
+            4,
+            5,
+            6,
+        ]
+        .map(|bits| IntTy::of(false, bits));
+        sweep(types, &classes(types[0]), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_pointer_width_classes() {
+        let types = [
+            4,
+            5,
+            6,
+        ]
+        .map(|bits| IntTy::of(true, bits));
+        sweep(types, &classes(types[0]), Operands::Every).assert_decisive();
+    }
+
+    /// Widened to one part (E27): every operand is the hull of the domain
+    /// in its joined class, checked against the exact domain.
+    #[test]
+    fn unsigned_four_bit_unions_widened() {
+        let ty = IntTy::of(false, 4);
+        let domains = forms(unions(ty));
+        sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
+    }
+
+    #[test]
+    fn signed_four_bit_unions_widened() {
+        let ty = IntTy::of(true, 4);
+        let domains = forms(unions(ty));
+        sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
     }
 }
 
 /// The full sweep, which the slow set runs: every domain of one interval of
-/// 5- and 6-bit types, of two of 5-bit ones, and pointer-sized unions.
+/// 5- and 6-bit types, of two of 5-bit ones, and pointer-sized unions; every
+/// form of one residue class of 5- and 6-bit types, and of two of 4- and
+/// 5-bit ones.
 #[cfg(all(test, feature = "default"))]
 mod full_sweeps {
     use super::machinery::*;
@@ -1089,37 +1292,41 @@ mod full_sweeps {
     #[test]
     fn unsigned_five_bit_intervals() {
         let ty = IntTy::of(false, 5);
-        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
     fn signed_five_bit_intervals() {
         let ty = IntTy::of(true, 5);
-        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
     fn unsigned_six_bit_intervals() {
         let ty = IntTy::of(false, 6);
-        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
     fn signed_six_bit_intervals() {
         let ty = IntTy::of(true, 6);
-        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
     fn unsigned_five_bit_unions() {
         let ty = IntTy::of(false, 5);
-        sweep([ty; 3], &unions(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(unions(ty)), Operands::Every).assert_decisive();
     }
 
     #[test]
     fn signed_five_bit_unions() {
         let ty = IntTy::of(true, 5);
-        sweep([ty; 3], &unions(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(unions(ty)), Operands::Every).assert_decisive();
     }
 
     #[test]
@@ -1130,7 +1337,8 @@ mod full_sweeps {
             6,
         ]
         .map(|bits| IntTy::of(false, bits));
-        sweep(types, &unions(types[0]), Operands::Every).assert_decisive();
+        sweep(types, &forms(unions(types[0])), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
@@ -1141,19 +1349,84 @@ mod full_sweeps {
             6,
         ]
         .map(|bits| IntTy::of(true, bits));
-        sweep(types, &unions(types[0]), Operands::Every).assert_decisive();
+        sweep(types, &forms(unions(types[0])), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
     fn unsigned_eight_bit_intervals() {
         let ty = IntTy::of(false, 8);
-        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
+            .assert_decisive();
     }
 
     #[test]
     fn signed_eight_bit_intervals() {
         let ty = IntTy::of(true, 8);
-        sweep([ty; 3], &intervals(ty), Operands::Every).assert_decisive();
+        sweep([ty; 3], &forms(intervals(ty)), Operands::Every)
+            .assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_five_bit_classes() {
+        let ty = IntTy::of(false, 5);
+        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_five_bit_classes() {
+        let ty = IntTy::of(true, 5);
+        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_six_bit_classes() {
+        let ty = IntTy::of(false, 6);
+        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_six_bit_classes() {
+        let ty = IntTy::of(true, 6);
+        sweep([ty; 3], &classes(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_four_bit_class_unions() {
+        let ty = IntTy::of(false, 4);
+        sweep([ty; 3], &class_unions(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_four_bit_class_unions() {
+        let ty = IntTy::of(true, 4);
+        sweep([ty; 3], &class_unions(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_five_bit_class_unions() {
+        let ty = IntTy::of(false, 5);
+        sweep([ty; 3], &class_unions(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn signed_five_bit_class_unions() {
+        let ty = IntTy::of(true, 5);
+        sweep([ty; 3], &class_unions(ty), Operands::Every).assert_decisive();
+    }
+
+    #[test]
+    fn unsigned_four_bit_class_unions_widened() {
+        let ty = IntTy::of(false, 4);
+        let domains = class_unions(ty);
+        sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
+    }
+
+    #[test]
+    fn signed_four_bit_class_unions_widened() {
+        let ty = IntTy::of(true, 4);
+        let domains = class_unions(ty);
+        sweep_widened([ty; 3], &domains, Operands::Every, 1).assert_decisive();
     }
 }
 
@@ -1174,6 +1447,8 @@ mod facts {
     };
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
+    use crate::domain::within::Form;
+    use crate::integral::proof::DEFAULT_WORK;
     use crate::zmachinery::zz_values::{
         Int,
         IntTy,
@@ -1183,7 +1458,7 @@ mod facts {
     };
 
     /// Written domains: intervals and unions, holes and lenses whose values
-    /// are intervals, and periodic or bit-counting forms that are not.
+    /// are intervals, periodic forms, and bit-counting ones without a form.
     const SOURCES: &[&str] = &[
         "1..=100",
         "..=100",
@@ -1225,6 +1500,8 @@ mod facts {
         "rem_euclid(16) in {3}",
         "count_ones in {1}",
         "trailing_zeros in 1..",
+        "mul(4) & 10..=200",
+        "(mul(3) & ..=60) | 100..=110",
     ];
 
     const SUBJECTS: [N; 4] = [
@@ -1258,25 +1535,25 @@ mod facts {
     }
 
     #[test]
-    fn intervals_agree_with_membership() {
+    fn closure_forms_agree_with_membership() {
         let mut eligible = 0;
         for (source, subject, domain) in corpus() {
             for width in Width::ALL {
-                let Ok(set) = domain.intervals(width)
+                let Ok(form) = domain.closure_form(width)
                 else {
                     continue;
                 };
                 eligible += 1;
                 for value in values(subject.at(width)) {
                     assert_eq!(
-                        set.contains(value),
+                        form.contains(value),
                         domain.contains(value, width),
                         "{source} as {subject:?}: {value} at {width} bits"
                     );
                 }
             }
         }
-        assert!(eligible > 0, "no domain has intervals");
+        assert!(eligible > 0, "no domain has a form");
     }
 
     #[test]
@@ -1331,6 +1608,7 @@ mod facts {
         let combos = fit_questions();
         for domain in domains {
             let set = IntervalSet::new(domain.clone());
+            let valid = members(&Form::of_intervals(&set));
             for (op, rhs) in &combos {
                 if !fits_in(*op, *rhs, ty, &set) {
                     overflowing += 1;
@@ -1339,12 +1617,12 @@ mod facts {
                 fitting += 1;
                 let right = match rhs {
                     Rhs::SameDomain => {
-                        members(domain).into_iter().map(Some).collect()
+                        valid.iter().copied().map(Some).collect()
                     }
                     Rhs::Full => values(ty).into_iter().map(Some).collect(),
                     _ => vec![None],
                 };
-                for lhs in members(domain) {
+                for lhs in valid.iter().copied() {
                     for operand in &right {
                         let result = exact(*op, ty, lhs, *operand);
                         let inside = match result {
@@ -1400,7 +1678,7 @@ mod facts {
                 .filter(|it| domain.contains(*it, Width::W64))
                 .collect::<Vec<_>>();
             for (op, rhs) in fit_questions() {
-                if !domain.fits(op, rhs) {
+                if !domain.fits(op, rhs, DEFAULT_WORK) {
                     overflowing += 1;
                     continue;
                 }
@@ -1823,9 +2101,16 @@ mod float_facts {
 #[cfg(test)]
 mod wide {
     use super::machinery::*;
+    use crate::domain::within::{
+        Form,
+        Piece,
+        first_member,
+        last_member,
+    };
     use crate::zmachinery::zz_values::{
         Int,
         IntTy,
+        IntervalSet,
     };
 
     /// splitmix64: a fixed seed gives the same domains on every run.
@@ -1874,20 +2159,50 @@ mod wide {
         return (a.min(b), a.max(b));
     }
 
-    /// `count` domains of `ty`, one interval or two with a gap between.
+    /// The moduli of wide class forms.
+    const WIDE_MODULI: [u128; 7] = [
+        2,
+        3,
+        4,
+        6,
+        8,
+        16,
+        1000,
+    ];
+
+    /// `count` domains of `ty`: one interval, two with a gap between, or
+    /// one residue class over an interval.
     pub(crate) fn domains(
         ty: IntTy,
         count: usize,
         seed: u64,
-    ) -> Vec<Vec<(Int, Int)>> {
+    ) -> Vec<Form> {
         let mut random = SplitMix(seed);
         let pool = pool(ty);
         let mut result = Vec::with_capacity(count);
         while result.len() < count {
             let first = interval(&mut random, ty, &pool);
-            if random.below(2) == 0 {
-                result.push(vec![first]);
-                continue;
+            match random.below(3) {
+                0 => {
+                    result.push(Form::of_intervals(&IntervalSet::new(vec![
+                        first,
+                    ])));
+                    continue;
+                }
+                1 => {
+                    let modulus = WIDE_MODULI[random.below(WIDE_MODULI.len())];
+                    let residue = random.next() as u128 % modulus;
+                    let lo = first_member(first.0, residue, modulus);
+                    let hi = last_member(first.1, residue, modulus);
+                    if let Some(lo) = lo.filter(|it| *it <= hi) {
+                        result.push(Form {
+                            modulus,
+                            pieces: vec![Piece { residue, lo, hi }],
+                        });
+                    }
+                    continue;
+                }
+                _ => {}
             }
             let second = interval(&mut random, ty, &pool);
             let (low, high) = match first.0 <= second.0 {
@@ -1896,10 +2211,10 @@ mod wide {
             };
             let gap = low.1.successor().and_then(Int::successor);
             if gap.is_some_and(|it| it <= high.0) {
-                result.push(vec![
+                result.push(Form::of_intervals(&IntervalSet::new(vec![
                     low,
                     high,
-                ]);
+                ])));
             }
         }
         return result;

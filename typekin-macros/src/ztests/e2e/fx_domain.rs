@@ -121,3 +121,37 @@ pub struct Spread(i32);
 /// A domain with a hole: its values are two intervals.
 #[typekin::integral(domain = ..=100 & !{50}, prove = isqrt)]
 pub struct HoledPercent(u8);
+
+/// Multiples of 3 with checked arithmetic: sums, differences, and products
+/// stay multiples where they do not overflow (ADR 0005 E17, E18).
+#[typekin::sequential(
+    domain = mul(3),
+    with = core_strict,
+    prove = [add, sub, strict_mul],
+)]
+pub struct CheckedTriple(u8);
+
+/// Multiples of 4 with wrapping arithmetic: 4 divides 256, so wrapped sums,
+/// differences, and products stay multiples (E20).
+#[typekin::integral(
+    domain = mul(4),
+    with = core_wrapping,
+    prove = [add, sub, mul, wrapping_add, wrapping_sub, wrapping_mul],
+)]
+pub struct Quad(u8);
+
+/// Multiples of 16: the low four bits stay clear under the bit operators
+/// and `<<` (ADR 0005 E22-E24).
+#[typekin::integral(domain = mul(16), prove = [bitand, bitor, bitxor, shl])]
+pub struct Sixteenths(u8);
+
+/// Zero and the values from 16 with every tenth one left out: 25 pieces,
+/// over the proof's work, so `prove` widens them (ADR 0005 E27); products of
+/// two nonzero values overflow.
+#[typekin::sequential(
+    domain = {0} | 16.. & !{20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130,
+        140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250},
+    with = core_strict,
+    prove = [strict_mul],
+)]
+pub struct SparseHigh(u8);

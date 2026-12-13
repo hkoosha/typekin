@@ -1,18 +1,21 @@
 //! Closure proofs: whether every result of an operation on valid operands is
-//! valid, decided per pointer width with interval arithmetic over the
-//! resolved domain.
+//! valid, decided per pointer width over the domain's exact form.
 //!
-//! A domain is eligible when, at every width, its values are a union of
-//! intervals: written as intervals on the value itself, or with holes and
-//! lenses whose exact form (`ResolvedDomain::values`) has modulus 1. Each
-//! operand interval is split at zero, every pair of sub-intervals gets a
+//! A domain is eligible when, at every width, its values have a form
+//! (`domain::within`): its plain intervals on the value are one of modulus
+//! 1, and holes, lenses, and periodic atoms such as `mul` are read by
+//! sampling. Each piece of the form is an operand part: the members of one
+//! residue class in a range, split at zero. Every pair of parts gets a
 //! sound result hull (exact corners where the operation is monotone on the
-//! pair), the arithmetic policy maps the hull into the type, and the
-//! operation is proven when every hull lies in one domain interval. A wrong
-//! proof lets release builds store an invalid value, so every rule must
-//! stay a sound over-approximation; anything else is "not proven". When the
-//! proof fails, concrete operands near interval endpoints are evaluated
-//! exactly to find a counterexample.
+//! pair) and a congruence (where written evidence covers the operation),
+//! the arithmetic policy maps both into the type, and the operation is
+//! proven when every result part lies in the exact form, by the subset
+//! check `Within` proofs share. A wrong proof lets release builds store an
+//! invalid value, so every rule must stay a sound over-approximation;
+//! anything else is "not proven". When the proof fails, concrete operands
+//! near piece ends are evaluated exactly to find a counterexample.
+
+use std::cell::OnceCell;
 
 use proc_macro2::TokenStream;
 
@@ -22,6 +25,18 @@ use crate::domain::int::{
     RNode,
     ResolvedDomain,
 };
+use crate::domain::within::{
+    Form,
+    MAX_PIECES,
+    first_member,
+    last_member,
+};
+use crate::domain::within_const::{
+    __TypekinWithin,
+    __TypekinWithinPiece,
+    __typekin_within_gcd,
+    __typekin_within_subset,
+};
 use crate::zmachinery::zz_values::{
     Int,
     IntTy,
@@ -29,8 +44,8 @@ use crate::zmachinery::zz_values::{
     Width,
 };
 
-/// Above this many intervals per operand, no proof is attempted.
-const MAX_INTERVALS: usize = 16;
+/// The pieces whose ends supply counterexample candidates.
+const CANDIDATE_PIECES: usize = 16;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ClosureOp {
@@ -50,6 +65,11 @@ pub(crate) enum ClosureOp {
     /// Amounts at or beyond the bit width give 0 (non-negative) or -1
     /// (negative).
     UnboundedShr,
+    /// Any shift amount: `<<`, `checked_shl`, `wrapping_shl`, `strict_shl`,
+    /// `overflowing_shl`; bits shifted past the width are lost.
+    Shl,
+    /// Amounts at or beyond the bit width give 0.
+    UnboundedShl,
     Neg,
     Not,
     Abs,
@@ -80,21 +100,35 @@ pub(crate) enum Rhs {
     SameDomain,
     /// A raw primitive or friend relation: any value of the subject type.
     Full,
-    /// A shift amount (any non-negative amount); only for Shr/UnboundedShr.
+    /// A shift amount (any non-negative amount); only for shifts.
     Shift,
     /// Unary operations (Neg, Not, Abs, Isqrt).
     Unary,
+}
+
+impl Rhs {
+    /// How many parts the domain's operands may have for `work` part pairs
+    /// (E27): a same-type right-hand side ranges over the domain too, so
+    /// the pairs are its square; any other is one part, or none.
+    fn parts(
+        self,
+        work: usize,
+    ) -> usize {
+        return match self {
+            Self::SameDomain => work.isqrt(),
+            Self::Full | Self::Shift | Self::Unary => work,
+        }
+        .max(1);
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Closure {
     /// Every result of a valid operand is valid, at every pointer width.
     Proven,
-    /// The domain's values are not a union of intervals that typekin can
-    /// derive (plain intervals, or a form of modulus 1); holds the first
-    /// atom that is not a plain interval, rendered approximately as written
-    /// (e.g. `mul(3)`, `!mul(3)`, `rem_euclid(16) in {3}`, `count_ones in
-    /// {1}`).
+    /// The domain's values have no form at some width (`within::Opaque`);
+    /// holds the first atom without one, rendered approximately as written
+    /// (e.g. `count_ones in {1}`).
     Ineligible(String),
     /// A concrete counterexample: operands in range, result outside the
     /// domain. `all_widths`: the same operands give the same invalid result
@@ -110,10 +144,23 @@ pub(crate) enum Closure {
     Unknown { lo: Int, hi: Int, width: Width },
 }
 
-/// One row of written evidence: the combinations of an operation, the
-/// policies and the right-hand sides its lemmas cover (ADR 0005, "written
-/// evidence").
+/// What a row of written evidence licenses (ADR 0005, "written evidence").
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Rule {
+    /// Result hulls: the interval analysis and the policy (E1-E8, E16,
+    /// E21), which every proof needs.
+    Intervals,
+    /// Result congruences (E17-E20); without, a result part has none.
+    Congruences,
+    /// Known bits of results (E22-E24, E26); without, a result part's bits
+    /// are unknown.
+    KnownBits,
+}
+
+/// One row of written evidence: the rule, and the combinations of an
+/// operation, the policies and the right-hand sides its lemmas cover.
 struct Evidence {
+    rule: Rule,
     ops: &'static [ClosureOp],
     policies: &'static [Policy],
     rhs: &'static [Rhs],
@@ -121,20 +168,26 @@ struct Evidence {
 
 /// The combinations with written evidence. Only these may be proven, and
 /// every combination the prover asks is one of them. Each lemma holds
-/// under every policy (E8 maps a hull through each), so a row lists the
-/// operations it covers and their right-hand sides.
+/// under every policy (E8 and E20 map a result through each), so a row
+/// lists the operations it covers and their right-hand sides.
 const EVIDENCE: &[Evidence] = {
     use ClosureOp::*;
     use Policy::*;
     use Rhs::*;
+    use Rule::*;
     const EVERY: &[Policy] = &[
         Checked,
         Wrapping,
         Saturating,
     ];
+    const BINARY: &[Rhs] = &[
+        SameDomain,
+        Full,
+    ];
     &[
-        // E1-E3, E8.
+        // E1-E3, E8, E16, E21.
         Evidence {
+            rule: Intervals,
             ops: &[
                 Add,
                 Sub,
@@ -144,38 +197,32 @@ const EVIDENCE: &[Evidence] = {
                 Midpoint,
             ],
             policies: EVERY,
-            rhs: &[
-                SameDomain,
-                Full,
-            ],
+            rhs: BINARY,
         },
-        // E1, E2, E4, E8.
+        // E1, E2, E4, E8, E16, E21.
         Evidence {
+            rule: Intervals,
             ops: &[
                 Rem,
                 RemEuclid,
             ],
             policies: EVERY,
-            rhs: &[
-                SameDomain,
-                Full,
-            ],
+            rhs: BINARY,
         },
-        // E1, E2, E5, E8.
+        // E1, E2, E5, E8, E16, E21.
         Evidence {
+            rule: Intervals,
             ops: &[
                 BitAnd,
                 BitOr,
                 BitXor,
             ],
             policies: EVERY,
-            rhs: &[
-                SameDomain,
-                Full,
-            ],
+            rhs: BINARY,
         },
-        // E1, E2, E6, E8: E6 bounds any set of amounts.
+        // E1, E2, E6, E8, E16, E21: E6 bounds any set of amounts.
         Evidence {
+            rule: Intervals,
             ops: &[
                 Shr,
                 UnboundedShr,
@@ -183,8 +230,19 @@ const EVIDENCE: &[Evidence] = {
             policies: EVERY,
             rhs: &[Shift],
         },
-        // E1, E2, E7, E8.
+        // E1, E2, E6, E8, E16, E21, E25: the left-shift hull.
         Evidence {
+            rule: Intervals,
+            ops: &[
+                Shl,
+                UnboundedShl,
+            ],
+            policies: EVERY,
+            rhs: &[Shift],
+        },
+        // E1, E2, E7, E8, E16, E21.
+        Evidence {
+            rule: Intervals,
             ops: &[
                 Neg,
                 Not,
@@ -194,17 +252,60 @@ const EVIDENCE: &[Evidence] = {
             policies: EVERY,
             rhs: &[Unary],
         },
+        // E17, E20.
+        Evidence {
+            rule: Congruences,
+            ops: &[
+                Add,
+                Sub,
+            ],
+            policies: EVERY,
+            rhs: BINARY,
+        },
+        // E18, E19, E20.
+        Evidence {
+            rule: Congruences,
+            ops: &[Mul],
+            policies: EVERY,
+            rhs: BINARY,
+        },
+        // E22, E23, E26.
+        Evidence {
+            rule: KnownBits,
+            ops: &[
+                BitAnd,
+                BitOr,
+                BitXor,
+            ],
+            policies: EVERY,
+            rhs: BINARY,
+        },
+        // E22, E24, E26.
+        Evidence {
+            rule: KnownBits,
+            ops: &[
+                Shr,
+                UnboundedShr,
+                Shl,
+                UnboundedShl,
+            ],
+            policies: EVERY,
+            rhs: &[Shift],
+        },
     ]
 };
 
-/// Whether written evidence covers `op` under `policy` with `rhs`.
+/// Whether written evidence covers `rule` for `op` under `policy` with
+/// `rhs`.
 pub(crate) fn evidenced(
+    rule: Rule,
     op: ClosureOp,
     policy: Policy,
     rhs: Rhs,
 ) -> bool {
     return EVIDENCE.iter().any(|it| {
-        return it.ops.contains(&op)
+        return it.rule == rule
+            && it.ops.contains(&op)
             && it.policies.contains(&policy)
             && it.rhs.contains(&rhs);
     });
@@ -216,7 +317,19 @@ impl ClosureOp {
     }
 
     pub(crate) fn is_shift(self) -> bool {
-        return matches!(self, Self::Shr | Self::UnboundedShr);
+        return matches!(
+            self,
+            Self::Shr | Self::UnboundedShr | Self::Shl | Self::UnboundedShl
+        );
+    }
+
+    /// Amounts at or beyond the width act as the width itself.
+    fn unbounded(self) -> bool {
+        return matches!(self, Self::UnboundedShr | Self::UnboundedShl);
+    }
+
+    fn shifts_left(self) -> bool {
+        return matches!(self, Self::Shl | Self::UnboundedShl);
     }
 
     /// The divisor must not be zero.
@@ -329,7 +442,10 @@ fn exact(
             }
         })),
         ClosureOp::Isqrt => lhs.isqrt().map(Ext::Exact),
-        ClosureOp::Shr | ClosureOp::UnboundedShr => {
+        ClosureOp::Shr
+        | ClosureOp::UnboundedShr
+        | ClosureOp::Shl
+        | ClosureOp::UnboundedShl => {
             unreachable!("shifts are evaluated by `shift`")
         }
     };
@@ -344,22 +460,25 @@ fn shift(
 ) -> Option<Int> {
     let bits = Int::NonNegative(ty.bits as u128);
     let in_range = !amount.is_negative() && amount < bits;
-    let amount = match (op, policy) {
-        (ClosureOp::Shr, Policy::Wrapping) => amount
+    let amount = match (op.unbounded(), policy) {
+        (false, Policy::Wrapping) => amount
             .checked_rem_euclid(bits)
             .expect("nonzero width")
             .magnitude() as u32,
-        (ClosureOp::Shr, _) => match in_range {
+        (false, _) => match in_range {
             true => amount.magnitude() as u32,
             false => return None,
         },
         // A negative amount converted to `u32` is at least the width.
-        _ => match in_range {
+        (true, _) => match in_range {
             true => amount.magnitude() as u32,
             false => ty.bits,
         },
     };
-    return Some(lhs.shr_floor(amount));
+    return Some(match op.shifts_left() {
+        true => ty.wrap(lhs.pattern().checked_shl(amount).unwrap_or(0)),
+        false => lhs.shr_floor(amount),
+    });
 }
 
 /// Exact semantics of one operation on concrete operands of the type `ty`;
@@ -412,13 +531,16 @@ pub(crate) fn eval(
 
 impl ResolvedDomain {
     /// Every result of `op` on valid operands is valid at every width, a
-    /// counterexample, or neither. Every combination the prover asks has
-    /// written evidence (`EVIDENCE`; a unit test checks the reachable ones).
+    /// counterexample, or neither, with at most `work` operand part pairs
+    /// at each width (operands over it are widened, E27). Every combination
+    /// the prover asks has written evidence (`EVIDENCE`; a unit test checks
+    /// the reachable ones).
     pub(crate) fn closure(
         &self,
         op: ClosureOp,
         rhs: Rhs,
         policy: Policy,
+        work: usize,
     ) -> Closure {
         match rhs {
             Rhs::Unary => assert!(op.is_unary(), "{op:?} is binary"),
@@ -428,27 +550,29 @@ impl ResolvedDomain {
             }
         }
         assert!(
-            evidenced(op, policy, rhs),
+            evidenced(Rule::Intervals, op, policy, rhs),
             "{op:?} {policy:?} {rhs:?} has no written evidence"
         );
 
-        let mut domains = Vec::with_capacity(Width::COUNT);
+        let mut forms = Vec::with_capacity(Width::COUNT);
         for width in Width::ALL {
-            match self.intervals(width) {
-                Ok(it) => domains.push(it.clone()),
+            match self.closure_form(width) {
+                Ok(it) => forms.push(it),
                 Err(atom) => return Closure::Ineligible(atom.clone()),
             }
         }
+        let forms = forms.try_into().expect("a form per width");
 
         let types = Width::ALL.map(|width| self.subject.at(width));
-        return analyze(op, rhs, policy, types, &domains);
+        return analyze(op, rhs, policy, types, forms, work);
     }
 
     /// Every valid value below the type's maximum has a valid successor at
     /// every width: the domain is one interval up to the maximum there.
     pub(crate) fn successor_closed(&self) -> bool {
-        return self.every_width(|ty, it| {
-            return matches!(&it[..], [(_, hi)] if *hi == ty.max);
+        return self.every_width(|ty, form| {
+            return form.modulus == 1
+                && matches!(&form.pieces[..], [it] if it.hi == ty.max);
         });
     }
 
@@ -457,82 +581,73 @@ impl ResolvedDomain {
     /// positive one (`0`'s is itself).
     pub(crate) fn signum_closed(&self) -> bool {
         let zero = Int::NonNegative(0);
-        return self.every_width(|_, it| {
-            let (Some((lo, _)), Some((_, hi))) = (it.first(), it.last())
+        return self.every_width(|_, form| {
+            let Some((lo, hi)) = form.hull()
             else {
                 return true;
             };
-            return (*lo >= zero || it.contains(Int::Negative(1)))
-                && (*hi <= zero || it.contains(Int::NonNegative(1)));
+            return (lo >= zero || form.contains(Int::Negative(1)))
+                && (hi <= zero || form.contains(Int::NonNegative(1)));
         });
     }
 
-    /// The domain's values at `width` as intervals: its plain intervals on
-    /// the value, else its exact form where that has modulus 1 (E15), else
-    /// the first atom that is not a plain interval. Holes and lenses count
-    /// the intervals they leave against the budget. Computed once per
-    /// `analysis`.
-    pub(crate) fn intervals(
+    /// The domain's values at `width` as closure proofs read them: its
+    /// plain intervals on the value as a form of modulus 1, else its exact
+    /// form (E15, E16), else the first atom without a form. Computed once
+    /// per `analysis`.
+    pub(crate) fn closure_form(
         &self,
         width: Width,
-    ) -> Result<&IntervalSet, &String> {
+    ) -> Result<&Form, &String> {
         let index = self.analysis(width);
-        return self.intervals[index]
+        return self.closure_forms[index]
             .get_or_init(|| {
                 let node = &self.per_width[index];
-                if let Some(it) = plain_intervals(node, self.subject.at(width))
-                {
-                    return Ok(IntervalSet::new(it));
-                }
-                let atom = blocking_atom(node, self.subject.at(width));
-                // A period above 1 is never read as intervals; skip its
-                // sampling.
-                if !self.segments(width).is_ok_and(|(_, modulus)| modulus == 1)
-                {
-                    return Err(atom);
+                let ty = self.subject.at(width);
+                if let Some(it) = plain_intervals(node, ty) {
+                    return Ok(Form::of_intervals(&IntervalSet::new(it)));
                 }
                 return match self.values(width) {
-                    Ok(form) if form.modulus == 1 => Ok(IntervalSet::new(
-                        form.pieces.iter().map(|it| (it.lo, it.hi)).collect(),
-                    )),
-                    _ => Err(atom),
+                    Ok(form) => Ok(form.clone()),
+                    Err(_) => Err(blocking_atom(node, ty, &|it| {
+                        return self.node_values(it, width).is_ok();
+                    })),
                 };
             })
             .as_ref();
     }
 
-    /// At every width, the domain is a union of intervals that `holds`
-    /// accepts with the width's type.
+    /// At every width, the domain has a form that `holds` accepts with the
+    /// width's type.
     fn every_width(
         &self,
-        holds: impl Fn(IntTy, &IntervalSet) -> bool,
+        holds: impl Fn(IntTy, &Form) -> bool,
     ) -> bool {
         return Width::ALL.into_iter().all(|width| {
             let ty = self.subject.at(width);
-            return self.intervals(width).is_ok_and(|it| holds(ty, it));
+            return self.closure_form(width).is_ok_and(|it| holds(ty, it));
         });
-    }
-
-    /// The most intervals the domain has at any width; `None` where they
-    /// are not a union of intervals.
-    pub(crate) fn interval_count(&self) -> Option<usize> {
-        let mut most = 0;
-        for width in Width::ALL {
-            most = most.max(self.intervals(width).ok()?.len());
-        }
-        return Some(most);
     }
 
     /// Every exact result of `op` on valid operands (`rhs`) lies in the
     /// type at every width (E13): `op` cannot overflow, so its wrapping form
     /// computes it exactly. A zero divisor yields nothing here; the caller
-    /// excludes it.
+    /// excludes it. The hulls of the operand parts, widened to `work`
+    /// (E27), hold every valid value.
     pub(crate) fn fits(
         &self,
         op: ClosureOp,
         rhs: Rhs,
+        work: usize,
     ) -> bool {
-        return self.every_width(|ty, domain| fits_in(op, rhs, ty, domain));
+        return self.every_width(|ty, form| {
+            if form.pieces.len() > MAX_PIECES {
+                return false;
+            }
+            let parts = widened(form, rhs.parts(work));
+            let hulls = parts.iter().map(|it| it.hull()).collect();
+            return fits_in(op, rhs, ty, &IntervalSet::new(hulls));
+        });
     }
 
     /// The domain rejects, at every width, the value `value` gives for that
@@ -547,35 +662,60 @@ impl ResolvedDomain {
     }
 }
 
-/// The interval analysis behind `ResolvedDomain::closure`, on the domain's
-/// intervals `domains` at each pointer width, whose types are `types`: the
-/// operation is proven, refuted, or unknown. Any width of type works, so
-/// typekin's own tests verify the prover once on every domain of types
-/// narrower than `u8` (ADR 0005); the caller has checked the evidence.
+/// The analysis behind `ResolvedDomain::closure`, on the domain's exact
+/// form `forms` at each pointer width, whose types are `types`, with at
+/// most `work` operand part pairs: the operation is proven, refuted, or
+/// unknown. Any width of type works, so typekin's own tests verify the
+/// prover once on every domain of types narrower than `u8` (ADR 0005); the
+/// caller has checked the evidence.
 pub(crate) fn analyze(
     op: ClosureOp,
     rhs: Rhs,
     policy: Policy,
     types: [IntTy; Width::COUNT],
-    domains: &[IntervalSet],
+    forms: [&Form; Width::COUNT],
+    work: usize,
 ) -> Closure {
     let analysis = Analysis {
         op,
         rhs,
         policy,
         types,
-        domains,
+        forms,
+        parts: rhs.parts(work),
+        congruent: evidenced(Rule::Congruences, op, policy, rhs),
+        known: evidenced(Rule::KnownBits, op, policy, rhs),
     };
+    // A width with the type and the form of an earlier one (every width of
+    // a fixed-width type) has its verdict and its counterexamples.
+    let same = Width::ALL.map(|width| {
+        let index = width.index();
+        return (0..index).find(|it| {
+            let (one, other) = (types[*it], types[index]);
+            return one.signed == other.signed
+                && one.bits == other.bits
+                && std::ptr::eq(forms[*it], forms[index]);
+        });
+    });
+    let mut verdicts = Vec::<Result<(), (Int, Int)>>::with_capacity(3);
+    for width in Width::ALL {
+        verdicts.push(match same[width.index()] {
+            Some(it) => verdicts[it],
+            None => analysis.prove(width),
+        });
+    }
     let failures = Width::ALL
         .into_iter()
-        .filter_map(|width| {
-            return analysis.prove(width).err().map(|hull| (width, hull));
-        })
+        .zip(verdicts)
+        .filter_map(|(width, it)| it.err().map(|hull| (width, hull)))
         .collect::<Vec<_>>();
     if failures.is_empty() {
         return Closure::Proven;
     }
     for (width, _) in &failures {
+        if same[width.index()].is_some() {
+            continue;
+        }
         if let Some(refuted) = analysis.refute(*width) {
             return refuted;
         }
@@ -592,10 +732,14 @@ pub(crate) fn fits_in(
     ty: IntTy,
     domain: &IntervalSet,
 ) -> bool {
+    let parts = domain
+        .iter()
+        .filter_map(|(lo, hi)| Part::new(*lo, *hi, ANY))
+        .collect::<Vec<_>>();
     let right = match rhs {
-        Rhs::SameDomain => domain.clone(),
-        Rhs::Full => IntervalSet::new(vec![(ty.min, ty.max)]),
-        Rhs::Shift | Rhs::Unary => IntervalSet::new(Vec::new()),
+        Rhs::SameDomain => parts.clone(),
+        Rhs::Full => vec![Part::full(ty)],
+        Rhs::Shift | Rhs::Unary => Vec::new(),
     };
     let inside = |hull: Option<(Ext, Ext)>| {
         return hull.is_none_or(|(lo, hi)| {
@@ -603,9 +747,11 @@ pub(crate) fn fits_in(
         });
     };
     let right = operand_parts(op, &right);
-    return split(domain).into_iter().all(|a| match op.is_unary() {
-        true => inside(unary(op, ty, a)),
-        false => right.iter().all(|b| inside(binary(op, ty, a, *b))),
+    return split(&parts).into_iter().all(|a| match op.is_unary() {
+        true => inside(unary(op, ty, a.hull())),
+        false => right
+            .iter()
+            .all(|b| inside(binary(op, ty, a.hull(), b.hull()))),
     });
 }
 
@@ -637,21 +783,24 @@ pub(crate) fn plain_intervals(
     };
 }
 
-/// The first atom of `node`, which `plain_intervals` rejects, that is not a
-/// plain interval: an `&&` of plain intervals is one atom.
+/// The first atom of `node`, which `plain_intervals` rejects, that has no
+/// form (`readable`): an `&&` of plain intervals is one atom, and a list
+/// whose items each have one but which together have none is its own.
 fn blocking_atom(
     node: &RNode,
     ty: IntTy,
+    readable: &impl Fn(&RNode) -> bool,
 ) -> String {
     let first = |items: &[RNode]| {
         return items
             .iter()
-            .find(|it| plain_intervals(it, ty).is_none())
-            .map(|it| blocking_atom(it, ty));
+            .find(|it| plain_intervals(it, ty).is_none() && !readable(it))
+            .map(|it| blocking_atom(it, ty, readable));
     };
     return match node {
-        RNode::Or(items) => first(items).expect("an item is not plain"),
-        RNode::And(items) => first(items).unwrap_or_else(|| render(node)),
+        RNode::Or(items) | RNode::And(items) => {
+            first(items).unwrap_or_else(|| render(node))
+        }
         _ => render(node),
     };
 }
@@ -758,7 +907,479 @@ fn render(node: &RNode) -> String {
 }
 
 // =============================================================================
-// Interval analysis
+// Parts and congruences
+
+/// What every value of a part leaves modulo a modulus (E17-E20): `Exact`
+/// for a part of one value (modulus 0 in the lemmas), and a modulus of 1
+/// (`ANY`) says nothing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Congruence {
+    Exact(Int),
+    Class { modulus: u128, residue: u128 },
+}
+
+const ANY: Congruence = Congruence::Class {
+    modulus: 1,
+    residue: 0,
+};
+
+impl Congruence {
+    /// The modulus and a member: modulus 0 for an exact value.
+    fn pair(self) -> (u128, Int) {
+        return match self {
+            Self::Exact(it) => (0, it),
+            Self::Class { modulus, residue } => {
+                (modulus, Int::NonNegative(residue))
+            }
+        };
+    }
+
+    /// `x ≡ value (mod modulus)`, `x = value` for modulus 0; `ANY` where
+    /// `value` overflowed `Int`.
+    fn of(
+        modulus: u128,
+        value: Option<Int>,
+    ) -> Self {
+        let Some(value) = value
+        else {
+            return ANY;
+        };
+        if modulus == 0 {
+            return Self::Exact(value);
+        }
+        let residue = value
+            .checked_rem_euclid(Int::NonNegative(modulus))
+            .expect("a nonzero modulus");
+        return Self::Class {
+            modulus,
+            residue: residue.magnitude(),
+        };
+    }
+
+    /// E17: `a + b` and `a - b` modulo `gcd(m₁, m₂)`.
+    fn add(
+        self,
+        that: Self,
+        negated: bool,
+    ) -> Self {
+        let ((m1, x1), (m2, x2)) = (self.pair(), that.pair());
+        let value = match negated {
+            true => x1.checked_sub(x2),
+            false => x1.checked_add(x2),
+        };
+        return Self::of(__typekin_within_gcd(m1, m2), value);
+    }
+
+    /// E18: `a · b` modulo `gcd(m₁m₂, m₁x₂, m₂x₁)` for members `x₁`, `x₂`;
+    /// for an exact `b = k` (E19) that is `m₁·|k|`. `ANY` where a product
+    /// overflows.
+    fn mul(
+        self,
+        that: Self,
+    ) -> Self {
+        let ((m1, x1), (m2, x2)) = (self.pair(), that.pair());
+        let mut modulus = 0;
+        for product in [
+            m1.checked_mul(m2),
+            m1.checked_mul(x2.magnitude()),
+            m2.checked_mul(x1.magnitude()),
+        ] {
+            let Some(product) = product
+            else {
+                return ANY;
+            };
+            modulus = __typekin_within_gcd(modulus, product);
+        }
+        return Self::of(modulus, x1.checked_mul(x2));
+    }
+
+    /// E20: wrapping subtracts multiples of `2^bits`, which keep a class
+    /// whose modulus divides `2^bits` (a power of two up to it).
+    fn wrapped(
+        self,
+        ty: IntTy,
+    ) -> Self {
+        return match self {
+            Self::Class { modulus, .. }
+                if modulus.is_power_of_two()
+                    && modulus.trailing_zeros() <= ty.bits =>
+            {
+                self
+            }
+            _ => ANY,
+        };
+    }
+
+    /// E27: one congruence of two parts' values, `gcd(m₁, m₂, x₁ - x₂)`
+    /// for members `x₁`, `x₂`: both classes lie in it.
+    fn join(
+        self,
+        that: Self,
+    ) -> Self {
+        let ((m1, x1), (m2, x2)) = (self.pair(), that.pair());
+        let apart = x1.checked_sub(x2).expect("type values fit").magnitude();
+        let modulus = __typekin_within_gcd(__typekin_within_gcd(m1, m2), apart);
+        return Self::of(modulus, Some(x1));
+    }
+}
+
+/// The members of a congruence in `lo..=hi` (E16), whose ends are
+/// members; an exact congruence has `lo = hi`.
+#[derive(Clone, Copy, Debug)]
+struct Part {
+    lo: Int,
+    hi: Int,
+    congruence: Congruence,
+}
+
+impl Part {
+    /// The members of `congruence` in `lo..=hi`, the ends tightened to
+    /// members; one member makes it exact. `None` without members.
+    fn new(
+        lo: Int,
+        hi: Int,
+        congruence: Congruence,
+    ) -> Option<Self> {
+        let (lo, hi) = match congruence {
+            Congruence::Exact(it) => (it.max(lo), it.min(hi)),
+            Congruence::Class { modulus, residue } => (
+                first_member(lo, residue, modulus)?,
+                last_member(hi, residue, modulus),
+            ),
+        };
+        if lo > hi {
+            return None;
+        }
+        let congruence = match lo == hi {
+            true => Congruence::Exact(lo),
+            false => congruence,
+        };
+        return Some(Self { lo, hi, congruence });
+    }
+
+    /// Every value of `ty`.
+    fn full(ty: IntTy) -> Self {
+        return Self::new(ty.min, ty.max, ANY).expect("a type has values");
+    }
+
+    fn hull(self) -> (Int, Int) {
+        return (self.lo, self.hi);
+    }
+
+    /// E21: every member lies in the target `form` of `ty`: ends that are
+    /// no members refute it, a plain range inside one piece of a form of
+    /// modulus 1 holds it, and otherwise the subset check of `Within` proofs
+    /// (E11) decides, on the target's pieces as it takes them (`target`).
+    fn within(
+        self,
+        form: &Form,
+        target: &OnceCell<Vec<__TypekinWithinPiece>>,
+        ty: IntTy,
+    ) -> bool {
+        if !form.contains(self.lo) || !form.contains(self.hi) {
+            return false;
+        }
+        let (source_modulus, residue) = match self.congruence {
+            Congruence::Exact(_) => return true,
+            Congruence::Class { modulus, residue } => (modulus, residue),
+        };
+        // Members inside the part that are no members of the form refute
+        // it before the walk.
+        let step = Int::NonNegative(source_modulus);
+        let middle = self
+            .hi
+            .checked_sub(self.lo)
+            .map(|it| it.magnitude() / 2 / source_modulus * source_modulus)
+            .and_then(|it| self.lo.checked_add(Int::NonNegative(it)));
+        let probes = [
+            self.lo.checked_add(step),
+            self.hi.checked_sub(step),
+            middle,
+        ];
+        if probes
+            .into_iter()
+            .flatten()
+            .any(|it| self.lo <= it && it <= self.hi && !form.contains(it))
+        {
+            return false;
+        }
+        if form.modulus == 1 {
+            let after = form.pieces.partition_point(|it| it.lo <= self.lo);
+            let piece = &form.pieces[after - 1];
+            if self.hi <= piece.hi {
+                return true;
+            }
+            if source_modulus == 1 {
+                return false;
+            }
+        }
+        let value = |it: Int| (it.is_negative(), it.magnitude());
+        let piece = [
+            (
+                residue,
+                self.lo.is_negative(),
+                self.lo.magnitude(),
+                self.hi.is_negative(),
+                self.hi.magnitude(),
+            ),
+        ];
+        return matches!(
+            __typekin_within_subset(
+                (source_modulus, &piece),
+                (form.modulus, target.get_or_init(|| form.data())),
+                value(ty.min),
+                value(ty.max),
+            ),
+            __TypekinWithin::Proven
+        );
+    }
+
+    /// The part narrowed to the values `bits` allows (E26): their hull,
+    /// and their class where the part has none.
+    fn knowing(
+        self,
+        bits: Option<KnownBits>,
+        ty: IntTy,
+    ) -> Option<Self> {
+        let Some(bits) = bits
+        else {
+            return Some(self);
+        };
+        let (lo, hi, congruence) = bits.bounds(ty);
+        let congruence = match self.congruence == ANY {
+            true => congruence,
+            false => self.congruence,
+        };
+        return Self::new(self.lo.max(lo), self.hi.min(hi), congruence);
+    }
+}
+
+/// The pieces of `form` as parts (E16).
+fn form_parts(form: &Form) -> Vec<Part> {
+    return form
+        .pieces
+        .iter()
+        .filter_map(|it| {
+            let congruence = Congruence::Class {
+                modulus: form.modulus,
+                residue: it.residue,
+            };
+            return Part::new(it.lo, it.hi, congruence);
+        })
+        .collect();
+}
+
+/// E27: the pieces of `form` as at most `count` parts, merged across the
+/// nearest gaps (overlapping pieces of different residues first, ties from
+/// the lowest): each merged part is the hull of its pieces in their joined
+/// congruence, so it holds every member of each.
+fn widened(
+    form: &Form,
+    count: usize,
+) -> Vec<Part> {
+    let mut parts = form_parts(form);
+    if parts.len() <= count {
+        return parts;
+    }
+    parts.sort_by_key(|it| (it.lo, it.hi));
+    let mut gaps = parts
+        .windows(2)
+        .enumerate()
+        .map(|(index, pair)| {
+            let gap = pair[1].lo.checked_sub(pair[0].hi);
+            return (gap.expect("type values fit"), index);
+        })
+        .collect::<Vec<_>>();
+    gaps.sort();
+    let mut merged = vec![false; parts.len()];
+    for (_, index) in &gaps[..parts.len() - count] {
+        merged[*index + 1] = true;
+    }
+    let mut result = Vec::<Part>::with_capacity(count);
+    for (part, merged) in parts.into_iter().zip(merged) {
+        match (merged, result.last_mut()) {
+            (true, Some(last)) => {
+                let congruence = last.congruence.join(part.congruence);
+                let (lo, hi) = (last.lo.min(part.lo), last.hi.max(part.hi));
+                *last =
+                    Part::new(lo, hi, congruence).expect("ends are members");
+            }
+            _ => result.push(part),
+        }
+    }
+    return result;
+}
+
+// =============================================================================
+// Known bits
+
+/// The bits every value of a part has in common, in the two's-complement
+/// pattern of its type (E22-E24, E26): `zeros` clear, `ones` set; a bit in
+/// neither is unknown.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct KnownBits {
+    zeros: u128,
+    ones: u128,
+}
+
+impl KnownBits {
+    /// E22: the bits a sign-homogeneous part fixes. Its patterns are
+    /// ordered as its values, so every one agrees with both ends above the
+    /// highest bit where they differ; and a class whose modulus `2^t`
+    /// divides fixes the low `t` bits to its residue's.
+    fn of(
+        part: Part,
+        ty: IntTy,
+    ) -> Self {
+        let mask = ty.mask();
+        let (lo, hi) = (part.lo.pattern() & mask, part.hi.pattern() & mask);
+        let free = u128::MAX.checked_shr((lo ^ hi).leading_zeros());
+        let mut known = mask & !free.unwrap_or(0);
+        let mut ones = lo & known;
+        if let Congruence::Class { modulus, residue } = part.congruence {
+            let low = (1u128 << modulus.trailing_zeros().min(ty.bits - 1)) - 1;
+            let low = match modulus.trailing_zeros() >= ty.bits {
+                true => mask,
+                false => low,
+            };
+            known |= low;
+            ones |= residue & low;
+        }
+        return Self {
+            zeros: known & !ones,
+            ones,
+        };
+    }
+
+    /// E23: a bit of `a & b` is set where both are, clear where either is.
+    fn and(
+        self,
+        that: Self,
+    ) -> Self {
+        return Self {
+            zeros: self.zeros | that.zeros,
+            ones: self.ones & that.ones,
+        };
+    }
+
+    /// E23: a bit of `a | b` is set where either is, clear where both are.
+    fn or(
+        self,
+        that: Self,
+    ) -> Self {
+        return Self {
+            zeros: self.zeros & that.zeros,
+            ones: self.ones | that.ones,
+        };
+    }
+
+    /// E23: a bit of `a ^ b` is known where both are.
+    fn xor(
+        self,
+        that: Self,
+    ) -> Self {
+        let known = (self.zeros | self.ones) & (that.zeros | that.ones);
+        let ones = (self.ones ^ that.ones) & known;
+        return Self {
+            zeros: known & !ones,
+            ones,
+        };
+    }
+
+    /// What two sets of values both fix (E24: over every amount).
+    fn join(
+        self,
+        that: Self,
+    ) -> Self {
+        return Self {
+            zeros: self.zeros & that.zeros,
+            ones: self.ones & that.ones,
+        };
+    }
+
+    /// E24: the bits after a shift by `amount`, at most the width. A right
+    /// shift of a signed type fills with the sign bit, of an unsigned one
+    /// with zeros; a left shift fills the low bits with zeros and loses
+    /// the high ones.
+    fn shifted(
+        self,
+        op: ClosureOp,
+        amount: u32,
+        ty: IntTy,
+    ) -> Self {
+        let mask = ty.mask();
+        let shift = |it: u128| match op.shifts_left() {
+            true => it.checked_shl(amount).unwrap_or(0) & mask,
+            false => it.checked_shr(amount).unwrap_or(0),
+        };
+        let (mut zeros, mut ones) = (shift(self.zeros), shift(self.ones));
+        let filled = match op.shifts_left() {
+            true => 1u128.checked_shl(amount).unwrap_or(0).wrapping_sub(1),
+            false => mask & !mask.checked_shr(amount).unwrap_or(0),
+        };
+        let sign = 1u128 << (ty.bits - 1);
+        match (op.shifts_left() || !ty.signed, self.ones & sign != 0) {
+            (true, _) => zeros |= filled & mask,
+            (false, true) => ones |= filled,
+            (false, false) if self.zeros & sign != 0 => zeros |= filled,
+            (false, false) => {}
+        }
+        return Self { zeros, ones };
+    }
+
+    /// E26: the values with these bits: their hull (a known sign bit
+    /// orders the patterns as the values; an unknown one puts the negative
+    /// half first), and their class modulo `2^t` for the `t` lowest bits,
+    /// all known.
+    fn bounds(
+        self,
+        ty: IntTy,
+    ) -> (Int, Int, Congruence) {
+        let mask = ty.mask();
+        let unknown = mask & !(self.zeros | self.ones);
+        let sign = 1u128 << (ty.bits - 1);
+        let (lo, hi) = match ty.signed && unknown & sign != 0 {
+            true => (self.ones | sign, (self.ones | unknown) & !sign),
+            false => (self.ones, self.ones | unknown),
+        };
+        let low = (!unknown).trailing_ones().min(ty.bits);
+        let congruence = match low {
+            0 => ANY,
+            _ if low == ty.bits => Congruence::Exact(ty.wrap(self.ones)),
+            _ => Congruence::Class {
+                modulus: 1 << low,
+                residue: self.ones & ((1 << low) - 1),
+            },
+        };
+        return (ty.wrap(lo), ty.wrap(hi), congruence);
+    }
+}
+
+/// E25: `x << s` on a sign-homogeneous part `lo..=hi` over the amounts
+/// `min..=max`: where every `x · 2^s` lies in the type, no bit is lost and
+/// the shift is that product, monotone in `x` and, by the sign, in `s`;
+/// otherwise any value of the type.
+fn shl_hull(
+    (lo, hi): (Int, Int),
+    (min, max): (u32, u32),
+    ty: IntTy,
+) -> (Int, Int) {
+    let scaled = |value: Int, amount: u32| {
+        let power = 1u128.checked_shl(amount)?;
+        return value.checked_mul(Int::NonNegative(power));
+    };
+    let ends = match lo.is_negative() {
+        false => (scaled(lo, min), scaled(hi, max)),
+        true => (scaled(lo, max), scaled(hi, min)),
+    };
+    return match ends {
+        (Some(lo), Some(hi)) if ty.min <= lo && hi <= ty.max => (lo, hi),
+        _ => (ty.min, ty.max),
+    };
+}
+
+// =============================================================================
+// Analysis
 
 struct Analysis<'a> {
     op: ClosureOp,
@@ -766,23 +1387,34 @@ struct Analysis<'a> {
     policy: Policy,
     /// The subject's type at each pointer width.
     types: [IntTy; Width::COUNT],
-    /// The domain's intervals per pointer width.
-    domains: &'a [IntervalSet],
+    /// The domain's exact form per pointer width: the operands' values and
+    /// the target of the results.
+    forms: [&'a Form; Width::COUNT],
+    /// The most parts an operand of the domain may have (E27).
+    parts: usize,
+    /// Written evidence covers the congruence rules (`Rule::Congruences`).
+    congruent: bool,
+    /// Written evidence covers the known-bits rules (`Rule::KnownBits`).
+    known: bool,
 }
 
 impl Analysis<'_> {
-    fn rhs_set(
+    /// The right-hand operand's parts: the domain's own (`lhs`), the type,
+    /// every amount, or none.
+    fn rhs_parts(
         &self,
-        width: Width,
         ty: IntTy,
-    ) -> IntervalSet {
+        lhs: &[Part],
+    ) -> Vec<Part> {
         return match self.rhs {
-            Rhs::SameDomain => self.domains[width.index()].clone(),
-            Rhs::Full => IntervalSet::new(vec![(ty.min, ty.max)]),
-            Rhs::Shift => IntervalSet::new(vec![
-                (Int::NonNegative(0), Int::NonNegative(u128::MAX)),
-            ]),
-            Rhs::Unary => IntervalSet::new(Vec::new()),
+            Rhs::SameDomain => lhs.to_vec(),
+            Rhs::Full => vec![Part::full(ty)],
+            Rhs::Shift => Vec::from_iter(Part::new(
+                Int::NonNegative(0),
+                Int::NonNegative(u128::MAX),
+                ANY,
+            )),
+            Rhs::Unary => Vec::new(),
         };
     }
 
@@ -793,61 +1425,130 @@ impl Analysis<'_> {
         width: Width,
     ) -> Result<(), (Int, Int)> {
         let ty = self.types[width.index()];
-        let domain = &self.domains[width.index()];
+        let form = self.forms[width.index()];
         // Every operation yields a value of the type, if any.
-        if domain.is_empty() || domain[..] == [(ty.min, ty.max)] {
+        if form.pieces.is_empty() || form.interval() == Some((ty.min, ty.max)) {
             return Ok(());
         }
-        let rhs = self.rhs_set(width, ty);
-        if domain.len() > MAX_INTERVALS || rhs.len() > MAX_INTERVALS {
+        // Above the pieces a form may have, no proof: such a domain is a
+        // roster or many intervals written out (E27).
+        if form.pieces.len() > MAX_PIECES {
             return Err((ty.min, ty.max));
         }
+        let lhs = widened(form, self.parts);
+        let rhs = self.rhs_parts(ty, &lhs);
 
-        let hulls = self.hulls(ty, domain, &rhs).ok_or((ty.min, ty.max))?;
-        if hulls.iter().all(|hull| domain.encloses(*hull)) {
+        let target = OnceCell::new();
+        let results = self.results(ty, &lhs, &rhs);
+        if results.iter().all(|it| it.within(form, &target, ty)) {
             return Ok(());
         }
-        let lo = hulls.iter().map(|it| it.0).min().expect("a failing hull");
-        let hi = hulls.iter().map(|it| it.1).max().expect("a failing hull");
+        let lo = results.iter().map(|it| it.lo).min().expect("a result");
+        let hi = results.iter().map(|it| it.hi).max().expect("a result");
         return Err((lo, hi));
     }
 
-    /// Result hulls within the type, one or two per operand pair; `None`
-    /// when results cannot be bounded (wrapping overflow).
-    fn hulls(
+    /// The result parts within the type, one or more per operand pair.
+    fn results(
         &self,
         ty: IntTy,
-        domain: &IntervalSet,
-        rhs: &IntervalSet,
-    ) -> Option<Vec<(Int, Int)>> {
-        let lhs = split(domain);
+        lhs: &[Part],
+        rhs: &[Part],
+    ) -> Vec<Part> {
+        let lhs = split(lhs);
         let mut result = Vec::new();
 
         if self.op.is_shift() {
-            let Some((min, max)) = self.amounts(ty, rhs)
+            let amounts =
+                IntervalSet::new(rhs.iter().map(|it| it.hull()).collect());
+            let Some((min, max)) = self.amounts(ty, &amounts)
             else {
-                return Some(result);
+                return result;
             };
-            for (lo, hi) in lhs {
-                result.push(match lo.is_negative() {
-                    false => (lo.shr_floor(max), hi.shr_floor(min)),
-                    true => (lo.shr_floor(min), hi.shr_floor(max)),
+            for part in lhs {
+                let (lo, hi) = part.hull();
+                let (lo, hi) = match (self.op.shifts_left(), lo.is_negative()) {
+                    (true, _) => shl_hull((lo, hi), (min, max), ty),
+                    (false, false) => (lo.shr_floor(max), hi.shr_floor(min)),
+                    (false, true) => (lo.shr_floor(min), hi.shr_floor(max)),
+                };
+                let bits = self.known.then(|| {
+                    let known = KnownBits::of(part, ty);
+                    return (min..=max)
+                        .map(|amount| known.shifted(self.op, amount, ty))
+                        .reduce(KnownBits::join)
+                        .expect("an amount");
                 });
+                result.extend(Part::new(lo, hi, ANY).and_then(|it| {
+                    return it.knowing(bits, ty);
+                }));
             }
-            return Some(result);
+            return result;
         }
 
         let rhs = operand_parts(self.op, rhs);
         for a in &lhs {
             if self.op.is_unary() {
-                self.settle(ty, unary(self.op, ty, *a), &mut result)?;
+                let hull = unary(self.op, ty, a.hull());
+                self.settle(ty, hull, ANY, &mut result);
                 continue;
             }
             for b in &rhs {
-                self.settle(ty, binary(self.op, ty, *a, *b), &mut result)?;
+                let hull = binary(self.op, ty, a.hull(), b.hull());
+                let congruence = self.congruence(a.congruence, b.congruence);
+                let start = result.len();
+                self.settle(ty, hull, congruence, &mut result);
+                let Some(bits) = self.bits(*a, *b, ty)
+                else {
+                    continue;
+                };
+                let settled = result.split_off(start);
+                result.extend(
+                    settled
+                        .into_iter()
+                        .filter_map(|it| it.knowing(Some(bits), ty)),
+                );
             }
         }
-        return Some(result);
+        return result;
+    }
+
+    /// The known bits of `a op b` for a bit operation where written
+    /// evidence covers them (E22, E23), else none.
+    fn bits(
+        &self,
+        a: Part,
+        b: Part,
+        ty: IntTy,
+    ) -> Option<KnownBits> {
+        if !self.known {
+            return None;
+        }
+        let (a, b) = (KnownBits::of(a, ty), KnownBits::of(b, ty));
+        return match self.op {
+            ClosureOp::BitAnd => Some(a.and(b)),
+            ClosureOp::BitOr => Some(a.or(b)),
+            ClosureOp::BitXor => Some(a.xor(b)),
+            _ => None,
+        };
+    }
+
+    /// The congruence of `a op b` where written evidence covers it, else
+    /// none.
+    fn congruence(
+        &self,
+        a: Congruence,
+        b: Congruence,
+    ) -> Congruence {
+        if !self.congruent {
+            return ANY;
+        }
+        return match self.op {
+            ClosureOp::Add => a.add(b, false),
+            ClosureOp::Sub => a.add(b, true),
+            ClosureOp::Mul => a.mul(b),
+            _ => ANY,
+        };
     }
 
     /// Effective shift amounts `min..=max`; `None` when no amount yields a
@@ -863,15 +1564,13 @@ impl Analysis<'_> {
             return !lo.is_negative() && *hi <= last;
         };
         let small = |it: Int| it.magnitude() as u32;
-        let ranges = match (self.op, self.policy) {
+        let ranges = match (self.op.unbounded(), self.policy) {
             // Masked: any amount below the width unless all are already.
-            (ClosureOp::Shr, Policy::Wrapping) => {
-                match rhs.iter().all(in_range) {
-                    true => rhs.to_vec(),
-                    false => vec![(Int::NonNegative(0), last)],
-                }
-            }
-            (ClosureOp::Shr, _) => rhs
+            (false, Policy::Wrapping) => match rhs.iter().all(in_range) {
+                true => rhs.to_vec(),
+                false => vec![(Int::NonNegative(0), last)],
+            },
+            (false, _) => rhs
                 .iter()
                 .map(|(lo, hi)| {
                     ((*lo).max(Int::NonNegative(0)), (*hi).min(last))
@@ -880,7 +1579,7 @@ impl Analysis<'_> {
                 .collect(),
             // Amounts at or beyond the width, and negative ones, act as the
             // width itself.
-            _ => rhs
+            (true, _) => rhs
                 .iter()
                 .flat_map(|(lo, hi)| {
                     let mut parts = Vec::with_capacity(2);
@@ -902,29 +1601,44 @@ impl Analysis<'_> {
         return Some((small(min), small(max)));
     }
 
-    /// Applies the policy to a raw hull; `None` when wrapping makes it
-    /// unbounded.
+    /// Applies the policy to a raw hull and its congruence (E8, E20).
     fn settle(
         &self,
         ty: IntTy,
         hull: Option<(Ext, Ext)>,
-        result: &mut Vec<(Int, Int)>,
-    ) -> Option<()> {
+        congruence: Congruence,
+        result: &mut Vec<Part>,
+    ) {
         let Some((lo, hi)) = hull
         else {
-            return Some(());
+            return;
+        };
+        let mut push = |lo: Int, hi: Int, congruence: Congruence| {
+            result.extend(Part::new(lo, hi, congruence));
         };
         let (min, max) = (Ext::Exact(ty.min), Ext::Exact(ty.max));
-        if !self.op.overflows() || self.policy == Policy::Checked {
-            let (lo, hi) = (lo.max(min), hi.min(max));
-            if lo <= hi {
-                result.push((lo.exact(), hi.exact()));
+        let (inner_lo, inner_hi) = (lo.max(min), hi.min(max));
+        let inner = inner_lo <= inner_hi;
+        if !self.op.overflows()
+            || self.policy == Policy::Checked
+            || (min <= lo && hi <= max)
+        {
+            if inner {
+                push(inner_lo.exact(), inner_hi.exact(), congruence);
             }
-            return Some(());
+            return;
         }
-        if self.policy == Policy::Saturating || (min <= lo && hi <= max) {
-            result.push((lo.clamped(ty), hi.clamped(ty)));
-            return Some(());
+        if self.policy == Policy::Saturating {
+            if inner {
+                push(inner_lo.exact(), inner_hi.exact(), congruence);
+            }
+            if hi > max {
+                push(ty.max, ty.max, Congruence::Exact(ty.max));
+            }
+            if lo < min {
+                push(ty.min, ty.min, Congruence::Exact(ty.min));
+            }
+            return;
         }
         // Signed `MIN / -1`, `-MIN`, and `abs(MIN)` are exactly MAX + 1 and
         // wrap to MIN; nothing else of these operations overflows.
@@ -940,23 +1654,27 @@ impl Analysis<'_> {
             && Some(hi) == above
         {
             if lo <= max {
-                result.push((lo.exact(), ty.max));
+                push(lo.exact(), ty.max, congruence);
             }
-            result.push((ty.min, ty.min));
-            return Some(());
+            push(ty.min, ty.min, Congruence::Exact(ty.min));
+            return;
         }
-        return None;
+        // Wrapped: any value of the type, in the wrapped class (E20).
+        push(ty.min, ty.max, congruence.wrapped(ty));
     }
 
     // -------------------------------------------------------------------------
     // Counterexamples
 
+    /// Values near the type's ends and zero, and near the ends of the
+    /// domain's pieces (`neighbors`: also just outside them), that
+    /// `admits` accepts.
     fn candidates(
         &self,
         width: Width,
         ty: IntTy,
-        set: &IntervalSet,
         neighbors: bool,
+        admits: impl Fn(Int) -> bool,
     ) -> Vec<Int> {
         let mut values = vec![
             Int::NonNegative(0),
@@ -969,23 +1687,24 @@ impl Analysis<'_> {
         ];
         values.extend(ty.min.successor());
         values.extend(ty.max.predecessor());
-        let sources = match neighbors {
-            true => &self.domains[width.index()],
-            false => set,
-        };
-        for (lo, hi) in sources.iter().take(MAX_INTERVALS) {
+        let form = &self.forms[width.index()];
+        let step = Int::NonNegative(form.modulus);
+        for piece in form.pieces.iter().take(CANDIDATE_PIECES) {
+            let (lo, hi) = (piece.lo, piece.hi);
             values.extend([
-                *lo,
-                *hi,
+                lo,
+                hi,
             ]);
             values.extend(lo.successor());
             values.extend(hi.predecessor());
+            values.extend(lo.checked_add(step));
+            values.extend(hi.checked_sub(step));
             if neighbors {
                 values.extend(lo.predecessor());
                 values.extend(hi.successor());
             }
         }
-        values.retain(|it| set.contains(*it));
+        values.retain(|it| admits(*it));
         values.sort();
         values.dedup();
         return values;
@@ -996,20 +1715,21 @@ impl Analysis<'_> {
         width: Width,
     ) -> Option<Closure> {
         let ty = self.types[width.index()];
-        let domain = &self.domains[width.index()];
-        let lhs = self.candidates(width, ty, domain, false);
+        let form = &self.forms[width.index()];
+        let member = |it: Int| form.contains(it);
+        let lhs = self.candidates(width, ty, false, member);
         let rhs = match self.rhs {
             Rhs::Unary => vec![None],
             Rhs::Shift => (0..=ty.bits as u128 + 1)
                 .map(|it| Some(Int::NonNegative(it)))
                 .collect(),
             Rhs::SameDomain => self
-                .candidates(width, ty, domain, false)
+                .candidates(width, ty, false, member)
                 .into_iter()
                 .map(Some)
                 .collect(),
             Rhs::Full => self
-                .candidates(width, ty, &self.rhs_set(width, ty), true)
+                .candidates(width, ty, true, |it| ty.contains(it))
                 .into_iter()
                 .map(Some)
                 .collect(),
@@ -1022,7 +1742,7 @@ impl Analysis<'_> {
                 else {
                     continue;
                 };
-                if domain.contains(result) {
+                if form.contains(result) {
                     continue;
                 }
                 let all_widths = self.refutes_everywhere(*l, *r, result);
@@ -1050,32 +1770,33 @@ impl Analysis<'_> {
     ) -> bool {
         return Width::ALL.into_iter().all(|width| {
             let ty = self.types[width.index()];
-            let domain = &self.domains[width.index()];
+            let form = &self.forms[width.index()];
             let rhs_valid = match (self.rhs, rhs) {
-                (Rhs::SameDomain, Some(it)) => domain.contains(it),
+                (Rhs::SameDomain, Some(it)) => form.contains(it),
                 (Rhs::Full, Some(it)) => ty.contains(it),
                 (Rhs::Shift, Some(it)) => !it.is_negative(),
                 (Rhs::Unary, None) => true,
                 _ => false,
             };
-            return domain.contains(lhs)
+            return form.contains(lhs)
                 && rhs_valid
                 && eval(self.op, self.policy, ty, lhs, rhs) == Some(result)
-                && !domain.contains(result);
+                && !form.contains(result);
         });
     }
 }
 
-/// Splits intervals at zero so every part has one sign.
-fn split(intervals: &IntervalSet) -> Vec<(Int, Int)> {
-    let mut result = Vec::with_capacity(intervals.len() + 1);
-    for (lo, hi) in intervals.iter() {
-        match lo.is_negative() && !hi.is_negative() {
+/// Splits parts at zero so every part has one sign (E1, E16).
+fn split(parts: &[Part]) -> Vec<Part> {
+    let mut result = Vec::with_capacity(parts.len() + 1);
+    for part in parts {
+        match part.lo.is_negative() && !part.hi.is_negative() {
             true => {
-                result.push((*lo, Int::Negative(1)));
-                result.push((Int::NonNegative(0), *hi));
+                let (zero, below) = (Int::NonNegative(0), Int::Negative(1));
+                result.extend(Part::new(part.lo, below, part.congruence));
+                result.extend(Part::new(zero, part.hi, part.congruence));
             }
-            false => result.push((*lo, *hi)),
+            false => result.push(*part),
         }
     }
     return result;
@@ -1085,19 +1806,20 @@ fn split(intervals: &IntervalSet) -> Vec<(Int, Int)> {
 /// which yields nothing (E3).
 fn operand_parts(
     op: ClosureOp,
-    rhs: &IntervalSet,
-) -> Vec<(Int, Int)> {
-    return match op.divides() {
-        true => split(rhs)
-            .into_iter()
-            .filter_map(|(lo, hi)| match lo == Int::NonNegative(0) {
-                false => Some((lo, hi)),
-                true => (hi != Int::NonNegative(0))
-                    .then_some((Int::NonNegative(1), hi)),
-            })
-            .collect(),
-        false => split(rhs),
-    };
+    rhs: &[Part],
+) -> Vec<Part> {
+    let parts = split(rhs);
+    if !op.divides() {
+        return parts;
+    }
+    let (zero, one) = (Int::NonNegative(0), Int::NonNegative(1));
+    return parts
+        .into_iter()
+        .filter_map(|it| match it.lo == zero {
+            false => Some(it),
+            true => Part::new(one, it.hi, it.congruence),
+        })
+        .collect();
 }
 
 /// Exact results at the corners of a sign-split pair.

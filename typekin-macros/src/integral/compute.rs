@@ -463,7 +463,7 @@ impl Maker {
                 .fits(spec, rhs)
                 .then(|| self.unproven(spec).unwrap_or(wrapping)),
             Op::Neg => self
-                .obligation(|it| signed && it.excludes_in(|ty| ty.min))
+                .obligation(|it, _| signed && it.excludes_in(|ty| ty.min))
                 .then_some(wrapping),
             _ => None,
         };
@@ -478,9 +478,9 @@ impl Maker {
         rhs: Rhs,
     ) -> bool {
         return matches!(spec.op, Op::Add | Op::Sub | Op::Mul)
-            && spec
-                .closure
-                .is_some_and(|op| self.obligation(|it| it.fits(op, rhs)));
+            && spec.closure.is_some_and(|op| {
+                return self.obligation(|it, work| it.fits(op, rhs, work));
+            });
     }
 
     /// A proven `spec` (no overflow) in the form that tells LLVM so, under

@@ -1,14 +1,14 @@
 # ADR 0005: Closure proofs
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
-- Related: `typekin-macros/src/domain/closure.rs` (`ResolvedDomain::closure`, `analyze`, `intervals`, `interval_count`,
-  `fits`, `fits_in`, `excludes_in`, `successor_closed`, `EVIDENCE`, `MAX_INTERVALS`),
-  `typekin-macros/src/domain/within.rs` (`Shape`, `sample`, `ResolvedDomain::values`, `MAX_EVALUATIONS`, `MAX_PIECES`),
-  `typekin-macros/src/domain/within_const.rs`, `typekin-macros/src/integral/proof.rs` (`closure_policy`,
-  `proofs_available`, `proven`, `within_budget`, `obligation`, `slot_proven`, `proof_doc`, `check_prove`,
-  `prove_target`, `op_closure`, `DEFAULT_BUDGET`, `MAX_BUDGET`), `typekin-macros/src/integral/compute.rs` (`panicking`,
-  `check_free`, `unproven`), `typekin-macros/src/integral/cfg.rs` (`settle_proven`),
+- Date: 2026-11-04 (revised 2026-12-13: congruences, known bits, `<<`, the work budget and widening)
+- Related: `typekin-macros/src/domain/closure.rs` (`ResolvedDomain::closure`, `analyze`, `closure_form`, `fits`,
+  `fits_in`, `excludes_in`, `successor_closed`, `EVIDENCE`, `Rule`, `Congruence`, `Part`, `KnownBits`, `widened`,
+  `shl_hull`), `typekin-macros/src/domain/within.rs` (`Shape`, `sample`, `ResolvedDomain::values`, `Form::contains`,
+  `MAX_EVALUATIONS`, `MAX_PIECES`), `typekin-macros/src/domain/within_const.rs`, `typekin-macros/src/integral/proof.rs`
+  (`closure_policy`, `proofs_available`, `proven`, `proof_work`, `obligation`, `slot_proven`, `proof_doc`,
+  `check_prove`, `prove_target`, `op_closure`, `DEFAULT_WORK`, `MAX_WORK`), `typekin-macros/src/integral/compute.rs`
+  (`panicking`, `check_free`, `unproven`), `typekin-macros/src/integral/cfg.rs` (`settle_proven`),
   `typekin-macros/src/integral/items.rs` (`make_proven`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Structural`,
   the `proof` column of the integer group tables), `typekin-macros/src/zmachinery/zz_lib.rs`
   (`ValidationCfg::neg_closed`, `abs_closed`), `typekin-macros/src/domain/int.rs` and
@@ -30,10 +30,10 @@ Something has to know that the result is in range.
 
 ### What a proof decides
 
-- typekin proves closure itself at expansion time: interval arithmetic over the resolved domain. For an operation, a
-  right-hand side and an overflow policy, `ResolvedDomain::closure` answers `Proven` (every result of valid operands is
-  valid at every pointer width), `Refuted` (a counterexample), `Unknown` (the hull of reachable results), or
-  `Ineligible` (the first atom it cannot read).
+- typekin proves closure itself at expansion time: interval, congruence and known-bits arithmetic over the domain's
+  exact form. For an operation, a right-hand side and an overflow policy, `ResolvedDomain::closure` answers `Proven`
+  (every result of valid operands is valid at every pointer width), `Refuted` (a counterexample), `Unknown` (the hull of
+  reachable results), or `Ineligible` (the first atom without a form).
 
 - A proven result constructs through `_proven`, which skips validation, keeps
   `::core::debug_assert!(validation, "typekin closure proof violated")`, and builds through the normal storage path. It
@@ -74,8 +74,9 @@ Something has to know that the result is in range.
   results cover both. The `saturating` profile's operators clamp into the domain and build through `_proven` by
   construction (ADR 0016).
 
-- Not proven: `<<` (`Shl` has no `ClosureOp`; `Shr` and `UnboundedShr` do), `pow`, and the `ilog*` results. Shift
-  amounts and `pow` exponents are raw: no obligation is ever proven about them.
+- Not proven: `pow` and the `ilog*` results. Shift amounts and `pow` exponents are raw: no obligation is ever proven
+  about them. `<<` (`Shl`, `UnboundedShl`) is proven since 2026-12-13, mostly by known bits (E24, E25): `mul(16)` stays
+  `mul(16)` under `<<`.
 
 - Proofs that choose `_proven` or remove checks read the accepted domain; the doc lines and `prove` read the API domain
   (ADR 0006).
@@ -87,41 +88,47 @@ Something has to know that the result is in range.
   `max_proof_budget` and `prove` are errors
   (`` the `checked` profile validates every result and takes no closure proofs ``, and for `prove`
   `` … takes no `prove` ``).
-- The domain's values must be a union of intervals at every width. `ResolvedDomain::intervals` reads its plain intervals
-  on the value, else the exact form `ResolvedDomain::values(width)` where that form has modulus 1 (E15). Holes (`!{c}`,
-  `!(a..b)`, the `!= 0` of packed's `with = non_zero`) and lenses with breakpoints only (`abs`, `abs_diff`,
-  `div_euclid`, `isqrt`, `leading_zeros`, `is_power_of_two`, …) are eligible, and so is `ilog2`, which typing has
-  already turned into intervals (ADR 0002). Periodic atoms (`mul`, `rem_euclid`, `trailing_zeros`), lenses without a
-  shape (`count_ones`), and forms over the caps (`MAX_EVALUATIONS`, `MAX_PIECES`) are ineligible, reported with their
-  atom.
-- **One owner.** Every reader of the domain's intervals takes them from `intervals`: closure proofs, the obligations
-  (`fits`, `excludes_in`), `next`'s `successor_closed` (ADR 0014), and the budget (`interval_count`). A hole counts the
-  intervals it leaves against the budget: `..=100 & !{10} & !{20}` has 3.
+- The domain's values must have a form at every width (`domain::within`, E10): residue classes modulo one modulus, each
+  a union of ranges. `ResolvedDomain::closure_form` reads plain intervals on the value as a form of modulus 1 (any
+  number of them), else the sampled exact form `ResolvedDomain::values(width)` (E15, E16). Holes, lenses with
+  breakpoints, `ilog2`, and periodic atoms (`mul`, `!mul`, `rem_euclid`, `trailing_zeros`) are eligible (decided
+  2026-12-13, Phase 11.1; before, every modulus other than 1 was ineligible). Lenses without a shape (`count_ones`) and
+  forms over the caps (`MAX_MODULUS`, `MAX_EVALUATIONS`, `MAX_PIECES`) are ineligible, reported with the first atom that
+  has no form.
+- **One owner.** Every reader of the domain's values takes them from `closure_form`: closure proofs, the obligations
+  (`fits`, `excludes_in`), `next`'s `successor_closed` (ADR 0014), and `signum`'s `signum_closed`.
 
 ### Evidence requirement
 
 - Proofs need formal evidence; tests serve only as regression checks. Each rule has a written lemma over the exact
-  integers, with the per-width bounds as parameters (E1-E15 below); no solver or model checker is involved.
-- Only the `ClosureOp` × `Policy` × `Rhs` combinations listed in `EVIDENCE` may return `Closure::Proven`. Every
-  combination the prover asks is listed: a unit test (`t_domain_closure.rs`) enumerates them from the operators' closure
-  questions (`op_closure`) and the `core_int` rows' proofs, and `closure` asserts it (decided 2026-12-12; the
-  `Closure::Unevidenced` answer it replaced was unreachable).
+  integers, with the per-width bounds as parameters (E1-E27 below); no solver or model checker is involved.
+- Every `EVIDENCE` row names its rule (`Rule::Intervals`, `Congruences`, `KnownBits`) and the `ClosureOp` × `Policy` ×
+  `Rhs` combinations its lemmas cover. Only combinations with an `Intervals` row may return `Closure::Proven`; a result
+  gets a congruence or known bits only where a `Congruences` or `KnownBits` row covers the question, and is otherwise
+  left without. Every combination the prover asks has an `Intervals` row: a unit test (`t_domain_closure.rs`) enumerates
+  them from the operators' closure questions (`op_closure`) and the `core_int` rows' proofs, and `closure` asserts it
+  (decided 2026-12-12; the `Closure::Unevidenced` answer it replaced was unreachable).
 
 ### Budget and the `proven` flag
 
-- `proven` is on by default for every integer width. A proof runs only when the domain has at most 8 intervals at every
-  width (`DEFAULT_BUDGET`); `with = max_proof_budget` or `prove = [...]` raises that to 16 (`MAX_BUDGET`, the analysis's
-  own cap `MAX_INTERVALS`), beyond which nothing is attempted. Cost grows with the interval count, not the value count.
+- `proven` is on by default for every integer width. A proof's cost is bounded by work, not refused by size (decided
+  2026-12-13, Phase 11.3, replacing Q11's interval budget of 8 and 16): at most `DEFAULT_WORK` = 64 operand part pairs
+  per width, or `MAX_WORK` = 256 with `with = max_proof_budget` or `prove = [...]`. A same-type right-hand side ranges
+  over the domain too, so its operands keep at most 8 (16) parts; any other right-hand side, 64 (256). An operand of
+  more parts is widened (E27): its nearest pieces merge until it fits, and the results are still checked against the
+  exact domain, so widening only weakens a proof. Everything the old budget of 8 (16) intervals accepted fits without
+  widening. A form of more than `MAX_PIECES` = 256 pieces (a roster or many intervals written out) gets no proof and
+  only the counterexample search, which keeps its cost near the domain's own analysis.
 - `without = proven` turns proofs off. `prove` beside it is an error
   (`` `prove` needs closure proofs; remove `without = proven` ``), and so is `with = max_proof_budget`.
 
 ### Obligations: checks a proof removes
 
 Where typekin itself checks first (the checked arithmetic of `sequential` and `counter`), outside the `checked` profile,
-with `proven` on and the domain within budget (`Maker::obligation`), a proof also removes the checks the domain makes
-impossible (`check_free`). rustc's own checks (overflow under `overflow-checks`, `/ 0`, `MIN / -1`, the panics of the
-forwards) stay rustc's (ADR 0009): typekin adds no check of its own there for a proof to remove. Each obligation holds
-at every pointer width for valid operands:
+with `proven` on (`Maker::obligation`, at the proof's work), a proof also removes the checks the domain makes impossible
+(`check_free`). rustc's own checks (overflow under `overflow-checks`, `/ 0`, `MIN / -1`, the panics of the forwards)
+stay rustc's (ADR 0009): typekin adds no check of its own there for a proof to remove. Each obligation holds at every
+pointer width for valid operands:
 
 - **Overflow** (`+`, `-`, `*`): the hull of exact results fits the type (E13); the operation is emitted as `wrapping_*`.
 - **`-x`**: a signed domain excludes `MIN` (E14); the wrapping form computes the same.
@@ -148,7 +155,7 @@ proof never changes a signature: it changes how a form is computed and adds the 
 
 - `prove = [...]` is a checked requirement: each listed operation must be proven over the API domain, or expansion fails
   with a counterexample, the reachable results, the blocking atom, or the missing evidence. It **only checks**: emission
-  never consults it, so `prove` cannot change which `_proven` paths exist. It raises the budget like `max_proof_budget`.
+  never consults it, so `prove` cannot change which `_proven` paths exist. It raises the work like `max_proof_budget`.
 - An entry names an operator by its `core::ops` method (`add`, `sub`, `mul`, `div`, `rem`, `bitand`, `bitor`, `bitxor`,
   `shl`, `shr`, `not`, `neg`; a same-type right-hand side), the same with a primitive integer or friend right-hand side
   (`div(u8)`), or an integer `core_*` method that has a proof (`midpoint`, `isqrt`, `wrapping_add`, …). An operator's
@@ -177,7 +184,7 @@ integer nor a friend, no domain, `valid` callbacks, the `checked` profile, a flo
 
 - Proven items carry the doc line "Cannot fail validation: every result lies in the domain `…` at every pointer width
   (proven by typekin at expansion)", with the API domain as written, and only where the proof also holds over it (ADR
-  0006). Infallibility is caller-visible API. `Shl` never gets the line; `Shr` and `ShrAssign` do.
+  0006). Infallibility is caller-visible API. `Shl`, `ShlAssign`, `Shr` and `ShrAssign` get the line where proven.
 
 ## Evidence
 
@@ -203,9 +210,8 @@ vacuous.
   others. The parts cover exactly the same values and each part is sign-homogeneous: all its values are `< 0`, or all
   `≥ 0`.
 - **E2 (enclosure).** `prove` returns `Ok` when the domain is empty or all of `T` (every value is valid or none exists),
-  or when every hull lies inside one interval of `D` (`encloses`). If each hull contains every value the operation
-  yields on its part pair (E3-E8), every yielded value lies in `D`. Above `MAX_INTERVALS` intervals per operand nothing
-  is proven.
+  or when every result part lies in the domain's exact form (E21). If each result part contains every value the
+  operation yields on its part pair (E3-E8, E17-E26), every yielded value lies in `D`.
 - **E3 (corners).** For sign-homogeneous `A = [al, ah]` and `B = [bl, bh]` with `0 ∉ B` where `op` divides, the exact
   `+`, `-`, `*`, truncating `/`, `div_euclid` and `midpoint` attain their least and greatest values over `A × B` at
   corners. Each is monotone in `a` for fixed `b` and monotone in `b` for fixed `a` over the box: `+`, `-` and `midpoint`
@@ -306,32 +312,95 @@ vacuous.
 
 - **E15 (forms of modulus 1).** A form of modulus 1 has the single residue 0, which every integer has, so `x` is a
   member iff `lo ≤ x ≤ hi` for some piece: the members are exactly the union of the pieces' intervals `[lo, hi]`. By E10
-  the form holds exactly the domain's values at that width, so this `IntervalSet` is the domain at that width, as a
-  domain written as plain intervals is. E1-E8, E12, E13 and E14 take the domain only as that set, so they hold for it
-  unchanged. Only a modulus of 1 is sampled for this, one evaluation per segment between breakpoints, under
-  `MAX_EVALUATIONS`.
+  the form holds exactly the domain's values at that width, as a domain written as plain intervals does. E12, E13 and
+  E14 take the domain only through its form and its membership, so they hold for it unchanged.
+
+#### Congruences (Phase 11.1)
+
+A congruence `(m, x)` says every value `v` of a part has `v ≡ x (mod m)`; `m = 0` says `v = x` (`Congruence::Exact`),
+`m = 1` says nothing (`ANY`). Any member serves as `x`.
+
+- **E16 (parts).** A piece `(r, lo, hi)` of a form of modulus `m` is the part `[lo, hi]` with congruence `(m, r)`; its
+  ends are members. `Part::new` tightens any range to the first and last member of its class in it (`first_member`,
+  `last_member`), which drops no member, and a part of one member is exact. Splitting a part at zero (E1) keeps its
+  class. The divisor part `[0, h]` becomes the members from 1, as E3 requires.
+- **E17 (`+`, `-`).** `a = x₁ + m₁s`, `b = x₂ + m₂t`, so `a ± b = (x₁ ± x₂) + m₁s ± m₂t ≡ x₁ ± x₂ (mod gcd(m₁, m₂))`,
+  with `gcd(0, m) = m`.
+- **E18 (`*`).** `ab = x₁x₂ + x₁m₂t + x₂m₁s + m₁m₂st`; each term past the first is a multiple of
+  `g = gcd(m₁m₂, m₁x₂, m₂x₁)`, so `ab ≡ x₁x₂ (mod g)`, for any members `x₁`, `x₂`. A product that overflows `u128` gives
+  `ANY`, which is weaker.
+- **E19 (`* k`).** An exact `b = k` is `(0, k)`: E18 gives `g = gcd(0, m₁k, 0) = m₁·|k|`, `ab ≡ x₁k (mod m₁|k|)`.
+- **E20 (policy).** E8 maps the hull; the class follows. Results inside `T` are the exact ones and keep it. Under
+  `Checked`, the results outside `T` yield nothing. Under `Saturating` they become `m` or `M`, which join as exact
+  parts. Under `Wrapping` a wrapped result is the exact one minus a multiple of `2^n`, so it keeps the class when `m`
+  divides `2^n` (a power of two up to it), and is `ANY` otherwise; a wrapping hull covers all of `T`.
+- **E21 (result check).** A result part, `[lo, hi]` in its class, is valid when every member lies in the domain's exact
+  form. Ends that are no members refute it, as do members probed inside it; a plain range inside one piece of a form of
+  modulus 1 lies in it; otherwise the subset check of `Within` proofs decides (E11), with the part as a one-piece form.
+  Every other operation gives `ANY`, which every value satisfies.
+
+#### Known bits (Phase 11.2)
+
+- **E22 (bits of a part).** Over a sign-homogeneous part the two's-complement patterns are ordered as the values, so
+  every value agrees with both ends above the highest bit where their patterns differ; a class whose modulus `2^t`
+  divides fixes the low `t` bits to its residue's. `KnownBits::of` takes both.
+- **E23 (`&`, `|`, `^`).** Bit by bit: `a & b` is set where both are and clear where either is; `a | b` is set where
+  either is and clear where both are; `a ^ b` is known where both are, as their exclusive or.
+- **E24 (shifts).** For an amount `s ≤ n`: `>>` moves every known bit down `s` places and fills the top `s` with the
+  sign bit (signed; known where the sign bit is) or zeros (unsigned); `<<` moves them up, losing those past `n`, and
+  fills the low `s` with zeros. Over the effective amounts of E6 (which include 0, the exact operand), a bit is known
+  where every amount knows it alike (`join`).
+- **E25 (left-shift hull).** For a sign-homogeneous `[lo, hi]` and amounts `[s₁, s₂]`: where every `x·2^s` lies in `T`,
+  no bit is lost and no sign changes, so `x << s = x·2^s`, monotone in `x` and, by the sign, in `s`: the hull is
+  `[lo·2^s₁, hi·2^s₂]` for `x ≥ 0` and `[lo·2^s₂, hi·2^s₁]` for `x < 0`. Otherwise it is all of `T`.
+- **E26 (bits to a part).** The values with known bits `(zeros, ones)` lie between `ones` and `ones | unknown` where the
+  sign bit is known (the patterns order as the values), and between the negative `ones | sign` and the non-negative
+  `(ones | unknown) & !sign` where it is not; they share the class of the `t` lowest bits, all known, modulo `2^t`. A
+  result part is narrowed to that hull and, where it has no class, takes this one.
+
+#### Widening (Phase 11.3)
+
+- **E27 (merging parts).** Two parts merge into their hull with the congruence `(gcd(m₁, m₂, x₁ - x₂), x₁)`: every
+  member of either lies in it, since `g` divides `m₁` and `m₂` and `x₂ ≡ x₁ (mod g)`. `widened` merges the parts sorted
+  by `lo` across their smallest gaps (overlapping ones first) until at most `count` remain. Every operand value lies in
+  a widened part, so every result of valid operands lies in a result part (E3-E8, E17-E26), and the check against the
+  exact form (E21) stays sound: widening only loses proofs. The counterexample search reads the exact form.
 
 ### Evidence table
 
-`EVIDENCE` lists the combinations these lemmas cover. E8 maps a hull through each policy, so every row holds under
-`Checked`, `Wrapping` and `Saturating`:
+`EVIDENCE` lists the combinations these lemmas cover. E8 and E20 map a result through each policy, so every row holds
+under `Checked`, `Wrapping` and `Saturating`:
 
-+-----------------------------------------------------+-------------------------------+----------------+
-| `ClosureOp`                                         | Right-hand sides              | Lemmas         |
-+=====================================================+===============================+================+
-| `Add`, `Sub`, `Mul`, `Div`, `DivEuclid`, `Midpoint` | `SameDomain`, `Full`          | E1-E3, E8      |
-+-----------------------------------------------------+-------------------------------+----------------+
-| `Rem`, `RemEuclid`                                  | `SameDomain`, `Full`          | E1, E2, E4, E8 |
-+-----------------------------------------------------+-------------------------------+----------------+
-| `BitAnd`, `BitOr`, `BitXor`                         | `SameDomain`, `Full`          | E1, E2, E5, E8 |
-+-----------------------------------------------------+-------------------------------+----------------+
-| `Shr`, `UnboundedShr`                               | `Shift`, `SameDomain`, `Full` | E1, E2, E6, E8 |
-+-----------------------------------------------------+-------------------------------+----------------+
-| `Neg`, `Not`, `Abs`, `Isqrt`                        | `Unary`                       | E1, E2, E7, E8 |
-+-----------------------------------------------------+-------------------------------+----------------+
++---------------+------------------------------------------+----------------------+---------------------------+
+| Rule          | `ClosureOp`                              | Right-hand sides     | Lemmas                    |
++===============+==========================================+======================+===========================+
+| `Intervals`   | `Add`, `Sub`, `Mul`                      | `SameDomain`, `Full` | E1-E3, E8, E16, E21, E27  |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `Intervals`   | `Div`, `DivEuclid`, `Midpoint`           | `SameDomain`, `Full` | E1-E3, E8, E16, E21, E27  |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `Intervals`   | `Rem`, `RemEuclid`                       | `SameDomain`, `Full` | E1, E2, E4, E8, E16, E21  |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `Intervals`   | `BitAnd`, `BitOr`, `BitXor`              | `SameDomain`, `Full` | E1, E2, E5, E8, E16, E21  |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `Intervals`   | `Shr`, `UnboundedShr`                    | `Shift`              | E1, E2, E6, E8, E16, E21  |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `Intervals`   | `Shl`, `UnboundedShl`                    | `Shift`              | E1, E2, E6, E16, E21, E25 |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `Intervals`   | `Neg`, `Not`, `Abs`, `Isqrt`             | `Unary`              | E1, E2, E7, E8, E16, E21  |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `Congruences` | `Add`, `Sub`                             | `SameDomain`, `Full` | E17, E20                  |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `Congruences` | `Mul`                                    | `SameDomain`, `Full` | E18, E19, E20             |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `KnownBits`   | `BitAnd`, `BitOr`, `BitXor`              | `SameDomain`, `Full` | E22, E23, E26             |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `KnownBits`   | `Shr`, `UnboundedShr`                    | `Shift`              | E22, E24, E26             |
++---------------+------------------------------------------+----------------------+---------------------------+
+| `KnownBits`   | `Shl`, `UnboundedShl`                    | `Shift`              | E22, E24, E26             |
++---------------+------------------------------------------+----------------------+---------------------------+
 
 `Within` proofs (ADR 0026), packed window proofs (ADR 0029) and the `refine` subset check (ADR 0006) rest on E9-E11;
-`next`'s skipped validation (ADR 0014) on E12; the obligations on E13 and E14; eligibility on E15.
+`next`'s skipped validation (ADR 0014) on E12; the obligations on E13, E14 and E27; eligibility on E15 and E16.
 
 ### Prover verification
 
@@ -352,13 +421,31 @@ with membership, the hull holds every accepted value (U1) and the untyped zero p
 counterexample was found. Negative controls (a dropped mask in `bitor_hull`, `<=` for `<` in `rem_hull`, a dropped lower
 bound in `fits_in`) each made the sweeps fail.
 
+Phase 11 (2026-12-13) extended it: the reference evaluator has `<<` (`checked_shl`, `wrapping_shl`, `unbounded_shl`,
+pinned to Rust's `u8`/`i8`); the fast set adds every form of one residue class (moduli 2, 3, 4, 5, 8) of 4-bit types and
+of pointer-sized types at 4, 5 and 6 bits, and every union of two intervals of 4-bit types widened to one part; the slow
+set adds one-class forms of 5- and 6-bit types, two-class forms (moduli 2, 3, 4) of 4- and 5-bit types, and those
+widened to one part; the wide sets draw one domain in three as one residue class (moduli 2 to 1000). The exhaustive
+`u8`/`i8` sweeps of `t_domain_closure.rs` (every operand pair against Rust's operations) take `mul(3)`, `mul(4)`,
+`mul(4) & 10..=200`, `..=100 & !mul(3)`, `{2} | mul(4)`, `rem_euclid(8) in {1, 5}`, `-64..=64 & mul(8)`, `!mul(2)` and
+`{-3} | mul(6)`, and every shift test includes `<<`. Negative controls, each restored after: an add residue off by one
+(24 failing tests), dropping E18's cross terms (15), a wrapped class kept for every modulus (12), the result check
+ignoring the target's modulus (85), `&` setting a bit set in either (20), `|` clearing a bit clear in either (20), `^`
+knowing a bit known in either (22), `<<` not moving bits (41), the highest differing bit counted as known (62), E25
+ignoring overflow (16), an unknown sign bit ordered as a known one (11), the shift join keeping a bit either amount
+knows, E27's join ignoring `x₁ - x₂`, and a merged part dropping its last piece's upper end (the widened sweeps fail for
+the last three). A wrong sign fill of `>>` is no control: E24's join with amount 0, which is exact, discards it, so the
+fill only adds precision.
+
 ### Regression tests
 
 The exhaustive 8-bit soundness sweeps against Rust's own operations (with boundary samples for `u128`/`i128`) in
-`t_domain_closure.rs`, including domains with holes and lenses (`SHAPED`), and the form differential tests stay as
-regression checks; they are not the evidence. `t_proof.rs` checks proven and unproven expansions, the budget, the
-obligations, the U3 tokens, and the `prove` diagnostics (a wide lens domain's proof, a hole's counterexample);
-`test_domain.rs` uses `prove` lists over a lens domain and a domain with a hole.
+`t_domain_closure.rs`, including domains with holes, lenses and residue classes (`SHAPED`), and the form differential
+tests stay as regression checks; they are not the evidence. `t_proof.rs` checks proven and unproven expansions, the work
+budget and widening, the obligations, the U3 tokens, and the `prove` diagnostics; `test_domain.rs` uses `prove` lists
+over a lens domain, a domain with a hole, multiples under checked and wrapping arithmetic (`mul(3)`, `mul(4)`), the bit
+operators and `<<` on `mul(16)`, and a domain of 25 pieces; the emitted-code sweep (`test_proof_sweep.rs`) runs
+`mul(4)`, `mul(3)` and `mul(2)` under `int`, `wrapping`, `sequential`, `circular` and `delta`.
 
 ### Structural `signum`
 
@@ -368,6 +455,38 @@ obligations, the U3 tokens, and the `prove` diagnostics (a wide lens domain's pr
 (`3a7f03d`)): 2 instructions before and after. LLVM already drops the check from the result's range, so release code
 gains nothing; the gain is that the forward exists under `checked`, and its correctness rests on the sweeps
 (`t_domain_prover.rs`, `facts::signum_closed_holds_on_every_value`).
+
+### Expansion cost of Phase 11
+
+`xscript/macro_cost_bench/bench.py`, best of 5 `cargo check` runs, the `macro_expand_crate` pass in seconds; rustc
+1.102.0-nightly (fb83c26bd 2026-12-12), x86_64 Linux; "before" is the tree before Phase 11 (on top of `33affcc`),
+"after" the Phase 11 tree. `mul60` (60 `domain = mul(3) & ..=N`) and `intervals200` (10 domains of 200 intervals) are
+new shapes.
+
++--------------+--------+-------+
+| Case         | Before | After |
++==============+========+=======+
+| u32v100      | 0.724  | 0.741 |
++--------------+--------+-------+
+| range60      | 0.433  | 0.445 |
++--------------+--------+-------+
+| hole100      | 0.719  | 0.743 |
++--------------+--------+-------+
+| mul60        | 0.413  | 0.445 |
++--------------+--------+-------+
+| lens60       | 0.449  | 0.636 |
++--------------+--------+-------+
+| intervals200 | 0.160  | 0.254 |
++--------------+--------+-------+
+| roster2000   | 0.044  | 0.050 |
++--------------+--------+-------+
+| roster8000   | 0.158  | 0.174 |
++--------------+--------+-------+
+
+`lens60` and `intervals200` now run proofs that were not attempted before (a modulus of 1000 was ineligible, 200
+intervals over the budget); the work budget bounds that cost per operation. A first version cost up to 6× on the
+rosters; three measures brought them back: one verdict for widths of the same type and form (every fixed-width type),
+cheap refutations by membership before the subset walk, and no proof above `MAX_PIECES` pieces.
 
 ## Rejected alternatives
 
@@ -382,11 +501,15 @@ gains nothing; the gain is that the forward exists under `checked`, and its corr
   `Percent / u8` is not"; every width as the same rule as domain folding and zero probes.
 - **`proven` on only for `u8`/`i8`, opt-in for wider integers (`with = proven`).** Implemented in `5d14cb7` and replaced
   by the budget; no reason was recorded for it. The measurements nearby concern value counts (`Within`'s rustc-side
-  enumeration, ADR 0026), and the soundness sweeps are exhaustive only for `u8` and `i8`. An interval proof's cost grows
-  with the interval count, which the budget bounds, not with the width.
-- **Eligibility by the plain interval shape only.** A domain that is not a union of plain intervals on the value
-  (`..=10 & !{5}`, lens atoms, `with = non_zero`'s `!= 0`) was ineligible even where its exact value set is such a
-  union, so users wrote `1..` instead of `with = non_zero`. E15 reads the exact set where the form has modulus 1.
+  enumeration, ADR 0026), and the soundness sweeps are exhaustive only for `u8` and `i8`. A proof's cost grows with its
+  operand parts, which the work budget bounds, not with the width.
+- **A budget of intervals that refuses (Q11: 8, or 16 with `max_proof_budget`).** Replaced 2026-12-13: a domain of 9
+  intervals got no proof at all, though merging its operands loses little; a work budget with widening (E27) proves what
+  fits and degrades gradually.
+- **Eligibility by the plain interval shape only, then by forms of modulus 1.** A domain that is not a union of plain
+  intervals on the value (`..=10 & !{5}`, lens atoms, `with = non_zero`'s `!= 0`) was ineligible even where its exact
+  value set is such a union; E15 read the exact set where the form has modulus 1, and since Phase 11.1 every form is
+  read with its classes (E16-E21).
 - **Testing or a solver instead of lemmas.** Decided against: every rule gets a written lemma; the verification above
   checks the code against Rust's arithmetic on the widths and domains it covers and proves nothing past them.
 - **`prove` enabling or changing emission.** `prove` states a promise to readers; whether an operation skips validation

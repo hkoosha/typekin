@@ -204,6 +204,18 @@ impl Form {
         };
     }
 
+    /// The union of `intervals`: a form of modulus 1, its intervals the
+    /// pieces.
+    pub(crate) fn of_intervals(intervals: &IntervalSet) -> Self {
+        return Self {
+            modulus: 1,
+            pieces: intervals
+                .iter()
+                .map(|&(lo, hi)| Piece { residue: 0, lo, hi })
+                .collect(),
+        };
+    }
+
     /// The pieces as the shared check takes them.
     pub(crate) fn data(&self) -> Vec<__TypekinWithinPiece> {
         return self
@@ -274,6 +286,25 @@ impl Form {
             .checked_add(self.pieces.len() as u128 - 1)?;
         let span = hi.checked_sub(lo).expect("type values fit").magnitude();
         return (steps == span).then_some((lo, hi));
+    }
+
+    /// Whether `value` is a member: binary search among the pieces of its
+    /// residue, which are sorted by `lo` and disjoint.
+    pub(crate) fn contains(
+        &self,
+        value: Int,
+    ) -> bool {
+        let residue = value
+            .checked_rem_euclid(Int::NonNegative(self.modulus))
+            .expect("a nonzero modulus")
+            .magnitude();
+        let after = self
+            .pieces
+            .partition_point(|it| (it.residue, it.lo) <= (residue, value));
+        return after.checked_sub(1).is_some_and(|it| {
+            let piece = &self.pieces[it];
+            return piece.residue == residue && value <= piece.hi;
+        });
     }
 }
 
@@ -526,7 +557,7 @@ impl ResolvedDomain {
     /// The values `node`, at `width`, admits. A union of intervals on the
     /// value is its own form (modulus 1, its intervals the pieces), so only
     /// other nodes are sampled.
-    fn node_values(
+    pub(crate) fn node_values(
         &self,
         node: &RNode,
         width: Width,
@@ -552,6 +583,7 @@ impl ResolvedDomain {
 
     /// The segment starts at `width`, from the type's minimum, and the
     /// modulus every leaf repeats with inside a segment.
+    #[cfg(test)]
     pub(crate) fn segments(
         &self,
         width: Width,
@@ -885,7 +917,7 @@ fn divisor(node: &RNode) -> u128 {
 
 /// The least member of `residue`'s class from `start`; `None` beyond every
 /// `Int`.
-fn first_member(
+pub(crate) fn first_member(
     start: Int,
     residue: u128,
     modulus: u128,
@@ -897,7 +929,7 @@ fn first_member(
 }
 
 /// The greatest member of `residue`'s class up to `end`.
-fn last_member(
+pub(crate) fn last_member(
     end: Int,
     residue: u128,
     modulus: u128,

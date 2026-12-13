@@ -808,21 +808,6 @@ impl IntervalSet {
         }
         return Self(result);
     }
-
-    pub(crate) fn contains(
-        &self,
-        value: Int,
-    ) -> bool {
-        return self.0.iter().any(|(lo, hi)| *lo <= value && value <= *hi);
-    }
-
-    /// One interval holds all of `lo..=hi`.
-    pub(crate) fn encloses(
-        &self,
-        (lo, hi): (Int, Int),
-    ) -> bool {
-        return self.0.iter().any(|(dl, dh)| *dl <= lo && hi <= *dh);
-    }
 }
 
 /// The intervals, in order.
@@ -1018,7 +1003,7 @@ pub(crate) const OPS: &[OpSpec] = &[
         kind: OpKind::Shift,
         family: Konsts::Math,
         konst: Konsts::Shl,
-        closure: None,
+        closure: Some(ClosureOp::Shl),
         symbol: "<<",
         checked: FnName::CheckedShl,
     },
