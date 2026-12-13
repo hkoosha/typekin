@@ -4,10 +4,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 use syn::{
     GenericParam,
     Lifetime,
@@ -43,6 +40,7 @@ use crate::zmachinery::zz_lib::{
     OnInvalid,
     Output,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::{
     F,
     Num,
@@ -207,7 +205,7 @@ impl Maker {
         } = FnAttrs::of(true, Output::Value);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let doc = format!(
-            " `__raw` clamped into the domain `{}`: `__raw` itself where it is \
+            " The value clamped into the domain `{}`: the value itself where it is \
             valid, else the nearer end.",
             validation.domain_text(),
         );
@@ -388,7 +386,7 @@ impl Maker {
                 {
                     let mut __iter = __iter;
                     let mut __folded = match __iter.next() {
-                        ::core::option::Option::Some(__it) => #item,
+                        ::core::option::Option::Some(__it @ _) => #item,
                         ::core::option::Option::None => {
                             let __empty = ::core::iter::empty::<#el>();
                             return #constructor(

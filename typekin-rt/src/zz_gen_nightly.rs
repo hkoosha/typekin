@@ -11,8 +11,10 @@
 #![allow(
     clippy::manual_map,
     clippy::never_loop,
+    clippy::redundant_pattern,
     reason = "the bitflag bodies are those bitflag emits inline, \
-                which `const` code needs"
+                which `const` code needs, its refutable bindings forced \
+                (`name @ _`) as code that may meet a caller's names"
 )]
 #![allow(
     clippy::type_complexity,
@@ -4618,10 +4620,10 @@ pub trait TextEdit: TextString {
         let mut __value = Typekin::raw(self);
         let __removed = __value.remove(__index);
         return match Self::try_construct(__value) {
-            ::core::result::Result::Ok(__value) => {
+            ::core::result::Result::Ok(__value @ _) => {
                 ::core::result::Result::Ok((__value, __removed))
             }
-            ::core::result::Result::Err(__error) => {
+            ::core::result::Result::Err(__error @ _) => {
                 ::core::result::Result::Err(__error)
             }
         };
@@ -4636,10 +4638,10 @@ pub trait TextEdit: TextString {
         let mut __value = Typekin::raw(self);
         let __popped = __value.pop();
         return match Self::try_construct(__value) {
-            ::core::result::Result::Ok(__value) => {
+            ::core::result::Result::Ok(__value @ _) => {
                 ::core::result::Result::Ok((__value, __popped))
             }
-            ::core::result::Result::Err(__error) => {
+            ::core::result::Result::Err(__error @ _) => {
                 ::core::result::Result::Err(__error)
             }
         };
@@ -4873,7 +4875,7 @@ where
         __name: &::core::primitive::str
     ) -> ::core::option::Option<Self> {
         return match Self::Flag::from_name(__name) {
-            ::core::option::Option::Some(__flag) => {
+            ::core::option::Option::Some(__flag @ _) => {
                 ::core::option::Option::Some(__flag.into_value())
             }
             ::core::option::Option::None => ::core::option::Option::None,
@@ -5251,7 +5253,7 @@ pub mod flags {
                 if __part.is_empty() {
                     return ::core::result::Result::Err(Rejection::Empty);
                 }
-                let __value = if let ::core::option::Option::Some(__hex) =
+                let __value = if let ::core::option::Option::Some(__hex @ _) =
                     __part.strip_prefix("0x")
                 {
                     if __hex.is_empty() {
@@ -5263,7 +5265,9 @@ pub mod flags {
                 }
                 else {
                     match __F::from_name(__part) {
-                        ::core::option::Option::Some(__flag) => __flag.raw(),
+                        ::core::option::Option::Some(__flag @ _) => {
+                            __flag.raw()
+                        }
                         ::core::option::Option::None => {
                             return ::core::result::Result::Err(
                                 Rejection::UnknownName,

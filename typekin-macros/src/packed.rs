@@ -19,11 +19,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    quote,
-    quote_spanned,
-};
+use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
@@ -72,10 +68,13 @@ use crate::zmachinery::zz_flags::{
     Flags,
 };
 use crate::zmachinery::zz_hide::{
+    Callers,
     Envelope,
     HideCfg,
     HideIn,
     Hideable,
+    Imports,
+    Written,
 };
 use crate::zmachinery::zz_lib::{
     Failure,
@@ -91,7 +90,6 @@ use crate::zmachinery::zz_lib::{
     StdTrait,
     check_attributes,
     derive_attr,
-    lint_scope,
     one_or_list,
     parse_inner,
     reject_generics,
@@ -101,6 +99,10 @@ use crate::zmachinery::zz_names::{
     NameKey,
     Names,
     ResolvedNames,
+};
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_spanned,
 };
 use crate::zmachinery::zz_runner::{
     MkErr,
@@ -205,13 +207,26 @@ pub(crate) fn ekran(
     reject_generics(&item.generics, SHAPE)?;
     check_attributes(&item, &POSITIONS, &ITEM_ATTRS, cfg.flags)?;
 
-    let mut envelope = Envelope::new(&cfg.hide_in, &item, &item.vis);
+    let mut envelope = Envelope::new(&*cfg, &item, &item.vis);
     envelope.prepare(&mut item, None::<&marker_tree::Cfg>)?;
     let fields = parse_fields(&item, repr, envelope.is_hidden())?;
     let maker = Maker::new(cfg, item.ident.clone(), repr, fields)?;
 
     let declared = envelope.declared().clone();
-    let beside = envelope.beside();
+    envelope.callers(maker.int.callers());
+    // Only the values struct repeats the field types outside the impls.
+    for field in &maker.fields {
+        if !matches!(field.shape, Shape::Wrapper) {
+            continue;
+        }
+        let callers = Callers::ty(&field.ty);
+        if callers.imports() != Imports::None
+            && maker.cfg.flags.has(PackedFlag::ValuesStruct)
+        {
+            envelope.imports(Imports::Module);
+        }
+        envelope.callers(callers);
+    }
     if maker.cfg.flags.has(PackedFlag::ValuesStruct) {
         envelope
             .export(declared.clone(), maker.names.item(PackedName::Values))?;
@@ -220,7 +235,8 @@ pub(crate) fn ekran(
     let storage = maker.storage.field_type();
     item.fields = Fields::Unnamed(parse_quote! { (#storage) });
     item.semi_token = Some(Default::default());
-    let (implementation, error_names) = maker.ekran(&beside)?;
+    let _emission = envelope.emission();
+    let (implementation, error_names) = maker.ekran(&envelope)?;
     for name in error_names {
         envelope.export(declared.clone(), name)?;
     }
@@ -733,26 +749,18 @@ impl Maker {
     /// lint scope; and the error types' names, which `hide_in` re-exports.
     fn ekran(
         self,
-        visibility: &Visibility,
+        envelope: &Envelope,
     ) -> syn::Result<(TokenStream, Vec<ItemName>)> {
-        let values = self.ekran_values(visibility);
-        let validator = self.ekran_validator();
-        let accessors = self.ekran_accessors();
-        let debug = self.ekran_debug();
-        let proofs = self.ekran_proofs();
-        let core = integral::maker::ekran_with(
-            self.ty,
-            self.int,
-            self.storage,
-            visibility,
-        )?;
-        let errors = &core.errors;
-        let scoped = &core.scoped;
-        let scope = lint_scope(
-            NUMERIC_LINTS,
-            quote! {
-                #scoped
-
+        let visibility = envelope.beside();
+        let values = self.ekran_values(&visibility);
+        // The record's own items, written before its integral core takes
+        // the configuration.
+        let own = envelope.prewrite(|| {
+            let validator = self.ekran_validator();
+            let accessors = self.ekran_accessors();
+            let debug = self.ekran_debug();
+            let proofs = self.ekran_proofs();
+            return quote! {
                 #validator
 
                 #accessors
@@ -760,8 +768,20 @@ impl Maker {
                 #debug
 
                 #proofs
-            },
-        );
+            };
+        });
+        let core =
+            integral::maker::ekran_with(self.ty, self.int, self.storage)?;
+        let errors = core.ekran_errors(&visibility);
+        let scope = envelope.scope(NUMERIC_LINTS, || {
+            let scoped = core.ekran(&visibility)?;
+            let own = own.get();
+            return Ok(quote! {
+                #scoped
+
+                #own
+            });
+        })?;
         let implementation = quote! {
             #values
 
@@ -769,7 +789,7 @@ impl Maker {
 
             #scope
         };
-        return Ok((implementation, core.error_names));
+        return Ok((implementation, core.error_names()));
     }
 
     // -------------------------------------------------------------------------
@@ -1268,7 +1288,7 @@ impl Maker {
         let unsigned_max = (1i16 << width) - 1;
         return quote! {
             match #table {
-                ::core::option::Option::Some(__table) => {
+                ::core::option::Option::Some(__table @ _) => {
                     let (lo, hi): (::core::primitive::i16, ::core::primitive::i16) = if __signed {
                         (#signed_min, #signed_max)
                     }
@@ -1316,7 +1336,7 @@ impl Maker {
         let unsigned_max = Literal::u128_suffixed(ones(width));
         return quote! {
             match #form {
-                ::core::option::Option::Some(__source) => {
+                ::core::option::Option::Some(__source @ _) => {
                     let (__min, __max): (__TypekinWithinValue, __TypekinWithinValue) =
                         if __signed {
                             ((true, #signed_min), (false, #signed_max))
@@ -1324,7 +1344,7 @@ impl Maker {
                         else {
                             ((false, 0u128), (false, #unsigned_max))
                         };
-                    if let ::core::option::Option::Some(__outside) =
+                    if let ::core::option::Option::Some(__outside @ _) =
                         __typekin_within_outside(__source, __min, __max)
                     {
                         __typekin_within_refute(#head, __outside)
@@ -1353,11 +1373,11 @@ impl Maker {
                 let table = self.published(field, IntegralName::WithinTable);
                 return quote! {
                     match #table {
-                        ::core::option::Option::Some(__table) => {
+                        ::core::option::Option::Some(__table @ _) => {
                             !__table[if #raw_type.0 { 128 } else { 0 }]
                         }
                         ::core::option::Option::None => match #form {
-                            ::core::option::Option::Some(__form) => ::core::matches!(
+                            ::core::option::Option::Some(__form @ _) => ::core::matches!(
                                 __typekin_within_subset(
                                     (1, &[(0, false, 0, false, 0)]),
                                     __form,
@@ -1473,6 +1493,8 @@ fn integral_cfg(
 pub(crate) struct Cfg {
     repr: Option<N>,
     pub(crate) hide_in: HideIn,
+    /// The attribute's identifiers as written ([`HideCfg::written`]).
+    written: Written,
     /// `value_name = Ident`: the values struct's name.
     value_name: Option<Ident>,
     /// `konst`, `error` (the error enum of `try_make`), `noun`, `message`,
@@ -1495,6 +1517,10 @@ impl HideCfg for Cfg {
     fn hide_in(&self) -> &HideIn {
         return &self.hide_in;
     }
+
+    fn written(&self) -> &Written {
+        return &self.written;
+    }
 }
 
 impl Parse for Cfg {
@@ -1502,6 +1528,7 @@ impl Parse for Cfg {
         let mut this = Self {
             repr: None,
             hide_in: HideIn::default(),
+            written: Written::of(input),
             value_name: None,
             wide: WrapperWide::default(),
             settings: FlagSettings::default(),

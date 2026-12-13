@@ -81,9 +81,23 @@ mod __unit {
             fn conv_unit(self) -> f64;
         }
         trait __Make: __Seal {
-            fn make(self) -> Unit;
-
-            fn try_make(self) -> Result<Unit, f64>;
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> Unit
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_unit(self);
+                return Unit::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Unit, f64>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_unit(self);
+                return Unit::_try_make(__raw);
+            }
         }
         trait __Math: __Seal {}
         trait __Rel: __Seal {}
@@ -93,19 +107,7 @@ mod __unit {
                 return Self::raw(self);
             }
         }
-        impl __Make for Unit {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Unit {
-                let __raw = <Self as __Seal>::conv_unit(self);
-                return Unit::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Unit, f64> {
-                let __raw = <Self as __Seal>::conv_unit(self);
-                return Unit::_try_make(__raw);
-            }
-        }
+        impl __Make for Unit {}
         impl __Seal for f64 {
             #[inline(always)]
             fn conv_unit(self) -> f64 {
@@ -188,15 +190,6 @@ mod __unit {
                 __lhs: Unit,
                 __rhs: Self,
             ) -> Option<Self::Value>;
-        }
-        impl Unit {
-            pub const RADIX: u32 = f64::RADIX;
-            pub const MANTISSA_DIGITS: u32 = f64::MANTISSA_DIGITS;
-            pub const DIGITS: u32 = f64::DIGITS;
-            pub const MIN_EXP: i32 = f64::MIN_EXP;
-            pub const MAX_EXP: i32 = f64::MAX_EXP;
-            pub const MIN_10_EXP: i32 = f64::MIN_10_EXP;
-            pub const MAX_10_EXP: i32 = f64::MAX_10_EXP;
         }
         impl Unit {
             #[doc = " Always `false`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
@@ -770,10 +763,15 @@ mod __unit {
                 if __raw.is_nan() {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
-                if cfg!(debug_assertions) && !(__raw >= 0.0 && __raw <= 1.0) {
+                if cfg!(debug_assertions) && !Self::__is_valid(__raw) {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
                 return Self(__raw);
+            }
+            #[must_use]
+            #[inline(always)]
+            const fn __is_valid(__value: f64) -> bool {
+                return __value >= 0.0 && __value <= 1.0;
             }
             #[inline(always)]
             pub const fn try_make(__it: f64) -> Result<Self, f64> {
@@ -826,8 +824,6 @@ mod __unit {
                 };
             }
         }
-        #[allow(clippy::unnecessary_cast)]
-        impl Unit {}
         impl AsRef<f64> for Unit {
             #[inline(always)]
             fn as_ref(&self) -> &f64 {
@@ -853,101 +849,101 @@ mod __unit {
                 };
             }
         }
-        impl Into<f64> for Unit {
+        impl From<Unit> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(__value: Unit) -> Self {
+                return <Unit>::into_f64(__value);
             }
         }
-        impl TryInto<usize> for Unit {
+        impl TryFrom<Unit> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return Self::try_into_usize(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_usize(__value);
             }
         }
-        impl TryInto<isize> for Unit {
+        impl TryFrom<Unit> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_isize(__value);
             }
         }
-        impl TryInto<u8> for Unit {
+        impl TryFrom<Unit> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return Self::try_into_u8(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u8(__value);
             }
         }
-        impl TryInto<u16> for Unit {
+        impl TryFrom<Unit> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return Self::try_into_u16(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u16(__value);
             }
         }
-        impl TryInto<u32> for Unit {
+        impl TryFrom<Unit> for u32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u32, Self::Error> {
-                return Self::try_into_u32(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u32(__value);
             }
         }
-        impl TryInto<u64> for Unit {
+        impl TryFrom<Unit> for u64 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u64, Self::Error> {
-                return Self::try_into_u64(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u64(__value);
             }
         }
-        impl TryInto<u128> for Unit {
+        impl TryFrom<Unit> for u128 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u128, Self::Error> {
-                return Self::try_into_u128(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_u128(__value);
             }
         }
-        impl TryInto<i8> for Unit {
+        impl TryFrom<Unit> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i8(__value);
             }
         }
-        impl TryInto<i16> for Unit {
+        impl TryFrom<Unit> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i16(__value);
             }
         }
-        impl TryInto<i32> for Unit {
+        impl TryFrom<Unit> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i32, Self::Error> {
-                return Self::try_into_i32(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i32(__value);
             }
         }
-        impl TryInto<i64> for Unit {
+        impl TryFrom<Unit> for i64 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i64, Self::Error> {
-                return Self::try_into_i64(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i64(__value);
             }
         }
-        impl TryInto<i128> for Unit {
+        impl TryFrom<Unit> for i128 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i128, Self::Error> {
-                return Self::try_into_i128(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_i128(__value);
             }
         }
-        impl TryInto<f32> for Unit {
+        impl TryFrom<Unit> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<f32, Self::Error> {
-                return Self::try_into_f32(self);
+            fn try_from(__value: Unit) -> Result<Self, Self::Error> {
+                return <Unit>::try_into_f32(__value);
             }
         }
         impl core::fmt::Debug for Unit {

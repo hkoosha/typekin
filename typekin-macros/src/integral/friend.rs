@@ -4,10 +4,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 use syn::{
     Path,
     Visibility,
@@ -59,6 +56,7 @@ use crate::zmachinery::zz_lib::{
     Output,
     panic_with,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
@@ -1607,7 +1605,7 @@ impl Maker {
         ) {
             (true, Some(error)) => quote! {
                 return match __raw {
-                    ::core::option::Option::Some(__it) => #error::Invalid(__it),
+                    ::core::option::Option::Some(__it @ _) => #error::Invalid(__it),
                     ::core::option::Option::None => #none,
                 };
             },
@@ -1634,8 +1632,9 @@ impl Maker {
     }
 }
 
-/// A friend's conversion as written, a function: `self(P)` converts as
-/// `_(P)` does.
+/// A friend's conversion as written, a function. Parsing drops a written
+/// `self(P)`, but `fix_friendship` gives the wrapper's own primitive friend
+/// the conversion `self`, which converts as `_(P)` does.
 fn written_conversion(conversion: Option<&Path>) -> Option<&Path> {
     return conversion.filter(|it| !it.is_ident("self"));
 }

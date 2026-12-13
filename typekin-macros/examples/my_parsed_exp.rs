@@ -24,7 +24,7 @@ mod __bind_address {
         #[doc = r" validation that rejected the text."]
         #[must_use]
         #[inline(always)]
-        pub fn message(&self) -> &'static str {
+        pub const fn message(&self) -> &'static str {
             return match self {
                 Self::Parse { .. } => "BindAddress: text not a SocketAddr",
                 Self::Invalid { .. } => {
@@ -70,32 +70,34 @@ mod __bind_address {
     #[allow(unused_qualifications)]
     const _: () = {
         impl BindAddress {
-            #[must_use]
-            #[inline(always)]
-            fn is_valid(__value: &str) -> bool {
-                Result::is_ok(&<SocketAddr as core::str::FromStr>::from_str(
-                    __value,
-                )) && nonzero_port(__value)
-            }
-            #[inline(always)]
-            pub fn try_make(__value: String) -> Result<Self, BindAddressError> {
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), BindAddressError> {
                 if let Err(__error) =
-                    <SocketAddr as core::str::FromStr>::from_str(
-                        __value.as_str(),
-                    )
+                    <SocketAddr as core::str::FromStr>::from_str(__value)
                 {
                     return Err(BindAddressError::Parse(__error));
                 }
-                if !nonzero_port(__value.as_str()) {
+                if !nonzero_port(__value) {
                     return Err(BindAddressError::Invalid);
                 }
-                return Ok(Self(__value));
+                return Ok(());
+            }
+            #[inline(always)]
+            pub fn try_make(__value: String) -> Result<Self, BindAddressError> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn try_from_str(
                 __value: &str
             ) -> Result<Self, BindAddressError> {
-                return Self::try_make(<String as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn map<__F>(
@@ -334,6 +336,24 @@ mod __bind_address {
                 return self.0.as_str() == __that.0.as_str();
             }
         }
+        impl PartialEq<str> for BindAddress {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0.as_str() == __that;
+            }
+        }
+        impl PartialEq<&str> for BindAddress {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0.as_str() == *__that;
+            }
+        }
         impl Eq for BindAddress {}
         impl PartialOrd for BindAddress {
             #[inline(always)]
@@ -363,7 +383,30 @@ mod __bind_address {
             type Err = BindAddressError;
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, BindAddressError> {
-                return Self::try_make(<String as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for BindAddress {
+            type Error = BindAddressError;
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, BindAddressError> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for BindAddress {
+            type Error = BindAddressError;
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, BindAddressError> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for BindAddress {

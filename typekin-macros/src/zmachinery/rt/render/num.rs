@@ -7,10 +7,7 @@
 //! (`integral::cast`).
 
 use proc_macro2::TokenStream;
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::integral::cast;
 use crate::zmachinery::rt::render::traits::{
@@ -31,6 +28,7 @@ use crate::zmachinery::zz_forward::{
     Ret,
 };
 use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::{
     Num,
     OPS,

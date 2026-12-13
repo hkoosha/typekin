@@ -16,7 +16,6 @@ use proc_macro2::{
 use quote::{
     ToTokens as _,
     format_ident,
-    quote,
 };
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
@@ -34,6 +33,7 @@ use crate::zmachinery::zz_friend::{
     Friend,
     RescaleMake,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
     MkErr,
     spelled,
@@ -285,7 +285,7 @@ impl Maker {
         let point = format!("the domain of {domain} holds a single value");
         return quote! {
             match __typekin_rescale_hull(<#path>::#form) {
-                __TypekinRescaleHull::Interval(__lo, __span) => (__lo, __span),
+                __TypekinRescaleHull::Interval(__lo @ _, __span @ _) => (__lo, __span),
                 __TypekinRescaleHull::Opaque => {
                     __typekin_within_explain(#cannot, <#path>::#why)
                 }

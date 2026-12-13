@@ -12,10 +12,12 @@
 // no edition-specific syntax, `__typekin`-prefixed items (the generated
 // scope is the caller's module when unhidden, `HideIn::Off`), `pub(crate)` for
 // typekin's own use of the module (the emitted copy drops it), and stable
-// `const fn` throughout. The generated scope sees the caller's items, so
-// every parameter and local is `__`-prefixed (a caller's `const lo` would
-// turn a binding into a pattern) and every primitive is written
-// `::core::primitive::u128` (a caller's `type u128 = u8;` would replace it).
+// `const fn` throughout. The generated scope may see the caller's items, so
+// every parameter and local is `__`-prefixed and binds as `__name @ _` in a
+// refutable pattern (a caller's `const __lo` is then an error, not a
+// pattern; `zz_hide` drops both where no caller name reaches), and every
+// primitive is written `::core::primitive::u128` (a caller's
+// `type u128 = u8;` would replace it).
 //
 // Values are sign and magnitude, `(negative, magnitude)`, and zero is never
 // negative, so one implementation covers every integer type up to `u128`
@@ -119,7 +121,7 @@ impl __TypekinWithinText {
     pub(crate) const fn as_str(&self) -> &::core::primitive::str {
         let (__text, _) = self.bytes.split_at(self.len);
         return match ::core::str::from_utf8(__text) {
-            ::core::result::Result::Ok(__it) => __it,
+            ::core::result::Result::Ok(__it @ _) => __it,
             ::core::result::Result::Err(_) => "",
         };
     }
@@ -147,7 +149,7 @@ const fn __typekin_within_outside(
         }
         else if __typekin_within_less(__max, __hi) {
             let __past = match __typekin_within_after(__lo, __max, __modulus) {
-                ::core::option::Option::Some(__it) => __it,
+                ::core::option::Option::Some(__it @ _) => __it,
                 ::core::option::Option::None => __hi,
             };
             __least = __typekin_within_least(__least, __past);
@@ -168,7 +170,7 @@ const fn __typekin_within_after(
         return ::core::option::Option::Some(__start);
     }
     return match __typekin_within_gap(__start, __bound) {
-        ::core::option::Option::Some(__gap) => {
+        ::core::option::Option::Some(__gap @ _) => {
             __typekin_within_jump(__start, __gap, __step)
         }
         ::core::option::Option::None => ::core::option::Option::None,
@@ -183,11 +185,11 @@ const fn __typekin_within_jump(
     __step: ::core::primitive::u128,
 ) -> ::core::option::Option<__TypekinWithinValue> {
     let __jumps = match (__gap / __step).checked_add(1) {
-        ::core::option::Option::Some(__it) => __it,
+        ::core::option::Option::Some(__it @ _) => __it,
         ::core::option::Option::None => return ::core::option::Option::None,
     };
     return match __jumps.checked_mul(__step) {
-        ::core::option::Option::Some(__jump) => {
+        ::core::option::Option::Some(__jump @ _) => {
             __typekin_within_add(__start, __jump)
         }
         ::core::option::Option::None => ::core::option::Option::None,
@@ -229,7 +231,7 @@ const fn __typekin_within_add(
 ) -> ::core::option::Option<__TypekinWithinValue> {
     if !__value.0 {
         return match __value.1.checked_add(__delta) {
-            ::core::option::Option::Some(__it) => {
+            ::core::option::Option::Some(__it @ _) => {
                 ::core::option::Option::Some((false, __it))
             }
             ::core::option::Option::None => ::core::option::Option::None,
@@ -279,7 +281,7 @@ pub(crate) const fn __typekin_within_subset(
     __min: __TypekinWithinValue,
     __max: __TypekinWithinValue,
 ) -> __TypekinWithin {
-    if let ::core::option::Option::Some(__it) =
+    if let ::core::option::Option::Some(__it @ _) =
         __typekin_within_outside(__source, __min, __max)
     {
         return __TypekinWithin::Range(__it.0, __it.1);
@@ -293,7 +295,7 @@ pub(crate) const fn __typekin_within_subset(
     let __divisor = __typekin_within_gcd(__source_modulus, __target_modulus);
     let __step =
         match (__source_modulus / __divisor).checked_mul(__target_modulus) {
-            ::core::option::Option::Some(__it) => __it,
+            ::core::option::Option::Some(__it @ _) => __it,
             ::core::option::Option::None => {
                 return __TypekinWithin::Budget(::core::primitive::u128::MAX);
             }
@@ -302,7 +304,7 @@ pub(crate) const fn __typekin_within_subset(
     let __walks = match __progressions
         .checked_mul(__source_pieces.len() as ::core::primitive::u128)
     {
-        ::core::option::Option::Some(__it) => __it,
+        ::core::option::Option::Some(__it @ _) => __it,
         ::core::option::Option::None => {
             return __TypekinWithin::Budget(::core::primitive::u128::MAX);
         }
@@ -310,7 +312,7 @@ pub(crate) const fn __typekin_within_subset(
     let __steps = match __walks
         .checked_mul(__target_pieces.len() as ::core::primitive::u128 + 1)
     {
-        ::core::option::Option::Some(__it) => __it,
+        ::core::option::Option::Some(__it @ _) => __it,
         ::core::option::Option::None => {
             return __TypekinWithin::Budget(::core::primitive::u128::MAX);
         }
@@ -326,13 +328,15 @@ pub(crate) const fn __typekin_within_subset(
             __source_pieces[__index];
         let mut __offset = 0;
         while __offset < __progressions {
-            if let ::core::option::Option::Some(__point) = __typekin_within_walk(
-                (__lo_negative, __lo),
-                __offset * __source_modulus,
-                (__hi_negative, __hi),
-                __step,
-                __target,
-            ) {
+            if let ::core::option::Option::Some(__point @ _) =
+                __typekin_within_walk(
+                    (__lo_negative, __lo),
+                    __offset * __source_modulus,
+                    (__hi_negative, __hi),
+                    __step,
+                    __target,
+                )
+            {
                 __least = __typekin_within_least(__least, __point);
             }
             __offset += 1;
@@ -340,7 +344,7 @@ pub(crate) const fn __typekin_within_subset(
         __index += 1;
     }
     return match __least {
-        ::core::option::Option::Some(__it) => {
+        ::core::option::Option::Some(__it @ _) => {
             __TypekinWithin::Domain(__it.0, __it.1)
         }
         ::core::option::Option::None => __TypekinWithin::Proven,
@@ -359,7 +363,7 @@ const fn __typekin_within_walk(
     __target: __TypekinWithinForm,
 ) -> ::core::option::Option<__TypekinWithinValue> {
     let mut __point = match __typekin_within_add(__lo, __offset) {
-        ::core::option::Option::Some(__it) => __it,
+        ::core::option::Option::Some(__it @ _) => __it,
         ::core::option::Option::None => return ::core::option::Option::None,
     };
     if __typekin_within_less(__end, __point) {
@@ -398,13 +402,13 @@ const fn __typekin_within_walk(
             __point,
             (__pieces[__index].3, __pieces[__index].4),
         ) {
-            ::core::option::Option::Some(__it) => __it,
+            ::core::option::Option::Some(__it @ _) => __it,
             ::core::option::Option::None => {
                 return ::core::option::Option::Some(__point);
             }
         };
         __point = match __typekin_within_jump(__point, __gap, __step) {
-            ::core::option::Option::Some(__it) => __it,
+            ::core::option::Option::Some(__it @ _) => __it,
             ::core::option::Option::None => {
                 return ::core::option::Option::None;
             }

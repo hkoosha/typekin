@@ -13,8 +13,9 @@ pub(crate) mod maker;
 pub(crate) mod profile;
 pub(crate) mod proof;
 pub(crate) mod rescale;
-// Emitted with its items private; only typekin's tests call it.
-#[allow(dead_code)]
+// Emitted with its items private; only typekin's tests call it. Its
+// refutable bindings carry the `@ _` its emitted copies need.
+#[allow(dead_code, clippy::redundant_pattern)]
 pub(crate) mod rescale_const;
 pub(crate) mod storage;
 pub(crate) mod within;

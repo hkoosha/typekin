@@ -7,10 +7,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::domain::closure::{
     ClosureOp,
@@ -19,6 +16,7 @@ use crate::domain::closure::{
 };
 use crate::domain::int::LensKind;
 use crate::zmachinery::zz_lib::ValidationCfg;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::{
     F,
     FnName,

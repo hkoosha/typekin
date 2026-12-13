@@ -16,10 +16,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -50,6 +47,7 @@ use crate::zmachinery::zz_lib::{
     Named,
     parse_choice,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     F,

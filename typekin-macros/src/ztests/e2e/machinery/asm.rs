@@ -130,8 +130,18 @@ pub const SATURATING: AsmCase = AsmCase {
     source: include_str!("../asm_case_saturating.rs"),
 };
 
+pub const FLAG_OPS: AsmCase = AsmCase {
+    name: "flag_ops",
+    source: include_str!("../asm_case_flag_ops.rs"),
+};
+
+pub const TEXT_SCAN: AsmCase = AsmCase {
+    name: "text_scan",
+    source: include_str!("../asm_case_text_scan.rs"),
+};
+
 /// Every case; each build holds all of them.
-const CASES: [&AsmCase; 18] = [
+const CASES: [&AsmCase; 20] = [
     &MY_U32,
     &MY_U64_CONST,
     &MY_SEQUENCE,
@@ -150,6 +160,8 @@ const CASES: [&AsmCase; 18] = [
     &RT_KINDS,
     &RT_OPS,
     &SATURATING,
+    &FLAG_OPS,
+    &TEXT_SCAN,
 ];
 /// Crate attributes; `my_u64_const` needs the const-trait features, `step`
 /// the `Step` trait, `storage` pattern types.

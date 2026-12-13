@@ -22,6 +22,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &HIDDEN_TUPLE_CONSTRUCTION,
             &HIDDEN_FIELD_ACCESS,
             &HIDDEN_FN_LOCAL_VALIDATOR,
+            &GENERATED_BINDING_SHADOWED,
             &FORBIDDEN_DEFAULT_UNSAFE,
             &FORBIDDEN_PROVEN_UNSAFE,
             &FORBIDDEN_BITFLAG_UNSAFE,
@@ -140,7 +141,7 @@ pub fn peek(port: Port) -> u16 {
 
 pub(crate) const HIDDEN_FN_LOCAL_VALIDATOR: Rejection = Rejection {
     name: "hidden_type_cannot_see_fn_local_validator",
-    expected: "cannot find function `is_valid` in this scope",
+    expected: "cannot find value `is_valid` in this scope",
     source: r#"
 pub fn local() {
     const fn is_valid(raw: u8) -> bool { raw != 0 }
@@ -148,6 +149,42 @@ pub fn local() {
     #[typekin::integral(konst = none, valid = is_valid)]
     struct Local(u8);
 }
+"#,
+};
+
+// -------------------------------------------------------------------------
+// Generated bindings
+
+/// A doc link brings the caller's names into the whole hidden module, where
+/// a refutable generated binding meets a constant of its name: without
+/// `@ _`, `if let Err(__reason) = check(text)` would match only that
+/// constant and accept every text `check` rejects for another reason.
+pub(crate) const GENERATED_BINDING_SHADOWED: Rejection = Rejection {
+    name: "generated_binding_rejects_a_caller_constant_of_its_name",
+    expected: "cannot shadow constants",
+    source: r#"
+#[derive(PartialEq, Eq)]
+pub struct Reason(char);
+
+impl core::fmt::Display for Reason {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        return write!(formatter, "{}", self.0);
+    }
+}
+
+#[allow(non_upper_case_globals)]
+pub const __reason: Reason = Reason('-');
+
+pub fn check(value: &str) -> Result<(), Reason> {
+    return match value.chars().find(|it| !it.is_ascii_lowercase()) {
+        Some(character) => Err(Reason(character)),
+        None => Ok(()),
+    };
+}
+
+/// Rejected with a [`Reason`].
+#[typekin::text(valid = check -> Reason, error = TagError)]
+pub struct Tag(String);
 "#,
 };
 

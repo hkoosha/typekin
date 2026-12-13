@@ -954,6 +954,16 @@ pub const RESCALE_UNCLAMPED_OPERATIONS: &[Operation] = &[
     ),
 ];
 
+/// `Rescale`: the inline map equals hand-written arithmetic of the same
+/// map, `u128` product, quotient, and remainder rounded half up.
+pub const RESCALE_WRITTEN_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "rescale written",
+        "raw_rescale_written",
+        "wrapped_rescale_primitive",
+    ),
+];
+
 /// `with = rt` beyond integers: `FlagSet` defaults equal the hand-written
 /// operation and check.
 pub const RT_KINDS_OPERATIONS: &[Operation] = &[
@@ -1033,3 +1043,56 @@ pub const RT_OPS_REPORTED_OPERATIONS: &[Operation] = &[
 /// (`v + 100 >= 201`), in as many instructions.
 pub const RT_OPS_SELECTED_OPERATIONS: &[Operation] =
     &[Operation::new("rt ops shl", "raw_rt_ops_shl", "wrapped_rt_ops_shl")];
+
+/// A bitflag's `|` under a `valid` callback validates once, on the result:
+/// the enum's (enum on the left) and the value type's (value on the left).
+pub const FLAG_OPS_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "flag enum union",
+        "raw_flag_enum_union",
+        "wrapped_flag_enum_union",
+    ),
+    Operation::new(
+        "flag value union",
+        "raw_flag_value_union",
+        "wrapped_flag_value_union",
+    ),
+];
+
+/// A second validation shows (`Expect::DiffEach`).
+pub const FLAG_OPS_CONTROL_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "flag enum union validated twice",
+        "raw_flag_enum_union_twice",
+        "wrapped_flag_enum_union",
+    ),
+];
+
+/// The text character scan's `try_make` against the hand-written table
+/// scan.
+pub const TEXT_SCAN_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "text scan try_make",
+        "raw_text_scan_make",
+        "wrapped_text_scan_make",
+    ),
+];
+
+/// The same scan behind `try_make`'s layers.
+pub const TEXT_SCAN_LAYERED_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "text scan try_make layered",
+        "written_text_scan_make",
+        "wrapped_text_scan_make",
+    ),
+];
+
+/// The scan's shape before the table, a `u128` mask per byte
+/// (`Expect::DiffEach`).
+pub const TEXT_SCAN_CONTROL_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "text scan mask",
+        "raw_text_scan_mask",
+        "wrapped_text_scan_make",
+    ),
+];

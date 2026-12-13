@@ -13,10 +13,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    ToTokens as _,
-    quote,
-};
+use quote::ToTokens as _;
 use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
@@ -49,6 +46,8 @@ use crate::zmachinery::zz_friend::{
 use crate::zmachinery::zz_hide::{
     HideCfg,
     HideIn,
+    Written,
+    callback,
 };
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
@@ -60,6 +59,7 @@ use crate::zmachinery::zz_lib::{
 };
 use crate::zmachinery::zz_lit::LitCfg;
 use crate::zmachinery::zz_names::NameKey;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
@@ -148,7 +148,7 @@ impl TextCallback {
         &self,
         value: &TokenStream,
     ) -> TokenStream {
-        let path = &self.path;
+        let path = callback(&self.path);
         return match self.reason {
             None => quote! { #path(#value) },
             Some(_) => {
@@ -164,7 +164,7 @@ impl TextCallback {
         &self,
         value: &TokenStream,
     ) -> TokenStream {
-        let path = &self.path;
+        let path = callback(&self.path);
         return match self.reason {
             None => quote! { #path(#value) },
             Some(_) => quote! {
@@ -258,6 +258,8 @@ pub(crate) struct Cfg {
     pub(crate) friends: BTreeSet<Friend>,
     pub(crate) flags: TextFlags,
     pub(crate) hide_in: crate::zmachinery::zz_hide::HideIn,
+    /// The attribute's identifiers as written ([`HideCfg::written`]).
+    pub(crate) written: Written,
     /// `error = Name`: the error of fallible results, zero-sized unless a
     /// callback names a reason.
     pub(crate) error: zz::ErrorChoice,
@@ -533,6 +535,7 @@ impl Cfg {
             friends: BTreeSet::new(),
             flags: Default::default(),
             hide_in: Default::default(),
+            written: Written::default(),
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
             rt: None,
@@ -554,11 +557,16 @@ impl HideCfg for Cfg {
     fn hide_in(&self) -> &HideIn {
         return &self.hide_in;
     }
+
+    fn written(&self) -> &Written {
+        return &self.written;
+    }
 }
 
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::new(Konst::default(), true);
+        this.written = Written::of(input);
         let mut rt_path = None;
 
         zz::parse_inner(input, zz::Site::Text, |attr, rest| {

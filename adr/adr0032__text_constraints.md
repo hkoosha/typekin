@@ -234,3 +234,17 @@ and the average `#[typekin::text]` expansion (`-Zmacro-stats`).
 - Across four runs of each label the instruction counts and expansions were identical; `slug_ok`, `slugn_err`, and the
   pushes varied by under 8%, `acc_ok` after by 15.4 to 24.3 ns (code placement of its decoding loop), against 24.8 to
   27.0 ns before.
+- **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_text_scan.rs`, rows `TEXT_SCAN_OPERATIONS`,
+  `TEXT_SCAN_LAYERED_OPERATIONS`, and `TEXT_SCAN_CONTROL_OPERATIONS`, tests `test_text_scan_asm.rs`): `Slug`, a
+  `&'static str` text with `len = 1..=63`, `chars = [ascii_lowercase, ascii_digit, '-']`, and `error = ()`, so
+  `try_make` allocates and decodes nothing. Its `try_make` matches the hand-written check (the length test, then a scan
+  returning the first byte whose entry in a 256-entry table of rejected bytes is set, `#[inline]`) at opt-levels 2 and 3
+  on x86-64 (LLVM merges the two bodies) and differs at 0. At 1 and s it is longer, 21 instructions against 17 and 18
+  against 16: `try_make`'s layers (an `#[inline]` check returning `Result<(), ()>` over an `#[inline(always)]`
+  predicate) leave a second test of the table byte after the loop. The same check behind those layers
+  (`written_text_scan_make`) matches at 1 and s. At z `try_make` is not longer (15 instructions against 21;
+  `assert_not_longer`). The control, the scan's shape before the table (each byte tested against a `u128` mask of the
+  accepted ASCII characters, 31 instructions at 2 and 3), differs at 1, 2, 3, and s (`Expect::DiffEach`). Negative
+  control: with the scan `#[inline(never)]`, the comparisons fail at 1, 2, 3, and s; z's count does not catch it (the
+  call is shorter). Counts: `xscript/asm_probe_count/count.py`, rustc 1.102.0-nightly (fb83c26bd 2026-12-12),
+  `x86_64-unknown-linux-gnu`, the fixtures' release profile.

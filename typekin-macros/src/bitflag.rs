@@ -11,8 +11,6 @@ use proc_macro2::{
 use quote::{
     ToTokens as _,
     format_ident,
-    quote,
-    quote_spanned,
 };
 use syn::ext::IdentExt as _;
 use syn::parse::{
@@ -22,6 +20,7 @@ use syn::parse::{
 };
 use syn::spanned::Spanned;
 use syn::{
+    Expr,
     Fields,
     ItemEnum,
     Visibility,
@@ -57,9 +56,12 @@ use crate::zmachinery::zz_friend::{
     upsert_friend,
 };
 use crate::zmachinery::zz_hide::{
+    Callers,
     Envelope,
     HideCfg,
     HideIn,
+    Imports,
+    Written,
 };
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
@@ -73,7 +75,6 @@ use crate::zmachinery::zz_lib::{
     Named,
     Output,
     derive_attr,
-    lint_scope,
     reject_generics,
     repr_transparent,
 };
@@ -95,6 +96,11 @@ use crate::zmachinery::zz_names::{
     Names,
     ResolvedNames,
 };
+use crate::zmachinery::zz_quote::{
+    Emission,
+    quote,
+    quote_spanned,
+};
 use crate::zmachinery::zz_runner::{
     self,
     MkErr,
@@ -105,7 +111,6 @@ use crate::zmachinery::zz_values::{
     N,
     Num,
     OPS,
-    Op,
     OpKind,
     OpSpec,
 };
@@ -115,7 +120,7 @@ use crate::{
 };
 
 pub(crate) fn ekran(
-    attr: Box<Cfg>,
+    mut attr: Box<Cfg>,
     mut item: ItemEnum,
 ) -> syn::Result<TokenStream> {
     let attributes = derive_attributes(&attr);
@@ -139,8 +144,29 @@ pub(crate) fn ekran(
     }
 
     let outer = item.vis.clone();
-    let mut envelope = Envelope::new(&attr.hide_in, &item, &item.vis);
+    let mut envelope = Envelope::new(&*attr, &item, &item.vis);
     envelope.prepare(&mut item, attr.tree.as_ref())?;
+    if envelope.is_hidden() {
+        attr.int.validation.isolate_callbacks();
+        for variant in &mut item.variants {
+            if let Some((_, expr)) = &mut variant.discriminant
+                && discriminant_imports(expr)
+            {
+                *expr = Expr::Verbatim(quote! {{
+                    #[allow(unused_imports)]
+                    use super::*;
+                    #expr
+                }});
+            }
+        }
+    }
+
+    // Inspect only the declared friendships, before `Maker::new` adds
+    // the enum and its value type to each other's protocols.
+    envelope.callers(attr.int.callers());
+    for friend in &attr.friends {
+        envelope.callers(Callers::friend(friend));
+    }
 
     let makes_value = attr.bit.has(BitFlag::MakeValue);
     // The value type, its errors, and its parse error take the enum's
@@ -152,12 +178,15 @@ pub(crate) fn ekran(
     if makes_value {
         envelope.export(outer.clone(), maker.names.item(BitflagName::Value))?;
     }
-    let lit_items = lit.as_ref().map(|lit| {
-        let guard = lit.guard(quote! {}, &value, quote! {});
-        let definition = envelope.lit_definition(lit);
-        quote! { #definition #guard }
+    let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
+    let _emission = envelope.emission();
+    let lit_guard = lit
+        .as_ref()
+        .map(|lit| lit.guard(quote! {}, &value, quote! {}));
+    let lit_items = lit_definition.map(|definition| {
+        quote! { #definition #lit_guard }
     });
-    let (stream, error_names) = maker.ekran()?;
+    let (stream, error_names) = maker.ekran(&envelope)?;
     for name in error_names {
         envelope.export(outer.clone(), name)?;
     }
@@ -167,6 +196,32 @@ pub(crate) fn ekran(
         item,
         quote! { #stream #lit_items },
     ));
+}
+
+/// Literal masks and shifts need no caller names. Keep the import for
+/// other expressions (including opaque macro inputs) in the discriminant.
+fn discriminant_imports(expr: &Expr) -> bool {
+    return match expr {
+        Expr::Lit(_) => false,
+        Expr::Group(it) => discriminant_imports(&it.expr),
+        Expr::Paren(it) => discriminant_imports(&it.expr),
+        Expr::Unary(it) => discriminant_imports(&it.expr),
+        Expr::Binary(it) => {
+            discriminant_imports(&it.left) || discriminant_imports(&it.right)
+        }
+        Expr::Path(it) if it.qself.is_none() => {
+            Imports::path(&it.path) != Imports::None
+        }
+        Expr::Cast(it) => {
+            Imports::ty(&it.ty) != Imports::None
+                || discriminant_imports(&it.expr)
+        }
+        Expr::Call(it) => {
+            discriminant_imports(&it.func)
+                || it.args.iter().any(discriminant_imports)
+        }
+        _ => true,
+    };
 }
 
 /// The enum's derives: `Clone` and the comparisons follow `konst`; `Copy`
@@ -506,7 +561,10 @@ impl Maker {
 
     /// The value type, its error types, then the lint scope; and the error
     /// types' names, which `hide_in` re-exports.
-    pub(crate) fn ekran(mut self) -> syn::Result<(TokenStream, Vec<ItemName>)> {
+    pub(crate) fn ekran(
+        mut self,
+        envelope: &Envelope,
+    ) -> syn::Result<(TokenStream, Vec<ItemName>)> {
         self.cfg.int.validation.resolve(
             crate::zmachinery::zz_values::Num::Int(self.repr),
             crate::domain::float::MathProvider::Core,
@@ -539,58 +597,58 @@ impl Maker {
         }
         self.check_variant_constants()?;
         // The value type's validation, or a call of its `__is_valid` where
-        // that is large (`zz::inlines_validation`).
-        let bits = quote! { __bits };
-        let inline = self.cfg.int.validation.emit(&bits);
-        let validation = match zz::inlines_validation(&inline.to_token_stream())
-        {
-            true => inline,
-            false => {
-                let value_type = &self.vl;
-                let is_valid = Names::<IntegralName>::default()
-                    .resolve(value_type.clone())
-                    .get(IntegralName::IsValidFn);
-                self.cfg
+        // that is large (`zz::inlines_validation`), measured with its
+        // bindings reserved.
+        let inlined = {
+            let _reserve = Emission::reserve();
+            zz::inlines_validation(
+                &self
+                    .cfg
                     .int
                     .validation
-                    .emit_call(&quote! { #value_type::#is_valid }, &bits)
-            }
+                    .emit(&quote! { __bits })
+                    .to_token_stream(),
+            )
         };
-        let vl = self.ekran_vl();
-        let vl_impl = self.ekran_vl_impl();
-        let checked_values = self.vl_checked_values();
-        let known = self.known_const();
-        let vl_impls = self.ekran_vl_impls();
-        let ty_delegate = self.ekran_ty_delegate();
-        let ty_impl = self.ekran_ty_impl();
-        let ty_impls = self.ekran_ty_impls();
-        let iter_impl = self.ekran_iter();
-        let rt_flags = self.make_rt_flags();
-        let rt_imports = self.rt_imports();
-        let friends = self.ekran_friendship();
-        let vl_display = self.vl_display_impl();
-        let (from_str, parse_error) = self.ekran_from_str(&validation);
-        let serde_impls = self.ekran_serde(&validation);
-
-        let value_vis = self.value_vis.clone();
-        let storage = self.vl_storage();
-        let core = integral::maker::ekran_with(
-            self.vl,
-            self.cfg.int,
-            storage,
-            &value_vis,
-        )?;
-        let impl_int = &core.scoped;
-
-        let scope = lint_scope(
-            NUMERIC_LINTS,
-            quote! {
+        let vl = self.ekran_vl(envelope.is_hidden());
+        // The value type's own items, written before its integral core
+        // takes the configuration: the scope's items before and after the
+        // core's, and the parse error beside the type.
+        let own = envelope.prewrite(|| {
+            let bits = quote! { __bits };
+            let validation = match inlined {
+                true => self.cfg.int.validation.emit(&bits),
+                false => {
+                    let value_type = &self.vl;
+                    let is_valid = Names::<IntegralName>::default()
+                        .resolve(value_type.clone())
+                        .get(IntegralName::IsValidFn);
+                    self.cfg
+                        .int
+                        .validation
+                        .emit_call(&quote! { #value_type::#is_valid }, &bits)
+                }
+            };
+            let vl_impl = self.ekran_vl_impl();
+            let checked_values = self.vl_checked_values();
+            let known = self.known_const();
+            let vl_impls = self.ekran_vl_impls();
+            let ty_delegate = self.ekran_ty_delegate();
+            let ty_impl = self.ekran_ty_impl();
+            let ty_impls = self.ekran_ty_impls();
+            let iter_impl = self.ekran_iter();
+            let rt_flags = self.make_rt_flags();
+            let rt_imports = self.rt_imports();
+            let friends = self.ekran_friendship();
+            let vl_display = self.vl_display_impl();
+            let (from_str, parse_error) = self.ekran_from_str(&validation);
+            let serde_impls = self.ekran_serde(&validation);
+            let before = quote! {
                 #rt_imports
 
                 #known
-
-                #impl_int
-
+            };
+            let after = quote! {
                 #vl_impl
 
                 #checked_values
@@ -614,11 +672,28 @@ impl Maker {
                 #from_str
 
                 #serde_impls
-            },
-        );
-        let errors = &core.errors;
+            };
+            return (before, after, parse_error);
+        });
+
+        let value_vis = self.value_vis.clone();
+        let storage = self.vl_storage();
+        let core = integral::maker::ekran_with(self.vl, self.cfg.int, storage)?;
+        let errors = core.ekran_errors(&value_vis);
+        let scope = envelope.scope(NUMERIC_LINTS, || {
+            let (before, after, _) = own.get();
+            let impl_int = core.ekran(&value_vis)?;
+            return Ok(quote! {
+                #before
+
+                #impl_int
+
+                #after
+            });
+        })?;
+        let parse_error = &own.get().2;
         let parse_error_type = parse_error.as_ref().map(|(it, _)| it);
-        let it = quote::quote! {
+        let it = quote! {
             #vl
 
             #errors
@@ -626,19 +701,32 @@ impl Maker {
 
             #scope
         };
-        let mut error_names = core.error_names;
-        error_names
-            .extend(parse_error.map(|(_, name)| ItemName::derived(name)));
+        let mut error_names = core.error_names();
+        error_names.extend(
+            parse_error
+                .as_ref()
+                .map(|(_, name)| ItemName::derived(name.clone())),
+        );
 
         return Ok((it, error_names));
     }
 
     // ---------------------------------
 
-    /// The value type, when bitflag declares it, and its storage enum; its
-    /// structural `PartialEq` comes with the integral impls.
-    fn ekran_vl(&self) -> TokenStream {
+    /// Declare the value type and its storage enum, or import just the
+    /// user-declared type by name. Its structural `PartialEq` comes with
+    /// the integral impls.
+    fn ekran_vl(
+        &self,
+        hidden: bool,
+    ) -> TokenStream {
         let ty_value = &self.vl;
+        if !self.cfg.bit.has(BitFlag::MakeValue) {
+            return match hidden {
+                true => quote! { use super::#ty_value; },
+                false => TokenStream::new(),
+            };
+        }
         let value_vis = &self.value_vis;
         let derive_clone = self
             .cfg
@@ -655,17 +743,14 @@ impl Maker {
         });
         let storage_enum = self.storage.declaration(&derive_clone, &storage_eq);
 
-        return match self.cfg.bit.has(BitFlag::MakeValue) {
-            true => quote! {
-                #derive_clone
-                #derive_eq
-                #derive_copy
-                #repr
-                #value_vis struct #ty_value(#field);
+        return quote! {
+            #derive_clone
+            #derive_eq
+            #derive_copy
+            #repr
+            #value_vis struct #ty_value(#field);
 
-                #storage_enum
-            },
-            false => TokenStream::new(),
+            #storage_enum
         };
     }
 
@@ -846,7 +931,7 @@ impl Maker {
                 let rejected = fail(Failure::Syntax);
                 quote! {
                     let __bits = match #flags::parse::<#ty>(__source) {
-                        ::core::result::Result::Ok(__bits) => __bits,
+                        ::core::result::Result::Ok(__bits @ _) => __bits,
                         ::core::result::Result::Err(_) => {
                             return ::core::result::Result::Err(#rejected);
                         }
@@ -862,7 +947,7 @@ impl Maker {
                 |hex, invalid| {
                     return quote! {
                         match <#unsigned>::from_str_radix(#hex, 16) {
-                            ::core::result::Result::Ok(__value) => {
+                            ::core::result::Result::Ok(__value @ _) => {
                                 __value as #el
                             }
                             ::core::result::Result::Err(_) => {
@@ -1512,7 +1597,8 @@ impl Maker {
     }
 
     /// `BitAnd`, `BitOr` or `BitXor` for the enum: any `FlagBit` friend on
-    /// the right, combined through the value type's set method.
+    /// the right, combined with the variant's bits and validated once, on
+    /// the result, as the value type's operators do.
     fn ty_bit_operator_impl(
         &self,
         op: &OpSpec,
@@ -1544,7 +1630,7 @@ impl Maker {
         let bounds = Konst::bound(is_konst, seal);
         let operator = format_ident!("{}", op.trait_name);
         let method = format_ident!("{}", op.method);
-        let set_method = set_method(op.op);
+        let symbol = op.token();
         let track_caller = self.track_retain();
         return quote! {
             #konst impl<__T> ::core::ops::#operator<__T> for #ty
@@ -1557,9 +1643,7 @@ impl Maker {
                 #track_caller
                 fn #method(self, __rhs: __T) -> Self::Output {
                     let __rhs = #conversion(__rhs);
-                    return self.into_value().#set_method(
-                        #value::from_bits_retain(__rhs)
-                    );
+                    return #value::from_bits_retain(self.raw() #symbol __rhs);
                 }
             }
         };
@@ -1850,10 +1934,6 @@ impl Maker {
             .collect::<BTreeMap<_, _>>();
         let relation = &self.el;
         let conversion = match &friend.conv {
-            Some(conv) if conv.is_ident("self") => quote! {
-                let __relation: #relation = self;
-                return __relation;
-            },
             Some(conv) => quote! {
                 return #conv(self);
             },
@@ -1879,25 +1959,6 @@ impl Maker {
             narrow: None,
         };
     }
-}
-
-/// The value type's set method behind each bit operator on the enum.
-fn set_method(op: Op) -> Ident {
-    let name = match op {
-        Op::BitAnd => "intersection",
-        Op::BitOr => "union",
-        Op::BitXor => "symmetric_difference",
-        Op::Add
-        | Op::Sub
-        | Op::Mul
-        | Op::Div
-        | Op::Rem
-        | Op::Shl
-        | Op::Shr
-        | Op::Neg
-        | Op::Not => unreachable!("not a bit operator: {op:?}"),
-    };
-    return format_ident!("{}", name);
 }
 
 /// `KNOWN`, the private constant of the variants' union in the lint scope
@@ -1927,6 +1988,8 @@ pub(crate) struct Cfg {
     /// `value_name = Ident`: the value type's name.
     value_name: Option<Ident>,
     pub(crate) hide_in: HideIn,
+    /// The attribute's identifiers as written ([`HideCfg::written`]).
+    written: Written,
 }
 
 impl std::fmt::Debug for Cfg {
@@ -1941,6 +2004,10 @@ impl std::fmt::Debug for Cfg {
 impl HideCfg for Cfg {
     fn hide_in(&self) -> &HideIn {
         return &self.hide_in;
+    }
+
+    fn written(&self) -> &Written {
+        return &self.written;
     }
 }
 
@@ -1957,6 +2024,7 @@ impl Parse for Cfg {
             settings: FlagSettings::default(),
             value_name: None,
             hide_in: Default::default(),
+            written: Written::of(input),
         };
 
         let mut nested = false;

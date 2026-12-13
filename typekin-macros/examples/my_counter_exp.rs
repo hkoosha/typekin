@@ -81,9 +81,24 @@ mod __control_revision {
             fn conv_control_revision(self) -> u64;
         }
         trait __Make: __Seal {
-            fn make(self) -> ControlRevision;
-
-            fn try_make(self) -> Result<ControlRevision, u64>;
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> ControlRevision
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_control_revision(self);
+                return ControlRevision::_or_panic(__raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<ControlRevision, u64>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_control_revision(self);
+                return ControlRevision::_try_make(__raw);
+            }
         }
         impl __Seal for ControlRevision {
             #[inline(always)]
@@ -91,20 +106,7 @@ mod __control_revision {
                 return Self::raw(self);
             }
         }
-        impl __Make for ControlRevision {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> ControlRevision {
-                let __raw = <Self as __Seal>::conv_control_revision(self);
-                return ControlRevision::_or_panic(__raw);
-            }
-            #[inline(always)]
-            #[track_caller]
-            fn try_make(self) -> Result<ControlRevision, u64> {
-                let __raw = <Self as __Seal>::conv_control_revision(self);
-                return ControlRevision::_try_make(__raw);
-            }
-        }
+        impl __Make for ControlRevision {}
         impl ControlRevision {
             #[must_use]
             #[inline(always)]
@@ -451,7 +453,10 @@ mod __control_revision {
             #[track_caller]
             pub const fn make_clamped(__raw: u64) -> Self {
                 let __raw = if __raw < 1 { 1 } else { __raw };
-                debug_assert!((__raw >= (1)), "typekin clamp violated",);
+                debug_assert!(
+                    Self::__is_valid(__raw),
+                    "typekin clamp violated",
+                );
                 return Self({
                     let __value = __raw;
                     if cfg!(debug_assertions) && __value == 0 {
@@ -490,7 +495,10 @@ mod __control_revision {
                 };
                 let __raw = __rounded as u64;
                 let __raw = if __raw < 1 { 1 } else { __raw };
-                debug_assert!((__raw >= (1)), "typekin clamp violated",);
+                debug_assert!(
+                    Self::__is_valid(__raw),
+                    "typekin clamp violated",
+                );
                 return Some(Self({
                     let __value = __raw;
                     if cfg!(debug_assertions) && __value == 0 {
@@ -498,6 +506,11 @@ mod __control_revision {
                     }
                     unsafe { core::num::NonZeroU64::new_unchecked(__value) }
                 }));
+            }
+            #[must_use]
+            #[inline(always)]
+            const fn __is_valid(__value: u64) -> bool {
+                return __value >= 1;
             }
             #[inline(always)]
             #[track_caller]
@@ -561,7 +574,10 @@ mod __control_revision {
             #[inline(always)]
             #[track_caller]
             pub(self) const fn _proven(__raw: u64) -> Self {
-                debug_assert!((__raw >= (1)), "typekin closure proof violated",);
+                debug_assert!(
+                    Self::__is_valid(__raw),
+                    "typekin closure proof violated",
+                );
                 return Self({
                     let __value = __raw;
                     if cfg!(debug_assertions) && __value == 0 {
@@ -641,8 +657,6 @@ mod __control_revision {
                 return Some(Self::_proven(__value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
-        impl ControlRevision {}
         impl AsRef<u64> for ControlRevision {
             #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
@@ -689,106 +703,106 @@ mod __control_revision {
             }
         }
         #[cfg(target_pointer_width = "64")]
-        impl Into<usize> for ControlRevision {
+        impl From<ControlRevision> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(__value: ControlRevision) -> Self {
+                return <ControlRevision>::into_usize(__value);
             }
         }
-        impl Into<u64> for ControlRevision {
+        impl From<ControlRevision> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(__value: ControlRevision) -> Self {
+                return <ControlRevision>::into_u64(__value);
             }
         }
-        impl Into<u128> for ControlRevision {
+        impl From<ControlRevision> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(__value: ControlRevision) -> Self {
+                return <ControlRevision>::into_u128(__value);
             }
         }
-        impl Into<i128> for ControlRevision {
+        impl From<ControlRevision> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(__value: ControlRevision) -> Self {
+                return <ControlRevision>::into_i128(__value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl TryInto<usize> for ControlRevision {
+        impl TryFrom<ControlRevision> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return Self::try_into_usize(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_usize(__value);
             }
         }
-        impl TryInto<isize> for ControlRevision {
+        impl TryFrom<ControlRevision> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_isize(__value);
             }
         }
-        impl TryInto<u8> for ControlRevision {
+        impl TryFrom<ControlRevision> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return Self::try_into_u8(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_u8(__value);
             }
         }
-        impl TryInto<u16> for ControlRevision {
+        impl TryFrom<ControlRevision> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return Self::try_into_u16(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_u16(__value);
             }
         }
-        impl TryInto<u32> for ControlRevision {
+        impl TryFrom<ControlRevision> for u32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u32, Self::Error> {
-                return Self::try_into_u32(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_u32(__value);
             }
         }
-        impl TryInto<i8> for ControlRevision {
+        impl TryFrom<ControlRevision> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_i8(__value);
             }
         }
-        impl TryInto<i16> for ControlRevision {
+        impl TryFrom<ControlRevision> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_i16(__value);
             }
         }
-        impl TryInto<i32> for ControlRevision {
+        impl TryFrom<ControlRevision> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i32, Self::Error> {
-                return Self::try_into_i32(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_i32(__value);
             }
         }
-        impl TryInto<i64> for ControlRevision {
+        impl TryFrom<ControlRevision> for i64 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i64, Self::Error> {
-                return Self::try_into_i64(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_i64(__value);
             }
         }
-        impl TryInto<f32> for ControlRevision {
+        impl TryFrom<ControlRevision> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<f32, Self::Error> {
-                return Self::try_into_f32(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_f32(__value);
             }
         }
-        impl TryInto<f64> for ControlRevision {
+        impl TryFrom<ControlRevision> for f64 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<f64, Self::Error> {
-                return Self::try_into_f64(self);
+            fn try_from(__value: ControlRevision) -> Result<Self, Self::Error> {
+                return <ControlRevision>::try_into_f64(__value);
             }
         }
         impl core::fmt::Debug for ControlRevision {
@@ -1042,17 +1056,11 @@ mod __retry {
             fn conv_retry(self) -> u8;
         }
         trait __Make: __Seal {
-            fn try_make(self) -> Result<Retry, u8>;
-        }
-        impl __Seal for Retry {
             #[inline(always)]
-            fn conv_retry(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl __Make for Retry {
-            #[inline(always)]
-            fn try_make(self) -> Result<Retry, u8> {
+            fn try_make(self) -> Result<Retry, u8>
+            where
+                Self: Sized,
+            {
                 let __raw = <Self as __Seal>::conv_retry(self);
                 return match Retry::_or_err(Some(__raw)) {
                     Ok(__it) => Ok(__it),
@@ -1060,6 +1068,13 @@ mod __retry {
                 };
             }
         }
+        impl __Seal for Retry {
+            #[inline(always)]
+            fn conv_retry(self) -> u8 {
+                return Self::raw(self);
+            }
+        }
+        impl __Make for Retry {}
         impl Retry {
             #[inline(always)]
             #[allow(private_bounds)]
@@ -1341,7 +1356,10 @@ mod __retry {
             #[track_caller]
             pub const fn make_clamped(__raw: u8) -> Self {
                 let __raw = if __raw > 3 { 3 } else { __raw };
-                debug_assert!((__raw <= (3)), "typekin clamp violated",);
+                debug_assert!(
+                    Self::__is_valid(__raw),
+                    "typekin clamp violated",
+                );
                 return Self(match __RetryStorage::__typekin_store(__raw) {
                     Some(__value) => __value,
                     None => {
@@ -1379,7 +1397,10 @@ mod __retry {
                 };
                 let __raw = __rounded as u8;
                 let __raw = if __raw > 3 { 3 } else { __raw };
-                debug_assert!((__raw <= (3)), "typekin clamp violated",);
+                debug_assert!(
+                    Self::__is_valid(__raw),
+                    "typekin clamp violated",
+                );
                 return Some(Self(
                     match __RetryStorage::__typekin_store(__raw) {
                         Some(__value) => __value,
@@ -1390,6 +1411,11 @@ mod __retry {
                         }
                     },
                 ));
+            }
+            #[must_use]
+            #[inline(always)]
+            const fn __is_valid(__value: u8) -> bool {
+                return __value <= 3;
             }
             #[inline(always)]
             pub const fn try_make(__it: u8) -> Result<Self, u8> {
@@ -1442,7 +1468,7 @@ mod __retry {
                 let mut __index = 0;
                 while __index < 256 {
                     let __value: u8 = __index as u8;
-                    __table[__index] = __value <= 3;
+                    __table[__index] = Self::__is_valid(__value);
                     __index += 1;
                 }
                 Some(__table)
@@ -1476,8 +1502,6 @@ mod __retry {
                 return None;
             }
         }
-        #[allow(clippy::unnecessary_cast)]
-        impl Retry {}
         impl core::str::FromStr for Retry {
             type Err = ();
             #[inline(always)]
@@ -1500,88 +1524,88 @@ mod __retry {
                 return Err(());
             }
         }
-        impl Into<usize> for Retry {
+        impl From<Retry> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_usize(__value);
             }
         }
-        impl Into<isize> for Retry {
+        impl From<Retry> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_isize(__value);
             }
         }
-        impl Into<u8> for Retry {
+        impl From<Retry> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_u8(__value);
             }
         }
-        impl Into<u16> for Retry {
+        impl From<Retry> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_u16(__value);
             }
         }
-        impl Into<u32> for Retry {
+        impl From<Retry> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_u32(__value);
             }
         }
-        impl Into<u64> for Retry {
+        impl From<Retry> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_u64(__value);
             }
         }
-        impl Into<u128> for Retry {
+        impl From<Retry> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_u128(__value);
             }
         }
-        impl Into<i8> for Retry {
+        impl From<Retry> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_i8(__value);
             }
         }
-        impl Into<i16> for Retry {
+        impl From<Retry> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_i16(__value);
             }
         }
-        impl Into<i32> for Retry {
+        impl From<Retry> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_i32(__value);
             }
         }
-        impl Into<i64> for Retry {
+        impl From<Retry> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_i64(__value);
             }
         }
-        impl Into<i128> for Retry {
+        impl From<Retry> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_i128(__value);
             }
         }
-        impl Into<f32> for Retry {
+        impl From<Retry> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_f32(__value);
             }
         }
-        impl Into<f64> for Retry {
+        impl From<Retry> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(__value: Retry) -> Self {
+                return <Retry>::into_f64(__value);
             }
         }
         impl core::fmt::Debug for Retry {

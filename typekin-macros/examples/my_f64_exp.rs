@@ -23,9 +23,22 @@ mod __meters {
             fn conv_meters(self) -> f64;
         }
         trait __Make: __Seal {
-            fn make(self) -> Meters;
-
-            fn try_make(self) -> Result<Meters, f64>;
+            #[inline(always)]
+            fn make(self) -> Meters
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_meters(self);
+                return Meters::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Meters, f64>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_meters(self);
+                return Meters::_try_make(__raw);
+            }
         }
         trait __Math: __Seal {}
         trait __Rel: __Seal {}
@@ -35,54 +48,21 @@ mod __meters {
                 return Self::raw(self);
             }
         }
-        impl __Make for Meters {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for Meters {}
         impl __Seal for f32 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for f32 {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for f32 {}
         impl __Seal for f64 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for f64 {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for f64 {}
         impl __Math for f64 {}
         impl __Rel for f64 {}
         impl __Seal for i16 {
@@ -91,54 +71,21 @@ mod __meters {
                 return self as f64;
             }
         }
-        impl __Make for i16 {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for i16 {}
         impl __Seal for i32 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for i32 {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for i32 {}
         impl __Seal for i8 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for i8 {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for i8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl __Seal for isize {
             #[inline(always)]
@@ -147,72 +94,28 @@ mod __meters {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl __Make for isize {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for isize {}
         impl __Seal for u16 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for u16 {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for u16 {}
         impl __Seal for u32 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for u32 {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for u32 {}
         impl __Seal for u8 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for u8 {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for u8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl __Seal for usize {
             #[inline(always)]
@@ -221,18 +124,7 @@ mod __meters {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl __Make for usize {
-            #[inline(always)]
-            fn make(self) -> Meters {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64> {
-                let __raw = <Self as __Seal>::conv_meters(self);
-                return Meters::_try_make(__raw);
-            }
-        }
+        impl __Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub trait __AddRhs {
@@ -496,6 +388,10 @@ mod __meters {
                     Err(())
                 };
             }
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(-f64::INFINITY);
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(f64::INFINITY);
             #[inline(always)]
             pub const fn try_make(__it: f64) -> Result<Self, f64> {
                 return Ok(Self::_or_panic(__it));
@@ -520,8 +416,6 @@ mod __meters {
                 return Some(Self(__value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
-        impl Meters {}
         impl AsRef<f64> for Meters {
             #[inline(always)]
             fn as_ref(&self) -> &f64 {
@@ -542,101 +436,101 @@ mod __meters {
                 return Ok(Self(__value));
             }
         }
-        impl Into<f64> for Meters {
+        impl From<Meters> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(__value: Meters) -> Self {
+                return <Meters>::into_f64(__value);
             }
         }
-        impl TryInto<usize> for Meters {
+        impl TryFrom<Meters> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return Self::try_into_usize(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_usize(__value);
             }
         }
-        impl TryInto<isize> for Meters {
+        impl TryFrom<Meters> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_isize(__value);
             }
         }
-        impl TryInto<u8> for Meters {
+        impl TryFrom<Meters> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return Self::try_into_u8(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_u8(__value);
             }
         }
-        impl TryInto<u16> for Meters {
+        impl TryFrom<Meters> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return Self::try_into_u16(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_u16(__value);
             }
         }
-        impl TryInto<u32> for Meters {
+        impl TryFrom<Meters> for u32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u32, Self::Error> {
-                return Self::try_into_u32(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_u32(__value);
             }
         }
-        impl TryInto<u64> for Meters {
+        impl TryFrom<Meters> for u64 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u64, Self::Error> {
-                return Self::try_into_u64(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_u64(__value);
             }
         }
-        impl TryInto<u128> for Meters {
+        impl TryFrom<Meters> for u128 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u128, Self::Error> {
-                return Self::try_into_u128(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_u128(__value);
             }
         }
-        impl TryInto<i8> for Meters {
+        impl TryFrom<Meters> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_i8(__value);
             }
         }
-        impl TryInto<i16> for Meters {
+        impl TryFrom<Meters> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_i16(__value);
             }
         }
-        impl TryInto<i32> for Meters {
+        impl TryFrom<Meters> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i32, Self::Error> {
-                return Self::try_into_i32(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_i32(__value);
             }
         }
-        impl TryInto<i64> for Meters {
+        impl TryFrom<Meters> for i64 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i64, Self::Error> {
-                return Self::try_into_i64(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_i64(__value);
             }
         }
-        impl TryInto<i128> for Meters {
+        impl TryFrom<Meters> for i128 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i128, Self::Error> {
-                return Self::try_into_i128(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_i128(__value);
             }
         }
-        impl TryInto<f32> for Meters {
+        impl TryFrom<Meters> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<f32, Self::Error> {
-                return Self::try_into_f32(self);
+            fn try_from(__value: Meters) -> Result<Self, Self::Error> {
+                return <Meters>::try_into_f32(__value);
             }
         }
         impl core::fmt::Debug for Meters {

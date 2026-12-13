@@ -44,6 +44,11 @@ mod core_only {
     fn rescale_and_clamping_compile_for_a_no_std_consumer() {
         assert_compiles(&CORE_CHECKED, &RESCALE_AND_CLAMPING);
     }
+
+    #[test]
+    fn static_text_compiles_for_a_no_std_consumer() {
+        assert_compiles(&CORE_CHECKED, &STATIC_TEXT);
+    }
 }
 
 #[cfg(test)]

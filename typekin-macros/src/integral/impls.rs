@@ -2,10 +2,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
 use syn::spanned::Spanned as _;
@@ -46,6 +43,7 @@ use crate::zmachinery::zz_lib::{
     OnInvalid,
     Output,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::{
     Int,
     Num,
@@ -288,7 +286,7 @@ impl Maker {
                 let wrapped = wrapped.tokens;
                 let checked_body = quote! {
                     return match #stepped {
-                        ::core::option::Option::Some(__value) => {
+                        ::core::option::Option::Some(__value @ _) => {
                             ::core::option::Option::Some(#constructed)
                         }
                         ::core::option::Option::None => {
@@ -383,7 +381,7 @@ impl Maker {
                 let parse = rt.item("parse");
                 quote! {
                     return match #parse::<Self>(__source) {
-                        ::core::option::Option::Some(__it) => {
+                        ::core::option::Option::Some(__it @ _) => {
                             ::core::result::Result::Ok(__it)
                         }
                         ::core::option::Option::None => {
@@ -401,7 +399,7 @@ impl Maker {
                 quote! {
                     let __value =
                         match <#el as ::core::str::FromStr>::from_str(__source) {
-                            ::core::result::Result::Ok(__value) => __value,
+                            ::core::result::Result::Ok(__value @ _) => __value,
                             ::core::result::Result::Err(_) => {
                                 return ::core::result::Result::Err(#error);
                             }
@@ -625,7 +623,7 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let self_raw = &self.ctx.self_raw;
+        let self_raw = &self.self_raw();
         let name = self.target.ident.unraw().to_string();
         return self.impl_trait(
             false,
@@ -696,7 +694,7 @@ impl Maker {
 
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
         let el = &self.el;
-        let self_raw = &self.ctx.self_raw;
+        let self_raw = &self.self_raw();
         let parts = BaseParts {
             raw: quote! { #el },
             error: self.rejection(),
@@ -849,7 +847,7 @@ impl Maker {
             return TokenStream::new();
         }
 
-        let self_raw = &self.ctx.self_raw;
+        let self_raw = &self.self_raw();
         let hasher = format_ident!("__H");
         // Equal floats hash alike: `-0.0 + 0.0` is `+0.0`. The addition is
         // left out when the domain admits at most one zero.
@@ -1139,7 +1137,7 @@ impl Maker {
         };
         return quote! {
             return match #value {
-                ::core::option::Option::Some(__value) => #produced,
+                ::core::option::Option::Some(__value @ _) => #produced,
                 ::core::option::Option::None => ::core::option::Option::None,
             };
         };

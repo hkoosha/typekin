@@ -4,7 +4,6 @@
 //! then `: ` and what was read, as the inline impls do (ADR 0007).
 
 use proc_macro2::TokenStream;
-use quote::quote;
 
 use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_methods_bitflag::{
@@ -12,6 +11,7 @@ use crate::zmachinery::zz_methods_bitflag::{
     SERDE_FLAGS_EXPECTED,
     SerdeRepr,
 };
+use crate::zmachinery::zz_quote::quote;
 
 /// `typekin::rt::serde`, the same in both trait modules.
 pub(crate) fn serde_module() -> TokenStream {

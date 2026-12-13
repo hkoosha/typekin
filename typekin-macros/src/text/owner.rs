@@ -4,11 +4,11 @@
 //! row or a method here; the emitters ask the owner, never the field type.
 
 use proc_macro2::TokenStream;
-use quote::quote;
 use syn::Type;
 
 use crate::text::methods::TextGroup;
 use crate::zmachinery::zz_lib::Konsts;
+use crate::zmachinery::zz_quote::quote;
 
 /// What a text holds its value in.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]

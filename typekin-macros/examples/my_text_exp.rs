@@ -60,6 +60,16 @@ mod __my_tag {
     #[allow(unused_qualifications)]
     const _: () = {
         impl MyTag {
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), ()> {
+                return if Self::is_valid(__value) {
+                    Ok(())
+                }
+                else {
+                    Err(())
+                };
+            }
             #[must_use]
             #[inline(always)]
             fn is_valid(__value: &str) -> bool {
@@ -71,16 +81,17 @@ mod __my_tag {
             }
             #[inline(always)]
             pub fn try_make(__value: String) -> Result<Self, ()> {
-                return if Self::is_valid(__value.as_str()) {
-                    Ok(Self(__value))
-                }
-                else {
-                    Err(())
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(__value: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn map<__F>(
@@ -368,6 +379,24 @@ mod __my_tag {
                 return self.0.as_str() == __that.0.as_str();
             }
         }
+        impl PartialEq<str> for MyTag {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0.as_str() == __that;
+            }
+        }
+        impl PartialEq<&str> for MyTag {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0.as_str() == *__that;
+            }
+        }
         impl Eq for MyTag {}
         impl PartialOrd for MyTag {
             #[inline(always)]
@@ -397,7 +426,30 @@ mod __my_tag {
             type Err = ();
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for MyTag {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for MyTag {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for MyTag {
@@ -606,6 +658,16 @@ mod __my_stage {
     #[allow(unused_qualifications)]
     const _: () = {
         impl MyStage {
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            const fn __typekin_check(__value: &str) -> Result<(), ()> {
+                return if Self::is_valid(__value) {
+                    Ok(())
+                }
+                else {
+                    Err(())
+                };
+            }
             #[must_use]
             #[inline(always)]
             const fn is_valid(__value: &str) -> bool {
@@ -630,11 +692,9 @@ mod __my_stage {
             }
             #[inline(always)]
             pub const fn try_make(__value: &'static str) -> Result<Self, ()> {
-                return if Self::is_valid(__value) {
-                    Ok(Self(__value))
-                }
-                else {
-                    Err(())
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[must_use]
@@ -774,6 +834,24 @@ mod __my_stage {
                 __that: &Self,
             ) -> bool {
                 return self.0 == __that.0;
+            }
+        }
+        impl PartialEq<str> for MyStage {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0 == __that;
+            }
+        }
+        impl PartialEq<&str> for MyStage {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0 == *__that;
             }
         }
         impl Eq for MyStage {}
@@ -923,6 +1001,16 @@ mod __my_label {
     #[allow(unused_qualifications)]
     const _: () = {
         impl MyLabel {
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), ()> {
+                return if Self::is_valid(__value) {
+                    Ok(())
+                }
+                else {
+                    Err(())
+                };
+            }
             #[must_use]
             #[inline(always)]
             fn is_valid(__value: &str) -> bool {
@@ -930,16 +1018,17 @@ mod __my_label {
             }
             #[inline(always)]
             pub fn try_make(__value: Arc<str>) -> Result<Self, ()> {
-                return if Self::is_valid(&*__value) {
-                    Ok(Self(__value))
-                }
-                else {
-                    Err(())
+                return match Self::__typekin_check(&*__value) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(__value: &str) -> Result<Self, ()> {
-                return Self::try_make(<Arc<str> as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<Arc<str> as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[must_use]
             #[inline(always)]
@@ -1063,6 +1152,24 @@ mod __my_label {
                 return &*self.0 == &*__that.0;
             }
         }
+        impl PartialEq<str> for MyLabel {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return &*self.0 == __that;
+            }
+        }
+        impl PartialEq<&str> for MyLabel {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return &*self.0 == *__that;
+            }
+        }
         impl Eq for MyLabel {}
         impl PartialOrd for MyLabel {
             #[inline(always)]
@@ -1092,7 +1199,32 @@ mod __my_label {
             type Err = ();
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, ()> {
-                return Self::try_make(<Arc<str> as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<Arc<str> as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for MyLabel {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<Arc<str> as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for MyLabel {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => {
+                        Ok(Self(<Arc<str> as From<String>>::from(__value)))
+                    }
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for MyLabel {

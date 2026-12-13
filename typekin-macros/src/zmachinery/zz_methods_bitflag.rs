@@ -8,15 +8,13 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::zmachinery::zz_lib::{
     Failure,
     Named,
 };
+use crate::zmachinery::zz_quote::quote;
 
 /// How a site combines bits: the primitive's operators (a type's own
 /// code), or the runtime's `num::Int` methods at `int`, which generic code
@@ -389,7 +387,7 @@ impl FlagSite {
                     __name: &::core::primitive::str,
                 ) -> ::core::option::Option<Self> {
                     return match #flag::from_name(__name) {
-                        ::core::option::Option::Some(__flag) => {
+                        ::core::option::Option::Some(__flag @ _) => {
                             ::core::option::Option::Some(__flag.into_value())
                         }
                         ::core::option::Option::None => ::core::option::Option::None,
@@ -1060,7 +1058,7 @@ pub(crate) fn parse_body(
                     return ::core::result::Result::Err(#empty);
                 }
 
-                let __value = if let ::core::option::Option::Some(__hex) =
+                let __value = if let ::core::option::Option::Some(__hex @ _) =
                     __part.strip_prefix("0x")
                 {
                     if __hex.is_empty() {
@@ -1070,7 +1068,7 @@ pub(crate) fn parse_body(
                 }
                 else {
                     match #flag::from_name(__part) {
-                        ::core::option::Option::Some(__flag) => {
+                        ::core::option::Option::Some(__flag @ _) => {
                             __flag.raw()
                         }
                         ::core::option::Option::None => {

@@ -166,14 +166,15 @@ The groups; the operator, `map`, counter, and clamping flags among them are pres
 - **`limit`**: `int` without operators (`ADDITIVE_MATH` beside the restricted math), `Neg`, `core_*`, and the fallible
   conversions: a bound other values are checked against (a capacity, a retry budget), so no `limit * 2` can leave the
   domain at run time. It keeps linear ordering, the lossless conversions (ADR 0018), and comparison with its primitive
-  on either side: its `primitive` column keeps `Rel`. `with = try_into` restores the fallible conversions.
+  on the right: its `primitive` column keeps `Rel` (`with = primitive_left` adds the primitive on the left, ADR 0024).
+  `with = try_into` restores the fallible conversions.
 
   ``` rust
   #[typekin::limit(domain = 1..=65535)]
   struct PayloadLimit(usize);
 
   let limit = PayloadLimit::try_make(1024).unwrap();
-  assert!(2048usize > limit);
+  assert!(limit < 2048usize);
   assert_eq!(limit.into_u64(), 1024);
   ```
 

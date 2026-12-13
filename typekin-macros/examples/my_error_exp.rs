@@ -181,9 +181,24 @@ mod __interval_ms {
             fn conv_interval_ms(self) -> u32;
         }
         trait __Make: __Seal {
-            fn make(self) -> IntervalMs;
-
-            fn try_make(self) -> Result<IntervalMs, IntervalMsError>;
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> IntervalMs
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_interval_ms(self);
+                return IntervalMs::_or_panic(__raw);
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn try_make(self) -> Result<IntervalMs, IntervalMsError>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_interval_ms(self);
+                return IntervalMs::_try_make(__raw);
+            }
         }
         trait __Math: __Seal {}
         trait __Bit: __Seal {}
@@ -194,20 +209,7 @@ mod __interval_ms {
                 return Self::raw(self);
             }
         }
-        impl __Make for IntervalMs {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> IntervalMs {
-                let __raw = <Self as __Seal>::conv_interval_ms(self);
-                return IntervalMs::_or_panic(__raw);
-            }
-            #[inline(always)]
-            #[track_caller]
-            fn try_make(self) -> Result<IntervalMs, IntervalMsError> {
-                let __raw = <Self as __Seal>::conv_interval_ms(self);
-                return IntervalMs::_try_make(__raw);
-            }
-        }
+        impl __Make for IntervalMs {}
         impl __Seal for u32 {
             #[inline(always)]
             fn conv_interval_ms(self) -> u32 {
@@ -344,14 +346,6 @@ mod __interval_ms {
         impl IntervalMs {
             #[must_use]
             #[inline(always)]
-            pub const fn abs_diff(
-                self,
-                __rhs: Self,
-            ) -> u32 {
-                return Self::raw(self).abs_diff(Self::raw(__rhs));
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn count_ones(self) -> u32 {
                 return Self::raw(self).count_ones();
             }
@@ -379,28 +373,6 @@ mod __interval_ms {
             #[inline(always)]
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rem_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).div_euclid(Self::raw(__rhs)),
-                );
             }
             #[must_use]
             #[inline(always)]
@@ -461,21 +433,6 @@ mod __interval_ms {
             #[inline(always)]
             pub const fn checked_ilog10(self) -> Option<u32> {
                 return Self::raw(self).checked_ilog10();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
-                return Self::raw(self).to_be_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_le_bytes(self) -> [u8; size_of::<u32>()] {
-                return Self::raw(self).to_le_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
-                return Self::raw(self).to_ne_bytes();
             }
             #[must_use]
             #[inline(always)]
@@ -590,6 +547,72 @@ mod __interval_ms {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn unbounded_shl(
+                self,
+                __rhs: u32,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).unbounded_shl(__rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shl(
+                self,
+                __rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
+                    Some(__value) => Self::_make(__value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn unbounded_shr(
+                self,
+                __rhs: u32,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).unbounded_shr(__rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shr(
+                self,
+                __rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
+                    Some(__value) => Self::_make(__value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn to_be(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).to_be());
             }
@@ -659,6 +682,36 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
+            pub const fn abs_diff(
+                self,
+                __rhs: Self,
+            ) -> u32 {
+                return Self::raw(self).abs_diff(Self::raw(__rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rem_euclid(
+                self,
+                __rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).rem_euclid(Self::raw(__rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_euclid(
+                self,
+                __rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).div_euclid(Self::raw(__rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
             #[track_caller]
             pub const fn checked_div_euclid(
                 self,
@@ -725,449 +778,6 @@ mod __interval_ms {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn unbounded_shl(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shl(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_unbounded_shl(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn unbounded_shr(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shr(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_unbounded_shr(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_add(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_add(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_add(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_add(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_sub(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_sub(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_sub(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_sub(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_mul(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_mul(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_mul(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_mul(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_div(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_div(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_div(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).saturating_div(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_pow(
-                self,
-                __exp: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_pow(__exp),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_pow(
-                self,
-                __exp: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).saturating_pow(__exp)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_add(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_add(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_add(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_add(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_sub(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_sub(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_sub(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_sub(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_neg(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).wrapping_neg());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_neg(self) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_neg()) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_mul(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_mul(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_mul(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_mul(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_div(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_div(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_div(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_div(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_rem(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_rem(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_rem(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_rem(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_div_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_rem_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_shl(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_shl(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_shl(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_shr(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_shr(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_shr(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_shr(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_pow(
-                self,
-                __exp: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_pow(__exp),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_pow(
-                self,
-                __exp: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_pow(__exp)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
             pub const fn pow(
                 self,
                 __exp: u32,
@@ -1176,247 +786,8 @@ mod __interval_ms {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
-            pub const fn strict_add(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_add(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_sub(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_sub(Self::raw(__rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `200..=60000` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_neg(self) -> Self {
-                return Self::_proven(Self::raw(self).strict_neg());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_mul(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_mul(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_div(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_div(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_rem(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_rem(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_div_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_rem_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_shl(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_shl(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_shr(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_shr(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_pow(
-                self,
-                __exp: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_pow(__exp),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_add(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_add(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_sub(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_sub(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_neg(self) -> (Self, bool) {
-                let (__value, __overflowed) = Self::raw(self).overflowing_neg();
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_mul(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_mul(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_div(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_div(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_rem(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_rem(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_div_euclid(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_rem_euclid(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_shl(
-                self,
-                __rhs: u32,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_shl(__rhs);
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_shr(
-                self,
-                __rhs: u32,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_shr(__rhs);
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_pow(
-                self,
-                __exp: u32,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_pow(__exp);
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn cast_signed(self) -> i32 {
                 return Self::raw(self).cast_signed();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn bit_width(self) -> u32 {
-                return Self::raw(self).bit_width();
             }
             #[must_use]
             #[inline(always)]
@@ -1663,15 +1034,10 @@ mod __interval_ms {
             #[track_caller]
             pub fn checked_shl(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
-                return match if __rhs > u32::MAX as usize {
-                    None
-                }
-                else {
-                    __lhs.checked_shl(__rhs as u32)
-                } {
+                return match __lhs.checked_shl(__rhs) {
                     Some(__value) => Self::_make(__value),
                     None => None,
                 };
@@ -1681,15 +1047,10 @@ mod __interval_ms {
             #[track_caller]
             pub fn checked_shr(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
-                return match if __rhs > u32::MAX as usize {
-                    None
-                }
-                else {
-                    __lhs.checked_shr(__rhs as u32)
-                } {
+                return match __lhs.checked_shr(__rhs) {
                     Some(__value) => Self::_make(__value),
                     None => None,
                 };
@@ -2008,7 +1369,7 @@ mod __interval_ms {
                     __raw
                 };
                 debug_assert!(
-                    ((__raw >= (200)) & (__raw <= (60000))),
+                    Self::__is_valid(__raw),
                     "typekin clamp violated",
                 );
                 return Self({
@@ -2058,7 +1419,7 @@ mod __interval_ms {
                     __raw
                 };
                 debug_assert!(
-                    ((__raw >= (200)) & (__raw <= (60000))),
+                    Self::__is_valid(__raw),
                     "typekin clamp violated",
                 );
                 return Some(Self({
@@ -2068,6 +1429,11 @@ mod __interval_ms {
                     }
                     unsafe { core::num::NonZeroU32::new_unchecked(__value) }
                 }));
+            }
+            #[must_use]
+            #[inline(always)]
+            const fn __is_valid(__value: u32) -> bool {
+                return (__value >= 200) & (__value <= 60000);
             }
             #[inline(always)]
             #[track_caller]
@@ -2126,7 +1492,7 @@ mod __interval_ms {
             #[track_caller]
             pub(self) const fn _proven(__raw: u32) -> Self {
                 debug_assert!(
-                    ((__raw >= (200)) & (__raw <= (60000))),
+                    Self::__is_valid(__raw),
                     "typekin closure proof violated",
                 );
                 return Self({
@@ -2224,16 +1590,6 @@ mod __interval_ms {
         impl IntervalMs {
             #[must_use]
             #[inline(always)]
-            pub const fn lo16(self) -> u16 {
-                return self.word0();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn hi16(self) -> u16 {
-                return self.word1();
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn byte0(self) -> u8 {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u32) as u8;
             }
@@ -2312,100 +1668,100 @@ mod __interval_ms {
                 };
             }
         }
-        impl Into<usize> for IntervalMs {
+        impl From<IntervalMs> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_usize(__value);
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<isize> for IntervalMs {
+        impl From<IntervalMs> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_isize(__value);
             }
         }
-        impl Into<u16> for IntervalMs {
+        impl From<IntervalMs> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_u16(__value);
             }
         }
-        impl Into<u32> for IntervalMs {
+        impl From<IntervalMs> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_u32(__value);
             }
         }
-        impl Into<u64> for IntervalMs {
+        impl From<IntervalMs> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_u64(__value);
             }
         }
-        impl Into<u128> for IntervalMs {
+        impl From<IntervalMs> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_u128(__value);
             }
         }
-        impl Into<i32> for IntervalMs {
+        impl From<IntervalMs> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_i32(__value);
             }
         }
-        impl Into<i64> for IntervalMs {
+        impl From<IntervalMs> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_i64(__value);
             }
         }
-        impl Into<i128> for IntervalMs {
+        impl From<IntervalMs> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_i128(__value);
             }
         }
-        impl Into<f32> for IntervalMs {
+        impl From<IntervalMs> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_f32(__value);
             }
         }
-        impl Into<f64> for IntervalMs {
+        impl From<IntervalMs> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(__value: IntervalMs) -> Self {
+                return <IntervalMs>::into_f64(__value);
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl TryInto<isize> for IntervalMs {
+        impl TryFrom<IntervalMs> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
+            fn try_from(__value: IntervalMs) -> Result<Self, Self::Error> {
+                return <IntervalMs>::try_into_isize(__value);
             }
         }
-        impl TryInto<u8> for IntervalMs {
+        impl TryFrom<IntervalMs> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return Self::try_into_u8(self);
+            fn try_from(__value: IntervalMs) -> Result<Self, Self::Error> {
+                return <IntervalMs>::try_into_u8(__value);
             }
         }
-        impl TryInto<i8> for IntervalMs {
+        impl TryFrom<IntervalMs> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
+            fn try_from(__value: IntervalMs) -> Result<Self, Self::Error> {
+                return <IntervalMs>::try_into_i8(__value);
             }
         }
-        impl TryInto<i16> for IntervalMs {
+        impl TryFrom<IntervalMs> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
+            fn try_from(__value: IntervalMs) -> Result<Self, Self::Error> {
+                return <IntervalMs>::try_into_i16(__value);
             }
         }
         impl core::fmt::Debug for IntervalMs {
@@ -2474,7 +1830,13 @@ mod __interval_ms {
             ) -> Self::Output {
                 let __lhs = IntervalMs::raw(__lhs);
                 let __rhs = IntervalMs::raw(__rhs);
-                let __value = __lhs + __rhs;
+                let __value = {
+                    debug_assert!(
+                        __lhs.checked_add(__rhs).is_some(),
+                        "typekin proof violated"
+                    );
+                    unsafe { __lhs.unchecked_add(__rhs) }
+                };
                 let __value = IntervalMs::_or_panic(__value);
                 return __value;
             }
@@ -2688,7 +2050,13 @@ mod __interval_ms {
             ) -> Self::Output {
                 let __lhs = IntervalMs::raw(__lhs);
                 let __rhs = IntervalMs::raw(__rhs);
-                let __value = __lhs * __rhs;
+                let __value = {
+                    debug_assert!(
+                        __lhs.checked_mul(__rhs).is_some(),
+                        "typekin proof violated"
+                    );
+                    unsafe { __lhs.unchecked_mul(__rhs) }
+                };
                 let __value = IntervalMs::_or_panic(__value);
                 return __value;
             }
@@ -3320,50 +2688,50 @@ mod __interval_ms {
                 *self = <u32 as __BitXorRhs>::bitxor(*self, __rhs);
             }
         }
-        impl core::ops::Shl<usize> for IntervalMs {
+        impl core::ops::Shl<u32> for IntervalMs {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn shl(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Self::Output {
                 let __lhs = Self::raw(self);
                 let __value = __lhs << __rhs;
                 return Self::_or_panic(__value);
             }
         }
-        impl core::ops::ShlAssign<usize> for IntervalMs {
+        impl core::ops::ShlAssign<u32> for IntervalMs {
             #[inline(always)]
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                __rhs: usize,
+                __rhs: u32,
             ) {
                 let __lhs = Self::raw(*self);
                 let __value = __lhs << __rhs;
                 *self = Self::_or_panic(__value);
             }
         }
-        impl core::ops::Shr<usize> for IntervalMs {
+        impl core::ops::Shr<u32> for IntervalMs {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn shr(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Self::Output {
                 let __lhs = Self::raw(self);
                 let __value = __lhs >> __rhs;
                 return Self::_or_panic(__value);
             }
         }
-        impl core::ops::ShrAssign<usize> for IntervalMs {
+        impl core::ops::ShrAssign<u32> for IntervalMs {
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                __rhs: usize,
+                __rhs: u32,
             ) {
                 let __lhs = Self::raw(*self);
                 let __value = __lhs >> __rhs;
@@ -3712,9 +3080,23 @@ mod __retry_limit {
             fn conv_retry_limit(self) -> u8;
         }
         trait __Make: __Seal {
-            fn make(self) -> RetryLimit;
-
-            fn try_make(self) -> Result<RetryLimit, RetryLimitError>;
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> RetryLimit
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_retry_limit(self);
+                return RetryLimit::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<RetryLimit, RetryLimitError>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_retry_limit(self);
+                return RetryLimit::_try_make(__raw);
+            }
         }
         trait __Math: __Seal {}
         trait __Bit: __Seal {}
@@ -3725,19 +3107,7 @@ mod __retry_limit {
                 return Self::raw(self);
             }
         }
-        impl __Make for RetryLimit {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> RetryLimit {
-                let __raw = <Self as __Seal>::conv_retry_limit(self);
-                return RetryLimit::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<RetryLimit, RetryLimitError> {
-                let __raw = <Self as __Seal>::conv_retry_limit(self);
-                return RetryLimit::_try_make(__raw);
-            }
-        }
+        impl __Make for RetryLimit {}
         impl __Seal for u8 {
             #[inline(always)]
             fn conv_retry_limit(self) -> u8 {
@@ -3874,14 +3244,6 @@ mod __retry_limit {
         impl RetryLimit {
             #[must_use]
             #[inline(always)]
-            pub const fn abs_diff(
-                self,
-                __rhs: Self,
-            ) -> u8 {
-                return Self::raw(self).abs_diff(Self::raw(__rhs));
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn count_ones(self) -> u32 {
                 return Self::raw(self).count_ones();
             }
@@ -3909,28 +3271,6 @@ mod __retry_limit {
             #[inline(always)]
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rem_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).div_euclid(Self::raw(__rhs)),
-                );
             }
             #[doc = " Cannot fail validation: every result lies in the domain `1..=10` at every pointer width (proven by typekin at expansion)."]
             #[must_use]
@@ -3992,21 +3332,6 @@ mod __retry_limit {
             #[inline(always)]
             pub const fn checked_ilog10(self) -> Option<u32> {
                 return Self::raw(self).checked_ilog10();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_be_bytes(self) -> [u8; size_of::<u8>()] {
-                return Self::raw(self).to_be_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_le_bytes(self) -> [u8; size_of::<u8>()] {
-                return Self::raw(self).to_le_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_ne_bytes(self) -> [u8; size_of::<u8>()] {
-                return Self::raw(self).to_ne_bytes();
             }
             #[must_use]
             #[inline(always)]
@@ -4121,6 +3446,72 @@ mod __retry_limit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
+            pub const fn unbounded_shl(
+                self,
+                __rhs: u32,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).unbounded_shl(__rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shl(
+                self,
+                __rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
+                    Some(__value) => Self::_make(__value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn unbounded_shr(
+                self,
+                __rhs: u32,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).unbounded_shr(__rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn checked_unbounded_shr(
+                self,
+                __rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
+                    Some(__value) => Self::_make(__value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<u8>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<u8>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<u8>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
             pub const fn to_be(self) -> Self {
                 return Self::_result_or_panic(Self::raw(self).to_be());
             }
@@ -4177,6 +3568,36 @@ mod __retry_limit {
             #[track_caller]
             pub const fn from_le_bytes(__bytes: [u8; size_of::<u8>()]) -> Self {
                 return Self::_result_or_panic(u8::from_le_bytes(__bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs_diff(
+                self,
+                __rhs: Self,
+            ) -> u8 {
+                return Self::raw(self).abs_diff(Self::raw(__rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rem_euclid(
+                self,
+                __rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).rem_euclid(Self::raw(__rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_euclid(
+                self,
+                __rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).div_euclid(Self::raw(__rhs)),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -4243,449 +3664,6 @@ mod __retry_limit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn unbounded_shl(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shl(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_unbounded_shl(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn unbounded_shr(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shr(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_unbounded_shr(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_add(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_add(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_add(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_add(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_sub(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_sub(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_sub(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_sub(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_mul(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_mul(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_mul(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_mul(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_div(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_div(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_div(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).saturating_div(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn saturating_pow(
-                self,
-                __exp: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).saturating_pow(__exp),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_saturating_pow(
-                self,
-                __exp: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).saturating_pow(__exp)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_add(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_add(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_add(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_add(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_sub(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_sub(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_sub(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_sub(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_neg(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).wrapping_neg());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_neg(self) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_neg()) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_mul(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_mul(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_mul(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_mul(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_div(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_div(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_div(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_div(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_rem(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_rem(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_rem(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_rem(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_div_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_rem_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_shl(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_shl(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_shl(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_shr(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_shr(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_shr(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_shr(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn wrapping_pow(
-                self,
-                __exp: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).wrapping_pow(__exp),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn checked_wrapping_pow(
-                self,
-                __exp: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_pow(__exp)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
             pub const fn pow(
                 self,
                 __exp: u32,
@@ -4694,247 +3672,8 @@ mod __retry_limit {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
-            pub const fn strict_add(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_add(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_sub(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_sub(Self::raw(__rhs)),
-                );
-            }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=10` at every pointer width (proven by typekin at expansion)."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_neg(self) -> Self {
-                return Self::_proven(Self::raw(self).strict_neg());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_mul(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_mul(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_div(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_div(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_rem(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_rem(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_div_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_rem_euclid(Self::raw(__rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_shl(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_shl(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_shr(
-                self,
-                __rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_shr(__rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn strict_pow(
-                self,
-                __exp: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).strict_pow(__exp),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_add(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_add(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_sub(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_sub(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_neg(self) -> (Self, bool) {
-                let (__value, __overflowed) = Self::raw(self).overflowing_neg();
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_mul(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_mul(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_div(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_div(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_rem(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_rem(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_div_euclid(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_rem_euclid(Self::raw(__rhs));
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_shl(
-                self,
-                __rhs: u32,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_shl(__rhs);
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_shr(
-                self,
-                __rhs: u32,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_shr(__rhs);
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn overflowing_pow(
-                self,
-                __exp: u32,
-            ) -> (Self, bool) {
-                let (__value, __overflowed) =
-                    Self::raw(self).overflowing_pow(__exp);
-                return (Self::_result_or_panic(__value), __overflowed);
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn cast_signed(self) -> i8 {
                 return Self::raw(self).cast_signed();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn bit_width(self) -> u32 {
-                return Self::raw(self).bit_width();
             }
             #[must_use]
             #[inline(always)]
@@ -5179,15 +3918,10 @@ mod __retry_limit {
             #[track_caller]
             pub fn checked_shl(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
-                return match if __rhs > u32::MAX as usize {
-                    None
-                }
-                else {
-                    __lhs.checked_shl(__rhs as u32)
-                } {
+                return match __lhs.checked_shl(__rhs) {
                     Some(__value) => Self::_make(__value),
                     None => None,
                 };
@@ -5197,15 +3931,10 @@ mod __retry_limit {
             #[track_caller]
             pub fn checked_shr(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
-                return match if __rhs > u32::MAX as usize {
-                    None
-                }
-                else {
-                    __lhs.checked_shr(__rhs as u32)
-                } {
+                return match __lhs.checked_shr(__rhs) {
                     Some(__value) => Self::_make(__value),
                     None => None,
                 };
@@ -5491,7 +4220,7 @@ mod __retry_limit {
                     __raw
                 };
                 debug_assert!(
-                    ((__raw >= (1)) & (__raw <= (10))),
+                    Self::__is_valid(__raw),
                     "typekin clamp violated",
                 );
                 return Self(
@@ -5544,7 +4273,7 @@ mod __retry_limit {
                     __raw
                 };
                 debug_assert!(
-                    ((__raw >= (1)) & (__raw <= (10))),
+                    Self::__is_valid(__raw),
                     "typekin clamp violated",
                 );
                 return Some(Self(match __RetryLimitStorage::__typekin_store(
@@ -5557,6 +4286,11 @@ mod __retry_limit {
                         )
                     }
                 }));
+            }
+            #[must_use]
+            #[inline(always)]
+            const fn __is_valid(__value: u8) -> bool {
+                return (__value >= 1) & (__value <= 10);
             }
             #[inline(always)]
             pub const fn try_make(__it: u8) -> Result<Self, RetryLimitError> {
@@ -5601,7 +4335,7 @@ mod __retry_limit {
             #[track_caller]
             pub(self) const fn _proven(__raw: u8) -> Self {
                 debug_assert!(
-                    ((__raw >= (1)) & (__raw <= (10))),
+                    Self::__is_valid(__raw),
                     "typekin closure proof violated",
                 );
                 return Self(
@@ -5640,7 +4374,7 @@ mod __retry_limit {
                 let mut __index = 0;
                 while __index < 256 {
                     let __value: u8 = __index as u8;
-                    __table[__index] = (__value >= 1) & (__value <= 10);
+                    __table[__index] = Self::__is_valid(__value);
                     __index += 1;
                 }
                 Some(__table)
@@ -5723,88 +4457,88 @@ mod __retry_limit {
                 return Err(RetryLimitParseError);
             }
         }
-        impl Into<usize> for RetryLimit {
+        impl From<RetryLimit> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_usize(__value);
             }
         }
-        impl Into<isize> for RetryLimit {
+        impl From<RetryLimit> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_isize(__value);
             }
         }
-        impl Into<u8> for RetryLimit {
+        impl From<RetryLimit> for u8 {
             #[inline(always)]
-            fn into(self) -> u8 {
-                return Self::into_u8(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_u8(__value);
             }
         }
-        impl Into<u16> for RetryLimit {
+        impl From<RetryLimit> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_u16(__value);
             }
         }
-        impl Into<u32> for RetryLimit {
+        impl From<RetryLimit> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_u32(__value);
             }
         }
-        impl Into<u64> for RetryLimit {
+        impl From<RetryLimit> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_u64(__value);
             }
         }
-        impl Into<u128> for RetryLimit {
+        impl From<RetryLimit> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_u128(__value);
             }
         }
-        impl Into<i8> for RetryLimit {
+        impl From<RetryLimit> for i8 {
             #[inline(always)]
-            fn into(self) -> i8 {
-                return Self::into_i8(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_i8(__value);
             }
         }
-        impl Into<i16> for RetryLimit {
+        impl From<RetryLimit> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_i16(__value);
             }
         }
-        impl Into<i32> for RetryLimit {
+        impl From<RetryLimit> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_i32(__value);
             }
         }
-        impl Into<i64> for RetryLimit {
+        impl From<RetryLimit> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_i64(__value);
             }
         }
-        impl Into<i128> for RetryLimit {
+        impl From<RetryLimit> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_i128(__value);
             }
         }
-        impl Into<f32> for RetryLimit {
+        impl From<RetryLimit> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_f32(__value);
             }
         }
-        impl Into<f64> for RetryLimit {
+        impl From<RetryLimit> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(__value: RetryLimit) -> Self {
+                return <RetryLimit>::into_f64(__value);
             }
         }
         impl core::fmt::Debug for RetryLimit {
@@ -5850,7 +4584,13 @@ mod __retry_limit {
             ) -> Self::Output {
                 let __lhs = RetryLimit::raw(__lhs);
                 let __rhs = RetryLimit::raw(__rhs);
-                let __value = __lhs + __rhs;
+                let __value = {
+                    debug_assert!(
+                        __lhs.checked_add(__rhs).is_some(),
+                        "typekin proof violated"
+                    );
+                    unsafe { __lhs.unchecked_add(__rhs) }
+                };
                 let __value = RetryLimit::_or_panic(__value);
                 return __value;
             }
@@ -6064,7 +4804,13 @@ mod __retry_limit {
             ) -> Self::Output {
                 let __lhs = RetryLimit::raw(__lhs);
                 let __rhs = RetryLimit::raw(__rhs);
-                let __value = __lhs * __rhs;
+                let __value = {
+                    debug_assert!(
+                        __lhs.checked_mul(__rhs).is_some(),
+                        "typekin proof violated"
+                    );
+                    unsafe { __lhs.unchecked_mul(__rhs) }
+                };
                 let __value = RetryLimit::_or_panic(__value);
                 return __value;
             }
@@ -6696,50 +5442,50 @@ mod __retry_limit {
                 *self = <u8 as __BitXorRhs>::bitxor(*self, __rhs);
             }
         }
-        impl core::ops::Shl<usize> for RetryLimit {
+        impl core::ops::Shl<u32> for RetryLimit {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn shl(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Self::Output {
                 let __lhs = Self::raw(self);
                 let __value = __lhs << __rhs;
                 return Self::_or_panic(__value);
             }
         }
-        impl core::ops::ShlAssign<usize> for RetryLimit {
+        impl core::ops::ShlAssign<u32> for RetryLimit {
             #[inline(always)]
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                __rhs: usize,
+                __rhs: u32,
             ) {
                 let __lhs = Self::raw(*self);
                 let __value = __lhs << __rhs;
                 *self = Self::_or_panic(__value);
             }
         }
-        impl core::ops::Shr<usize> for RetryLimit {
+        impl core::ops::Shr<u32> for RetryLimit {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn shr(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Self::Output {
                 let __lhs = Self::raw(self);
                 let __value = __lhs >> __rhs;
                 return Self::_or_panic(__value);
             }
         }
-        impl core::ops::ShrAssign<usize> for RetryLimit {
+        impl core::ops::ShrAssign<u32> for RetryLimit {
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                __rhs: usize,
+                __rhs: u32,
             ) {
                 let __lhs = Self::raw(*self);
                 let __value = __lhs >> __rhs;
@@ -7012,7 +5758,14 @@ mod __gauge {
             fn conv_gauge(self) -> u32;
         }
         trait __Make: __Seal {
-            fn try_make(self) -> Result<Gauge, GaugeError>;
+            #[inline(always)]
+            fn try_make(self) -> Result<Gauge, GaugeError>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_gauge(self);
+                return Gauge::_or_err(Some(__raw));
+            }
         }
         trait __Math: __Seal {}
         trait __Bit: __Seal {}
@@ -7023,13 +5776,7 @@ mod __gauge {
                 return Self::raw(self);
             }
         }
-        impl __Make for Gauge {
-            #[inline(always)]
-            fn try_make(self) -> Result<Gauge, GaugeError> {
-                let __raw = <Self as __Seal>::conv_gauge(self);
-                return Gauge::_or_err(Some(__raw));
-            }
-        }
+        impl __Make for Gauge {}
         impl __Seal for u32 {
             #[inline(always)]
             fn conv_gauge(self) -> u32 {
@@ -7166,14 +5913,6 @@ mod __gauge {
         impl Gauge {
             #[must_use]
             #[inline(always)]
-            pub fn abs_diff(
-                self,
-                __rhs: Self,
-            ) -> u32 {
-                return Self::raw(self).abs_diff(Self::raw(__rhs));
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn count_ones(self) -> u32 {
                 return Self::raw(self).count_ones();
             }
@@ -7237,21 +5976,6 @@ mod __gauge {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
-                return Self::raw(self).to_be_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_le_bytes(self) -> [u8; size_of::<u32>()] {
-                return Self::raw(self).to_le_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
-                return Self::raw(self).to_ne_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
             pub fn checked_rotate_left(
                 self,
                 __n: u32,
@@ -7306,6 +6030,48 @@ mod __gauge {
             }
             #[must_use]
             #[inline(always)]
+            pub fn checked_unbounded_shl(
+                self,
+                __rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
+                    Some(__value) => Self::_make(__value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_unbounded_shr(
+                self,
+                __rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
+                    Some(__value) => Self::_make(__value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
             pub fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
                     Some(__value) => Self::_make(__value),
@@ -7319,6 +6085,14 @@ mod __gauge {
                     Some(__value) => Self::_make(__value),
                     None => None,
                 };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn abs_diff(
+                self,
+                __rhs: Self,
+            ) -> u32 {
+                return Self::raw(self).abs_diff(Self::raw(__rhs));
             }
             #[must_use]
             #[inline(always)]
@@ -7370,245 +6144,8 @@ mod __gauge {
             }
             #[must_use]
             #[inline(always)]
-            pub fn checked_unbounded_shl(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_unbounded_shr(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_saturating_add(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_add(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_saturating_sub(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_sub(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_saturating_mul(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).saturating_mul(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_saturating_div(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).saturating_div(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_saturating_pow(
-                self,
-                __exp: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).saturating_pow(__exp)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_add(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_add(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_sub(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_sub(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_neg(self) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_neg()) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_mul(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match Some(
-                    Self::raw(self).wrapping_mul(Self::raw(__rhs)),
-                ) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_div(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_div(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_rem(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_rem(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_div_euclid(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_div_euclid(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_rem_euclid(
-                self,
-                __rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).wrapping_rem_euclid(Self::raw(__rhs)))
-                } {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_shl(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_shl(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_shr(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_shr(__rhs)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_wrapping_pow(
-                self,
-                __exp: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).wrapping_pow(__exp)) {
-                    Some(__value) => Self::_make(__value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
             pub fn cast_signed(self) -> i32 {
                 return Self::raw(self).cast_signed();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn bit_width(self) -> u32 {
-                return Self::raw(self).bit_width();
             }
             #[must_use]
             #[inline(always)]
@@ -7755,15 +6292,10 @@ mod __gauge {
             #[inline(always)]
             pub fn checked_shl(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
-                return match if __rhs > u32::MAX as usize {
-                    None
-                }
-                else {
-                    __lhs.checked_shl(__rhs as u32)
-                } {
+                return match __lhs.checked_shl(__rhs) {
                     Some(__value) => Self::_make(__value),
                     None => None,
                 };
@@ -7772,15 +6304,10 @@ mod __gauge {
             #[inline(always)]
             pub fn checked_shr(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Option<Self> {
                 let __lhs = Self::raw(self);
-                return match if __rhs > u32::MAX as usize {
-                    None
-                }
-                else {
-                    __lhs.checked_shr(__rhs as u32)
-                } {
+                return match __lhs.checked_shr(__rhs) {
                     Some(__value) => Self::_make(__value),
                     None => None,
                 };
@@ -8011,7 +6538,10 @@ mod __gauge {
             #[inline(always)]
             pub fn make_clamped(__raw: u32) -> Self {
                 let __raw = if __raw > 1000 { 1000 } else { __raw };
-                debug_assert!((__raw <= (1000)), "typekin clamp violated",);
+                debug_assert!(
+                    Self::__is_valid(__raw),
+                    "typekin clamp violated",
+                );
                 return Self(__raw);
             }
             #[doc = " `__value` rounded half away from zero, then clamped into the domain `..=1000`; `None` only for NaN, and the infinities clamp to the ends."]
@@ -8043,8 +6573,16 @@ mod __gauge {
                 };
                 let __raw = __rounded as u32;
                 let __raw = if __raw > 1000 { 1000 } else { __raw };
-                debug_assert!((__raw <= (1000)), "typekin clamp violated",);
+                debug_assert!(
+                    Self::__is_valid(__raw),
+                    "typekin clamp violated",
+                );
                 return Some(Self(__raw));
+            }
+            #[must_use]
+            #[inline(always)]
+            const fn __is_valid(__value: u32) -> bool {
+                return __value <= 1000;
             }
             #[inline(always)]
             pub fn try_make(__it: u32) -> Result<Self, GaugeError> {
@@ -8118,16 +6656,6 @@ mod __gauge {
         impl Gauge {
             #[must_use]
             #[inline(always)]
-            pub const fn lo16(self) -> u16 {
-                return self.word0();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn hi16(self) -> u16 {
-                return self.word1();
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn byte0(self) -> u8 {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u32) as u8;
             }
@@ -8188,90 +6716,90 @@ mod __gauge {
                 };
             }
         }
-        impl Into<usize> for Gauge {
+        impl From<Gauge> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_usize(__value);
             }
         }
-        impl Into<isize> for Gauge {
+        impl From<Gauge> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_isize(__value);
             }
         }
-        impl Into<u16> for Gauge {
+        impl From<Gauge> for u16 {
             #[inline(always)]
-            fn into(self) -> u16 {
-                return Self::into_u16(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_u16(__value);
             }
         }
-        impl Into<u32> for Gauge {
+        impl From<Gauge> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_u32(__value);
             }
         }
-        impl Into<u64> for Gauge {
+        impl From<Gauge> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_u64(__value);
             }
         }
-        impl Into<u128> for Gauge {
+        impl From<Gauge> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_u128(__value);
             }
         }
-        impl Into<i16> for Gauge {
+        impl From<Gauge> for i16 {
             #[inline(always)]
-            fn into(self) -> i16 {
-                return Self::into_i16(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_i16(__value);
             }
         }
-        impl Into<i32> for Gauge {
+        impl From<Gauge> for i32 {
             #[inline(always)]
-            fn into(self) -> i32 {
-                return Self::into_i32(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_i32(__value);
             }
         }
-        impl Into<i64> for Gauge {
+        impl From<Gauge> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_i64(__value);
             }
         }
-        impl Into<i128> for Gauge {
+        impl From<Gauge> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_i128(__value);
             }
         }
-        impl Into<f32> for Gauge {
+        impl From<Gauge> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_f32(__value);
             }
         }
-        impl Into<f64> for Gauge {
+        impl From<Gauge> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(__value: Gauge) -> Self {
+                return <Gauge>::into_f64(__value);
             }
         }
-        impl TryInto<u8> for Gauge {
+        impl TryFrom<Gauge> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return Self::try_into_u8(self);
+            fn try_from(__value: Gauge) -> Result<Self, Self::Error> {
+                return <Gauge>::try_into_u8(__value);
             }
         }
-        impl TryInto<i8> for Gauge {
+        impl TryFrom<Gauge> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
+            fn try_from(__value: Gauge) -> Result<Self, Self::Error> {
+                return <Gauge>::try_into_i8(__value);
             }
         }
         impl core::fmt::Debug for Gauge {
@@ -8962,37 +7490,27 @@ mod __gauge {
                 return <u32 as __BitXorRhs>::bitxor(self, __rhs);
             }
         }
-        impl core::ops::Shl<usize> for Gauge {
+        impl core::ops::Shl<u32> for Gauge {
             type Output = Result<Self, GaugeError>;
             #[inline(always)]
             fn shl(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Self::Output {
                 let __lhs = Self::raw(self);
-                let __value = if __rhs > u32::MAX as usize {
-                    None
-                }
-                else {
-                    __lhs.checked_shl(__rhs as u32)
-                };
+                let __value = __lhs.checked_shl(__rhs);
                 return Self::_or_err(__value);
             }
         }
-        impl core::ops::Shr<usize> for Gauge {
+        impl core::ops::Shr<u32> for Gauge {
             type Output = Result<Self, GaugeError>;
             #[inline(always)]
             fn shr(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Self::Output {
                 let __lhs = Self::raw(self);
-                let __value = if __rhs > u32::MAX as usize {
-                    None
-                }
-                else {
-                    __lhs.checked_shr(__rhs as u32)
-                };
+                let __value = __lhs.checked_shr(__rhs);
                 return Self::_or_err(__value);
             }
         }
@@ -9171,7 +7689,7 @@ mod __slug {
         #[doc = r" What failed, naming the type and its validation."]
         #[must_use]
         #[inline(always)]
-        pub fn message(&self) -> &'static str {
+        pub const fn message(&self) -> &'static str {
             return "Slug: value rejected by is_slug";
         }
     }
@@ -9189,6 +7707,16 @@ mod __slug {
     #[allow(unused_qualifications)]
     const _: () = {
         impl Slug {
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), SlugError> {
+                return if Self::is_valid(__value) {
+                    Ok(())
+                }
+                else {
+                    Err(SlugError)
+                };
+            }
             #[must_use]
             #[inline(always)]
             fn is_valid(__value: &str) -> bool {
@@ -9196,16 +7724,17 @@ mod __slug {
             }
             #[inline(always)]
             pub fn try_make(__value: String) -> Result<Self, SlugError> {
-                return if Self::is_valid(__value.as_str()) {
-                    Ok(Self(__value))
-                }
-                else {
-                    Err(SlugError)
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(__value: &str) -> Result<Self, SlugError> {
-                return Self::try_make(<String as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn map<__F>(
@@ -9442,6 +7971,24 @@ mod __slug {
                 return self.0.as_str() == __that.0.as_str();
             }
         }
+        impl PartialEq<str> for Slug {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0.as_str() == __that;
+            }
+        }
+        impl PartialEq<&str> for Slug {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0.as_str() == *__that;
+            }
+        }
         impl Eq for Slug {}
         impl PartialOrd for Slug {
             #[inline(always)]
@@ -9471,7 +8018,30 @@ mod __slug {
             type Err = SlugError;
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, SlugError> {
-                return Self::try_make(<String as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for Slug {
+            type Error = SlugError;
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, SlugError> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for Slug {
+            type Error = SlugError;
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, SlugError> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for Slug {
@@ -9525,7 +8095,7 @@ mod __username {
         #[doc = r" validation that rejected the text."]
         #[must_use]
         #[inline(always)]
-        pub fn message(&self) -> &'static str {
+        pub const fn message(&self) -> &'static str {
             return match self {
                 Self::Rejected { .. } => {
                     "Username: value rejected by check_user_name"
@@ -9568,21 +8138,27 @@ mod __username {
     #[allow(unused_qualifications)]
     const _: () = {
         impl Username {
-            #[must_use]
-            #[inline(always)]
-            fn is_valid(__value: &str) -> bool {
-                Result::is_ok(&check_user_name(__value))
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), UsernameError> {
+                if let Err(__reason) = check_user_name(__value) {
+                    return Err(UsernameError::Rejected(__reason));
+                }
+                return Ok(());
             }
             #[inline(always)]
             pub fn try_make(__value: String) -> Result<Self, UsernameError> {
-                if let Err(__reason) = check_user_name(__value.as_str()) {
-                    return Err(UsernameError::Rejected(__reason));
-                }
-                return Ok(Self(__value));
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn try_from_str(__value: &str) -> Result<Self, UsernameError> {
-                return Self::try_make(<String as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn map<__F>(
@@ -9821,6 +8397,24 @@ mod __username {
                 return self.0.as_str() == __that.0.as_str();
             }
         }
+        impl PartialEq<str> for Username {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0.as_str() == __that;
+            }
+        }
+        impl PartialEq<&str> for Username {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0.as_str() == *__that;
+            }
+        }
         impl Eq for Username {}
         impl PartialOrd for Username {
             #[inline(always)]
@@ -9850,7 +8444,30 @@ mod __username {
             type Err = UsernameError;
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, UsernameError> {
-                return Self::try_make(<String as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for Username {
+            type Error = UsernameError;
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, UsernameError> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for Username {
+            type Error = UsernameError;
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, UsernameError> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for Username {

@@ -525,11 +525,11 @@ mod opaque {
         let source = "rem_euclid(1000) in ..500";
         let reason = reason(source, N::U032);
 
-        assert_eq!(reason, Opaque::Pieces(500), "{source}");
+        assert_eq!(reason, Opaque::Pieces, "{source}");
         assert_eq!(
             reason.describe("Half"),
-            "the domain of Half has 500 pieces, above the subdomain proof \
-            limit of 256"
+            "the domain of Half has more than 256 pieces, the subdomain \
+            proof limit"
         );
     }
 }

@@ -138,6 +138,38 @@ mod wrapper_names {
     }
 
     #[test]
+    fn wrapper_named_f_compiles() {
+        let raw = 5;
+        let wide = 5;
+        let ratio = 0.25;
+        let bits = 1;
+        let text = "draft";
+
+        assert_eq!(
+            wrapper_f::integral::F::try_make(raw)
+                .map(wrapper_f::integral::F::raw),
+            Ok(raw)
+        );
+        assert_eq!(
+            wrapper_f::checked::F::try_make(raw)
+                .map(wrapper_f::checked::F::raw),
+            Ok(raw)
+        );
+        assert_eq!(
+            wrapper_f::float::F::try_make(ratio).map(wrapper_f::float::F::raw),
+            Ok(ratio)
+        );
+        assert_eq!(
+            wrapper_f::checked_float::F::try_make(ratio)
+                .map(wrapper_f::checked_float::F::raw),
+            Ok(ratio)
+        );
+        assert_eq!(wrapper_f::nominal::F::make(wide).raw(), wide);
+        assert_eq!(wrapper_f::bitflag::F::Read.into_value().raw(), bits);
+        assert!(wrapper_f::text::F::try_from_str(text).is_ok(), "{text}");
+    }
+
+    #[test]
     fn wrapper_named_bit_compiles() {
         let raw = 5;
         let wide = 5;

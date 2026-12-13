@@ -33,7 +33,7 @@ mod __display_name {
         #[doc = r" validation that rejected the text."]
         #[must_use]
         #[inline(always)]
-        pub fn message(&self) -> &'static str {
+        pub const fn message(&self) -> &'static str {
             return match self {
                 Self::Length { .. } => "DisplayName: length not in 3..=30",
                 Self::Chars { .. } => {
@@ -143,65 +143,85 @@ mod __display_name {
     #[allow(unused_qualifications)]
     const _: () = {
         impl DisplayName {
-            #[doc = r" The first character the character constraints reject: its"]
-            #[doc = r" byte offset, the character, and the constraint (`0` chars,"]
-            #[doc = r" `1` forbid, `2` case)."]
-            #[inline(always)]
+            #[doc = r" The byte offset of the first character from `__offset` on"]
+            #[doc = r" that the character constraints reject."]
+            #[inline]
             const fn __typekin_rejected_character(
-                __value: &str
-            ) -> Option<(usize, char, u8)> {
+                __value: &str,
+                mut __offset: usize,
+            ) -> Option<usize> {
+                const TABLE: [u8;
+                256] =  *b"\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\0\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\0\x01\x01\0\0\0\0\0\0\0\0\0\0\x01\x01\x01\x01\x01\x01\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\x01\x01\x01\0\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01";
                 let __bytes = __value.as_bytes();
-                let mut __offset = 0;
                 while __offset < __bytes.len() {
                     let __byte = __bytes[__offset];
-                    if __byte < 0x80 {
-                        if 0x7FFFFFE87FFFFFE03FF200100000000_u128 >> __byte & 1
-                            == 0
-                        {
-                            return Some((__offset, __byte as char, 0));
-                        }
-                        __offset += 1;
+                    if TABLE[__byte as usize] != 0 {
+                        return Some(__offset);
                     }
-                    else {
-                        let (code, _) = if __byte < 0xE0 {
-                            (
-                                (__byte as u32 & 0x1F) << 6
-                                    | __bytes[__offset + 1] as u32 & 0x3F,
-                                2,
-                            )
-                        }
-                        else if __byte < 0xF0 {
-                            (
-                                (__byte as u32 & 0x0F) << 12
-                                    | (__bytes[__offset + 1] as u32 & 0x3F)
-                                        << 6
-                                    | __bytes[__offset + 2] as u32 & 0x3F,
-                                3,
-                            )
-                        }
-                        else {
-                            (
-                                (__byte as u32 & 0x07) << 18
-                                    | (__bytes[__offset + 1] as u32 & 0x3F)
-                                        << 12
-                                    | (__bytes[__offset + 2] as u32 & 0x3F)
-                                        << 6
-                                    | __bytes[__offset + 3] as u32 & 0x3F,
-                                4,
-                            )
-                        };
-                        let __character = match core::char::from_u32(code) {
-                            Some(__character) => __character,
-                            None => {
-                                core::panic!(
-                                    "typekin text decoding invariant violated"
-                                )
-                            }
-                        };
-                        return Some((__offset, __character, 0));
-                    }
+                    __offset += 1;
                 }
                 return None;
+            }
+            #[doc = r" The character at `__offset`, which the scan rejected, and"]
+            #[doc = r" the constraint that rejects it (`0` chars, `1` forbid, `2`"]
+            #[doc = r" case)."]
+            #[cold]
+            const fn __typekin_reported_character(
+                __value: &str,
+                __offset: usize,
+            ) -> (char, u8) {
+                let __bytes = __value.as_bytes();
+                let __byte = __bytes[__offset];
+                let mut __code = __byte as u32;
+                if __byte >= 0x80 {
+                    let __width = __byte.leading_ones() as usize;
+                    __code &= 0x7F >> __width;
+                    let mut __index = 1;
+                    while __index < __width {
+                        __code = __code << 6
+                            | __bytes[__offset + __index] as u32 & 0x3F;
+                        __index += 1;
+                    }
+                }
+                let __character = match core::char::from_u32(__code) {
+                    Some(__character) => __character,
+                    None => {
+                        core::panic!("typekin text decoding invariant violated")
+                    }
+                };
+                return (__character, 0);
+            }
+            #[doc = r" `__value`, whose first `__base` bytes pass the character"]
+            #[doc = r" constraints, checked as `try_make` checks: the length, then"]
+            #[doc = r" the characters from `__base` on."]
+            #[inline]
+            fn __typekin_check_from(
+                __value: &str,
+                __base: usize,
+            ) -> Result<(), DisplayNameError> {
+                if !(3u64 <= __value.len() as u64
+                    && __value.len() as u64 <= 30u64)
+                {
+                    return Err(DisplayNameError::Length {
+                        length: __value.len(),
+                    });
+                }
+                if let Some(__offset) =
+                    Self::__typekin_rejected_character(__value, __base)
+                {
+                    let __found =
+                        Self::__typekin_reported_character(__value, __offset);
+                    return Err(DisplayNameError::Chars {
+                        character: __found.0,
+                        offset: __offset,
+                    });
+                }
+                return Ok(());
+            }
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), DisplayNameError> {
+                return Self::__typekin_check_from(__value, 0);
             }
             #[must_use]
             #[inline(always)]
@@ -210,32 +230,24 @@ mod __display_name {
                     && __value.len() as u64 <= 30u64
                     && Option::is_none(&Self::__typekin_rejected_character(
                         __value,
+                        0,
                     ))
             }
             #[inline(always)]
             pub fn try_make(__value: String) -> Result<Self, DisplayNameError> {
-                if !(3u64 <= __value.as_str().len() as u64
-                    && __value.as_str().len() as u64 <= 30u64)
-                {
-                    return Err(DisplayNameError::Length {
-                        length: __value.as_str().len(),
-                    });
-                }
-                if let Some(__found) =
-                    Self::__typekin_rejected_character(__value.as_str())
-                {
-                    return Err(DisplayNameError::Chars {
-                        character: __found.1,
-                        offset: __found.0,
-                    });
-                }
-                return Ok(Self(__value));
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn try_from_str(
                 __value: &str
             ) -> Result<Self, DisplayNameError> {
-                return Self::try_make(<String as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn map<__F>(
@@ -274,6 +286,7 @@ mod __display_name {
                     && __value.len() as u64 <= 30u64
                     && Option::is_none(&Self::__typekin_rejected_character(
                         __value,
+                        0,
                     )) {
                     Some(__DisplayNameLiteral(__value))
                 }
@@ -303,8 +316,15 @@ mod __display_name {
                 __character: char,
             ) -> Result<Self, DisplayNameError> {
                 let mut __value = self.0;
+                let __base = __value.len();
                 __value.push(__character);
-                return Self::try_make(__value);
+                return match Self::__typekin_check_from(
+                    __value.as_str(),
+                    __base,
+                ) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn try_push_str(
@@ -312,8 +332,15 @@ mod __display_name {
                 __text: &str,
             ) -> Result<Self, DisplayNameError> {
                 let mut __value = self.0;
+                let __base = __value.len();
                 __value.push_str(__text);
-                return Self::try_make(__value);
+                return match Self::__typekin_check_from(
+                    __value.as_str(),
+                    __base,
+                ) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             #[track_caller]
@@ -442,7 +469,15 @@ mod __display_name {
                 self,
                 __text: &str,
             ) -> Self {
-                return match self.map(|__value| __value.push_str(__text)) {
+                return match {
+                    let mut __value = self.0;
+                    let __base = __value.len();
+                    __value.push_str(__text);
+                    match Self::__typekin_check_from(__value.as_str(), __base) {
+                        Ok(()) => Ok(Self(__value)),
+                        Err(__error) => Err(__error),
+                    }
+                } {
                     Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
@@ -509,6 +544,24 @@ mod __display_name {
                 return self.0.as_str() == __that.0.as_str();
             }
         }
+        impl PartialEq<str> for DisplayName {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0.as_str() == __that;
+            }
+        }
+        impl PartialEq<&str> for DisplayName {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0.as_str() == *__that;
+            }
+        }
         impl Eq for DisplayName {}
         impl PartialOrd for DisplayName {
             #[inline(always)]
@@ -538,7 +591,30 @@ mod __display_name {
             type Err = DisplayNameError;
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, DisplayNameError> {
-                return Self::try_make(<String as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for DisplayName {
+            type Error = DisplayNameError;
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, DisplayNameError> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for DisplayName {
+            type Error = DisplayNameError;
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, DisplayNameError> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for DisplayName {
@@ -645,84 +721,85 @@ mod __tool_id {
     #[allow(unused_qualifications)]
     const _: () = {
         impl ToolId {
-            #[doc = r" The first character the character constraints reject: its"]
-            #[doc = r" byte offset, the character, and the constraint (`0` chars,"]
-            #[doc = r" `1` forbid, `2` case)."]
-            #[inline(always)]
+            #[doc = r" The byte offset of the first character from `__offset` on"]
+            #[doc = r" that the character constraints reject."]
+            #[inline]
             const fn __typekin_rejected_character(
-                __value: &str
-            ) -> Option<(usize, char, u8)> {
+                __value: &str,
+                mut __offset: usize,
+            ) -> Option<usize> {
+                const TABLE: [u8;
+                256] =  *b"\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\0\x01\0\0\0\0\0\0\0\0\0\0\0\0\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01";
                 let __bytes = __value.as_bytes();
-                let mut __offset = 0;
                 while __offset < __bytes.len() {
                     let __byte = __bytes[__offset];
-                    if __byte < 0x80 {
-                        if 0x7FFFFFFFFFFFFFFFFFFF7FFA00000000_u128 >> __byte & 1
-                            == 0
-                        {
-                            return Some((
-                                __offset,
-                                __byte as char,
-                                if matches!((__byte as ::core::primitive::u32), 0x0..=0x20|0x7F..=0x10FFFF)
-                                {
-                                    0
-                                }
-                                else {
-                                    1
-                                },
-                            ));
-                        }
-                        __offset += 1;
+                    if TABLE[__byte as usize] != 0 {
+                        return Some(__offset);
                     }
-                    else {
-                        let (code, _) = if __byte < 0xE0 {
-                            (
-                                (__byte as u32 & 0x1F) << 6
-                                    | __bytes[__offset + 1] as u32 & 0x3F,
-                                2,
-                            )
-                        }
-                        else if __byte < 0xF0 {
-                            (
-                                (__byte as u32 & 0x0F) << 12
-                                    | (__bytes[__offset + 1] as u32 & 0x3F)
-                                        << 6
-                                    | __bytes[__offset + 2] as u32 & 0x3F,
-                                3,
-                            )
-                        }
-                        else {
-                            (
-                                (__byte as u32 & 0x07) << 18
-                                    | (__bytes[__offset + 1] as u32 & 0x3F)
-                                        << 12
-                                    | (__bytes[__offset + 2] as u32 & 0x3F)
-                                        << 6
-                                    | __bytes[__offset + 3] as u32 & 0x3F,
-                                4,
-                            )
-                        };
-                        let __character = match core::char::from_u32(code) {
-                            Some(__character) => __character,
-                            None => {
-                                core::panic!(
-                                    "typekin text decoding invariant violated"
-                                )
-                            }
-                        };
-                        return Some((
-                            __offset,
-                            __character,
-                            if matches!(code, 0x0..=0x20|0x7F..=0x10FFFF) {
-                                0
-                            }
-                            else {
-                                1
-                            },
-                        ));
-                    }
+                    __offset += 1;
                 }
                 return None;
+            }
+            #[doc = r" The character at `__offset`, which the scan rejected, and"]
+            #[doc = r" the constraint that rejects it (`0` chars, `1` forbid, `2`"]
+            #[doc = r" case)."]
+            #[cold]
+            const fn __typekin_reported_character(
+                __value: &str,
+                __offset: usize,
+            ) -> (char, u8) {
+                let __bytes = __value.as_bytes();
+                let __byte = __bytes[__offset];
+                let mut __code = __byte as u32;
+                if __byte >= 0x80 {
+                    let __width = __byte.leading_ones() as usize;
+                    __code &= 0x7F >> __width;
+                    let mut __index = 1;
+                    while __index < __width {
+                        __code = __code << 6
+                            | __bytes[__offset + __index] as u32 & 0x3F;
+                        __index += 1;
+                    }
+                }
+                let __character = match core::char::from_u32(__code) {
+                    Some(__character) => __character,
+                    None => {
+                        core::panic!("typekin text decoding invariant violated")
+                    }
+                };
+                return (
+                    __character,
+                    if matches!(__code, 0x0..=0x20|0x7F..=0x10FFFF) {
+                        0
+                    }
+                    else {
+                        1
+                    },
+                );
+            }
+            #[doc = r" `__value`, whose first `__base` bytes pass the character"]
+            #[doc = r" constraints, checked as `try_make` checks: the length, then"]
+            #[doc = r" the characters from `__base` on."]
+            #[inline]
+            fn __typekin_check_from(
+                __value: &str,
+                __base: usize,
+            ) -> Result<(), ()> {
+                return if 1u64 <= __value.len() as u64
+                    && Option::is_none(&Self::__typekin_rejected_character(
+                        __value,
+                        __base,
+                    )) {
+                    Ok(())
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), ()> {
+                return Self::__typekin_check_from(__value, 0);
             }
             #[must_use]
             #[inline(always)]
@@ -730,20 +807,22 @@ mod __tool_id {
                 1u64 <= __value.len() as u64
                     && Option::is_none(&Self::__typekin_rejected_character(
                         __value,
+                        0,
                     ))
             }
             #[inline(always)]
             pub fn try_make(__value: String) -> Result<Self, ()> {
-                return if Self::is_valid(__value.as_str()) {
-                    Ok(Self(__value))
-                }
-                else {
-                    Err(())
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(__value: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn map<__F>(
@@ -781,6 +860,7 @@ mod __tool_id {
                 return if 1u64 <= __value.len() as u64
                     && Option::is_none(&Self::__typekin_rejected_character(
                         __value,
+                        0,
                     )) {
                     Some(__ToolIdLiteral(__value))
                 }
@@ -808,8 +888,15 @@ mod __tool_id {
                 __character: char,
             ) -> Result<Self, ()> {
                 let mut __value = self.0;
+                let __base = __value.len();
                 __value.push(__character);
-                return Self::try_make(__value);
+                return match Self::__typekin_check_from(
+                    __value.as_str(),
+                    __base,
+                ) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn try_push_str(
@@ -817,8 +904,15 @@ mod __tool_id {
                 __text: &str,
             ) -> Result<Self, ()> {
                 let mut __value = self.0;
+                let __base = __value.len();
                 __value.push_str(__text);
-                return Self::try_make(__value);
+                return match Self::__typekin_check_from(
+                    __value.as_str(),
+                    __base,
+                ) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             #[track_caller]
@@ -945,7 +1039,15 @@ mod __tool_id {
                 self,
                 __text: &str,
             ) -> Self {
-                return match self.map(|__value| __value.push_str(__text)) {
+                return match {
+                    let mut __value = self.0;
+                    let __base = __value.len();
+                    __value.push_str(__text);
+                    match Self::__typekin_check_from(__value.as_str(), __base) {
+                        Ok(()) => Ok(Self(__value)),
+                        Err(__error) => Err(__error),
+                    }
+                } {
                     Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
@@ -1012,6 +1114,24 @@ mod __tool_id {
                 return self.0.as_str() == __that.0.as_str();
             }
         }
+        impl PartialEq<str> for ToolId {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0.as_str() == __that;
+            }
+        }
+        impl PartialEq<&str> for ToolId {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0.as_str() == *__that;
+            }
+        }
         impl Eq for ToolId {}
         impl PartialOrd for ToolId {
             #[inline(always)]
@@ -1041,7 +1161,30 @@ mod __tool_id {
             type Err = ();
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for ToolId {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for ToolId {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for ToolId {
@@ -1143,58 +1286,87 @@ mod __field_value {
     #[allow(unused_qualifications)]
     const _: () = {
         impl FieldValue {
-            #[doc = r" The first character the character constraints reject: its"]
-            #[doc = r" byte offset, the character, and the constraint (`0` chars,"]
-            #[doc = r" `1` forbid, `2` case)."]
-            #[inline(always)]
+            #[doc = r" The byte offset of the first character from `__offset` on"]
+            #[doc = r" that the character constraints reject."]
+            #[inline]
             const fn __typekin_rejected_character(
-                __value: &str
-            ) -> Option<(usize, char, u8)> {
+                __value: &str,
+                mut __offset: usize,
+            ) -> Option<usize> {
+                const TABLE: [u8;
+                256] =  *b"\x01\x01\x01\x01\x01\x01\x01\x01\x01\0\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
                 let __bytes = __value.as_bytes();
-                let mut __offset = 0;
                 while __offset < __bytes.len() {
                     let __byte = __bytes[__offset];
-                    if __byte < 0x80 {
-                        if 0x7FFFFFFFF8000001FFFFFFFF00000200_u128 >> __byte & 1
-                            == 0
-                        {
-                            return Some((
-                                __offset,
-                                __byte as char,
-                                if matches!((__byte as ::core::primitive::u32), 0x0..=0x8|0xA..=0x1F|0x7F)
-                                {
-                                    1
-                                }
-                                else {
-                                    2
-                                },
-                            ));
-                        }
-                        __offset += 1;
+                    if TABLE[__byte as usize] != 0 {
+                        return Some(__offset);
                     }
-                    else {
-                        __offset += 1;
-                    }
+                    __offset += 1;
                 }
                 return None;
             }
-            #[must_use]
-            #[inline(always)]
-            fn is_valid(__value: &str) -> bool {
-                Option::is_none(&Self::__typekin_rejected_character(__value))
+            #[doc = r" The character at `__offset`, which the scan rejected, and"]
+            #[doc = r" the constraint that rejects it (`0` chars, `1` forbid, `2`"]
+            #[doc = r" case)."]
+            #[cold]
+            const fn __typekin_reported_character(
+                __value: &str,
+                __offset: usize,
+            ) -> (char, u8) {
+                let __bytes = __value.as_bytes();
+                let __byte = __bytes[__offset];
+                let __code = __byte as u32;
+                return (
+                    __byte as char,
+                    if matches!(__code, 0x0..=0x8|0xA..=0x1F|0x7F) {
+                        1
+                    }
+                    else {
+                        2
+                    },
+                );
             }
-            #[inline(always)]
-            pub fn try_make(__value: String) -> Result<Self, ()> {
-                return if Self::is_valid(__value.as_str()) {
-                    Ok(Self(__value))
+            #[doc = r" `__value`, whose first `__base` bytes pass the character"]
+            #[doc = r" constraints, checked as `try_make` checks: the length, then"]
+            #[doc = r" the characters from `__base` on."]
+            #[inline]
+            fn __typekin_check_from(
+                __value: &str,
+                __base: usize,
+            ) -> Result<(), ()> {
+                return if Option::is_none(&Self::__typekin_rejected_character(
+                    __value,
+                    __base,
+                )) {
+                    Ok(())
                 }
                 else {
                     Err(())
                 };
             }
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), ()> {
+                return Self::__typekin_check_from(__value, 0);
+            }
+            #[must_use]
+            #[inline(always)]
+            fn is_valid(__value: &str) -> bool {
+                Option::is_none(&Self::__typekin_rejected_character(__value, 0))
+            }
+            #[inline(always)]
+            pub fn try_make(__value: String) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
+            }
             #[inline(always)]
             pub fn try_from_str(__value: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn map<__F>(
@@ -1231,6 +1403,7 @@ mod __field_value {
             ) -> Option<__FieldValueLiteral> {
                 return if Option::is_none(&Self::__typekin_rejected_character(
                     __value,
+                    0,
                 )) {
                     Some(__FieldValueLiteral(__value))
                 }
@@ -1260,8 +1433,15 @@ mod __field_value {
                 __character: char,
             ) -> Result<Self, ()> {
                 let mut __value = self.0;
+                let __base = __value.len();
                 __value.push(__character);
-                return Self::try_make(__value);
+                return match Self::__typekin_check_from(
+                    __value.as_str(),
+                    __base,
+                ) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn try_push_str(
@@ -1269,8 +1449,15 @@ mod __field_value {
                 __text: &str,
             ) -> Result<Self, ()> {
                 let mut __value = self.0;
+                let __base = __value.len();
                 __value.push_str(__text);
-                return Self::try_make(__value);
+                return match Self::__typekin_check_from(
+                    __value.as_str(),
+                    __base,
+                ) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             #[track_caller]
@@ -1397,7 +1584,15 @@ mod __field_value {
                 self,
                 __text: &str,
             ) -> Self {
-                return match self.map(|__value| __value.push_str(__text)) {
+                return match {
+                    let mut __value = self.0;
+                    let __base = __value.len();
+                    __value.push_str(__text);
+                    match Self::__typekin_check_from(__value.as_str(), __base) {
+                        Ok(()) => Ok(Self(__value)),
+                        Err(__error) => Err(__error),
+                    }
+                } {
                     Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
@@ -1464,6 +1659,24 @@ mod __field_value {
                 return self.0.as_str() == __that.0.as_str();
             }
         }
+        impl PartialEq<str> for FieldValue {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0.as_str() == __that;
+            }
+        }
+        impl PartialEq<&str> for FieldValue {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0.as_str() == *__that;
+            }
+        }
         impl Eq for FieldValue {}
         impl PartialOrd for FieldValue {
             #[inline(always)]
@@ -1493,7 +1706,30 @@ mod __field_value {
             type Err = ();
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for FieldValue {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for FieldValue {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for FieldValue {
@@ -1618,65 +1854,77 @@ mod __label {
     #[allow(unused_qualifications)]
     const _: () = {
         impl Label {
-            #[doc = r" The first character the character constraints reject: its"]
-            #[doc = r" byte offset, the character, and the constraint (`0` chars,"]
-            #[doc = r" `1` forbid, `2` case)."]
-            #[inline(always)]
+            #[doc = r" The byte offset of the first character from `__offset` on"]
+            #[doc = r" that the character constraints reject."]
+            #[inline]
             const fn __typekin_rejected_character(
-                __value: &str
-            ) -> Option<(usize, char, u8)> {
+                __value: &str,
+                mut __offset: usize,
+            ) -> Option<usize> {
+                const TABLE: [u8;
+                256] =  *b"\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\0\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\0\0\x01\0\0\0\0\0\0\0\0\0\0\x01\x01\x01\x01\x01\x01\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\x01\x01\x01\0\x01\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01\x01";
                 let __bytes = __value.as_bytes();
-                let mut __offset = 0;
                 while __offset < __bytes.len() {
                     let __byte = __bytes[__offset];
-                    if __byte < 0x80 {
-                        if 0x7FFFFFE87FFFFFE03FF600100000000_u128 >> __byte & 1
-                            == 0
-                        {
-                            return Some((__offset, __byte as char, 0));
-                        }
-                        __offset += 1;
+                    if TABLE[__byte as usize] != 0 {
+                        return Some(__offset);
                     }
-                    else {
-                        let (code, _) = if __byte < 0xE0 {
-                            (
-                                (__byte as u32 & 0x1F) << 6
-                                    | __bytes[__offset + 1] as u32 & 0x3F,
-                                2,
-                            )
-                        }
-                        else if __byte < 0xF0 {
-                            (
-                                (__byte as u32 & 0x0F) << 12
-                                    | (__bytes[__offset + 1] as u32 & 0x3F)
-                                        << 6
-                                    | __bytes[__offset + 2] as u32 & 0x3F,
-                                3,
-                            )
-                        }
-                        else {
-                            (
-                                (__byte as u32 & 0x07) << 18
-                                    | (__bytes[__offset + 1] as u32 & 0x3F)
-                                        << 12
-                                    | (__bytes[__offset + 2] as u32 & 0x3F)
-                                        << 6
-                                    | __bytes[__offset + 3] as u32 & 0x3F,
-                                4,
-                            )
-                        };
-                        let __character = match core::char::from_u32(code) {
-                            Some(__character) => __character,
-                            None => {
-                                core::panic!(
-                                    "typekin text decoding invariant violated"
-                                )
-                            }
-                        };
-                        return Some((__offset, __character, 0));
-                    }
+                    __offset += 1;
                 }
                 return None;
+            }
+            #[doc = r" The character at `__offset`, which the scan rejected, and"]
+            #[doc = r" the constraint that rejects it (`0` chars, `1` forbid, `2`"]
+            #[doc = r" case)."]
+            #[cold]
+            const fn __typekin_reported_character(
+                __value: &str,
+                __offset: usize,
+            ) -> (char, u8) {
+                let __bytes = __value.as_bytes();
+                let __byte = __bytes[__offset];
+                let mut __code = __byte as u32;
+                if __byte >= 0x80 {
+                    let __width = __byte.leading_ones() as usize;
+                    __code &= 0x7F >> __width;
+                    let mut __index = 1;
+                    while __index < __width {
+                        __code = __code << 6
+                            | __bytes[__offset + __index] as u32 & 0x3F;
+                        __index += 1;
+                    }
+                }
+                let __character = match core::char::from_u32(__code) {
+                    Some(__character) => __character,
+                    None => {
+                        core::panic!("typekin text decoding invariant violated")
+                    }
+                };
+                return (__character, 0);
+            }
+            #[doc = r" `__value`, whose first `__base` bytes pass the character"]
+            #[doc = r" constraints, checked as `try_make` checks: the length, then"]
+            #[doc = r" the characters from `__base` on."]
+            #[inline]
+            fn __typekin_check_from(
+                __value: &str,
+                __base: usize,
+            ) -> Result<(), ()> {
+                return if __value.len() as u64 <= 64u64
+                    && Option::is_none(&Self::__typekin_rejected_character(
+                        __value,
+                        __base,
+                    )) {
+                    Ok(())
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[doc = r" `__value` checked as `try_make` checks its text."]
+            #[inline]
+            fn __typekin_check(__value: &str) -> Result<(), ()> {
+                return Self::__typekin_check_from(__value, 0);
             }
             #[must_use]
             #[inline(always)]
@@ -1684,20 +1932,22 @@ mod __label {
                 __value.len() as u64 <= 64u64
                     && Option::is_none(&Self::__typekin_rejected_character(
                         __value,
+                        0,
                     ))
             }
             #[inline(always)]
             pub fn try_make(__value: String) -> Result<Self, ()> {
-                return if Self::is_valid(__value.as_str()) {
-                    Ok(Self(__value))
-                }
-                else {
-                    Err(())
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(__value: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(__value));
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn map<__F>(
@@ -1735,6 +1985,7 @@ mod __label {
                 return if __value.len() as u64 <= 64u64
                     && Option::is_none(&Self::__typekin_rejected_character(
                         __value,
+                        0,
                     )) {
                     Some(__LabelLiteral(__value))
                 }
@@ -1762,8 +2013,15 @@ mod __label {
                 __character: char,
             ) -> Result<Self, ()> {
                 let mut __value = self.0;
+                let __base = __value.len();
                 __value.push(__character);
-                return Self::try_make(__value);
+                return match Self::__typekin_check_from(
+                    __value.as_str(),
+                    __base,
+                ) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             pub fn try_push_str(
@@ -1771,8 +2029,15 @@ mod __label {
                 __text: &str,
             ) -> Result<Self, ()> {
                 let mut __value = self.0;
+                let __base = __value.len();
                 __value.push_str(__text);
-                return Self::try_make(__value);
+                return match Self::__typekin_check_from(
+                    __value.as_str(),
+                    __base,
+                ) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
             #[inline(always)]
             #[track_caller]
@@ -1899,7 +2164,15 @@ mod __label {
                 self,
                 __text: &str,
             ) -> Self {
-                return match self.map(|__value| __value.push_str(__text)) {
+                return match {
+                    let mut __value = self.0;
+                    let __base = __value.len();
+                    __value.push_str(__text);
+                    match Self::__typekin_check_from(__value.as_str(), __base) {
+                        Ok(()) => Ok(Self(__value)),
+                        Err(__error) => Err(__error),
+                    }
+                } {
                     Ok(__value) => __value,
                     Err(_) => {
                         core::panic!(
@@ -1966,6 +2239,24 @@ mod __label {
                 return self.0.as_str() == __that.0.as_str();
             }
         }
+        impl PartialEq<str> for Label {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &str,
+            ) -> bool {
+                return self.0.as_str() == __that;
+            }
+        }
+        impl PartialEq<&str> for Label {
+            #[inline(always)]
+            fn eq(
+                &self,
+                __that: &&str,
+            ) -> bool {
+                return self.0.as_str() == *__that;
+            }
+        }
         impl Eq for Label {}
         impl PartialOrd for Label {
             #[inline(always)]
@@ -1995,7 +2286,30 @@ mod __label {
             type Err = ();
             #[inline(always)]
             fn from_str(__text: &str) -> Result<Self, ()> {
-                return Self::try_make(<String as From<&str>>::from(__text));
+                return match Self::__typekin_check(__text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<&str> for Label {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: &str) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
+                    Err(__error) => Err(__error),
+                };
+            }
+        }
+        impl TryFrom<String> for Label {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: String) -> Result<Self, ()> {
+                return match Self::__typekin_check(__value.as_str()) {
+                    Ok(()) => Ok(Self(__value)),
+                    Err(__error) => Err(__error),
+                };
             }
         }
         impl core::fmt::Display for Label {
@@ -2061,6 +2375,7 @@ mod __label {
                                 && Option::is_none(
                                     &Self::__typekin_rejected_character(
                                         __values[__index],
+                                        0,
                                     ),
                                 ))
                             {

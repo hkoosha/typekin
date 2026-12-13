@@ -24,83 +24,51 @@ mod __position {
             fn conv_position(self) -> f32;
         }
         trait __Make: __Seal {
-            fn make(self) -> Position;
-
-            fn try_make(self) -> Result<Position, f32>;
+            #[inline(always)]
+            fn make(self) -> Position
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Position, f32>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_position(self);
+                return Position::_try_make(__raw);
+            }
         }
-        trait __Math: __Seal {}
         impl __Seal for Position {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Position {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_try_make(__raw);
-            }
-        }
+        impl __Make for Position {}
         impl __Seal for f32 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
-        impl __Make for f32 {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_try_make(__raw);
-            }
-        }
+        impl __Make for f32 {}
         impl __Seal for i16 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
-        impl __Make for i16 {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_try_make(__raw);
-            }
-        }
+        impl __Make for i16 {}
         impl __Seal for i8 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
-        impl __Make for i8 {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_try_make(__raw);
-            }
-        }
+        impl __Make for i8 {}
         #[cfg(target_pointer_width = "16")]
         impl __Seal for isize {
             #[inline(always)]
@@ -109,54 +77,21 @@ mod __position {
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl __Make for isize {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_try_make(__raw);
-            }
-        }
+        impl __Make for isize {}
         impl __Seal for u16 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
-        impl __Make for u16 {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_try_make(__raw);
-            }
-        }
+        impl __Make for u16 {}
         impl __Seal for u8 {
             #[inline(always)]
             fn conv_position(self) -> f32 {
                 return self as f32;
             }
         }
-        impl __Make for u8 {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_try_make(__raw);
-            }
-        }
+        impl __Make for u8 {}
         #[cfg(target_pointer_width = "16")]
         impl __Seal for usize {
             #[inline(always)]
@@ -165,18 +100,7 @@ mod __position {
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl __Make for usize {
-            #[inline(always)]
-            fn make(self) -> Position {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32> {
-                let __raw = <Self as __Seal>::conv_position(self);
-                return Position::_try_make(__raw);
-            }
-        }
+        impl __Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub trait __SubRhs {
@@ -432,6 +356,10 @@ mod __position {
                     Err(())
                 };
             }
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(-f32::INFINITY);
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(f32::INFINITY);
             #[inline(always)]
             pub const fn try_make(__it: f32) -> Result<Self, f32> {
                 return Ok(Self::_or_panic(__it));
@@ -451,8 +379,6 @@ mod __position {
                 return Some(Self(__value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
-        impl Position {}
         impl AsRef<f32> for Position {
             #[inline(always)]
             fn as_ref(&self) -> &f32 {
@@ -473,100 +399,100 @@ mod __position {
                 return Ok(Self(__value));
             }
         }
-        impl Into<f32> for Position {
+        impl From<Position> for f32 {
             #[inline(always)]
-            fn into(self) -> f32 {
-                return Self::into_f32(self);
+            fn from(__value: Position) -> Self {
+                return <Position>::into_f32(__value);
             }
         }
-        impl Into<f64> for Position {
+        impl From<Position> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(__value: Position) -> Self {
+                return <Position>::into_f64(__value);
             }
         }
-        impl TryInto<usize> for Position {
+        impl TryFrom<Position> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return Self::try_into_usize(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_usize(__value);
             }
         }
-        impl TryInto<isize> for Position {
+        impl TryFrom<Position> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return Self::try_into_isize(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_isize(__value);
             }
         }
-        impl TryInto<u8> for Position {
+        impl TryFrom<Position> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return Self::try_into_u8(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_u8(__value);
             }
         }
-        impl TryInto<u16> for Position {
+        impl TryFrom<Position> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return Self::try_into_u16(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_u16(__value);
             }
         }
-        impl TryInto<u32> for Position {
+        impl TryFrom<Position> for u32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u32, Self::Error> {
-                return Self::try_into_u32(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_u32(__value);
             }
         }
-        impl TryInto<u64> for Position {
+        impl TryFrom<Position> for u64 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u64, Self::Error> {
-                return Self::try_into_u64(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_u64(__value);
             }
         }
-        impl TryInto<u128> for Position {
+        impl TryFrom<Position> for u128 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u128, Self::Error> {
-                return Self::try_into_u128(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_u128(__value);
             }
         }
-        impl TryInto<i8> for Position {
+        impl TryFrom<Position> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return Self::try_into_i8(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_i8(__value);
             }
         }
-        impl TryInto<i16> for Position {
+        impl TryFrom<Position> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return Self::try_into_i16(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_i16(__value);
             }
         }
-        impl TryInto<i32> for Position {
+        impl TryFrom<Position> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i32, Self::Error> {
-                return Self::try_into_i32(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_i32(__value);
             }
         }
-        impl TryInto<i64> for Position {
+        impl TryFrom<Position> for i64 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i64, Self::Error> {
-                return Self::try_into_i64(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_i64(__value);
             }
         }
-        impl TryInto<i128> for Position {
+        impl TryFrom<Position> for i128 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i128, Self::Error> {
-                return Self::try_into_i128(self);
+            fn try_from(__value: Position) -> Result<Self, Self::Error> {
+                return <Position>::try_into_i128(__value);
             }
         }
         impl core::fmt::Debug for Position {
@@ -600,22 +526,6 @@ mod __position {
                 __rhs: Position,
             ) -> Self::Output {
                 return <Position as __SubRhs>::sub(self, __rhs);
-            }
-        }
-        impl<__T> __SubRhs for __T
-        where
-            __T: __Math + __Seal,
-        {
-            type Output = f32;
-            #[inline(always)]
-            fn sub(
-                __lhs: Position,
-                __rhs: __T,
-            ) -> Self::Output {
-                let __lhs = Position::raw(__lhs);
-                let __rhs = __Seal::conv_position(__rhs);
-                let __value = __lhs - __rhs;
-                return __value;
             }
         }
         impl PartialOrd for Position {

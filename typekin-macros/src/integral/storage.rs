@@ -8,10 +8,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::domain::int::ResolvedDomain;
 use crate::integral::cfg::{
@@ -31,6 +28,7 @@ use crate::zmachinery::zz_lib::{
     derive_attr,
 };
 use crate::zmachinery::zz_names::Names;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     Int,
@@ -551,7 +549,7 @@ impl StoragePlan {
         let checked = |stored: TokenStream| {
             return quote! {
                 match #stored {
-                    ::core::option::Option::Some(__value) => __value,
+                    ::core::option::Option::Some(__value @ _) => __value,
                     ::core::option::Option::None => {
                         #panic
                     }

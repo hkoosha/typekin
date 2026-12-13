@@ -2,10 +2,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 use syn::{
     Path,
     parse_quote,
@@ -53,6 +50,10 @@ use crate::zmachinery::zz_lib::{
     Named as _,
     OnInvalid,
     Output,
+};
+use crate::zmachinery::zz_quote::{
+    binding,
+    quote,
 };
 use crate::zmachinery::zz_values::FnName;
 
@@ -298,7 +299,7 @@ impl Maker {
     ) -> impl Iterator<Item = TokenStream> {
         let params = row.params(|it| it.concrete(self.num));
         return params.into_iter().map(|(name, ty)| {
-            let name = format_ident!("__{name}");
+            let name = binding(&format!("__{name}"));
             return quote! { #name: #ty };
         });
     }
@@ -311,15 +312,15 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         return match arg {
             Arg::Wrapped(name) => {
-                let name = format_ident!("__{}", name);
+                let name = binding(&format!("__{name}"));
                 quote! { #raw_fn(#name) }
             }
             Arg::Ref(name) => {
-                let name = format_ident!("__{}", name);
+                let name = binding(&format!("__{name}"));
                 quote! { &#raw_fn(*#name) }
             }
             Arg::Plain(name, _) => {
-                let name = format_ident!("__{}", name);
+                let name = binding(&format!("__{name}"));
                 quote! { #name }
             }
         };
@@ -440,7 +441,7 @@ impl Maker {
                 let constructor = self.option_constructor(body.fails);
                 quote! {
                     return match #call {
-                        ::core::option::Option::Some(__value) => {
+                        ::core::option::Option::Some(__value @ _) => {
                             #constructor(__value)
                         }
                         ::core::option::Option::None => {
@@ -457,11 +458,11 @@ impl Maker {
                 .into_iter()
                 .map(|it| match it {
                     RetEl::Wrap(name) => {
-                        let name = format_ident!("__{}", name);
+                        let name = binding(&format!("__{name}"));
                         (quote! { #name }, constructed(quote! { #name }))
                     }
                     RetEl::Bool(name) => {
-                        let name = format_ident!("__{}", name);
+                        let name = binding(&format!("__{name}"));
                         (quote! { #name }, quote! { #name })
                     }
                 })
@@ -661,7 +662,7 @@ impl Maker {
                 #(#declared),*
             ) -> ::core::option::Option<Self> {
                 return match #value {
-                    ::core::option::Option::Some(__value) => {
+                    ::core::option::Option::Some(__value @ _) => {
                         #constructor(__value)
                     }
                     ::core::option::Option::None => {

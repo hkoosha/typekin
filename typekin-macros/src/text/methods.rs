@@ -10,13 +10,13 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::quote;
 
 use crate::zmachinery::zz_lib::{
     FnAttrs,
     Form,
     Output,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::FnName;
 
 /// The runtime trait a method belongs to.
@@ -277,8 +277,8 @@ impl TextSite {
                         let mut __value = #take;
                         let __removed = __value.remove(__index);
                         return match #build(__value) {
-                            ::core::result::Result::Ok(__value) => ::core::result::Result::Ok((__value, __removed)),
-                            ::core::result::Result::Err(__error) => ::core::result::Result::Err(__error),
+                            ::core::result::Result::Ok(__value @ _) => ::core::result::Result::Ok((__value, __removed)),
+                            ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
                         };
                     }
                 };
@@ -295,8 +295,8 @@ impl TextSite {
                         let mut __value = #take;
                         let __popped = __value.pop();
                         return match #build(__value) {
-                            ::core::result::Result::Ok(__value) => ::core::result::Result::Ok((__value, __popped)),
-                            ::core::result::Result::Err(__error) => ::core::result::Result::Err(__error),
+                            ::core::result::Result::Ok(__value @ _) => ::core::result::Result::Ok((__value, __popped)),
+                            ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
                         };
                     }
                 };

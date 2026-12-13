@@ -455,13 +455,9 @@ mod proofs {
             .resolve(N::U008.into(), MathProvider::Core)?;
         let storage =
             StoragePlan::new(N::U008, config.requires_non_zero_storage());
-        return ekran_with(
-            format_ident!("Pct"),
-            Box::new(config),
-            storage,
-            &syn::Visibility::Inherited,
-        )
-        .map(|it| it.scoped.to_string());
+        return ekran_with(format_ident!("Pct"), Box::new(config), storage)
+            .and_then(|it| it.ekran(&syn::Visibility::Inherited))
+            .map(|it| it.to_string());
     }
 
     fn expanded(input: &str) -> String {

@@ -23,6 +23,16 @@ macro_rules! float_of {
 
 float_of!(Ratio, f64);
 
+/// A nominal wrapper over the fragment `$raw`.
+macro_rules! nominal_of {
+    ($name:ident, $raw:ty) => {
+        #[typekin::nominal]
+        pub(crate) struct $name($raw);
+    };
+}
+
+nominal_of!(Id, u32);
+
 /// A text wrapper owning the fragment `$owner`.
 macro_rules! text_of {
     ($name:ident, $owner:ty) => {

@@ -321,6 +321,84 @@ pub(crate) mod wrapper_a {
     }
 }
 
+/// Wrappers named `F`.
+pub(crate) mod wrapper_f {
+    pub(crate) mod integral {
+        #[typekin::integral(
+            domain = 1..=100,
+            with = serde,
+            friend = _(u16) -> Make,
+        )]
+        pub(crate) struct F(u8);
+    }
+
+    pub(crate) mod checked {
+        #[typekin::integral(
+            profile = checked,
+            domain = 1..=100,
+            with = serde,
+            friend = _(u16) -> Make,
+        )]
+        pub(crate) struct F(u8);
+    }
+
+    pub(crate) mod float {
+        #[typekin::float(
+            domain = 0.0..=1.0,
+            with = serde,
+            friend = _(f32) -> Math,
+        )]
+        pub(crate) struct F(f64);
+    }
+
+    pub(crate) mod checked_float {
+        #[typekin::float(
+            profile = checked,
+            domain = 0.0..=1.0,
+            with = serde,
+            friend = _(f32) -> Math,
+        )]
+        pub(crate) struct F(f64);
+    }
+
+    pub(crate) mod nominal {
+        #[typekin::nominal(with = serde)]
+        pub(crate) struct F(u16);
+    }
+
+    pub(crate) mod bitflag {
+        #[typekin::bitflag(
+            repr = u8,
+            serde = auto,
+            friend = self(u8) -> Bit,
+        )]
+        pub(crate) enum F {
+            Read = 1,
+            Write = 2,
+        }
+    }
+
+    pub(crate) mod text {
+        pub(crate) fn is_slug(text: &str) -> bool {
+            return !text.is_empty()
+                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+        }
+
+        pub(crate) struct Source(pub(crate) &'static str);
+
+        pub(crate) fn source_text(source: Source) -> String {
+            return String::from(source.0);
+        }
+
+        #[typekin::text(
+            valid = is_slug,
+            with = serde,
+            friend = source_text(Source) -> Make,
+        )]
+        pub(crate) struct F(String);
+    }
+}
+
 /// Wrappers named `Bit`.
 pub(crate) mod wrapper_bit {
     pub(crate) mod integral {

@@ -3,7 +3,6 @@ use std::collections::{
     BTreeMap,
     BTreeSet,
 };
-use std::fmt::Debug;
 
 use proc_macro2::{
     Ident,
@@ -13,7 +12,6 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     format_ident,
-    quote,
 };
 use syn::ext::IdentExt as _;
 use syn::visit_mut::VisitMut as _;
@@ -62,7 +60,10 @@ use crate::zmachinery::zz_friend::{
     Friend,
     RuntimeProtocol,
 };
-use crate::zmachinery::zz_hide::Envelope;
+use crate::zmachinery::zz_hide::{
+    Envelope,
+    Imports,
+};
 use crate::zmachinery::zz_lib::{
     CLAMP_VIOLATED,
     Check,
@@ -80,14 +81,16 @@ use crate::zmachinery::zz_lib::{
     check_attributes,
     derive_attr,
     inlines_validation,
-    lint_scope,
     repr_transparent,
     take_derive,
 };
 use crate::zmachinery::zz_names::{
-    ItemName,
     Names,
     ResolvedNames,
+};
+use crate::zmachinery::zz_quote::{
+    Emission,
+    quote,
 };
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
@@ -133,26 +136,24 @@ pub(crate) fn ekran(
     let raw = value_type(attr.kind, field)?;
     let field_visibility = field.vis.clone();
     attr.visible_value = !is_private(&field_visibility);
+    // A generic item keeps the module-wide import: its parameters must win
+    // over the caller's items of their names, also in callbacks.
+    let hidden = attr.hide_in.module_for(&item.ident).is_some();
+    if hidden && !target.has_generics() {
+        attr.validation.isolate_callbacks();
+    }
     attr.settle(raw, target.has_generics())?;
     let storage = storage_plan(&mut attr, &target, raw)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
     check_attributes(&item, &LINT_ATTRIBUTES, &ITEM_ATTRS, attr.flags)?;
-    let storage_enum = storage.declaration(
-        &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
-        &attr
-            .derive_partial_eq(false)
-            .unwrap_or_else(|| derive_attr(quote! { ::core::cmp::PartialEq })),
-    );
 
-    let mut envelope = Envelope::new(&attr.hide_in, &item, &item.vis);
+    let mut envelope = Envelope::new(&*attr, &item, &item.vis);
     envelope.prepare(&mut item, attr.tree.as_ref())?;
+    envelope.callers(attr.callers());
+    if target.has_generics() {
+        envelope.imports(Imports::Module);
+    }
     rewrite_value_field(&mut item, &target, &storage);
-
-    let (impl_generics, where_clause) = target.impl_header(&[], &[]);
-    let target_ty = target.ty();
-    let manual_copy_clone = manual_copy_clone(&attr, &target);
-    let markers = &target.const_markers;
-    let const_markers = quote! { #(#markers)* };
 
     let lit = match attr.lit_macro()? {
         true => Some(crate::zmachinery::zz_lit::LitMacro::new(
@@ -164,21 +165,34 @@ pub(crate) fn ekran(
         )?),
         false => None,
     };
+    let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
+
+    let _emission = envelope.emission();
+    let storage_enum = storage.declaration(
+        &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
+        &attr
+            .derive_partial_eq(false)
+            .unwrap_or_else(|| derive_attr(quote! { ::core::cmp::PartialEq })),
+    );
+    let (impl_generics, where_clause) = target.impl_header(&[], &[]);
+    let target_ty = target.ty();
+    let manual_copy_clone = manual_copy_clone(&attr, &target);
+    let markers = &target.const_markers;
+    let const_markers = quote! { #(#markers)* };
     let lit_guard = lit
         .as_ref()
         .map(|lit| lit.guard(&impl_generics, &target_ty, &where_clause));
-    let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
 
     let maker = Maker::new_target(target, attr, storage)?;
     item.attrs.extend(maker.type_docs());
-    let expansion = maker.expansion(&envelope.beside())?;
-    for name in expansion.error_names {
+    let beside = envelope.beside();
+    let errors = maker.ekran_errors(&beside);
+    for name in maker.error_names() {
         envelope.export(envelope.declared().clone(), name)?;
     }
-    let errors = expansion.errors;
-    let scope = lint_scope(NUMERIC_LINTS, expansion.scoped);
+    let scope = envelope.scope(NUMERIC_LINTS, || maker.ekran(&beside))?;
 
-    let implementation = quote::quote! {
+    let implementation = quote! {
         #const_markers
 
         #storage_enum
@@ -383,32 +397,23 @@ fn manual_copy_clone(
     return quote! { #manual_copy #manual_clone };
 }
 
-/// A wrapper's generated code after its item, for a caller that adds its
-/// own: the error types of `error = Name`, which go beside the item where
-/// callers can name them, their names, which `hide_in` re-exports, and the
-/// rest, for the caller's lint scope.
-#[derive(Debug, Default)]
-pub(crate) struct Expansion {
-    pub(crate) errors: TokenStream,
-    pub(crate) error_names: Vec<ItemName>,
-    pub(crate) scoped: TokenStream,
-}
-
-/// The integral code of a type another family declares (a bitflag value
-/// type, a packed record); `visibility` is that of its error types.
+/// The integral core of a type another family declares (a bitflag value
+/// type, a packed record), which its caller writes: the error types of
+/// `error = Name` (`Maker::ekran_errors`), which go beside the item where
+/// callers can name them, their names (`Maker::error_names`), which
+/// `hide_in` re-exports, and the rest (`Maker::ekran`), for the caller's
+/// lint scope.
 pub(crate) fn ekran_with(
     ty: Ident,
     mut cfg: Box<Cfg>,
     storage: StoragePlan,
-    visibility: &Visibility,
-) -> syn::Result<Expansion> {
+) -> syn::Result<Maker> {
     cfg.settle(storage.raw, false)?;
     return Maker::new_target(
         IntegralTarget::new(ty, Generics::default()),
         cfg,
         storage,
-    )?
-    .expansion(visibility);
+    );
 }
 
 pub(crate) struct IntegralTarget {
@@ -921,12 +926,11 @@ pub(crate) struct Ctx {
     pub(crate) impl_generics: TokenStream,
     pub(crate) where_clause: TokenStream,
     pub(crate) rhs_ty: Ident,
-    pub(crate) validation: TokenStream,
-    /// Whether the checks that run in release builds inline `validation`
-    /// rather than call `__is_valid` (`Maker::validate`): while it is small
+    /// Whether the checks that run in release builds inline the validation
+    /// (`Maker::validation`) rather than call `__is_valid`
+    /// (`Maker::validate`): while it is small, with its bindings reserved
     /// (`zz_lib::inlines_validation`).
     pub(crate) inline_validation: bool,
-    pub(crate) self_raw: TokenStream,
     /// `Self::raw`, through which generated code reads the value.
     pub(crate) raw_fn: Path,
     pub(crate) fp_or_panic: Path,
@@ -979,10 +983,12 @@ impl Ctx {
             target.has_generics(),
             runtime,
         );
-        let validation =
-            cfg.validation.emit(&quote! { __value }).to_token_stream();
-        let inline_validation = inlines_validation(&validation);
-        let self_raw = storage.extract(quote! { self.0 });
+        let inline_validation = {
+            let _reserve = Emission::reserve();
+            inlines_validation(
+                &cfg.validation.emit(&quote! { __value }).to_token_stream(),
+            )
+        };
         let failure = match translate(true, cfg.wide.panic_at, false) {
             Some(Translation::Pass) => Some(match &error {
                 Some(error) => quote! { #error },
@@ -1000,9 +1006,7 @@ impl Ctx {
             impl_generics,
             where_clause,
             rhs_ty,
-            validation,
             inline_validation,
-            self_raw,
             raw_fn,
             fp_or_panic,
             failure,
@@ -1068,6 +1072,21 @@ impl Maker {
         this.check_typekin_targets()?;
 
         return Ok(this);
+    }
+
+    /// The validation of `__value`, written under the setting in force.
+    pub(crate) fn validation(&self) -> TokenStream {
+        return self
+            .ctx
+            .cfg
+            .validation
+            .emit(&quote! { __value })
+            .to_token_stream();
+    }
+
+    /// The raw value `self` holds, written under the setting in force.
+    pub(crate) fn self_raw(&self) -> TokenStream {
+        return self.storage.extract(quote! { self.0 });
     }
 
     /// The translation of a form whose output is fixed and whose value may
@@ -1660,24 +1679,10 @@ impl Maker {
             .collect();
     }
 
-    /// The error types beside the item, then everything else generated
-    /// after it, by section: declarations, protocol traits, inherent items,
-    /// trait impls.
-    fn expansion(
-        &self,
-        visibility: &Visibility,
-    ) -> syn::Result<Expansion> {
-        return Ok(Expansion {
-            errors: self.ekran_errors(visibility),
-            error_names: self.error_names(),
-            scoped: self.ekran(visibility)?,
-        });
-    }
-
     /// Everything generated after the annotated item but its error types,
     /// by section: declarations, protocol traits, inherent items, trait
     /// impls. `visibility` is that of items beside the annotated one.
-    fn ekran(
+    pub(crate) fn ekran(
         &self,
         visibility: &Visibility,
     ) -> syn::Result<TokenStream> {

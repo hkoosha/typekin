@@ -148,6 +148,17 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
   - The primitive-storage target differs from that clamped map at 3 and s (`Expect::DiffEach`): it has no clamp, and
     keeps 18 instructions at 2 and 3; a clamp in every target (it was first in the shared map) makes it 21, a `cmp` and
     a `cmov`, and the two then match.
+  - The inline map against hand-written arithmetic of the same map (`raw_rescale_written`: the `u128` product by 100,
+    its quotient and remainder by 200, and one step more where the remainder is at least the rest; row
+    `RESCALE_WRITTEN_OPERATIONS`, tests `*_rescale_written_asm_*` and `optimized_rescale_written_aarch64_*`):
+    `GaugeHalf`'s map matches at opt-levels 1, 2, and 3 on x86-64 and at 3 and z on AArch64, and differs at 0. At s and
+    z the two have the same instructions in another order and other registers, so those levels compare counts
+    (`assert_not_longer`; the map 17 against 18 at s, 17 each at z; counted with `xscript/asm_probe_count/count.py` on
+    the fixture crates, rustc 1.102.0-nightly (fb83c26bd 2026-12-12), `x86_64-unknown-linux-gnu`, the fixtures' release
+    profile). Written as the quotient plus the round-up `bool` instead of a `match`, the hand-written code was one `mov`
+    shorter at 2 and 3 (LLVM schedules the map's inlined layers differently). Negative control: with `#[inline(never)]`
+    on `muldiv` and `wide` the row fails at 1, 2, 3, s, and z (the map calls `muldiv`); removing their
+    `#[inline(always)]` alone does not, as the inline copy lies in the caller's crate, where LLVM inlines them anyway.
 
 - **Run time.** `xscript/rescale_bench/bench.py` (opt-level 3, one codegen unit, 20 000 000 calls per probe over the
   whole source hull, the least of 5 runs; probes in its docstring), before `3a7f03d` (bit-by-bit division, no clamp),

@@ -157,6 +157,15 @@ macro unoptimized as in the `dev` profile; rustc 1.102.0-nightly (cb1dc3302 2026
 `cargo check` 5.49 s and `macro_expand_crate` 3.77 s on `wt/base10` (commit `3a7f03d`), 2.13 s and 0.42 s after. The
 rest of the check is rustc on the 4800-interval condition. The results are unchanged (`t_float`).
 
+The format constants (`RADIX` … `MAX_10_EXP`, `CORE_FLOAT_CONSTS`, dropped 2026-12-12) were one `impl` block of seven
+`const`s: 636 of the 55,653 bytes (1.1%) of one `#[typekin::float] struct F(f64)` expanded at `cf7f0a0`
+(`xscript/phase8_bench/bench.py --expand --shape float`, `-Zunpretty=expanded`). 100 such declarations
+(`bench.py --runs 5 --shape float`; method, toolchain, and trees as in ADR 0022's Evidence): `cf7f0a0` 1.27 / 1.33 s
+(least / median `cargo +nightly check`) and 5,849,240 bytes of expansion, `0720b2a` 1.19 / 1.23 s and 5,231,200 bytes
+(6% and 11% less). No flag restores the constants, and most of that difference is the rest of the commit: `From` and
+`TryFrom` in place of `Into` and `TryInto`, `MIN`/`MAX` on unvalidated floats, and the provided `Make` methods (nine
+`make` and nine `try_make` bodies fewer per declaration). The constants' 1.1% has no measurable effect on the check.
+
 ### Closed `min`, `max`, `clamp`, and `signum`
 
 Instructions of one probe per forward (`xscript/select_asm/count.py`): a `#[no_mangle]` function calling it, built with

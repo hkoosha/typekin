@@ -27,6 +27,14 @@ mod fragments {
     }
 
     #[test]
+    fn nominal_field_from_a_fragment() {
+        let raw = 7_u32;
+        let this = Id::make(raw);
+
+        assert_eq!(this.raw(), raw);
+    }
+
+    #[test]
     fn string_text_from_a_fragment() {
         let (valid, invalid) = ("label", "");
         let this = Label::try_from_str(valid);

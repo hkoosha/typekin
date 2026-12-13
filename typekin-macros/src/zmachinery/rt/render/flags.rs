@@ -8,10 +8,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::zmachinery::rt::render::traits::{
     Variant,
@@ -28,6 +25,7 @@ use crate::zmachinery::zz_methods_bitflag::{
     IterKind,
     ParseFailure,
 };
+use crate::zmachinery::zz_quote::quote;
 
 /// The primitive layer's `Int`, which the generic bodies call.
 fn int() -> TokenStream {

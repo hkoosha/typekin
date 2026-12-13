@@ -10,10 +10,7 @@ use proc_macro2::{
     TokenStream,
     TokenTree,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::domain::within::emit_messages;
 use crate::zmachinery::rt::engines::{
@@ -26,6 +23,7 @@ use crate::zmachinery::rt::render::traits::{
     HEADER,
     doc,
 };
+use crate::zmachinery::zz_quote::quote;
 
 /// Whether a line, trimmed, starts an item, or (`variant`) an enum's
 /// variant: the comment block above it documents it.
@@ -174,6 +172,12 @@ fn module(
     let doc = doc(engine.doc);
     return quote! {
         #doc
+        #[allow(
+            clippy::redundant_pattern,
+            reason = "the engine is the code typekin emits inline, its \
+                refutable bindings forced (`name @ _`) as code that may \
+                meet a caller's names"
+        )]
         pub mod #name {
             #items
         }

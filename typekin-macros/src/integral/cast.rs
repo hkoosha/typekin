@@ -7,8 +7,8 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::quote;
 
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::{
     F,
     N,

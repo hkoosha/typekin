@@ -10,7 +10,6 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
-use quote::quote;
 
 use crate::domain::syntax::{
     Atom,
@@ -40,6 +39,7 @@ use crate::zmachinery::zz_forward::{
     int_row,
 };
 use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     FnName,

@@ -9,7 +9,6 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::quote;
 use syn::Path;
 use syn::parse::{
     Parse,
@@ -51,8 +50,10 @@ use crate::zmachinery::zz_friend::{
     upsert_friend,
 };
 use crate::zmachinery::zz_hide::{
+    Callers,
     HideCfg,
     HideIn,
+    Written,
 };
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
@@ -64,6 +65,7 @@ use crate::zmachinery::zz_lib::{
     ValidationCfg,
 };
 use crate::zmachinery::zz_lit::LitCfg;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     N,
@@ -413,6 +415,8 @@ pub(crate) struct Cfg {
     /// make_value`): typekin cannot add a derive to it.
     pub(crate) user_declared: bool,
     pub(crate) hide_in: crate::zmachinery::zz_hide::HideIn,
+    /// The attribute's identifiers as written ([`HideCfg::written`]).
+    pub(crate) written: Written,
     /// `lit_name` and `lit_path`.
     pub(crate) lit: LitCfg,
     /// `prove = [...]`: operations that must be proven closed.
@@ -1308,6 +1312,28 @@ impl Cfg {
         return Ok(friends);
     }
 
+    /// The caller's names the configuration needs ([`Callers`]): its
+    /// declared friends, a `produce` callback and its type, and a relative
+    /// `rt_path`. Validation callbacks resolve on their own
+    /// (`ValidationCfg::isolate_callbacks`).
+    pub(crate) fn callers(&self) -> Callers {
+        let mut callers = Callers::default();
+        for friend in &self.friends {
+            callers.add(Callers::friend(friend));
+        }
+        if let Produce::Callback { conversion, target } = &self.ty_out {
+            callers.add(Callers::path(conversion));
+            callers.add(Callers::ty(target));
+        }
+        if let Some(rt) = &self.rt {
+            callers.add(rt.callers());
+        }
+        if let Some(path) = &self.wide.rt_path {
+            callers.add(Callers::path(path));
+        }
+        return callers;
+    }
+
     pub(crate) fn add_friend(
         &mut self,
         ty: &Ident,
@@ -1375,6 +1401,7 @@ impl Cfg {
             kind: Kind::Float,
             ..Default::default()
         };
+        this.written = Written::of(input);
         this.parse_attrs(input, Site::Root)?;
         this.resolve()?;
         return Ok(this);
@@ -1390,6 +1417,7 @@ impl Cfg {
             kind,
             ..Default::default()
         };
+        this.written = Written::of(input);
         this.parse_attrs(input, Site::FixedProfile)?;
         this.resolve()?;
         return Ok(this);
@@ -1427,11 +1455,18 @@ impl HideCfg for Cfg {
     fn hide_in(&self) -> &HideIn {
         return &self.hide_in;
     }
+
+    fn written(&self) -> &Written {
+        return &self.written;
+    }
 }
 
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut this = Self::default();
+        let mut this = Self {
+            written: Written::of(input),
+            ..Default::default()
+        };
         this.parse_attrs(input, Site::Root)?;
         this.resolve()?;
         return Ok(this);

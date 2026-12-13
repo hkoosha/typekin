@@ -4,10 +4,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 use syn::LitInt;
 
 use crate::domain::within::Opaque;
@@ -40,6 +37,7 @@ use crate::zmachinery::zz_lib::{
     Output,
     Validation,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     Int,
@@ -376,7 +374,7 @@ impl Maker {
     /// and other typekin types read the value through it.
     pub(crate) fn make_fn_raw(&self) -> TokenStream {
         let el = &self.el;
-        let raw = &self.ctx.self_raw;
+        let raw = &self.self_raw();
         let name = self.ctx.names.get(IntegralName::RawFn);
         return quote! {
             /// The value as its primitive.
@@ -834,7 +832,7 @@ impl Maker {
         // `saturating_next` reads the field, so `self` stays whole for its
         // miss.
         let lhs = match miss {
-            Miss::Saturate => self.ctx.self_raw.clone(),
+            Miss::Saturate => self.self_raw().clone(),
             Miss::Check => {
                 let raw_fn = &self.ctx.raw_fn;
                 quote! { #raw_fn(self) }
@@ -894,7 +892,7 @@ impl Maker {
                 let konst =
                     Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
                 let doc = format!(
-                    " `__value` rounded half away from zero, then clamped into \
+                    " The value rounded half away from zero, then clamped into \
                     the domain `{}`; `None` only for NaN, and the infinities \
                     clamp to the ends.",
                     self.ctx.cfg.validation.domain_text(),
@@ -957,7 +955,7 @@ impl Maker {
                 let konst =
                     Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
                 let doc = format!(
-                    " `__raw` clamped into the domain `{}`: `__raw` itself where \
+                    " The value clamped into the domain `{}`: the value itself where \
                     it is valid, else the nearer end.",
                     self.ctx.cfg.validation.domain_text(),
                 );
@@ -1180,7 +1178,7 @@ impl Maker {
         }
         let name = self.ctx.names.get(IntegralName::IsValidFn);
         let el = &self.el;
-        let validation = &self.ctx.validation;
+        let validation = &self.validation();
         let konst = Konst::konst(self.is_valid_konst());
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
         return quote! {

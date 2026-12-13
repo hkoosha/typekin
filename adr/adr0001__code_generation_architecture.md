@@ -1,13 +1,15 @@
 # ADR 0001: Code-generation architecture
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
+- Date: 2026-11-04 (revised 2026-12-13)
 - Related: `typekin/`, `typekin-macros/`, `typekin-rt/`; `typekin-macros/src/lib.rs` (`expand`, `expand_hideable`),
   `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`, `KonstRow`, `derive_attr`,
   `inlines_validation`), `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `FlagRow::preset_on`,
   `FlagRow::preset_off`, `Flag::of`, `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`,
   `typekin-macros/src/integral/maker.rs` (`ekran`, `validate`, `validate_call`), `typekin-macros/src/integral/items.rs`
-  (`make_is_valid`), `typekin-macros/src/ztests/unit/t_order.rs`,
+  (`make_is_valid`), `typekin-macros/src/zmachinery/zz_hide.rs` (`Imports`, `callback`, `Envelope::emission`),
+  `typekin-macros/src/zmachinery/zz_quote.rs`, `typekin-macros/src/ztests/unit/t_quote.rs`,
+  `typekin-macros/src/ztests/unit/t_order.rs`, `typekin-macros/src/ztests/unit/t_hide.rs`,
   `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `xscript/shared_bench/bench.py`, `AGENTS.md` (Implementation
   conventions), `typekin/src/lib.rs` (compile-time tip), `xscript/macro_cost_bench/bench.py`; ADR 0010, ADR 0012, ADR
   0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR 0026, ADR 0030, ADR 0037, ADR 0038, ADR 0039, ADR 0040
@@ -88,18 +90,34 @@ iterate the tables; no per-site list or order array is kept beside one.
   (`zz_names::check_beside`, run as `Envelope::export` adds each re-export). rustc would otherwise report `E0428` at the
   attribute.
 
-- **Generated names cannot capture the caller's.** The hidden module sees the caller's items through `use super::*`, so
-  every name generated code introduces is reserved: a type-namespace name that can meet a user's (a protocol trait such
-  as `__Make`, `__Seal`, `__AddRhs`, a runtime token, a private helper item such as `__{Type}Storage`, a Serde visitor)
-  defaults to a `__` prefix, as do generic parameters (`__T`, `__F`, `'__de`) and every generated local and parameter
-  (`__value`, `__raw`, `__rhs`); `Self` names the type wherever the scope allows. `Span::mixed_site()` alone is not
-  enough: it keeps a caller's callback from resolving to a local, but a caller's lowercase `const`, `static`, or unit
-  struct of the local's name still turns the binding into a pattern. Primitives are written `::core::primitive::u8`
-  (`N`, `F`, and `Num` are `ToTokens`), which a caller's `type u8 = u16;` cannot shadow; `#[repr(..)]` keeps the bare
-  name. The same holds for the literal macro's `macro_rules!` arms and for the source typekin emits verbatim, the proof
-  engines `domain/within_const.rs` and `integral/rescale_const.rs`: their parameters and locals are `__`-prefixed and
-  their primitives `::core::primitive::u128`. Names starting with `__` are typekin's; a caller's own `__` names may
-  collide (`src/ztests/e2e/fx_hygiene.rs`), and a key may not choose one.
+- **Generated names cannot capture the caller's.** Isolation comes first, reserved names second. The hidden module sees
+  the caller's names only where the expansion names them (`zz_hide::Imports`, ADR 0013): a callback through an
+  expression-local glob import, impls naming a caller type through a glob in their `const _` scope, and the module only
+  for a declaration that needs it. Every name generated code introduces is written reserved: a type-namespace name that
+  can meet a user's (a protocol trait such as `__Make`, `__Seal`, `__AddRhs`, a runtime token, a private helper item
+  such as `__{Type}Storage`, a Serde visitor) takes a `__` prefix, as do generic parameters (`__T`, `__F`, `'__de`) and
+  every generated binding (`__value`, `__raw`, `__rhs`); `Self` names the type wherever the scope allows. A binding in a
+  refutable pattern (a `match` arm, `if let`, `while let`) is also written `__value @ _`: Rust reads a bare identifier
+  that names a constant, a static, or a unit struct or variant as a constant pattern, which in a refutable position
+  compiles and silently matches only that value, while `@ _` forces a binding, so such a name in scope (a caller's
+  `const __value`, or another macro's) is error E0530. An irrefutable binding needs no guard: a constant there is
+  already an error (a refutable pattern, or mismatched types). Where no caller name reaches, the bindings are released
+  as the module's code is written (`zz_quote`, typekin's copy of `quote!`, under the setting
+  `zz_hide::Envelope::emission` installs): `__value` is written `value` without its `@ _`, unless `value` is a keyword,
+  is an identifier of the attribute or item, names an item beside the type, or is one of the names typekin's own code
+  writes bare (`zz_quote::NEVER_RELEASED`: fields of the types it generates, such as the bitflag iterators' `index`).
+  `t_quote` checks every fixture against the former release pass (`unreserve`, kept there as the oracle) given the same
+  list, so a name missing from it fails the test. Blocks holding the glob import (a whole `const _` scope at `Block`)
+  and the literal macro's `macro_rules!` arms, which expand among the caller's names, keep theirs, and so does
+  everything where the module holds the glob. `Span::mixed_site()` alone is not enough: it keeps a caller's callback
+  from resolving to a local, but a caller's lowercase `const`, `static`, or unit struct of the local's name still turns
+  the binding into a pattern. Primitives are written `::core::primitive::u8` (`N`, `F`, and `Num` are `ToTokens`), which
+  a caller's `type u8 = u16;` cannot shadow; `#[repr(..)]` keeps the bare name. The same holds for the source typekin
+  emits verbatim, the proof engines `domain/within_const.rs` and `integral/rescale_const.rs`: their parameters and
+  locals are `__`-prefixed, guarded in refutable patterns (their compiled copies and the runtime's allow
+  `clippy::redundant_pattern`), and their primitives `::core::primitive::u128`. Names starting with `__` are typekin's;
+  a caller's own `__` names may collide (`src/ztests/e2e/fx_hygiene.rs`), at worst as a compile error, and a key may not
+  choose one.
 
 - **Rejected keys are a table, reported at the key.** `parse_inner` reads every `key = value` list at a `Site` (`Root`,
   `FixedProfile`, `Nested`, `Packed`, `Text`, `Refine`). `REJECTIONS` holds `(Site, Key, message)` rows, and
@@ -247,6 +265,34 @@ instructions against the raw 9 at opt-levels 2 and 3 (an `abs` by `neg`/`cmovs` 
 `z` on ARMv7. In `asm_case_error.rs`, `wrapped_error_from_str` (`..=60000`) differed at opt-levels 1, `s`, and `z` (17
 instructions against 15 at `z`). The largest condition of any assembly case, `(-5..12 | 87..) & !{10} & !mul(3)`, has
 about 45 tokens: 128 keeps every case inline with room, while a roster of a dozen values or more is shared.
+
+### Bindings released as they are written
+
+`xscript/macro_cost_bench/bench.py --runs 3 --label L --typekin TREE --cases u32v100 int100 float100 bitflag100 text100 friend100 hole100`,
+once per tree, each a `git archive` of the commit (rustc 1.102.0-nightly fb83c26bd 2026-12-12, x86_64-unknown-linux-gnu,
+the `check` profile with the proc macro unoptimized, 100 declarations per shape, the best of 3 runs; seconds,
+`cargo check` wall time / `macro_expand_crate`). "None" is `0720b2a` (before bindings were released at all), "pass" is
+`6ad8747` (the release pass over the finished implementation, `unreserve`), "retry" is `f347325` (the release as each
+binding is written, an expansion written again where typekin's own code met a released name, and a `Block` scope written
+twice and split), and "emission" is the release as each binding is written with the names typekin's own code writes bare
+listed (`NEVER_RELEASED`), `!=` not counted as a macro's `!`, and a `Block` scope kept reserved whole.
+
+| shape                                    | none        | pass        | retry       | emission    |
+| ---------------------------------------- | ----------- | ----------- | ----------- | ----------- |
+| `u32v100`: `integral(domain = 1..=N)`    | 2.34 / 0.76 | 3.40 / 1.84 | 2.45 / 0.90 | 2.35 / 0.79 |
+| `int100`: `integral`                     | 1.83 / 0.60 | 2.72 / 1.48 | 1.96 / 0.72 | 1.85 / 0.62 |
+| `float100`: `f64` with a domain          | 1.59 / 0.51 | 2.34 / 1.24 | 1.70 / 0.61 | 1.61 / 0.53 |
+| `bitflag100`: `bitflag(repr = u8)`       | 1.79 / 0.48 | 2.51 / 1.19 | 2.39 / 1.08 | 1.81 / 0.50 |
+| `text100`: `len`, `chars`                | 0.50 / 0.14 | 0.73 / 0.39 | 0.52 / 0.17 | 0.50 / 0.15 |
+| `friend100`: a caller-type `Make` friend | 2.32 / 0.75 | 5.56 / 3.98 | 6.96 / 5.37 | 2.35 / 0.78 |
+| `hole100`: `(1..=N) & !{3}`              | 2.29 / 0.75 | 3.29 / 1.76 | 3.22 / 1.69 | 2.31 / 0.79 |
+
+The release written as each binding is pushed costs at most 0.04 s of expansion per 100 declarations, against 0.25 to
+3.2 s for the pass. Matching the pass exactly needed what "retry" pays: the pass kept every binding reserved that
+typekin's own code met, which it learns only once the expansion is written (`bitflag100`'s iterators write `index` and
+`source` bare; `hole100` writes `__value != 3`, whose `!` the pass read as a macro's), so those expansions were written
+twice; and a `Block` scope was written twice and parsed by `syn` to split it (`friend100`). The fixed list, the `!=`
+rule, and a whole reserved `Block` scope remove both.
 
 ### An optimized proc macro
 

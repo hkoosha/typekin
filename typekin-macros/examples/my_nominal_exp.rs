@@ -26,9 +26,22 @@ mod __port {
             fn conv_port(self) -> u16;
         }
         trait __Make: __Seal {
-            fn make(self) -> Port;
-
-            fn try_make(self) -> Result<Port, u16>;
+            #[inline(always)]
+            fn make(self) -> Port
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_port(self);
+                return Port::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Port, u16>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_port(self);
+                return Port::_try_make(__raw);
+            }
         }
         impl __Seal for Port {
             #[inline(always)]
@@ -36,54 +49,21 @@ mod __port {
                 return Self::raw(self);
             }
         }
-        impl __Make for Port {
-            #[inline(always)]
-            fn make(self) -> Port {
-                let __raw = <Self as __Seal>::conv_port(self);
-                return Port::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Port, u16> {
-                let __raw = <Self as __Seal>::conv_port(self);
-                return Port::_try_make(__raw);
-            }
-        }
+        impl __Make for Port {}
         impl __Seal for u16 {
             #[inline(always)]
             fn conv_port(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Make for u16 {
-            #[inline(always)]
-            fn make(self) -> Port {
-                let __raw = <Self as __Seal>::conv_port(self);
-                return Port::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Port, u16> {
-                let __raw = <Self as __Seal>::conv_port(self);
-                return Port::_try_make(__raw);
-            }
-        }
+        impl __Make for u16 {}
         impl __Seal for u8 {
             #[inline(always)]
             fn conv_port(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Make for u8 {
-            #[inline(always)]
-            fn make(self) -> Port {
-                let __raw = <Self as __Seal>::conv_port(self);
-                return Port::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Port, u16> {
-                let __raw = <Self as __Seal>::conv_port(self);
-                return Port::_try_make(__raw);
-            }
-        }
+        impl __Make for u8 {}
         #[cfg(target_pointer_width = "16")]
         impl __Seal for usize {
             #[inline(always)]
@@ -190,8 +170,6 @@ mod __port {
                 return Some(Self(__value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
-        impl Port {}
         impl core::fmt::Debug for Port {
             #[inline(always)]
             fn fmt(
@@ -253,9 +231,22 @@ mod __echo_id {
             fn conv_echo_id(self) -> u16;
         }
         trait __Make: __Seal {
-            fn make(self) -> EchoId;
-
-            fn try_make(self) -> Result<EchoId, u16>;
+            #[inline(always)]
+            fn make(self) -> EchoId
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_echo_id(self);
+                return EchoId::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<EchoId, u16>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_echo_id(self);
+                return EchoId::_try_make(__raw);
+            }
         }
         impl __Seal for EchoId {
             #[inline(always)]
@@ -263,54 +254,21 @@ mod __echo_id {
                 return Self::raw(self);
             }
         }
-        impl __Make for EchoId {
-            #[inline(always)]
-            fn make(self) -> EchoId {
-                let __raw = <Self as __Seal>::conv_echo_id(self);
-                return EchoId::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<EchoId, u16> {
-                let __raw = <Self as __Seal>::conv_echo_id(self);
-                return EchoId::_try_make(__raw);
-            }
-        }
+        impl __Make for EchoId {}
         impl __Seal for u16 {
             #[inline(always)]
             fn conv_echo_id(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Make for u16 {
-            #[inline(always)]
-            fn make(self) -> EchoId {
-                let __raw = <Self as __Seal>::conv_echo_id(self);
-                return EchoId::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<EchoId, u16> {
-                let __raw = <Self as __Seal>::conv_echo_id(self);
-                return EchoId::_try_make(__raw);
-            }
-        }
+        impl __Make for u16 {}
         impl __Seal for u8 {
             #[inline(always)]
             fn conv_echo_id(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Make for u8 {
-            #[inline(always)]
-            fn make(self) -> EchoId {
-                let __raw = <Self as __Seal>::conv_echo_id(self);
-                return EchoId::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<EchoId, u16> {
-                let __raw = <Self as __Seal>::conv_echo_id(self);
-                return EchoId::_try_make(__raw);
-            }
-        }
+        impl __Make for u8 {}
         #[cfg(target_pointer_width = "16")]
         impl __Seal for usize {
             #[inline(always)]
@@ -417,8 +375,6 @@ mod __echo_id {
                 return Some(Self(__value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
-        impl EchoId {}
         impl core::fmt::Debug for EchoId {
             #[inline(always)]
             fn fmt(
@@ -560,9 +516,23 @@ mod __header_words {
             fn conv_header_words(self) -> u8;
         }
         trait __Make: __Seal {
-            fn make(self) -> HeaderWords;
-
-            fn try_make(self) -> Result<HeaderWords, u8>;
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> HeaderWords
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_header_words(self);
+                return HeaderWords::_or_panic(__raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<HeaderWords, u8>
+            where
+                Self: Sized,
+            {
+                let __raw = <Self as __Seal>::conv_header_words(self);
+                return HeaderWords::_try_make(__raw);
+            }
         }
         impl __Seal for HeaderWords {
             #[inline(always)]
@@ -570,19 +540,7 @@ mod __header_words {
                 return Self::raw(self);
             }
         }
-        impl __Make for HeaderWords {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> HeaderWords {
-                let __raw = <Self as __Seal>::conv_header_words(self);
-                return HeaderWords::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<HeaderWords, u8> {
-                let __raw = <Self as __Seal>::conv_header_words(self);
-                return HeaderWords::_try_make(__raw);
-            }
-        }
+        impl __Make for HeaderWords {}
         impl HeaderWords {
             #[must_use]
             #[inline(always)]
@@ -607,6 +565,11 @@ mod __header_words {
             #[inline(always)]
             pub const fn raw(self) -> u8 {
                 return self.0 as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            const fn __is_valid(__value: u8) -> bool {
+                return (__value >= 5) & (__value <= 15);
             }
             #[inline(always)]
             pub const fn try_make(__it: u8) -> Result<Self, u8> {
@@ -651,7 +614,7 @@ mod __header_words {
             #[track_caller]
             pub(self) const fn _proven(__raw: u8) -> Self {
                 debug_assert!(
-                    ((__raw >= (5)) & (__raw <= (15))),
+                    Self::__is_valid(__raw),
                     "typekin closure proof violated",
                 );
                 return Self(
@@ -690,7 +653,7 @@ mod __header_words {
                 let mut __index = 0;
                 while __index < 256 {
                     let __value: u8 = __index as u8;
-                    __table[__index] = (__value >= 5) & (__value <= 15);
+                    __table[__index] = Self::__is_valid(__value);
                     __index += 1;
                 }
                 Some(__table)
@@ -730,8 +693,6 @@ mod __header_words {
                 return Some(Self::_proven(__value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
-        impl HeaderWords {}
         impl core::fmt::Debug for HeaderWords {
             #[inline(always)]
             fn fmt(

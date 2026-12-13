@@ -27,6 +27,16 @@ mod hiding {
 }
 
 #[cfg(test)]
+mod generated_bindings {
+    use super::*;
+
+    #[test]
+    fn generated_binding_rejects_a_caller_constant_of_its_name() {
+        assert_rejected(&CHECKED, &GENERATED_BINDING_SHADOWED);
+    }
+}
+
+#[cfg(test)]
 mod generated_unsafe {
     use super::*;
 

@@ -125,10 +125,7 @@ use proc_macro2::{
     TokenStream,
     TokenTree,
 };
-use quote::{
-    ToTokens,
-    quote,
-};
+use quote::ToTokens;
 use syn::buffer::Cursor;
 use syn::parse::{
     Parse,
@@ -142,6 +139,7 @@ use syn::{
 };
 
 use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     F,

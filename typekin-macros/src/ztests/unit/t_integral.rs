@@ -66,10 +66,10 @@ mod tests {
             format_ident!("Point"),
             Box::new(config.unwrap()),
             StoragePlan::primitive(N::U032),
-            &syn::Visibility::Inherited,
-        );
+        )
+        .and_then(|it| it.ekran(&syn::Visibility::Inherited));
         assert!(expansion.is_ok(), "{input}");
-        return expansion.unwrap().scoped.to_string();
+        return expansion.unwrap().to_string();
     }
 
     fn profile_config(
@@ -525,15 +525,15 @@ mod tests {
 
         assert!(
             expansion.contains(
-                "# [cfg (target_pointer_width = \"64\")] let __coded = __raw \
+                "# [cfg (target_pointer_width = \"64\")] let coded = raw \
                 . wrapping_sub (65535) ;"
             ),
             "{expansion}",
         );
         assert!(
             expansion.contains(
-                "# [cfg (target_pointer_width = \"32\")] let __coded = ! \
-                __raw ;"
+                "# [cfg (target_pointer_width = \"32\")] let coded = ! \
+                raw ;"
             ),
             "{expansion}",
         );

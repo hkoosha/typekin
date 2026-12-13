@@ -26,7 +26,6 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::quote;
 
 use crate::domain::closure::plain_intervals;
 use crate::domain::int::{
@@ -48,6 +47,7 @@ use crate::zmachinery::zz_lib::{
     Named as _,
     ValidationCfg,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
     MkErr,
     spelled,
@@ -106,8 +106,8 @@ pub(crate) enum Opaque {
     Modulus(u128),
     /// Segments times modulus, above `MAX_EVALUATIONS`.
     Evaluations(u128),
-    /// Pieces after merging, above `MAX_PIECES`.
-    Pieces(usize),
+    /// Pieces after merging, above `MAX_PIECES` (sampling stops there).
+    Pieces,
     /// A packed record: its validation (unclaimed bits, then each field's)
     /// is a generated callback.
     Packed,
@@ -150,9 +150,9 @@ impl Opaque {
                 "the domain of {ty} needs {evaluations} evaluations, above \
                 the subdomain proof limit of {MAX_EVALUATIONS}"
             ),
-            Self::Pieces(pieces) => format!(
-                "the domain of {ty} has {pieces} pieces, above the subdomain \
-                proof limit of {MAX_PIECES}"
+            Self::Pieces => format!(
+                "the domain of {ty} has more than {MAX_PIECES} pieces, the \
+                subdomain proof limit"
             ),
             Self::Packed => format!(
                 "{ty} is a packed record, whose validation of unclaimed bits \
@@ -181,9 +181,8 @@ impl Opaque {
                 "the domain needs {evaluations} evaluations, above the limit \
                 of {MAX_EVALUATIONS}"
             ),
-            Self::Pieces(pieces) => format!(
-                "the domain has {pieces} pieces, above the limit of \
-                {MAX_PIECES}"
+            Self::Pieces => format!(
+                "the domain has more than {MAX_PIECES} pieces, the limit"
             ),
             Self::Packed => {
                 "a packed record's validation is opaque".to_string()
@@ -543,10 +542,10 @@ impl ResolvedDomain {
                 .iter()
                 .map(|&(lo, hi)| Piece { residue: 0, lo, hi })
                 .collect::<Vec<_>>(),
-            None => sample(node, width, (&starts, ty.max), modulus),
+            None => sample(node, width, (&starts, ty.max), modulus)?,
         };
         if pieces.len() > MAX_PIECES {
-            return Err(Opaque::Pieces(pieces.len()));
+            return Err(Opaque::Pieces);
         }
         return Ok(Form { modulus, pieces });
     }
@@ -798,14 +797,17 @@ impl Shape {
 
 /// The pieces of `node` at `width`, whose values end at `max`: one
 /// evaluation per segment and residue class decides the class on the
-/// segment, and same-class pieces of adjacent segments merge.
+/// segment, and same-class pieces of adjacent segments merge. A merge only
+/// extends a class's last piece, so the count never falls: sampling stops
+/// once it passes `MAX_PIECES`.
 fn sample(
     node: &RNode,
     width: Width,
     (starts, max): (&[Int], Int),
     modulus: u128,
-) -> Vec<Piece> {
+) -> Result<Vec<Piece>, Opaque> {
     let mut classes = vec![Vec::<(Int, Int)>::new(); modulus as usize];
+    let mut count = 0_usize;
     for (position, start) in starts.iter().enumerate() {
         let end = match starts.get(position + 1) {
             Some(next) => next.predecessor().expect("a later start"),
@@ -830,12 +832,18 @@ fn sample(
                 {
                     previous.1 = last;
                 }
-                _ => class.push((first, last)),
+                _ => {
+                    count += 1;
+                    if count > MAX_PIECES {
+                        return Err(Opaque::Pieces);
+                    }
+                    class.push((first, last));
+                }
             }
         }
     }
 
-    return classes
+    let pieces = classes
         .into_iter()
         .zip(0..)
         .flat_map(|(class, residue)| {
@@ -846,6 +854,7 @@ fn sample(
             });
         })
         .collect();
+    return Ok(pieces);
 }
 
 /// The values `c` where an interval or `!{c}` test changes between `c - 1`

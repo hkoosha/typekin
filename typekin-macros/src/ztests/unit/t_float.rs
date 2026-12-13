@@ -84,10 +84,10 @@ mod tests {
             format_ident!("Value"),
             Box::new(config),
             StoragePlan::primitive(subject),
-            &syn::Visibility::Inherited,
-        );
+        )
+        .and_then(|it| it.ekran(&syn::Visibility::Inherited));
         assert!(expansion.is_ok(), "{input}: {:?}", expansion.as_ref().err());
-        return expansion.unwrap().scoped.to_string();
+        return expansion.unwrap().to_string();
     }
 
     fn expansion_error(
@@ -99,8 +99,8 @@ mod tests {
             format_ident!("Value"),
             Box::new(config),
             StoragePlan::primitive(subject),
-            &syn::Visibility::Inherited,
-        );
+        )
+        .and_then(|it| it.ekran(&syn::Visibility::Inherited));
         assert!(expansion.is_err(), "{input}");
         return expansion.unwrap_err().to_string();
     }

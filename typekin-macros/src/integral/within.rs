@@ -15,10 +15,7 @@ use proc_macro2::{
     Literal,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    quote,
-};
+use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::parse_quote;
 
@@ -50,9 +47,9 @@ use crate::zmachinery::zz_lib::{
     Konsts,
     OnInvalid,
     Output,
-    Validation,
     callback_names,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
     MkErr,
     spelled,
@@ -189,7 +186,7 @@ impl Maker {
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
         return quote! {
-            /// `__value` as this type, `None` where validation rejects it,
+            /// The raw value as this type, `None` where validation rejects it,
             /// for typekin types that store this one (packed records).
             #must_use
             #[inline(always)]
@@ -488,7 +485,7 @@ impl Maker {
         }
         let path = friend.domain_source().to_token_stream();
         let validation = self.validation_konst()
-            && target.uses_generic_names(self.ctx.validation.clone());
+            && target.uses_generic_names(self.validation());
         return !target.uses_generic_names(path) && !validation;
     }
 
@@ -747,7 +744,7 @@ impl Maker {
             true => &validation.callbacks,
             false => validation.refine_callbacks(),
         };
-        let accepts = Validation::new(None, callbacks, &quote! { __value });
+        let accepts = validation.calls(callbacks, &quote! { __value });
         let head = format!(
             "{}: refine not within domain: value not in {} accepted by {}: ",
             self.target.ident.unraw(),
@@ -846,7 +843,7 @@ impl Maker {
                     &heads,
                 );
                 quote! {
-                    if let ::core::option::Option::Some(__table) = __table {
+                    if let ::core::option::Option::Some(__table @ _) = __table {
                         #table_tier
                     }
                     else {
@@ -969,11 +966,11 @@ impl Maker {
             return quote! { { #form } };
         }
         let table_tier =
-            self.within_table_tier(&signed, &self.ctx.validation, &heads);
+            self.within_table_tier(&signed, &self.validation(), &heads);
         let otherwise = form.map(|form| quote! { else { #form } });
         return quote! {
             {
-                if let ::core::option::Option::Some(__table) = #table {
+                if let ::core::option::Option::Some(__table @ _) = #table {
                     #table_tier
                 }
                 #otherwise
@@ -1039,13 +1036,13 @@ impl Maker {
                     quote! {
                         match __typekin_within_subset(__source, #target, #min, #max) {
                             __TypekinWithin::Proven => {}
-                            __TypekinWithin::Range(__negative, __magnitude) => {
+                            __TypekinWithin::Range(__negative @ _, __magnitude @ _) => {
                                 __typekin_within_refute(#range, (__negative, __magnitude))
                             }
-                            __TypekinWithin::Domain(__negative, __magnitude) => {
+                            __TypekinWithin::Domain(__negative @ _, __magnitude @ _) => {
                                 __typekin_within_refute(#domain, (__negative, __magnitude))
                             }
-                            __TypekinWithin::Budget(__needed) => {
+                            __TypekinWithin::Budget(__needed @ _) => {
                                 __typekin_within_refute(#budget, (false, __needed))
                             }
                         }
@@ -1061,7 +1058,7 @@ impl Maker {
         let check = per_width_statement(checks);
         return quote! {
             match #source_form {
-                ::core::option::Option::Some(__source) => { #check }
+                ::core::option::Option::Some(__source @ _) => { #check }
                 ::core::option::Option::None => {
                     __typekin_within_explain(#cannot, #source_why)
                 }
@@ -1275,7 +1272,7 @@ impl Maker {
             .iter()
             .enumerate()
             .filter(|_| self.validation_konst())
-            .map(|(i, it)| (i, quote! { #it(__value) }))
+            .map(|(i, it)| (i, validation.call(it, &quote! { __value })))
             .collect::<Vec<_>>();
         let conjunct_checks = conjuncts
             .into_iter()
@@ -1304,10 +1301,10 @@ impl Maker {
                 (
                     quote! {
                         match __typekin_within_subset(__source, #full, #min, #max) {
-                            __TypekinWithin::Range(__negative, __magnitude) => {
+                            __TypekinWithin::Range(__negative @ _, __magnitude @ _) => {
                                 __typekin_within_refute(#lossy, (__negative, __magnitude))
                             }
-                            __TypekinWithin::Budget(__needed) => {
+                            __TypekinWithin::Budget(__needed @ _) => {
                                 __typekin_within_refute(#budget, (false, __needed))
                             }
                             __TypekinWithin::Proven
@@ -1322,10 +1319,10 @@ impl Maker {
         return quote! {
             let mut __implied = [false; #count];
             match <#path>::#table {
-                ::core::option::Option::Some(__table) => { #table_tier }
+                ::core::option::Option::Some(__table @ _) => { #table_tier }
                 ::core::option::Option::None => {
                     match <#path>::#form {
-                        ::core::option::Option::Some(__source) => {
+                        ::core::option::Option::Some(__source @ _) => {
                             #exact_form
                             #form_tier
                         }

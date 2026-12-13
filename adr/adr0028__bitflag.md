@@ -96,6 +96,10 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   (`impl<T: FlagBit + FlagSeal> BitAnd<T> for Perm`, one blanket impl, since the enum is never generic and rustc rules
   out overlap with a caller's impl). The root friend list defaults to no capabilities, so a root friend names `-> Bit`:
   one that grants nothing is an error (ADR 0022).
+- The enum's `&`, `|`, and `^` combine the variant's bits with the right-hand side's (a variant, or a `Bit` friend's
+  conversion) and validate once, on the result, as the value type's operators do: `P::A | P::B` calls a `valid` callback
+  once, as `value | P::B` does. The right-hand side alone is not validated, so a friend whose bits a callback rejects
+  alone still combines into a result the callback accepts.
 - `Make` and `Math` at the root are rejected with a pointer to `integral = [friend = ..]`; so are `Within`, `Rescale`,
   `typekin`, and `via`, which construct. Any other name is an unknown capability. A capability accepted while its code
   is deliberately not generated would be a silent downgrade, so it is an error.
@@ -120,6 +124,32 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 - The root's `konst` is the value type's; `konst = read` beside nested callbacks is an error (ADR 0010).
 - The value type's literal macro follows ADR 0034; Serde is the root key `serde = auto | name | value` (ADR 0037);
   `with = rt` on the root implements the runtime's flag traits (ADR 0038).
+
+## Evidence
+
+- **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_flag_ops.rs`, rows `FLAG_OPS_OPERATIONS` and
+  `FLAG_OPS_CONTROL_OPERATIONS`, tests `test_flag_ops_asm.rs`): `Grant` (`repr = u8`, `unsafe_code = deny`,
+  `integral = [valid = grant_valid]`, the callback `#[inline(never)]` and opaque through `black_box`, so every
+  validation stays a call). `Grant::Read | Grant::Write` and `value | Grant::Exec` match hand-written code that calls
+  the callback once on the combined bits and panics with the value type's message, at opt-levels 1, 2, 3, s, and z on
+  x86-64, and differ at 0. The control, hand-written code that also validates the right-hand variant, differs at 1, 2,
+  3, and s (`Expect::DiffEach`). Negative control: before the enum's operators validated once (they built the left
+  variant's value, the right-hand side's through `from_bits_retain`, and the set method's result, each validated), the
+  enum row failed at 1, 2, 3, s, and z with three calls to the callback
+  (`xscript/asm_probe_count/count.py --calls grant_valid`, rustc 1.102.0-nightly (fb83c26bd 2026-12-12),
+  `x86_64-unknown-linux-gnu`); `value | variant` already called it once.
+- **The value type's surface (cut 2026-12-12).** `xscript/phase8_bench/bench.py --runs 5 --shape bitflag`, method,
+  toolchain, and trees as in ADR 0022's Evidence: 200 `#[typekin::bitflag(repr = u8)]` enums of three variants.
+  `cf7f0a0` 5.54 / 5.64 s (least / median `cargo +nightly check`) and 25,848,090 bytes of expansion; `0720b2a` 3.40 /
+  3.48 s and 14,595,190 bytes: 39% of the check and 44% of the expansion less. No flag restores the cut, so the
+  difference also holds the commit's other changes; for this shape they are small (`bench.py --expand --shape bitflag`,
+  one declaration, `-Zunpretty=expanded`): `From`/`TryFrom` for 12 primitives in place of `Into`/`TryInto` (the two to
+  `f32` and `f64` are the cut), `u32` shift amounts in place of `usize` (6 impls), one added
+  `PartialEq<Enum> for Value`, and three `make` bodies fewer (provided `Make` methods). The rest is the cut: one
+  declaration falls from 130,592 to 74,674 bytes, from 367 to 218 functions, and from 141 to 110 `impl`s; the removed
+  functions are `+ - * / %`, their assignments and `checked_*` forms with their `{Op}Rhs` slots, `into_f32` and
+  `into_f64`, every `core_*` row but `core_bits` (`from_be_bytes`, `midpoint`, `pow`, `overflowing_*`, …), and the
+  aliases. The current tree checks in 4.93 / 5.03 s with 14,363,790 bytes (its slower macro: ADR 0022).
 
 ## Rejected alternatives
 
@@ -158,6 +188,9 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 - **Aliases of the set methods** (`all_named`, `all_known`, `with`, `without`, `unset`, `contains_any`,
   `truncated_into_known_bits`, `truncate_into_known_bits`). Several names for one operation; removed 2026-12-12 for one
   name each.
+- **The enum's bit operators through the value type's set methods.** `P::A | P::B` built the left variant's value, the
+  right-hand side's through `from_bits_retain`, and the set method's result, each validated: an out-of-line `valid`
+  callback ran three times. Replaced 2026-12-13 by one validation of the combined bits (Evidence).
 
 ## Consequences
 
@@ -168,3 +201,5 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   calls the remaining name (`with` → `union` or `inserted`, `without` → `difference` or `removed`, `unset` → `remove`,
   `contains_any` → `intersects`, `all_named`/`all_known` → `all`, `truncate_into_known_bits` → `truncate`,
   `truncated_into_known_bits` → `truncated`).
+- The enum's `&`, `|`, and `^` no longer panic on a `Bit` friend whose bits the nested validation rejects alone when the
+  result passes; a rejected result panics with the same message as before.

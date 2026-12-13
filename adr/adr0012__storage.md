@@ -333,6 +333,23 @@ One typekin expansion takes about 6 ms. A prototype that built every value with 
 ms at 1 024 and 172-315 ms at 4 096 (stable 1.99.1, opt-levels 1 and 2); deriving more traits on its enum (`Debug`,
 `Hash`, `Ord`) roughly doubled the 4 096 row.
 
+### Compile cost of the 2026-12-12 storage cuts
+
+`xscript/phase8_bench/bench.py --runs 5`; method, toolchain, and trees as in ADR 0022's Evidence (least / median of
+`cargo +nightly check` after `touch`, `-Zmacro-stats` expansion bytes). No flag restores either cut, so each compares
+`cf7f0a0` with `0720b2a`:
+
+- **`Wrapping<P>` storage.** 100 `#[typekin::wrapping] struct W(u32)`: `cf7f0a0` 1.93 / 1.99 s and 10,023,850 bytes,
+  `0720b2a` 1.56 / 1.62 s and 8,016,030 bytes. The same commit took 100 default `integral` `u32`s from 2.03 / 2.07 s and
+  10,540,570 bytes to 1.70 / 1.76 s and 8,634,850 bytes (the opt-in `core_*` groups and the rest, ADR 0022), changes
+  `wrapping` shares. The difference of the two differences is the storage's own: 0.04 s, within noise, and 102,100
+  bytes, 1% of the `wrapping` expansion.
+- **`storage = enum` capped at 256.** 20 `u16` wrappers with `storage = enum` under the default `unsafe_code = allow`:
+  at `cf7f0a0` a 256-value hull (`domain = ..=255`) checks in 0.51 / 0.53 s with 2,971,760 bytes and a 4096-value hull
+  in 1.09 / 1.14 s with 4,634,160 bytes, 29 ms more per type. `0720b2a` rejects the 4096-value hull
+  (`enum storage needs a hull of at most 256 values`) and checks the 256-value one in 0.45 / 0.46 s with 2,380,660 bytes
+  (the commit's other changes). The cap changes nothing for a declaration it accepts.
+
 ### Refused writes
 
 rustc nightly, x86-64, probes for `try_make`, `map`, `+` and `FromStr` on `(1..=200) & !mul(3)` (`u8`), `10..=90`

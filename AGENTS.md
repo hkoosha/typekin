@@ -85,7 +85,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `src/zmachinery/zz_values.rs`: primitive integer and float (`N`, `F`, `Num`), pointer width (`Width`, `IntTy`,
   `by_width`, `pointer_width_cfg`), interval-set (`IntervalSet`), operator (`Op`, `OpSpec`, `OPS`), and function-name
   (`FnName`) metadata.
-- `src/zmachinery/zz_hide.rs`: hiding (`HideIn`), path re-anchoring, and module wrapping.
+- `src/zmachinery/zz_hide.rs`: hiding (`HideIn`), how far the caller's names reach into the module (`Imports`,
+  `callback`) and the release of generated bindings where they do not (`Envelope::emission`), path re-anchoring, and
+  module wrapping.
+- `src/zmachinery/zz_quote.rs`: typekin's copy of `quote!`, which writes each generated binding with its final name.
 - `src/zmachinery/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
 - `src/zmachinery/zz_methods_bitflag.rs` (the value type's methods, the flag text grammar, and the iterators) serves
   bitflag and the runtime's `FlagSet` and `rt::flags` the way `src/text/methods.rs` serves text and the runtime's text
@@ -152,10 +155,16 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Inspect generated code with `expandem` (from the `expandem` crate; `just init` installs it), not `cargo expand`.
   `expandem <file> 'typekin::**'` expands only typekin's macros in that source file and leaves Rust's, serde's, and
   every other macro as written, so the output shows exactly what typekin generates; `--fix` simplifies it for reading,
-  as `just expand` does. Items declared inside function bodies stay unexpanded. To show that a change leaves generated
-  code alone, diff the `expandem` output of every `src/ztests/e2e` file with a typekin attribute before and after;
-  differences in trailing commas and spacing don't count. Use `cargo expand` only when another macro's expansion
-  matters.
+  as `just expand` does. Items declared inside function bodies stay unexpanded. `expandem` is much slower than rustc:
+  where a comparison does not need typekin's expansion isolated, use rustc's
+  (`cargo +nightly rustc --locked -p typekin-macros --test e2e -- -Zunpretty=expanded`), which expands every macro, and
+  fall back to `expandem` only where that does not serve, such as when other macros' output differs between the two
+  sides. To show that a change leaves generated code alone, diff rustc's expansion of the `e2e` target before and after
+  (both sides share every other macro, so a difference is typekin's); if it is noisy, diff the `expandem` output of
+  every `src/ztests/e2e` file with a typekin attribute instead, in one run per side
+  (`expandem --out-dir DIR --file a.rs --file b.rs … 'typekin::**'`): sources sharing a workspace load it once, so one
+  run over many files is much faster than one run per file. Differences in trailing commas and spacing don't count. Use
+  `cargo expand` only when another macro's expansion matters.
 
 ## Design rules
 
@@ -330,8 +339,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   through it; there is no key that renames or removes it.
 - Hiding is always on for `integral` (and its profile entry points), float, `text`, the `bitflag` root, and `packed`,
   and no key configures it (ADR 0013): the item and its generated code move into a private module (`__` + snake-cased
-  name) that holds the item first, then `use super::*` and the generated code, and `$vis use` re-exports the type
-  (bitflag: enum and value type). A private field is then unreachable even from the defining module. The item's
+  name) that holds the item first, then the generated code, and `$vis use` re-exports the type (bitflag: enum and value
+  type). The caller's names reach in only where the expansion names them (`zz_hide::Imports`): a relative callback
+  through an expression-local `use super::*` (`zz_hide::callback`), impls naming a caller type through one in their
+  `const _` scope (`Envelope::scope`), and the module for a declaration that needs it, a generic item, or documentation
+  that may hold an intra-doc link. A private field is then unreachable even from the defining module. The item's
   visibility is re-anchored one level deeper (private → `pub(super)`), never widened. `self::`/`super::` paths in the
   configuration and item gain one level, except inside visibilities (`pub(in …)`): those stay as written, and each
   consumer re-anchors them where its item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them
@@ -417,8 +429,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Same-type `==` of a non-generic wrapper is a derived `PartialEq` (`Cfg::structural_eq`, `derive_const` where `==` is
   const), so its constants match as patterns; the wrapper is then not its own `Rel` friend, not even when declared
   (`_(Self) -> Rel`), since those impls would overlap the derive, and same-type `PartialOrd` is its own hand-written
-  impl. Generic wrappers (a derive would bound the parameters), a bitflag value type the user declares, and `Wrapping`
-  storage under a const `==` (`Wrapping`'s `PartialEq` is not const) keep comparing with themselves as a `Rel` friend.
+  impl. Generic wrappers (a derive would bound the parameters), a bitflag value type the user declares, and pattern
+  storage (a pattern type has no `PartialEq`) keep comparing with themselves as a `Rel` friend.
 - Text recognizes `Make` and `typekin` `Make` friends; it compares with itself and, by `PartialEq<str>` and
   `PartialEq<&str>`, with a string slice on its right (never mirrored: an impl on `str` reaches every `str` comparison
   in the consumer's crate), so a `Rel` friend is an error, and so is a friend without capabilities. Its `TextMake` trait
@@ -520,12 +532,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `StoragePlan`. `pattern` (U6) stores `core::pat::pattern_type!(raw is lo..=hi)` over the hull (same at every
   width, any size); it needs `with = nightly`, `unsafe_code = allow`, and the caller's
   `#![feature(pattern_types)]`, typekin writes its `Copy`/`Clone` and `==` by hand (no structural `PartialEq`),
-  and bitflag values reject it. Rewritten storage (enum, narrow, niche, pattern, `Wrapping`) requires a private
-  field and `raw()` still exposes the primitive; enum, narrow, niche, and pattern storage also reject `Wrapping`
-  storage and `AsRef<raw>` (an explicit `with = as_ref` beside them, automatic enum storage included, is an error
-  naming `storage = default`); `NonZero` storage has `AsRef<raw>` only under `unsafe_code = allow` (U7; requesting
-  it under `deny` is an error). `without = non_zero` suppresses the `NonZero` choice, not the declared domain's
-  validation.
+  and bitflag values reject it. Rewritten storage (enum, narrow, niche, pattern) requires a private field and
+  `raw()` still exposes the primitive; it also rejects `AsRef<raw>` (an explicit `with = as_ref` beside it,
+  automatic enum storage included, is an error naming `storage = default`); `NonZero` storage has `AsRef<raw>`
+  only under `unsafe_code = allow` (U7; requesting it under `deny` is an error). `without = non_zero` suppresses
+  the `NonZero` choice, not the declared domain's validation.
 - The annotated integral or float item's documentation gets generated paragraphs after its own doc comments
   (`Maker::type_docs`, ADR 0012): `# Domain` on every validated type (`ValidationCfg::summary`: the accepted domain as
   written, the callbacks, `refine`'s published domain, and whether failing operations panic or, under `checked`, nothing
@@ -793,11 +804,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   spans, and no logic compares a generated name; decisions use the key, except `zz_names::check_beside`, which
   `Envelope::export` (and `friends`' `seal`) runs: a name a user chose (`error = Name`, `value_name`, `seal`) that names
   the type, another item beside it, or another chosen name, or that starts with `__`, is an error at the key. Every name
-  generated code introduces is reserved with a `__` prefix (ADR 0001): type-namespace names that can meet a caller's
+  generated code introduces is written with a `__` prefix (ADR 0001): type-namespace names that can meet a caller's
   (protocol traits `__Make`, `__Seal`, `__{Op}Rhs`, tokens, private helpers such as `__{Type}Storage`), generic
-  parameters (`__T`, `'__de`), and locals and parameters (`__value`, `__raw`; the literal macro's arms too); `Self`
-  names the type wherever the scope allows, and primitives are written `::core::primitive::u8` (the `ToTokens` of `N`,
-  `F`, `Num`), never bare, except inside `#[repr(..)]`.
+  parameters (`__T`, `'__de`), and bindings (`__value`, `__raw`; the literal macro's arms too), which a refutable
+  pattern writes `__value @ _` so that a constant of the name is an error, not a pattern; `zz_quote` writes the bindings
+  released (`value`) where no caller name reaches them; `Self` names the type wherever the scope allows, and primitives
+  are written `::core::primitive::u8` (the `ToTokens` of `N`, `F`, `Num`), never bare, except inside `#[repr(..)]`.
 - Every macro emits the annotated item first; every generated module, type, trait, impl, function, macro, constant, and
   re-export follows it. In the hidden expansion, the private module comes first and the item is its first item.
 - Follow the family-local entry-point shape: parse configuration and item, validate them, and emit the item and

@@ -2,6 +2,7 @@ use std::collections::{
     BTreeMap,
     BTreeSet,
 };
+use std::convert::Infallible;
 use std::fmt::Debug;
 
 use proc_macro2::{
@@ -12,7 +13,6 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     format_ident,
-    quote,
 };
 use syn::ext::IdentExt;
 use syn::parse::discouraged::Speculative;
@@ -41,6 +41,7 @@ use crate::zmachinery::zz_flags::{
 };
 use crate::zmachinery::zz_hide::{
     EmbeddedTree,
+    Imports,
     inner_visibility,
     reexport,
     rewrite_child_paths,
@@ -49,6 +50,7 @@ use crate::zmachinery::zz_lib::{
     self as zz,
     Named as _,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
@@ -175,7 +177,9 @@ struct Binding {
 struct Declaration {
     docs: Vec<Attribute>,
     name: Ident,
-    bounds: Punctuated<TypeParamBound, Token![+]>,
+    /// `None` for a pair: its bound is the branch itself, with the
+    /// reverse binding set to `Self`, never a caller path.
+    bounds: Option<Punctuated<TypeParamBound, Token![+]>>,
 }
 
 /// One entry of a node's braces.
@@ -232,12 +236,8 @@ fn parse_pair(input: ParseStream) -> syn::Result<(PairMember, PairMember)> {
 }
 
 impl Entry {
-    /// One entry of a node's braces; `branch` names the node, which a pair
-    /// declaration bounds itself by. A binding consumes its `;`.
-    fn parse(
-        input: ParseStream,
-        branch: &Ident,
-    ) -> syn::Result<Self> {
+    /// One entry of a node's braces. A binding consumes its `;`.
+    fn parse(input: ParseStream) -> syn::Result<Self> {
         let docs = parse_docs(input)?;
         if !input.peek(Token![type]) {
             let mut node = input.parse::<Node>()?;
@@ -250,8 +250,11 @@ impl Entry {
         if input.peek(Token![=]) {
             input.parse::<Token![=]>()?;
             if let Some(pairs) = Self::parse_pairs(input)? {
-                let bounds = parse_quote! { #branch<#name = Self> };
-                let declaration = Declaration { docs, name, bounds };
+                let declaration = Declaration {
+                    docs,
+                    name,
+                    bounds: None,
+                };
                 return Ok(Self::Pairs(declaration, pairs));
             }
             let value: Type = input.parse()?;
@@ -266,7 +269,11 @@ impl Entry {
         else {
             Punctuated::new()
         };
-        return Ok(Self::Declaration(Declaration { docs, name, bounds }));
+        return Ok(Self::Declaration(Declaration {
+            docs,
+            name,
+            bounds: Some(bounds),
+        }));
     }
 
     /// `A <-> B` or `[A <-> B, ...]` when the input holds one, consumed.
@@ -313,7 +320,7 @@ impl Parse for Node {
         let _ = braced!(content in input);
         let mut entries = Vec::new();
         while !content.is_empty() {
-            let entry = Entry::parse(&content, &ident)?;
+            let entry = Entry::parse(&content)?;
             let binding = matches!(entry, Entry::Binding(_));
             entries.push(entry);
             if !binding && !content.is_empty() {
@@ -496,10 +503,24 @@ impl Cfg {
         anchored: bool,
     ) -> syn::Result<TokenStream> {
         let seal = format_ident!("MarkerTreeRoot");
-        let nodes = self.resolve(visibility, &seal)?;
+        let (nodes, names) = self.resolve(visibility, &seal)?;
+        // Only a branch bound can need the caller at module scope.
+        // A leaf's bindings live in its impls, not its declaration.
+        let imports = nodes
+            .iter()
+            .any(|node| node.imports_bounds(&names))
+            .then(|| {
+                quote! {
+                    #[allow(unused_imports)]
+                    use super::*;
+                }
+            });
         let definitions = EmittedNode::emit_definitions(
             &nodes,
-            Placement::Embedded { anchored },
+            Placement::Embedded {
+                anchored,
+                isolated: imports.is_none().then_some(&names),
+            },
             self.flags,
         );
         let module = format_ident!(
@@ -513,8 +534,7 @@ impl Cfg {
             #[allow(dead_code)]
             #[allow(non_snake_case)]
             mod #module {
-                #[allow(unused_imports)]
-                use super::*;
+                #imports
 
                 trait #seal {}
 
@@ -532,9 +552,9 @@ impl Cfg {
         &self,
         visibility: &Visibility,
         seal: &Ident,
-    ) -> syn::Result<Vec<EmittedNode>> {
+    ) -> syn::Result<(Vec<EmittedNode>, BTreeSet<Ident>)> {
         let root = vec![seal.clone()];
-        let mut names = BTreeSet::from([seal.to_string()]);
+        let mut names = BTreeSet::from([seal.clone()]);
         let mut chains = BTreeMap::new();
         for node in &self.nodes {
             node.index(&root, &mut names, &mut chains)?;
@@ -544,7 +564,7 @@ impl Cfg {
         for node in &self.nodes {
             node.resolve(visibility, &root, &[], &chains, &mut emitted)?;
         }
-        return Ok(emitted);
+        return Ok((emitted, names));
     }
 }
 
@@ -559,10 +579,10 @@ impl Node {
     fn index(
         &self,
         ancestors: &[Ident],
-        names: &mut BTreeSet<String>,
+        names: &mut BTreeSet<Ident>,
         chains: &mut Chains,
     ) -> syn::Result<()> {
-        if !names.insert(self.ident.to_string()) {
+        if !names.insert(self.ident.clone()) {
             return self.ident.fail("duplicated marker tree node");
         }
         match &self.kind {
@@ -692,7 +712,7 @@ impl Node {
             .into_iter()
             .map(|(name, bound)| Declaration {
                 docs: Vec::new(),
-                bounds: Self::common_bound(&bound, chains),
+                bounds: Some(Self::common_bound(&bound, chains)),
                 name,
             })
             .vec();
@@ -785,12 +805,16 @@ impl Node {
 /// and re-exported there. `anchored`: the owner already re-anchored the
 /// tree's paths for that depth.
 #[derive(Clone, Copy)]
-enum Placement {
+enum Placement<'a> {
     Standalone,
-    Embedded { anchored: bool },
+    Embedded {
+        anchored: bool,
+        /// Names defined in the tree when it has no module-wide glob.
+        isolated: Option<&'a BTreeSet<Ident>>,
+    },
 }
 
-impl Placement {
+impl Placement<'_> {
     /// `tokens` re-anchored to resolve from where the items live.
     fn anchor(
         self,
@@ -798,9 +822,34 @@ impl Placement {
     ) -> TokenStream {
         let tokens = quote! { #tokens };
         return match self {
-            Self::Embedded { anchored: false } => rewrite_child_paths(tokens),
-            Self::Standalone | Self::Embedded { anchored: true } => tokens,
+            Self::Embedded {
+                anchored: false, ..
+            } => rewrite_child_paths(tokens),
+            Self::Standalone | Self::Embedded { anchored: true, .. } => tokens,
         };
+    }
+
+    fn imports_bindings(
+        self,
+        bindings: &[Binding],
+    ) -> bool {
+        let Self::Embedded {
+            isolated: Some(names),
+            ..
+        } = self
+        else {
+            return false;
+        };
+        return bindings.iter().any(|binding| {
+            let ty = zz::peeled(&binding.value);
+            if let Type::Path(path) = ty
+                && path.qself.is_none()
+                && path.path.get_ident().is_some_and(|it| names.contains(it))
+            {
+                return false;
+            }
+            return Imports::ty(ty) != Imports::None;
+        });
     }
 }
 
@@ -817,9 +866,36 @@ struct EmittedNode {
 }
 
 impl EmittedNode {
+    fn imports_bounds(
+        &self,
+        names: &BTreeSet<Ident>,
+    ) -> bool {
+        let Some(declarations) = &self.branch
+        else {
+            return false;
+        };
+        return declarations.iter().any(|declaration| {
+            let Some(bounds) = &declaration.bounds
+            else {
+                return false;
+            };
+            return bounds.iter().any(|bound| match bound {
+                TypeParamBound::Lifetime(_) => false,
+                TypeParamBound::Trait(it) => {
+                    Imports::path(&it.path) != Imports::None
+                        && !it
+                            .path
+                            .get_ident()
+                            .is_some_and(|it| names.contains(it))
+                }
+                _ => true,
+            });
+        });
+    }
+
     fn emit_definitions(
         nodes: &[Self],
-        placement: Placement,
+        placement: Placement<'_>,
         flags: TreeFlags,
     ) -> TokenStream {
         let traits = flags.iter().map(TreeFlag::path).vec();
@@ -842,7 +918,7 @@ impl EmittedNode {
     /// require `traits`, which nested branches inherit through their parent.
     fn emit_branch(
         &self,
-        placement: Placement,
+        placement: Placement<'_>,
         traits: &[TokenStream],
         declarations: &[Declaration],
     ) -> TokenStream {
@@ -866,7 +942,10 @@ impl EmittedNode {
         let types = declarations.iter().map(|declaration| {
             let type_docs = &declaration.docs;
             let name = &declaration.name;
-            let type_bounds = placement.anchor(&declaration.bounds);
+            let type_bounds = match &declaration.bounds {
+                Some(bounds) => placement.anchor(bounds),
+                None => quote! { #ident<#name = Self> },
+            };
             let colon = (!type_bounds.is_empty()).then(|| quote! { : });
             return quote! {
                 #(#type_docs)*
@@ -887,7 +966,7 @@ impl EmittedNode {
     /// with its bindings.
     fn emit_leaf(
         &self,
-        placement: Placement,
+        placement: Placement<'_>,
         traits: &[TokenStream],
     ) -> TokenStream {
         let docs = &self.docs;
@@ -901,11 +980,17 @@ impl EmittedNode {
                     let value = placement.anchor(value);
                     return quote! { type #name = #value; };
                 });
-                return quote! {
+                let implementation = quote! {
                     impl #ancestor for #ident {
                         #(#types)*
                     }
                 };
+                if !placement.imports_bindings(bindings) {
+                    return implementation;
+                }
+                let Ok(scope) = Imports::Block
+                    .scope::<Infallible>(&[], || Ok(implementation));
+                return scope;
             },
         );
 
@@ -921,7 +1006,7 @@ impl EmittedNode {
     /// by privacy checks (E0446 on bindings) is the declared one.
     fn emit_visibility(
         &self,
-        placement: Placement,
+        placement: Placement<'_>,
     ) -> Visibility {
         return match placement {
             Placement::Embedded { .. } => inner_visibility(&self.visibility),
@@ -970,7 +1055,7 @@ pub(crate) fn expand(
 ) -> syn::Result<TokenStream> {
     validate_root(&root)?;
 
-    let nodes = cfg.resolve(&root.vis, &root.ident)?;
+    let (nodes, _) = cfg.resolve(&root.vis, &root.ident)?;
     let definitions =
         EmittedNode::emit_definitions(&nodes, Placement::Standalone, cfg.flags);
 

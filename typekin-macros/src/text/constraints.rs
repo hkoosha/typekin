@@ -22,7 +22,6 @@ use proc_macro2::{
 use quote::{
     ToTokens as _,
     format_ident,
-    quote,
 };
 use syn::ext::IdentExt as _;
 use syn::parse::{
@@ -47,6 +46,7 @@ use crate::zmachinery::zz_lib::{
     Key,
     Named,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
@@ -1013,7 +1013,7 @@ impl Constraints {
                     }
                 }
                 let __character = match ::core::char::from_u32(__code) {
-                    ::core::option::Option::Some(__character) => __character,
+                    ::core::option::Option::Some(__character @ _) => __character,
                     ::core::option::Option::None => {
                         ::core::panic!("typekin text decoding invariant violated")
                     }
@@ -1022,7 +1022,7 @@ impl Constraints {
             },
         };
         return quote! {
-            /// The byte offset of the first character from `__offset` on
+            /// The byte offset of the first character from the offset on
             /// that the character constraints reject.
             #[inline]
             const fn #scan(__value: &::core::primitive::str, mut __offset: ::core::primitive::usize) -> ::core::option::Option<::core::primitive::usize> {
@@ -1035,7 +1035,7 @@ impl Constraints {
                 return ::core::option::Option::None;
             }
 
-            /// The character at `__offset`, which the scan rejected, and
+            /// The character at the offset the scan rejected, and
             /// the constraint that rejects it (`0` chars, `1` forbid, `2`
             /// case).
             #[cold]
@@ -1211,7 +1211,7 @@ impl Constraints {
                 [] => unreachable!("a character constraint is present"),
             };
             return quote! {
-                if let ::core::option::Option::Some(__offset) = Self::#scan(#value, #from) {
+                if let ::core::option::Option::Some(__offset @ _) = Self::#scan(#value, #from) {
                     let __found = Self::#report(#value, __offset);
                     return #failed;
                 }
@@ -1234,7 +1234,7 @@ impl Constraints {
             error: quote! { __error },
         });
         return Some(quote! {
-            if let ::core::result::Result::Err(__error) = #from_str {
+            if let ::core::result::Result::Err(__error @ _) = #from_str {
                 return #fail;
             }
         });

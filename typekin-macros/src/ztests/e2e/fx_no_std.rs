@@ -188,6 +188,33 @@ pub fn clamp(raw: u8, value: f64, unit: f64) -> (Percent, Option<Percent>, Unit)
 "#,
 };
 
+/// A `&'static str` text needs no `alloc`, with or without `std = false`.
+pub(crate) const STATIC_TEXT: Case = Case {
+    name: "static_text_compiles_for_a_no_std_consumer",
+    source: r#"
+#[typekin::text(domain = {"red", "green"})]
+pub struct Color(&'static str);
+
+#[typekin::text(
+    std = false,
+    len = 1..=8,
+    chars = ascii_lowercase,
+    error = SlugError,
+)]
+pub struct Slug(&'static str);
+
+pub const RED: Color = color!("red");
+
+pub fn build_slug(value: &'static str) -> Result<Slug, SlugError> {
+    return Slug::try_make(value);
+}
+
+pub fn is_red(color: Color) -> bool {
+    return color == "red" && color.raw() == RED.raw();
+}
+"#,
+};
+
 pub(crate) static CORE_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
     return check(
         &CORE,
@@ -200,6 +227,7 @@ pub(crate) static CORE_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &NIGHTLY_MATH_FLOAT,
             &ERROR_TYPES,
             &RESCALE_AND_CLAMPING,
+            &STATIC_TEXT,
         ]),
     );
 });

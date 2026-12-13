@@ -651,16 +651,16 @@ mod ztests;
 /// assert_eq!(value.into_usize(), (1u64 << 32) as usize);
 /// ```
 ///
-/// An explicit empty capability list adds no capabilities. Any supplied
-/// callback is still checked as `fn(Source) -> Primitive` without being called.
-/// Const friendship also requires a const callback.
+/// A friend must grant a capability: an empty list (`-> []`) is an error.
+/// A conversion callback must be a `fn(Source) -> Primitive`, and const
+/// friendship also requires a const callback.
 ///
 /// Incorrect input and output types are rejected:
 ///
 /// ```compile_fail
 /// struct Source;
 /// fn convert(_: u16) -> u32 { 0 }
-/// #[typekin::integral(konst = none, friend = convert(Source) -> [])]
+/// #[typekin::integral(konst = none, friend = convert(Source) -> Make)]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
@@ -668,7 +668,7 @@ mod ztests;
 /// ```compile_fail
 /// struct Source;
 /// fn convert(_: Source) -> u16 { 0 }
-/// #[typekin::integral(konst = none, friend = convert(Source) -> [])]
+/// #[typekin::integral(konst = none, friend = convert(Source) -> Make)]
 /// struct Value(u32);
 /// # fn main() {}
 /// ```
@@ -676,12 +676,13 @@ mod ztests;
 /// Const friendship (`konst = nightly`) also rejects a non-const callback:
 ///
 /// ```compile_fail
-/// #![feature(const_trait_impl)]
+/// #![feature(const_clone, const_cmp, const_convert, const_destruct)]
+/// #![feature(const_ops, const_trait_impl, derive_const)]
 /// struct Source;
 /// fn convert(_: Source) -> u32 { 0 }
 /// #[typekin::integral(
 ///     konst = nightly,
-///     friend = convert(Source) -> [],
+///     friend = convert(Source) -> Make,
 /// )]
 /// struct Value(u32);
 /// # fn main() {}
@@ -946,13 +947,13 @@ pub fn counter(
 /// Equivalent to `#[typekin::integral(profile = limit, ...)]`: it takes the
 /// item and every configuration argument of [`integral`] except `profile`.
 ///
-/// A limit keeps linear ordering, comparison with its primitive on either side
-/// (`len > limit`), and the lossless conversions (`into_*`, `From`). It drops
-/// every operator, so no `limit * 2` can leave the domain at run time, and
-/// `Neg`, the `core_*` methods, and the fallible conversions (`try_into_*`,
-/// `TryFrom`; `with = try_into` restores them). Like `point` it selects no
-/// arithmetic, so operators that `with` re-enables follow the profile before
-/// it.
+/// A limit keeps linear ordering, comparison with its primitive on the right
+/// (`limit < len`; `with = primitive_left` adds `len > limit`), and the
+/// lossless conversions (`into_*`, `From`). It drops every operator, so no
+/// `limit * 2` can leave the domain at run time, and `Neg`, the `core_*`
+/// methods, and the fallible conversions (`try_into_*`, `TryFrom`;
+/// `with = try_into` restores them). Like `point` it selects no arithmetic,
+/// so operators that `with` re-enables follow the profile before it.
 ///
 /// ```
 /// #[typekin::limit(domain = 1..=65535)]
@@ -960,7 +961,7 @@ pub fn counter(
 ///
 /// let limit = PayloadLimit::try_make(1024).unwrap();
 /// let len = 2048usize;
-/// assert!(len > limit);
+/// assert!(limit < len);
 /// assert!(limit == 1024usize);
 /// assert_eq!(limit.into_u64(), 1024);
 /// ```
@@ -1659,7 +1660,7 @@ fn expand_hideable<C, I>(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
     parse_attr: impl Fn(proc_macro2::TokenStream) -> syn::Result<C>,
-    ekran: impl FnOnce(C, I) -> syn::Result<proc_macro2::TokenStream>,
+    ekran: impl Fn(C, I) -> syn::Result<proc_macro2::TokenStream>,
 ) -> proc_macro::TokenStream
 where
     C: zz_hide::HideCfg,
@@ -1667,21 +1668,16 @@ where
 {
     let attr = proc_macro2::TokenStream::from(attr);
     let item = proc_macro2::TokenStream::from(item);
-    let parsed = parse_attr(attr.clone()).and_then(|cfg| {
-        return Ok((cfg, syn::parse2::<I>(item.clone())?));
-    });
-    let (cfg, parsed_item) = match parsed {
-        Ok(it) => it,
-        Err(error) => return error.into_compile_error().into(),
+    let expand = || {
+        let cfg = parse_attr(attr.clone())?;
+        let parsed = syn::parse2::<I>(item.clone())?;
+        let (cfg, item) = match cfg.hide_in().module_for(parsed.ident()) {
+            None => (cfg, parsed),
+            Some(_) => {
+                zz_hide::reparse(attr.clone(), item.clone(), &parse_attr)?
+            }
+        };
+        return ekran(cfg, item);
     };
-    let (cfg, item) = match cfg.hide_in().module_for(parsed_item.ident()) {
-        None => (cfg, parsed_item),
-        Some(_) => match zz_hide::reparse(attr, item, parse_attr) {
-            Ok(it) => it,
-            Err(error) => return error.into_compile_error().into(),
-        },
-    };
-    return ekran(cfg, item)
-        .unwrap_or_else(|it| it.to_compile_error())
-        .into();
+    return expand().unwrap_or_else(|it| it.to_compile_error()).into();
 }

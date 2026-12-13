@@ -77,6 +77,53 @@ mod tests {
     }
 
     #[test]
+    fn unoptimized_rescale_written_asm_level0() {
+        assert_ok(
+            &RT_INT,
+            OptLevel::O0,
+            Expect::DiffAny,
+            RESCALE_WRITTEN_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_rescale_written_asm_level1() {
+        assert_ok(
+            &RT_INT,
+            OptLevel::O1,
+            Expect::Match,
+            RESCALE_WRITTEN_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_rescale_written_asm_level2() {
+        assert_ok(
+            &RT_INT,
+            OptLevel::O2,
+            Expect::Match,
+            RESCALE_WRITTEN_OPERATIONS,
+        );
+    }
+
+    #[test]
+    fn optimized_rescale_written_asm_level3() {
+        assert_ok(
+            &RT_INT,
+            OptLevel::O3,
+            Expect::Match,
+            RESCALE_WRITTEN_OPERATIONS,
+        );
+    }
+
+    // The same instructions in another order and other registers: LLVM
+    // schedules the map's inlined layers differently from the flat code.
+    #[test]
+    fn optimized_rescale_written_asm_level_s() {
+        assert_not_longer(&RT_INT, OptLevel::Os, RESCALE_WRITTEN_OPERATIONS);
+    }
+
+    #[test]
     fn unoptimized_rt_kinds_asm_level0() {
         assert_ok(
             &RT_KINDS,
@@ -194,6 +241,12 @@ mod opt_level_z {
     #[test]
     fn optimized_rescale_asm_level_z() {
         assert_ok(&RT_INT, OptLevel::Oz, Expect::Match, RESCALE_OPERATIONS);
+    }
+
+    // As at opt-level s.
+    #[test]
+    fn optimized_rescale_written_asm_level_z() {
+        assert_not_longer(&RT_INT, OptLevel::Oz, RESCALE_WRITTEN_OPERATIONS);
     }
 
     #[test]

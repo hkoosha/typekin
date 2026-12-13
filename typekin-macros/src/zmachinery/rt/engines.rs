@@ -8,20 +8,27 @@
 //! the names the generated code uses (`imports`).
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{
+    BTreeMap,
+    BTreeSet,
+};
 
 use proc_macro2::{
     Delimiter,
     Group,
+    Ident,
+    Spacing,
     TokenStream,
     TokenTree,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::zz_quote::{
+    quote,
+    released,
+    reserved,
+};
 
 /// The rule above a part's heading (`// {heading}`) in an engine's source.
 const RULE: &str = "// \
@@ -245,21 +252,54 @@ impl Engine {
     }
 
     /// The items of `parts` for an inline target's scope, every item
-    /// private. The source's `pub(crate)` serves typekin's own use. The
-    /// private source of each choice of parts is lexed and stripped once per
-    /// thread and kept as text (`PRIVATE`): a token stream is only valid in
-    /// the macro call that made it.
+    /// private, its bindings written as the setting in force writes them
+    /// (`zz_quote::released`). The source's `pub(crate)` serves typekin's
+    /// own use. The private source of each choice of parts is lexed and
+    /// stripped once per thread and kept as text (`PRIVATE`), and so is
+    /// each release of its bindings: a token stream is only valid in the
+    /// macro call that made it.
     pub(crate) fn inline(
         &self,
         parts: &[Part],
     ) -> TokenStream {
         return PRIVATE.with_borrow_mut(|cache| {
             let key = (self.module, parts.to_vec());
-            let text = cache.entry(key).or_insert_with(|| {
+            let Private {
+                text,
+                bindings,
+                met,
+                releases,
+            } = cache.entry(key).or_insert_with(|| {
                 let source =
                     self.text(parts).parse().expect("the engine is valid Rust");
-                return private(source).to_string();
+                let source = private(source);
+                let (mut bindings, mut met) =
+                    (BTreeSet::new(), BTreeSet::new());
+                names_of(source.clone(), &mut bindings, &mut met);
+                return Private {
+                    text: source.to_string(),
+                    bindings,
+                    met,
+                    releases: BTreeMap::new(),
+                };
             });
+            let names = bindings
+                .iter()
+                .filter(|it| {
+                    return reserved(it)
+                        .is_some_and(|name| !met.contains(name))
+                        && released(it).is_some();
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            let text = match names.is_empty() {
+                true => &*text,
+                false => releases.entry(names).or_insert_with(|| {
+                    let source =
+                        text.parse().expect("the engine is valid Rust");
+                    return release(source).to_string();
+                }),
+            };
             return text.parse().expect("the engine is valid Rust");
         });
     }
@@ -287,9 +327,138 @@ impl Engine {
 }
 
 thread_local! {
-    /// Each engine's `inline` source by module and parts, as text.
-    static PRIVATE: RefCell<BTreeMap<(&'static str, Vec<Part>), String>> =
+    /// Each engine's `inline` source by module and parts.
+    static PRIVATE: RefCell<BTreeMap<(&'static str, Vec<Part>), Private>> =
         const { RefCell::new(BTreeMap::new()) };
+}
+
+/// An engine's private source for a choice of parts, as text.
+struct Private {
+    text: String,
+    /// The generated bindings it names (`zz_quote::reserved`).
+    bindings: BTreeSet<String>,
+    /// The names a released binding would meet in it, which its bindings
+    /// keep reserved.
+    met: BTreeSet<String>,
+    /// The source with the bindings of each key released, as text.
+    releases: BTreeMap<Vec<String>, String>,
+}
+
+/// Adds the generated bindings `tokens` names to `bindings`, and to `met`
+/// the names a released binding would meet there: its identifiers where a
+/// binding stands, and, without their `__`, the reserved ones where none
+/// does (after `.`, `::`, `'`, or an item keyword; before `::` or a
+/// macro's `!`).
+fn names_of(
+    tokens: TokenStream,
+    bindings: &mut BTreeSet<String>,
+    met: &mut BTreeSet<String>,
+) {
+    let tokens = tokens.into_iter().collect::<Vec<_>>();
+    for (index, tree) in tokens.iter().enumerate() {
+        match tree {
+            TokenTree::Group(group) => names_of(group.stream(), bindings, met),
+            TokenTree::Ident(ident) => {
+                let text = ident.to_string();
+                match (reserved(&text), stands_bare(&tokens, index)) {
+                    (Some(_), true) => bindings.insert(text),
+                    (Some(name), false) => met.insert(name.to_owned()),
+                    (None, true) => met.insert(text),
+                    (None, false) => false,
+                };
+            }
+            TokenTree::Punct(_) | TokenTree::Literal(_) => {}
+        }
+    }
+}
+
+/// Whether `tokens[index]`, an identifier, stands where a binding would.
+fn stands_bare(
+    tokens: &[TokenTree],
+    index: usize,
+) -> bool {
+    let punct = |at: Option<usize>, char: char| {
+        return matches!(
+            at.and_then(|it| tokens.get(it)),
+            Some(TokenTree::Punct(it)) if it.as_char() == char
+        );
+    };
+    let separator = |at: Option<usize>| {
+        let joint = matches!(
+            at.and_then(|it| tokens.get(it)),
+            Some(TokenTree::Punct(it))
+                if it.as_char() == ':' && it.spacing() == Spacing::Joint
+        );
+        return joint && punct(at.map(|it| it + 1), ':');
+    };
+    let before = index.checked_sub(1);
+    let keyword = matches!(
+        before.and_then(|it| tokens.get(it)),
+        Some(TokenTree::Ident(it)) if [
+            "fn",
+            "const",
+            "static",
+            "mod",
+            "type",
+            "struct",
+            "enum",
+            "union",
+            "trait",
+        ]
+        .iter()
+        .any(|keyword| it == keyword)
+    );
+    let member = punct(before, '.')
+        || punct(before, '\'')
+        || separator(index.checked_sub(2))
+        || keyword;
+    let bang = matches!(
+        tokens.get(index + 1),
+        Some(TokenTree::Punct(it))
+            if it.as_char() == '!' && it.spacing() == Spacing::Alone
+    );
+    let head = separator(Some(index + 1)) || bang;
+    return !member && !head;
+}
+
+/// `tokens` with each binding the setting in force releases written
+/// without its `__` and without the `@ _` that forces it.
+fn release(tokens: TokenStream) -> TokenStream {
+    let tokens = tokens.into_iter().collect::<Vec<_>>();
+    let mut result = Vec::with_capacity(tokens.len());
+    let mut index = 0;
+    while let Some(tree) = tokens.get(index) {
+        index += 1;
+        match tree {
+            TokenTree::Group(group) => {
+                let mut copy =
+                    Group::new(group.delimiter(), release(group.stream()));
+                copy.set_span(group.span());
+                result.push(TokenTree::Group(copy));
+            }
+            TokenTree::Ident(ident) => {
+                let text = ident.to_string();
+                let Some(name) = released(&text)
+                else {
+                    result.push(tree.clone());
+                    continue;
+                };
+                result.push(TokenTree::Ident(Ident::new(name, ident.span())));
+                let forced = matches!(
+                    tokens.get(index),
+                    Some(TokenTree::Punct(it)) if it.as_char() == '@'
+                ) && matches!(
+                    tokens.get(index + 1),
+                    Some(TokenTree::Ident(it)) if it == "_"
+                );
+                if forced {
+                    index += 2;
+                }
+            }
+            other => result.push(other.clone()),
+        }
+    }
+    return result.into_iter().collect();
 }
 
 /// Whether `group`, after `previous`, completes a `pub(crate)`.

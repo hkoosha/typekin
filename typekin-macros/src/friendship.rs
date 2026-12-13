@@ -9,11 +9,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    quote,
-    quote_spanned,
-};
+use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
@@ -47,6 +43,10 @@ use crate::zmachinery::zz_names::{
     Names,
     ResolvedNames,
     check_beside,
+};
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_spanned,
 };
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::{

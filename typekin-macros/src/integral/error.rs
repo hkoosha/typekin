@@ -7,7 +7,6 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::quote;
 use syn::Visibility;
 use syn::ext::IdentExt as _;
 
@@ -25,6 +24,7 @@ use crate::zmachinery::zz_lib::{
     unit_parse_error,
 };
 use crate::zmachinery::zz_names::ItemName;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::Num;
 
 impl Maker {

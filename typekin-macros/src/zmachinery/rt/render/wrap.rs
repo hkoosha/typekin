@@ -7,10 +7,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::text::methods::{
     TextGroup,
@@ -37,6 +34,7 @@ use crate::zmachinery::zz_forward::{
     RetEl,
 };
 use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::Num;
 
 /// `match Self::try_construct(value) { Ok(it) => it, Err(_) => fail }`.

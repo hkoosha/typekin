@@ -16,10 +16,11 @@
 // items (the generated scope is the caller's module when
 // unhidden, `HideIn::Off`), `pub(crate)` for typekin's own use of the module (the
 // emitted copy drops it), and stable `const fn` throughout. The generated
-// scope sees the caller's items, so every parameter and local is
-// `__`-prefixed (a caller's `const lo` would turn a binding into a pattern)
-// and every primitive is written `::core::primitive::u128` (a caller's
-// `type u128 = u8;` would replace it).
+// scope may see the caller's items, so every parameter and local is
+// `__`-prefixed and binds as `__name @ _` in a refutable pattern (a
+// caller's `const __lo` is then an error, not a pattern; `zz_hide` drops
+// both where no caller name reaches), and every primitive is written
+// `::core::primitive::u128` (a caller's `type u128 = u8;` would replace it).
 //
 // Values are two's-complement bits in a `u128` (`value as u128` for every
 // primitive integer), so one implementation covers every integer type up
@@ -91,7 +92,7 @@ pub(crate) const fn __typekin_rescale_hull(
     )>
 ) -> __TypekinRescaleHull {
     let (__modulus, __pieces) = match __form {
-        ::core::option::Option::Some(__it) => __it,
+        ::core::option::Option::Some(__it @ _) => __it,
         ::core::option::Option::None => {
             return __TypekinRescaleHull::Opaque;
         }
@@ -120,7 +121,7 @@ pub(crate) const fn __typekin_rescale_hull(
             _ => __gap / __modulus + 1,
         };
         __steps = match __steps.checked_add(__piece) {
-            ::core::option::Option::Some(__it) => __it,
+            ::core::option::Option::Some(__it @ _) => __it,
             ::core::option::Option::None => return __TypekinRescaleHull::Holes,
         };
         __index += 1;

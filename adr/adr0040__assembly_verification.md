@@ -31,22 +31,27 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   shown it can detect anything. A case may also keep a control pair that must still differ when optimized (an unproven
   operation keeps its validation: `CLOSURE_CONTROL_OPERATIONS` in `machinery/ops.rs`, compared by
   `test_compile_time_asm.rs` on `asm_case_compile_time.rs`).
-- **Three comparisons are not byte equality.** Below opt-level 2, checked float conversions compare against the same
+- **Some comparisons are not byte equality.** Below opt-level 2, checked float conversions compare against the same
   check behind one `#[inline(always)]` layer, which changes instruction selection by itself (ADR 0004); a packed
   record's `make`, whose values-struct argument schedules the same instructions differently from plain arguments,
   compares instruction counts (`assert_not_longer`: typekin's output is never longer; ADR 0029); and a runtime operator
   (`with = rt`, ADR 0038) compares instruction counts where rustc's MIR inliner, which runs at opt-levels 2 and 3 only,
-  leaves the runtime's generic bodies to LLVM and the instruction selection differs from the raw code. A runtime case
-  writes its raw probes in the runtime's shape (`fail` with the message, a `match` on the validation), so every other
-  pair stays byte-equal.
+  leaves the runtime's generic bodies to LLVM and the instruction selection differs from the raw code. Two more compare
+  against hand-written code beside a byte-equal level: the text scan's `try_make` (ADR 0032) matches the hand-written
+  check at 2 and 3, the same check behind `try_make`'s layers at 1 and s, and is not longer at z; the inline `Rescale`
+  map (ADR 0027) matches hand-written arithmetic at 1, 2, and 3 and is not longer at s and z, where LLVM orders the same
+  instructions differently. A runtime case writes its raw probes in the runtime's shape (`fail` with the message, a
+  `match` on the validation), so every other pair stays byte-equal.
 - **The erasure cases pin `unsafe_code = deny`,** as their probes are safe code; the `unsafe` forms and the storage that
   tells LLVM the domain have their own case and controls (`asm_case_storage.rs`; ADR 0011, ADR 0012).
 - **What each case compares belongs to its feature:** closure proofs and literal macros (`compile_time`, ADR 0005, ADR
   0034), integer domains (`domain_int`, ADR 0002), error types (`error`, ADR 0007), floats (`my_f32`, `my_f64`,
   `my_unit`, ADR 0004), integers and their profiles (`my_u32`, `my_i32`, `my_sequence`, ADR 0014), `konst = nightly`
   arithmetic (`my_u64_const`, ADR 0010), packed (`packed`, ADR 0029), the runtime (`rt_int`, `rt_kinds`, and its
-  operators and friend protocols, `rt_ops`; ADR 0038), saturation (`saturating`, ADR 0016), `Step` under the `step`
-  profile (`step`, ADR 0014, ADR 0019), storage (`storage`, ADR 0012), and `Within` (`within`, ADR 0026).
+  operators and friend protocols, `rt_ops`; ADR 0038) and `Rescale` maps (`rt_int`, ADR 0027), saturation (`saturating`,
+  ADR 0016), `Step` under the `step` profile (`step`, ADR 0014, ADR 0019), storage (`storage`, ADR 0012), bitflag
+  operators under a `valid` callback (`flag_ops`, ADR 0028), the text character scan (`text_scan`, ADR 0032), and
+  `Within` (`within`, ADR 0026).
 
 ### Targets and opt-levels
 
@@ -103,6 +108,9 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   `wrapped_rt_flags_retain` (`rt_kinds`) at opt-levels 1, s and z on the host, armv7 and i686 and at 1 and s on AArch64
   (22 differences, alike within the pair: the shared `Option::expect` above, whose message only `rt_kinds` alone passes
   to every call).
+- On 2026-12-13, with `rustc 1.102.0-nightly (fb83c26bd 2026-12-12)` and the cases `flag_ops` and `text_scan` added, it
+  covered 426 probes, 4 targets and 6 levels (10224 comparisons): no unexpected difference, 144 known (122 from the
+  outliner at AArch64 z, the rest `rt_flags_retain`'s shared callee as above).
 - The runtime's operators against the inline expansion, per arithmetic and level at every opt-level: ADR 0038 (Evidence,
   "Operators and protocols"), including why the MIR inliner treats them differently.
 

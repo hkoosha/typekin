@@ -6,10 +6,7 @@
 //! expansion and the runtime compute alike.
 
 use proc_macro2::TokenStream;
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::integral::compute::{
     checked,
@@ -27,6 +24,7 @@ use crate::zmachinery::rt::render::traits::{
     doc,
 };
 use crate::zmachinery::zz_lib::Named as _;
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::{
     OPS,
     Op,

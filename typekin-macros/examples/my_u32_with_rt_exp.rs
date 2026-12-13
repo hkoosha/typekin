@@ -165,7 +165,7 @@ mod __my_u32_with_rt {
             #[inline(always)]
             pub fn checked_shl(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Option<Self> {
                 return <Self as typekin::rt::Shift<__Token>>::checked_shl(
                     self,
@@ -176,7 +176,7 @@ mod __my_u32_with_rt {
             #[inline(always)]
             pub fn checked_shr(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Option<Self> {
                 return <Self as typekin::rt::Shift<__Token>>::checked_shr(
                     self,
@@ -277,6 +277,10 @@ mod __my_u32_with_rt {
                 let __it = Self::raw(self);
                 return __it as f64;
             }
+            #[doc = " The smallest valid value."]
+            pub const MIN: Self = Self(u32::MIN);
+            #[doc = " The largest valid value."]
+            pub const MAX: Self = Self(u32::MAX);
             #[inline(always)]
             pub const fn try_make(__it: u32) -> Result<Self, u32> {
                 return Ok(Self::_or_panic(__it));
@@ -326,16 +330,6 @@ mod __my_u32_with_rt {
         }
         #[allow(clippy::unnecessary_cast)]
         impl MyU32WithRt {
-            #[must_use]
-            #[inline(always)]
-            pub const fn lo16(self) -> u16 {
-                return self.word0();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub const fn hi16(self) -> u16 {
-                return self.word1();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
@@ -390,115 +384,123 @@ mod __my_u32_with_rt {
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl Into<usize> for MyU32WithRt {
+        impl From<MyU32WithRt> for usize {
             #[inline(always)]
-            fn into(self) -> usize {
-                return Self::into_usize(self);
+            fn from(__value: MyU32WithRt) -> Self {
+                return <MyU32WithRt>::into_usize(__value);
             }
         }
         #[cfg(target_pointer_width = "64")]
-        impl Into<isize> for MyU32WithRt {
+        impl From<MyU32WithRt> for isize {
             #[inline(always)]
-            fn into(self) -> isize {
-                return Self::into_isize(self);
+            fn from(__value: MyU32WithRt) -> Self {
+                return <MyU32WithRt>::into_isize(__value);
             }
         }
-        impl Into<u32> for MyU32WithRt {
+        impl From<MyU32WithRt> for u32 {
             #[inline(always)]
-            fn into(self) -> u32 {
-                return Self::into_u32(self);
+            fn from(__value: MyU32WithRt) -> Self {
+                return <MyU32WithRt>::into_u32(__value);
             }
         }
-        impl Into<u64> for MyU32WithRt {
+        impl From<MyU32WithRt> for u64 {
             #[inline(always)]
-            fn into(self) -> u64 {
-                return Self::into_u64(self);
+            fn from(__value: MyU32WithRt) -> Self {
+                return <MyU32WithRt>::into_u64(__value);
             }
         }
-        impl Into<u128> for MyU32WithRt {
+        impl From<MyU32WithRt> for u128 {
             #[inline(always)]
-            fn into(self) -> u128 {
-                return Self::into_u128(self);
+            fn from(__value: MyU32WithRt) -> Self {
+                return <MyU32WithRt>::into_u128(__value);
             }
         }
-        impl Into<i64> for MyU32WithRt {
+        impl From<MyU32WithRt> for i64 {
             #[inline(always)]
-            fn into(self) -> i64 {
-                return Self::into_i64(self);
+            fn from(__value: MyU32WithRt) -> Self {
+                return <MyU32WithRt>::into_i64(__value);
             }
         }
-        impl Into<i128> for MyU32WithRt {
+        impl From<MyU32WithRt> for i128 {
             #[inline(always)]
-            fn into(self) -> i128 {
-                return Self::into_i128(self);
+            fn from(__value: MyU32WithRt) -> Self {
+                return <MyU32WithRt>::into_i128(__value);
             }
         }
-        impl Into<f64> for MyU32WithRt {
+        impl From<MyU32WithRt> for f64 {
             #[inline(always)]
-            fn into(self) -> f64 {
-                return Self::into_f64(self);
+            fn from(__value: MyU32WithRt) -> Self {
+                return <MyU32WithRt>::into_f64(__value);
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl TryInto<usize> for MyU32WithRt {
+        impl TryFrom<MyU32WithRt> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<usize, Self::Error> {
-                return <Self as typekin::rt::TryIntoPrim>::try_into_usize(
-                    self,
-                );
+            fn try_from(__value: MyU32WithRt) -> Result<Self, Self::Error> {
+                return<MyU32WithRt as typekin::rt::TryIntoPrim> ::try_into_usize(__value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl TryInto<isize> for MyU32WithRt {
+        impl TryFrom<MyU32WithRt> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<isize, Self::Error> {
-                return <Self as typekin::rt::TryIntoPrim>::try_into_isize(
-                    self,
+            fn try_from(__value: MyU32WithRt) -> Result<Self, Self::Error> {
+                return<MyU32WithRt as typekin::rt::TryIntoPrim> ::try_into_isize(__value);
+            }
+        }
+        impl TryFrom<MyU32WithRt> for u8 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(__value: MyU32WithRt) -> Result<Self, Self::Error> {
+                return <MyU32WithRt as typekin::rt::TryIntoPrim>::try_into_u8(
+                    __value,
                 );
             }
         }
-        impl TryInto<u8> for MyU32WithRt {
+        impl TryFrom<MyU32WithRt> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u8, Self::Error> {
-                return <Self as typekin::rt::TryIntoPrim>::try_into_u8(self);
+            fn try_from(__value: MyU32WithRt) -> Result<Self, Self::Error> {
+                return <MyU32WithRt as typekin::rt::TryIntoPrim>::try_into_u16(
+                    __value,
+                );
             }
         }
-        impl TryInto<u16> for MyU32WithRt {
+        impl TryFrom<MyU32WithRt> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<u16, Self::Error> {
-                return <Self as typekin::rt::TryIntoPrim>::try_into_u16(self);
+            fn try_from(__value: MyU32WithRt) -> Result<Self, Self::Error> {
+                return <MyU32WithRt as typekin::rt::TryIntoPrim>::try_into_i8(
+                    __value,
+                );
             }
         }
-        impl TryInto<i8> for MyU32WithRt {
+        impl TryFrom<MyU32WithRt> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i8, Self::Error> {
-                return <Self as typekin::rt::TryIntoPrim>::try_into_i8(self);
+            fn try_from(__value: MyU32WithRt) -> Result<Self, Self::Error> {
+                return <MyU32WithRt as typekin::rt::TryIntoPrim>::try_into_i16(
+                    __value,
+                );
             }
         }
-        impl TryInto<i16> for MyU32WithRt {
+        impl TryFrom<MyU32WithRt> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i16, Self::Error> {
-                return <Self as typekin::rt::TryIntoPrim>::try_into_i16(self);
+            fn try_from(__value: MyU32WithRt) -> Result<Self, Self::Error> {
+                return <MyU32WithRt as typekin::rt::TryIntoPrim>::try_into_i32(
+                    __value,
+                );
             }
         }
-        impl TryInto<i32> for MyU32WithRt {
+        impl TryFrom<MyU32WithRt> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_into(self) -> Result<i32, Self::Error> {
-                return <Self as typekin::rt::TryIntoPrim>::try_into_i32(self);
-            }
-        }
-        impl TryInto<f32> for MyU32WithRt {
-            type Error = ();
-            #[inline(always)]
-            fn try_into(self) -> Result<f32, Self::Error> {
-                return <Self as typekin::rt::TryIntoPrim>::try_into_f32(self);
+            fn try_from(__value: MyU32WithRt) -> Result<Self, Self::Error> {
+                return <MyU32WithRt as typekin::rt::TryIntoPrim>::try_into_f32(
+                    __value,
+                );
             }
         }
         impl core::fmt::Debug for MyU32WithRt {
@@ -1017,45 +1019,45 @@ mod __my_u32_with_rt {
                 *self =  <MyU32WithRt as typekin::rt::BitXorRhs< u32, __Token> > ::bitxor(*self, __rhs,);
             }
         }
-        impl core::ops::Shl<usize> for MyU32WithRt {
+        impl core::ops::Shl<u32> for MyU32WithRt {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn shl(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Self::Output {
                 return <Self as typekin::rt::Shift<__Token>>::shl(self, __rhs);
             }
         }
-        impl core::ops::ShlAssign<usize> for MyU32WithRt {
+        impl core::ops::ShlAssign<u32> for MyU32WithRt {
             #[inline(always)]
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                __rhs: usize,
+                __rhs: u32,
             ) {
                 *self =
                     <Self as typekin::rt::Shift<__Token>>::shl(*self, __rhs);
             }
         }
-        impl core::ops::Shr<usize> for MyU32WithRt {
+        impl core::ops::Shr<u32> for MyU32WithRt {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn shr(
                 self,
-                __rhs: usize,
+                __rhs: u32,
             ) -> Self::Output {
                 return <Self as typekin::rt::Shift<__Token>>::shr(self, __rhs);
             }
         }
-        impl core::ops::ShrAssign<usize> for MyU32WithRt {
+        impl core::ops::ShrAssign<u32> for MyU32WithRt {
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                __rhs: usize,
+                __rhs: u32,
             ) {
                 *self =
                     <Self as typekin::rt::Shift<__Token>>::shr(*self, __rhs);
@@ -1216,8 +1218,6 @@ mod __my_u32_with_rt {
             const FAILURE_DIVISION_BY_ZERO: &'static str =
                 "MyU32WithRt: division by zero";
             const FAILURE_SYNTAX: &'static str = "MyU32WithRt: text not a u32";
-            const FAILURE_HEX_DIGIT: &'static str =
-                "MyU32WithRt: character not a hex digit";
             #[inline(always)]
             fn try_construct(__it: u32) -> Result<Self, u32> {
                 return Ok(Self::_or_panic(__it));
@@ -1235,9 +1235,12 @@ mod __my_u32_with_rt {
         }
         impl typekin::rt::TryMap for MyU32WithRt {}
         impl typekin::rt::Map for MyU32WithRt {}
-        impl typekin::rt::CoreInt for MyU32WithRt {}
-        impl typekin::rt::UnsignedCoreInt for MyU32WithRt {}
-        impl typekin::rt::UnsignedCoreIntNonConst for MyU32WithRt {}
+        impl typekin::rt::CoreBits for MyU32WithRt {}
+        impl typekin::rt::UnsignedCoreBits for MyU32WithRt {}
+        impl typekin::rt::CoreBytes for MyU32WithRt {}
+        impl typekin::rt::CoreMath for MyU32WithRt {}
+        impl typekin::rt::UnsignedCoreMath for MyU32WithRt {}
+        impl typekin::rt::UnsignedCoreMathNonConst for MyU32WithRt {}
         impl typekin::rt::TryIntoPrim for MyU32WithRt {}
         impl typekin::rt::Aspects for MyU32WithRt {
             type Arith = typekin::rt::Primitive;

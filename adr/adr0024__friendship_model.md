@@ -276,6 +276,12 @@ impl Document {
   (`0ed1fc3`) 2.31 s / 2.35 s, 264,720 lines, 12,092,150 bytes; after (`799291e`) 2.30 s / 2.34 s, 261,520 lines,
   11,971,190 bytes: 1% of the expansion, the check time within noise. Against base `3a7f03d` in a second run, the final
   tree (`4622236`) checks in 2.28 s / 2.29 s against 2.29 s / 2.31 s, 11,983,790 against 12,081,350 bytes.
+- **`extra_caps` removed** (2026-12-12). `xscript/phase8_bench/bench.py --runs 5 --shape friends --shape friends_caps`;
+  method, toolchain, and trees as in ADR 0022's Evidence. 100 standalone `friends` declarations with one
+  `-> [Make, Bit]` friend expand to 3,700 lines and 93,520 bytes and check in 0.06 s (least) at `cf7f0a0`, `0720b2a`,
+  and the working tree of 2026-12-13 alike. At `cf7f0a0`, `extra_caps = [Extra]` added one capability trait per
+  declaration, 500 lines and 11,300 bytes over the 100, and no measurable time; it is now an unknown attribute. The
+  removal has no compile-time effect on a declaration that did not use the key.
 
 ## Rejected alternatives
 

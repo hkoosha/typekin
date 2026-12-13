@@ -30,6 +30,7 @@ pub mod machinery;
 mod asm_case_compile_time;
 mod asm_case_domain_int;
 mod asm_case_error;
+mod asm_case_flag_ops;
 mod asm_case_my_f32;
 mod asm_case_my_f64;
 mod asm_case_my_i32;
@@ -44,6 +45,7 @@ mod asm_case_rt_ops;
 mod asm_case_saturating;
 mod asm_case_step;
 mod asm_case_storage;
+mod asm_case_text_scan;
 mod asm_case_within;
 
 mod fx_bitflag;
@@ -158,6 +160,8 @@ mod test_domain_asm;
 #[cfg(feature = "default")]
 mod test_error_asm;
 #[cfg(feature = "default")]
+mod test_flag_ops_asm;
+#[cfg(feature = "default")]
 mod test_float_asm;
 #[cfg(feature = "default")]
 mod test_integral_asm;
@@ -177,5 +181,9 @@ mod test_rt_asm;
 mod test_saturating_asm;
 #[cfg(feature = "default")]
 mod test_storage_asm;
+#[cfg(feature = "default")]
+mod test_text_scan_asm;
+#[cfg(feature = "default")]
+mod test_vendored_quote;
 #[cfg(feature = "default")]
 mod test_within_asm;

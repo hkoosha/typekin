@@ -1,3 +1,5 @@
+use std::convert::Infallible;
+
 use proc_macro2::{
     Ident,
     TokenStream,
@@ -5,7 +7,6 @@ use proc_macro2::{
 use quote::{
     ToTokens as _,
     format_ident,
-    quote,
 };
 use syn::ext::IdentExt as _;
 use syn::{
@@ -36,7 +37,11 @@ use crate::zmachinery::zz_friend::{
     Friend,
     RuntimeProtocol,
 };
-use crate::zmachinery::zz_hide::Envelope;
+use crate::zmachinery::zz_hide::{
+    Envelope,
+    Imports,
+    callback,
+};
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
     Failure,
@@ -49,7 +54,6 @@ use crate::zmachinery::zz_lib::{
     TEXT_LINTS,
     derive_attr,
     lint_allows,
-    lint_scope,
     reject_generics,
     repr_transparent,
 };
@@ -58,6 +62,10 @@ use crate::zmachinery::zz_names::{
     ItemName,
     Names,
     ResolvedNames,
+};
+use crate::zmachinery::zz_quote::{
+    Emission,
+    quote,
 };
 use crate::zmachinery::zz_runner::{
     MkErr,
@@ -196,15 +204,15 @@ impl ErrorVariant {
         let text = name.to_string();
         return match &self.payload {
             Payload::Length => quote! {
-                Self::#name { length: __length } => __formatter
+                Self::#name { length: __length @ _ } => __formatter
                     .debug_struct(#text)
                     .field("length", __length)
                     .finish(),
             },
             Payload::Character => quote! {
                 Self::#name {
-                    character: __character,
-                    offset: __offset,
+                    character: __character @ _,
+                    offset: __offset @ _,
                 } => __formatter
                     .debug_struct(#text)
                     .field("character", __character)
@@ -212,7 +220,7 @@ impl ErrorVariant {
                     .finish(),
             },
             Payload::Foreign(_) => quote! {
-                Self::#name(__inner) => __formatter
+                Self::#name(__inner @ _) => __formatter
                     .debug_tuple(#text)
                     .field(&::core::format_args!("{}", __inner))
                     .finish(),
@@ -223,6 +231,9 @@ impl ErrorVariant {
         };
     }
 }
+
+/// One of the emitters whose items go into a text's scopes.
+type TextPart = fn(&TextMaker) -> TokenStream;
 
 pub(crate) struct TextMaker {
     item: ItemStruct,
@@ -674,7 +685,7 @@ impl TextMaker {
         return Some(quote! {
             match Self::#name(#text, #base) {
                 ::core::result::Result::Ok(()) => ::core::result::Result::Ok(Self(__value)),
-                ::core::result::Result::Err(__error) => ::core::result::Result::Err(__error),
+                ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
             }
         });
     }
@@ -694,7 +705,7 @@ impl TextMaker {
         return quote! {
             match Self::#check(#text) {
                 ::core::result::Result::Ok(()) => ::core::result::Result::Ok(Self(#owner)),
-                ::core::result::Result::Err(__error) => ::core::result::Result::Err(__error),
+                ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
             }
         };
     }
@@ -737,9 +748,9 @@ impl TextMaker {
             ),
         };
         return quote! {
-            /// `__value`, whose first `__base` bytes pass the character
+            /// The text, whose bytes before the base pass the character
             /// constraints, checked as `try_make` checks: the length, then
-            /// the characters from `__base` on.
+            /// the characters from the base on.
             #[inline]
             #konst fn #name(
                 __value: &::core::primitive::str,
@@ -777,8 +788,8 @@ impl TextMaker {
                     }
                 }
                 None => {
-                    let is_valid = [syn::parse_quote! { Self::is_valid }];
-                    zz::Validation::new(None, &is_valid, &text).construct(
+                    let is_valid = quote! { Self::is_valid(__value) };
+                    zz::Validation::calls(vec![is_valid]).construct(
                         zz::Check::Validate,
                         zz::OnInvalid::Err(error.clone()),
                         quote! { () },
@@ -787,7 +798,7 @@ impl TextMaker {
             }
         };
         return quote! {
-            /// `__value` checked as `try_make` checks its text.
+            /// The text checked as `try_make` checks it.
             #[inline]
             #konst fn #name(
                 __value: &::core::primitive::str,
@@ -828,9 +839,9 @@ impl TextMaker {
             .validation
             .callbacks()
             .iter()
-            .map(|callback| {
-                let path = &callback.path;
-                return match callback.reason {
+            .map(|it| {
+                let path = callback(&it.path);
+                return match it.reason {
                     None => {
                         let fail = fail(None);
                         quote! {
@@ -842,7 +853,7 @@ impl TextMaker {
                     Some(_) => {
                         let fail = fail(Some(quote! { __reason }));
                         quote! {
-                            if let ::core::result::Result::Err(__reason) = #path(#text) {
+                            if let ::core::result::Result::Err(__reason @ _) = #path(#text) {
                                 return #fail;
                             }
                         }
@@ -1180,7 +1191,7 @@ impl TextMaker {
 
         return quote! {
             impl #ty {
-                /// The literal macro's check: `__value`'s proof when
+                /// The literal macro's check: the text's proof when
                 /// validation admits it.
                 #[doc(hidden)]
                 #must_use
@@ -1948,7 +1959,7 @@ impl TextMaker {
                     #same
                     match <#source>::#source_values {
                         ::core::option::Option::None => false,
-                        ::core::option::Option::Some(__values) => {
+                        ::core::option::Option::Some(__values @ _) => {
                             let mut __index = 0;
                             let mut __every = true;
                             while __index < __values.len() {
@@ -1992,7 +2003,7 @@ impl TextMaker {
         return quote! {
             (#shape) || match <#source>::#source_values {
                 ::core::option::Option::None => false,
-                ::core::option::Option::Some(__values) => {
+                ::core::option::Option::Some(__values @ _) => {
                     let mut __index = 0;
                     let mut __every = true;
                     while __index < __values.len() {
@@ -2418,7 +2429,7 @@ impl TextMaker {
         };
         return Some(quote! {
             impl #ty {
-                /// `__value` checked as `Deserialize` reports it.
+                /// The text checked as `Deserialize` reports it.
                 #[inline(always)]
                 fn #name<__E>(
                     __value: &::core::primitive::str,
@@ -2451,7 +2462,7 @@ impl TextMaker {
             }
             let name = self.names.get(TextName::CheckSerde);
             return quote! {
-                if let ::core::result::Result::Err(__error) = #ty::#name::<__E>(#text) {
+                if let ::core::result::Result::Err(__error @ _) = #ty::#name::<__E>(#text) {
                     return ::core::result::Result::Err(__error);
                 }
             };
@@ -2505,7 +2516,7 @@ impl TextMaker {
                     __E: ::serde::de::Error,
                 {
                     return match ::core::str::from_utf8(__value) {
-                        ::core::result::Result::Ok(__text) => self.visit_str(__text),
+                        ::core::result::Result::Ok(__text @ _) => self.visit_str(__text),
                         ::core::result::Result::Err(_) => ::core::result::Result::Err(
                             <__E as ::serde::de::Error>::invalid_value(
                                 ::serde::de::Unexpected::Bytes(__value),
@@ -2523,8 +2534,8 @@ impl TextMaker {
                     __E: ::serde::de::Error,
                 {
                     return match #ty_string::from_utf8(__value) {
-                        ::core::result::Result::Ok(__text) => self.visit_string(__text),
-                        ::core::result::Result::Err(__error) => ::core::result::Result::Err(
+                        ::core::result::Result::Ok(__text @ _) => self.visit_string(__text),
+                        ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(
                             <__E as ::serde::de::Error>::invalid_value(
                                 ::serde::de::Unexpected::Bytes(&__error.into_bytes()),
                                 &self,
@@ -2553,40 +2564,102 @@ impl TextMaker {
         return Ok(());
     }
 
-    fn ekran(self) -> syn::Result<TokenStream> {
+    /// Only the impls that mention the parsed type, runtime, or a friend
+    /// need their names. Keep the others outside that import's scope.
+    fn scopes(
+        &self,
+        envelope: &Envelope,
+        parsed: Imports,
+        isolate: bool,
+    ) -> syn::Result<TokenStream> {
+        let plain = Imports::None;
+        let rt = self.cfg.rt.as_ref().map_or(plain, |rt| rt.imports());
+        let serde = match self.owner.builds_from_str() {
+            true => rt.max(parsed),
+            false => rt,
+        };
+        let friends = self.cfg.friends.iter().fold(rt, |imports, friend| {
+            let imports = imports.max(Imports::friend(friend));
+            // Only a `typekin` friend repeats the `parsed` check inline.
+            return match friend.typekin.is_some() {
+                true => imports.max(parsed),
+                false => imports,
+            };
+        });
+        let parts: [(Imports, TextPart); 18] = [
+            (parsed, Self::make_core),
+            (plain, Self::make_literal),
+            (plain, Self::make_forwards),
+            (rt, Self::make_rt),
+            (plain, Self::make_str_access),
+            (plain, Self::make_debug),
+            (plain, Self::make_hash),
+            (plain, Self::make_comparison),
+            (plain, Self::make_conversions),
+            (plain, Self::make_from_str),
+            (plain, Self::make_try_from),
+            (plain, Self::make_default),
+            (parsed, Self::make_default_or_panic),
+            (plain, Self::make_display),
+            (parsed, Self::make_parsed),
+            (friends, Self::make_friendship),
+            (plain, Self::make_typekin_source),
+            (serde, Self::make_serde),
+        ];
+        // The parts beside the glob import keep their bindings reserved.
+        let write = |imported: bool| {
+            return parts
+                .iter()
+                .filter(|(imports, _)| {
+                    return (isolate && *imports == Imports::Block) == imported;
+                })
+                .map(|(_, make)| make(self))
+                .collect::<TokenStream>();
+        };
+        let imported = {
+            let _reserve = Emission::reserve();
+            write(true)
+        };
+        let mut scope = envelope.scope(TEXT_LINTS, || Ok(write(false)))?;
+        if !imported.is_empty() {
+            let Ok(imported) =
+                Imports::Block.scope::<Infallible>(TEXT_LINTS, || Ok(imported));
+            scope.extend(imported);
+        }
+        return Ok(scope);
+    }
+
+    fn ekran(mut self) -> syn::Result<TokenStream> {
         self.check_typekin_targets()?;
-        let mut item = self.item.clone();
-        let mut envelope = Envelope::new(&self.cfg.hide_in, &item, &item.vis);
-        envelope.prepare(&mut item, self.cfg.tree.as_ref())?;
+        let mut envelope = Envelope::new(&self.cfg, &self.item, &self.item.vis);
+        envelope.prepare(&mut self.item, self.cfg.tree.as_ref())?;
         let lit = self.lit_macro(envelope.declared())?;
+        let lit_definition =
+            lit.as_ref().map(|lit| envelope.lit_definition(lit));
+        // The named error declares its foreign payloads beside the text.
+        // Without it, a reason is inferred and `parsed` occurs only in impls.
+        let parsed = self
+            .cfg
+            .constraints
+            .parsed
+            .as_ref()
+            .map_or(Imports::None, |it| Imports::ty(&it.ty));
+        let module = self.cfg.error.named().is_some()
+            && (parsed != Imports::None
+                || self
+                    .cfg
+                    .validation
+                    .reason()
+                    .is_some_and(|ty| Imports::ty(ty) != Imports::None));
+        if module {
+            envelope.imports(Imports::Module);
+        }
+        let isolate = envelope.is_hidden() && !module;
+
+        let _emission = envelope.emission();
         let lit_guard = lit
             .as_ref()
             .map(|lit| lit.guard(TokenStream::new(), &self.ty, None::<Ident>));
-        let lit_definition =
-            lit.as_ref().map(|lit| envelope.lit_definition(lit));
-        let generated = [
-            self.make_core(),
-            self.make_literal(),
-            self.make_forwards(),
-            self.make_rt(),
-            self.make_str_access(),
-            self.make_debug(),
-            self.make_hash(),
-            self.make_comparison(),
-            self.make_conversions(),
-            self.make_from_str(),
-            self.make_try_from(),
-            self.make_default(),
-            self.make_default_or_panic(),
-            self.make_display(),
-            self.make_parsed(),
-            self.make_friendship(),
-            self.make_typekin_source(),
-            self.make_serde(),
-        ]
-        .into_iter()
-        .collect::<TokenStream>();
-
         let repr = repr_transparent();
         let derive_clone = self.cfg.flags.has(TextFlag::Clone).then(|| {
             return match self.owner.is_copy() {
@@ -2614,11 +2687,22 @@ impl TextMaker {
                 return Ok::<_, syn::Error>(proof);
             })
             .transpose()?;
-        let scope = lint_scope(TEXT_LINTS, generated);
+        let scope = self.scopes(&envelope, parsed, isolate)?;
 
-        return Ok(envelope.finish(
+        // Resolve the original field in the caller's own scope: `String`
+        // and `Box` may be prelude names or explicit imports, and `Arc`
+        // needs its import. Check it against the canonical hidden field
+        // without bringing the caller's whole namespace into the module.
+        let owner_check = isolate.then(|| {
+            let field = self.item.fields.iter_mut().next().expect("text field");
+            let written =
+                std::mem::replace(&mut field.ty, syn::Type::Verbatim(self.raw));
+            let ty = &self.ty;
+            return quote! { const _: fn(#ty) -> #written = #ty::into_inner; };
+        });
+        let mut tokens = envelope.finish(
             quote! { #repr #derive_clone },
-            item,
+            self.item,
             quote! {
                 #error
                 #proof
@@ -2626,6 +2710,8 @@ impl TextMaker {
                 #lit_guard
                 #scope
             },
-        ));
+        );
+        tokens.extend(owner_check);
+        return Ok(tokens);
     }
 }

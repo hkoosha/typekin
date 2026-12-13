@@ -59,4 +59,102 @@ mod tests {
 
         assert!(expansion.is_ok(), "{expansion:?}");
     }
+
+    #[test]
+    fn bindings_are_released_where_no_caller_name_reaches() {
+        let expansion = expand(
+            "domain = 1..=100, without = lit_macro",
+            "struct Level(u8);",
+        );
+        assert!(expansion.is_ok(), "{expansion:?}");
+        let expansion = expansion.unwrap();
+
+        assert!(!expansion.contains("use super :: *"), "{expansion}");
+        assert!(!expansion.contains("__value"), "{expansion}");
+        assert!(!expansion.contains("@ _"), "{expansion}");
+    }
+
+    #[test]
+    fn binding_typed_by_an_absolute_path_is_released() {
+        let expansion = expand("domain = 1..=100", "struct Level(u8);");
+        assert!(expansion.is_ok(), "{expansion:?}");
+        let expansion = expansion.unwrap();
+
+        assert!(
+            expansion.contains("(value : :: core :: primitive :: u8)"),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn friend_type_imports_the_caller_names_into_the_whole_scope() {
+        let expansion = expand(
+            "domain = 1..=100, friend = _(Source) -> Make",
+            "struct Level(u8);",
+        );
+        assert!(expansion.is_ok(), "{expansion:?}");
+        let expansion = expansion.unwrap();
+
+        assert!(
+            expansion.contains(
+                "const _ : () = { # [allow (unused_imports)] use super :: * ; \
+                if ! (:: core :: mem :: size_of :: < Level >"
+            ),
+            "{expansion}",
+        );
+        assert!(expansion.contains("impl __Seal for Source"), "{expansion}");
+        assert!(
+            expansion.contains("(__value : :: core :: primitive :: u8)"),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn callback_resolves_through_an_expression_local_import() {
+        let expansion = expand("valid = check", "struct Level(u8);");
+        assert!(expansion.is_ok(), "{expansion:?}");
+        let expansion = expansion.unwrap();
+
+        assert!(
+            expansion.contains(
+                "({ # [allow (unused_imports)] use super :: * ; check }) \
+                (value)"
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn binding_named_like_another_token_stays_reserved() {
+        let expansion = expand("valid = value", "struct Level(u8);");
+        assert!(expansion.is_ok(), "{expansion:?}");
+        let expansion = expansion.unwrap();
+
+        assert!(
+            expansion.contains(
+                "({ # [allow (unused_imports)] use super :: * ; value }) \
+                (__value)"
+            ),
+            "{expansion}",
+        );
+    }
+
+    #[test]
+    fn doc_link_imports_the_caller_names_into_the_module() {
+        let expansion = expand(
+            "domain = 1..=100",
+            "/// Above [`Floor`].\nstruct Level(u8);",
+        );
+        assert!(expansion.is_ok(), "{expansion:?}");
+        let expansion = expansion.unwrap();
+
+        assert!(
+            expansion.contains(
+                "struct Level (__LevelStorage) ; \
+                # [allow (unused_imports)] use super :: * ;"
+            ),
+            "{expansion}",
+        );
+        assert!(expansion.contains("__value"), "{expansion}");
+    }
 }

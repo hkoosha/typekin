@@ -7,16 +7,18 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 use syn::Path;
 
+use crate::zmachinery::zz_hide::{
+    Callers,
+    Imports,
+};
 use crate::zmachinery::zz_lib::{
     Failure,
     Messages,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr as _;
 use crate::zmachinery::zz_values::{
     Width,
@@ -81,6 +83,8 @@ pub(crate) const RUNTIME_FAILURES: &[RuntimeFailure] = &[
 #[derive(Clone)]
 pub(crate) struct Rt {
     path: TokenStream,
+    /// What the path needs from the caller's names ([`Callers::path`]).
+    callers: Callers,
 }
 
 /// What a family supplies to the base trait's impl: the raw type, the error
@@ -212,11 +216,27 @@ impl DomainConsts {
 
 impl Rt {
     fn new(path: Option<&Path>) -> Self {
-        let path = match path {
-            Some(path) => quote! { #path },
-            None => quote! { ::typekin::rt },
+        return match path {
+            Some(path) => Self {
+                path: quote! { #path },
+                callers: Callers::path(path),
+            },
+            None => Self {
+                path: quote! { ::typekin::rt },
+                callers: Callers::default(),
+            },
         };
-        return Self { path };
+    }
+
+    /// What reaching the runtime needs from the caller's names: a relative
+    /// `rt_path` resolves where it was written.
+    pub(crate) fn imports(&self) -> Imports {
+        return self.callers().imports();
+    }
+
+    /// The caller's names a relative `rt_path` needs.
+    pub(crate) fn callers(&self) -> Callers {
+        return self.callers.clone();
     }
 
     /// The runtime of `with = rt` (`enabled`), at `path` (`rt_path`) or

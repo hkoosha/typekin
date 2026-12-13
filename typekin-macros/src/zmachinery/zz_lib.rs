@@ -7,11 +7,7 @@ use proc_macro2::{
     TokenStream,
     TokenTree,
 };
-use quote::{
-    ToTokens,
-    quote,
-    quote_spanned,
-};
+use quote::ToTokens;
 use syn::parse::{
     Parse,
     ParseStream,
@@ -45,6 +41,10 @@ use crate::zmachinery::zz_flags::{
     Flags,
 };
 use crate::zmachinery::zz_hide::Hideable;
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_spanned,
+};
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
@@ -612,7 +612,7 @@ pub(crate) fn unwrap_or_panic(
     let panic = panic_with(message);
     return quote! {
         match #expr {
-            ::core::result::Result::Ok(__value) => __value,
+            ::core::result::Result::Ok(__value @ _) => __value,
             ::core::result::Result::Err(_) => {
                 #panic
             }
@@ -628,7 +628,7 @@ pub(crate) fn fail_on_none(
     let panic = panic_with(message);
     return quote! {
         match #expr {
-            ::core::option::Option::Some(__value) => __value,
+            ::core::option::Option::Some(__value @ _) => __value,
             ::core::option::Option::None => {
                 #panic
             }
@@ -1293,7 +1293,7 @@ impl Validation {
         };
         return quote! {
             if #self {
-                if let ::core::option::Option::Some(__value) = #stored {
+                if let ::core::option::Option::Some(__value @ _) = #stored {
                     return #valid;
                 }
             }
@@ -1440,6 +1440,10 @@ pub(crate) struct ValidationCfg {
     /// where there are some.
     escapes: Option<[Values; Width::COUNT]>,
     non_zero: bool,
+    /// The callbacks resolve through an expression-local import
+    /// (`zz_hide::callback`): the code is hidden and no generic parameter
+    /// must win over a caller's item.
+    isolated: bool,
 }
 
 /// `refine = SET`, or `refine = [domain = SET, valid = CALLBACKS]`: the
@@ -1494,6 +1498,40 @@ impl Parse for Refine {
 }
 
 impl ValidationCfg {
+    /// Calls each callback through an expression-local import from here
+    /// on ([`crate::zmachinery::zz_hide::callback`]).
+    pub(crate) fn isolate_callbacks(&mut self) {
+        self.isolated = true;
+        if let Some(api) = &mut self.api {
+            api.isolate_callbacks();
+        }
+    }
+
+    /// The call of `callback` on `value`.
+    pub(crate) fn call(
+        &self,
+        callback: &Path,
+        value: &TokenStream,
+    ) -> TokenStream {
+        return match self.isolated {
+            true => {
+                let callback = crate::zmachinery::zz_hide::callback(callback);
+                quote! { #callback(#value) }
+            }
+            false => quote! { #callback(#value) },
+        };
+    }
+
+    /// `callbacks` as a validation of `value` without a domain.
+    pub(crate) fn calls(
+        &self,
+        callbacks: &[Path],
+        value: &TokenStream,
+    ) -> Validation {
+        let calls = callbacks.iter().map(|it| self.call(it, value));
+        return Validation::calls(calls.collect());
+    }
+
     /// The validation of `value`: the domain first, then callbacks in
     /// declaration order (ADR 0002), so callbacks only see values the domain
     /// admits.
@@ -1506,7 +1544,11 @@ impl ValidationCfg {
             domain.is_some() || (self.domain.is_none() && !self.non_zero),
             "validation is emitted after the domain is resolved"
         );
-        return Validation::new(domain, &self.callbacks, value);
+        let calls = self.callbacks.iter().map(|it| self.call(it, value));
+        return Validation {
+            domain,
+            callbacks: calls.collect(),
+        };
     }
 
     /// `emit` as one call of `function` on `value`: the owner's function
@@ -1536,7 +1578,8 @@ impl ValidationCfg {
             .map(|it| it.emit_skipping(value, |index| implied(first + index)));
         let callbacks = self.callbacks.iter().enumerate().map(|(i, it)| {
             let skip = implied(i);
-            return quote! { (#skip || #it(#value)) };
+            let call = self.call(it, value);
+            return quote! { (#skip || #call) };
         });
         return Validation {
             domain,

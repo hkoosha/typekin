@@ -4,10 +4,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    quote,
-};
+use quote::ToTokens;
 use syn::Path;
 use syn::ext::IdentExt as _;
 use syn::parse::{
@@ -42,6 +39,7 @@ use crate::zmachinery::zz_lib::{
     Named as _,
     ValidationCfg,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     FnName,

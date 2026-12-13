@@ -119,6 +119,60 @@ expresses something a profile does not.
   turned it on, and is an error where a `with` asks for it. An explicit `without` of something that is off anyway stays
   accepted.
 
+## Evidence
+
+Measured 2026-12-13 with `xscript/phase8_bench/bench.py --runs 5` (the harness of FIX_UB §2.1): per shape, a library
+crate of 100 `u32` declarations; dependencies built, then five rounds that `touch` `lib.rs` and time
+`cargo +nightly check` (dev profile, proc macro unoptimized) on every crate in turn; the least and median of the five
+rounds, and the lines and bytes of every `#[typekin::*]` expansion from `-Zmacro-stats`. rustc 1.102.0-nightly
+(fb83c26bd 2026-12-12), x86_64-unknown-linux-gnu. The trees are `cf7f0a0` (before the cuts of 2026-12-12), `0720b2a`
+(the cuts, committed together with the standard traits and the performance work of the same plan), and the working tree
+of 2026-12-13 on `0720b2a` ("current"). A second run of the script agreed to within 0.2 s on every row, with the same
+expansion sizes.
+
+**The four opt-in groups.** On one tree, the default against `with = core_<group>`, which turns the cut back on and so
+measures exactly it (`cargo check` least / median in seconds, expansion in bytes):
+
++----------------------------------+-------------+------------+-------------+------------+
+| 100 `u32` declarations           | `0720b2a` s | bytes      | current s   | bytes      |
++==================================+============:+===========:+============:+===========:+
+| `integral`                       | 1.70 / 1.76 | 8,634,850  | 2.63 / 2.69 | 8,399,630  |
++----------------------------------+-------------+------------+-------------+------------+
+| `integral(with = core_wrapping)` | 1.83 / 1.88 | 9,267,850  | 2.83 / 2.84 | 9,024,630  |
++----------------------------------+-------------+------------+-------------+------------+
+| `with = core_saturating`         | 1.77 / 1.79 | 8,851,750  | 2.74 / 2.75 | 8,613,530  |
++----------------------------------+-------------+------------+-------------+------------+
+| `with = core_overflowing`        | 1.82 / 1.85 | 9,097,850  | 2.82 / 2.86 | 8,847,430  |
++----------------------------------+-------------+------------+-------------+------------+
+| `with = core_strict`             | 1.77 / 1.82 | 8,948,650  | 2.76 / 2.79 | 8,709,430  |
++----------------------------------+-------------+------------+-------------+------------+
+| all four                         | 2.01 / 2.05 | 10,261,550 | 3.11 / 3.12 | 9,996,130  |
++----------------------------------+-------------+------------+-------------+------------+
+| `integral(domain = 1..=N)`       | 2.17 / 2.28 | 11,086,917 | 3.29 / 3.37 | 10,769,905 |
++----------------------------------+-------------+------------+-------------+------------+
+| the same with all four           | 2.59 / 2.65 | 13,592,311 | 3.98 / 4.01 | 13,236,699 |
++----------------------------------+-------------+------------+-------------+------------+
+
+Leaving the four groups off saves 15% of the check (0.31 s of 2.01 s; current 0.48 s of 3.11 s) and 16% of the expansion
+on an unvalidated `u32`, and 16–17% of the check (0.42 s; current 0.69 s) and 18% of the expansion on a validated one.
+`core_wrapping` is the largest group (7.3% of the default's expansion), `core_saturating` the smallest (2.5%).
+
+**The rest of the commit, `lo{N}`/`hi{N}` among it.** No flag restores the aliases. `cf7f0a0`'s default `u32` (2.03 /
+2.07 s, 10,540,570 bytes) against `0720b2a`'s with the four groups back on (2.01 / 2.05 s, 10,261,550 bytes): 0.02 s,
+within noise, and 2.6% of the expansion. That residual holds, beside the aliases, this phase's bit-access `impl` emitted
+only when non-empty and the removed `Gate::NightlyKonst`, the standard-trait work (`From`/`TryFrom` for the primitive in
+place of `Into`/`TryInto`, `u32` shift amounts, `MIN`/`MAX` on unvalidated wrappers), and the performance work (provided
+`Make` methods, fewer blanket `{Op}Rhs` impls, the macro's memoized forms). The aliases alone (`lo16`, `hi16`) are 378
+of the 101,235 bytes of one `u32` declaration expanded at `cf7f0a0` (`bench.py --expand --shape int`,
+`-Zunpretty=expanded`), 0.4%: no measurable compile-time effect. The validated shape agrees: `cf7f0a0` 2.61 / 2.70 s and
+13,639,059 bytes, `0720b2a` with the four groups 2.59 / 2.65 s and 13,592,311 bytes (0.3%, the shared `__is_valid`
+included).
+
+**The current tree's check time.** Current checks each shape 0.6 to 1.1 s per 100 declarations slower than `0720b2a`, at
+a smaller expansion. That is typekin's own work: `cargo +nightly rustc --profile check -- -Ztime-passes` on the `int`
+crate the script writes gives `macro_expand_crate` 1.51 s against 0.62 s (least of two). Compare current only with
+current.
+
 ## Rejected alternatives
 
 - **Check-only friends.** A friend declared with a conversion but no capability got a generated check that named its

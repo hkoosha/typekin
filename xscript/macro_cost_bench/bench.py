@@ -37,6 +37,16 @@ Cases (u32 unless noted):
 - `roster2000`, `roster8000`: one `integral` whose domain is a set of 2000
   or 8000 distinct values;
 - `float4800`: one `f64` `float` whose domain is a union of 4800 intervals.
+
+The shapes of the binding release (ADR 0001), 100 each:
+- `int100`: `integral` without a domain;
+- `float100`: `f64` `float(domain = 0.0..=N)`;
+- `bitflag100`: `bitflag(repr = u8)` enums of three variants;
+- `text100`: `String` `text` with `len` and `chars` constraints;
+- `friend100`: `integral(domain = 1..=N)` with a `Make` friend of a caller
+  type (`Imports::Block`, its scope split around the friend's items);
+- `hole100`: `integral(domain = (1..=N) & !{3})`, whose validation writes
+  `__value != 3`, so the expansion is written twice (`zz_quote::retrying`).
 """
 
 import argparse
@@ -107,6 +117,39 @@ CASES = {
     "pub struct Ro(u32);\n",
     "float4800": lambda: "#[typekin::float(domain = "
     f"{float_union(4800)})]\npub struct Fl(f64);\n",
+    "int100": lambda: repeat(
+        100,
+        lambda it: f"#[typekin::integral]\npub struct I{it}(u32);\n",
+    ),
+    "float100": lambda: repeat(
+        100,
+        lambda it: f"#[typekin::float(domain = 0.0..={it + 2}.0)]\n"
+        f"pub struct F{it}(f64);\n",
+    ),
+    "bitflag100": lambda: repeat(
+        100,
+        lambda it: f"#[typekin::bitflag(repr = u8)]\n"
+        f"pub enum B{it} {{ A = 1, B = 2, C = 4 }}\n",
+    ),
+    "text100": lambda: repeat(
+        100,
+        lambda it: f"#[typekin::text(len = 1..={it + 2}, "
+        "chars = ascii_alphanumeric)]\n"
+        f"pub struct T{it}(String);\n",
+    ),
+    "friend100": lambda: "pub struct Src(pub u32);\n"
+    "impl From<Src> for u32 { fn from(it: Src) -> u32 { it.0 } }\n"
+    + repeat(
+        100,
+        lambda it: f"#[typekin::integral(domain = 1..={it + 2}, "
+        "friend = _(Src) -> Make)]\n"
+        f"pub struct G{it}(u32);\n",
+    ),
+    "hole100": lambda: repeat(
+        100,
+        lambda it: f"#[typekin::integral(domain = (1..={it + 5}) & !{{3}})]\n"
+        f"pub struct H{it}(u32);\n",
+    ),
 }
 
 

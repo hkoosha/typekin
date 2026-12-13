@@ -1,7 +1,8 @@
 //! `with = rt`: the runtime's default methods (`CoreWrapping`, `TryIntoPrim`,
 //! `Counter`, `CoreFloat`, `FloatMath`) inline into the code a hand-written
 //! check gives, and a proven override into the bare operation; its `Rescale`
-//! map (`rt::rescale`) into the code the inline expansion's copy gives. The
+//! map (`rt::rescale`) into the code the inline expansion's copy gives, and
+//! that copy into the hand-written arithmetic of the same map. The
 //! runtime panics through `Option::expect` with the type's message
 //! (the runtime's `fail`), written out here; the probes that panic take their
 //! caller's location (`#[track_caller]`, so the Rust ABI). The code stays safe
@@ -239,6 +240,21 @@ pub fn wrapped_rescale_primitive(it: Gauge) -> u8 {
     return GaugeHalf::rescale(it).raw();
 }
 
+/// `GaugeHalf`'s map written by hand: the source value times the target's
+/// span over the source's, rounded half up, in `u128` as the map computes
+/// it.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn raw_rescale_written(it: Gauge) -> u8 {
+    let product = u128::from(it.raw()) * 100;
+    let (quotient, remainder) = (product / 200, product % 200);
+    let steps = match remainder >= 200 - remainder {
+        true => quotient + 1,
+        false => quotient,
+    };
+    return steps as u8;
+}
+
 /// A primitive-storage target's map with its steps clamped to the target's
 /// span: what an enum-storage target emits, and what a primitive-storage
 /// one does not.
@@ -283,4 +299,12 @@ pub fn main() {
     assert_eq!(wrapped_rescale_primitive(odd), 51);
     assert_eq!(raw_rescale_enum(odd), 51);
     assert_eq!(wrapped_rescale_enum(odd), 51);
+    for raw in 0..=200 {
+        let gauge = Gauge::try_make(raw).unwrap();
+        assert_eq!(
+            raw_rescale_written(gauge),
+            wrapped_rescale_primitive(gauge),
+            "{raw}"
+        );
+    }
 }

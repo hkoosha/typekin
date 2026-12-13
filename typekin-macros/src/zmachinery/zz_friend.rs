@@ -13,8 +13,6 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     format_ident,
-    quote,
-    quote_spanned,
 };
 use syn::parse::{
     Parse,
@@ -40,6 +38,10 @@ use crate::zmachinery::zz_lib::{
     PathIdentity,
     arg_or_list,
     one_or_list,
+};
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_spanned,
 };
 use crate::zmachinery::zz_runner::{
     MkErr,
@@ -1492,7 +1494,7 @@ fn emit_friend_try_make(
         },
         (Some(constructor), Reporting::Instead(_), None) => quote! {
             match #constructor(::core::option::Option::Some(__raw)) {
-                ::core::result::Result::Ok(__it) => {
+                ::core::result::Result::Ok(__it @ _) => {
                     ::core::result::Result::Ok(__it)
                 }
                 ::core::result::Result::Err(_) => {

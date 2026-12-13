@@ -9,16 +9,14 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    quote,
-};
+use quote::ToTokens;
 
 use crate::domain::closure::ClosureOp;
 use crate::zmachinery::zz_lib::{
     Konsts,
     Named,
 };
+use crate::zmachinery::zz_quote::quote;
 
 /// A supported pointer width. Per-width data is a `[T; Width::COUNT]` in
 /// `ALL` order, indexed by `index()`.

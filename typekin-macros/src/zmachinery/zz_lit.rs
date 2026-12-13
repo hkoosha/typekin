@@ -35,7 +35,6 @@ use proc_macro2::{
 use quote::{
     ToTokens,
     format_ident,
-    quote,
 };
 use syn::ext::IdentExt;
 use syn::parse::ParseStream;
@@ -55,6 +54,7 @@ use crate::zmachinery::zz_names::{
     NameKey,
     Names,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
     MkErr,
     snake_case_of,
@@ -571,7 +571,7 @@ impl LitMacro {
         let failure = self.failure();
         let proof = quote! {
             match #ty::#constructor($value) {
-                ::core::option::Option::Some(__proof) => __proof,
+                ::core::option::Option::Some(__proof @ _) => __proof,
                 ::core::option::Option::None => #failure,
             }
         };
@@ -607,7 +607,7 @@ impl LitMacro {
         let failure = self.failure();
         return quote! {
             match #call {
-                ::core::result::Result::Ok(__value) => {
+                ::core::result::Result::Ok(__value @ _) => {
                     #guard
                     __value
                 }

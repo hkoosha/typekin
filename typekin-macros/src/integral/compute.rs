@@ -2,10 +2,7 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::{
-    format_ident,
-    quote,
-};
+use quote::format_ident;
 
 use crate::domain::closure::Rhs;
 use crate::domain::within::Opaque;
@@ -32,6 +29,7 @@ use crate::zmachinery::zz_lib::{
     fail_on_none,
     panic_with,
 };
+use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::{
     Int,
     Num,
@@ -186,7 +184,7 @@ impl Maker {
                         {
                             let mut __items = #items;
                             match __items.next() {
-                                ::core::option::Option::Some(__first) => __items
+                                ::core::option::Option::Some(__first @ _) => __items
                                     .fold(__first, |__folded, __it| __folded #symbol __it),
                                 ::core::option::Option::None => #empty,
                             }
@@ -424,7 +422,7 @@ impl Maker {
         let overflow = panic_with(&overflow);
         return quote! {
             match #checked {
-                ::core::option::Option::Some(__value) => __value,
+                ::core::option::Option::Some(__value @ _) => __value,
                 ::core::option::Option::None if __rhs == 0 => {
                     #zero
                 }
@@ -587,7 +585,7 @@ impl Maker {
                 };
                 let tokens = self.clamped_to_domain(quote! {
                     match #step::#checked(#start, __count) {
-                        ::core::option::Option::Some(__value) => __value,
+                        ::core::option::Option::Some(__value @ _) => __value,
                         ::core::option::Option::None => #end,
                     }
                 });
