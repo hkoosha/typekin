@@ -1,7 +1,7 @@
 # ADR 0038: `typekin-rt`, shared runtime traits (`with = rt`)
 
 - Status: Accepted
-- Date: 2026-11-30 (revised 2026-12-12)
+- Date: 2026-11-30 (revised 2026-12-12; 2026-12-14: the enumeration in `rt::within`)
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade and its `rt*` features), `typekin-rt/src/lib.rs`
   (`fail`), `typekin-rt/src/zz_gen_*.rs` (generated), `typekin-macros/src/zmachinery/rt/` (`base.rs`: `Rt`,
   `RUNTIME_FAILURES`, `BaseParts`; `rows.rs`: `ROW_TRAITS`; `engines.rs`; `render/`, its `ops.rs` the protocol and
@@ -295,19 +295,21 @@ pub trait Construct: Typekin {
 
 ### Proof engines
 
-- `typekin::rt::within` (the `Within` subset check and its refutation messages, ADR 0026) and `typekin::rt::rescale`
-  (the hull of a published form and the linear map, ADR 0027) are `domain/within_const.rs` and
-  `integral/rescale_const.rs`, rendered (`rt/render/engines.rs` into `zz_gen_engines.rs`): stable `const fn`s, the
-  files' item comments as docs. Typekin compiles both files whole and emits them into inline targets as written, so one
-  source serves the macros, the inline expansion, and the runtime.
+- `typekin::rt::within` (the `Within` subset check and its refutation messages, ADR 0026, and the enumeration that
+  proves `prove` entries over `valid` callbacks, ADR 0005 E28) and `typekin::rt::rescale` (the hull of a published form
+  and the linear map, ADR 0027) are `domain/within_const.rs` and `integral/rescale_const.rs`, rendered
+  (`rt/render/engines.rs` into `zz_gen_engines.rs`): stable `const fn`s, the files' item comments as docs. Typekin
+  compiles both files whole and emits them into inline targets as written, so one source serves the macros, the inline
+  expansion, and the runtime.
 - Each file is split into parts under `// ----` headings (`rt/engines.rs`: `Part`), and a target emits the lines above
   the first heading and only the parts it calls: `within`'s messages always, the "outside `min..=max`" step for a packed
   window, the subset check (which takes that step first) where a wrapper source's form or a `typekin` friend's conjuncts
-  are compared; `rescale`'s map always, its hull only for a wrapper source. A `Rescale` target thus emits no subset
-  check for `__typekin_within_explain`, and a primitive-only one no hull helpers. The runtime renders every part.
-- The runtime names only the public items (`subset`, `Verdict`, `refute`, `explain`, `hull`, `Hull`, `Round`, `map`, …;
-  `rt/engines.rs` owns the table, per part); private helpers keep their prefixed names, which keep them apart from
-  locals of the same word.
+  are compared, the enumeration where `prove` lists entries over callbacks; `rescale`'s map always, its hull only for a
+  wrapper source. A `Rescale` target thus emits no subset check for `__typekin_within_explain`, and a primitive-only one
+  no hull helpers. The runtime renders every part.
+- The runtime names only the public items (`subset`, `Verdict`, `refute`, `explain`, `closed`, `Op`, `Policy`,
+  `Operand`, `refute_pair`, `hull`, `Hull`, `Round`, `map`, …; `rt/engines.rs` owns the table, per part); private
+  helpers keep their prefixed names, which keep them apart from locals of the same word.
 - An `rt` target imports the public items of the parts it calls under the names its generated code uses
   (`use ::typekin::rt::within::{subset as __typekin_within_subset, …}`) instead of the inline copy, so the proofs, their
   forcing constants, and their messages are unchanged.
