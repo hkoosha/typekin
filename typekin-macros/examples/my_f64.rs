@@ -1,6 +1,6 @@
 // `without = core_float` drops the generated `core_float` methods, so
 // `Meters` can define its own `signum`.
-#[typekin::float(konst = none, without = core_float)]
+#[typekin::float(konst = none, without = core_float, with = human_readable)]
 pub struct Meters(f64);
 
 impl Meters {

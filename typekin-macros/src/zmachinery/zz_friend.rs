@@ -893,6 +893,32 @@ pub(crate) struct ProtocolCapability {
     pub(crate) name: Ident,
 }
 
+/// The slots of `Rights` in the runtime. `TryMake` follows `Make` even
+/// where the panicking `Make` impl itself is absent.
+#[derive(Clone, Copy)]
+pub(crate) enum Grant {
+    TryMake,
+    Direct(Capability),
+}
+
+impl Grant {
+    pub(crate) const ALL: [Self; 5] = [
+        Self::TryMake,
+        Self::Direct(Capability::Make),
+        Self::Direct(Capability::Math),
+        Self::Direct(Capability::Bit),
+        Self::Direct(Capability::Rel),
+    ];
+
+    #[cfg(test)]
+    pub(crate) fn name(self) -> &'static str {
+        return match self {
+            Self::TryMake => "TryMake",
+            Self::Direct(it) => RuntimeProtocol::capability_trait(it),
+        };
+    }
+}
+
 /// Where a protocol's traits live under `with = rt` (ADR 0038): the
 /// runtime's, under the item's private token.
 #[derive(Clone)]

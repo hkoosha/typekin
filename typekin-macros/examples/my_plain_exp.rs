@@ -8,7 +8,7 @@
 #![feature(derive_const)]
 
 #[doc(hidden)]
-mod __my_plain {
+mod my_plain {
     #[repr(transparent)]
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
@@ -17,6 +17,7 @@ mod __my_plain {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -26,16 +27,16 @@ mod __my_plain {
         if !(align_of::<MyPlain>() == align_of::<i64>()) {
             core::panic!("invalid integral storage alignment");
         };
-        const trait __Seal {
+        const trait Seal {
             fn conv_my_plain(self) -> i64;
         }
-        const trait __Make: [const] __Seal {
+        const trait Make: [const] Seal {
             #[inline(always)]
             fn make(self) -> MyPlain
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_my_plain(self);
+                let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_or_panic(raw);
             }
             #[inline(always)]
@@ -43,91 +44,91 @@ mod __my_plain {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_my_plain(self);
+                let raw = <Self as Seal>::conv_my_plain(self);
                 return MyPlain::_try_make(raw);
             }
         }
-        const trait __Math: [const] __Seal {}
-        const trait __Bit: [const] __Seal {}
-        const trait __Rel: [const] __Seal {}
-        const impl __Seal for MyPlain {
+        const trait Math: [const] Seal {}
+        const trait Bit: [const] Seal {}
+        const trait Rel: [const] Seal {}
+        const impl Seal for MyPlain {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return Self::raw(self);
             }
         }
-        const impl __Make for MyPlain {}
-        const impl __Seal for i16 {
+        const impl Make for MyPlain {}
+        const impl Seal for i16 {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
-        const impl __Make for i16 {}
-        const impl __Seal for i32 {
+        const impl Make for i16 {}
+        const impl Seal for i32 {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
-        const impl __Make for i32 {}
-        const impl __Seal for i64 {
+        const impl Make for i32 {}
+        const impl Seal for i64 {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
-        const impl __Bit for i64 {}
-        const impl __Make for i64 {}
-        const impl __Math for i64 {}
-        const impl __Rel for i64 {}
-        const impl __Seal for i8 {
+        const impl Bit for i64 {}
+        const impl Make for i64 {}
+        const impl Math for i64 {}
+        const impl Rel for i64 {}
+        const impl Seal for i8 {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
-        const impl __Make for i8 {}
-        const impl __Seal for isize {
+        const impl Make for i8 {}
+        const impl Seal for isize {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
-        const impl __Make for isize {}
-        const impl __Seal for u16 {
+        const impl Make for isize {}
+        const impl Seal for u16 {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
-        const impl __Make for u16 {}
-        const impl __Seal for u32 {
+        const impl Make for u16 {}
+        const impl Seal for u32 {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
-        const impl __Make for u32 {}
-        const impl __Seal for u8 {
+        const impl Make for u32 {}
+        const impl Seal for u8 {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
-        const impl __Make for u8 {}
+        const impl Make for u8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        const impl __Seal for usize {
+        const impl Seal for usize {
             #[inline(always)]
             fn conv_my_plain(self) -> i64 {
                 return self as i64;
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        const impl __Make for usize {}
+        const impl Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub const trait __AddRhs {
+        pub const trait AddRhs {
             type Output;
             fn add(
                 lhs: MyPlain,
@@ -142,7 +143,7 @@ mod __my_plain {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub const trait __SubRhs {
+        pub const trait SubRhs {
             type Output;
             fn sub(
                 lhs: MyPlain,
@@ -157,7 +158,7 @@ mod __my_plain {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub const trait __MulRhs {
+        pub const trait MulRhs {
             type Output;
             fn mul(
                 lhs: MyPlain,
@@ -172,7 +173,7 @@ mod __my_plain {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub const trait __DivRhs {
+        pub const trait DivRhs {
             type Output;
             fn div(
                 lhs: MyPlain,
@@ -187,7 +188,7 @@ mod __my_plain {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub const trait __RemRhs {
+        pub const trait RemRhs {
             type Output;
             fn rem(
                 lhs: MyPlain,
@@ -202,7 +203,7 @@ mod __my_plain {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub const trait __BitAndRhs {
+        pub const trait BitAndRhs {
             type Output;
             fn bitand(
                 lhs: MyPlain,
@@ -211,7 +212,7 @@ mod __my_plain {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub const trait __BitOrRhs {
+        pub const trait BitOrRhs {
             type Output;
             fn bitor(
                 lhs: MyPlain,
@@ -220,7 +221,7 @@ mod __my_plain {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub const trait __BitXorRhs {
+        pub const trait BitXorRhs {
             type Output;
             fn bitxor(
                 lhs: MyPlain,
@@ -421,24 +422,18 @@ mod __my_plain {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_ne_bytes(
-                __bytes: [u8; size_of::<i64>()]
-            ) -> Self {
-                return Self::_result_or_panic(i64::from_ne_bytes(__bytes));
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<i64>()]) -> Self {
+                return Self::_result_or_panic(i64::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_be_bytes(
-                __bytes: [u8; size_of::<i64>()]
-            ) -> Self {
-                return Self::_result_or_panic(i64::from_be_bytes(__bytes));
+            pub const fn from_be_bytes(bytes: [u8; size_of::<i64>()]) -> Self {
+                return Self::_result_or_panic(i64::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_le_bytes(
-                __bytes: [u8; size_of::<i64>()]
-            ) -> Self {
-                return Self::_result_or_panic(i64::from_le_bytes(__bytes));
+            pub const fn from_le_bytes(bytes: [u8; size_of::<i64>()]) -> Self {
+                return Self::_result_or_panic(i64::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -567,63 +562,58 @@ mod __my_plain {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_add<__T>(
+            pub const fn checked_add<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __AddRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
             where
-                __T: [const] __AddRhs + [const] core::marker::Destruct,
+                T: [const] AddRhs + [const] core::marker::Destruct,
             {
-                return <__T as __AddRhs>::checked_add(self, rhs);
+                return <T as AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_sub<__T>(
+            pub const fn checked_sub<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __SubRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
             where
-                __T: [const] __SubRhs + [const] core::marker::Destruct,
+                T: [const] SubRhs + [const] core::marker::Destruct,
             {
-                return <__T as __SubRhs>::checked_sub(self, rhs);
+                return <T as SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_mul<__T>(
+            pub const fn checked_mul<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __MulRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
             where
-                __T: [const] __MulRhs + [const] core::marker::Destruct,
+                T: [const] MulRhs + [const] core::marker::Destruct,
             {
-                return <__T as __MulRhs>::checked_mul(self, rhs);
+                return <T as MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_div<__T>(
+            pub const fn checked_div<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __DivRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
             where
-                __T: [const] __DivRhs + [const] core::marker::Destruct,
+                T: [const] DivRhs + [const] core::marker::Destruct,
             {
-                return <__T as __DivRhs>::checked_div(self, rhs);
+                return <T as DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_rem<__T>(
+            pub const fn checked_rem<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __RemRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
             where
-                __T: [const] __RemRhs + [const] core::marker::Destruct,
+                T: [const] RemRhs + [const] core::marker::Destruct,
             {
-                return <__T as __RemRhs>::checked_rem(self, rhs);
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -662,20 +652,18 @@ mod __my_plain {
         impl MyPlain {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn of<__T>(it: __T) -> MyPlain
+            pub const fn of<T>(it: T) -> MyPlain
             where
-                __T: [const] __Make + [const] core::marker::Destruct,
+                T: [const] Make + [const] core::marker::Destruct,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn try_of<__T>(it: __T) -> Result<MyPlain, i64>
+            pub const fn try_of<T>(it: T) -> Result<MyPlain, i64>
             where
-                __T: [const] __Make + [const] core::marker::Destruct,
+                T: [const] Make + [const] core::marker::Destruct,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -690,68 +678,56 @@ mod __my_plain {
             #[cfg(target_pointer_width = "64")]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let it = Self::raw(self);
-                return it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let it = Self::raw(self);
-                return it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let it = Self::raw(self);
-                return it as i128;
+                return Self::raw(self) as i128;
             }
             #[inline(always)]
-            pub const fn try_map<__F>(
+            pub const fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, i64>
             where
-                __F:
-                    [const] FnOnce(i64) -> i64 + [const] core::marker::Destruct,
+                F: [const] FnOnce(i64) -> i64 + [const] core::marker::Destruct,
             {
                 let value = function(Self::raw(self));
                 return Ok(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub const fn map<__F>(
+            pub const fn map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Self
             where
-                __F:
-                    [const] FnOnce(i64) -> i64 + [const] core::marker::Destruct,
+                F: [const] FnOnce(i64) -> i64 + [const] core::marker::Destruct,
             {
                 let value = function(Self::raw(self));
                 return Self(value);
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -763,7 +739,6 @@ mod __my_plain {
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -771,7 +746,6 @@ mod __my_plain {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
@@ -779,7 +753,6 @@ mod __my_plain {
                 return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
@@ -787,7 +760,6 @@ mod __my_plain {
                 return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 let r = Self::raw(self);
                 let t = r as u32;
@@ -795,7 +767,6 @@ mod __my_plain {
                 return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 let r = Self::raw(self);
                 let t = r as u64;
@@ -803,7 +774,6 @@ mod __my_plain {
                 return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 let r = Self::raw(self);
                 let t = r as u128;
@@ -811,7 +781,6 @@ mod __my_plain {
                 return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
@@ -819,7 +788,6 @@ mod __my_plain {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
@@ -827,7 +795,6 @@ mod __my_plain {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
@@ -835,7 +802,6 @@ mod __my_plain {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 let r = Self::raw(self);
                 let t = r as f32;
@@ -847,7 +813,6 @@ mod __my_plain {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 let r = Self::raw(self);
                 let t = r as f64;
@@ -916,14 +881,14 @@ mod __my_plain {
         impl core::str::FromStr for MyPlain {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value =
-                    match <i64 as core::str::FromStr>::from_str(__source) {
-                        Ok(value) => value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <i64 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
                 return Ok(Self(value));
             }
         }
@@ -1042,11 +1007,11 @@ mod __my_plain {
         }
         impl core::hash::Hash for MyPlain {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&self.0, state);
             }
@@ -1061,7 +1026,7 @@ mod __my_plain {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        const impl __AddRhs for MyPlain {
+        const impl AddRhs for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
@@ -1089,7 +1054,6 @@ mod __my_plain {
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Add<MyPlain> for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
@@ -1098,10 +1062,9 @@ mod __my_plain {
                 self,
                 rhs: MyPlain,
             ) -> Self::Output {
-                return <MyPlain as __AddRhs>::add(self, rhs);
+                return <MyPlain as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::AddAssign<MyPlain> for MyPlain {
             #[inline(always)]
             #[track_caller]
@@ -1109,22 +1072,22 @@ mod __my_plain {
                 &mut self,
                 rhs: MyPlain,
             ) {
-                *self = <MyPlain as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        const impl<__T> __AddRhs for __T
+        const impl<T> AddRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
             fn add(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs + rhs;
                 let value = MyPlain::_or_panic(value);
                 return value;
@@ -1133,20 +1096,19 @@ mod __my_plain {
             #[inline(always)]
             fn checked_add(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_add(rhs) {
                     Some(value) => MyPlain::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Add<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
@@ -1155,13 +1117,12 @@ mod __my_plain {
                 self,
                 rhs: i64,
             ) -> Self::Output {
-                return <i64 as __AddRhs>::add(self, rhs);
+                return <i64 as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::AddAssign<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
@@ -1169,10 +1130,10 @@ mod __my_plain {
                 &mut self,
                 rhs: i64,
             ) {
-                *self = <i64 as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        const impl __SubRhs for MyPlain {
+        const impl SubRhs for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
@@ -1200,7 +1161,6 @@ mod __my_plain {
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Sub<MyPlain> for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
@@ -1209,10 +1169,9 @@ mod __my_plain {
                 self,
                 rhs: MyPlain,
             ) -> Self::Output {
-                return <MyPlain as __SubRhs>::sub(self, rhs);
+                return <MyPlain as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::SubAssign<MyPlain> for MyPlain {
             #[inline(always)]
             #[track_caller]
@@ -1220,22 +1179,22 @@ mod __my_plain {
                 &mut self,
                 rhs: MyPlain,
             ) {
-                *self = <MyPlain as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        const impl<__T> __SubRhs for __T
+        const impl<T> SubRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs - rhs;
                 let value = MyPlain::_or_panic(value);
                 return value;
@@ -1244,20 +1203,19 @@ mod __my_plain {
             #[inline(always)]
             fn checked_sub(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_sub(rhs) {
                     Some(value) => MyPlain::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Sub<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
@@ -1266,13 +1224,12 @@ mod __my_plain {
                 self,
                 rhs: i64,
             ) -> Self::Output {
-                return <i64 as __SubRhs>::sub(self, rhs);
+                return <i64 as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::SubAssign<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
@@ -1280,10 +1237,10 @@ mod __my_plain {
                 &mut self,
                 rhs: i64,
             ) {
-                *self = <i64 as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        const impl __MulRhs for MyPlain {
+        const impl MulRhs for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
@@ -1311,7 +1268,6 @@ mod __my_plain {
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Mul<MyPlain> for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
@@ -1320,10 +1276,9 @@ mod __my_plain {
                 self,
                 rhs: MyPlain,
             ) -> Self::Output {
-                return <MyPlain as __MulRhs>::mul(self, rhs);
+                return <MyPlain as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::MulAssign<MyPlain> for MyPlain {
             #[inline(always)]
             #[track_caller]
@@ -1331,22 +1286,22 @@ mod __my_plain {
                 &mut self,
                 rhs: MyPlain,
             ) {
-                *self = <MyPlain as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        const impl<__T> __MulRhs for __T
+        const impl<T> MulRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs * rhs;
                 let value = MyPlain::_or_panic(value);
                 return value;
@@ -1355,20 +1310,19 @@ mod __my_plain {
             #[inline(always)]
             fn checked_mul(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_mul(rhs) {
                     Some(value) => MyPlain::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Mul<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
@@ -1377,13 +1331,12 @@ mod __my_plain {
                 self,
                 rhs: i64,
             ) -> Self::Output {
-                return <i64 as __MulRhs>::mul(self, rhs);
+                return <i64 as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::MulAssign<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
@@ -1391,10 +1344,10 @@ mod __my_plain {
                 &mut self,
                 rhs: i64,
             ) {
-                *self = <i64 as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        const impl __DivRhs for MyPlain {
+        const impl DivRhs for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
@@ -1422,7 +1375,6 @@ mod __my_plain {
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Div<MyPlain> for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
@@ -1431,10 +1383,9 @@ mod __my_plain {
                 self,
                 rhs: MyPlain,
             ) -> Self::Output {
-                return <MyPlain as __DivRhs>::div(self, rhs);
+                return <MyPlain as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::DivAssign<MyPlain> for MyPlain {
             #[inline(always)]
             #[track_caller]
@@ -1442,22 +1393,22 @@ mod __my_plain {
                 &mut self,
                 rhs: MyPlain,
             ) {
-                *self = <MyPlain as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        const impl<__T> __DivRhs for __T
+        const impl<T> DivRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
             fn div(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs / rhs;
                 let value = MyPlain::_or_panic(value);
                 return value;
@@ -1466,20 +1417,19 @@ mod __my_plain {
             #[inline(always)]
             fn checked_div(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_div(rhs) {
                     Some(value) => MyPlain::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Div<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
@@ -1488,13 +1438,12 @@ mod __my_plain {
                 self,
                 rhs: i64,
             ) -> Self::Output {
-                return <i64 as __DivRhs>::div(self, rhs);
+                return <i64 as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::DivAssign<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
@@ -1502,10 +1451,10 @@ mod __my_plain {
                 &mut self,
                 rhs: i64,
             ) {
-                *self = <i64 as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        const impl __RemRhs for MyPlain {
+        const impl RemRhs for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
@@ -1533,7 +1482,6 @@ mod __my_plain {
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Rem<MyPlain> for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
@@ -1542,10 +1490,9 @@ mod __my_plain {
                 self,
                 rhs: MyPlain,
             ) -> Self::Output {
-                return <MyPlain as __RemRhs>::rem(self, rhs);
+                return <MyPlain as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::RemAssign<MyPlain> for MyPlain {
             #[inline(always)]
             #[track_caller]
@@ -1553,22 +1500,22 @@ mod __my_plain {
                 &mut self,
                 rhs: MyPlain,
             ) {
-                *self = <MyPlain as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
-        const impl<__T> __RemRhs for __T
+        const impl<T> RemRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs % rhs;
                 let value = MyPlain::_or_panic(value);
                 return value;
@@ -1577,20 +1524,19 @@ mod __my_plain {
             #[inline(always)]
             fn checked_rem(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_rem(rhs) {
                     Some(value) => MyPlain::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Rem<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
@@ -1599,13 +1545,12 @@ mod __my_plain {
                 self,
                 rhs: i64,
             ) -> Self::Output {
-                return <i64 as __RemRhs>::rem(self, rhs);
+                return <i64 as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::RemAssign<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
@@ -1613,10 +1558,10 @@ mod __my_plain {
                 &mut self,
                 rhs: i64,
             ) {
-                *self = <i64 as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
-        const impl __BitAndRhs for MyPlain {
+        const impl BitAndRhs for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
             fn bitand(
@@ -1630,7 +1575,6 @@ mod __my_plain {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAnd<MyPlain> for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
@@ -1638,40 +1582,38 @@ mod __my_plain {
                 self,
                 rhs: MyPlain,
             ) -> Self::Output {
-                return <MyPlain as __BitAndRhs>::bitand(self, rhs);
+                return <MyPlain as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<MyPlain> for MyPlain {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
                 rhs: MyPlain,
             ) {
-                *self = <MyPlain as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        const impl<__T> __BitAndRhs for __T
+        const impl<T> BitAndRhs for T
         where
-            __T: __Bit + [const] __Seal + [const] core::marker::Destruct,
+            T: Bit + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
             fn bitand(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs & rhs;
                 let value = MyPlain::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAnd<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
@@ -1679,23 +1621,22 @@ mod __my_plain {
                 self,
                 rhs: i64,
             ) -> Self::Output {
-                return <i64 as __BitAndRhs>::bitand(self, rhs);
+                return <i64 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
                 rhs: i64,
             ) {
-                *self = <i64 as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        const impl __BitOrRhs for MyPlain {
+        const impl BitOrRhs for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
             fn bitor(
@@ -1709,7 +1650,6 @@ mod __my_plain {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOr<MyPlain> for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
@@ -1717,40 +1657,38 @@ mod __my_plain {
                 self,
                 rhs: MyPlain,
             ) -> Self::Output {
-                return <MyPlain as __BitOrRhs>::bitor(self, rhs);
+                return <MyPlain as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<MyPlain> for MyPlain {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
                 rhs: MyPlain,
             ) {
-                *self = <MyPlain as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        const impl<__T> __BitOrRhs for __T
+        const impl<T> BitOrRhs for T
         where
-            __T: __Bit + [const] __Seal + [const] core::marker::Destruct,
+            T: Bit + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
             fn bitor(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs | rhs;
                 let value = MyPlain::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOr<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
@@ -1758,23 +1696,22 @@ mod __my_plain {
                 self,
                 rhs: i64,
             ) -> Self::Output {
-                return <i64 as __BitOrRhs>::bitor(self, rhs);
+                return <i64 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
                 rhs: i64,
             ) {
-                *self = <i64 as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        const impl __BitXorRhs for MyPlain {
+        const impl BitXorRhs for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
             fn bitxor(
@@ -1788,7 +1725,6 @@ mod __my_plain {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXor<MyPlain> for MyPlain {
             type Output = MyPlain;
             #[inline(always)]
@@ -1796,40 +1732,38 @@ mod __my_plain {
                 self,
                 rhs: MyPlain,
             ) -> Self::Output {
-                return <MyPlain as __BitXorRhs>::bitxor(self, rhs);
+                return <MyPlain as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<MyPlain> for MyPlain {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
                 rhs: MyPlain,
             ) {
-                *self = <MyPlain as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
-        const impl<__T> __BitXorRhs for __T
+        const impl<T> BitXorRhs for T
         where
-            __T: __Bit + [const] __Seal + [const] core::marker::Destruct,
+            T: Bit + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
             fn bitxor(
                 lhs: MyPlain,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyPlain::raw(lhs);
-                let rhs = __Seal::conv_my_plain(rhs);
+                let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs ^ rhs;
                 let value = MyPlain::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXor<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = MyPlain;
             #[inline(always)]
@@ -1837,20 +1771,19 @@ mod __my_plain {
                 self,
                 rhs: i64,
             ) -> Self::Output {
-                return <i64 as __BitXorRhs>::bitxor(self, rhs);
+                return <i64 as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct,
+            i64: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
                 rhs: i64,
             ) {
-                *self = <i64 as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
         const impl core::ops::Shl<u32> for MyPlain {
@@ -1873,9 +1806,7 @@ mod __my_plain {
                 &mut self,
                 rhs: u32,
             ) {
-                let lhs = Self::raw(*self);
-                let value = lhs << rhs;
-                *self = Self::_or_panic(value);
+                *self = *self << rhs;
             }
         }
         const impl core::ops::Shr<u32> for MyPlain {
@@ -1898,9 +1829,7 @@ mod __my_plain {
                 &mut self,
                 rhs: u32,
             ) {
-                let lhs = Self::raw(*self);
-                let value = lhs >> rhs;
-                *self = Self::_or_panic(value);
+                *self = *self >> rhs;
             }
         }
         const impl core::ops::Neg for MyPlain {
@@ -1964,7 +1893,7 @@ mod __my_plain {
         }
         const impl PartialEq<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct + Copy,
+            i64: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -1972,13 +1901,13 @@ mod __my_plain {
                 rhs: &i64,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <i64 as __Seal>::conv_my_plain(*rhs);
+                let rhs = <i64 as Seal>::conv_my_plain(*rhs);
                 return lhs == rhs;
             }
         }
         const impl PartialOrd<i64> for MyPlain
         where
-            i64: [const] __Seal + [const] core::marker::Destruct + Copy,
+            i64: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -1986,7 +1915,7 @@ mod __my_plain {
                 rhs: &i64,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <i64 as __Seal>::conv_my_plain(*rhs);
+                let rhs = <i64 as Seal>::conv_my_plain(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -1994,30 +1923,28 @@ mod __my_plain {
                 &self,
                 rhs: &i64,
             ) -> bool {
-                return Self::raw(*self) < <i64 as __Seal>::conv_my_plain(*rhs);
+                return Self::raw(*self) < <i64 as Seal>::conv_my_plain(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &i64,
             ) -> bool {
-                return Self::raw(*self)
-                    <= <i64 as __Seal>::conv_my_plain(*rhs);
+                return Self::raw(*self) <= <i64 as Seal>::conv_my_plain(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &i64,
             ) -> bool {
-                return Self::raw(*self) > <i64 as __Seal>::conv_my_plain(*rhs);
+                return Self::raw(*self) > <i64 as Seal>::conv_my_plain(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &i64,
             ) -> bool {
-                return Self::raw(*self)
-                    >= <i64 as __Seal>::conv_my_plain(*rhs);
+                return Self::raw(*self) >= <i64 as Seal>::conv_my_plain(*rhs);
             }
         }
         const impl PartialOrd for MyPlain {
@@ -2062,7 +1989,7 @@ mod __my_plain {
     };
 }
 #[allow(unused_imports)]
-pub use __my_plain::MyPlain;
+pub use my_plain::MyPlain;
 
 fn main() {
     println!("{:?}", MyPlain::make(123));

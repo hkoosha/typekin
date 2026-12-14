@@ -11,7 +11,7 @@
 use core::mem::size_of;
 
 #[doc(hidden)]
-mod __reading {
+mod reading {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -22,13 +22,13 @@ mod __reading {
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! __typekin_reading_357230987c50cc04 {
+    macro_rules! typekin_reading_357230987c50cc04 {
         (const $value: expr) => {
             const {
                 match Reading::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_357230987c50cc04();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_357230987c50cc04();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -41,11 +41,11 @@ mod __reading {
             }
         };
         ($value: expr) => {{
-            const __TYPEKIN_LIT_357230987C50CC04: Reading =
+            const TYPEKIN_LIT_357230987C50CC04: Reading =
                 match Reading::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_357230987c50cc04();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_357230987c50cc04();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -55,21 +55,22 @@ mod __reading {
                         ),
                     ),
                 };
-            __TYPEKIN_LIT_357230987C50CC04
+            TYPEKIN_LIT_357230987C50CC04
         }};
     }
     #[doc = " Builds a [`Reading`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `reading!(value)` uses a `const` item, checked by `cargo check`; `reading!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use __typekin_reading_357230987c50cc04 as reading;
+    pub use typekin_reading_357230987c50cc04 as reading;
     impl Reading {
         #[doc(hidden)]
         #[inline(always)]
-        pub const fn __typekin_lit_357230987c50cc04(&self) {}
+        pub const fn typekin_lit_357230987c50cc04(&self) {}
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -79,17 +80,17 @@ mod __reading {
         if !(align_of::<Reading>() == align_of::<u32>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_reading(self) -> u32;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Reading
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_reading(self);
+                let raw = <Self as Seal>::conv_reading(self);
                 return Reading::_or_panic(raw);
             }
             #[inline(always)]
@@ -98,32 +99,32 @@ mod __reading {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_reading(self);
+                let raw = <Self as Seal>::conv_reading(self);
                 return Reading::_try_make(raw);
             }
         }
-        trait __Math: __Seal {}
-        trait __Bit: __Seal {}
-        trait __Rel: __Seal {}
-        impl __Seal for Reading {
+        trait Math: Seal {}
+        trait Bit: Seal {}
+        trait Rel: Seal {}
+        impl Seal for Reading {
             #[inline(always)]
             fn conv_reading(self) -> u32 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Reading {}
-        impl __Seal for u32 {
+        impl Make for Reading {}
+        impl Seal for u32 {
             #[inline(always)]
             fn conv_reading(self) -> u32 {
                 return self as u32;
             }
         }
-        impl __Bit for u32 {}
-        impl __Math for u32 {}
-        impl __Rel for u32 {}
+        impl Bit for u32 {}
+        impl Math for u32 {}
+        impl Rel for u32 {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __AddRhs {
+        pub trait AddRhs {
             type Output;
             fn add(
                 lhs: Reading,
@@ -138,7 +139,7 @@ mod __reading {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __SubRhs {
+        pub trait SubRhs {
             type Output;
             fn sub(
                 lhs: Reading,
@@ -153,7 +154,7 @@ mod __reading {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __MulRhs {
+        pub trait MulRhs {
             type Output;
             fn mul(
                 lhs: Reading,
@@ -168,7 +169,7 @@ mod __reading {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __DivRhs {
+        pub trait DivRhs {
             type Output;
             fn div(
                 lhs: Reading,
@@ -183,7 +184,7 @@ mod __reading {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __RemRhs {
+        pub trait RemRhs {
             type Output;
             fn rem(
                 lhs: Reading,
@@ -198,7 +199,7 @@ mod __reading {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitAndRhs {
+        pub trait BitAndRhs {
             type Output;
             fn bitand(
                 lhs: Reading,
@@ -213,7 +214,7 @@ mod __reading {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitOrRhs {
+        pub trait BitOrRhs {
             type Output;
             fn bitor(
                 lhs: Reading,
@@ -228,7 +229,7 @@ mod __reading {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitXorRhs {
+        pub trait BitXorRhs {
             type Output;
             fn bitxor(
                 lhs: Reading,
@@ -553,26 +554,20 @@ mod __reading {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_ne_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_ne_bytes(__bytes));
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_be_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_be_bytes(__bytes));
+            pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_le_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_le_bytes(__bytes));
+            pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -822,106 +817,98 @@ mod __reading {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_add<__T>(
+            pub fn checked_add<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __AddRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
             where
-                __T: __AddRhs,
+                T: AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, rhs);
+                return <T as AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_sub<__T>(
+            pub fn checked_sub<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __SubRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
             where
-                __T: __SubRhs,
+                T: SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, rhs);
+                return <T as SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_mul<__T>(
+            pub fn checked_mul<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __MulRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
             where
-                __T: __MulRhs,
+                T: MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, rhs);
+                return <T as MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_div<__T>(
+            pub fn checked_div<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __DivRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
             where
-                __T: __DivRhs,
+                T: DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, rhs);
+                return <T as DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_rem<__T>(
+            pub fn checked_rem<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __RemRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
             where
-                __T: __RemRhs,
+                T: RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, rhs);
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitand<__T>(
+            pub fn checked_bitand<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitAndRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitAndRhs>::Value>
             where
-                __T: __BitAndRhs,
+                T: BitAndRhs,
             {
-                return <__T as __BitAndRhs>::checked_bitand(self, rhs);
+                return <T as BitAndRhs>::checked_bitand(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitor<__T>(
+            pub fn checked_bitor<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitOrRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitOrRhs>::Value>
             where
-                __T: __BitOrRhs,
+                T: BitOrRhs,
             {
-                return <__T as __BitOrRhs>::checked_bitor(self, rhs);
+                return <T as BitOrRhs>::checked_bitor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitxor<__T>(
+            pub fn checked_bitxor<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitXorRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitXorRhs>::Value>
             where
-                __T: __BitXorRhs,
+                T: BitXorRhs,
             {
-                return <__T as __BitXorRhs>::checked_bitxor(self, rhs);
+                return <T as BitXorRhs>::checked_bitxor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -965,21 +952,19 @@ mod __reading {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> Reading
+            pub fn of<T>(it: T) -> Reading
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<Reading, u32>
+            pub fn try_of<T>(it: T) -> Result<Reading, u32>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -1002,69 +987,53 @@ mod __reading {
             ))]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let it = Self::raw(self);
-                return it as usize;
+                return Self::raw(self) as usize;
             }
             #[cfg(target_pointer_width = "64")]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let it = Self::raw(self);
-                return it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let it = Self::raw(self);
-                return it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let it = Self::raw(self);
-                return it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let it = Self::raw(self);
-                return it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let it = Self::raw(self);
-                return it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let it = Self::raw(self);
-                return it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, u32>
             where
-                __F: FnOnce(u32) -> u32,
+                F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
                 return if value <= 4_000_000_000 {
@@ -1088,12 +1057,12 @@ mod __reading {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(u32) -> u32,
+                F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
                 return if value <= 4_000_000_000 {
@@ -1119,49 +1088,40 @@ mod __reading {
                 target_pointer_width = "64"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 return Ok(Self::raw(self) as u32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -1173,7 +1133,6 @@ mod __reading {
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -1181,7 +1140,6 @@ mod __reading {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
@@ -1189,7 +1147,6 @@ mod __reading {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
@@ -1197,7 +1154,6 @@ mod __reading {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
@@ -1205,7 +1161,6 @@ mod __reading {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
@@ -1213,7 +1168,6 @@ mod __reading {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
@@ -1221,7 +1175,6 @@ mod __reading {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 let r = Self::raw(self);
                 let t = r as f32;
@@ -1259,7 +1212,7 @@ mod __reading {
             #[track_caller]
             pub const fn make_clamped(raw: u32) -> Self {
                 let raw = if raw > 4000000000 { 4000000000 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Self({
                     let value = {
                         let raw: u32 = raw;
@@ -1299,7 +1252,7 @@ mod __reading {
                 };
                 let raw = rounded as u32;
                 let raw = if raw > 4000000000 { 4000000000 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Some(Self({
                     let value = {
                         let raw: u32 = raw;
@@ -1313,7 +1266,7 @@ mod __reading {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(value: u32) -> bool {
+            const fn is_valid(value: u32) -> bool {
                 return value <= 4_000_000_000;
             }
             #[inline(always)]
@@ -1386,7 +1339,7 @@ mod __reading {
             #[track_caller]
             pub(self) const fn _proven(raw: u32) -> Self {
                 debug_assert!(
-                    Self::__is_valid(raw),
+                    Self::is_valid(raw),
                     "typekin closure proof violated",
                 );
                 return Self({
@@ -1482,7 +1435,6 @@ mod __reading {
                 return Some(Self::_proven(value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
         impl Reading {
             #[must_use]
             #[inline(always)]
@@ -1525,14 +1477,14 @@ mod __reading {
             type Err = ();
             #[inline(always)]
             #[track_caller]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value =
-                    match <u32 as core::str::FromStr>::from_str(__source) {
-                        Ok(value) => value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
                 return if value <= 4_000_000_000 {
                     Ok(Self({
                         let value = {
@@ -1687,11 +1639,11 @@ mod __reading {
         }
         impl core::hash::Hash for Reading {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &{
@@ -1722,7 +1674,7 @@ mod __reading {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl __AddRhs for Reading {
+        impl AddRhs for Reading {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
@@ -1751,7 +1703,6 @@ mod __reading {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<Reading> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -1760,10 +1711,9 @@ mod __reading {
                 self,
                 rhs: Reading,
             ) -> Self::Output {
-                return <Reading as __AddRhs>::add(self, rhs);
+                return <Reading as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::AddAssign<Reading> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -1771,22 +1721,22 @@ mod __reading {
                 &mut self,
                 rhs: Reading,
             ) {
-                *self = <Reading as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        impl<__T> __AddRhs for __T
+        impl<T> AddRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
             fn add(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 let value = lhs + rhs;
                 let value = Reading::_or_panic(value);
                 return value;
@@ -1796,17 +1746,16 @@ mod __reading {
             #[track_caller]
             fn checked_add(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 return match lhs.checked_add(rhs) {
                     Some(value) => Reading::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<u32> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -1815,10 +1764,9 @@ mod __reading {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __AddRhs>::add(self, rhs);
+                return <u32 as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::AddAssign<u32> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -1826,10 +1774,10 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        impl __SubRhs for Reading {
+        impl SubRhs for Reading {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
@@ -1859,7 +1807,6 @@ mod __reading {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<Reading> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -1868,10 +1815,9 @@ mod __reading {
                 self,
                 rhs: Reading,
             ) -> Self::Output {
-                return <Reading as __SubRhs>::sub(self, rhs);
+                return <Reading as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::SubAssign<Reading> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -1879,22 +1825,22 @@ mod __reading {
                 &mut self,
                 rhs: Reading,
             ) {
-                *self = <Reading as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        impl<__T> __SubRhs for __T
+        impl<T> SubRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 let value = lhs - rhs;
                 let value = Reading::_or_panic(value);
                 return value;
@@ -1905,17 +1851,16 @@ mod __reading {
             #[track_caller]
             fn checked_sub(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 return match lhs.checked_sub(rhs) {
                     Some(value) => Reading::_make_proven(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<u32> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -1924,10 +1869,9 @@ mod __reading {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __SubRhs>::sub(self, rhs);
+                return <u32 as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::SubAssign<u32> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -1935,10 +1879,10 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        impl __MulRhs for Reading {
+        impl MulRhs for Reading {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
@@ -1967,7 +1911,6 @@ mod __reading {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<Reading> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -1976,10 +1919,9 @@ mod __reading {
                 self,
                 rhs: Reading,
             ) -> Self::Output {
-                return <Reading as __MulRhs>::mul(self, rhs);
+                return <Reading as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::MulAssign<Reading> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -1987,22 +1929,22 @@ mod __reading {
                 &mut self,
                 rhs: Reading,
             ) {
-                *self = <Reading as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        impl<__T> __MulRhs for __T
+        impl<T> MulRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 let value = lhs * rhs;
                 let value = Reading::_or_panic(value);
                 return value;
@@ -2012,17 +1954,16 @@ mod __reading {
             #[track_caller]
             fn checked_mul(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 return match lhs.checked_mul(rhs) {
                     Some(value) => Reading::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<u32> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2031,10 +1972,9 @@ mod __reading {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __MulRhs>::mul(self, rhs);
+                return <u32 as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::MulAssign<u32> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -2042,10 +1982,10 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        impl __DivRhs for Reading {
+        impl DivRhs for Reading {
             type Output = Reading;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2076,7 +2016,6 @@ mod __reading {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<Reading> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2085,10 +2024,9 @@ mod __reading {
                 self,
                 rhs: Reading,
             ) -> Self::Output {
-                return <Reading as __DivRhs>::div(self, rhs);
+                return <Reading as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::DivAssign<Reading> for Reading {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2097,12 +2035,12 @@ mod __reading {
                 &mut self,
                 rhs: Reading,
             ) {
-                *self = <Reading as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        impl<__T> __DivRhs for __T
+        impl<T> DivRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Reading;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
@@ -2110,10 +2048,10 @@ mod __reading {
             #[track_caller]
             fn div(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 let value = lhs / rhs;
                 let value = Reading::_proven(value);
                 return value;
@@ -2124,17 +2062,16 @@ mod __reading {
             #[track_caller]
             fn checked_div(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 return match lhs.checked_div(rhs) {
                     Some(value) => Reading::_make_proven(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<u32> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2143,10 +2080,9 @@ mod __reading {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __DivRhs>::div(self, rhs);
+                return <u32 as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::DivAssign<u32> for Reading {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2155,10 +2091,10 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        impl __RemRhs for Reading {
+        impl RemRhs for Reading {
             type Output = Reading;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2189,7 +2125,6 @@ mod __reading {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<Reading> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2198,10 +2133,9 @@ mod __reading {
                 self,
                 rhs: Reading,
             ) -> Self::Output {
-                return <Reading as __RemRhs>::rem(self, rhs);
+                return <Reading as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::RemAssign<Reading> for Reading {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2210,12 +2144,12 @@ mod __reading {
                 &mut self,
                 rhs: Reading,
             ) {
-                *self = <Reading as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
-        impl<__T> __RemRhs for __T
+        impl<T> RemRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Reading;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
@@ -2223,10 +2157,10 @@ mod __reading {
             #[track_caller]
             fn rem(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 let value = lhs % rhs;
                 let value = Reading::_proven(value);
                 return value;
@@ -2237,17 +2171,16 @@ mod __reading {
             #[track_caller]
             fn checked_rem(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 return match lhs.checked_rem(rhs) {
                     Some(value) => Reading::_make_proven(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<u32> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2256,10 +2189,9 @@ mod __reading {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __RemRhs>::rem(self, rhs);
+                return <u32 as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::RemAssign<u32> for Reading {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2268,10 +2200,10 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
-        impl __BitAndRhs for Reading {
+        impl BitAndRhs for Reading {
             type Output = Reading;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2302,7 +2234,6 @@ mod __reading {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<Reading> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2311,10 +2242,9 @@ mod __reading {
                 self,
                 rhs: Reading,
             ) -> Self::Output {
-                return <Reading as __BitAndRhs>::bitand(self, rhs);
+                return <Reading as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<Reading> for Reading {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2323,12 +2253,12 @@ mod __reading {
                 &mut self,
                 rhs: Reading,
             ) {
-                *self = <Reading as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        impl<__T> __BitAndRhs for __T
+        impl<T> BitAndRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Reading;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
@@ -2336,10 +2266,10 @@ mod __reading {
             #[track_caller]
             fn bitand(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 let value = lhs & rhs;
                 let value = Reading::_proven(value);
                 return value;
@@ -2350,17 +2280,16 @@ mod __reading {
             #[track_caller]
             fn checked_bitand(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 return match Some(lhs & rhs) {
                     Some(value) => Reading::_make_proven(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<u32> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2369,10 +2298,9 @@ mod __reading {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitAndRhs>::bitand(self, rhs);
+                return <u32 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<u32> for Reading {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -2381,10 +2309,10 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        impl __BitOrRhs for Reading {
+        impl BitOrRhs for Reading {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
@@ -2413,7 +2341,6 @@ mod __reading {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<Reading> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2422,10 +2349,9 @@ mod __reading {
                 self,
                 rhs: Reading,
             ) -> Self::Output {
-                return <Reading as __BitOrRhs>::bitor(self, rhs);
+                return <Reading as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<Reading> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -2433,22 +2359,22 @@ mod __reading {
                 &mut self,
                 rhs: Reading,
             ) {
-                *self = <Reading as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        impl<__T> __BitOrRhs for __T
+        impl<T> BitOrRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 let value = lhs | rhs;
                 let value = Reading::_or_panic(value);
                 return value;
@@ -2458,17 +2384,16 @@ mod __reading {
             #[track_caller]
             fn checked_bitor(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 return match Some(lhs | rhs) {
                     Some(value) => Reading::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<u32> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2477,10 +2402,9 @@ mod __reading {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitOrRhs>::bitor(self, rhs);
+                return <u32 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<u32> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -2488,10 +2412,10 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        impl __BitXorRhs for Reading {
+        impl BitXorRhs for Reading {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
@@ -2520,7 +2444,6 @@ mod __reading {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<Reading> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2529,10 +2452,9 @@ mod __reading {
                 self,
                 rhs: Reading,
             ) -> Self::Output {
-                return <Reading as __BitXorRhs>::bitxor(self, rhs);
+                return <Reading as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<Reading> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -2540,22 +2462,22 @@ mod __reading {
                 &mut self,
                 rhs: Reading,
             ) {
-                *self = <Reading as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
-        impl<__T> __BitXorRhs for __T
+        impl<T> BitXorRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Reading;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 let value = lhs ^ rhs;
                 let value = Reading::_or_panic(value);
                 return value;
@@ -2565,17 +2487,16 @@ mod __reading {
             #[track_caller]
             fn checked_bitxor(
                 lhs: Reading,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Reading::raw(lhs);
-                let rhs = __Seal::conv_reading(rhs);
+                let rhs = Seal::conv_reading(rhs);
                 return match Some(lhs ^ rhs) {
                     Some(value) => Reading::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<u32> for Reading {
             type Output = Reading;
             #[inline(always)]
@@ -2584,10 +2505,9 @@ mod __reading {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitXorRhs>::bitxor(self, rhs);
+                return <u32 as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<u32> for Reading {
             #[inline(always)]
             #[track_caller]
@@ -2595,7 +2515,7 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
         impl core::ops::Shl<u32> for Reading {
@@ -2618,9 +2538,7 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                let lhs = Self::raw(*self);
-                let value = lhs << rhs;
-                *self = Self::_or_panic(value);
+                *self = *self << rhs;
             }
         }
         impl core::ops::Shr<u32> for Reading {
@@ -2645,9 +2563,7 @@ mod __reading {
                 &mut self,
                 rhs: u32,
             ) {
-                let lhs = Self::raw(*self);
-                let value = lhs >> rhs;
-                *self = Self::_proven(value);
+                *self = *self >> rhs;
             }
         }
         impl core::ops::Not for Reading {
@@ -2702,7 +2618,7 @@ mod __reading {
         }
         impl PartialEq<u32> for Reading
         where
-            u32: __Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -2710,13 +2626,13 @@ mod __reading {
                 rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u32 as __Seal>::conv_reading(*rhs);
+                let rhs = <u32 as Seal>::conv_reading(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialOrd<u32> for Reading
         where
-            u32: __Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -2724,7 +2640,7 @@ mod __reading {
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <u32 as __Seal>::conv_reading(*rhs);
+                let rhs = <u32 as Seal>::conv_reading(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -2732,28 +2648,28 @@ mod __reading {
                 &self,
                 rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) < <u32 as __Seal>::conv_reading(*rhs);
+                return Self::raw(*self) < <u32 as Seal>::conv_reading(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) <= <u32 as __Seal>::conv_reading(*rhs);
+                return Self::raw(*self) <= <u32 as Seal>::conv_reading(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) > <u32 as __Seal>::conv_reading(*rhs);
+                return Self::raw(*self) > <u32 as Seal>::conv_reading(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) >= <u32 as __Seal>::conv_reading(*rhs);
+                return Self::raw(*self) >= <u32 as Seal>::conv_reading(*rhs);
             }
         }
         impl PartialOrd for Reading {
@@ -2798,12 +2714,12 @@ mod __reading {
     };
 }
 #[allow(unused_imports)]
-pub use __reading::Reading;
+pub use reading::Reading;
 #[allow(unused_imports)]
-pub use __reading::reading;
+pub use reading::reading;
 
 #[doc(hidden)]
-mod __sample {
+mod sample {
     #[repr(transparent)]
     #[doc = "\n# Domain\n\nValid values: `..=4_000_000_000`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
     #[doc = "\n# Layout\n\nStored as `pattern_type!(u32 is 0..=4000000000)`: only the bit patterns of `0..=4000000000` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
@@ -2811,13 +2727,13 @@ mod __sample {
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! __typekin_sample_2e08014ffea26be8 {
+    macro_rules! typekin_sample_2e08014ffea26be8 {
         (const $value: expr) => {
             const {
                 match Sample::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_2e08014ffea26be8();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_2e08014ffea26be8();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -2830,11 +2746,11 @@ mod __sample {
             }
         };
         ($value: expr) => {{
-            const __TYPEKIN_LIT_2E08014FFEA26BE8: Sample =
+            const TYPEKIN_LIT_2E08014FFEA26BE8: Sample =
                 match Sample::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_2e08014ffea26be8();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_2e08014ffea26be8();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -2844,14 +2760,14 @@ mod __sample {
                         ),
                     ),
                 };
-            __TYPEKIN_LIT_2E08014FFEA26BE8
+            TYPEKIN_LIT_2E08014FFEA26BE8
         }};
     }
     #[doc = " Builds a [`Sample`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `sample!(value)` uses a `const` item, checked by `cargo check`; `sample!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use __typekin_sample_2e08014ffea26be8 as sample;
+    pub use typekin_sample_2e08014ffea26be8 as sample;
     impl Copy for Sample {}
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl Clone for Sample {
@@ -2863,10 +2779,11 @@ mod __sample {
     impl Sample {
         #[doc(hidden)]
         #[inline(always)]
-        pub const fn __typekin_lit_2e08014ffea26be8(&self) {}
+        pub const fn typekin_lit_2e08014ffea26be8(&self) {}
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -2876,17 +2793,17 @@ mod __sample {
         if !(align_of::<Sample>() == align_of::<u32>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_sample(self) -> u32;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Sample
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_sample(self);
+                let raw = <Self as Seal>::conv_sample(self);
                 return Sample::_or_panic(raw);
             }
             #[inline(always)]
@@ -2895,33 +2812,33 @@ mod __sample {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_sample(self);
+                let raw = <Self as Seal>::conv_sample(self);
                 return Sample::_try_make(raw);
             }
         }
-        trait __Math: __Seal {}
-        trait __Bit: __Seal {}
-        trait __Rel: __Seal {}
-        impl __Seal for Sample {
+        trait Math: Seal {}
+        trait Bit: Seal {}
+        trait Rel: Seal {}
+        impl Seal for Sample {
             #[inline(always)]
             fn conv_sample(self) -> u32 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Sample {}
-        impl __Rel for Sample {}
-        impl __Seal for u32 {
+        impl Make for Sample {}
+        impl Rel for Sample {}
+        impl Seal for u32 {
             #[inline(always)]
             fn conv_sample(self) -> u32 {
                 return self as u32;
             }
         }
-        impl __Bit for u32 {}
-        impl __Math for u32 {}
-        impl __Rel for u32 {}
+        impl Bit for u32 {}
+        impl Math for u32 {}
+        impl Rel for u32 {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __AddRhs {
+        pub trait AddRhs {
             type Output;
             fn add(
                 lhs: Sample,
@@ -2936,7 +2853,7 @@ mod __sample {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __SubRhs {
+        pub trait SubRhs {
             type Output;
             fn sub(
                 lhs: Sample,
@@ -2951,7 +2868,7 @@ mod __sample {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __MulRhs {
+        pub trait MulRhs {
             type Output;
             fn mul(
                 lhs: Sample,
@@ -2966,7 +2883,7 @@ mod __sample {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __DivRhs {
+        pub trait DivRhs {
             type Output;
             fn div(
                 lhs: Sample,
@@ -2981,7 +2898,7 @@ mod __sample {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __RemRhs {
+        pub trait RemRhs {
             type Output;
             fn rem(
                 lhs: Sample,
@@ -2996,7 +2913,7 @@ mod __sample {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitAndRhs {
+        pub trait BitAndRhs {
             type Output;
             fn bitand(
                 lhs: Sample,
@@ -3011,7 +2928,7 @@ mod __sample {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitOrRhs {
+        pub trait BitOrRhs {
             type Output;
             fn bitor(
                 lhs: Sample,
@@ -3026,7 +2943,7 @@ mod __sample {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitXorRhs {
+        pub trait BitXorRhs {
             type Output;
             fn bitxor(
                 lhs: Sample,
@@ -3411,26 +3328,20 @@ mod __sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_ne_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_ne_bytes(__bytes));
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_be_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_be_bytes(__bytes));
+            pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_le_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_le_bytes(__bytes));
+            pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -3680,106 +3591,98 @@ mod __sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_add<__T>(
+            pub fn checked_add<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __AddRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
             where
-                __T: __AddRhs,
+                T: AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, rhs);
+                return <T as AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_sub<__T>(
+            pub fn checked_sub<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __SubRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
             where
-                __T: __SubRhs,
+                T: SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, rhs);
+                return <T as SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_mul<__T>(
+            pub fn checked_mul<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __MulRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
             where
-                __T: __MulRhs,
+                T: MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, rhs);
+                return <T as MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_div<__T>(
+            pub fn checked_div<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __DivRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
             where
-                __T: __DivRhs,
+                T: DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, rhs);
+                return <T as DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_rem<__T>(
+            pub fn checked_rem<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __RemRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
             where
-                __T: __RemRhs,
+                T: RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, rhs);
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitand<__T>(
+            pub fn checked_bitand<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitAndRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitAndRhs>::Value>
             where
-                __T: __BitAndRhs,
+                T: BitAndRhs,
             {
-                return <__T as __BitAndRhs>::checked_bitand(self, rhs);
+                return <T as BitAndRhs>::checked_bitand(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitor<__T>(
+            pub fn checked_bitor<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitOrRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitOrRhs>::Value>
             where
-                __T: __BitOrRhs,
+                T: BitOrRhs,
             {
-                return <__T as __BitOrRhs>::checked_bitor(self, rhs);
+                return <T as BitOrRhs>::checked_bitor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitxor<__T>(
+            pub fn checked_bitxor<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitXorRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitXorRhs>::Value>
             where
-                __T: __BitXorRhs,
+                T: BitXorRhs,
             {
-                return <__T as __BitXorRhs>::checked_bitxor(self, rhs);
+                return <T as BitXorRhs>::checked_bitxor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -3823,21 +3726,19 @@ mod __sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> Sample
+            pub fn of<T>(it: T) -> Sample
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<Sample, u32>
+            pub fn try_of<T>(it: T) -> Result<Sample, u32>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -3855,69 +3756,53 @@ mod __sample {
             ))]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let it = Self::raw(self);
-                return it as usize;
+                return Self::raw(self) as usize;
             }
             #[cfg(target_pointer_width = "64")]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let it = Self::raw(self);
-                return it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let it = Self::raw(self);
-                return it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let it = Self::raw(self);
-                return it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let it = Self::raw(self);
-                return it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let it = Self::raw(self);
-                return it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let it = Self::raw(self);
-                return it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, u32>
             where
-                __F: FnOnce(u32) -> u32,
+                F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
                 return if value <= 4_000_000_000 {
@@ -3945,12 +3830,12 @@ mod __sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(u32) -> u32,
+                F: FnOnce(u32) -> u32,
             {
                 let value = function(Self::raw(self));
                 return if value <= 4_000_000_000 {
@@ -3980,49 +3865,40 @@ mod __sample {
                 target_pointer_width = "64"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 return Ok(Self::raw(self) as u32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -4034,7 +3910,6 @@ mod __sample {
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -4042,7 +3917,6 @@ mod __sample {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
@@ -4050,7 +3924,6 @@ mod __sample {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
@@ -4058,7 +3931,6 @@ mod __sample {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
@@ -4066,7 +3938,6 @@ mod __sample {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
@@ -4074,7 +3945,6 @@ mod __sample {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
@@ -4082,7 +3952,6 @@ mod __sample {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 let r = Self::raw(self);
                 let t = r as f32;
@@ -4128,7 +3997,7 @@ mod __sample {
             #[track_caller]
             pub const fn make_clamped(raw: u32) -> Self {
                 let raw = if raw > 4000000000 { 4000000000 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Self({
                     let value: u32 = raw;
                     #[allow(unused_comparisons)]
@@ -4172,7 +4041,7 @@ mod __sample {
                 };
                 let raw = rounded as u32;
                 let raw = if raw > 4000000000 { 4000000000 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Some(Self({
                     let value: u32 = raw;
                     #[allow(unused_comparisons)]
@@ -4190,7 +4059,7 @@ mod __sample {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(value: u32) -> bool {
+            const fn is_valid(value: u32) -> bool {
                 return value <= 4_000_000_000;
             }
             #[inline(always)]
@@ -4275,7 +4144,7 @@ mod __sample {
             #[track_caller]
             pub(self) const fn _proven(raw: u32) -> Self {
                 debug_assert!(
-                    Self::__is_valid(raw),
+                    Self::is_valid(raw),
                     "typekin closure proof violated",
                 );
                 return Self({
@@ -4387,7 +4256,6 @@ mod __sample {
                 return Some(Self::_proven(value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
         impl Sample {
             #[must_use]
             #[inline(always)]
@@ -4430,14 +4298,14 @@ mod __sample {
             type Err = ();
             #[inline(always)]
             #[track_caller]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value =
-                    match <u32 as core::str::FromStr>::from_str(__source) {
-                        Ok(value) => value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
                 return if value <= 4_000_000_000 {
                     Ok(Self({
                         let value: u32 = value;
@@ -4582,11 +4450,11 @@ mod __sample {
         }
         impl core::hash::Hash for Sample {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &unsafe {
@@ -4609,7 +4477,7 @@ mod __sample {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl __AddRhs for Sample {
+        impl AddRhs for Sample {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
@@ -4638,7 +4506,6 @@ mod __sample {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<Sample> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -4647,10 +4514,9 @@ mod __sample {
                 self,
                 rhs: Sample,
             ) -> Self::Output {
-                return <Sample as __AddRhs>::add(self, rhs);
+                return <Sample as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::AddAssign<Sample> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -4658,22 +4524,22 @@ mod __sample {
                 &mut self,
                 rhs: Sample,
             ) {
-                *self = <Sample as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        impl<__T> __AddRhs for __T
+        impl<T> AddRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
             fn add(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 let value = lhs + rhs;
                 let value = Sample::_or_panic(value);
                 return value;
@@ -4683,17 +4549,16 @@ mod __sample {
             #[track_caller]
             fn checked_add(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 return match lhs.checked_add(rhs) {
                     Some(value) => Sample::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<u32> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -4702,10 +4567,9 @@ mod __sample {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __AddRhs>::add(self, rhs);
+                return <u32 as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::AddAssign<u32> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -4713,10 +4577,10 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        impl __SubRhs for Sample {
+        impl SubRhs for Sample {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
@@ -4746,7 +4610,6 @@ mod __sample {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<Sample> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -4755,10 +4618,9 @@ mod __sample {
                 self,
                 rhs: Sample,
             ) -> Self::Output {
-                return <Sample as __SubRhs>::sub(self, rhs);
+                return <Sample as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::SubAssign<Sample> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -4766,22 +4628,22 @@ mod __sample {
                 &mut self,
                 rhs: Sample,
             ) {
-                *self = <Sample as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        impl<__T> __SubRhs for __T
+        impl<T> SubRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 let value = lhs - rhs;
                 let value = Sample::_or_panic(value);
                 return value;
@@ -4792,17 +4654,16 @@ mod __sample {
             #[track_caller]
             fn checked_sub(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 return match lhs.checked_sub(rhs) {
                     Some(value) => Sample::_make_proven(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<u32> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -4811,10 +4672,9 @@ mod __sample {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __SubRhs>::sub(self, rhs);
+                return <u32 as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::SubAssign<u32> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -4822,10 +4682,10 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        impl __MulRhs for Sample {
+        impl MulRhs for Sample {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
@@ -4854,7 +4714,6 @@ mod __sample {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<Sample> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -4863,10 +4722,9 @@ mod __sample {
                 self,
                 rhs: Sample,
             ) -> Self::Output {
-                return <Sample as __MulRhs>::mul(self, rhs);
+                return <Sample as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::MulAssign<Sample> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -4874,22 +4732,22 @@ mod __sample {
                 &mut self,
                 rhs: Sample,
             ) {
-                *self = <Sample as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        impl<__T> __MulRhs for __T
+        impl<T> MulRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 let value = lhs * rhs;
                 let value = Sample::_or_panic(value);
                 return value;
@@ -4899,17 +4757,16 @@ mod __sample {
             #[track_caller]
             fn checked_mul(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 return match lhs.checked_mul(rhs) {
                     Some(value) => Sample::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<u32> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -4918,10 +4775,9 @@ mod __sample {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __MulRhs>::mul(self, rhs);
+                return <u32 as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::MulAssign<u32> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -4929,10 +4785,10 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        impl __DivRhs for Sample {
+        impl DivRhs for Sample {
             type Output = Sample;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -4963,7 +4819,6 @@ mod __sample {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<Sample> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -4972,10 +4827,9 @@ mod __sample {
                 self,
                 rhs: Sample,
             ) -> Self::Output {
-                return <Sample as __DivRhs>::div(self, rhs);
+                return <Sample as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::DivAssign<Sample> for Sample {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -4984,12 +4838,12 @@ mod __sample {
                 &mut self,
                 rhs: Sample,
             ) {
-                *self = <Sample as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        impl<__T> __DivRhs for __T
+        impl<T> DivRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Sample;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
@@ -4997,10 +4851,10 @@ mod __sample {
             #[track_caller]
             fn div(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 let value = lhs / rhs;
                 let value = Sample::_proven(value);
                 return value;
@@ -5011,17 +4865,16 @@ mod __sample {
             #[track_caller]
             fn checked_div(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 return match lhs.checked_div(rhs) {
                     Some(value) => Sample::_make_proven(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<u32> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5030,10 +4883,9 @@ mod __sample {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __DivRhs>::div(self, rhs);
+                return <u32 as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::DivAssign<u32> for Sample {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -5042,10 +4894,10 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        impl __RemRhs for Sample {
+        impl RemRhs for Sample {
             type Output = Sample;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -5076,7 +4928,6 @@ mod __sample {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<Sample> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5085,10 +4936,9 @@ mod __sample {
                 self,
                 rhs: Sample,
             ) -> Self::Output {
-                return <Sample as __RemRhs>::rem(self, rhs);
+                return <Sample as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::RemAssign<Sample> for Sample {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -5097,12 +4947,12 @@ mod __sample {
                 &mut self,
                 rhs: Sample,
             ) {
-                *self = <Sample as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
-        impl<__T> __RemRhs for __T
+        impl<T> RemRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Sample;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
@@ -5110,10 +4960,10 @@ mod __sample {
             #[track_caller]
             fn rem(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 let value = lhs % rhs;
                 let value = Sample::_proven(value);
                 return value;
@@ -5124,17 +4974,16 @@ mod __sample {
             #[track_caller]
             fn checked_rem(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 return match lhs.checked_rem(rhs) {
                     Some(value) => Sample::_make_proven(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<u32> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5143,10 +4992,9 @@ mod __sample {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __RemRhs>::rem(self, rhs);
+                return <u32 as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::RemAssign<u32> for Sample {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -5155,10 +5003,10 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
-        impl __BitAndRhs for Sample {
+        impl BitAndRhs for Sample {
             type Output = Sample;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -5189,7 +5037,6 @@ mod __sample {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<Sample> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5198,10 +5045,9 @@ mod __sample {
                 self,
                 rhs: Sample,
             ) -> Self::Output {
-                return <Sample as __BitAndRhs>::bitand(self, rhs);
+                return <Sample as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<Sample> for Sample {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -5210,12 +5056,12 @@ mod __sample {
                 &mut self,
                 rhs: Sample,
             ) {
-                *self = <Sample as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        impl<__T> __BitAndRhs for __T
+        impl<T> BitAndRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Sample;
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
@@ -5223,10 +5069,10 @@ mod __sample {
             #[track_caller]
             fn bitand(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 let value = lhs & rhs;
                 let value = Sample::_proven(value);
                 return value;
@@ -5237,17 +5083,16 @@ mod __sample {
             #[track_caller]
             fn checked_bitand(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 return match Some(lhs & rhs) {
                     Some(value) => Sample::_make_proven(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<u32> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5256,10 +5101,9 @@ mod __sample {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitAndRhs>::bitand(self, rhs);
+                return <u32 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<u32> for Sample {
             #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
             #[inline(always)]
@@ -5268,10 +5112,10 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        impl __BitOrRhs for Sample {
+        impl BitOrRhs for Sample {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
@@ -5300,7 +5144,6 @@ mod __sample {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<Sample> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5309,10 +5152,9 @@ mod __sample {
                 self,
                 rhs: Sample,
             ) -> Self::Output {
-                return <Sample as __BitOrRhs>::bitor(self, rhs);
+                return <Sample as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<Sample> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -5320,22 +5162,22 @@ mod __sample {
                 &mut self,
                 rhs: Sample,
             ) {
-                *self = <Sample as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        impl<__T> __BitOrRhs for __T
+        impl<T> BitOrRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 let value = lhs | rhs;
                 let value = Sample::_or_panic(value);
                 return value;
@@ -5345,17 +5187,16 @@ mod __sample {
             #[track_caller]
             fn checked_bitor(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 return match Some(lhs | rhs) {
                     Some(value) => Sample::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<u32> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5364,10 +5205,9 @@ mod __sample {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitOrRhs>::bitor(self, rhs);
+                return <u32 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<u32> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -5375,10 +5215,10 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        impl __BitXorRhs for Sample {
+        impl BitXorRhs for Sample {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
@@ -5407,7 +5247,6 @@ mod __sample {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<Sample> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5416,10 +5255,9 @@ mod __sample {
                 self,
                 rhs: Sample,
             ) -> Self::Output {
-                return <Sample as __BitXorRhs>::bitxor(self, rhs);
+                return <Sample as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<Sample> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -5427,22 +5265,22 @@ mod __sample {
                 &mut self,
                 rhs: Sample,
             ) {
-                *self = <Sample as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
-        impl<__T> __BitXorRhs for __T
+        impl<T> BitXorRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Sample;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 let value = lhs ^ rhs;
                 let value = Sample::_or_panic(value);
                 return value;
@@ -5452,17 +5290,16 @@ mod __sample {
             #[track_caller]
             fn checked_bitxor(
                 lhs: Sample,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Sample::raw(lhs);
-                let rhs = __Seal::conv_sample(rhs);
+                let rhs = Seal::conv_sample(rhs);
                 return match Some(lhs ^ rhs) {
                     Some(value) => Sample::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<u32> for Sample {
             type Output = Sample;
             #[inline(always)]
@@ -5471,10 +5308,9 @@ mod __sample {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitXorRhs>::bitxor(self, rhs);
+                return <u32 as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<u32> for Sample {
             #[inline(always)]
             #[track_caller]
@@ -5482,7 +5318,7 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                *self = <u32 as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
         impl core::ops::Shl<u32> for Sample {
@@ -5505,9 +5341,7 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                let lhs = Self::raw(*self);
-                let value = lhs << rhs;
-                *self = Self::_or_panic(value);
+                *self = *self << rhs;
             }
         }
         impl core::ops::Shr<u32> for Sample {
@@ -5532,9 +5366,7 @@ mod __sample {
                 &mut self,
                 rhs: u32,
             ) {
-                let lhs = Self::raw(*self);
-                let value = lhs >> rhs;
-                *self = Self::_proven(value);
+                *self = *self >> rhs;
             }
         }
         impl core::ops::Not for Sample {
@@ -5589,7 +5421,7 @@ mod __sample {
         }
         impl PartialEq<Sample> for Sample
         where
-            Sample: __Seal + Copy,
+            Sample: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -5597,13 +5429,13 @@ mod __sample {
                 rhs: &Sample,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <Sample as __Seal>::conv_sample(*rhs);
+                let rhs = <Sample as Seal>::conv_sample(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialEq<u32> for Sample
         where
-            u32: __Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -5611,13 +5443,13 @@ mod __sample {
                 rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u32 as __Seal>::conv_sample(*rhs);
+                let rhs = <u32 as Seal>::conv_sample(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialOrd<Sample> for Sample
         where
-            Sample: __Seal + Copy,
+            Sample: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -5625,7 +5457,7 @@ mod __sample {
                 rhs: &Sample,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <Sample as __Seal>::conv_sample(*rhs);
+                let rhs = <Sample as Seal>::conv_sample(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -5633,37 +5465,33 @@ mod __sample {
                 &self,
                 rhs: &Sample,
             ) -> bool {
-                return Self::raw(*self)
-                    < <Sample as __Seal>::conv_sample(*rhs);
+                return Self::raw(*self) < <Sample as Seal>::conv_sample(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &Sample,
             ) -> bool {
-                return Self::raw(*self)
-                    <= <Sample as __Seal>::conv_sample(*rhs);
+                return Self::raw(*self) <= <Sample as Seal>::conv_sample(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &Sample,
             ) -> bool {
-                return Self::raw(*self)
-                    > <Sample as __Seal>::conv_sample(*rhs);
+                return Self::raw(*self) > <Sample as Seal>::conv_sample(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &Sample,
             ) -> bool {
-                return Self::raw(*self)
-                    >= <Sample as __Seal>::conv_sample(*rhs);
+                return Self::raw(*self) >= <Sample as Seal>::conv_sample(*rhs);
             }
         }
         impl PartialOrd<u32> for Sample
         where
-            u32: __Seal + Copy,
+            u32: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -5671,7 +5499,7 @@ mod __sample {
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <u32 as __Seal>::conv_sample(*rhs);
+                let rhs = <u32 as Seal>::conv_sample(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -5679,36 +5507,36 @@ mod __sample {
                 &self,
                 rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) < <u32 as __Seal>::conv_sample(*rhs);
+                return Self::raw(*self) < <u32 as Seal>::conv_sample(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) <= <u32 as __Seal>::conv_sample(*rhs);
+                return Self::raw(*self) <= <u32 as Seal>::conv_sample(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) > <u32 as __Seal>::conv_sample(*rhs);
+                return Self::raw(*self) > <u32 as Seal>::conv_sample(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &u32,
             ) -> bool {
-                return Self::raw(*self) >= <u32 as __Seal>::conv_sample(*rhs);
+                return Self::raw(*self) >= <u32 as Seal>::conv_sample(*rhs);
             }
         }
     };
 }
 #[allow(unused_imports)]
-pub use __sample::Sample;
+pub use sample::Sample;
 #[allow(unused_imports)]
-pub use __sample::sample;
+pub use sample::sample;
 
 fn main() {
     let reading = Reading::try_make(7).unwrap();

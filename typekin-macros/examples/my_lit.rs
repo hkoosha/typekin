@@ -1,10 +1,11 @@
 //! Literal macros: every validated wrapper gets a macro named after its
 //! snake-cased type, which checks a constant at compile time.
 
-#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
+#[typekin::integral(domain = 1..=1023 | 49_152..=65_535, with = human_readable)]
 pub struct Port(u16);
 
 #[typekin::integral(
+    with = human_readable,
     tree = Direction {
         In,
         Out,

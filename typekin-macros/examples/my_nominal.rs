@@ -1,14 +1,14 @@
 //! Nominal values are only told apart: no operators, ordering, or numeric
 //! conversions; construction, `raw()`, `Eq`, and `Hash` remain.
 
-#[typekin::nominal(with = display)]
+#[typekin::nominal(with = [display, human_readable])]
 struct Port(u16);
 
-#[typekin::nominal]
+#[typekin::nominal(with = human_readable)]
 struct EchoId(u16);
 
 /// An IPv4 IHL or TCP data offset: a header length in 32-bit words.
-#[typekin::nominal(domain = 5..=15)]
+#[typekin::nominal(domain = 5..=15, with = human_readable)]
 struct HeaderWords(u8);
 
 const HTTP: Port = Port::make(80);

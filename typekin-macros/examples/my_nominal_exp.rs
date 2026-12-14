@@ -2,7 +2,7 @@
 //! conversions; construction, `raw()`, `Eq`, and `Hash` remain.
 
 #[doc(hidden)]
-mod __port {
+mod port {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -11,6 +11,7 @@ mod __port {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -20,16 +21,16 @@ mod __port {
         if !(align_of::<Port>() == align_of::<u16>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_port(self) -> u16;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn make(self) -> Port
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_port(self);
+                let raw = <Self as Seal>::conv_port(self);
                 return Port::_or_panic(raw);
             }
             #[inline(always)]
@@ -37,57 +38,55 @@ mod __port {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_port(self);
+                let raw = <Self as Seal>::conv_port(self);
                 return Port::_try_make(raw);
             }
         }
-        impl __Seal for Port {
+        impl Seal for Port {
             #[inline(always)]
             fn conv_port(self) -> u16 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Port {}
-        impl __Seal for u16 {
+        impl Make for Port {}
+        impl Seal for u16 {
             #[inline(always)]
             fn conv_port(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Make for u16 {}
-        impl __Seal for u8 {
+        impl Make for u16 {}
+        impl Seal for u8 {
             #[inline(always)]
             fn conv_port(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Make for u8 {}
+        impl Make for u8 {}
         #[cfg(target_pointer_width = "16")]
-        impl __Seal for usize {
+        impl Seal for usize {
             #[inline(always)]
             fn conv_port(self) -> u16 {
                 return self as u16;
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl __Make for usize {}
+        impl Make for usize {}
         impl Port {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> Port
+            pub fn of<T>(it: T) -> Port
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<Port, u16>
+            pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -136,11 +135,11 @@ mod __port {
         }
         impl core::hash::Hash for Port {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&self.0, state);
             }
@@ -159,10 +158,10 @@ mod __port {
     };
 }
 #[allow(unused_imports)]
-use __port::Port;
+use port::Port;
 
 #[doc(hidden)]
-mod __echo_id {
+mod echo_id {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -171,6 +170,7 @@ mod __echo_id {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -180,16 +180,16 @@ mod __echo_id {
         if !(align_of::<EchoId>() == align_of::<u16>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_echo_id(self) -> u16;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn make(self) -> EchoId
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_echo_id(self);
+                let raw = <Self as Seal>::conv_echo_id(self);
                 return EchoId::_or_panic(raw);
             }
             #[inline(always)]
@@ -197,57 +197,55 @@ mod __echo_id {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_echo_id(self);
+                let raw = <Self as Seal>::conv_echo_id(self);
                 return EchoId::_try_make(raw);
             }
         }
-        impl __Seal for EchoId {
+        impl Seal for EchoId {
             #[inline(always)]
             fn conv_echo_id(self) -> u16 {
                 return Self::raw(self);
             }
         }
-        impl __Make for EchoId {}
-        impl __Seal for u16 {
+        impl Make for EchoId {}
+        impl Seal for u16 {
             #[inline(always)]
             fn conv_echo_id(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Make for u16 {}
-        impl __Seal for u8 {
+        impl Make for u16 {}
+        impl Seal for u8 {
             #[inline(always)]
             fn conv_echo_id(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Make for u8 {}
+        impl Make for u8 {}
         #[cfg(target_pointer_width = "16")]
-        impl __Seal for usize {
+        impl Seal for usize {
             #[inline(always)]
             fn conv_echo_id(self) -> u16 {
                 return self as u16;
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl __Make for usize {}
+        impl Make for usize {}
         impl EchoId {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> EchoId
+            pub fn of<T>(it: T) -> EchoId
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<EchoId, u16>
+            pub fn try_of<T>(it: T) -> Result<EchoId, u16>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -296,11 +294,11 @@ mod __echo_id {
         }
         impl core::hash::Hash for EchoId {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&self.0, state);
             }
@@ -309,10 +307,10 @@ mod __echo_id {
     };
 }
 #[allow(unused_imports)]
-use __echo_id::EchoId;
+use echo_id::EchoId;
 
 #[doc(hidden)]
-mod __header_words {
+mod header_words {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -320,7 +318,7 @@ mod __header_words {
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
     #[doc = "\n# Domain\n\nValid values: `5..=15`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
     #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `5..=15`: only the bit patterns of `5..=15` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
-    pub(super) struct HeaderWords(__HeaderWordsStorage);
+    pub(super) struct HeaderWords(HeaderWordsStorage);
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -331,7 +329,7 @@ mod __header_words {
         ::core::cmp::Eq,
     )]
     #[repr(u8)]
-    enum __HeaderWordsStorage {
+    enum HeaderWordsStorage {
         V5 = 5,
         V6 = 6,
         V7 = 7,
@@ -344,10 +342,10 @@ mod __header_words {
         V14 = 14,
         V15 = 15,
     }
-    impl __HeaderWordsStorage {
+    impl HeaderWordsStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(raw: u8) -> Option<Self> {
+        const fn typekin_store(raw: u8) -> Option<Self> {
             if (5 <= raw) & (raw <= 15) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -361,9 +359,9 @@ mod __header_words {
         (const $value: expr) => {
             const {
                 match HeaderWords::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_1155c682096456e2();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_1155c682096456e2();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -376,11 +374,11 @@ mod __header_words {
             }
         };
         ($value: expr) => {{
-            const __TYPEKIN_LIT_1155C682096456E2: HeaderWords =
+            const TYPEKIN_LIT_1155C682096456E2: HeaderWords =
                 match HeaderWords::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_1155c682096456e2();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_1155c682096456e2();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -390,7 +388,7 @@ mod __header_words {
                         ),
                     ),
                 };
-            __TYPEKIN_LIT_1155C682096456E2
+            TYPEKIN_LIT_1155C682096456E2
         }};
     }
     #[allow(unused_imports)]
@@ -398,10 +396,11 @@ mod __header_words {
     impl HeaderWords {
         #[doc(hidden)]
         #[inline(always)]
-        pub const fn __typekin_lit_1155c682096456e2(&self) {}
+        pub const fn typekin_lit_1155c682096456e2(&self) {}
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -411,17 +410,17 @@ mod __header_words {
         if !(align_of::<HeaderWords>() == align_of::<u8>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_header_words(self) -> u8;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> HeaderWords
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_header_words(self);
+                let raw = <Self as Seal>::conv_header_words(self);
                 return HeaderWords::_or_panic(raw);
             }
             #[inline(always)]
@@ -429,35 +428,33 @@ mod __header_words {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_header_words(self);
+                let raw = <Self as Seal>::conv_header_words(self);
                 return HeaderWords::_try_make(raw);
             }
         }
-        impl __Seal for HeaderWords {
+        impl Seal for HeaderWords {
             #[inline(always)]
             fn conv_header_words(self) -> u8 {
                 return Self::raw(self);
             }
         }
-        impl __Make for HeaderWords {}
+        impl Make for HeaderWords {}
         impl HeaderWords {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> HeaderWords
+            pub fn of<T>(it: T) -> HeaderWords
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<HeaderWords, u8>
+            pub fn try_of<T>(it: T) -> Result<HeaderWords, u8>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -466,15 +463,13 @@ mod __header_words {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(value: u8) -> bool {
+            const fn is_valid(value: u8) -> bool {
                 return (value >= 5) & (value <= 15);
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 5) & (it <= 15) {
-                    if let Some(value) =
-                        __HeaderWordsStorage::__typekin_store(it)
-                    {
+                    if let Some(value) = HeaderWordsStorage::typekin_store(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -485,9 +480,7 @@ mod __header_words {
             #[track_caller]
             pub(self) fn _or_panic(it: u8) -> Self {
                 if (it >= 5) & (it <= 15) {
-                    if let Some(value) =
-                        __HeaderWordsStorage::__typekin_store(it)
-                    {
+                    if let Some(value) = HeaderWordsStorage::typekin_store(it) {
                         return Self(value);
                     }
                 }
@@ -496,9 +489,7 @@ mod __header_words {
             #[inline(always)]
             pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 5) & (it <= 15) {
-                    if let Some(value) =
-                        __HeaderWordsStorage::__typekin_store(it)
-                    {
+                    if let Some(value) = HeaderWordsStorage::typekin_store(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -510,19 +501,17 @@ mod __header_words {
             #[track_caller]
             pub(self) const fn _proven(raw: u8) -> Self {
                 debug_assert!(
-                    Self::__is_valid(raw),
+                    Self::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(
-                    match __HeaderWordsStorage::__typekin_store(raw) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "HeaderWords: value outside the stored range"
-                            )
-                        }
-                    },
-                );
+                return Self(match HeaderWordsStorage::typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!(
+                            "HeaderWords: value outside the stored range"
+                        )
+                    }
+                });
             }
             pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
             pub const WITHIN_FORM: Option<(
@@ -532,11 +521,11 @@ mod __header_words {
             pub const WITHIN_NO_FORM: &'static str = "";
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
-                let mut __index = 0;
-                while __index < 256 {
-                    let value: u8 = __index as u8;
-                    table[__index] = Self::__is_valid(value);
-                    __index += 1;
+                let mut index = 0;
+                while index < 256 {
+                    let value: u8 = index as u8;
+                    table[index] = Self::is_valid(value);
+                    index += 1;
                 }
                 Some(table)
             };
@@ -546,7 +535,7 @@ mod __header_words {
             pub const fn within_read(value: u8) -> Option<Self> {
                 if (value >= 5) & (value <= 15) {
                     if let Some(value) =
-                        __HeaderWordsStorage::__typekin_store(value)
+                        HeaderWordsStorage::typekin_store(value)
                     {
                         return Some(Self(value));
                     }
@@ -568,11 +557,11 @@ mod __header_words {
         }
         impl core::hash::Hash for HeaderWords {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
@@ -581,9 +570,9 @@ mod __header_words {
     };
 }
 #[allow(unused_imports)]
-use __header_words::HeaderWords;
+use header_words::HeaderWords;
 #[allow(unused_imports)]
-use __header_words::header_words;
+use header_words::header_words;
 
 const HTTP: Port = Port::make(80);
 const HTTPS: Port = Port::make(443);

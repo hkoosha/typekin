@@ -2,7 +2,7 @@
 //! the domain at run time.
 
 #[doc(hidden)]
-mod __reply_payload_limit {
+mod reply_payload_limit {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -18,9 +18,9 @@ mod __reply_payload_limit {
         (const $value: expr) => {
             const {
                 match ReplyPayloadLimit::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_ef36888a0f884537();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_ef36888a0f884537();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -33,11 +33,11 @@ mod __reply_payload_limit {
             }
         };
         ($value: expr) => {{
-            const __TYPEKIN_LIT_EF36888A0F884537: ReplyPayloadLimit =
+            const TYPEKIN_LIT_EF36888A0F884537: ReplyPayloadLimit =
                 match ReplyPayloadLimit::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_ef36888a0f884537();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_ef36888a0f884537();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -47,7 +47,7 @@ mod __reply_payload_limit {
                         ),
                     ),
                 };
-            __TYPEKIN_LIT_EF36888A0F884537
+            TYPEKIN_LIT_EF36888A0F884537
         }};
     }
     #[allow(unused_imports)]
@@ -55,10 +55,11 @@ mod __reply_payload_limit {
     impl ReplyPayloadLimit {
         #[doc(hidden)]
         #[inline(always)]
-        pub const fn __typekin_lit_ef36888a0f884537(&self) {}
+        pub const fn typekin_lit_ef36888a0f884537(&self) {}
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -68,17 +69,17 @@ mod __reply_payload_limit {
         if !(align_of::<ReplyPayloadLimit>() == align_of::<usize>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_reply_payload_limit(self) -> usize;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> ReplyPayloadLimit
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_reply_payload_limit(self);
+                let raw = <Self as Seal>::conv_reply_payload_limit(self);
                 return ReplyPayloadLimit::_or_panic(raw);
             }
             #[inline(always)]
@@ -87,44 +88,42 @@ mod __reply_payload_limit {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_reply_payload_limit(self);
+                let raw = <Self as Seal>::conv_reply_payload_limit(self);
                 return ReplyPayloadLimit::_try_make(raw);
             }
         }
-        trait __Rel: __Seal {}
-        impl __Seal for ReplyPayloadLimit {
+        trait Rel: Seal {}
+        impl Seal for ReplyPayloadLimit {
             #[inline(always)]
             fn conv_reply_payload_limit(self) -> usize {
                 return Self::raw(self);
             }
         }
-        impl __Make for ReplyPayloadLimit {}
-        impl __Seal for usize {
+        impl Make for ReplyPayloadLimit {}
+        impl Seal for usize {
             #[inline(always)]
             fn conv_reply_payload_limit(self) -> usize {
                 return self as usize;
             }
         }
-        impl __Rel for usize {}
+        impl Rel for usize {}
         impl ReplyPayloadLimit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> ReplyPayloadLimit
+            pub fn of<T>(it: T) -> ReplyPayloadLimit
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<ReplyPayloadLimit, usize>
+            pub fn try_of<T>(it: T) -> Result<ReplyPayloadLimit, usize>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -140,10 +139,8 @@ mod __reply_payload_limit {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let it = Self::raw(self);
-                return it as usize;
+                return Self::raw(self) as usize;
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -151,94 +148,72 @@ mod __reply_payload_limit {
             ))]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let it = Self::raw(self);
-                return it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let it = Self::raw(self);
-                return it as u16;
+                return Self::raw(self) as u16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let it = Self::raw(self);
-                return it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let it = Self::raw(self);
-                return it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let it = Self::raw(self);
-                return it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let it = Self::raw(self);
-                return it as i32;
+                return Self::raw(self) as i32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let it = Self::raw(self);
-                return it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let it = Self::raw(self);
-                return it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let it = Self::raw(self);
-                return it as f32;
+                return Self::raw(self) as f32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, usize>
             where
-                __F: FnOnce(usize) -> usize,
+                F: FnOnce(usize) -> usize,
             {
                 let value = function(Self::raw(self));
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = value >= 1;
+                    let typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
-                    __typekin_domain_valid
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
+                    typekin_domain_valid
                 } {
                     Ok(Self({
                         let value = value;
@@ -257,24 +232,22 @@ mod __reply_payload_limit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(usize) -> usize,
+                F: FnOnce(usize) -> usize,
             {
                 let value = function(Self::raw(self));
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = value >= 1;
+                    let typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
-                    __typekin_domain_valid
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
+                    typekin_domain_valid
                 } {
                     Self({
                         let value = value;
@@ -326,7 +299,7 @@ mod __reply_payload_limit {
             #[track_caller]
             pub const fn make_clamped(raw: usize) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -353,7 +326,7 @@ mod __reply_payload_limit {
                 else {
                     raw
                 };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -391,7 +364,7 @@ mod __reply_payload_limit {
                 };
                 let raw = rounded as usize;
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Some(Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -440,7 +413,7 @@ mod __reply_payload_limit {
                 else {
                     raw
                 };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Some(Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -451,17 +424,15 @@ mod __reply_payload_limit {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(value: usize) -> bool {
+            const fn is_valid(value: usize) -> bool {
                 return {
                     #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = value >= 1;
+                    let typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
-                    __typekin_domain_valid
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
+                    typekin_domain_valid
                 };
             }
             #[inline(always)]
@@ -469,12 +440,12 @@ mod __reply_payload_limit {
             pub const fn try_make(it: usize) -> Result<Self, usize> {
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = it >= 1;
+                    let typekin_domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
-                    __typekin_domain_valid
+                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    typekin_domain_valid
                 } {
                     Ok(Self({
                         let value = it;
@@ -496,12 +467,12 @@ mod __reply_payload_limit {
             pub(self) fn _or_panic(it: usize) -> Self {
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = it >= 1;
+                    let typekin_domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
-                    __typekin_domain_valid
+                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    typekin_domain_valid
                 } {
                     Self({
                         let value = it;
@@ -522,12 +493,12 @@ mod __reply_payload_limit {
             pub(self) fn _try_make(it: usize) -> Result<Self, usize> {
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = it >= 1;
+                    let typekin_domain_valid = it >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid = (it >= 1) & (it <= 65535);
-                    __typekin_domain_valid
+                    let typekin_domain_valid = (it >= 1) & (it <= 65535);
+                    typekin_domain_valid
                 } {
                     Ok(Self({
                         let value = it;
@@ -549,7 +520,7 @@ mod __reply_payload_limit {
             #[track_caller]
             pub(self) const fn _proven(raw: usize) -> Self {
                 debug_assert!(
-                    Self::__is_valid(raw),
+                    Self::is_valid(raw),
                     "typekin closure proof violated",
                 );
                 return Self({
@@ -573,14 +544,12 @@ mod __reply_payload_limit {
             pub const fn within_read(value: usize) -> Option<Self> {
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = value >= 1;
+                    let typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
-                    __typekin_domain_valid
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
+                    typekin_domain_valid
                 } {
                     Some(Self({
                         let value = value;
@@ -617,9 +586,9 @@ mod __reply_payload_limit {
             type Err = ();
             #[inline(always)]
             #[track_caller]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value =
-                    match <usize as core::str::FromStr>::from_str(__source) {
+                    match <usize as core::str::FromStr>::from_str(source) {
                         Ok(value) => value,
                         Err(_) => {
                             return Err(());
@@ -627,14 +596,12 @@ mod __reply_payload_limit {
                     };
                 return if {
                     #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = value >= 1;
+                    let typekin_domain_valid = value >= 1;
                     #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
                     #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
-                    __typekin_domain_valid
+                    let typekin_domain_valid = (value >= 1) & (value <= 65535);
+                    typekin_domain_valid
                 } {
                     Ok(Self({
                         let value = value;
@@ -742,11 +709,11 @@ mod __reply_payload_limit {
         }
         impl core::hash::Hash for ReplyPayloadLimit {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &{
@@ -816,7 +783,7 @@ mod __reply_payload_limit {
         }
         impl PartialEq<usize> for ReplyPayloadLimit
         where
-            usize: __Seal + Copy,
+            usize: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -824,13 +791,13 @@ mod __reply_payload_limit {
                 rhs: &usize,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <usize as __Seal>::conv_reply_payload_limit(*rhs);
+                let rhs = <usize as Seal>::conv_reply_payload_limit(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialOrd<usize> for ReplyPayloadLimit
         where
-            usize: __Seal + Copy,
+            usize: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -838,7 +805,7 @@ mod __reply_payload_limit {
                 rhs: &usize,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <usize as __Seal>::conv_reply_payload_limit(*rhs);
+                let rhs = <usize as Seal>::conv_reply_payload_limit(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -847,7 +814,7 @@ mod __reply_payload_limit {
                 rhs: &usize,
             ) -> bool {
                 return Self::raw(*self)
-                    < <usize as __Seal>::conv_reply_payload_limit(*rhs);
+                    < <usize as Seal>::conv_reply_payload_limit(*rhs);
             }
             #[inline(always)]
             fn le(
@@ -855,7 +822,7 @@ mod __reply_payload_limit {
                 rhs: &usize,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <usize as __Seal>::conv_reply_payload_limit(*rhs);
+                    <= <usize as Seal>::conv_reply_payload_limit(*rhs);
             }
             #[inline(always)]
             fn gt(
@@ -863,7 +830,7 @@ mod __reply_payload_limit {
                 rhs: &usize,
             ) -> bool {
                 return Self::raw(*self)
-                    > <usize as __Seal>::conv_reply_payload_limit(*rhs);
+                    > <usize as Seal>::conv_reply_payload_limit(*rhs);
             }
             #[inline(always)]
             fn ge(
@@ -871,7 +838,7 @@ mod __reply_payload_limit {
                 rhs: &usize,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <usize as __Seal>::conv_reply_payload_limit(*rhs);
+                    >= <usize as Seal>::conv_reply_payload_limit(*rhs);
             }
         }
         impl PartialOrd for ReplyPayloadLimit {
@@ -964,9 +931,9 @@ mod __reply_payload_limit {
     };
 }
 #[allow(unused_imports)]
-use __reply_payload_limit::ReplyPayloadLimit;
+use reply_payload_limit::ReplyPayloadLimit;
 #[allow(unused_imports)]
-use __reply_payload_limit::reply_payload_limit;
+use reply_payload_limit::reply_payload_limit;
 
 fn main() {
     let limit = ReplyPayloadLimit::try_make(65535).unwrap();

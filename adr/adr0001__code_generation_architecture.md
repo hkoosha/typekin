@@ -119,6 +119,13 @@ iterate the tables; no per-site list or order array is kept beside one.
   a caller's own `__` names may collide (`src/ztests/e2e/fx_hygiene.rs`), at worst as a compile error, and a key may not
   choose one.
 
+- **`with = human_readable`** opts a declaration into readable expansions. The spelling of typekin's own identifiers
+  drops the reserved prefix, including helper items, generic parameters, lifetimes, and the names in the proof engines.
+  A keyword or a name taken in the declaration can use a single leading underscore. The setting covers the entire
+  declaration, including embedded generators, but never rewrites interpolated caller tokens. It does not relax hiding or
+  remove the guards on refutable bindings in imported scopes. Names in the surrounding module are not all knowable at
+  expansion, so this mode trades collision resistance for readability. Leave it off by default.
+
 - **Rejected keys are a table, reported at the key.** `parse_inner` reads every `key = value` list at a `Site` (`Root`,
   `FixedProfile`, `Nested`, `Packed`, `Text`, `Refine`). `REJECTIONS` holds `(Site, Key, message)` rows, and
   `rejection(site, key)` is asked before the family sees the key, so a key a site rules out is reported at the key, not

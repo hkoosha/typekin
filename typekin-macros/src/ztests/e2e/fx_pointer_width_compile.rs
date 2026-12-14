@@ -252,6 +252,10 @@ fn infallible_trait(value: Number) -> usize {
 fn implicit_friend(raw: usize) -> Number {
     return Number::of(raw);
 }
+
+fn reporting_friend(raw: usize) -> Result<Number, u32> {
+    return Number::try_of(raw);
+}
 "#,
 };
 

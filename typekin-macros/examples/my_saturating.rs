@@ -1,10 +1,10 @@
 //! Saturating arithmetic stops at the ends of the domain, not of the
 //! primitive: no result is ever rejected, so no operator panics on one.
 
-#[typekin::saturating(domain = 1..=100)]
+#[typekin::saturating(domain = 1..=100, with = human_readable)]
 struct Volume(u8);
 
-#[typekin::saturating(domain = -50..=50)]
+#[typekin::saturating(domain = -50..=50, with = human_readable)]
 struct Balance(i16);
 
 fn main() {

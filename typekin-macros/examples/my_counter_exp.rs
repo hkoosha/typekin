@@ -2,7 +2,7 @@
 //! `checked_next`, with linear ordering and no arithmetic operators.
 
 #[doc(hidden)]
-mod __control_revision {
+mod control_revision {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -18,9 +18,9 @@ mod __control_revision {
         (const $value: expr) => {
             const {
                 match ControlRevision::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_57cb986a9ad1e298();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_57cb986a9ad1e298();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -33,11 +33,11 @@ mod __control_revision {
             }
         };
         ($value: expr) => {{
-            const __TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision =
+            const TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision =
                 match ControlRevision::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_57cb986a9ad1e298();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_57cb986a9ad1e298();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -47,7 +47,7 @@ mod __control_revision {
                         ),
                     ),
                 };
-            __TYPEKIN_LIT_57CB986A9AD1E298
+            TYPEKIN_LIT_57CB986A9AD1E298
         }};
     }
     #[allow(unused_imports)]
@@ -55,10 +55,11 @@ mod __control_revision {
     impl ControlRevision {
         #[doc(hidden)]
         #[inline(always)]
-        pub const fn __typekin_lit_57cb986a9ad1e298(&self) {}
+        pub const fn typekin_lit_57cb986a9ad1e298(&self) {}
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -68,17 +69,17 @@ mod __control_revision {
         if !(align_of::<ControlRevision>() == align_of::<u64>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_control_revision(self) -> u64;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> ControlRevision
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_control_revision(self);
+                let raw = <Self as Seal>::conv_control_revision(self);
                 return ControlRevision::_or_panic(raw);
             }
             #[inline(always)]
@@ -87,36 +88,34 @@ mod __control_revision {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_control_revision(self);
+                let raw = <Self as Seal>::conv_control_revision(self);
                 return ControlRevision::_try_make(raw);
             }
         }
-        impl __Seal for ControlRevision {
+        impl Seal for ControlRevision {
             #[inline(always)]
             fn conv_control_revision(self) -> u64 {
                 return Self::raw(self);
             }
         }
-        impl __Make for ControlRevision {}
+        impl Make for ControlRevision {}
         impl ControlRevision {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> ControlRevision
+            pub fn of<T>(it: T) -> ControlRevision
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<ControlRevision, u64>
+            pub fn try_of<T>(it: T) -> Result<ControlRevision, u64>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -133,40 +132,32 @@ mod __control_revision {
             #[cfg(target_pointer_width = "64")]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let it = Self::raw(self);
-                return it as usize;
+                return Self::raw(self) as usize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let it = Self::raw(self);
-                return it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let it = Self::raw(self);
-                return it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let it = Self::raw(self);
-                return it as i128;
+                return Self::raw(self) as i128;
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, u64>
             where
-                __F: FnOnce(u64) -> u64,
+                F: FnOnce(u64) -> u64,
             {
                 let value = function(Self::raw(self));
                 return if value >= 1 {
@@ -187,12 +178,12 @@ mod __control_revision {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(u64) -> u64,
+                F: FnOnce(u64) -> u64,
             {
                 let value = function(Self::raw(self));
                 return if value >= 1 {
@@ -212,22 +203,18 @@ mod __control_revision {
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
@@ -236,7 +223,6 @@ mod __control_revision {
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -244,7 +230,6 @@ mod __control_revision {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -252,7 +237,6 @@ mod __control_revision {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
@@ -260,7 +244,6 @@ mod __control_revision {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
@@ -268,7 +251,6 @@ mod __control_revision {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 let r = Self::raw(self);
                 let t = r as u32;
@@ -276,7 +258,6 @@ mod __control_revision {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
@@ -284,7 +265,6 @@ mod __control_revision {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
@@ -292,7 +272,6 @@ mod __control_revision {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
@@ -300,7 +279,6 @@ mod __control_revision {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 let r = Self::raw(self);
                 let t = r as i64;
@@ -308,7 +286,6 @@ mod __control_revision {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 let r = Self::raw(self);
                 let t = r as f32;
@@ -320,7 +297,6 @@ mod __control_revision {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 let r = Self::raw(self);
                 let t = r as f64;
@@ -407,7 +383,7 @@ mod __control_revision {
             #[track_caller]
             pub const fn make_clamped(raw: u64) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -444,7 +420,7 @@ mod __control_revision {
                 };
                 let raw = rounded as u64;
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Some(Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -455,7 +431,7 @@ mod __control_revision {
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(value: u64) -> bool {
+            const fn is_valid(value: u64) -> bool {
                 return value >= 1;
             }
             #[inline(always)]
@@ -519,7 +495,7 @@ mod __control_revision {
             #[track_caller]
             pub(self) const fn _proven(raw: u64) -> Self {
                 debug_assert!(
-                    Self::__is_valid(raw),
+                    Self::is_valid(raw),
                     "typekin closure proof violated",
                 );
                 return Self({
@@ -580,14 +556,14 @@ mod __control_revision {
             type Err = ();
             #[inline(always)]
             #[track_caller]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value =
-                    match <u64 as core::str::FromStr>::from_str(__source) {
-                        Ok(value) => value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u64 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
                 return if value >= 1 {
                     Ok(Self({
                         let value = value;
@@ -731,11 +707,11 @@ mod __control_revision {
         }
         impl core::hash::Hash for ControlRevision {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &{
@@ -845,19 +821,19 @@ mod __control_revision {
     };
 }
 #[allow(unused_imports)]
-use __control_revision::ControlRevision;
+use control_revision::ControlRevision;
 #[allow(unused_imports)]
-use __control_revision::control_revision;
+use control_revision::control_revision;
 
 #[doc(hidden)]
-mod __retry {
+mod retry {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
     #[doc = "\n# Domain\n\nValid values: `..=3`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
     #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `0..=3`: only the bit patterns of `0..=3` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
-    pub(super) struct Retry(__RetryStorage);
+    pub(super) struct Retry(RetryStorage);
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -868,16 +844,16 @@ mod __retry {
         ::core::cmp::Eq,
     )]
     #[repr(u8)]
-    enum __RetryStorage {
+    enum RetryStorage {
         V0 = 0,
         V1 = 1,
         V2 = 2,
         V3 = 3,
     }
-    impl __RetryStorage {
+    impl RetryStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(raw: u8) -> Option<Self> {
+        const fn typekin_store(raw: u8) -> Option<Self> {
             if (0 <= raw) & (raw <= 3) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -891,9 +867,9 @@ mod __retry {
         (const $value: expr) => {
             const {
                 match Retry::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_84e8c9d4a68dda02();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_84e8c9d4a68dda02();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -906,11 +882,11 @@ mod __retry {
             }
         };
         ($value: expr) => {{
-            const __TYPEKIN_LIT_84E8C9D4A68DDA02: Retry =
+            const TYPEKIN_LIT_84E8C9D4A68DDA02: Retry =
                 match Retry::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_84e8c9d4a68dda02();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_84e8c9d4a68dda02();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -920,7 +896,7 @@ mod __retry {
                         ),
                     ),
                 };
-            __TYPEKIN_LIT_84E8C9D4A68DDA02
+            TYPEKIN_LIT_84E8C9D4A68DDA02
         }};
     }
     #[allow(unused_imports)]
@@ -928,10 +904,11 @@ mod __retry {
     impl Retry {
         #[doc(hidden)]
         #[inline(always)]
-        pub const fn __typekin_lit_84e8c9d4a68dda02(&self) {}
+        pub const fn typekin_lit_84e8c9d4a68dda02(&self) {}
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -941,37 +918,36 @@ mod __retry {
         if !(align_of::<Retry>() == align_of::<u8>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_retry(self) -> u8;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn try_make(self) -> Result<Retry, u8>
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_retry(self);
+                let raw = <Self as Seal>::conv_retry(self);
                 return match Retry::_or_err(Some(raw)) {
                     Ok(it) => Ok(it),
                     Err(_) => Err(raw),
                 };
             }
         }
-        impl __Seal for Retry {
+        impl Seal for Retry {
             #[inline(always)]
             fn conv_retry(self) -> u8 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Retry {}
+        impl Make for Retry {}
         impl Retry {
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<Retry, u8>
+            pub fn try_of<T>(it: T) -> Result<Retry, u8>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -980,206 +956,162 @@ mod __retry {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let it = Self::raw(self);
-                return it as usize;
+                return Self::raw(self) as usize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let it = Self::raw(self);
-                return it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let it = Self::raw(self);
-                return it as u8;
+                return Self::raw(self) as u8;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let it = Self::raw(self);
-                return it as u16;
+                return Self::raw(self) as u16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let it = Self::raw(self);
-                return it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let it = Self::raw(self);
-                return it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let it = Self::raw(self);
-                return it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i8(self) -> i8 {
-                let it = Self::raw(self);
-                return it as i8;
+                return Self::raw(self) as i8;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let it = Self::raw(self);
-                return it as i16;
+                return Self::raw(self) as i16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let it = Self::raw(self);
-                return it as i32;
+                return Self::raw(self) as i32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let it = Self::raw(self);
-                return it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let it = Self::raw(self);
-                return it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let it = Self::raw(self);
-                return it as f32;
+                return Self::raw(self) as f32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, u8>
             where
-                __F: FnOnce(u8) -> u8,
+                F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
                 if value <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(value)
-                    {
+                    if let Some(value) = RetryStorage::typekin_store(value) {
                         return Ok(Self(value));
                     }
                 }
                 return Err(value);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 return Ok(Self::raw(self) as u8);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 return Ok(Self::raw(self) as u16);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 return Ok(Self::raw(self) as u32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 return Ok(Self::raw(self) as i16);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 return Ok(Self::raw(self) as i32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 return Ok(Self::raw(self) as f32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             pub const DOMAIN: &'static str = "..=3";
             pub const MIN: Self =
-                Self(match __RetryStorage::__typekin_store(u8::MIN) {
+                Self(match RetryStorage::typekin_store(u8::MIN) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retry: value outside the stored range")
                     }
                 });
-            pub const MAX: Self =
-                Self(match __RetryStorage::__typekin_store(3) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Retry: value outside the stored range")
-                    }
-                });
+            pub const MAX: Self = Self(match RetryStorage::typekin_store(3) {
+                Some(value) => value,
+                None => {
+                    core::panic!("Retry: value outside the stored range")
+                }
+            });
             pub const FIRST: Self =
-                Self(match __RetryStorage::__typekin_store(u8::MIN) {
+                Self(match RetryStorage::typekin_store(u8::MIN) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retry: value outside the stored range")
@@ -1202,7 +1134,7 @@ mod __retry {
                     return self;
                 };
                 if it <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                    if let Some(value) = RetryStorage::typekin_store(it) {
                         return Self(value);
                     }
                 }
@@ -1218,7 +1150,7 @@ mod __retry {
                     return None;
                 };
                 if it <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                    if let Some(value) = RetryStorage::typekin_store(it) {
                         return Some(Self(value));
                     }
                 }
@@ -1230,8 +1162,8 @@ mod __retry {
             #[track_caller]
             pub const fn make_clamped(raw: u8) -> Self {
                 let raw = if raw > 3 { 3 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
-                return Self(match __RetryStorage::__typekin_store(raw) {
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                return Self(match RetryStorage::typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retry: value outside the stored range")
@@ -1266,27 +1198,23 @@ mod __retry {
                 };
                 let raw = rounded as u8;
                 let raw = if raw > 3 { 3 } else { raw };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
-                return Some(Self(
-                    match __RetryStorage::__typekin_store(raw) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Retry: value outside the stored range"
-                            )
-                        }
-                    },
-                ));
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                return Some(Self(match RetryStorage::typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Retry: value outside the stored range")
+                    }
+                }));
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(value: u8) -> bool {
+            const fn is_valid(value: u8) -> bool {
                 return value <= 3;
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if it <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                    if let Some(value) = RetryStorage::typekin_store(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1301,7 +1229,7 @@ mod __retry {
                     return Err(None);
                 };
                 if it <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(it) {
+                    if let Some(value) = RetryStorage::typekin_store(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1315,11 +1243,11 @@ mod __retry {
             pub const WITHIN_NO_FORM: &'static str = "";
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
-                let mut __index = 0;
-                while __index < 256 {
-                    let value: u8 = __index as u8;
-                    table[__index] = Self::__is_valid(value);
-                    __index += 1;
+                let mut index = 0;
+                while index < 256 {
+                    let value: u8 = index as u8;
+                    table[index] = Self::is_valid(value);
+                    index += 1;
                 }
                 Some(table)
             };
@@ -1328,8 +1256,7 @@ mod __retry {
             #[track_caller]
             pub const fn within_read(value: u8) -> Option<Self> {
                 if value <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(value)
-                    {
+                    if let Some(value) = RetryStorage::typekin_store(value) {
                         return Some(Self(value));
                     }
                 }
@@ -1340,17 +1267,15 @@ mod __retry {
             type Err = ();
             #[inline(always)]
             #[track_caller]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value = match <u8 as core::str::FromStr>::from_str(__source)
-                {
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u8 as core::str::FromStr>::from_str(source) {
                     Ok(value) => value,
                     Err(_) => {
                         return Err(());
                     }
                 };
                 if value <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(value)
-                    {
+                    if let Some(value) = RetryStorage::typekin_store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -1452,11 +1377,11 @@ mod __retry {
         }
         impl core::hash::Hash for Retry {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
@@ -1553,9 +1478,9 @@ mod __retry {
     };
 }
 #[allow(unused_imports)]
-use __retry::Retry;
+use retry::Retry;
 #[allow(unused_imports)]
-use __retry::retry;
+use retry::retry;
 
 fn main() {
     let first = ControlRevision::FIRST;

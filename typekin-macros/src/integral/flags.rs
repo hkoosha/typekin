@@ -579,6 +579,7 @@ pub(crate) enum IntegralFlag {
     /// provider, `storage = pattern`, and `funnel_shl`/`funnel_shr`.
     /// `konst = nightly` stays separate.
     Nightly,
+    HumanReadable,
 }
 
 impl Flag for IntegralFlag {
@@ -650,6 +651,7 @@ impl Flag for IntegralFlag {
         FlagRow::on(Self::SelfBit, "self_bit"),
         FlagRow::off(Self::Rt, "rt"),
         FlagRow::off(Self::Nightly, "nightly"),
+        FlagRow::off(Self::HumanReadable, "human_readable"),
     ];
 
     fn index(self) -> u32 {

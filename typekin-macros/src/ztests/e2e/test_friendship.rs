@@ -368,11 +368,26 @@ mod primitive_friends {
         assert!(narrow.is_err(), "{raw}");
     }
 
-    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn checked_signed_friend_rejects_a_negative_that_casts_in_domain() {
+        assert_eq!(CheckedNarrow::try_of(-255i16).unwrap_err(), 1);
+        assert_eq!(CheckedNarrow::try_of(1i16).map(CheckedNarrow::raw), Ok(1));
+    }
+
+    #[test]
+    fn checked_narrowing_and_default_report_the_rejected_raw_value() {
+        assert_eq!(CheckedNarrow::try_of(11i16).unwrap_err(), 11);
+        assert_eq!(CheckedNarrow::try_of(11u8).unwrap_err(), 11);
+    }
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+mod pointer_width_64 {
+    use super::*;
+
     #[test]
     fn usize_is_not_an_implicit_u32_friend() {
-        // As in assert_not_impl!, the probe becomes ambiguous if any token
-        // grants this friendship. The wrapper's token is unnameable.
+        // The probe becomes ambiguous if any token grants this friendship.
         trait Probe<Marker> {
             fn probe() {}
         }
@@ -384,7 +399,6 @@ mod primitive_friends {
         let _ = <usize as Probe<_>>::probe;
     }
 
-    #[cfg(target_pointer_width = "64")]
     #[test]
     fn explicit_usize_friend_accepts_the_last_fitting_value() {
         let last = u32::MAX as usize;
@@ -392,29 +406,17 @@ mod primitive_friends {
         assert_eq!(Word::try_of(last).map(Word::raw), Ok(u32::MAX));
     }
 
-    #[cfg(target_pointer_width = "64")]
     #[test]
     fn explicit_usize_friend_reports_the_first_overflow() {
         let overflow = u32::MAX as usize + 1;
-        assert_eq!(Word::try_of(overflow).unwrap_err(), 0);
+        let rejected = Word::try_of(overflow);
+        assert_eq!(rejected.unwrap_err(), 0);
     }
 
-    #[cfg(target_pointer_width = "64")]
     #[test]
     #[should_panic(expected = "Word: value rejected")]
     fn explicit_usize_friend_panics_on_the_first_overflow() {
-        let _ = Word::of(u32::MAX as usize + 1);
-    }
-
-    #[test]
-    fn checked_signed_friend_rejects_a_negative_that_casts_in_domain() {
-        assert_eq!(CheckedNarrow::try_of(-255i16).unwrap_err(), 1);
-        assert_eq!(CheckedNarrow::try_of(1i16).map(CheckedNarrow::raw), Ok(1));
-    }
-
-    #[test]
-    fn checked_narrowing_and_default_report_the_rejected_raw_value() {
-        assert_eq!(CheckedNarrow::try_of(11i16).unwrap_err(), 11);
-        assert_eq!(CheckedNarrow::try_of(11u8).unwrap_err(), 11);
+        let overflow = u32::MAX as usize + 1;
+        let _ = Word::of(overflow);
     }
 }

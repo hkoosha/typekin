@@ -4,13 +4,13 @@
 //! value of each field type fits its window. Only raw ingress (`try_make`)
 //! checks the fields and the unclaimed bits.
 
-#[typekin::integral(domain = 1..)]
+#[typekin::integral(domain = 1.., with = human_readable)]
 pub struct PageId(u8);
 
-#[typekin::integral(domain = ..64)]
+#[typekin::integral(domain = ..64, with = human_readable)]
 pub struct Version(u8);
 
-#[typekin::bitflag(repr = u8)]
+#[typekin::bitflag(repr = u8, with = human_readable)]
 pub enum PageState {
     Dirty = 0b01,
     Pinned = 0b10,
@@ -19,7 +19,7 @@ pub enum PageState {
 // `domain = ..=64` on `Version` would not compile:
 // error: `Version` does not fit bits 10..16 of `PageHeader`: 64 needs more
 // than 6 bits
-#[typekin::packed(repr = u32, with = non_zero)]
+#[typekin::packed(repr = u32, with = [non_zero, human_readable])]
 pub struct PageHeader {
     /// Page number; 0 is reserved.
     #[bits(24..32)]

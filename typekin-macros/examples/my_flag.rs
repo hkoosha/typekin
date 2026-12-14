@@ -5,7 +5,7 @@
         Enabled,
         Disabled,
     },
-    with = [display],
+    with = [display, human_readable],
 )]
 pub enum MyFlag {
     Z = 0,

@@ -150,35 +150,35 @@ Every generated operation passes through five stages, each with one owner:
   example, with paths abbreviated and `Self` output:
 
   ``` rust
-  trait __MathRhs<W> {}
+  trait __MathRhs<W: rt::Aspects>:
+      rt::ApplyAdd<W, __Token> + rt::ApplySub<W, __Token> {}
   impl<D: Direction> __MathRhs<SeqPoint<D>> for SeqPoint<D> {}
   impl<D: Direction> __MathRhs<SeqPoint<D>> for u32 {}
 
-  impl<D: Direction, R> core::ops::Sub<R> for SeqPoint<D>
-  where
-      R: __MathRhs<SeqPoint<D>>,
-      Self: rt::SubRhs<R, __Token, Output = Self>,
+  impl<D: Direction, R: __MathRhs<Self>> core::ops::Sub<R> for SeqPoint<D>
   {
       type Output = Self;
 
       #[inline(always)]
       #[track_caller]
       fn sub(self, rhs: R) -> Self::Output {
-          <Self as rt::SubRhs<R, __Token>>::sub(self, rhs)
+          R::apply_sub(self, rhs)
       }
   }
   ```
 
-  The first bound selects operands; the second selects a computation. The expansion declares `__MathRhs<W>` and
-  `__BitRhs<W>` only as needed beside `__Token` in `const _: ()`. Each admits exactly the resolved operands for that
-  capability, respecting `self_math` and `self_bit` independently, integer `Math` implying `Bit`, and pointer-width
-  gates. Generic `Self` comes through friendship once. A `Make` friend alone does not qualify. Neither a hand-written
-  operator nor a token-generic runtime capability implements the local marker.
+  The local bound both selects operands and implies dispatch. The expansion declares `__MathRhs<W>` and `__BitRhs<W>`
+  only as needed beside `__Token` in `const _: ()`. Each admits exactly the resolved operands for that capability,
+  respecting `self_math` and `self_bit` independently, integer `Math` implying `Bit`, and pointer-width gates. Generic
+  `Self` comes through friendship once. A `Make` friend alone does not qualify. Neither a hand-written operator nor a
+  token-generic runtime capability implements the local marker.
 
-  Both `type Output` and the dispatch equality name the resolved output explicitly, including a raw or callback
-  `produce` and the `checked` profile's `Result` with its configured error. This avoids projection shadowing without
-  exposing an associated type of a local marker. The dispatch bound carries the operator's constness. A shared forward
-  tracks the caller if any admitted slot can panic and claims a proof only if it holds for all of them.
+  A `where W: SubRhs<Self, Token>` clause on the marker would not be implied at its use sites. Instead the runtime
+  provides `ApplySub<W, Token>` on the operand, a supertrait that forwards to `W`'s `SubRhs` (ADR 0038). The marker
+  lists only enabled rows, with `[const]` supertraits under nightly constness. The runtime checks the dispatch output
+  against the wrapper's level and production policy. Each operator still writes `type Output` explicitly, including
+  callback outputs and reported errors. A shared forward tracks the caller if any admitted slot can panic and claims a
+  proof only if it holds for all of them.
 
 - **Coherence depends on the complete wrapper type**, not on hiding the marker. With `Other<D>: __MathRhs<D>`, a
   downstream crate could supply its own `D` as a local trait argument. With `Other<D>: __MathRhs<SeqPoint<D>>`, `D` is
@@ -219,10 +219,10 @@ Every generated operation passes through five stages, each with one owner:
 - One flag, `assign`, on by default. A slot's assignment exists beside its operator when the operator is binary, the
   output is `Self`, and `assign` is on. An assignment cannot report a failure, so the `checked` profile turns `assign`
   off (`settle_panic_at`).
-- Assignments use the same dispatch and constness as their operator: one impl per right-hand type inline, one per
-  enabled assignment for covered operators. The latter requires both the local operand marker and
-  `Self: rt::{Op}Rhs<R, Token, Output = Self>`. The slot's assignment decision is still required; a caller's
-  `Add<Other, Output = Self>` does not grant `AddAssign<Other>`.
+- Assignments use the same operand bound and constness as their operator: one impl per right-hand type inline, one per
+  enabled assignment for covered operators. Their bodies use the operator (`*self = *self + rhs`), including for shifts.
+  The slot's assignment decision is still required; a caller's `Add<Other, Output = Self>` does not grant
+  `AddAssign<Other>`.
 - `without = assign` removes every assignment. An explicit `with = assign` is an error beside a non-`Self` `produce`
   ("produce cannot generate assignment operators"), under the `checked` profile ("assign cannot report failure; the
   `checked` profile removes assignment operators"), and where no operator would carry one (`nominal`, `limit`).

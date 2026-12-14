@@ -1,4 +1,5 @@
 #[typekin::integral(
+    with = human_readable,
     friend = MyFriend::my_conv(MyFriend) -> Make,
 )]
 pub struct MyU32WithoutRt(u32);

@@ -53,6 +53,7 @@ mod sample {
         0b1000000000000000000000000000000000000000000000000000000000000000u64;
 
     #[typekin::friends(
+        with = human_readable,
         relation = (u64, u8),
         friend = [
             Document::convert_me(Self) -> [],

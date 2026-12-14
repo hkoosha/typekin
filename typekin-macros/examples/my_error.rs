@@ -31,10 +31,15 @@ fn check_user_name(value: &str) -> Result<(), NameReason> {
     };
 }
 
-#[typekin::integral(domain = 200..=60000, error = IntervalMsError)]
+#[typekin::integral(
+    domain = 200..=60000,
+    error = IntervalMsError,
+    with = human_readable,
+)]
 pub struct IntervalMs(u32);
 
 #[typekin::integral(
+    with = human_readable,
     domain = 1..=10,
     noun = "retry limit",
     error = RetryLimitError,
@@ -42,6 +47,7 @@ pub struct IntervalMs(u32);
 pub struct RetryLimit(u8);
 
 #[typekin::integral(
+    with = human_readable,
     konst = none,
     profile = checked,
     domain = ..=1000,
@@ -49,10 +55,14 @@ pub struct RetryLimit(u8);
 )]
 pub struct Gauge(u32);
 
-#[typekin::text(valid = is_slug, error = SlugError)]
+#[typekin::text(valid = is_slug, error = SlugError, with = human_readable)]
 pub struct Slug(String);
 
-#[typekin::text(valid = check_user_name -> NameReason, error = UsernameError)]
+#[typekin::text(
+    valid = check_user_name -> NameReason,
+    error = UsernameError,
+    with = human_readable,
+)]
 pub struct Username(String);
 
 fn interval(raw: u32) -> Result<IntervalMs, Box<dyn std::error::Error>> {

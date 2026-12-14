@@ -5,7 +5,7 @@ fn nonzero_port(value: &str) -> bool {
 }
 
 #[doc(hidden)]
-mod __bind_address {
+mod bind_address {
     #[repr(transparent)]
     #[derive(::core::clone::Clone)]
     pub struct BindAddress(String);
@@ -33,14 +33,14 @@ mod __bind_address {
         #[inline(always)]
         fn fmt(
             &self,
-            __formatter: &mut core::fmt::Formatter<'_>,
+            formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Parse(__inner @ _) => __formatter
+                Self::Parse(inner @ _) => formatter
                     .debug_tuple("Parse")
-                    .field(&format_args!("{}", __inner))
+                    .field(&format_args!("{}", inner))
                     .finish(),
-                Self::Invalid => __formatter.write_str("Invalid"),
+                Self::Invalid => formatter.write_str("Invalid"),
             };
         }
     }
@@ -48,15 +48,15 @@ mod __bind_address {
         #[inline(always)]
         fn fmt(
             &self,
-            __formatter: &mut core::fmt::Formatter<'_>,
+            formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Parse(__inner) => {
-                    __formatter
+                Self::Parse(inner) => {
+                    formatter
                         .write_str("BindAddress: text not a SocketAddr: ")?;
-                    write!(__formatter, "{}", __inner)
+                    write!(formatter, "{}", inner)
                 }
-                Self::Invalid => __formatter
+                Self::Invalid => formatter
                     .write_str("BindAddress: value rejected by nonzero_port"),
             };
         }
@@ -67,49 +67,47 @@ mod __bind_address {
     const _: () = {
         impl BindAddress {
             #[inline]
-            fn __typekin_check(__value: &str) -> Result<(), BindAddressError> {
-                if let Err(__error @ _) =
-                    <SocketAddr as core::str::FromStr>::from_str(__value)
+            fn typekin_check(value: &str) -> Result<(), BindAddressError> {
+                if let Err(error @ _) =
+                    <SocketAddr as core::str::FromStr>::from_str(value)
                 {
-                    return Err(BindAddressError::Parse(__error));
+                    return Err(BindAddressError::Parse(error));
                 }
                 if !{
                     #[allow(unused_imports)]
                     use super::*;
                     nonzero_port
-                }(__value)
+                }(value)
                 {
                     return Err(BindAddressError::Invalid);
                 }
                 return Ok(());
             }
             #[inline(always)]
-            pub fn try_make(__value: String) -> Result<Self, BindAddressError> {
-                return match Self::__typekin_check(__value.as_str()) {
-                    Ok(()) => Ok(Self(__value)),
-                    Err(__error @ _) => Err(__error),
+            pub fn try_make(value: String) -> Result<Self, BindAddressError> {
+                return match Self::typekin_check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error @ _) => Err(error),
                 };
             }
             #[inline(always)]
-            pub fn try_from_str(
-                __value: &str
-            ) -> Result<Self, BindAddressError> {
-                return match Self::__typekin_check(__value) {
-                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
-                    Err(__error @ _) => Err(__error),
+            pub fn try_from_str(value: &str) -> Result<Self, BindAddressError> {
+                return match Self::typekin_check(value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
+                    Err(error @ _) => Err(error),
                 };
             }
             #[inline(always)]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                __function: __F,
+                function: F,
             ) -> Result<Self, BindAddressError>
             where
-                __F: FnOnce(&mut String),
+                F: FnOnce(&mut String),
             {
-                let mut __value = self.0;
-                __function(&mut __value);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                function(&mut value);
+                return Self::try_make(value);
             }
             #[must_use]
             #[inline(always)]
@@ -126,107 +124,107 @@ mod __bind_address {
             #[inline(always)]
             pub fn try_push(
                 self,
-                __character: char,
+                character: char,
             ) -> Result<Self, BindAddressError> {
-                let mut __value = self.0;
-                __value.push(__character);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                value.push(character);
+                return Self::try_make(value);
             }
             #[inline(always)]
             pub fn try_push_str(
                 self,
-                __text: &str,
+                text: &str,
             ) -> Result<Self, BindAddressError> {
-                let mut __value = self.0;
-                __value.push_str(__text);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                value.push_str(text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert(
                 self,
-                __index: usize,
-                __character: char,
+                index: usize,
+                character: char,
             ) -> Result<Self, BindAddressError> {
-                let mut __value = self.0;
-                __value.insert(__index, __character);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                value.insert(index, character);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_insert_str(
                 self,
-                __index: usize,
-                __text: &str,
+                index: usize,
+                text: &str,
             ) -> Result<Self, BindAddressError> {
-                let mut __value = self.0;
-                __value.insert_str(__index, __text);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                value.insert_str(index, text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
-            pub fn try_replace_range<__R>(
+            pub fn try_replace_range<R>(
                 self,
-                __range: __R,
-                __text: &str,
+                range: R,
+                text: &str,
             ) -> Result<Self, BindAddressError>
             where
-                __R: core::ops::RangeBounds<usize>,
+                R: core::ops::RangeBounds<usize>,
             {
-                let mut __value = self.0;
-                __value.replace_range(__range, __text);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                value.replace_range(range, text);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_truncate(
                 self,
-                __length: usize,
+                length: usize,
             ) -> Result<Self, BindAddressError> {
-                let mut __value = self.0;
-                __value.truncate(__length);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                value.truncate(length);
+                return Self::try_make(value);
             }
             #[inline(always)]
             pub fn try_clear(self) -> Result<Self, BindAddressError> {
-                let mut __value = self.0;
-                __value.clear();
-                return Self::try_make(__value);
+                let mut value = self.0;
+                value.clear();
+                return Self::try_make(value);
             }
             #[inline(always)]
-            pub fn try_retain<__F>(
+            pub fn try_retain<F>(
                 self,
-                __predicate: __F,
+                predicate: F,
             ) -> Result<Self, BindAddressError>
             where
-                __F: FnMut(char) -> bool,
+                F: FnMut(char) -> bool,
             {
-                let mut __value = self.0;
-                __value.retain(__predicate);
-                return Self::try_make(__value);
+                let mut value = self.0;
+                value.retain(predicate);
+                return Self::try_make(value);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_remove(
                 self,
-                __index: usize,
+                index: usize,
             ) -> Result<(Self, char), BindAddressError> {
-                let mut __value = self.0;
-                let __removed = __value.remove(__index);
-                return match Self::try_make(__value) {
-                    Ok(__value @ _) => Ok((__value, __removed)),
-                    Err(__error @ _) => Err(__error),
+                let mut value = self.0;
+                let removed = value.remove(index);
+                return match Self::try_make(value) {
+                    Ok(value @ _) => Ok((value, removed)),
+                    Err(error @ _) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_pop(
                 self
             ) -> Result<(Self, Option<char>), BindAddressError> {
-                let mut __value = self.0;
-                let __popped = __value.pop();
-                return match Self::try_make(__value) {
-                    Ok(__value @ _) => Ok((__value, __popped)),
-                    Err(__error @ _) => Err(__error),
+                let mut value = self.0;
+                let popped = value.pop();
+                return match Self::try_make(value) {
+                    Ok(value @ _) => Ok((value, popped)),
+                    Err(error @ _) => Err(error),
                 };
             }
             #[must_use]
@@ -266,10 +264,10 @@ mod __bind_address {
             #[track_caller]
             fn add(
                 self,
-                __text: &str,
+                text: &str,
             ) -> Self {
-                return match self.map(|__value| __value.push_str(__text)) {
-                    Ok(__value @ _) => __value,
+                return match self.map(|value| value.push_str(text)) {
+                    Ok(value @ _) => value,
                     Err(_) => {
                         core::panic!(
                             "BindAddress: text addition result not a SocketAddr or rejected by nonzero_port"
@@ -307,9 +305,9 @@ mod __bind_address {
             #[inline(always)]
             fn fmt(
                 &self,
-                __formatter: &mut core::fmt::Formatter<'_>,
+                formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __formatter
+                return formatter
                     .debug_tuple("BindAddress")
                     .field(&self.0.as_str())
                     .finish();
@@ -317,40 +315,40 @@ mod __bind_address {
         }
         impl core::hash::Hash for BindAddress {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                __state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(self.0.as_str(), __state);
+                return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
         impl PartialEq for BindAddress {
             #[inline(always)]
             fn eq(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> bool {
-                return self.0.as_str() == __that.0.as_str();
+                return self.0.as_str() == that.0.as_str();
             }
         }
         impl PartialEq<str> for BindAddress {
             #[inline(always)]
             fn eq(
                 &self,
-                __that: &str,
+                that: &str,
             ) -> bool {
-                return self.0.as_str() == __that;
+                return self.0.as_str() == that;
             }
         }
         impl PartialEq<&str> for BindAddress {
             #[inline(always)]
             fn eq(
                 &self,
-                __that: &&str,
+                that: &&str,
             ) -> bool {
-                return self.0.as_str() == *__that;
+                return self.0.as_str() == *that;
             }
         }
         impl Eq for BindAddress {}
@@ -358,53 +356,53 @@ mod __bind_address {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(__that));
+                return Some(self.cmp(that));
             }
         }
         impl Ord for BindAddress {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(__that.0.as_str());
+                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<BindAddress> for String {
             #[inline(always)]
-            fn from(__value: BindAddress) -> Self {
-                return __value.into_inner();
+            fn from(value: BindAddress) -> Self {
+                return value.into_inner();
             }
         }
         impl core::str::FromStr for BindAddress {
             type Err = BindAddressError;
             #[inline(always)]
-            fn from_str(__text: &str) -> Result<Self, BindAddressError> {
-                return match Self::__typekin_check(__text) {
-                    Ok(()) => Ok(Self(<String as From<&str>>::from(__text))),
-                    Err(__error @ _) => Err(__error),
+            fn from_str(text: &str) -> Result<Self, BindAddressError> {
+                return match Self::typekin_check(text) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
+                    Err(error @ _) => Err(error),
                 };
             }
         }
         impl TryFrom<&str> for BindAddress {
             type Error = BindAddressError;
             #[inline(always)]
-            fn try_from(__value: &str) -> Result<Self, BindAddressError> {
-                return match Self::__typekin_check(__value) {
-                    Ok(()) => Ok(Self(<String as From<&str>>::from(__value))),
-                    Err(__error @ _) => Err(__error),
+            fn try_from(value: &str) -> Result<Self, BindAddressError> {
+                return match Self::typekin_check(value) {
+                    Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
+                    Err(error @ _) => Err(error),
                 };
             }
         }
         impl TryFrom<String> for BindAddress {
             type Error = BindAddressError;
             #[inline(always)]
-            fn try_from(__value: String) -> Result<Self, BindAddressError> {
-                return match Self::__typekin_check(__value.as_str()) {
-                    Ok(()) => Ok(Self(__value)),
-                    Err(__error @ _) => Err(__error),
+            fn try_from(value: String) -> Result<Self, BindAddressError> {
+                return match Self::typekin_check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error @ _) => Err(error),
                 };
             }
         }
@@ -412,9 +410,9 @@ mod __bind_address {
             #[inline(always)]
             fn fmt(
                 &self,
-                __formatter: &mut core::fmt::Formatter<'_>,
+                formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return core::fmt::Display::fmt(self.0.as_str(), __formatter);
+                return core::fmt::Display::fmt(self.0.as_str(), formatter);
             }
         }
         impl BindAddress {
@@ -425,7 +423,7 @@ mod __bind_address {
                 return match <SocketAddr as core::str::FromStr>::from_str(
                     self.0.as_str(),
                 ) {
-                    Ok(__value @ _) => __value,
+                    Ok(value @ _) => value,
                     Err(_) => {
                         core::panic!("typekin parsed text invariant violated")
                     }
@@ -441,9 +439,9 @@ mod __bind_address {
     };
 }
 #[allow(unused_imports)]
-pub use __bind_address::BindAddress;
+pub use bind_address::BindAddress;
 #[allow(unused_imports)]
-pub use __bind_address::BindAddressError;
+pub use bind_address::BindAddressError;
 
 fn main() {
     let bind = BindAddress::try_from_str("127.0.0.1:8080").unwrap();

@@ -26,16 +26,22 @@ use crate::zmachinery::rt::render::traits::{
     Variant,
     doc,
 };
+use crate::zmachinery::zz_friend::{
+    Capability,
+    Grant,
+};
 use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_quote::{
     quote,
     quote_into,
 };
 use crate::zmachinery::zz_values::{
+    Num,
     OPS,
     Op,
     OpKind,
     OpSpec,
+    pointer_width_cfg,
 };
 
 /// The protocol traits, the aspects, the arithmetic types and their impls,
@@ -43,6 +49,7 @@ use crate::zmachinery::zz_values::{
 /// extensions whose names the prelude re-exports.
 pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
     let protocol = protocol(variant);
+    let grants = grants(variant);
     let aspects = aspects(variant);
     let arith = arith_traits(variant);
     let markers = OPS.iter().map(|spec| {
@@ -86,6 +93,7 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
         };
 
         #protocol
+        #grants
         #aspects
         #arith
 
@@ -198,6 +206,111 @@ fn protocol(variant: Variant) -> TokenStream {
             /// The friend's value rescaled into `W`.
             fn make(self) -> W;
         }
+    };
+}
+
+/// Concrete primitive pairs are disjoint from `W` itself: no primitive
+/// implements `Typekin`. The raw parameter distinguishes the `as` casts
+/// without relying on disjoint associated-type bounds for coherence.
+fn builtin_sources(variant: Variant) -> TokenStream {
+    let konst = variant.konst();
+    let typekin = variant.bound(quote! { Typekin });
+    let casts = Num::items().flat_map(|source| {
+        let konst = &konst;
+        return Num::items().filter_map(move |raw| {
+            let cfg = pointer_width_cfg(|width| {
+                source.can_safe_cast_to(raw, width)
+            })?;
+            let cast = (source != raw).then(|| quote! { as #raw });
+            return Some(quote! {
+                #cfg
+                #konst impl<W: Typekin<Raw = #raw>> Builtin<W, #raw> for #source {
+                    #[inline(always)]
+                    fn convert(self) -> #raw {
+                        return self #cast;
+                    }
+                }
+            });
+        });
+    });
+    return quote! {
+        #konst trait Builtin<W: Typekin, Raw>: Sized {
+            fn convert(self) -> Raw;
+        }
+
+        #konst impl<W: #typekin> Builtin<W, W::Raw> for W {
+            #[inline(always)]
+            fn convert(self) -> W::Raw {
+                return Typekin::raw(self);
+            }
+        }
+
+        #(#casts)*
+    };
+}
+
+/// Fix one slot by equality, not a marker bound: rustc must be able to
+/// rule out `Math<W, Token> for W` beside a separate same-type slot.
+/// `Builtin` also keeps these impls disjoint from downstream local friends
+/// that implement a capability for every token (ADR 0038).
+fn grants(variant: Variant) -> TokenStream {
+    let konst = variant.konst();
+    let typekin = variant.bound(quote! { Typekin });
+    let sources = builtin_sources(variant);
+    let builtin = variant.bound(quote! { Builtin<W, W::Raw> });
+    let slots = Grant::ALL
+        .map(|slot| format_ident!("{}", slot.name().to_ascii_uppercase()));
+    let impls = Grant::ALL.into_iter().enumerate().map(|(index, grant)| {
+        let name = format_ident!("{}", grant.name());
+        let free = slots.iter().enumerate()
+            .filter(|(i, _)| *i != index)
+            .map(|(_, slot)| quote! { const #slot: bool });
+        let selection = slots.iter().enumerate().map(|(i, slot)| {
+            if i == index {
+                return quote! { true };
+            }
+            return quote! { #slot };
+        });
+        let parent = if matches!(grant, Grant::Direct(Capability::Make)) {
+            variant.bound(quote! { TryMake<W, Token> })
+        }
+        else {
+            variant.bound(quote! { Seal<W, Token> })
+        };
+        return quote! {
+            #konst impl<W, Token, P, #(#free),*> #name<W, Token> for P
+            where
+                W: #typekin + Grant<(Token, P), Rights = Rights<#(#selection),*>>,
+                P: Builtin<W, W::Raw> + #parent,
+            {}
+        };
+    });
+    return quote! {
+        /// Capabilities of a built-in friend: `TryMake`, `Make`, `Math`,
+        /// `Bit` and `Rel`, in that order.
+        pub struct Rights<#(const #slots: bool),*>;
+
+        /// A wrapper's built-in friendship for `(Token, Source)`. The
+        /// token belongs to the wrapper's private protocol.
+        pub trait Grant<Pair>: Typekin {
+            /// The `Rights` of this source. The grant itself supplies `Seal`.
+            type Rights;
+        }
+
+        #sources
+
+        #konst impl<W, Token, P> Seal<W, Token> for P
+        where
+            W: Grant<(Token, P)>,
+            P: #builtin,
+        {
+            #[inline(always)]
+            fn conversion(self) -> W::Raw {
+                return <P as Builtin<W, W::Raw>>::convert(self);
+            }
+        }
+
+        #(#impls)*
     };
 }
 
@@ -882,6 +995,7 @@ fn dispatch(
         }
     };
     extensions.push(variant, spec, forward);
+    let operand = operand_dispatch(variant, spec, &rhs_trait, &method, &output);
     return quote! {
         #rhs_doc
         pub #konst trait #rhs_trait<Rhs, Token> {
@@ -921,6 +1035,48 @@ fn dispatch(
                 let __lhs = <W as Typekin>::raw(self);
                 let __rhs = <__R as Seal<W, Token>>::conversion(__rhs);
                 #checked_body
+            }
+        }
+
+        #operand
+    };
+}
+
+/// Put dispatch on the operand so a local supertrait bound implies it.
+/// The wrapper still owns the computation, including proof overrides.
+fn operand_dispatch(
+    variant: Variant,
+    spec: &OpSpec,
+    rhs_trait: &Ident,
+    method: &Ident,
+    output: &TokenStream,
+) -> TokenStream {
+    let konst = variant.konst();
+    let name = format_ident!("{}", spec.apply_trait());
+    let apply = spec.apply_method();
+    let bound = variant.bound(quote! {
+        #rhs_trait<__R, Token, Output = #output>
+    });
+    let description = doc(&format!(
+        "Operand-side dispatch for `{}`. Forwards to `W`'s `{rhs_trait}` \
+         under its expansion's `Token`.",
+        spec.symbol,
+    ));
+    return quote! {
+        #description
+        pub #konst trait #name<W: Aspects, Token>: Sized {
+            /// Apply the operator with `Self` on the right.
+            #[track_caller]
+            fn #apply(__lhs: W, __rhs: Self) -> #output;
+        }
+
+        #konst impl<W: Aspects, __R, Token> #name<W, Token> for __R
+        where
+            W: #bound,
+        {
+            #[inline(always)]
+            fn #apply(__lhs: W, __rhs: Self) -> #output {
+                return #rhs_trait::<_, Token>::#method(__lhs, __rhs);
             }
         }
     };

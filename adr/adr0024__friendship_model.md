@@ -1,6 +1,6 @@
 # ADR 0024: Friendship model
 
-- Status: Accepted (partly implemented: the runtime protocol of ADR 0038 is not)
+- Status: Accepted
 - Date: 2026-11-04 (revised 2026-12-12)
 - Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend`, `Capability`, `CapabilityPolicy`, `Protocol`,
   `Protocol::provides`, `Construction`, `Reporting`, `TryMakeWith`, `custom_make`, `custom_try_make`, `emit_protocol`,
@@ -44,10 +44,10 @@ The target owns relation-to-target construction; each friend only supplies the t
   bound on them carry `#[allow(private_bounds)]`.
 
 - **Under `with = rt` the traits are the runtime's** (`rt::Seal<W, Token>`, `rt::TryMake`, `rt::Make`, `rt::Math`, …;
-  ADR 0038), generic over the target and a zero-sized `Token` the scope declares instead. The token keeps the same
-  boundary: the orphan rule would let any crate implement a runtime trait for its own type once the target is among the
-  parameters, but nothing outside the scope can name the token, so nothing outside implements the traits for this target
-  or bounds on them. The relation is the target's `Typekin::Raw`.
+  ADR 0038), generic over the target and a zero-sized `Token` the scope declares instead. Nothing outside can name the
+  token, though a downstream type may implement a capability for every token. The relation is the target's
+  `Typekin::Raw`. For the target itself and ordinary lossless primitive friends, one `Grant<(Token, Source)>` on the
+  target selects the runtime impls. A custom conversion or constructor keeps its own impls for that source alone.
 
 - **Conversions consume.** The seal's method is `fn conversion(self) -> Relation`. There is no blanket `&T`/`&mut T`
   forwarding: a non-`Copy` friend (a text friend producing a `String`) is spent, and allocation stays with the caller.
@@ -163,9 +163,9 @@ The target owns relation-to-target construction; each friend only supplies the t
   (`protocol_trait_used`): a friend holding the capability (built-in friends included), an operator slot dispatching on
   its friends, or `of`/`try_of` for `Make`; so `Within` and `Rescale` traits exist where a friend holds them, and a
   `sequential` type without `Rel` friends has no `{Type}Rel`. The seal is declared where a capability trait or the
-  wrapper's own friendship (`own_friendship`) needs it. Under `rt` the runtime declares every trait, and the expansion
-  implements those the same rule selects. No flag declares or removes a part of the protocol, and removing friendship as
-  a whole is not a flag either (ADR 0022).
+  wrapper's own friendship (`own_friendship`) needs it. Under `rt` the runtime declares every trait and the expansion
+  selects the same capabilities by grants or concrete impls. No flag declares or removes a part of the protocol, and
+  removing friendship as a whole is not a flag either (ADR 0022).
 
 ### `of` and `try_of`
 

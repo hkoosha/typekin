@@ -6965,6 +6965,779 @@ pub const trait Rescale<W: Typekin, Token> {
     /// The friend's value rescaled into `W`.
     fn make(self) -> W;
 }
+/// Capabilities of a built-in friend: `TryMake`, `Make`, `Math`,
+/// `Bit` and `Rel`, in that order.
+pub struct Rights<
+    const TRYMAKE: bool,
+    const MAKE: bool,
+    const MATH: bool,
+    const BIT: bool,
+    const REL: bool,
+>;
+/// A wrapper's built-in friendship for `(Token, Source)`. The
+/// token belongs to the wrapper's private protocol.
+pub trait Grant<Pair>: Typekin {
+    /// The `Rights` of this source. The grant itself supplies `Seal`.
+    type Rights;
+}
+const trait Builtin<W: Typekin, Raw>: Sized {
+    fn convert(self) -> Raw;
+}
+const impl<W: [const] Typekin> Builtin<W, W::Raw> for W {
+    #[inline(always)]
+    fn convert(self) -> W::Raw {
+        return Typekin::raw(self);
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::usize>>
+    Builtin<W, ::core::primitive::usize> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::usize {
+        return self;
+    }
+}
+#[cfg(target_pointer_width = "16")]
+const impl<W: Typekin<Raw = ::core::primitive::u16>>
+    Builtin<W, ::core::primitive::u16> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u16 {
+        return self as ::core::primitive::u16;
+    }
+}
+#[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+const impl<W: Typekin<Raw = ::core::primitive::u32>>
+    Builtin<W, ::core::primitive::u32> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u32 {
+        return self as ::core::primitive::u32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u64>>
+    Builtin<W, ::core::primitive::u64> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u64 {
+        return self as ::core::primitive::u64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u128>>
+    Builtin<W, ::core::primitive::u128> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u128 {
+        return self as ::core::primitive::u128;
+    }
+}
+#[cfg(target_pointer_width = "16")]
+const impl<W: Typekin<Raw = ::core::primitive::i32>>
+    Builtin<W, ::core::primitive::i32> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i32 {
+        return self as ::core::primitive::i32;
+    }
+}
+#[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self as ::core::primitive::i64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+#[cfg(target_pointer_width = "16")]
+const impl<W: Typekin<Raw = ::core::primitive::f32>>
+    Builtin<W, ::core::primitive::f32> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f32 {
+        return self as ::core::primitive::f32;
+    }
+}
+#[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::usize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::isize>>
+    Builtin<W, ::core::primitive::isize> for ::core::primitive::isize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::isize {
+        return self;
+    }
+}
+#[cfg(target_pointer_width = "16")]
+const impl<W: Typekin<Raw = ::core::primitive::i16>>
+    Builtin<W, ::core::primitive::i16> for ::core::primitive::isize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i16 {
+        return self as ::core::primitive::i16;
+    }
+}
+#[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+const impl<W: Typekin<Raw = ::core::primitive::i32>>
+    Builtin<W, ::core::primitive::i32> for ::core::primitive::isize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i32 {
+        return self as ::core::primitive::i32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::isize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self as ::core::primitive::i64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::isize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+#[cfg(target_pointer_width = "16")]
+const impl<W: Typekin<Raw = ::core::primitive::f32>>
+    Builtin<W, ::core::primitive::f32> for ::core::primitive::isize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f32 {
+        return self as ::core::primitive::f32;
+    }
+}
+#[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::isize
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::usize>>
+    Builtin<W, ::core::primitive::usize> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::usize {
+        return self as ::core::primitive::usize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::isize>>
+    Builtin<W, ::core::primitive::isize> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::isize {
+        return self as ::core::primitive::isize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u8>>
+    Builtin<W, ::core::primitive::u8> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u8 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u16>>
+    Builtin<W, ::core::primitive::u16> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u16 {
+        return self as ::core::primitive::u16;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u32>>
+    Builtin<W, ::core::primitive::u32> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u32 {
+        return self as ::core::primitive::u32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u64>>
+    Builtin<W, ::core::primitive::u64> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u64 {
+        return self as ::core::primitive::u64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u128>>
+    Builtin<W, ::core::primitive::u128> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u128 {
+        return self as ::core::primitive::u128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i16>>
+    Builtin<W, ::core::primitive::i16> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i16 {
+        return self as ::core::primitive::i16;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i32>>
+    Builtin<W, ::core::primitive::i32> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i32 {
+        return self as ::core::primitive::i32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self as ::core::primitive::i64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f32>>
+    Builtin<W, ::core::primitive::f32> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f32 {
+        return self as ::core::primitive::f32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::u8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::usize>>
+    Builtin<W, ::core::primitive::usize> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::usize {
+        return self as ::core::primitive::usize;
+    }
+}
+#[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+const impl<W: Typekin<Raw = ::core::primitive::isize>>
+    Builtin<W, ::core::primitive::isize> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::isize {
+        return self as ::core::primitive::isize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u16>>
+    Builtin<W, ::core::primitive::u16> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u16 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u32>>
+    Builtin<W, ::core::primitive::u32> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u32 {
+        return self as ::core::primitive::u32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u64>>
+    Builtin<W, ::core::primitive::u64> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u64 {
+        return self as ::core::primitive::u64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u128>>
+    Builtin<W, ::core::primitive::u128> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u128 {
+        return self as ::core::primitive::u128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i32>>
+    Builtin<W, ::core::primitive::i32> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i32 {
+        return self as ::core::primitive::i32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self as ::core::primitive::i64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f32>>
+    Builtin<W, ::core::primitive::f32> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f32 {
+        return self as ::core::primitive::f32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::u16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+#[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+const impl<W: Typekin<Raw = ::core::primitive::usize>>
+    Builtin<W, ::core::primitive::usize> for ::core::primitive::u32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::usize {
+        return self as ::core::primitive::usize;
+    }
+}
+#[cfg(target_pointer_width = "64")]
+const impl<W: Typekin<Raw = ::core::primitive::isize>>
+    Builtin<W, ::core::primitive::isize> for ::core::primitive::u32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::isize {
+        return self as ::core::primitive::isize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u32>>
+    Builtin<W, ::core::primitive::u32> for ::core::primitive::u32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u32 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u64>>
+    Builtin<W, ::core::primitive::u64> for ::core::primitive::u32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u64 {
+        return self as ::core::primitive::u64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u128>>
+    Builtin<W, ::core::primitive::u128> for ::core::primitive::u32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u128 {
+        return self as ::core::primitive::u128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::u32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self as ::core::primitive::i64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::u32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::u32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+#[cfg(target_pointer_width = "64")]
+const impl<W: Typekin<Raw = ::core::primitive::usize>>
+    Builtin<W, ::core::primitive::usize> for ::core::primitive::u64
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::usize {
+        return self as ::core::primitive::usize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u64>>
+    Builtin<W, ::core::primitive::u64> for ::core::primitive::u64
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u64 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u128>>
+    Builtin<W, ::core::primitive::u128> for ::core::primitive::u64
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u128 {
+        return self as ::core::primitive::u128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::u64
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::u128>>
+    Builtin<W, ::core::primitive::u128> for ::core::primitive::u128
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::u128 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::isize>>
+    Builtin<W, ::core::primitive::isize> for ::core::primitive::i8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::isize {
+        return self as ::core::primitive::isize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i8>>
+    Builtin<W, ::core::primitive::i8> for ::core::primitive::i8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i8 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i16>>
+    Builtin<W, ::core::primitive::i16> for ::core::primitive::i8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i16 {
+        return self as ::core::primitive::i16;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i32>>
+    Builtin<W, ::core::primitive::i32> for ::core::primitive::i8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i32 {
+        return self as ::core::primitive::i32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::i8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self as ::core::primitive::i64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::i8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f32>>
+    Builtin<W, ::core::primitive::f32> for ::core::primitive::i8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f32 {
+        return self as ::core::primitive::f32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::i8
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::isize>>
+    Builtin<W, ::core::primitive::isize> for ::core::primitive::i16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::isize {
+        return self as ::core::primitive::isize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i16>>
+    Builtin<W, ::core::primitive::i16> for ::core::primitive::i16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i16 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i32>>
+    Builtin<W, ::core::primitive::i32> for ::core::primitive::i16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i32 {
+        return self as ::core::primitive::i32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::i16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self as ::core::primitive::i64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::i16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f32>>
+    Builtin<W, ::core::primitive::f32> for ::core::primitive::i16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f32 {
+        return self as ::core::primitive::f32;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::i16
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+#[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+const impl<W: Typekin<Raw = ::core::primitive::isize>>
+    Builtin<W, ::core::primitive::isize> for ::core::primitive::i32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::isize {
+        return self as ::core::primitive::isize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i32>>
+    Builtin<W, ::core::primitive::i32> for ::core::primitive::i32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i32 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::i32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self as ::core::primitive::i64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::i32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::i32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+#[cfg(target_pointer_width = "64")]
+const impl<W: Typekin<Raw = ::core::primitive::isize>>
+    Builtin<W, ::core::primitive::isize> for ::core::primitive::i64
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::isize {
+        return self as ::core::primitive::isize;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i64>>
+    Builtin<W, ::core::primitive::i64> for ::core::primitive::i64
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i64 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::i64
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self as ::core::primitive::i128;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::i128>>
+    Builtin<W, ::core::primitive::i128> for ::core::primitive::i128
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::i128 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f32>>
+    Builtin<W, ::core::primitive::f32> for ::core::primitive::f32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f32 {
+        return self;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::f32
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self as ::core::primitive::f64;
+    }
+}
+const impl<W: Typekin<Raw = ::core::primitive::f64>>
+    Builtin<W, ::core::primitive::f64> for ::core::primitive::f64
+{
+    #[inline(always)]
+    fn convert(self) -> ::core::primitive::f64 {
+        return self;
+    }
+}
+const impl<W, Token, P> Seal<W, Token> for P
+where
+    W: Grant<(Token, P)>,
+    P: [const] Builtin<W, W::Raw>,
+{
+    #[inline(always)]
+    fn conversion(self) -> W::Raw {
+        return <P as Builtin<W, W::Raw>>::convert(self);
+    }
+}
+const impl<
+    W,
+    Token,
+    P,
+    const MAKE: bool,
+    const MATH: bool,
+    const BIT: bool,
+    const REL: bool,
+> TryMake<W, Token> for P
+where
+    W: [const] Typekin
+        + Grant<(Token, P), Rights = Rights<true, MAKE, MATH, BIT, REL>>,
+    P: Builtin<W, W::Raw> + [const] Seal<W, Token>,
+{
+}
+const impl<
+    W,
+    Token,
+    P,
+    const TRYMAKE: bool,
+    const MATH: bool,
+    const BIT: bool,
+    const REL: bool,
+> Make<W, Token> for P
+where
+    W: [const] Typekin
+        + Grant<(Token, P), Rights = Rights<TRYMAKE, true, MATH, BIT, REL>>,
+    P: Builtin<W, W::Raw> + [const] TryMake<W, Token>,
+{
+}
+const impl<
+    W,
+    Token,
+    P,
+    const TRYMAKE: bool,
+    const MAKE: bool,
+    const BIT: bool,
+    const REL: bool,
+> Math<W, Token> for P
+where
+    W: [const] Typekin
+        + Grant<(Token, P), Rights = Rights<TRYMAKE, MAKE, true, BIT, REL>>,
+    P: Builtin<W, W::Raw> + [const] Seal<W, Token>,
+{
+}
+const impl<
+    W,
+    Token,
+    P,
+    const TRYMAKE: bool,
+    const MAKE: bool,
+    const MATH: bool,
+    const REL: bool,
+> Bit<W, Token> for P
+where
+    W: [const] Typekin
+        + Grant<(Token, P), Rights = Rights<TRYMAKE, MAKE, MATH, true, REL>>,
+    P: Builtin<W, W::Raw> + [const] Seal<W, Token>,
+{
+}
+const impl<
+    W,
+    Token,
+    P,
+    const TRYMAKE: bool,
+    const MAKE: bool,
+    const MATH: bool,
+    const BIT: bool,
+> Rel<W, Token> for P
+where
+    W: [const] Typekin
+        + Grant<(Token, P), Rights = Rights<TRYMAKE, MAKE, MATH, BIT, true>>,
+    P: Builtin<W, W::Raw> + [const] Seal<W, Token>,
+{
+}
 /// How an `rt` wrapper's operators compute (ADR 0038): one runtime
 /// type per arithmetic, per level, and per output, never per profile.
 pub const trait Aspects: [const] Typekin {
@@ -8735,6 +9508,37 @@ where
         };
     }
 }
+/// Operand-side dispatch for `+`. Forwards to `W`'s `AddRhs` under its expansion's `Token`.
+pub const trait ApplyAdd<W: Aspects, Token>: Sized {
+    /// Apply the operator with `Self` on the right.
+    #[track_caller]
+    fn apply_add(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    >;
+}
+const impl<W: Aspects, __R, Token> ApplyAdd<W, Token> for __R
+where
+    W: [const] AddRhs<
+            __R,
+            Token,
+            Output = <<W as Aspects>::Level as Level<W>>::Out<
+                <<W as Aspects>::Produce as Produce<W>>::Out,
+            >,
+        >,
+{
+    #[inline(always)]
+    fn apply_add(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    > {
+        return AddRhs::<_, Token>::add(__lhs, __rhs);
+    }
+}
 /// The right-hand side `Rhs` of `-` on a wrapper, under its expansion's `Token`.
 pub const trait SubRhs<Rhs, Token> {
     /// The operator's output.
@@ -8810,6 +9614,37 @@ where
             }
             ::core::option::Option::None => ::core::option::Option::None,
         };
+    }
+}
+/// Operand-side dispatch for `-`. Forwards to `W`'s `SubRhs` under its expansion's `Token`.
+pub const trait ApplySub<W: Aspects, Token>: Sized {
+    /// Apply the operator with `Self` on the right.
+    #[track_caller]
+    fn apply_sub(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    >;
+}
+const impl<W: Aspects, __R, Token> ApplySub<W, Token> for __R
+where
+    W: [const] SubRhs<
+            __R,
+            Token,
+            Output = <<W as Aspects>::Level as Level<W>>::Out<
+                <<W as Aspects>::Produce as Produce<W>>::Out,
+            >,
+        >,
+{
+    #[inline(always)]
+    fn apply_sub(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    > {
+        return SubRhs::<_, Token>::sub(__lhs, __rhs);
     }
 }
 /// The right-hand side `Rhs` of `*` on a wrapper, under its expansion's `Token`.
@@ -8889,6 +9724,37 @@ where
         };
     }
 }
+/// Operand-side dispatch for `*`. Forwards to `W`'s `MulRhs` under its expansion's `Token`.
+pub const trait ApplyMul<W: Aspects, Token>: Sized {
+    /// Apply the operator with `Self` on the right.
+    #[track_caller]
+    fn apply_mul(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    >;
+}
+const impl<W: Aspects, __R, Token> ApplyMul<W, Token> for __R
+where
+    W: [const] MulRhs<
+            __R,
+            Token,
+            Output = <<W as Aspects>::Level as Level<W>>::Out<
+                <<W as Aspects>::Produce as Produce<W>>::Out,
+            >,
+        >,
+{
+    #[inline(always)]
+    fn apply_mul(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    > {
+        return MulRhs::<_, Token>::mul(__lhs, __rhs);
+    }
+}
 /// The right-hand side `Rhs` of `/` on a wrapper, under its expansion's `Token`.
 pub const trait DivRhs<Rhs, Token> {
     /// The operator's output.
@@ -8966,6 +9832,37 @@ where
         };
     }
 }
+/// Operand-side dispatch for `/`. Forwards to `W`'s `DivRhs` under its expansion's `Token`.
+pub const trait ApplyDiv<W: Aspects, Token>: Sized {
+    /// Apply the operator with `Self` on the right.
+    #[track_caller]
+    fn apply_div(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    >;
+}
+const impl<W: Aspects, __R, Token> ApplyDiv<W, Token> for __R
+where
+    W: [const] DivRhs<
+            __R,
+            Token,
+            Output = <<W as Aspects>::Level as Level<W>>::Out<
+                <<W as Aspects>::Produce as Produce<W>>::Out,
+            >,
+        >,
+{
+    #[inline(always)]
+    fn apply_div(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    > {
+        return DivRhs::<_, Token>::div(__lhs, __rhs);
+    }
+}
 /// The right-hand side `Rhs` of `%` on a wrapper, under its expansion's `Token`.
 pub const trait RemRhs<Rhs, Token> {
     /// The operator's output.
@@ -9041,6 +9938,37 @@ where
             }
             ::core::option::Option::None => ::core::option::Option::None,
         };
+    }
+}
+/// Operand-side dispatch for `%`. Forwards to `W`'s `RemRhs` under its expansion's `Token`.
+pub const trait ApplyRem<W: Aspects, Token>: Sized {
+    /// Apply the operator with `Self` on the right.
+    #[track_caller]
+    fn apply_rem(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    >;
+}
+const impl<W: Aspects, __R, Token> ApplyRem<W, Token> for __R
+where
+    W: [const] RemRhs<
+            __R,
+            Token,
+            Output = <<W as Aspects>::Level as Level<W>>::Out<
+                <<W as Aspects>::Produce as Produce<W>>::Out,
+            >,
+        >,
+{
+    #[inline(always)]
+    fn apply_rem(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    > {
+        return RemRhs::<_, Token>::rem(__lhs, __rhs);
     }
 }
 /// The bitwise operators of a wrapper with right-hand side `Rhs`. Each selects `DefaultBody`, `Override` or `Disabled`.
@@ -9129,6 +10057,37 @@ where
         };
     }
 }
+/// Operand-side dispatch for `&`. Forwards to `W`'s `BitAndRhs` under its expansion's `Token`.
+pub const trait ApplyBitAnd<W: Aspects, Token>: Sized {
+    /// Apply the operator with `Self` on the right.
+    #[track_caller]
+    fn apply_bitand(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    >;
+}
+const impl<W: Aspects, __R, Token> ApplyBitAnd<W, Token> for __R
+where
+    W: [const] BitAndRhs<
+            __R,
+            Token,
+            Output = <<W as Aspects>::Level as Level<W>>::Out<
+                <<W as Aspects>::Produce as Produce<W>>::Out,
+            >,
+        >,
+{
+    #[inline(always)]
+    fn apply_bitand(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    > {
+        return BitAndRhs::<_, Token>::bitand(__lhs, __rhs);
+    }
+}
 /// The right-hand side `Rhs` of `|` on a wrapper, under its expansion's `Token`.
 pub const trait BitOrRhs<Rhs, Token> {
     /// The operator's output.
@@ -9206,6 +10165,37 @@ where
         };
     }
 }
+/// Operand-side dispatch for `|`. Forwards to `W`'s `BitOrRhs` under its expansion's `Token`.
+pub const trait ApplyBitOr<W: Aspects, Token>: Sized {
+    /// Apply the operator with `Self` on the right.
+    #[track_caller]
+    fn apply_bitor(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    >;
+}
+const impl<W: Aspects, __R, Token> ApplyBitOr<W, Token> for __R
+where
+    W: [const] BitOrRhs<
+            __R,
+            Token,
+            Output = <<W as Aspects>::Level as Level<W>>::Out<
+                <<W as Aspects>::Produce as Produce<W>>::Out,
+            >,
+        >,
+{
+    #[inline(always)]
+    fn apply_bitor(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    > {
+        return BitOrRhs::<_, Token>::bitor(__lhs, __rhs);
+    }
+}
 /// The right-hand side `Rhs` of `^` on a wrapper, under its expansion's `Token`.
 pub const trait BitXorRhs<Rhs, Token> {
     /// The operator's output.
@@ -9281,6 +10271,37 @@ where
             }
             ::core::option::Option::None => ::core::option::Option::None,
         };
+    }
+}
+/// Operand-side dispatch for `^`. Forwards to `W`'s `BitXorRhs` under its expansion's `Token`.
+pub const trait ApplyBitXor<W: Aspects, Token>: Sized {
+    /// Apply the operator with `Self` on the right.
+    #[track_caller]
+    fn apply_bitxor(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    >;
+}
+const impl<W: Aspects, __R, Token> ApplyBitXor<W, Token> for __R
+where
+    W: [const] BitXorRhs<
+            __R,
+            Token,
+            Output = <<W as Aspects>::Level as Level<W>>::Out<
+                <<W as Aspects>::Produce as Produce<W>>::Out,
+            >,
+        >,
+{
+    #[inline(always)]
+    fn apply_bitxor(
+        __lhs: W,
+        __rhs: Self,
+    ) -> <<W as Aspects>::Level as Level<W>>::Out<
+        <<W as Aspects>::Produce as Produce<W>>::Out,
+    > {
+        return BitXorRhs::<_, Token>::bitxor(__lhs, __rhs);
     }
 }
 /// The unary operators of a wrapper, under its expansion's `Token`.

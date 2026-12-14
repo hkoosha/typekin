@@ -527,6 +527,7 @@ impl FnAttrs {
 pub(crate) enum ScopeLint {
     DeadCode,
     UnusedQualifications,
+    PrivateBounds,
     UnnecessaryCast,
     /// Domain checks compare bounds explicitly: `RangeInclusive::contains`
     /// is not `const`.
@@ -538,6 +539,7 @@ impl ScopeLint {
         return match self {
             Self::DeadCode => quote! { dead_code },
             Self::UnusedQualifications => quote! { unused_qualifications },
+            Self::PrivateBounds => quote! { private_bounds },
             Self::UnnecessaryCast => quote! { clippy::unnecessary_cast },
             Self::ManualRangeContains => {
                 quote! { clippy::manual_range_contains }
@@ -550,6 +552,7 @@ impl ScopeLint {
 pub(crate) const NUMERIC_LINTS: &[ScopeLint] = &[
     ScopeLint::DeadCode,
     ScopeLint::UnusedQualifications,
+    ScopeLint::PrivateBounds,
     ScopeLint::UnnecessaryCast,
     ScopeLint::ManualRangeContains,
 ];

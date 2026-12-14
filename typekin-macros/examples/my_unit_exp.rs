@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 #[doc(hidden)]
-mod __unit {
+mod unit {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -14,13 +14,13 @@ mod __unit {
 
     #[doc(hidden)]
     #[macro_export]
-    macro_rules! __typekin_unit_ac7349ebbed4d348 {
+    macro_rules! typekin_unit_ac7349ebbed4d348 {
         (const $value: expr) => {
             const {
                 match Unit::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_ac7349ebbed4d348();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_ac7349ebbed4d348();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -33,11 +33,11 @@ mod __unit {
             }
         };
         ($value: expr) => {{
-            const __TYPEKIN_LIT_AC7349EBBED4D348: Unit =
+            const TYPEKIN_LIT_AC7349EBBED4D348: Unit =
                 match Unit::try_make($value) {
-                    ::core::result::Result::Ok(__value @ _) => {
-                        __value.__typekin_lit_ac7349ebbed4d348();
-                        __value
+                    ::core::result::Result::Ok(value @ _) => {
+                        value.typekin_lit_ac7349ebbed4d348();
+                        value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
                         "{}",
@@ -47,21 +47,22 @@ mod __unit {
                         ),
                     ),
                 };
-            __TYPEKIN_LIT_AC7349EBBED4D348
+            TYPEKIN_LIT_AC7349EBBED4D348
         }};
     }
     #[doc = " Builds a [`Unit`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `unit!(value)` uses a `const` item, checked by `cargo check`; `unit!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
-    pub use __typekin_unit_ac7349ebbed4d348 as unit;
+    pub use typekin_unit_ac7349ebbed4d348 as unit;
     impl Unit {
         #[doc(hidden)]
         #[inline(always)]
-        pub const fn __typekin_lit_ac7349ebbed4d348(&self) {}
+        pub const fn typekin_lit_ac7349ebbed4d348(&self) {}
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -71,17 +72,17 @@ mod __unit {
         if !(align_of::<Unit>() == align_of::<f64>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_unit(self) -> f64;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Unit
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_unit(self);
+                let raw = <Self as Seal>::conv_unit(self);
                 return Unit::_or_panic(raw);
             }
             #[inline(always)]
@@ -89,30 +90,30 @@ mod __unit {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_unit(self);
+                let raw = <Self as Seal>::conv_unit(self);
                 return Unit::_try_make(raw);
             }
         }
-        trait __Math: __Seal {}
-        trait __Rel: __Seal {}
-        impl __Seal for Unit {
+        trait Math: Seal {}
+        trait Rel: Seal {}
+        impl Seal for Unit {
             #[inline(always)]
             fn conv_unit(self) -> f64 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Unit {}
-        impl __Seal for f64 {
+        impl Make for Unit {}
+        impl Seal for f64 {
             #[inline(always)]
             fn conv_unit(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Math for f64 {}
-        impl __Rel for f64 {}
+        impl Math for f64 {}
+        impl Rel for f64 {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __AddRhs {
+        pub trait AddRhs {
             type Output;
             fn add(
                 lhs: Unit,
@@ -127,7 +128,7 @@ mod __unit {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __SubRhs {
+        pub trait SubRhs {
             type Output;
             fn sub(
                 lhs: Unit,
@@ -142,7 +143,7 @@ mod __unit {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __MulRhs {
+        pub trait MulRhs {
             type Output;
             fn mul(
                 lhs: Unit,
@@ -157,7 +158,7 @@ mod __unit {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __DivRhs {
+        pub trait DivRhs {
             type Output;
             fn div(
                 lhs: Unit,
@@ -172,7 +173,7 @@ mod __unit {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __RemRhs {
+        pub trait RemRhs {
             type Output;
             fn rem(
                 lhs: Unit,
@@ -394,10 +395,8 @@ mod __unit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_ne_bytes(
-                __bytes: [u8; size_of::<f64>()]
-            ) -> Self {
-                return Self::_result_or_panic(f64::from_ne_bytes(__bytes));
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return Self::_result_or_panic(f64::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -407,10 +406,8 @@ mod __unit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_be_bytes(
-                __bytes: [u8; size_of::<f64>()]
-            ) -> Self {
-                return Self::_result_or_panic(f64::from_be_bytes(__bytes));
+            pub const fn from_be_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return Self::_result_or_panic(f64::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -420,10 +417,8 @@ mod __unit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn from_le_bytes(
-                __bytes: [u8; size_of::<f64>()]
-            ) -> Self {
-                return Self::_result_or_panic(f64::from_le_bytes(__bytes));
+            pub const fn from_le_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return Self::_result_or_panic(f64::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -435,63 +430,58 @@ mod __unit {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_add<__T>(
+            pub fn checked_add<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __AddRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
             where
-                __T: __AddRhs,
+                T: AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, rhs);
+                return <T as AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_sub<__T>(
+            pub fn checked_sub<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __SubRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
             where
-                __T: __SubRhs,
+                T: SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, rhs);
+                return <T as SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_mul<__T>(
+            pub fn checked_mul<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __MulRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
             where
-                __T: __MulRhs,
+                T: MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, rhs);
+                return <T as MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_div<__T>(
+            pub fn checked_div<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __DivRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
             where
-                __T: __DivRhs,
+                T: DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, rhs);
+                return <T as DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_rem<__T>(
+            pub fn checked_rem<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __RemRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
             where
-                __T: __RemRhs,
+                T: RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, rhs);
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -507,20 +497,18 @@ mod __unit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> Unit
+            pub fn of<T>(it: T) -> Unit
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<Unit, f64>
+            pub fn try_of<T>(it: T) -> Result<Unit, f64>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -529,18 +517,16 @@ mod __unit {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, f64>
             where
-                __F: FnOnce(f64) -> f64,
+                F: FnOnce(f64) -> f64,
             {
                 let value = function(Self::raw(self));
                 return if value >= 0.0 && value <= 1.0 {
@@ -553,12 +539,12 @@ mod __unit {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(f64) -> f64,
+                F: FnOnce(f64) -> f64,
             {
                 let value = function(Self::raw(self));
                 return if value >= 0.0 && value <= 1.0 {
@@ -569,7 +555,6 @@ mod __unit {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
@@ -578,7 +563,6 @@ mod __unit {
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -586,7 +570,6 @@ mod __unit {
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -602,7 +585,6 @@ mod __unit {
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -610,7 +592,6 @@ mod __unit {
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -622,28 +603,24 @@ mod __unit {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 let r = Self::raw(self);
                 let t = r as u32;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 let r = Self::raw(self);
                 let t = r as u64;
@@ -655,7 +632,6 @@ mod __unit {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 let r = Self::raw(self);
                 let t = r as u128;
@@ -669,28 +645,24 @@ mod __unit {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 let r = Self::raw(self);
                 let t = r as i64;
@@ -702,7 +674,6 @@ mod __unit {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 let r = Self::raw(self);
                 let t = r as i128;
@@ -716,7 +687,6 @@ mod __unit {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 let r = Self::raw(self);
                 let t = r as f32;
@@ -747,14 +717,14 @@ mod __unit {
                 if raw.is_nan() {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
-                if cfg!(debug_assertions) && !Self::__is_valid(raw) {
+                if cfg!(debug_assertions) && !Self::is_valid(raw) {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
                 return Self(raw);
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(value: f64) -> bool {
+            const fn is_valid(value: f64) -> bool {
                 return value >= 0.0 && value <= 1.0;
             }
             #[inline(always)]
@@ -817,14 +787,14 @@ mod __unit {
         impl core::str::FromStr for Unit {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value =
-                    match <f64 as core::str::FromStr>::from_str(__source) {
-                        Ok(value) => value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <f64 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
                 return if value >= 0.0 && value <= 1.0 {
                     Ok(Self(value))
                 }
@@ -941,11 +911,11 @@ mod __unit {
         }
         impl core::hash::Hash for Unit {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &(self.0 + 0.0).to_bits(),
@@ -973,7 +943,7 @@ mod __unit {
                 };
             }
         }
-        impl __AddRhs for Unit {
+        impl AddRhs for Unit {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
@@ -1001,7 +971,6 @@ mod __unit {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<Unit> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1010,10 +979,9 @@ mod __unit {
                 self,
                 rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __AddRhs>::add(self, rhs);
+                return <Unit as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::AddAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1021,22 +989,22 @@ mod __unit {
                 &mut self,
                 rhs: Unit,
             ) {
-                *self = <Unit as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        impl<__T> __AddRhs for __T
+        impl<T> AddRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
             fn add(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 let value = lhs + rhs;
                 let value = Unit::_or_panic(value);
                 return value;
@@ -1045,17 +1013,16 @@ mod __unit {
             #[inline(always)]
             fn checked_add(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 return match Some(lhs + rhs) {
                     Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<f64> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1064,10 +1031,9 @@ mod __unit {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __AddRhs>::add(self, rhs);
+                return <f64 as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::AddAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1075,10 +1041,10 @@ mod __unit {
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        impl __SubRhs for Unit {
+        impl SubRhs for Unit {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
@@ -1106,7 +1072,6 @@ mod __unit {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<Unit> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1115,10 +1080,9 @@ mod __unit {
                 self,
                 rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __SubRhs>::sub(self, rhs);
+                return <Unit as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::SubAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1126,22 +1090,22 @@ mod __unit {
                 &mut self,
                 rhs: Unit,
             ) {
-                *self = <Unit as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        impl<__T> __SubRhs for __T
+        impl<T> SubRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 let value = lhs - rhs;
                 let value = Unit::_or_panic(value);
                 return value;
@@ -1150,17 +1114,16 @@ mod __unit {
             #[inline(always)]
             fn checked_sub(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 return match Some(lhs - rhs) {
                     Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<f64> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1169,10 +1132,9 @@ mod __unit {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __SubRhs>::sub(self, rhs);
+                return <f64 as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::SubAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1180,10 +1142,10 @@ mod __unit {
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        impl __MulRhs for Unit {
+        impl MulRhs for Unit {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
@@ -1211,7 +1173,6 @@ mod __unit {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<Unit> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1220,10 +1181,9 @@ mod __unit {
                 self,
                 rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __MulRhs>::mul(self, rhs);
+                return <Unit as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::MulAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1231,22 +1191,22 @@ mod __unit {
                 &mut self,
                 rhs: Unit,
             ) {
-                *self = <Unit as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        impl<__T> __MulRhs for __T
+        impl<T> MulRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 let value = lhs * rhs;
                 let value = Unit::_or_panic(value);
                 return value;
@@ -1255,17 +1215,16 @@ mod __unit {
             #[inline(always)]
             fn checked_mul(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 return match Some(lhs * rhs) {
                     Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<f64> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1274,10 +1233,9 @@ mod __unit {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __MulRhs>::mul(self, rhs);
+                return <f64 as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::MulAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1285,10 +1243,10 @@ mod __unit {
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        impl __DivRhs for Unit {
+        impl DivRhs for Unit {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
@@ -1316,7 +1274,6 @@ mod __unit {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<Unit> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1325,10 +1282,9 @@ mod __unit {
                 self,
                 rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __DivRhs>::div(self, rhs);
+                return <Unit as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::DivAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1336,22 +1292,22 @@ mod __unit {
                 &mut self,
                 rhs: Unit,
             ) {
-                *self = <Unit as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        impl<__T> __DivRhs for __T
+        impl<T> DivRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
             fn div(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 let value = lhs / rhs;
                 let value = Unit::_or_panic(value);
                 return value;
@@ -1360,17 +1316,16 @@ mod __unit {
             #[inline(always)]
             fn checked_div(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 return match Some(lhs / rhs) {
                     Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<f64> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1379,10 +1334,9 @@ mod __unit {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __DivRhs>::div(self, rhs);
+                return <f64 as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::DivAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1390,10 +1344,10 @@ mod __unit {
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        impl __RemRhs for Unit {
+        impl RemRhs for Unit {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
@@ -1421,7 +1375,6 @@ mod __unit {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<Unit> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1430,10 +1383,9 @@ mod __unit {
                 self,
                 rhs: Unit,
             ) -> Self::Output {
-                return <Unit as __RemRhs>::rem(self, rhs);
+                return <Unit as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::RemAssign<Unit> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1441,22 +1393,22 @@ mod __unit {
                 &mut self,
                 rhs: Unit,
             ) {
-                *self = <Unit as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
-        impl<__T> __RemRhs for __T
+        impl<T> RemRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Unit;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 let value = lhs % rhs;
                 let value = Unit::_or_panic(value);
                 return value;
@@ -1465,17 +1417,16 @@ mod __unit {
             #[inline(always)]
             fn checked_rem(
                 lhs: Unit,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Unit::raw(lhs);
-                let rhs = __Seal::conv_unit(rhs);
+                let rhs = Seal::conv_unit(rhs);
                 return match Some(lhs % rhs) {
                     Some(value) => Unit::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<f64> for Unit {
             type Output = Unit;
             #[inline(always)]
@@ -1484,10 +1435,9 @@ mod __unit {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __RemRhs>::rem(self, rhs);
+                return <f64 as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::RemAssign<f64> for Unit {
             #[inline(always)]
             #[track_caller]
@@ -1495,7 +1445,7 @@ mod __unit {
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
         impl core::ops::Neg for Unit {
@@ -1520,7 +1470,7 @@ mod __unit {
         }
         impl PartialEq<f64> for Unit
         where
-            f64: __Seal + Copy,
+            f64: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -1528,13 +1478,13 @@ mod __unit {
                 rhs: &f64,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <f64 as __Seal>::conv_unit(*rhs);
+                let rhs = <f64 as Seal>::conv_unit(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialOrd<f64> for Unit
         where
-            f64: __Seal + Copy,
+            f64: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -1542,7 +1492,7 @@ mod __unit {
                 rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <f64 as __Seal>::conv_unit(*rhs);
+                let rhs = <f64 as Seal>::conv_unit(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -1550,28 +1500,28 @@ mod __unit {
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) < <f64 as __Seal>::conv_unit(*rhs);
+                return Self::raw(*self) < <f64 as Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) <= <f64 as __Seal>::conv_unit(*rhs);
+                return Self::raw(*self) <= <f64 as Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) > <f64 as __Seal>::conv_unit(*rhs);
+                return Self::raw(*self) > <f64 as Seal>::conv_unit(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) >= <f64 as __Seal>::conv_unit(*rhs);
+                return Self::raw(*self) >= <f64 as Seal>::conv_unit(*rhs);
             }
         }
         impl PartialOrd for Unit {
@@ -1635,9 +1585,9 @@ mod __unit {
         }
         impl core::iter::Sum for Unit {
             #[inline(always)]
-            fn sum<__I>(iter: __I) -> Self
+            fn sum<I>(iter: I) -> Self
             where
-                __I: Iterator<Item = Self>,
+                I: Iterator<Item = Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(it));
@@ -1651,11 +1601,11 @@ mod __unit {
                 return Self::_result_or_panic(raw);
             }
         }
-        impl<'__typekin_item> core::iter::Sum<&'__typekin_item Unit> for Unit {
+        impl<'typekin_item> core::iter::Sum<&'typekin_item Unit> for Unit {
             #[inline(always)]
-            fn sum<__I>(iter: __I) -> Self
+            fn sum<I>(iter: I) -> Self
             where
-                __I: Iterator<Item = &'__typekin_item Self>,
+                I: Iterator<Item = &'typekin_item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -1671,9 +1621,9 @@ mod __unit {
         }
         impl core::iter::Product for Unit {
             #[inline(always)]
-            fn product<__I>(iter: __I) -> Self
+            fn product<I>(iter: I) -> Self
             where
-                __I: Iterator<Item = Self>,
+                I: Iterator<Item = Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(it));
@@ -1687,11 +1637,11 @@ mod __unit {
                 return Self::_result_or_panic(raw);
             }
         }
-        impl<'__typekin_item> core::iter::Product<&'__typekin_item Unit> for Unit {
+        impl<'typekin_item> core::iter::Product<&'typekin_item Unit> for Unit {
             #[inline(always)]
-            fn product<__I>(iter: __I) -> Self
+            fn product<I>(iter: I) -> Self
             where
-                __I: Iterator<Item = &'__typekin_item Self>,
+                I: Iterator<Item = &'typekin_item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -1708,9 +1658,9 @@ mod __unit {
     };
 }
 #[allow(unused_imports)]
-pub use __unit::Unit;
+pub use unit::Unit;
 #[allow(unused_imports)]
-pub use __unit::unit;
+pub use unit::unit;
 
 fn main() {
     assert!(Unit::try_make(f64::NAN).is_err());

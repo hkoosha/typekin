@@ -59,6 +59,7 @@ use crate::zmachinery::zz_names::{
 };
 use crate::zmachinery::zz_quote::{
     Emission,
+    Readable,
     quote,
     quote_spanned,
     releasing,
@@ -116,6 +117,7 @@ impl HideIn {
 /// A family configuration that carries `hide_in`.
 pub(crate) trait HideCfg {
     fn hide_in(&self) -> &HideIn;
+    fn human_readable(&self) -> bool;
     /// The identifiers of the attribute as written that may name the
     /// caller's items.
     fn written(&self) -> &Written;
@@ -719,6 +721,8 @@ pub(crate) struct Envelope {
     imports: Imports,
     /// The identifiers of the attribute and the item as written.
     written: Written,
+    /// Keep the naming policy installed until the re-exports are written.
+    _readable: Option<Readable>,
 }
 
 impl Envelope {
@@ -727,6 +731,11 @@ impl Envelope {
         item: &impl Hideable,
         declared: &Visibility,
     ) -> Self {
+        let mut written = cfg.written().clone();
+        written.add(item.to_token_stream());
+        let readable = cfg
+            .human_readable()
+            .then(|| Readable::enter(written.0.clone()));
         let module = cfg.hide_in().module_for(item.ident());
         let imports = match module {
             Some(_) => Imports::docs(
@@ -734,8 +743,6 @@ impl Envelope {
             ),
             None => Imports::Module,
         };
-        let mut written = cfg.written().clone();
-        written.add(item.to_token_stream());
         return Self {
             module,
             declared: declared.clone(),
@@ -744,6 +751,7 @@ impl Envelope {
             tree: None,
             imports,
             written,
+            _readable: readable,
         };
     }
 

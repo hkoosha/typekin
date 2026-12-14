@@ -44,11 +44,13 @@ use crate::zmachinery::zz_friend::{
     Capability,
     Construction,
     Friend,
+    Grant,
     Narrow,
     Protocol,
     ProtocolCapability,
     ProtocolFriend,
     Reporting,
+    RuntimeProtocol,
     TryMakeWith,
     any_friend_has,
     emit_protocol,
@@ -59,11 +61,13 @@ use crate::zmachinery::zz_lib::{
     Failure,
     FnAttrs,
     Konst,
+    Konsts,
     Named as _,
     Output,
     panic_with,
 };
 use crate::zmachinery::zz_quote::{
+    generated,
     quote,
     quote_into,
 };
@@ -906,7 +910,7 @@ impl Maker {
         let generics = self.target.external_generics();
         let (_, arguments, _) = generics.split_for_impl();
         let checked = format_ident!("{}", operator.checked.name());
-        let rhs = format_ident!("__T");
+        let rhs = generated("__T");
         let is_konst = self.rhs_konst(operator);
         let konst = Konst::konst(is_konst);
         let trait_name = self.rhs_trait(operator.op);
@@ -920,7 +924,6 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            #[allow(private_bounds)]
             pub #konst fn #name<#rhs>(
                 self,
                 __rhs: #rhs,
@@ -998,25 +1001,36 @@ impl Maker {
     /// just because a downstream crate owns `D` (ADR 0020).
     fn rt_operand_sets(&self) -> TokenStream {
         let mut out = TokenStream::new();
+        let runtime = self.ctx.friends.runtime().expect("runtime operator");
+        let aspects = runtime.rt.item("Aspects");
         let target = self.target.ty();
         let (parameters, clause) = self.target.external_header(&[], &[]);
         for (kind, name) in crate::zmachinery::rt::rows::SLOT_GROUPS {
             // `settle_slots` gives all enabled rows of a kind the same
             // operands. Disabled rows still need a selection in the group.
-            let Some(slots) = OPS
-                .iter()
-                .filter(|it| it.kind == kind)
-                .map(|it| self.ctx.cfg.slots.of(it.op))
-                .find(|row| !row.is_empty())
+            let rows = OPS.iter().filter(|row| {
+                row.kind == kind && !self.ctx.cfg.slots.of(row.op).is_empty()
+            });
+            let Some(first) = rows.clone().next()
             else {
                 continue;
             };
             let marker = self.eligibility(kind);
-            quote_into! { &mut out => trait #marker<__W> {} };
-            for slot in slots {
+            // A bound on `__W` in a where clause is not implied by the
+            // marker. Supertraits on the operand are, including `[const]`.
+            let konst = Konst::konst(self.rhs_konst(first));
+            let bounds = rows.map(|row| {
+                let path = runtime.path(&row.apply_trait(), &quote! { __W });
+                let bonst = Konst::bonst(self.rhs_konst(row));
+                return quote! { #bonst #path };
+            });
+            quote_into! { &mut out =>
+                #konst trait #marker<__W: #aspects>: #(#bounds)+* {}
+            };
+            for slot in self.ctx.cfg.slots.of(first.op) {
                 for ty in self.rhs_types(slot) {
                     quote_into! { &mut out =>
-                        impl #parameters #marker<#target> for #ty #clause {}
+                        #konst impl #parameters #marker<#target> for #ty #clause {}
                     };
                 }
                 self.rt_slot_group(kind, name, slot, &mut out);
@@ -1100,7 +1114,6 @@ impl Maker {
                         (parameters, clause): (TokenStream, TokenStream),
                         dispatch: TokenStream| {
             quote_into! { out =>
-                #[allow(private_bounds)]
                 #konst impl #parameters ::core::ops::#operation<#rhs>
                     for #target #clause {
                     type Output = #output;
@@ -1111,10 +1124,7 @@ impl Maker {
                         self,
                         __rhs: #rhs,
                     ) -> Self::Output {
-                        return #dispatch::#method(
-                            self,
-                            __rhs,
-                        );
+                        return #dispatch(self, __rhs);
                     }
                 }
             };
@@ -1123,10 +1133,10 @@ impl Maker {
                     format_ident!("{}Assign", operator.trait_name);
                 let assign_method = format_ident!("{}_assign", operator.method);
                 let doc = &forms.doc;
+                let symbol = operator.token();
                 let FnAttrs { track_caller, .. } =
                     FnAttrs::of(panics, Output::Unmarked);
                 quote_into! { &mut assignments =>
-                    #[allow(private_bounds)]
                     #konst impl #parameters ::core::ops::#assign_trait<#rhs>
                         for #target #clause {
                         #doc
@@ -1136,10 +1146,7 @@ impl Maker {
                             &mut self,
                             __rhs: #rhs,
                         ) {
-                            *self = #dispatch::#method(
-                                *self,
-                                __rhs,
-                            );
+                            *self = *self #symbol __rhs;
                         }
                     }
                 };
@@ -1151,33 +1158,20 @@ impl Maker {
             let name = self.rhs_trait(operator.op);
             for ty in self.rhs_types(slot) {
                 let header = self.rhs_operator_header(slot, &ty, is_konst);
-                let dispatch = quote! { <#ty as #name #arguments> };
+                let dispatch = quote! { <#ty as #name #arguments>::#method };
                 emit(ty, header, dispatch);
             }
         }
         else {
-            let runtime = self.ctx.friends.runtime().expect("runtime operator");
-            let name = runtime.rt.item(&format!("{}Rhs", operator.trait_name));
-            let token = &runtime.token;
             let rhs = &self.ctx.rhs_ty;
             let marker = self.eligibility(operator.kind);
-            // An unconstrained dispatch bound shadows the impl's Output.
-            let bound = Konst::bound(
-                is_konst,
-                quote! { #name<#rhs, #token, Output = #output> },
-            );
+            let bonst = Konst::bonst(is_konst);
             let header = self.target.impl_header(
-                &[parse_quote! { #rhs }],
-                &[
-                    parse_quote! { #rhs: #marker<Self> },
-                    parse_quote! { Self: #bound },
-                ],
+                &[parse_quote! { #rhs: #bonst #marker<Self> }],
+                &[],
             );
-            emit(
-                quote! { #rhs },
-                header,
-                quote! { <Self as #name<#rhs, #token>> },
-            );
+            let apply = operator.apply_method();
+            emit(quote! { #rhs }, header, quote! { #rhs::#apply });
         }
         out.extend(assignments);
     }
@@ -1200,20 +1194,25 @@ impl Maker {
                     return matches!(slot.rhs, RhsKind::Same);
                 });
             });
-        let target_conversion =
-            (self.own_friendship() || same_slot).then(|| {
-                quote! {
-                    return #raw_fn(self);
-                }
-            });
-        let emit_seal = !capabilities.is_empty() || target_conversion.is_some();
+        let mut own_seal = self.own_friendship() || same_slot;
+        let mut grants = TokenStream::new();
         let friends = self
             .ctx
             .cfg
             .friends
             .iter()
-            .filter_map(|friend| self.protocol_friend(friend))
+            .filter_map(|friend| {
+                if let Some(rt) = &runtime
+                    && self.rt_grant(rt, friend, &mut own_seal, &mut grants)
+                {
+                    return None;
+                }
+                return self.protocol_friend(friend);
+            })
             .vec();
+        let target_conversion =
+            own_seal.then(|| quote! { return #raw_fn(self); });
+        let emit_seal = !capabilities.is_empty() || target_conversion.is_some();
 
         let protocol = emit_protocol(Protocol {
             target: self.ctx.ty.clone(),
@@ -1239,7 +1238,77 @@ impl Maker {
 
         let helper = self.make_try_make_friend(protocol.try_make_friend);
         let protocol = protocol.tokens;
-        return (quote! { #protocol #rhs_traits }, helper);
+        return (quote! { #protocol #grants #rhs_traits }, helper);
+    }
+
+    /// One grant replaces a built-in source's seal and default capability
+    /// impls. A custom source keeps its entire protocol together: in
+    /// particular, no runtime cast can bypass a callback or a fit test.
+    fn rt_grant(
+        &self,
+        runtime: &RuntimeProtocol,
+        friend: &Friend,
+        own_seal: &mut bool,
+        out: &mut TokenStream,
+    ) -> bool {
+        if friend.typekin.is_some()
+            || friend.has(Capability::Within)
+            || friend.has(Capability::Rescale)
+        {
+            return false;
+        }
+        let mut cfg = None;
+        let source = if self.target.is_target(friend.ty.path()) {
+            if !*own_seal {
+                return true;
+            }
+            *own_seal = false;
+            quote! { Self }
+        }
+        else {
+            let Some(source) = primitive(friend.ty.path())
+            else {
+                return false;
+            };
+            if friend.capabilities.is_empty() {
+                return true;
+            }
+            if written_conversion(friend.conv.as_ref()).is_some() {
+                return false;
+            }
+            cfg = self.conditional_make.get(&source);
+            if cfg.is_some() {
+                // Only `Make` has this width restriction.
+                if friend.capabilities.len() != 1 {
+                    return false;
+                }
+            }
+            else if !Width::ALL
+                .into_iter()
+                .all(|width| source.can_safe_cast_to(self.num, width))
+            {
+                return false;
+            }
+            quote! { #source }
+        };
+        let token = &runtime.token;
+        let grant = runtime.rt.item("Grant");
+        let rights = runtime.rt.item("Rights");
+        let slots = Grant::ALL.map(|slot| match slot {
+            Grant::TryMake => friend.has(Capability::Make),
+            Grant::Direct(Capability::Make) => {
+                friend.has(Capability::Make) && self.fixed_form().is_some()
+            }
+            Grant::Direct(it) => friend.has(it),
+        });
+        quote_into! { out => #cfg };
+        self.append_trait(
+            false,
+            quote! { #grant<(#token, #source)> },
+            quote! { type Rights = #rights<#(#slots),*>; },
+            out,
+        );
+        return true;
     }
 
     /// The capability traits the protocol declares, in declaration order:
@@ -1529,8 +1598,9 @@ impl Maker {
         };
     }
 
-    /// Whether some slot of an operator of `kind` computes as the runtime
-    /// does (`rt_plain`); `None` any kind.
+    /// The operand adapters need `Aspects` for their output even when
+    /// every computation is overridden. Unary and shift only need it
+    /// for runtime bodies.
     fn rt_routes(
         &self,
         kind: Option<OpKind>,
@@ -1539,21 +1609,14 @@ impl Maker {
             .iter()
             .filter(|it| kind.is_none_or(|kind| it.kind == kind))
             .any(|operator| {
-                return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
-                    return self.rt_plain(operator, slot);
-                });
+                let slots = self.ctx.cfg.slots.of(operator.op);
+                return if operator.kind.has_operand() {
+                    self.rt_operators() && !slots.is_empty()
+                }
+                else {
+                    slots.iter().any(|slot| self.rt_plain(operator, slot))
+                };
             });
-    }
-
-    /// Whether the impls of the runtime's operator traits are `const`:
-    /// some operator the runtime computes is.
-    fn rt_operators_konst(&self) -> bool {
-        return OPS.iter().any(|operator| {
-            return self.rhs_konst(operator)
-                && self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
-                    return self.rt_plain(operator, slot);
-                });
-        });
     }
 
     /// The wrapper's runtime aspects and what they need (ADR 0038):
@@ -1569,7 +1632,7 @@ impl Maker {
         if !self.rt_routes(None) {
             return TokenStream::new();
         }
-        let is_konst = self.rt_operators_konst();
+        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
         let arithmetic = match self.num {
             Num::Float(_) => None,
             Num::Int(_) => Some(self.ctx.cfg.profile.arithmetic()),

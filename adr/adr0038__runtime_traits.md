@@ -219,12 +219,12 @@ pub trait Construct: Typekin {
   ```
 
 - **The token identifies the protocol.** Each protocol declares a zero-sized `Token` in the item's `const _` scope (ADR
-  0024) and names it in every impl (`impl rt::Make<Percent, Token> for u16 {}`). Without it a downstream crate could
-  name the exact protocol in `impl rt::Math<Percent> for Theirs` since `Theirs` is local. Nothing outside the
-  scope can name the token. It is `pub`, as is a `produce` callback's zero-sized type: rustc checks the privacy of
-  types in function signatures (`checked_add` projects `Value` through `rt::AddRhs<R, Token>`) and associated
-  types (`Aspects::Produce`). The `const _` scope keeps them unnameable. A bitflag's root protocol has its own
-  token, since the same primitive can be a friend of the enum and of its value type (ADR 0028).
+  0024) and names it in every grant or concrete impl. Without it a downstream crate could name the exact protocol in
+  `impl rt::Math<Percent> for Theirs` since `Theirs` is local. Nothing outside the scope can name the token. It is
+  `pub`, as is a `produce` callback's zero-sized type: rustc checks the privacy of types in function signatures
+  (`checked_add` projects `Value` through `rt::AddRhs<R, Token>`) and associated types (`Aspects::Produce`). The
+  `const _` scope keeps them unnameable. A bitflag's root protocol has its own token, since the same primitive can
+  be a friend of the enum and of its value type (ADR 0028).
 
 - **What the token does not close.** A downstream type can implement a protocol for every token, for example
   `impl<X> rt::Make<Percent, X> for Theirs` with the required supertraits. It can then reach the corresponding
@@ -232,6 +232,29 @@ pub trait Construct: Typekin {
   `Percent + Theirs`: the operator also requires a local eligibility impl (ADR 0020). Defaults validate through
   `try_construct`; a downstream `Within` or `Rescale` impl can use only public constructors. A proof override that skips
   validation names each declared operand, never a capability that `Theirs` could supply.
+
+- **Built-in friends.** For a wrapper `W` itself and each primitive `P` with an ordinary exact cast, the wrapper's crate
+  emits a grant rather than a seal and one impl per capability:
+
+  ``` rust
+  impl rt::Grant<(Token, u32)> for Count {
+      type Rights = rt::Rights<true, true, true, true, true>;
+  }
+  ```
+
+  The grant supplies `Seal`. The slots select `TryMake`, `Make`, `Math`, `Bit` and `Rel` independently, after profile
+  and friend resolution. Conditional widening gates the entire grant. The runtime implements `Seal` through `raw()` for
+  the wrapper itself or an exact primitive cast, using the same per-width criterion as automatic friendship. A callback,
+  range test, rounding cast, `Within`, `Rescale` or `typekin` conversion keeps the source's concrete impls; other
+  sources can still use grants. Text and the bitflag root keep their own protocols.
+
+- **Coherence.** The pair `(Token, P)` covers both arguments: a downstream crate cannot grant a foreign wrapper another
+  friendship by supplying its own token or source. Runtime blanket impls also require the private `Builtin<W, W::Raw>`
+  conversion, implemented only for `W` and exact primitive pairs. Without it the blanket would overlap a downstream
+  local source's token-generic impls. Each capability fixes its `Rights` slot to `true` by associated-type equality, not
+  a marker trait on the descriptor: rustc must rule out a future upstream impl for a false slot, notably `Math` beside
+  the separate same-type operator slot. The grant has no methods; the protocol impls use conditional const bounds on
+  nightly.
 
 - **Default bodies.** A friend's `TryMake` and `Make` impls are empty where the defaults can validate through
   `try_construct`. This includes automatic primitive friends gated to lossless widths. Explicit narrowing still checks
@@ -355,10 +378,17 @@ pub trait Construct: Typekin {
 
 - **Operator syntax stays local.** The expansion emits one covered `core::ops` impl per runtime binary operator with
   operands and another for its assignment where enabled (ADR 0020). A local marker on the complete wrapper type admits
-  the selected operands; a separate dispatch bound equates `Output` to the declared result. A caller can add
-  `Sub<Other<D>>` for `W<D>`, and a downstream crate can add `Sub<Local>` for the provider's wrapper. Open families such
-  as `Sub<E>` for `E: Extra` can overlap the covered impl (E0119); inline dispatch keeps concrete impls. Comparisons,
-  shifts and unary impls stay concrete. `Step` stays generated.
+  the selected operands and inherits their dispatch. A caller can add `Sub<Other<D>>` for `W<D>`, and a downstream crate
+  can add `Sub<Local>` for the provider's wrapper. Open families such as `Sub<E>` for `E: Extra` can overlap the covered
+  impl (E0119); inline dispatch keeps concrete impls. Comparisons, shifts and unary impls stay concrete. `Step` stays
+  generated.
+
+- **Operand-side dispatch.** For each binary operand row the runtime supplies `ApplyAdd<W, Token>` (and its siblings) on
+  `R` where `W: AddRhs<R, Token, Output = …>`. Its `apply_add(lhs, rhs)` calls that impl, including a proof override.
+  The equality is the output of `W`'s `Level` and `Produce`, so an operand operator needs `Aspects` even if all its
+  bodies are overrides. The local marker inherits the enabled `Apply…` traits. This direction lets rustc infer the
+  dispatch from `R: __MathRhs<Self>` without a second bound per impl. The adapters have no receiver and are not in the
+  prelude. They grant neither operator syntax nor a checked method on their own.
 
 - **Checked operator names are opt-ins** (ADR 0021). Each selected runtime forward gets one empty impl, for example
   `impl rt::CheckedAdd<Token> for W {}`. `checked_add<R>` calls `AddRhs<R, Token>::checked_add` and returns

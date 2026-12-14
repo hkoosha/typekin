@@ -1,5 +1,5 @@
 #[doc(hidden)]
-mod __my_flag {
+mod my_flag {
     #[derive(
         ::core::clone::Clone,
         ::core::cmp::Eq,
@@ -25,10 +25,10 @@ mod __my_flag {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
-        #[allow(clippy::unnecessary_cast)]
         const KNOWN: u128 = 0 as u128
             | MyFlag::Z as u128
             | MyFlag::A as u128
@@ -40,16 +40,16 @@ mod __my_flag {
         if !(align_of::<MyFlags>() == align_of::<u128>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_my_flags(self) -> u128;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn make(self) -> MyFlags
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_my_flags(self);
+                let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_or_panic(raw);
             }
             #[inline(always)]
@@ -57,76 +57,76 @@ mod __my_flag {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_my_flags(self);
+                let raw = <Self as Seal>::conv_my_flags(self);
                 return MyFlags::_try_make(raw);
             }
         }
-        trait __Math: __Seal {}
-        trait __Bit: __Seal {}
-        trait __Rel: __Seal {}
-        impl __Seal for MyFlags {
+        trait Math: Seal {}
+        trait Bit: Seal {}
+        trait Rel: Seal {}
+        impl Seal for MyFlags {
             #[inline(always)]
             fn conv_my_flags(self) -> u128 {
                 return Self::raw(self);
             }
         }
-        impl __Seal for MyFlag {
+        impl Seal for MyFlag {
             #[inline(always)]
             fn conv_my_flags(self) -> u128 {
                 return MyFlag::raw(self);
             }
         }
-        impl __Bit for MyFlag {}
-        impl __Make for MyFlag {}
-        impl __Make for MyFlags {}
-        impl __Seal for u128 {
+        impl Bit for MyFlag {}
+        impl Make for MyFlag {}
+        impl Make for MyFlags {}
+        impl Seal for u128 {
             #[inline(always)]
             fn conv_my_flags(self) -> u128 {
                 return self as u128;
             }
         }
-        impl __Bit for u128 {}
-        impl __Make for u128 {}
-        impl __Math for u128 {}
-        impl __Rel for u128 {}
-        impl __Seal for u16 {
+        impl Bit for u128 {}
+        impl Make for u128 {}
+        impl Math for u128 {}
+        impl Rel for u128 {}
+        impl Seal for u16 {
             #[inline(always)]
             fn conv_my_flags(self) -> u128 {
                 return self as u128;
             }
         }
-        impl __Make for u16 {}
-        impl __Seal for u32 {
+        impl Make for u16 {}
+        impl Seal for u32 {
             #[inline(always)]
             fn conv_my_flags(self) -> u128 {
                 return self as u128;
             }
         }
-        impl __Make for u32 {}
-        impl __Seal for u64 {
+        impl Make for u32 {}
+        impl Seal for u64 {
             #[inline(always)]
             fn conv_my_flags(self) -> u128 {
                 return self as u128;
             }
         }
-        impl __Make for u64 {}
-        impl __Seal for u8 {
+        impl Make for u64 {}
+        impl Seal for u8 {
             #[inline(always)]
             fn conv_my_flags(self) -> u128 {
                 return self as u128;
             }
         }
-        impl __Make for u8 {}
-        impl __Seal for usize {
+        impl Make for u8 {}
+        impl Seal for usize {
             #[inline(always)]
             fn conv_my_flags(self) -> u128 {
                 return self as u128;
             }
         }
-        impl __Make for usize {}
+        impl Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitAndRhs {
+        pub trait BitAndRhs {
             type Output;
             fn bitand(
                 lhs: MyFlags,
@@ -135,7 +135,7 @@ mod __my_flag {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitOrRhs {
+        pub trait BitOrRhs {
             type Output;
             fn bitor(
                 lhs: MyFlags,
@@ -144,7 +144,7 @@ mod __my_flag {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __BitXorRhs {
+        pub trait BitXorRhs {
             type Output;
             fn bitxor(
                 lhs: MyFlags,
@@ -338,20 +338,18 @@ mod __my_flag {
         impl MyFlags {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> MyFlags
+            pub fn of<T>(it: T) -> MyFlags
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<MyFlags, u128>
+            pub fn try_of<T>(it: T) -> Result<MyFlags, u128>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -365,41 +363,37 @@ mod __my_flag {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let it = Self::raw(self);
-                return it as u128;
+                return Self::raw(self) as u128;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, u128>
             where
-                __F: FnOnce(u128) -> u128,
+                F: FnOnce(u128) -> u128,
             {
                 let value = function(Self::raw(self));
                 return Ok(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(u128) -> u128,
+                F: FnOnce(u128) -> u128,
             {
                 let value = function(Self::raw(self));
                 return Self(value);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -407,7 +401,6 @@ mod __my_flag {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -415,7 +408,6 @@ mod __my_flag {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
@@ -423,7 +415,6 @@ mod __my_flag {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
@@ -431,7 +422,6 @@ mod __my_flag {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 let r = Self::raw(self);
                 let t = r as u32;
@@ -439,7 +429,6 @@ mod __my_flag {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 let r = Self::raw(self);
                 let t = r as u64;
@@ -447,7 +436,6 @@ mod __my_flag {
                 return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
@@ -455,7 +443,6 @@ mod __my_flag {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
@@ -463,7 +450,6 @@ mod __my_flag {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
@@ -471,7 +457,6 @@ mod __my_flag {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 let r = Self::raw(self);
                 let t = r as i64;
@@ -479,7 +464,6 @@ mod __my_flag {
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 let r = Self::raw(self);
                 let t = r as i128;
@@ -533,7 +517,6 @@ mod __my_flag {
                 return Some(Self(value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
         impl MyFlags {
             #[must_use]
             #[inline(always)]
@@ -802,11 +785,11 @@ mod __my_flag {
         }
         impl core::hash::Hash for MyFlags {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&self.0, state);
             }
@@ -821,7 +804,7 @@ mod __my_flag {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl __BitAndRhs for MyFlags {
+        impl BitAndRhs for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
             fn bitand(
@@ -835,7 +818,6 @@ mod __my_flag {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<MyFlags> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -843,37 +825,35 @@ mod __my_flag {
                 self,
                 rhs: MyFlags,
             ) -> Self::Output {
-                return <MyFlags as __BitAndRhs>::bitand(self, rhs);
+                return <MyFlags as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<MyFlags> for MyFlags {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
                 rhs: MyFlags,
             ) {
-                *self = <MyFlags as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        impl<__T> __BitAndRhs for __T
+        impl<T> BitAndRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = MyFlags;
             #[inline(always)]
             fn bitand(
                 lhs: MyFlags,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyFlags::raw(lhs);
-                let rhs = __Seal::conv_my_flags(rhs);
+                let rhs = Seal::conv_my_flags(rhs);
                 let value = lhs & rhs;
                 let value = MyFlags::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<MyFlag> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -881,10 +861,9 @@ mod __my_flag {
                 self,
                 rhs: MyFlag,
             ) -> Self::Output {
-                return <MyFlag as __BitAndRhs>::bitand(self, rhs);
+                return <MyFlag as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<u128> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -892,30 +871,28 @@ mod __my_flag {
                 self,
                 rhs: u128,
             ) -> Self::Output {
-                return <u128 as __BitAndRhs>::bitand(self, rhs);
+                return <u128 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<MyFlag> for MyFlags {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
                 rhs: MyFlag,
             ) {
-                *self = <MyFlag as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAndAssign<u128> for MyFlags {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
                 rhs: u128,
             ) {
-                *self = <u128 as __BitAndRhs>::bitand(*self, rhs);
+                *self = *self & rhs;
             }
         }
-        impl __BitOrRhs for MyFlags {
+        impl BitOrRhs for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
             fn bitor(
@@ -929,7 +906,6 @@ mod __my_flag {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<MyFlags> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -937,37 +913,35 @@ mod __my_flag {
                 self,
                 rhs: MyFlags,
             ) -> Self::Output {
-                return <MyFlags as __BitOrRhs>::bitor(self, rhs);
+                return <MyFlags as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<MyFlags> for MyFlags {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
                 rhs: MyFlags,
             ) {
-                *self = <MyFlags as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        impl<__T> __BitOrRhs for __T
+        impl<T> BitOrRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = MyFlags;
             #[inline(always)]
             fn bitor(
                 lhs: MyFlags,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyFlags::raw(lhs);
-                let rhs = __Seal::conv_my_flags(rhs);
+                let rhs = Seal::conv_my_flags(rhs);
                 let value = lhs | rhs;
                 let value = MyFlags::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<MyFlag> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -975,10 +949,9 @@ mod __my_flag {
                 self,
                 rhs: MyFlag,
             ) -> Self::Output {
-                return <MyFlag as __BitOrRhs>::bitor(self, rhs);
+                return <MyFlag as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<u128> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -986,30 +959,28 @@ mod __my_flag {
                 self,
                 rhs: u128,
             ) -> Self::Output {
-                return <u128 as __BitOrRhs>::bitor(self, rhs);
+                return <u128 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<MyFlag> for MyFlags {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
                 rhs: MyFlag,
             ) {
-                *self = <MyFlag as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOrAssign<u128> for MyFlags {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
                 rhs: u128,
             ) {
-                *self = <u128 as __BitOrRhs>::bitor(*self, rhs);
+                *self = *self | rhs;
             }
         }
-        impl __BitXorRhs for MyFlags {
+        impl BitXorRhs for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
             fn bitxor(
@@ -1023,7 +994,6 @@ mod __my_flag {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<MyFlags> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -1031,37 +1001,35 @@ mod __my_flag {
                 self,
                 rhs: MyFlags,
             ) -> Self::Output {
-                return <MyFlags as __BitXorRhs>::bitxor(self, rhs);
+                return <MyFlags as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<MyFlags> for MyFlags {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
                 rhs: MyFlags,
             ) {
-                *self = <MyFlags as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
-        impl<__T> __BitXorRhs for __T
+        impl<T> BitXorRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = MyFlags;
             #[inline(always)]
             fn bitxor(
                 lhs: MyFlags,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = MyFlags::raw(lhs);
-                let rhs = __Seal::conv_my_flags(rhs);
+                let rhs = Seal::conv_my_flags(rhs);
                 let value = lhs ^ rhs;
                 let value = MyFlags::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<MyFlag> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -1069,10 +1037,9 @@ mod __my_flag {
                 self,
                 rhs: MyFlag,
             ) -> Self::Output {
-                return <MyFlag as __BitXorRhs>::bitxor(self, rhs);
+                return <MyFlag as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<u128> for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -1080,27 +1047,25 @@ mod __my_flag {
                 self,
                 rhs: u128,
             ) -> Self::Output {
-                return <u128 as __BitXorRhs>::bitxor(self, rhs);
+                return <u128 as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<MyFlag> for MyFlags {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
                 rhs: MyFlag,
             ) {
-                *self = <MyFlag as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXorAssign<u128> for MyFlags {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
                 rhs: u128,
             ) {
-                *self = <u128 as __BitXorRhs>::bitxor(*self, rhs);
+                *self = *self ^ rhs;
             }
         }
         impl core::ops::Shl<u32> for MyFlags {
@@ -1123,9 +1088,7 @@ mod __my_flag {
                 &mut self,
                 rhs: u32,
             ) {
-                let lhs = Self::raw(*self);
-                let value = lhs << rhs;
-                *self = Self::_or_panic(value);
+                *self = *self << rhs;
             }
         }
         impl core::ops::Shr<u32> for MyFlags {
@@ -1148,9 +1111,7 @@ mod __my_flag {
                 &mut self,
                 rhs: u32,
             ) {
-                let lhs = Self::raw(*self);
-                let value = lhs >> rhs;
-                *self = Self::_or_panic(value);
+                *self = *self >> rhs;
             }
         }
         impl core::fmt::Binary for MyFlags {
@@ -1195,7 +1156,7 @@ mod __my_flag {
         }
         impl PartialEq<u128> for MyFlags
         where
-            u128: __Seal + Copy,
+            u128: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -1203,13 +1164,13 @@ mod __my_flag {
                 rhs: &u128,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u128 as __Seal>::conv_my_flags(*rhs);
+                let rhs = <u128 as Seal>::conv_my_flags(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialOrd<u128> for MyFlags
         where
-            u128: __Seal + Copy,
+            u128: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -1217,7 +1178,7 @@ mod __my_flag {
                 rhs: &u128,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <u128 as __Seal>::conv_my_flags(*rhs);
+                let rhs = <u128 as Seal>::conv_my_flags(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -1225,32 +1186,28 @@ mod __my_flag {
                 &self,
                 rhs: &u128,
             ) -> bool {
-                return Self::raw(*self)
-                    < <u128 as __Seal>::conv_my_flags(*rhs);
+                return Self::raw(*self) < <u128 as Seal>::conv_my_flags(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &u128,
             ) -> bool {
-                return Self::raw(*self)
-                    <= <u128 as __Seal>::conv_my_flags(*rhs);
+                return Self::raw(*self) <= <u128 as Seal>::conv_my_flags(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &u128,
             ) -> bool {
-                return Self::raw(*self)
-                    > <u128 as __Seal>::conv_my_flags(*rhs);
+                return Self::raw(*self) > <u128 as Seal>::conv_my_flags(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &u128,
             ) -> bool {
-                return Self::raw(*self)
-                    >= <u128 as __Seal>::conv_my_flags(*rhs);
+                return Self::raw(*self) >= <u128 as Seal>::conv_my_flags(*rhs);
             }
         }
         impl PartialOrd for MyFlags {
@@ -1399,7 +1356,7 @@ mod __my_flag {
             }
             #[inline(always)]
             pub fn iter_known_flags(self) -> impl Iterator<Item = MyFlag> {
-                return __IterFlags {
+                return IterFlags {
                     source: self.bits(),
                     remaining: self.bits(),
                     index: 0,
@@ -1407,7 +1364,7 @@ mod __my_flag {
             }
             #[inline(always)]
             pub fn iter(self) -> impl Iterator<Item = Self> {
-                return __IterValues {
+                return IterValues {
                     source: self.bits(),
                     remaining: self.bits(),
                     index: 0,
@@ -1462,12 +1419,12 @@ mod __my_flag {
             }
             #[must_use]
             #[inline(always)]
-            pub fn contains<__T>(
+            pub fn contains<T>(
                 self,
-                that: __T,
+                that: T,
             ) -> bool
             where
-                __T: Into<Self>,
+                T: Into<Self>,
             {
                 return self.contains_all(that.into());
             }
@@ -1655,11 +1612,11 @@ mod __my_flag {
             }
             #[inline(always)]
             pub fn iter() -> impl Iterator<Item = Self> {
-                return __IterItems { index: 0 };
+                return IterItems { index: 0 };
             }
             #[inline(always)]
             pub fn iter_values() -> impl Iterator<Item = MyFlags> {
-                return __IterValues {
+                return IterValues {
                     source: KNOWN,
                     remaining: KNOWN,
                     index: 0,
@@ -1715,45 +1672,45 @@ mod __my_flag {
                 return core::fmt::Display::fmt(self.name(), f);
             }
         }
-        impl<__T> core::ops::BitAnd<__T> for MyFlag
+        impl<T> core::ops::BitAnd<T> for MyFlag
         where
-            __T: __FlagBit + __FlagSeal,
+            T: FlagBit + FlagSeal,
         {
             type Output = MyFlags;
             #[inline(always)]
             fn bitand(
                 self,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
-                let rhs = __FlagSeal::conv_my_flag(rhs);
+                let rhs = FlagSeal::conv_my_flag(rhs);
                 return MyFlags::from_bits_retain(self.raw() & rhs);
             }
         }
-        impl<__T> core::ops::BitOr<__T> for MyFlag
+        impl<T> core::ops::BitOr<T> for MyFlag
         where
-            __T: __FlagBit + __FlagSeal,
+            T: FlagBit + FlagSeal,
         {
             type Output = MyFlags;
             #[inline(always)]
             fn bitor(
                 self,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
-                let rhs = __FlagSeal::conv_my_flag(rhs);
+                let rhs = FlagSeal::conv_my_flag(rhs);
                 return MyFlags::from_bits_retain(self.raw() | rhs);
             }
         }
-        impl<__T> core::ops::BitXor<__T> for MyFlag
+        impl<T> core::ops::BitXor<T> for MyFlag
         where
-            __T: __FlagBit + __FlagSeal,
+            T: FlagBit + FlagSeal,
         {
             type Output = MyFlags;
             #[inline(always)]
             fn bitxor(
                 self,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
-                let rhs = __FlagSeal::conv_my_flag(rhs);
+                let rhs = FlagSeal::conv_my_flag(rhs);
                 return MyFlags::from_bits_retain(self.raw() ^ rhs);
             }
         }
@@ -1813,10 +1770,10 @@ mod __my_flag {
                 return self.into_value().complemented();
             }
         }
-        struct __IterItems {
+        struct IterItems {
             index: usize,
         }
-        impl Iterator for __IterItems {
+        impl Iterator for IterItems {
             type Item = MyFlag;
             fn next(&mut self) -> Option<Self::Item> {
                 let items = MyFlag::items();
@@ -1833,12 +1790,12 @@ mod __my_flag {
                 return (left, Some(left));
             }
         }
-        struct __IterFlags {
+        struct IterFlags {
             source: u128,
             remaining: u128,
             index: usize,
         }
-        impl Iterator for __IterFlags {
+        impl Iterator for IterFlags {
             type Item = MyFlag;
             fn next(&mut self) -> Option<Self::Item> {
                 let items = MyFlag::items();
@@ -1859,12 +1816,12 @@ mod __my_flag {
                 return (0, Some(self.remaining.count_ones() as usize));
             }
         }
-        struct __IterValues {
+        struct IterValues {
             source: u128,
             remaining: u128,
             index: usize,
         }
-        impl Iterator for __IterValues {
+        impl Iterator for IterValues {
             type Item = MyFlags;
             fn next(&mut self) -> Option<Self::Item> {
                 let items = MyFlag::items();
@@ -1892,49 +1849,49 @@ mod __my_flag {
                 return (least, Some(most));
             }
         }
-        trait __FlagSeal {
+        trait FlagSeal {
             fn conv_my_flag(self) -> u128;
         }
-        trait __FlagBit: __FlagSeal {}
-        impl __FlagSeal for MyFlag {
+        trait FlagBit: FlagSeal {}
+        impl FlagSeal for MyFlag {
             #[inline(always)]
             fn conv_my_flag(self) -> u128 {
                 return MyFlag::raw(self);
             }
         }
-        impl __FlagBit for MyFlag {}
-        impl __FlagSeal for MyFlags {
+        impl FlagBit for MyFlag {}
+        impl FlagSeal for MyFlags {
             #[inline(always)]
             fn conv_my_flag(self) -> u128 {
                 return MyFlags::raw(self);
             }
         }
-        impl __FlagBit for MyFlags {}
+        impl FlagBit for MyFlags {}
         impl core::fmt::Display for MyFlags {
             #[inline(always)]
             fn fmt(
                 &self,
                 formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __source = self.bits();
-                let mut __remaining = __source;
+                let source = self.bits();
+                let mut remaining = source;
                 let mut first = true;
                 let items = MyFlag::items();
-                let mut __index = 0;
-                while __index < items.len() {
-                    let flag = items[__index];
+                let mut index = 0;
+                while index < items.len() {
+                    let flag = items[index];
                     let bits = flag.raw();
-                    __index += 1;
-                    if __source & bits == bits && __remaining & bits != 0 {
+                    index += 1;
+                    if source & bits == bits && remaining & bits != 0 {
                         if !first {
                             formatter.write_str(" | ")?;
                         }
                         formatter.write_str(flag.name())?;
                         first = false;
-                        __remaining &= !bits;
+                        remaining &= !bits;
                     }
                 }
-                if __remaining != 0 {
+                if remaining != 0 {
                     if !first {
                         formatter.write_str(" | ")?;
                     }
@@ -1942,7 +1899,7 @@ mod __my_flag {
                         formatter,
                         format_args!(
                             "0x{:x}",
-                            __remaining as ::core::primitive::u128,
+                            remaining as ::core::primitive::u128,
                         ),
                     );
                 }
@@ -1952,18 +1909,18 @@ mod __my_flag {
         impl core::str::FromStr for MyFlag {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                return Self::from_name(__source.trim()).ok_or(());
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                return Self::from_name(source.trim()).ok_or(());
             }
         }
         impl core::str::FromStr for MyFlags {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __source = __source.trim();
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let source = source.trim();
                 let mut bits: u128 = 0;
-                if !__source.is_empty() {
-                    for part in __source.split('|') {
+                if !source.is_empty() {
+                    for part in source.split('|') {
                         let part = part.trim();
                         if part.is_empty() {
                             return Err(());
@@ -1996,13 +1953,13 @@ mod __my_flag {
     };
 }
 #[allow(unused_imports)]
-pub use __my_flag::MyFlag;
+pub use my_flag::MyFlag;
 #[allow(unused_imports)]
-pub use __my_flag::MyFlags;
+pub use my_flag::MyFlags;
 #[doc(hidden)]
 #[allow(dead_code)]
 #[allow(non_snake_case)]
-mod __typekin_marker_tree_for_MyFlag {
+mod typekin_marker_tree_for_MyFlag {
     trait MarkerTreeRoot {}
     #[allow(private_bounds)]
     pub trait FlagState:
@@ -2050,11 +2007,11 @@ mod __typekin_marker_tree_for_MyFlag {
     impl FlagState for Disabled {}
 }
 #[allow(unused_imports)]
-pub use __typekin_marker_tree_for_MyFlag::Disabled;
+pub use typekin_marker_tree_for_MyFlag::Disabled;
 #[allow(unused_imports)]
-pub use __typekin_marker_tree_for_MyFlag::Enabled;
+pub use typekin_marker_tree_for_MyFlag::Enabled;
 #[allow(unused_imports)]
-pub use __typekin_marker_tree_for_MyFlag::FlagState;
+pub use typekin_marker_tree_for_MyFlag::FlagState;
 
 const A_BITS: u128 = MyFlag::A.into_value().bits();
 

@@ -48,6 +48,8 @@ use crate::zmachinery::zz_lib::{
     Output,
 };
 use crate::zmachinery::zz_quote::{
+    generated,
+    lifetime,
     quote,
     quote_into,
 };
@@ -441,9 +443,9 @@ impl Maker {
 
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
-        let serializer = format_ident!("__S");
-        let deserializer = format_ident!("__D");
-        let de = syn::Lifetime::new("'__de", proc_macro2::Span::call_site());
+        let serializer = generated("__S");
+        let deserializer = generated("__D");
+        let de = lifetime("__de");
         let (serialized, deserialized) = match self.ctx.cfg.rt.as_ref() {
             Some(rt) => {
                 let serde = rt.item("serde");
@@ -575,24 +577,19 @@ impl Maker {
             true => quote! { ::core::convert::From<#ty> },
             false => quote! { ::core::convert::TryFrom<#ty> },
         };
-        let provider = rt.filter(|_| !safe).map(|rt| {
-            let try_into_prim = rt.item("TryIntoPrim");
-            quote! { as #try_into_prim }
-        });
+        let provider = match rt {
+            Some(rt) if !safe => rt.item("TryIntoPrim"),
+            _ => quote! { <#ty> },
+        };
         let mut stream = TokenStream::new();
         for (target, cfg) in self.cast_targets(safe) {
             let body = match (safe, rt) {
                 (true, Some(_)) => {
                     let raw = self.ctx.names.get(IntegralName::RawFn);
-                    let cast = Self::lossless_cast(
-                        quote! { <#ty>::#raw(__value) },
-                        target,
-                    );
                     quote! {
                         #[inline(always)]
-                        #[allow(clippy::unnecessary_cast)]
                         fn from(__value: #ty) -> Self {
-                            #cast
+                            return __value.#raw() as Self;
                         }
                     }
                 }
@@ -615,7 +612,7 @@ impl Maker {
                         fn try_from(
                             __value: #ty,
                         ) -> ::core::result::Result<Self, Self::Error> {
-                            return <#ty #provider>::#conv(__value);
+                            return #provider::#conv(__value);
                         }
                     }
                 }
@@ -810,7 +807,6 @@ impl Maker {
             quote_into! { &mut overrides =>
                 #cfg
                 #[inline(always)]
-                #[allow(clippy::unnecessary_cast)]
                 fn #name(self) -> ::core::result::Result<#target, ()> {
                     return ::core::result::Result::Ok(#raw_fn(self) as #target);
                 }
@@ -869,7 +865,7 @@ impl Maker {
         }
 
         let self_raw = &self.self_raw();
-        let hasher = format_ident!("__H");
+        let hasher = generated("__H");
         // Equal floats hash alike: `-0.0 + 0.0` is `+0.0`. The addition is
         // left out when the domain admits at most one zero.
         let hashed = match self.num {
@@ -1123,7 +1119,7 @@ impl Maker {
 
     /// Under the runtime's operators, the per-wrapper trait a unary
     /// operator or a shift computes through where its slot computes as
-    /// the runtime does: `<Self as rt::Unary<Token>>`.
+    /// the runtime does: `rt::Unary::<Token>`.
     fn rt_per_wrapper(
         &self,
         operator: &OpSpec,
@@ -1133,11 +1129,12 @@ impl Maker {
             return None;
         }
         let runtime = self.ctx.friends.runtime()?;
-        let path = match operator.kind {
-            OpKind::Unary => runtime.tokened("Unary"),
-            _ => runtime.tokened("Shift"),
-        };
-        return Some(quote! { <Self as #path> });
+        let name = runtime.rt.item(match operator.kind {
+            OpKind::Unary => "Unary",
+            _ => "Shift",
+        });
+        let token = &runtime.token;
+        return Some(quote! { #name::<#token> });
     }
 
     /// The end of a checked form's body: its computation's `Option` of the
@@ -1301,14 +1298,7 @@ impl Maker {
             out,
         );
         if let Some(assign) = &forms.assign {
-            self.inline_assign_impl(
-                operator,
-                slot,
-                assign,
-                &body,
-                is_konst,
-                out,
-            );
+            self.inline_assign_impl(operator, slot, assign, is_konst, out);
         }
     }
 
@@ -1387,34 +1377,18 @@ impl Maker {
         );
     }
 
-    /// A shift's assignment by a raw `u32` amount: the raw operands,
-    /// `body`, then the construction `form` asks for.
+    /// A shift's assignment uses its operator, including any proof.
     fn inline_assign_impl(
         &self,
         operator: &OpSpec,
         slot: &Slot,
         form: &SlotForm,
-        body: &Body,
         is_konst: bool,
         out: &mut TokenStream,
     ) {
         let trait_name = format_ident!("{}Assign", operator.trait_name);
         let method = format_ident!("{}_assign", operator.method);
-        let operation = format_ident!("{}", operator.method);
-        let raw_fn = &self.ctx.raw_fn;
-        let tokens = &body.tokens;
-        let constructed =
-            self.constructed(body.fails, form.translation, quote! { __value });
-        let assignment = match self.rt_per_wrapper(operator, slot) {
-            Some(dispatch) => quote! {
-                *self = #dispatch::#operation(*self, __rhs);
-            },
-            None => quote! {
-                let __lhs = #raw_fn(*self);
-                let __value = #tokens;
-                *self = #constructed;
-            },
-        };
+        let symbol = operator.token();
         let doc = self.slot_proof_doc(operator, slot);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(form.panics, Output::Unmarked);
@@ -1429,7 +1403,7 @@ impl Maker {
                     &mut self,
                     __rhs: ::core::primitive::u32,
                 ) {
-                    #assignment
+                    *self = *self #symbol __rhs;
                 }
             },
             out,

@@ -1,5 +1,5 @@
 #[doc(hidden)]
-mod __meters {
+mod meters {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -8,6 +8,7 @@ mod __meters {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -17,16 +18,16 @@ mod __meters {
         if !(align_of::<Meters>() == align_of::<f64>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_meters(self) -> f64;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn make(self) -> Meters
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_meters(self);
+                let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_or_panic(raw);
             }
             #[inline(always)]
@@ -34,98 +35,98 @@ mod __meters {
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_meters(self);
+                let raw = <Self as Seal>::conv_meters(self);
                 return Meters::_try_make(raw);
             }
         }
-        trait __Math: __Seal {}
-        trait __Rel: __Seal {}
-        impl __Seal for Meters {
+        trait Math: Seal {}
+        trait Rel: Seal {}
+        impl Seal for Meters {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Meters {}
-        impl __Seal for f32 {
+        impl Make for Meters {}
+        impl Seal for f32 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for f32 {}
-        impl __Seal for f64 {
+        impl Make for f32 {}
+        impl Seal for f64 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for f64 {}
-        impl __Math for f64 {}
-        impl __Rel for f64 {}
-        impl __Seal for i16 {
+        impl Make for f64 {}
+        impl Math for f64 {}
+        impl Rel for f64 {}
+        impl Seal for i16 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for i16 {}
-        impl __Seal for i32 {
+        impl Make for i16 {}
+        impl Seal for i32 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for i32 {}
-        impl __Seal for i8 {
+        impl Make for i32 {}
+        impl Seal for i8 {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
-        impl __Make for i8 {}
+        impl Make for i8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl __Seal for isize {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
-        }
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl __Make for isize {}
-        impl __Seal for u16 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
-        }
-        impl __Make for u16 {}
-        impl __Seal for u32 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
-        }
-        impl __Make for u32 {}
-        impl __Seal for u8 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
-        }
-        impl __Make for u8 {}
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl __Seal for usize {
+        impl Seal for isize {
             #[inline(always)]
             fn conv_meters(self) -> f64 {
                 return self as f64;
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl __Make for usize {}
+        impl Make for isize {}
+        impl Seal for u16 {
+            #[inline(always)]
+            fn conv_meters(self) -> f64 {
+                return self as f64;
+            }
+        }
+        impl Make for u16 {}
+        impl Seal for u32 {
+            #[inline(always)]
+            fn conv_meters(self) -> f64 {
+                return self as f64;
+            }
+        }
+        impl Make for u32 {}
+        impl Seal for u8 {
+            #[inline(always)]
+            fn conv_meters(self) -> f64 {
+                return self as f64;
+            }
+        }
+        impl Make for u8 {}
+        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+        impl Seal for usize {
+            #[inline(always)]
+            fn conv_meters(self) -> f64 {
+                return self as f64;
+            }
+        }
+        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+        impl Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __AddRhs {
+        pub trait AddRhs {
             type Output;
             fn add(
                 lhs: Meters,
@@ -134,7 +135,7 @@ mod __meters {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __SubRhs {
+        pub trait SubRhs {
             type Output;
             fn sub(
                 lhs: Meters,
@@ -143,7 +144,7 @@ mod __meters {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __MulRhs {
+        pub trait MulRhs {
             type Output;
             fn mul(
                 lhs: Meters,
@@ -152,7 +153,7 @@ mod __meters {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __DivRhs {
+        pub trait DivRhs {
             type Output;
             fn div(
                 lhs: Meters,
@@ -161,7 +162,7 @@ mod __meters {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub trait __RemRhs {
+        pub trait RemRhs {
             type Output;
             fn rem(
                 lhs: Meters,
@@ -171,20 +172,18 @@ mod __meters {
         impl Meters {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn of<__T>(it: __T) -> Meters
+            pub fn of<T>(it: T) -> Meters
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::make(it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<Meters, f64>
+            pub fn try_of<T>(it: T) -> Result<Meters, f64>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -198,36 +197,33 @@ mod __meters {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, f64>
             where
-                __F: FnOnce(f64) -> f64,
+                F: FnOnce(f64) -> f64,
             {
                 let value = function(Self::raw(self));
                 return Ok(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(f64) -> f64,
+                F: FnOnce(f64) -> f64,
             {
                 let value = function(Self::raw(self));
                 return Self(value);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
@@ -236,7 +232,6 @@ mod __meters {
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -244,7 +239,6 @@ mod __meters {
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 let r = Self::raw(self);
                 let t = r as usize;
@@ -260,7 +254,6 @@ mod __meters {
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -268,7 +261,6 @@ mod __meters {
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 let r = Self::raw(self);
                 let t = r as isize;
@@ -280,28 +272,24 @@ mod __meters {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 let r = Self::raw(self);
                 let t = r as u8;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 let r = Self::raw(self);
                 let t = r as u16;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 let r = Self::raw(self);
                 let t = r as u32;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 let r = Self::raw(self);
                 let t = r as u64;
@@ -313,7 +301,6 @@ mod __meters {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 let r = Self::raw(self);
                 let t = r as u128;
@@ -327,28 +314,24 @@ mod __meters {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 let r = Self::raw(self);
                 let t = r as i16;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 let r = Self::raw(self);
                 let t = r as i32;
                 return if t as f64 == r { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 let r = Self::raw(self);
                 let t = r as i64;
@@ -360,7 +343,6 @@ mod __meters {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 let r = Self::raw(self);
                 let t = r as i128;
@@ -374,7 +356,6 @@ mod __meters {
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 let r = Self::raw(self);
                 let t = r as f32;
@@ -415,14 +396,14 @@ mod __meters {
         impl core::str::FromStr for Meters {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value =
-                    match <f64 as core::str::FromStr>::from_str(__source) {
-                        Ok(value) => value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <f64 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
                 return Ok(Self(value));
             }
         }
@@ -532,7 +513,7 @@ mod __meters {
                 return f.debug_tuple("Meters").field(&self.0).finish();
             }
         }
-        impl __AddRhs for Meters {
+        impl AddRhs for Meters {
             type Output = Meters;
             #[inline(always)]
             fn add(
@@ -546,7 +527,6 @@ mod __meters {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<Meters> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -554,37 +534,35 @@ mod __meters {
                 self,
                 rhs: Meters,
             ) -> Self::Output {
-                return <Meters as __AddRhs>::add(self, rhs);
+                return <Meters as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::AddAssign<Meters> for Meters {
             #[inline(always)]
             fn add_assign(
                 &mut self,
                 rhs: Meters,
             ) {
-                *self = <Meters as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        impl<__T> __AddRhs for __T
+        impl<T> AddRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Meters;
             #[inline(always)]
             fn add(
                 lhs: Meters,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Meters::raw(lhs);
-                let rhs = __Seal::conv_meters(rhs);
+                let rhs = Seal::conv_meters(rhs);
                 let value = lhs + rhs;
                 let value = Meters::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<f64> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -592,20 +570,19 @@ mod __meters {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __AddRhs>::add(self, rhs);
+                return <f64 as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::AddAssign<f64> for Meters {
             #[inline(always)]
             fn add_assign(
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __AddRhs>::add(*self, rhs);
+                *self = *self + rhs;
             }
         }
-        impl __SubRhs for Meters {
+        impl SubRhs for Meters {
             type Output = Meters;
             #[inline(always)]
             fn sub(
@@ -619,7 +596,6 @@ mod __meters {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<Meters> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -627,37 +603,35 @@ mod __meters {
                 self,
                 rhs: Meters,
             ) -> Self::Output {
-                return <Meters as __SubRhs>::sub(self, rhs);
+                return <Meters as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::SubAssign<Meters> for Meters {
             #[inline(always)]
             fn sub_assign(
                 &mut self,
                 rhs: Meters,
             ) {
-                *self = <Meters as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        impl<__T> __SubRhs for __T
+        impl<T> SubRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Meters;
             #[inline(always)]
             fn sub(
                 lhs: Meters,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Meters::raw(lhs);
-                let rhs = __Seal::conv_meters(rhs);
+                let rhs = Seal::conv_meters(rhs);
                 let value = lhs - rhs;
                 let value = Meters::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<f64> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -665,20 +639,19 @@ mod __meters {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __SubRhs>::sub(self, rhs);
+                return <f64 as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::SubAssign<f64> for Meters {
             #[inline(always)]
             fn sub_assign(
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __SubRhs>::sub(*self, rhs);
+                *self = *self - rhs;
             }
         }
-        impl __MulRhs for Meters {
+        impl MulRhs for Meters {
             type Output = Meters;
             #[inline(always)]
             fn mul(
@@ -692,7 +665,6 @@ mod __meters {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<Meters> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -700,37 +672,35 @@ mod __meters {
                 self,
                 rhs: Meters,
             ) -> Self::Output {
-                return <Meters as __MulRhs>::mul(self, rhs);
+                return <Meters as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::MulAssign<Meters> for Meters {
             #[inline(always)]
             fn mul_assign(
                 &mut self,
                 rhs: Meters,
             ) {
-                *self = <Meters as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        impl<__T> __MulRhs for __T
+        impl<T> MulRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Meters;
             #[inline(always)]
             fn mul(
                 lhs: Meters,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Meters::raw(lhs);
-                let rhs = __Seal::conv_meters(rhs);
+                let rhs = Seal::conv_meters(rhs);
                 let value = lhs * rhs;
                 let value = Meters::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<f64> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -738,20 +708,19 @@ mod __meters {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __MulRhs>::mul(self, rhs);
+                return <f64 as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::MulAssign<f64> for Meters {
             #[inline(always)]
             fn mul_assign(
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __MulRhs>::mul(*self, rhs);
+                *self = *self * rhs;
             }
         }
-        impl __DivRhs for Meters {
+        impl DivRhs for Meters {
             type Output = Meters;
             #[inline(always)]
             fn div(
@@ -765,7 +734,6 @@ mod __meters {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<Meters> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -773,37 +741,35 @@ mod __meters {
                 self,
                 rhs: Meters,
             ) -> Self::Output {
-                return <Meters as __DivRhs>::div(self, rhs);
+                return <Meters as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::DivAssign<Meters> for Meters {
             #[inline(always)]
             fn div_assign(
                 &mut self,
                 rhs: Meters,
             ) {
-                *self = <Meters as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        impl<__T> __DivRhs for __T
+        impl<T> DivRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Meters;
             #[inline(always)]
             fn div(
                 lhs: Meters,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Meters::raw(lhs);
-                let rhs = __Seal::conv_meters(rhs);
+                let rhs = Seal::conv_meters(rhs);
                 let value = lhs / rhs;
                 let value = Meters::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<f64> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -811,20 +777,19 @@ mod __meters {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __DivRhs>::div(self, rhs);
+                return <f64 as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::DivAssign<f64> for Meters {
             #[inline(always)]
             fn div_assign(
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __DivRhs>::div(*self, rhs);
+                *self = *self / rhs;
             }
         }
-        impl __RemRhs for Meters {
+        impl RemRhs for Meters {
             type Output = Meters;
             #[inline(always)]
             fn rem(
@@ -838,7 +803,6 @@ mod __meters {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<Meters> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -846,37 +810,35 @@ mod __meters {
                 self,
                 rhs: Meters,
             ) -> Self::Output {
-                return <Meters as __RemRhs>::rem(self, rhs);
+                return <Meters as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::RemAssign<Meters> for Meters {
             #[inline(always)]
             fn rem_assign(
                 &mut self,
                 rhs: Meters,
             ) {
-                *self = <Meters as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
-        impl<__T> __RemRhs for __T
+        impl<T> RemRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Meters;
             #[inline(always)]
             fn rem(
                 lhs: Meters,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Meters::raw(lhs);
-                let rhs = __Seal::conv_meters(rhs);
+                let rhs = Seal::conv_meters(rhs);
                 let value = lhs % rhs;
                 let value = Meters::_or_panic(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<f64> for Meters {
             type Output = Meters;
             #[inline(always)]
@@ -884,17 +846,16 @@ mod __meters {
                 self,
                 rhs: f64,
             ) -> Self::Output {
-                return <f64 as __RemRhs>::rem(self, rhs);
+                return <f64 as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::RemAssign<f64> for Meters {
             #[inline(always)]
             fn rem_assign(
                 &mut self,
                 rhs: f64,
             ) {
-                *self = <f64 as __RemRhs>::rem(*self, rhs);
+                *self = *self % rhs;
             }
         }
         impl core::ops::Neg for Meters {
@@ -908,7 +869,7 @@ mod __meters {
         }
         impl PartialEq<f64> for Meters
         where
-            f64: __Seal + Copy,
+            f64: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -916,13 +877,13 @@ mod __meters {
                 rhs: &f64,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <f64 as __Seal>::conv_meters(*rhs);
+                let rhs = <f64 as Seal>::conv_meters(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialOrd<f64> for Meters
         where
-            f64: __Seal + Copy,
+            f64: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -930,7 +891,7 @@ mod __meters {
                 rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <f64 as __Seal>::conv_meters(*rhs);
+                let rhs = <f64 as Seal>::conv_meters(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -938,28 +899,28 @@ mod __meters {
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) < <f64 as __Seal>::conv_meters(*rhs);
+                return Self::raw(*self) < <f64 as Seal>::conv_meters(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) <= <f64 as __Seal>::conv_meters(*rhs);
+                return Self::raw(*self) <= <f64 as Seal>::conv_meters(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) > <f64 as __Seal>::conv_meters(*rhs);
+                return Self::raw(*self) > <f64 as Seal>::conv_meters(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) >= <f64 as __Seal>::conv_meters(*rhs);
+                return Self::raw(*self) >= <f64 as Seal>::conv_meters(*rhs);
             }
         }
         impl PartialOrd for Meters {
@@ -1023,9 +984,9 @@ mod __meters {
         }
         impl core::iter::Sum for Meters {
             #[inline(always)]
-            fn sum<__I>(iter: __I) -> Self
+            fn sum<I>(iter: I) -> Self
             where
-                __I: Iterator<Item = Self>,
+                I: Iterator<Item = Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(it));
@@ -1039,11 +1000,11 @@ mod __meters {
                 return Self::_result_or_panic(raw);
             }
         }
-        impl<'__typekin_item> core::iter::Sum<&'__typekin_item Meters> for Meters {
+        impl<'typekin_item> core::iter::Sum<&'typekin_item Meters> for Meters {
             #[inline(always)]
-            fn sum<__I>(iter: __I) -> Self
+            fn sum<I>(iter: I) -> Self
             where
-                __I: Iterator<Item = &'__typekin_item Self>,
+                I: Iterator<Item = &'typekin_item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -1059,9 +1020,9 @@ mod __meters {
         }
         impl core::iter::Product for Meters {
             #[inline(always)]
-            fn product<__I>(iter: __I) -> Self
+            fn product<I>(iter: I) -> Self
             where
-                __I: Iterator<Item = Self>,
+                I: Iterator<Item = Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(it));
@@ -1075,11 +1036,11 @@ mod __meters {
                 return Self::_result_or_panic(raw);
             }
         }
-        impl<'__typekin_item> core::iter::Product<&'__typekin_item Meters> for Meters {
+        impl<'typekin_item> core::iter::Product<&'typekin_item Meters> for Meters {
             #[inline(always)]
-            fn product<__I>(iter: __I) -> Self
+            fn product<I>(iter: I) -> Self
             where
-                __I: Iterator<Item = &'__typekin_item Self>,
+                I: Iterator<Item = &'typekin_item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -1096,7 +1057,7 @@ mod __meters {
     };
 }
 #[allow(unused_imports)]
-pub use __meters::Meters;
+pub use meters::Meters;
 
 impl Meters {
     /// `0.0` for either zero, unlike `f64::signum`.

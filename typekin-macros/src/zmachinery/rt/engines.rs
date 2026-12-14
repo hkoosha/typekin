@@ -25,6 +25,9 @@ use quote::format_ident;
 
 use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_quote::{
+    Readable,
+    generated,
+    generated_spanned,
     quote,
     released,
     reserved,
@@ -298,6 +301,13 @@ impl Engine {
                     releases: BTreeMap::new(),
                 };
             });
+            // Readable item names also depend on the caller's names, not
+            // just on the binding set used as the release cache key.
+            if Readable::active() {
+                return release(
+                    text.parse().expect("the engine is valid Rust"),
+                );
+            }
             let names = bindings
                 .iter()
                 .filter(|it| {
@@ -331,7 +341,7 @@ impl Engine {
         let items = self.public.iter().chain(called).map(|emitted| {
             let runtime = self.runtime(emitted).expect("a public item");
             let (runtime, emitted) =
-                (format_ident!("{runtime}"), format_ident!("{emitted}"));
+                (format_ident!("{runtime}"), generated(emitted));
             return quote! { #runtime as #emitted };
         });
         return quote! {
@@ -455,7 +465,10 @@ fn release(tokens: TokenStream) -> TokenStream {
                 let text = ident.to_string();
                 let Some(name) = released(&text)
                 else {
-                    result.push(tree.clone());
+                    result.push(TokenTree::Ident(generated_spanned(
+                        &text,
+                        ident.span(),
+                    )));
                     continue;
                 };
                 result.push(TokenTree::Ident(Ident::new(name, ident.span())));

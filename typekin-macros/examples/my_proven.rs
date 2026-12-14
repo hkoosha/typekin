@@ -4,15 +4,23 @@
 
 // `add` in `prove` would not compile:
 // error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
-#[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
+#[typekin::integral(
+    domain = ..=100,
+    prove = [div, rem, midpoint],
+    with = human_readable,
+)]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
+#[typekin::integral(domain = 1..=1023 | 49_152..=65_535, with = human_readable)]
 pub struct Port(u16);
 
 // Holes and lenses prove as the intervals their values form:
 // `abs in ..=1000` is `-1000..=1000`.
-#[typekin::integral(domain = abs in ..=1000, prove = [div, rem])]
+#[typekin::integral(
+    domain = abs in ..=1000,
+    prove = [div, rem],
+    with = human_readable,
+)]
 pub struct Spread(i32);
 
 // `valid` callbacks are opaque to typekin's proofs; on a `u8` or `i8`, rustc
@@ -21,7 +29,11 @@ const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(valid = is_even, prove = [add, bitand(u8)])]
+#[typekin::integral(
+    valid = is_even,
+    prove = [add, bitand(u8)],
+    with = human_readable,
+)]
 pub struct Even(u8);
 
 fn main() {

@@ -1,12 +1,12 @@
 #[doc(hidden)]
-mod __percent {
+mod percent {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
     #[doc = "\n# Domain\n\nValid values: `1..=100`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
     #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=100`: only the bit patterns of `1..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
-    pub(super) struct Percent(__PercentStorage);
+    pub(super) struct Percent(PercentStorage);
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -17,7 +17,7 @@ mod __percent {
         ::core::cmp::Eq,
     )]
     #[repr(u8)]
-    enum __PercentStorage {
+    enum PercentStorage {
         V1 = 1,
         V2 = 2,
         V3 = 3,
@@ -119,10 +119,10 @@ mod __percent {
         V99 = 99,
         V100 = 100,
     }
-    impl __PercentStorage {
+    impl PercentStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn __typekin_store(raw: u8) -> Option<Self> {
+        const fn typekin_store(raw: u8) -> Option<Self> {
             if (1 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -131,6 +131,7 @@ mod __percent {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -140,44 +141,44 @@ mod __percent {
         if !(align_of::<Percent>() == align_of::<u8>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_percent(self) -> u8;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn try_make(self) -> Result<Percent, u8>
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_percent(self);
+                let raw = <Self as Seal>::conv_percent(self);
                 return match Percent::_or_err(Some(raw)) {
                     Ok(it) => Ok(it),
                     Err(_) => Err(raw),
                 };
             }
         }
-        trait __Math: __Seal {}
-        trait __Bit: __Seal {}
-        trait __Rel: __Seal {}
-        impl __Seal for Percent {
+        trait Math: Seal {}
+        trait Bit: Seal {}
+        trait Rel: Seal {}
+        impl Seal for Percent {
             #[inline(always)]
             fn conv_percent(self) -> u8 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Percent {}
-        impl __Seal for u8 {
+        impl Make for Percent {}
+        impl Seal for u8 {
             #[inline(always)]
             fn conv_percent(self) -> u8 {
                 return self as u8;
             }
         }
-        impl __Bit for u8 {}
-        impl __Math for u8 {}
-        impl __Rel for u8 {}
+        impl Bit for u8 {}
+        impl Math for u8 {}
+        impl Rel for u8 {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __AddRhs {
+        pub(super) trait AddRhs {
             type Output;
             fn add(
                 lhs: Percent,
@@ -192,7 +193,7 @@ mod __percent {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __SubRhs {
+        pub(super) trait SubRhs {
             type Output;
             fn sub(
                 lhs: Percent,
@@ -207,7 +208,7 @@ mod __percent {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __MulRhs {
+        pub(super) trait MulRhs {
             type Output;
             fn mul(
                 lhs: Percent,
@@ -222,7 +223,7 @@ mod __percent {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __DivRhs {
+        pub(super) trait DivRhs {
             type Output;
             fn div(
                 lhs: Percent,
@@ -237,7 +238,7 @@ mod __percent {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __RemRhs {
+        pub(super) trait RemRhs {
             type Output;
             fn rem(
                 lhs: Percent,
@@ -252,7 +253,7 @@ mod __percent {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitAndRhs {
+        pub(super) trait BitAndRhs {
             type Output;
             fn bitand(
                 lhs: Percent,
@@ -267,7 +268,7 @@ mod __percent {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitOrRhs {
+        pub(super) trait BitOrRhs {
             type Output;
             fn bitor(
                 lhs: Percent,
@@ -282,7 +283,7 @@ mod __percent {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitXorRhs {
+        pub(super) trait BitXorRhs {
             type Output;
             fn bitxor(
                 lhs: Percent,
@@ -593,106 +594,98 @@ mod __percent {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_add<__T>(
+            pub fn checked_add<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __AddRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
             where
-                __T: __AddRhs,
+                T: AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, rhs);
+                return <T as AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_sub<__T>(
+            pub fn checked_sub<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __SubRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
             where
-                __T: __SubRhs,
+                T: SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, rhs);
+                return <T as SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_mul<__T>(
+            pub fn checked_mul<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __MulRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
             where
-                __T: __MulRhs,
+                T: MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, rhs);
+                return <T as MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_div<__T>(
+            pub fn checked_div<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __DivRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
             where
-                __T: __DivRhs,
+                T: DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, rhs);
+                return <T as DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_rem<__T>(
+            pub fn checked_rem<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __RemRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
             where
-                __T: __RemRhs,
+                T: RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, rhs);
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitand<__T>(
+            pub fn checked_bitand<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitAndRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitAndRhs>::Value>
             where
-                __T: __BitAndRhs,
+                T: BitAndRhs,
             {
-                return <__T as __BitAndRhs>::checked_bitand(self, rhs);
+                return <T as BitAndRhs>::checked_bitand(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitor<__T>(
+            pub fn checked_bitor<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitOrRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitOrRhs>::Value>
             where
-                __T: __BitOrRhs,
+                T: BitOrRhs,
             {
-                return <__T as __BitOrRhs>::checked_bitor(self, rhs);
+                return <T as BitOrRhs>::checked_bitor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            #[allow(private_bounds)]
-            pub fn checked_bitxor<__T>(
+            pub fn checked_bitxor<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __BitXorRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitXorRhs>::Value>
             where
-                __T: __BitXorRhs,
+                T: BitXorRhs,
             {
-                return <__T as __BitXorRhs>::checked_bitxor(self, rhs);
+                return <T as BitXorRhs>::checked_bitxor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -733,12 +726,11 @@ mod __percent {
         }
         impl Percent {
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<Percent, u8>
+            pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -747,200 +739,156 @@ mod __percent {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let it = Self::raw(self);
-                return it as usize;
+                return Self::raw(self) as usize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let it = Self::raw(self);
-                return it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let it = Self::raw(self);
-                return it as u8;
+                return Self::raw(self) as u8;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let it = Self::raw(self);
-                return it as u16;
+                return Self::raw(self) as u16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let it = Self::raw(self);
-                return it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let it = Self::raw(self);
-                return it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let it = Self::raw(self);
-                return it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i8(self) -> i8 {
-                let it = Self::raw(self);
-                return it as i8;
+                return Self::raw(self) as i8;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let it = Self::raw(self);
-                return it as i16;
+                return Self::raw(self) as i16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let it = Self::raw(self);
-                return it as i32;
+                return Self::raw(self) as i32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let it = Self::raw(self);
-                return it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let it = Self::raw(self);
-                return it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let it = Self::raw(self);
-                return it as f32;
+                return Self::raw(self) as f32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, u8>
             where
-                __F: FnOnce(u8) -> u8,
+                F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) =
-                        __PercentStorage::__typekin_store(value)
-                    {
+                    if let Some(value) = PercentStorage::typekin_store(value) {
                         return Ok(Self(value));
                     }
                 }
                 return Err(value);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 return Ok(Self::raw(self) as u8);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 return Ok(Self::raw(self) as u16);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 return Ok(Self::raw(self) as u32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 return Ok(Self::raw(self) as i16);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 return Ok(Self::raw(self) as i32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 return Ok(Self::raw(self) as f32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             pub const DOMAIN: &'static str = "1..=100";
             pub const MIN: Self =
-                Self(match __PercentStorage::__typekin_store(1) {
+                Self(match PercentStorage::typekin_store(1) {
                     Some(value) => value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
                     }
                 });
             pub const MAX: Self =
-                Self(match __PercentStorage::__typekin_store(100) {
+                Self(match PercentStorage::typekin_store(100) {
                     Some(value) => value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
@@ -960,8 +908,8 @@ mod __percent {
                 else {
                     raw
                 };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
-                return Self(match __PercentStorage::__typekin_store(raw) {
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                return Self(match PercentStorage::typekin_store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
@@ -1004,27 +952,23 @@ mod __percent {
                 else {
                     raw
                 };
-                debug_assert!(Self::__is_valid(raw), "typekin clamp violated",);
-                return Some(Self(
-                    match __PercentStorage::__typekin_store(raw) {
-                        Some(value) => value,
-                        None => {
-                            core::panic!(
-                                "Percent: value outside the stored range"
-                            )
-                        }
-                    },
-                ));
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                return Some(Self(match PercentStorage::typekin_store(raw) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("Percent: value outside the stored range")
+                    }
+                }));
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(value: u8) -> bool {
+            const fn is_valid(value: u8) -> bool {
                 return (value >= 1) & (value <= 100);
             }
             #[inline(always)]
             pub fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                    if let Some(value) = PercentStorage::typekin_store(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1037,7 +981,7 @@ mod __percent {
                     return Err(None);
                 };
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = __PercentStorage::__typekin_store(it) {
+                    if let Some(value) = PercentStorage::typekin_store(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1051,11 +995,11 @@ mod __percent {
             pub const WITHIN_NO_FORM: &'static str = "";
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
-                let mut __index = 0;
-                while __index < 256 {
-                    let value: u8 = __index as u8;
-                    table[__index] = Self::__is_valid(value);
-                    __index += 1;
+                let mut index = 0;
+                while index < 256 {
+                    let value: u8 = index as u8;
+                    table[index] = Self::is_valid(value);
+                    index += 1;
                 }
                 Some(table)
             };
@@ -1064,9 +1008,7 @@ mod __percent {
             #[track_caller]
             pub fn within_read(value: u8) -> Option<Self> {
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) =
-                        __PercentStorage::__typekin_store(value)
-                    {
+                    if let Some(value) = PercentStorage::typekin_store(value) {
                         return Some(Self(value));
                     }
                 }
@@ -1077,16 +1019,13 @@ mod __percent {
             #[track_caller]
             pub(self) fn _make(value: u8) -> Option<Self> {
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) =
-                        __PercentStorage::__typekin_store(value)
-                    {
+                    if let Some(value) = PercentStorage::typekin_store(value) {
                         return Some(Self(value));
                     }
                 }
                 return None;
             }
         }
-        #[allow(clippy::unnecessary_cast)]
         impl Percent {
             #[must_use]
             #[inline(always)]
@@ -1098,18 +1037,15 @@ mod __percent {
             type Err = ();
             #[inline(always)]
             #[track_caller]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value = match <u8 as core::str::FromStr>::from_str(__source)
-                {
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u8 as core::str::FromStr>::from_str(source) {
                     Ok(value) => value,
                     Err(_) => {
                         return Err(());
                     }
                 };
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) =
-                        __PercentStorage::__typekin_store(value)
-                    {
+                    if let Some(value) = PercentStorage::typekin_store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -1214,11 +1150,11 @@ mod __percent {
         }
         impl core::hash::Hash for Percent {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
@@ -1233,7 +1169,7 @@ mod __percent {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl __AddRhs for Percent {
+        impl AddRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn add(
@@ -1261,7 +1197,6 @@ mod __percent {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<Percent> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1269,21 +1204,21 @@ mod __percent {
                 self,
                 rhs: Percent,
             ) -> Self::Output {
-                return <Percent as __AddRhs>::add(self, rhs);
+                return <Percent as AddRhs>::add(self, rhs);
             }
         }
-        impl<__T> __AddRhs for __T
+        impl<T> AddRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn add(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 let value = lhs.checked_add(rhs);
                 let value = Percent::_or_err(value);
                 return value;
@@ -1293,17 +1228,16 @@ mod __percent {
             #[track_caller]
             fn checked_add(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 return match lhs.checked_add(rhs) {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<u8> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1311,10 +1245,10 @@ mod __percent {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __AddRhs>::add(self, rhs);
+                return <u8 as AddRhs>::add(self, rhs);
             }
         }
-        impl __SubRhs for Percent {
+        impl SubRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn sub(
@@ -1342,7 +1276,6 @@ mod __percent {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<Percent> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1350,21 +1283,21 @@ mod __percent {
                 self,
                 rhs: Percent,
             ) -> Self::Output {
-                return <Percent as __SubRhs>::sub(self, rhs);
+                return <Percent as SubRhs>::sub(self, rhs);
             }
         }
-        impl<__T> __SubRhs for __T
+        impl<T> SubRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn sub(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 let value = lhs.checked_sub(rhs);
                 let value = Percent::_or_err(value);
                 return value;
@@ -1374,17 +1307,16 @@ mod __percent {
             #[track_caller]
             fn checked_sub(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 return match lhs.checked_sub(rhs) {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<u8> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1392,10 +1324,10 @@ mod __percent {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __SubRhs>::sub(self, rhs);
+                return <u8 as SubRhs>::sub(self, rhs);
             }
         }
-        impl __MulRhs for Percent {
+        impl MulRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn mul(
@@ -1423,7 +1355,6 @@ mod __percent {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<Percent> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1431,21 +1362,21 @@ mod __percent {
                 self,
                 rhs: Percent,
             ) -> Self::Output {
-                return <Percent as __MulRhs>::mul(self, rhs);
+                return <Percent as MulRhs>::mul(self, rhs);
             }
         }
-        impl<__T> __MulRhs for __T
+        impl<T> MulRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn mul(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 let value = lhs.checked_mul(rhs);
                 let value = Percent::_or_err(value);
                 return value;
@@ -1455,17 +1386,16 @@ mod __percent {
             #[track_caller]
             fn checked_mul(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 return match lhs.checked_mul(rhs) {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<u8> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1473,10 +1403,10 @@ mod __percent {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __MulRhs>::mul(self, rhs);
+                return <u8 as MulRhs>::mul(self, rhs);
             }
         }
-        impl __DivRhs for Percent {
+        impl DivRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn div(
@@ -1504,7 +1434,6 @@ mod __percent {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<Percent> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1512,21 +1441,21 @@ mod __percent {
                 self,
                 rhs: Percent,
             ) -> Self::Output {
-                return <Percent as __DivRhs>::div(self, rhs);
+                return <Percent as DivRhs>::div(self, rhs);
             }
         }
-        impl<__T> __DivRhs for __T
+        impl<T> DivRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn div(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 let value = lhs.checked_div(rhs);
                 let value = Percent::_or_err(value);
                 return value;
@@ -1536,17 +1465,16 @@ mod __percent {
             #[track_caller]
             fn checked_div(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 return match lhs.checked_div(rhs) {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<u8> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1554,10 +1482,10 @@ mod __percent {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __DivRhs>::div(self, rhs);
+                return <u8 as DivRhs>::div(self, rhs);
             }
         }
-        impl __RemRhs for Percent {
+        impl RemRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn rem(
@@ -1585,7 +1513,6 @@ mod __percent {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<Percent> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1593,21 +1520,21 @@ mod __percent {
                 self,
                 rhs: Percent,
             ) -> Self::Output {
-                return <Percent as __RemRhs>::rem(self, rhs);
+                return <Percent as RemRhs>::rem(self, rhs);
             }
         }
-        impl<__T> __RemRhs for __T
+        impl<T> RemRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn rem(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 let value = lhs.checked_rem(rhs);
                 let value = Percent::_or_err(value);
                 return value;
@@ -1617,17 +1544,16 @@ mod __percent {
             #[track_caller]
             fn checked_rem(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 return match lhs.checked_rem(rhs) {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<u8> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1635,10 +1561,10 @@ mod __percent {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __RemRhs>::rem(self, rhs);
+                return <u8 as RemRhs>::rem(self, rhs);
             }
         }
-        impl __BitAndRhs for Percent {
+        impl BitAndRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn bitand(
@@ -1666,7 +1592,6 @@ mod __percent {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<Percent> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1674,21 +1599,21 @@ mod __percent {
                 self,
                 rhs: Percent,
             ) -> Self::Output {
-                return <Percent as __BitAndRhs>::bitand(self, rhs);
+                return <Percent as BitAndRhs>::bitand(self, rhs);
             }
         }
-        impl<__T> __BitAndRhs for __T
+        impl<T> BitAndRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn bitand(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 let value = Some(lhs & rhs);
                 let value = Percent::_or_err(value);
                 return value;
@@ -1698,17 +1623,16 @@ mod __percent {
             #[track_caller]
             fn checked_bitand(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 return match Some(lhs & rhs) {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<u8> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1716,10 +1640,10 @@ mod __percent {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitAndRhs>::bitand(self, rhs);
+                return <u8 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        impl __BitOrRhs for Percent {
+        impl BitOrRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn bitor(
@@ -1747,7 +1671,6 @@ mod __percent {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<Percent> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1755,21 +1678,21 @@ mod __percent {
                 self,
                 rhs: Percent,
             ) -> Self::Output {
-                return <Percent as __BitOrRhs>::bitor(self, rhs);
+                return <Percent as BitOrRhs>::bitor(self, rhs);
             }
         }
-        impl<__T> __BitOrRhs for __T
+        impl<T> BitOrRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn bitor(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 let value = Some(lhs | rhs);
                 let value = Percent::_or_err(value);
                 return value;
@@ -1779,17 +1702,16 @@ mod __percent {
             #[track_caller]
             fn checked_bitor(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 return match Some(lhs | rhs) {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<u8> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1797,10 +1719,10 @@ mod __percent {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitOrRhs>::bitor(self, rhs);
+                return <u8 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        impl __BitXorRhs for Percent {
+        impl BitXorRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn bitxor(
@@ -1828,7 +1750,6 @@ mod __percent {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<Percent> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1836,21 +1757,21 @@ mod __percent {
                 self,
                 rhs: Percent,
             ) -> Self::Output {
-                return <Percent as __BitXorRhs>::bitxor(self, rhs);
+                return <Percent as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        impl<__T> __BitXorRhs for __T
+        impl<T> BitXorRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
             fn bitxor(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 let value = Some(lhs ^ rhs);
                 let value = Percent::_or_err(value);
                 return value;
@@ -1860,17 +1781,16 @@ mod __percent {
             #[track_caller]
             fn checked_bitxor(
                 lhs: Percent,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(lhs);
-                let rhs = __Seal::conv_percent(rhs);
+                let rhs = Seal::conv_percent(rhs);
                 return match Some(lhs ^ rhs) {
                     Some(value) => Percent::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<u8> for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1878,7 +1798,7 @@ mod __percent {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitXorRhs>::bitxor(self, rhs);
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl core::ops::Shl<u32> for Percent {
@@ -1956,7 +1876,7 @@ mod __percent {
         }
         impl PartialEq<u8> for Percent
         where
-            u8: __Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -1964,13 +1884,13 @@ mod __percent {
                 rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as __Seal>::conv_percent(*rhs);
+                let rhs = <u8 as Seal>::conv_percent(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialOrd<u8> for Percent
         where
-            u8: __Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -1978,7 +1898,7 @@ mod __percent {
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as __Seal>::conv_percent(*rhs);
+                let rhs = <u8 as Seal>::conv_percent(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -1986,28 +1906,28 @@ mod __percent {
                 &self,
                 rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < <u8 as __Seal>::conv_percent(*rhs);
+                return Self::raw(*self) < <u8 as Seal>::conv_percent(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= <u8 as __Seal>::conv_percent(*rhs);
+                return Self::raw(*self) <= <u8 as Seal>::conv_percent(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > <u8 as __Seal>::conv_percent(*rhs);
+                return Self::raw(*self) > <u8 as Seal>::conv_percent(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= <u8 as __Seal>::conv_percent(*rhs);
+                return Self::raw(*self) >= <u8 as Seal>::conv_percent(*rhs);
             }
         }
         impl PartialOrd for Percent {
@@ -2052,10 +1972,10 @@ mod __percent {
     };
 }
 #[allow(unused_imports)]
-use __percent::Percent;
+use percent::Percent;
 
 #[doc(hidden)]
-mod __count {
+mod count {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -2064,6 +1984,7 @@ mod __count {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -2073,45 +1994,45 @@ mod __count {
         if !(align_of::<Count>() == align_of::<u8>()) {
             core::panic!("invalid integral storage alignment");
         };
-        trait __Seal {
+        trait Seal {
             fn conv_count(self) -> u8;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn try_make(self) -> Result<Count, u8>
             where
                 Self: Sized,
             {
-                let raw = <Self as __Seal>::conv_count(self);
+                let raw = <Self as Seal>::conv_count(self);
                 return match Count::_or_err(Some(raw)) {
                     Ok(it) => Ok(it),
                     Err(_) => Err(raw),
                 };
             }
         }
-        trait __Math: __Seal {}
-        trait __Bit: __Seal {}
-        trait __Rel: __Seal {}
-        impl __Seal for Count {
+        trait Math: Seal {}
+        trait Bit: Seal {}
+        trait Rel: Seal {}
+        impl Seal for Count {
             #[inline(always)]
             fn conv_count(self) -> u8 {
                 return Self::raw(self);
             }
         }
-        impl __Make for Count {}
-        impl __Seal for u8 {
+        impl Make for Count {}
+        impl Seal for u8 {
             #[inline(always)]
             fn conv_count(self) -> u8 {
                 return self as u8;
             }
         }
-        impl __Bit for u8 {}
-        impl __Make for u8 {}
-        impl __Math for u8 {}
-        impl __Rel for u8 {}
+        impl Bit for u8 {}
+        impl Make for u8 {}
+        impl Math for u8 {}
+        impl Rel for u8 {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __AddRhs {
+        pub(super) trait AddRhs {
             type Output;
             fn add(
                 lhs: Count,
@@ -2126,7 +2047,7 @@ mod __count {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __SubRhs {
+        pub(super) trait SubRhs {
             type Output;
             fn sub(
                 lhs: Count,
@@ -2141,7 +2062,7 @@ mod __count {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __MulRhs {
+        pub(super) trait MulRhs {
             type Output;
             fn mul(
                 lhs: Count,
@@ -2156,7 +2077,7 @@ mod __count {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __DivRhs {
+        pub(super) trait DivRhs {
             type Output;
             fn div(
                 lhs: Count,
@@ -2171,7 +2092,7 @@ mod __count {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __RemRhs {
+        pub(super) trait RemRhs {
             type Output;
             fn rem(
                 lhs: Count,
@@ -2186,7 +2107,7 @@ mod __count {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitAndRhs {
+        pub(super) trait BitAndRhs {
             type Output;
             fn bitand(
                 lhs: Count,
@@ -2195,7 +2116,7 @@ mod __count {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitOrRhs {
+        pub(super) trait BitOrRhs {
             type Output;
             fn bitor(
                 lhs: Count,
@@ -2204,7 +2125,7 @@ mod __count {
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitXorRhs {
+        pub(super) trait BitXorRhs {
             type Output;
             fn bitxor(
                 lhs: Count,
@@ -2380,18 +2301,18 @@ mod __count {
             }
             #[must_use]
             #[inline(always)]
-            pub fn from_ne_bytes(__bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_ne_bytes(__bytes));
+            pub fn from_ne_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
+                return Self::_result_or_panic(u8::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
-            pub fn from_be_bytes(__bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_be_bytes(__bytes));
+            pub fn from_be_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
+                return Self::_result_or_panic(u8::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
-            pub fn from_le_bytes(__bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_le_bytes(__bytes));
+            pub fn from_le_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
+                return Self::_result_or_panic(u8::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -2552,63 +2473,58 @@ mod __count {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_add<__T>(
+            pub fn checked_add<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __AddRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
             where
-                __T: __AddRhs,
+                T: AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, rhs);
+                return <T as AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_sub<__T>(
+            pub fn checked_sub<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __SubRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
             where
-                __T: __SubRhs,
+                T: SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, rhs);
+                return <T as SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_mul<__T>(
+            pub fn checked_mul<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __MulRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
             where
-                __T: __MulRhs,
+                T: MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, rhs);
+                return <T as MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_div<__T>(
+            pub fn checked_div<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __DivRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
             where
-                __T: __DivRhs,
+                T: DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, rhs);
+                return <T as DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_rem<__T>(
+            pub fn checked_rem<T>(
                 self,
-                rhs: __T,
-            ) -> Option<<__T as __RemRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
             where
-                __T: __RemRhs,
+                T: RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, rhs);
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
@@ -2637,12 +2553,11 @@ mod __count {
         }
         impl Count {
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(it: __T) -> Result<Count, u8>
+            pub fn try_of<T>(it: T) -> Result<Count, u8>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -2656,173 +2571,133 @@ mod __count {
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let it = Self::raw(self);
-                return it as usize;
+                return Self::raw(self) as usize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let it = Self::raw(self);
-                return it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u8(self) -> u8 {
-                let it = Self::raw(self);
-                return it as u8;
+                return Self::raw(self) as u8;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let it = Self::raw(self);
-                return it as u16;
+                return Self::raw(self) as u16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let it = Self::raw(self);
-                return it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let it = Self::raw(self);
-                return it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let it = Self::raw(self);
-                return it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let it = Self::raw(self);
-                return it as i16;
+                return Self::raw(self) as i16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let it = Self::raw(self);
-                return it as i32;
+                return Self::raw(self) as i32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let it = Self::raw(self);
-                return it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let it = Self::raw(self);
-                return it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let it = Self::raw(self);
-                return it as f32;
+                return Self::raw(self) as f32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let it = Self::raw(self);
-                return it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                function: __F,
+                function: F,
             ) -> Result<Self, u8>
             where
-                __F: FnOnce(u8) -> u8,
+                F: FnOnce(u8) -> u8,
             {
                 let value = function(Self::raw(self));
                 return Ok(Self(value));
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
                 return Ok(Self::raw(self) as u8);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 return Ok(Self::raw(self) as u16);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 return Ok(Self::raw(self) as u32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 return Ok(Self::raw(self) as i16);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 return Ok(Self::raw(self) as i32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 return Ok(Self::raw(self) as f32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
                 let r = Self::raw(self);
                 let t = r as i8;
@@ -2873,7 +2748,6 @@ mod __count {
                 return Some(Self(value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
         impl Count {
             #[must_use]
             #[inline(always)]
@@ -2890,9 +2764,8 @@ mod __count {
         impl core::str::FromStr for Count {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let value = match <u8 as core::str::FromStr>::from_str(__source)
-                {
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u8 as core::str::FromStr>::from_str(source) {
                     Ok(value) => value,
                     Err(_) => {
                         return Err(());
@@ -2997,11 +2870,11 @@ mod __count {
         }
         impl core::hash::Hash for Count {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&self.0, state);
             }
@@ -3016,7 +2889,7 @@ mod __count {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl __AddRhs for Count {
+        impl AddRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn add(
@@ -3043,7 +2916,6 @@ mod __count {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<Count> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3051,21 +2923,21 @@ mod __count {
                 self,
                 rhs: Count,
             ) -> Self::Output {
-                return <Count as __AddRhs>::add(self, rhs);
+                return <Count as AddRhs>::add(self, rhs);
             }
         }
-        impl<__T> __AddRhs for __T
+        impl<T> AddRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn add(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 let value = lhs.checked_add(rhs);
                 let value = Count::_or_err(value);
                 return value;
@@ -3074,17 +2946,16 @@ mod __count {
             #[inline(always)]
             fn checked_add(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 return match lhs.checked_add(rhs) {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<u8> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3092,10 +2963,10 @@ mod __count {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __AddRhs>::add(self, rhs);
+                return <u8 as AddRhs>::add(self, rhs);
             }
         }
-        impl __SubRhs for Count {
+        impl SubRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn sub(
@@ -3122,7 +2993,6 @@ mod __count {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<Count> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3130,21 +3000,21 @@ mod __count {
                 self,
                 rhs: Count,
             ) -> Self::Output {
-                return <Count as __SubRhs>::sub(self, rhs);
+                return <Count as SubRhs>::sub(self, rhs);
             }
         }
-        impl<__T> __SubRhs for __T
+        impl<T> SubRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn sub(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 let value = lhs.checked_sub(rhs);
                 let value = Count::_or_err(value);
                 return value;
@@ -3153,17 +3023,16 @@ mod __count {
             #[inline(always)]
             fn checked_sub(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 return match lhs.checked_sub(rhs) {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<u8> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3171,10 +3040,10 @@ mod __count {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __SubRhs>::sub(self, rhs);
+                return <u8 as SubRhs>::sub(self, rhs);
             }
         }
-        impl __MulRhs for Count {
+        impl MulRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn mul(
@@ -3201,7 +3070,6 @@ mod __count {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<Count> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3209,21 +3077,21 @@ mod __count {
                 self,
                 rhs: Count,
             ) -> Self::Output {
-                return <Count as __MulRhs>::mul(self, rhs);
+                return <Count as MulRhs>::mul(self, rhs);
             }
         }
-        impl<__T> __MulRhs for __T
+        impl<T> MulRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn mul(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 let value = lhs.checked_mul(rhs);
                 let value = Count::_or_err(value);
                 return value;
@@ -3232,17 +3100,16 @@ mod __count {
             #[inline(always)]
             fn checked_mul(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 return match lhs.checked_mul(rhs) {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<u8> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3250,10 +3117,10 @@ mod __count {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __MulRhs>::mul(self, rhs);
+                return <u8 as MulRhs>::mul(self, rhs);
             }
         }
-        impl __DivRhs for Count {
+        impl DivRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn div(
@@ -3280,7 +3147,6 @@ mod __count {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<Count> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3288,21 +3154,21 @@ mod __count {
                 self,
                 rhs: Count,
             ) -> Self::Output {
-                return <Count as __DivRhs>::div(self, rhs);
+                return <Count as DivRhs>::div(self, rhs);
             }
         }
-        impl<__T> __DivRhs for __T
+        impl<T> DivRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn div(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 let value = lhs.checked_div(rhs);
                 let value = Count::_or_err(value);
                 return value;
@@ -3311,17 +3177,16 @@ mod __count {
             #[inline(always)]
             fn checked_div(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 return match lhs.checked_div(rhs) {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<u8> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3329,10 +3194,10 @@ mod __count {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __DivRhs>::div(self, rhs);
+                return <u8 as DivRhs>::div(self, rhs);
             }
         }
-        impl __RemRhs for Count {
+        impl RemRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn rem(
@@ -3359,7 +3224,6 @@ mod __count {
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<Count> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3367,21 +3231,21 @@ mod __count {
                 self,
                 rhs: Count,
             ) -> Self::Output {
-                return <Count as __RemRhs>::rem(self, rhs);
+                return <Count as RemRhs>::rem(self, rhs);
             }
         }
-        impl<__T> __RemRhs for __T
+        impl<T> RemRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn rem(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 let value = lhs.checked_rem(rhs);
                 let value = Count::_or_err(value);
                 return value;
@@ -3390,17 +3254,16 @@ mod __count {
             #[inline(always)]
             fn checked_rem(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Option<Self::Value> {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 return match lhs.checked_rem(rhs) {
                     Some(value) => Count::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<u8> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3408,10 +3271,10 @@ mod __count {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __RemRhs>::rem(self, rhs);
+                return <u8 as RemRhs>::rem(self, rhs);
             }
         }
-        impl __BitAndRhs for Count {
+        impl BitAndRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn bitand(
@@ -3425,7 +3288,6 @@ mod __count {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<Count> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3433,27 +3295,26 @@ mod __count {
                 self,
                 rhs: Count,
             ) -> Self::Output {
-                return <Count as __BitAndRhs>::bitand(self, rhs);
+                return <Count as BitAndRhs>::bitand(self, rhs);
             }
         }
-        impl<__T> __BitAndRhs for __T
+        impl<T> BitAndRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn bitand(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 let value = Some(lhs & rhs);
                 let value = Count::_or_err(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<u8> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3461,10 +3322,10 @@ mod __count {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitAndRhs>::bitand(self, rhs);
+                return <u8 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        impl __BitOrRhs for Count {
+        impl BitOrRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn bitor(
@@ -3478,7 +3339,6 @@ mod __count {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<Count> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3486,27 +3346,26 @@ mod __count {
                 self,
                 rhs: Count,
             ) -> Self::Output {
-                return <Count as __BitOrRhs>::bitor(self, rhs);
+                return <Count as BitOrRhs>::bitor(self, rhs);
             }
         }
-        impl<__T> __BitOrRhs for __T
+        impl<T> BitOrRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn bitor(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 let value = Some(lhs | rhs);
                 let value = Count::_or_err(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<u8> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3514,10 +3373,10 @@ mod __count {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitOrRhs>::bitor(self, rhs);
+                return <u8 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        impl __BitXorRhs for Count {
+        impl BitXorRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn bitxor(
@@ -3531,7 +3390,6 @@ mod __count {
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<Count> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3539,27 +3397,26 @@ mod __count {
                 self,
                 rhs: Count,
             ) -> Self::Output {
-                return <Count as __BitXorRhs>::bitxor(self, rhs);
+                return <Count as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        impl<__T> __BitXorRhs for __T
+        impl<T> BitXorRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
             fn bitxor(
                 lhs: Count,
-                rhs: __T,
+                rhs: T,
             ) -> Self::Output {
                 let lhs = Count::raw(lhs);
-                let rhs = __Seal::conv_count(rhs);
+                let rhs = Seal::conv_count(rhs);
                 let value = Some(lhs ^ rhs);
                 let value = Count::_or_err(value);
                 return value;
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<u8> for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3567,7 +3424,7 @@ mod __count {
                 self,
                 rhs: u8,
             ) -> Self::Output {
-                return <u8 as __BitXorRhs>::bitxor(self, rhs);
+                return <u8 as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl core::ops::Shl<u32> for Count {
@@ -3645,7 +3502,7 @@ mod __count {
         }
         impl PartialEq<u8> for Count
         where
-            u8: __Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -3653,13 +3510,13 @@ mod __count {
                 rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as __Seal>::conv_count(*rhs);
+                let rhs = <u8 as Seal>::conv_count(*rhs);
                 return lhs == rhs;
             }
         }
         impl PartialOrd<u8> for Count
         where
-            u8: __Seal + Copy,
+            u8: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
@@ -3667,7 +3524,7 @@ mod __count {
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as __Seal>::conv_count(*rhs);
+                let rhs = <u8 as Seal>::conv_count(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -3675,28 +3532,28 @@ mod __count {
                 &self,
                 rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) < <u8 as __Seal>::conv_count(*rhs);
+                return Self::raw(*self) < <u8 as Seal>::conv_count(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) <= <u8 as __Seal>::conv_count(*rhs);
+                return Self::raw(*self) <= <u8 as Seal>::conv_count(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) > <u8 as __Seal>::conv_count(*rhs);
+                return Self::raw(*self) > <u8 as Seal>::conv_count(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &u8,
             ) -> bool {
-                return Self::raw(*self) >= <u8 as __Seal>::conv_count(*rhs);
+                return Self::raw(*self) >= <u8 as Seal>::conv_count(*rhs);
             }
         }
         impl PartialOrd for Count {
@@ -3741,10 +3598,10 @@ mod __count {
     };
 }
 #[allow(unused_imports)]
-use __count::Count;
+use count::Count;
 
 #[doc(hidden)]
-mod __permille {
+mod permille {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
@@ -3755,6 +3612,7 @@ mod __permille {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -3766,19 +3624,19 @@ mod __permille {
         if !(align_of::<Permille>() == align_of::<u16>()) {
             core::panic!("invalid integral storage alignment");
         };
-        type __TypekinWithinValue = (bool, u128);
-        type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        type __TypekinWithinForm<'a> = (u128, &'a [__TypekinWithinPiece]);
-        type __TypekinWithinPair = (
-            __TypekinWithinValue,
-            Option<__TypekinWithinValue>,
-            __TypekinWithinValue,
+        type TypekinWithinValue = (bool, u128);
+        type TypekinWithinPiece = (u128, bool, u128, bool, u128);
+        type TypekinWithinForm<'a> = (u128, &'a [TypekinWithinPiece]);
+        type TypekinWithinPair = (
+            TypekinWithinValue,
+            Option<TypekinWithinValue>,
+            TypekinWithinValue,
         );
-        struct __TypekinWithinText {
+        struct TypekinWithinText {
             bytes: [u8; 512],
             len: usize,
         }
-        impl __TypekinWithinText {
+        impl TypekinWithinText {
             const fn new() -> Self {
                 return Self {
                     bytes: [0; 512],
@@ -3787,542 +3645,530 @@ mod __permille {
             }
             const fn push(
                 &mut self,
-                __text: &str,
+                text: &str,
             ) {
-                let __bytes = __text.as_bytes();
-                let mut __index = 0;
-                while __index < __bytes.len() {
-                    let __lead = __bytes[__index];
-                    let __width = if __lead < 0x80 {
+                let bytes = text.as_bytes();
+                let mut index = 0;
+                while index < bytes.len() {
+                    let lead = bytes[index];
+                    let width = if lead < 0x80 {
                         1
                     }
-                    else if __lead >= 0xf0 {
+                    else if lead >= 0xf0 {
                         4
                     }
-                    else if __lead >= 0xe0 {
+                    else if lead >= 0xe0 {
                         3
                     }
                     else {
                         2
                     };
-                    if self.len + __width > self.bytes.len() {
+                    if self.len + width > self.bytes.len() {
                         return;
                     }
-                    let mut __offset = 0;
-                    while __offset < __width {
-                        self.bytes[self.len] = __bytes[__index + __offset];
+                    let mut offset = 0;
+                    while offset < width {
+                        self.bytes[self.len] = bytes[index + offset];
                         self.len += 1;
-                        __offset += 1;
+                        offset += 1;
                     }
-                    __index += __width;
+                    index += width;
                 }
             }
             const fn push_value(
                 &mut self,
-                __value: __TypekinWithinValue,
+                value: TypekinWithinValue,
             ) {
-                if __value.0 {
+                if value.0 {
                     self.push("-");
                 }
-                let mut __digits = [0u8; 39];
-                let mut __count = 0;
-                let mut __rest = __value.1;
+                let mut digits = [0u8; 39];
+                let mut count = 0;
+                let mut rest = value.1;
                 loop {
-                    __digits[__count] = b'0' + (__rest % 10) as u8;
-                    __count += 1;
-                    __rest /= 10;
-                    if __rest == 0 {
+                    digits[count] = b'0' + (rest % 10) as u8;
+                    count += 1;
+                    rest /= 10;
+                    if rest == 0 {
                         break;
                     }
                 }
-                while __count > 0 && self.len < self.bytes.len() {
-                    __count -= 1;
-                    self.bytes[self.len] = __digits[__count];
+                while count > 0 && self.len < self.bytes.len() {
+                    count -= 1;
+                    self.bytes[self.len] = digits[count];
                     self.len += 1;
                 }
             }
             const fn as_str(&self) -> &str {
-                let (__text, _) = self.bytes.split_at(self.len);
-                return match core::str::from_utf8(__text) {
-                    Ok(__it @ _) => __it,
+                let (text, _) = self.bytes.split_at(self.len);
+                return match core::str::from_utf8(text) {
+                    Ok(it @ _) => it,
                     Err(_) => "",
                 };
             }
         }
-        const fn __typekin_within_outside(
-            __form: __TypekinWithinForm,
-            __min: __TypekinWithinValue,
-            __max: __TypekinWithinValue,
-        ) -> Option<__TypekinWithinValue> {
-            let (__modulus, __pieces) = __form;
-            let mut __least = None;
-            let mut __index = 0;
-            while __index < __pieces.len() {
-                let (_, __lo_negative, __lo, __hi_negative, __hi) =
-                    __pieces[__index];
-                let (__lo, __hi) =
-                    ((__lo_negative, __lo), (__hi_negative, __hi));
-                if __typekin_within_less(__lo, __min) {
-                    __least = __typekin_within_least(__least, __lo);
+        const fn typekin_within_outside(
+            form: TypekinWithinForm,
+            min: TypekinWithinValue,
+            max: TypekinWithinValue,
+        ) -> Option<TypekinWithinValue> {
+            let (modulus, pieces) = form;
+            let mut least = None;
+            let mut index = 0;
+            while index < pieces.len() {
+                let (_, lo_negative, lo, hi_negative, hi) = pieces[index];
+                let (lo, hi) = ((lo_negative, lo), (hi_negative, hi));
+                if typekin_within_less(lo, min) {
+                    least = typekin_within_least(least, lo);
                 }
-                else if __typekin_within_less(__max, __hi) {
-                    let __past =
-                        match __typekin_within_after(__lo, __max, __modulus) {
-                            Some(__it @ _) => __it,
-                            None => __hi,
-                        };
-                    __least = __typekin_within_least(__least, __past);
+                else if typekin_within_less(max, hi) {
+                    let past = match typekin_within_after(lo, max, modulus) {
+                        Some(it @ _) => it,
+                        None => hi,
+                    };
+                    least = typekin_within_least(least, past);
                 }
-                __index += 1;
+                index += 1;
             }
-            return __least;
+            return least;
         }
-        const fn __typekin_within_after(
-            __start: __TypekinWithinValue,
-            __bound: __TypekinWithinValue,
-            __step: u128,
-        ) -> Option<__TypekinWithinValue> {
-            if __typekin_within_less(__bound, __start) {
-                return Some(__start);
+        const fn typekin_within_after(
+            start: TypekinWithinValue,
+            bound: TypekinWithinValue,
+            step: u128,
+        ) -> Option<TypekinWithinValue> {
+            if typekin_within_less(bound, start) {
+                return Some(start);
             }
-            return match __typekin_within_gap(__start, __bound) {
-                Some(__gap @ _) => {
-                    __typekin_within_jump(__start, __gap, __step)
-                }
+            return match typekin_within_gap(start, bound) {
+                Some(gap @ _) => typekin_within_jump(start, gap, step),
                 None => None,
             };
         }
-        const fn __typekin_within_jump(
-            __start: __TypekinWithinValue,
-            __gap: u128,
-            __step: u128,
-        ) -> Option<__TypekinWithinValue> {
-            let __jumps = match (__gap / __step).checked_add(1) {
-                Some(__it @ _) => __it,
+        const fn typekin_within_jump(
+            start: TypekinWithinValue,
+            gap: u128,
+            step: u128,
+        ) -> Option<TypekinWithinValue> {
+            let jumps = match (gap / step).checked_add(1) {
+                Some(it @ _) => it,
                 None => return None,
             };
-            return match __jumps.checked_mul(__step) {
-                Some(__jump @ _) => __typekin_within_add(__start, __jump),
+            return match jumps.checked_mul(step) {
+                Some(jump @ _) => typekin_within_add(start, jump),
                 None => None,
             };
         }
-        const fn __typekin_within_least(
-            __least: Option<__TypekinWithinValue>,
-            __value: __TypekinWithinValue,
-        ) -> Option<__TypekinWithinValue> {
-            return match __least {
-                Some(__it) if !__typekin_within_less(__value, __it) => {
-                    Some(__it)
-                }
-                _ => Some(__value),
+        const fn typekin_within_least(
+            least: Option<TypekinWithinValue>,
+            value: TypekinWithinValue,
+        ) -> Option<TypekinWithinValue> {
+            return match least {
+                Some(it) if !typekin_within_less(value, it) => Some(it),
+                _ => Some(value),
             };
         }
-        const fn __typekin_within_less(
-            __left: __TypekinWithinValue,
-            __right: __TypekinWithinValue,
+        const fn typekin_within_less(
+            left: TypekinWithinValue,
+            right: TypekinWithinValue,
         ) -> bool {
-            return match (__left.0, __right.0) {
+            return match (left.0, right.0) {
                 (true, false) => true,
                 (false, true) => false,
-                (false, false) => __left.1 < __right.1,
-                (true, true) => __left.1 > __right.1,
+                (false, false) => left.1 < right.1,
+                (true, true) => left.1 > right.1,
             };
         }
-        const fn __typekin_within_add(
-            __value: __TypekinWithinValue,
-            __delta: u128,
-        ) -> Option<__TypekinWithinValue> {
-            if !__value.0 {
-                return match __value.1.checked_add(__delta) {
-                    Some(__it @ _) => Some((false, __it)),
+        const fn typekin_within_add(
+            value: TypekinWithinValue,
+            delta: u128,
+        ) -> Option<TypekinWithinValue> {
+            if !value.0 {
+                return match value.1.checked_add(delta) {
+                    Some(it @ _) => Some((false, it)),
                     None => None,
                 };
             }
-            if __delta >= __value.1 {
-                return Some((false, __delta - __value.1));
+            if delta >= value.1 {
+                return Some((false, delta - value.1));
             }
-            return Some((true, __value.1 - __delta));
+            return Some((true, value.1 - delta));
         }
-        const fn __typekin_within_gap(
-            __lo: __TypekinWithinValue,
-            __hi: __TypekinWithinValue,
+        const fn typekin_within_gap(
+            lo: TypekinWithinValue,
+            hi: TypekinWithinValue,
         ) -> Option<u128> {
-            return match (__lo.0, __hi.0) {
-                (false, false) => __hi.1.checked_sub(__lo.1),
-                (true, true) => __lo.1.checked_sub(__hi.1),
-                (true, false) => __lo.1.checked_add(__hi.1),
+            return match (lo.0, hi.0) {
+                (false, false) => hi.1.checked_sub(lo.1),
+                (true, true) => lo.1.checked_sub(hi.1),
+                (true, false) => lo.1.checked_add(hi.1),
                 (false, true) => None,
             };
         }
-        enum __TypekinWithin {
+        enum TypekinWithin {
             Proven,
             Range(bool, u128),
             Domain(bool, u128),
             Budget(u128),
         }
-        const __TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        const fn __typekin_within_subset(
-            __source: __TypekinWithinForm,
-            __target: __TypekinWithinForm,
-            __min: __TypekinWithinValue,
-            __max: __TypekinWithinValue,
-        ) -> __TypekinWithin {
-            if let Some(__it @ _) =
-                __typekin_within_outside(__source, __min, __max)
-            {
-                return __TypekinWithin::Range(__it.0, __it.1);
+        const TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
+        const fn typekin_within_subset(
+            source: TypekinWithinForm,
+            target: TypekinWithinForm,
+            min: TypekinWithinValue,
+            max: TypekinWithinValue,
+        ) -> TypekinWithin {
+            if let Some(it @ _) = typekin_within_outside(source, min, max) {
+                return TypekinWithin::Range(it.0, it.1);
             }
-            let (__source_modulus, __source_pieces) = __source;
-            let (__target_modulus, __target_pieces) = __target;
-            let __divisor =
-                __typekin_within_gcd(__source_modulus, __target_modulus);
-            let __step = match (__source_modulus / __divisor)
-                .checked_mul(__target_modulus)
-            {
-                Some(__it @ _) => __it,
-                None => {
-                    return __TypekinWithin::Budget(u128::MAX);
-                }
-            };
-            let __progressions = __step / __source_modulus;
-            let __walks = match __progressions
-                .checked_mul(__source_pieces.len() as u128)
-            {
-                Some(__it @ _) => __it,
-                None => {
-                    return __TypekinWithin::Budget(u128::MAX);
-                }
-            };
-            let __steps =
-                match __walks.checked_mul(__target_pieces.len() as u128 + 1) {
-                    Some(__it @ _) => __it,
+            let (source_modulus, source_pieces) = source;
+            let (target_modulus, target_pieces) = target;
+            let divisor = typekin_within_gcd(source_modulus, target_modulus);
+            let step =
+                match (source_modulus / divisor).checked_mul(target_modulus) {
+                    Some(it @ _) => it,
                     None => {
-                        return __TypekinWithin::Budget(u128::MAX);
+                        return TypekinWithin::Budget(u128::MAX);
                     }
                 };
-            if __steps > __TYPEKIN_WITHIN_BUDGET {
-                return __TypekinWithin::Budget(__steps);
-            }
-            let mut __least = None;
-            let mut __index = 0;
-            while __index < __source_pieces.len() {
-                let (_, __lo_negative, __lo, __hi_negative, __hi) =
-                    __source_pieces[__index];
-                let mut __offset = 0;
-                while __offset < __progressions {
-                    if let Some(__point @ _) = __typekin_within_walk(
-                        (__lo_negative, __lo),
-                        __offset * __source_modulus,
-                        (__hi_negative, __hi),
-                        __step,
-                        __target,
-                    ) {
-                        __least = __typekin_within_least(__least, __point);
+            let progressions = step / source_modulus;
+            let walks =
+                match progressions.checked_mul(source_pieces.len() as u128) {
+                    Some(it @ _) => it,
+                    None => {
+                        return TypekinWithin::Budget(u128::MAX);
                     }
-                    __offset += 1;
+                };
+            let steps = match walks.checked_mul(target_pieces.len() as u128 + 1)
+            {
+                Some(it @ _) => it,
+                None => {
+                    return TypekinWithin::Budget(u128::MAX);
                 }
-                __index += 1;
+            };
+            if steps > TYPEKIN_WITHIN_BUDGET {
+                return TypekinWithin::Budget(steps);
             }
-            return match __least {
-                Some(__it @ _) => __TypekinWithin::Domain(__it.0, __it.1),
-                None => __TypekinWithin::Proven,
+            let mut least = None;
+            let mut index = 0;
+            while index < source_pieces.len() {
+                let (_, lo_negative, lo, hi_negative, hi) =
+                    source_pieces[index];
+                let mut offset = 0;
+                while offset < progressions {
+                    if let Some(point @ _) = typekin_within_walk(
+                        (lo_negative, lo),
+                        offset * source_modulus,
+                        (hi_negative, hi),
+                        step,
+                        target,
+                    ) {
+                        least = typekin_within_least(least, point);
+                    }
+                    offset += 1;
+                }
+                index += 1;
+            }
+            return match least {
+                Some(it @ _) => TypekinWithin::Domain(it.0, it.1),
+                None => TypekinWithin::Proven,
             };
         }
-        const fn __typekin_within_walk(
-            __lo: __TypekinWithinValue,
-            __offset: u128,
-            __end: __TypekinWithinValue,
-            __step: u128,
-            __target: __TypekinWithinForm,
-        ) -> Option<__TypekinWithinValue> {
-            let mut __point = match __typekin_within_add(__lo, __offset) {
-                Some(__it @ _) => __it,
+        const fn typekin_within_walk(
+            lo: TypekinWithinValue,
+            offset: u128,
+            end: TypekinWithinValue,
+            step: u128,
+            target: TypekinWithinForm,
+        ) -> Option<TypekinWithinValue> {
+            let mut point = match typekin_within_add(lo, offset) {
+                Some(it @ _) => it,
                 None => return None,
             };
-            if __typekin_within_less(__end, __point) {
+            if typekin_within_less(end, point) {
                 return None;
             }
-            let (__target_modulus, __pieces) = __target;
-            let __residue = __typekin_within_residue(__point, __target_modulus);
-            let mut __index = 0;
-            while __index < __pieces.len() && __pieces[__index].0 < __residue {
-                __index += 1;
+            let (target_modulus, pieces) = target;
+            let residue = typekin_within_residue(point, target_modulus);
+            let mut index = 0;
+            while index < pieces.len() && pieces[index].0 < residue {
+                index += 1;
             }
             loop {
-                while __index < __pieces.len()
-                    && __pieces[__index].0 == __residue
-                    && __typekin_within_less(
-                        (__pieces[__index].3, __pieces[__index].4),
-                        __point,
+                while index < pieces.len()
+                    && pieces[index].0 == residue
+                    && typekin_within_less(
+                        (pieces[index].3, pieces[index].4),
+                        point,
                     )
                 {
-                    __index += 1;
+                    index += 1;
                 }
-                if __index == __pieces.len()
-                    || __pieces[__index].0 != __residue
-                    || __typekin_within_less(
-                        __point,
-                        (__pieces[__index].1, __pieces[__index].2),
+                if index == pieces.len()
+                    || pieces[index].0 != residue
+                    || typekin_within_less(
+                        point,
+                        (pieces[index].1, pieces[index].2),
                     )
                 {
-                    return Some(__point);
+                    return Some(point);
                 }
-                let __gap = match __typekin_within_gap(
-                    __point,
-                    (__pieces[__index].3, __pieces[__index].4),
+                let gap = match typekin_within_gap(
+                    point,
+                    (pieces[index].3, pieces[index].4),
                 ) {
-                    Some(__it @ _) => __it,
+                    Some(it @ _) => it,
                     None => {
-                        return Some(__point);
+                        return Some(point);
                     }
                 };
-                __point = match __typekin_within_jump(__point, __gap, __step) {
-                    Some(__it @ _) => __it,
+                point = match typekin_within_jump(point, gap, step) {
+                    Some(it @ _) => it,
                     None => {
                         return None;
                     }
                 };
-                if __typekin_within_less(__end, __point) {
+                if typekin_within_less(end, point) {
                     return None;
                 }
             }
         }
-        const fn __typekin_within_residue(
-            __value: __TypekinWithinValue,
-            __modulus: u128,
+        const fn typekin_within_residue(
+            value: TypekinWithinValue,
+            modulus: u128,
         ) -> u128 {
-            let __rest = __value.1 % __modulus;
-            if __value.0 && __rest != 0 {
-                return __modulus - __rest;
+            let rest = value.1 % modulus;
+            if value.0 && rest != 0 {
+                return modulus - rest;
             }
-            return __rest;
+            return rest;
         }
-        const fn __typekin_within_gcd(
-            __left: u128,
-            __right: u128,
+        const fn typekin_within_gcd(
+            left: u128,
+            right: u128,
         ) -> u128 {
-            let (mut __left, mut __right) = (__left, __right);
-            while __right != 0 {
-                let __rest = __left % __right;
-                __left = __right;
-                __right = __rest;
+            let (mut left, mut right) = (left, right);
+            while right != 0 {
+                let rest = left % right;
+                left = right;
+                right = rest;
             }
-            return __left;
+            return left;
         }
-        const fn __typekin_within_refute(
-            __head: &str,
-            __value: __TypekinWithinValue,
+        const fn typekin_within_refute(
+            head: &str,
+            value: TypekinWithinValue,
         ) -> ! {
-            let mut __text = __TypekinWithinText::new();
-            __text.push(__head);
-            __text.push_value(__value);
-            core::panic!("{}", __text.as_str());
+            let mut text = TypekinWithinText::new();
+            text.push(head);
+            text.push_value(value);
+            core::panic!("{}", text.as_str());
         }
-        const fn __typekin_within_refute_pair(
-            __head: &str,
-            __shape: (&str, &str, &str),
-            __pair: (
-                __TypekinWithinValue,
-                Option<__TypekinWithinValue>,
-                __TypekinWithinValue,
+        const fn typekin_within_refute_pair(
+            head: &str,
+            shape: (&str, &str, &str),
+            pair: (
+                TypekinWithinValue,
+                Option<TypekinWithinValue>,
+                TypekinWithinValue,
             ),
         ) -> ! {
-            let (__before, __between, __after) = __shape;
-            let (__lhs, __rhs, __result) = __pair;
-            let mut __text = __TypekinWithinText::new();
-            __text.push(__head);
-            __text.push(__before);
-            __text.push_value(__lhs);
-            if let Some(__rhs @ _) = __rhs {
-                __text.push(__between);
-                __text.push_value(__rhs);
+            let (before, between, after) = shape;
+            let (lhs, rhs, result) = pair;
+            let mut text = TypekinWithinText::new();
+            text.push(head);
+            text.push(before);
+            text.push_value(lhs);
+            if let Some(rhs @ _) = rhs {
+                text.push(between);
+                text.push_value(rhs);
             }
-            __text.push(__after);
-            __text.push(" = ");
-            __text.push_value(__result);
-            core::panic!("{}", __text.as_str());
+            text.push(after);
+            text.push(" = ");
+            text.push_value(result);
+            core::panic!("{}", text.as_str());
         }
-        const fn __typekin_within_explain(
-            __head: &str,
-            __reason: &str,
+        const fn typekin_within_explain(
+            head: &str,
+            reason: &str,
         ) -> ! {
-            let mut __text = __TypekinWithinText::new();
-            __text.push(__head);
-            __text.push(__reason);
-            core::panic!("{}", __text.as_str());
+            let mut text = TypekinWithinText::new();
+            text.push(head);
+            text.push(reason);
+            core::panic!("{}", text.as_str());
         }
-        const _: () = <Permille>::__TYPEKIN_WITHIN_PROOF_0;
-        trait __Seal {
+        const _: () = <Permille>::TYPEKIN_WITHIN_PROOF_0;
+        trait Seal {
             fn conv_permille(self) -> u16;
         }
-        trait __Make: __Seal {
+        trait Make: Seal {
             #[inline(always)]
             fn try_make(self) -> Result<Permille, u16>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_permille(self);
-                return match Permille::_or_err(Some(__raw)) {
-                    Ok(__it @ _) => Ok(__it),
-                    Err(_) => Err(__raw),
+                let raw = <Self as Seal>::conv_permille(self);
+                return match Permille::_or_err(Some(raw)) {
+                    Ok(it @ _) => Ok(it),
+                    Err(_) => Err(raw),
                 };
             }
         }
-        trait __Math: __Seal {}
-        trait __Bit: __Seal {}
-        trait __Rel: __Seal {}
-        trait __Within: __Seal {
+        trait Math: Seal {}
+        trait Bit: Seal {}
+        trait Rel: Seal {}
+        trait _Within: Seal {
             fn make(self) -> Permille;
         }
-        impl __Seal for Permille {
+        impl Seal for Permille {
             #[inline(always)]
             fn conv_permille(self) -> u16 {
                 return Self::raw(self);
             }
         }
-        impl __Seal for Percent {
+        impl Seal for Percent {
             #[inline(always)]
             fn conv_permille(self) -> u16 {
                 return <Percent>::raw(self) as u16;
             }
         }
-        impl __Make for Percent {}
-        impl __Within for Percent {
+        impl Make for Percent {}
+        impl _Within for Percent {
             #[doc = " Cannot fail validation: every value of `Percent` lies in the domain of `Permille` (proven by rustc at compile time)."]
             #[inline(always)]
             fn make(self) -> Permille {
-                let __raw = <Self as __Seal>::conv_permille(self);
-                return Permille::_within(__raw);
+                let raw = <Self as Seal>::conv_permille(self);
+                return Permille::_within(raw);
             }
         }
-        impl __Make for Permille {}
-        impl __Seal for u16 {
+        impl Make for Permille {}
+        impl Seal for u16 {
             #[inline(always)]
             fn conv_permille(self) -> u16 {
                 return self as u16;
             }
         }
-        impl __Bit for u16 {}
-        impl __Math for u16 {}
-        impl __Rel for u16 {}
+        impl Bit for u16 {}
+        impl Math for u16 {}
+        impl Rel for u16 {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __AddRhs {
+        pub(super) trait AddRhs {
             type Output;
             fn add(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_add(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __SubRhs {
+        pub(super) trait SubRhs {
             type Output;
             fn sub(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_sub(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __MulRhs {
+        pub(super) trait MulRhs {
             type Output;
             fn mul(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_mul(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __DivRhs {
+        pub(super) trait DivRhs {
             type Output;
             fn div(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_div(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __RemRhs {
+        pub(super) trait RemRhs {
             type Output;
             fn rem(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_rem(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitAndRhs {
+        pub(super) trait BitAndRhs {
             type Output;
             fn bitand(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitand(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitOrRhs {
+        pub(super) trait BitOrRhs {
             type Output;
             fn bitor(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitor(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __BitXorRhs {
+        pub(super) trait BitXorRhs {
             type Output;
             fn bitxor(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_bitxor(
-                __lhs: Permille,
-                __rhs: Self,
+                lhs: Permille,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         impl Permille {
@@ -4378,9 +4224,9 @@ mod __permille {
             #[inline(always)]
             pub const fn checked_ilog(
                 self,
-                __base: Self,
+                base: Self,
             ) -> Option<u32> {
-                return Self::raw(self).checked_ilog(Self::raw(__base));
+                return Self::raw(self).checked_ilog(Self::raw(base));
             }
             #[must_use]
             #[inline(always)]
@@ -4396,10 +4242,10 @@ mod __permille {
             #[inline(always)]
             pub fn checked_rotate_left(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_left(__n)) {
-                    Some(__value @ _) => Self::_make(__value),
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4407,10 +4253,10 @@ mod __permille {
             #[inline(always)]
             pub fn checked_rotate_right(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_right(__n)) {
-                    Some(__value @ _) => Self::_make(__value),
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4418,7 +4264,7 @@ mod __permille {
             #[inline(always)]
             pub fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4426,7 +4272,7 @@ mod __permille {
             #[inline(always)]
             pub fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4434,7 +4280,7 @@ mod __permille {
             #[inline(always)]
             pub fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4442,7 +4288,7 @@ mod __permille {
             #[inline(always)]
             pub fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4450,10 +4296,10 @@ mod __permille {
             #[inline(always)]
             pub fn checked_unbounded_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(__rhs)) {
-                    Some(__value @ _) => Self::_make(__value),
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4461,10 +4307,10 @@ mod __permille {
             #[inline(always)]
             pub fn checked_unbounded_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(__rhs)) {
-                    Some(__value @ _) => Self::_make(__value),
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4492,7 +4338,7 @@ mod __permille {
             #[inline(always)]
             pub fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4500,7 +4346,7 @@ mod __permille {
             #[inline(always)]
             pub fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4508,20 +4354,19 @@ mod __permille {
             #[inline(always)]
             pub fn abs_diff(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> u16 {
-                return Self::raw(self).abs_diff(Self::raw(__rhs));
+                return Self::raw(self).abs_diff(Self::raw(rhs));
             }
             #[must_use]
             #[inline(always)]
             pub fn checked_div_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_div_euclid(Self::raw(__rhs))
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4529,12 +4374,11 @@ mod __permille {
             #[inline(always)]
             pub fn checked_rem_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_rem_euclid(Self::raw(__rhs))
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4542,10 +4386,10 @@ mod __permille {
             #[inline(always)]
             pub fn checked_pow(
                 self,
-                __exp: u32,
+                exp: u32,
             ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(__exp) {
-                    Some(__value @ _) => Self::_make(__value),
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4553,10 +4397,10 @@ mod __permille {
             #[inline(always)]
             pub fn checked_midpoint(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Some(Self::raw(self).midpoint(Self::raw(__rhs))) {
-                    Some(__value @ _) => Self::_make(__value),
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4569,15 +4413,15 @@ mod __permille {
             #[inline(always)]
             pub fn is_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(__rhs));
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
             }
             #[must_use]
             #[inline(always)]
             pub fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4585,15 +4429,15 @@ mod __permille {
             #[inline(always)]
             pub fn checked_div_ceil(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
+                return match if Self::raw(rhs) == 0 {
                     None
                 }
                 else {
-                    Some(Self::raw(self).div_ceil(Self::raw(__rhs)))
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4601,120 +4445,112 @@ mod __permille {
             #[inline(always)]
             pub fn checked_next_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
                 return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(__rhs))
+                    .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_add<__T>(
+            pub fn checked_add<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __AddRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
             where
-                __T: __AddRhs,
+                T: AddRhs,
             {
-                return <__T as __AddRhs>::checked_add(self, __rhs);
+                return <T as AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_sub<__T>(
+            pub fn checked_sub<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __SubRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
             where
-                __T: __SubRhs,
+                T: SubRhs,
             {
-                return <__T as __SubRhs>::checked_sub(self, __rhs);
+                return <T as SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_mul<__T>(
+            pub fn checked_mul<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __MulRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
             where
-                __T: __MulRhs,
+                T: MulRhs,
             {
-                return <__T as __MulRhs>::checked_mul(self, __rhs);
+                return <T as MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_div<__T>(
+            pub fn checked_div<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __DivRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
             where
-                __T: __DivRhs,
+                T: DivRhs,
             {
-                return <__T as __DivRhs>::checked_div(self, __rhs);
+                return <T as DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_rem<__T>(
+            pub fn checked_rem<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __RemRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
             where
-                __T: __RemRhs,
+                T: RemRhs,
             {
-                return <__T as __RemRhs>::checked_rem(self, __rhs);
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_bitand<__T>(
+            pub fn checked_bitand<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __BitAndRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitAndRhs>::Value>
             where
-                __T: __BitAndRhs,
+                T: BitAndRhs,
             {
-                return <__T as __BitAndRhs>::checked_bitand(self, __rhs);
+                return <T as BitAndRhs>::checked_bitand(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_bitor<__T>(
+            pub fn checked_bitor<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __BitOrRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitOrRhs>::Value>
             where
-                __T: __BitOrRhs,
+                T: BitOrRhs,
             {
-                return <__T as __BitOrRhs>::checked_bitor(self, __rhs);
+                return <T as BitOrRhs>::checked_bitor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_bitxor<__T>(
+            pub fn checked_bitxor<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __BitXorRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as BitXorRhs>::Value>
             where
-                __T: __BitXorRhs,
+                T: BitXorRhs,
             {
-                return <__T as __BitXorRhs>::checked_bitxor(self, __rhs);
+                return <T as BitXorRhs>::checked_bitxor(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             pub fn checked_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_shl(__rhs) {
-                    Some(__value @ _) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_shl(rhs) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4722,20 +4558,20 @@ mod __permille {
             #[inline(always)]
             pub fn checked_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_shr(__rhs) {
-                    Some(__value @ _) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_shr(rhs) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
             #[must_use]
             #[inline(always)]
             pub fn checked_not(self) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match Some(!__lhs) {
-                    Some(__value @ _) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -4743,213 +4579,168 @@ mod __permille {
         impl Permille {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> Permille
+            pub fn of<T>(it: T) -> Permille
             where
-                __T: __Within,
+                T: _Within,
             {
-                return <__T as __Within>::make(__it);
+                return <T as _Within>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<Permille, u16>
+            pub fn try_of<T>(it: T) -> Result<Permille, u16>
             where
-                __T: __Make,
+                T: Make,
             {
-                return <__T as __Make>::try_make(__it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
                 return {
-                    let __raw = self.0;
+                    let raw = self.0;
                     #[allow(unused_comparisons)]
-                    let __held = (0 <= __raw) & (__raw <= 1000);
-                    debug_assert!(__held, "typekin storage invariant violated");
-                    unsafe { core::hint::assert_unchecked(__held) };
-                    __raw
+                    let held = (0 <= raw) & (raw <= 1000);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
                 };
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                return Self::raw(self) as usize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u16(self) -> u16 {
-                let __it = Self::raw(self);
-                return __it as u16;
+                return Self::raw(self) as u16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i16(self) -> i16 {
-                let __it = Self::raw(self);
-                return __it as i16;
+                return Self::raw(self) as i16;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                return Self::raw(self) as i32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f32(self) -> f32 {
-                let __it = Self::raw(self);
-                return __it as f32;
+                return Self::raw(self) as f32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                __function: __F,
+                function: F,
             ) -> Result<Self, u16>
             where
-                __F: FnOnce(u16) -> u16,
+                F: FnOnce(u16) -> u16,
             {
-                let __value = __function(Self::raw(self));
-                return if __value <= 1000 {
-                    Ok(Self(__value))
+                let value = function(Self::raw(self));
+                return if value <= 1000 {
+                    Ok(Self(value))
                 }
                 else {
-                    Err(__value)
+                    Err(value)
                 };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
                 return Ok(Self::raw(self) as u16);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 return Ok(Self::raw(self) as u32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
                 return Ok(Self::raw(self) as i16);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 return Ok(Self::raw(self) as i32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
                 return Ok(Self::raw(self) as f32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u8;
-                let __s = __t as u16;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as u8;
+                let s = t as u16;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i8;
-                let __s = __t as u16;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as u16;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             pub const DOMAIN: &'static str = "..=1000";
             pub const MIN: Self = Self(u16::MIN);
@@ -4957,88 +4748,75 @@ mod __permille {
             #[doc = " The value clamped into the domain `..=1000`: the value itself where it is valid, else the nearer end."]
             #[must_use]
             #[inline(always)]
-            pub fn make_clamped(__raw: u16) -> Self {
-                let __raw = if __raw > 1000 { 1000 } else { __raw };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
-                return Self(__raw);
+            pub fn make_clamped(raw: u16) -> Self {
+                let raw = if raw > 1000 { 1000 } else { raw };
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                return Self(raw);
             }
             #[doc = " The value rounded half away from zero, then clamped into the domain `..=1000`; `None` only for NaN, and the infinities clamp to the ends."]
             #[must_use]
             #[inline(always)]
-            pub fn from_f64_clamped(__value: f64) -> Option<Self> {
-                if __value.is_nan() {
+            pub fn from_f64_clamped(value: f64) -> Option<Self> {
+                if value.is_nan() {
                     return None;
                 }
-                let __rounded = if __value > -4503599627370496.0
-                    && __value < 4503599627370496.0
+                let rounded = if value > -4503599627370496.0
+                    && value < 4503599627370496.0
                 {
-                    let __whole = __value as i64 as f64;
-                    let __fraction = __value - __whole;
-                    if __fraction >= 0.5 {
-                        __whole + 1.0
+                    let whole = value as i64 as f64;
+                    let fraction = value - whole;
+                    if fraction >= 0.5 {
+                        whole + 1.0
                     }
-                    else if __fraction <= -0.5 {
-                        __whole - 1.0
+                    else if fraction <= -0.5 {
+                        whole - 1.0
                     }
                     else {
-                        __whole
+                        whole
                     }
                 }
                 else {
-                    __value
+                    value
                 };
-                let __raw = __rounded as u16;
-                let __raw = if __raw > 1000 { 1000 } else { __raw };
-                debug_assert!(
-                    Self::__is_valid(__raw),
-                    "typekin clamp violated",
-                );
-                return Some(Self(__raw));
+                let raw = rounded as u16;
+                let raw = if raw > 1000 { 1000 } else { raw };
+                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                return Some(Self(raw));
             }
             #[must_use]
             #[inline(always)]
-            const fn __is_valid(__value: u16) -> bool {
-                return __value <= 1000;
+            const fn is_valid(value: u16) -> bool {
+                return value <= 1000;
             }
             #[inline(always)]
-            pub fn try_make(__it: u16) -> Result<Self, u16> {
-                return if __it <= 1000 {
-                    Ok(Self(__it))
-                }
-                else {
-                    Err(__it)
-                };
+            pub fn try_make(it: u16) -> Result<Self, u16> {
+                return if it <= 1000 { Ok(Self(it)) } else { Err(it) };
             }
             #[inline(always)]
-            pub(self) fn _or_err(
-                __it: Option<u16>
-            ) -> Result<Self, Option<u16>> {
-                let Some(__it) = __it
+            pub(self) fn _or_err(it: Option<u16>) -> Result<Self, Option<u16>> {
+                let Some(it) = it
                 else {
                     return Err(None);
                 };
-                return if __it <= 1000 {
-                    Ok(Self(__it))
+                return if it <= 1000 {
+                    Ok(Self(it))
                 }
                 else {
-                    Err(Some(__it))
+                    Err(Some(it))
                 };
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            pub(self) fn _within(__raw: u16) -> Self {
+            pub(self) fn _within(raw: u16) -> Self {
                 debug_assert!(
-                    Self::__is_valid(__raw),
+                    Self::is_valid(raw),
                     "typekin within proof violated",
                 );
-                return Self(__raw);
+                return Self(raw);
             }
             #[doc(hidden)]
-            const __TYPEKIN_WITHIN_PROOF_0: () = Self::__within_check(
+            const TYPEKIN_WITHIN_PROOF_0: () = Self::within_check(
                 <Percent>::WITHIN_TABLE,
                 <Percent>::WITHIN_RAW.0,
                 <Percent>::WITHIN_FORM,
@@ -5050,49 +4828,43 @@ mod __permille {
                     "cannot prove Percent within Permille: steps above the subdomain proof budget of 65536: ",
                 ),
             );
-            const fn __within_check(
-                __table: Option<[bool; 256]>,
-                __signed: bool,
-                __source: Option<(u128, &[(u128, bool, u128, bool, u128)])>,
-                __why: &str,
-                __heads: (&str, &str, &str, &str),
+            const fn within_check(
+                table: Option<[bool; 256]>,
+                signed: bool,
+                source: Option<(u128, &[(u128, bool, u128, bool, u128)])>,
+                why: &str,
+                heads: (&str, &str, &str, &str),
             ) {
-                let (__range, __domain, __cannot, __budget) = __heads;
-                if let Some(__table @ _) = __table {
-                    let __signed: bool = __signed;
-                    let mut __index = 0usize;
-                    while __index < 256 {
-                        if __table[__index] {
-                            let __raw: i16 = if __signed {
-                                __index as i16 - 128
+                let (range, domain, cannot, budget) = heads;
+                if let Some(table @ _) = table {
+                    let signed: bool = signed;
+                    let mut index = 0usize;
+                    while index < 256 {
+                        if table[index] {
+                            let raw: i16 = if signed {
+                                index as i16 - 128
                             }
                             else {
-                                __index as i16
+                                index as i16
                             };
-                            let __counterexample =
-                                (__raw < 0, __raw.unsigned_abs() as u128);
-                            if __raw < 0 || __raw > 255 {
-                                __typekin_within_refute(
-                                    __range,
-                                    __counterexample,
-                                );
+                            let counterexample =
+                                (raw < 0, raw.unsigned_abs() as u128);
+                            if raw < 0 || raw > 255 {
+                                typekin_within_refute(range, counterexample);
                             }
-                            let __value = __raw as u16;
-                            if !Self::__is_valid(__value) {
-                                __typekin_within_refute(
-                                    __domain,
-                                    __counterexample,
-                                );
+                            let value = raw as u16;
+                            if !Self::is_valid(value) {
+                                typekin_within_refute(domain, counterexample);
                             }
                         }
-                        __index += 1;
+                        index += 1;
                     }
                 }
                 else {
-                    match __source {
-                        Some(__source @ _) => {
-                            match __typekin_within_subset(
-                                __source,
+                    match source {
+                        Some(source @ _) => {
+                            match typekin_within_subset(
+                                source,
                                 (
                                     1u128,
                                     &[(0u128, false, 0u128, false, 1000u128)],
@@ -5100,30 +4872,30 @@ mod __permille {
                                 (false, 0u128),
                                 (false, u16::MAX as u128),
                             ) {
-                                __TypekinWithin::Proven => {}
-                                __TypekinWithin::Range(
-                                    __negative @ _,
-                                    __magnitude @ _,
-                                ) => __typekin_within_refute(
-                                    __range,
-                                    (__negative, __magnitude),
+                                TypekinWithin::Proven => {}
+                                TypekinWithin::Range(
+                                    negative @ _,
+                                    magnitude @ _,
+                                ) => typekin_within_refute(
+                                    range,
+                                    (negative, magnitude),
                                 ),
-                                __TypekinWithin::Domain(
-                                    __negative @ _,
-                                    __magnitude @ _,
-                                ) => __typekin_within_refute(
-                                    __domain,
-                                    (__negative, __magnitude),
+                                TypekinWithin::Domain(
+                                    negative @ _,
+                                    magnitude @ _,
+                                ) => typekin_within_refute(
+                                    domain,
+                                    (negative, magnitude),
                                 ),
-                                __TypekinWithin::Budget(__needed @ _) => {
-                                    __typekin_within_refute(
-                                        __budget,
-                                        (false, __needed),
+                                TypekinWithin::Budget(needed @ _) => {
+                                    typekin_within_refute(
+                                        budget,
+                                        (false, needed),
                                     )
                                 }
                             }
                         }
-                        None => __typekin_within_explain(__cannot, __why),
+                        None => typekin_within_explain(cannot, why),
                     }
                 }
             }
@@ -5136,9 +4908,9 @@ mod __permille {
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
-            pub fn within_read(__value: u16) -> Option<Self> {
-                return if __value <= 1000 {
-                    Some(Self(__value))
+            pub fn within_read(value: u16) -> Option<Self> {
+                return if value <= 1000 {
+                    Some(Self(value))
                 }
                 else {
                     None
@@ -5146,16 +4918,15 @@ mod __permille {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) fn _make(__value: u16) -> Option<Self> {
-                return if __value <= 1000 {
-                    Some(Self(__value))
+            pub(self) fn _make(value: u16) -> Option<Self> {
+                return if value <= 1000 {
+                    Some(Self(value))
                 }
                 else {
                     None
                 };
             }
         }
-        #[allow(clippy::unnecessary_cast)]
         impl Permille {
             #[must_use]
             #[inline(always)]
@@ -5182,16 +4953,16 @@ mod __permille {
         impl core::str::FromStr for Permille {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
-                    match <u16 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value @ _) => __value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
-                return if __value <= 1000 {
-                    Ok(Self(__value))
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u16 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value @ _) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return if value <= 1000 {
+                    Ok(Self(value))
                 }
                 else {
                     Err(())
@@ -5200,133 +4971,133 @@ mod __permille {
         }
         impl From<Permille> for usize {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_usize(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_usize(value);
             }
         }
         impl From<Permille> for isize {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_isize(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_isize(value);
             }
         }
         impl From<Permille> for u16 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_u16(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_u16(value);
             }
         }
         impl From<Permille> for u32 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_u32(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_u32(value);
             }
         }
         impl From<Permille> for u64 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_u64(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_u64(value);
             }
         }
         impl From<Permille> for u128 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_u128(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_u128(value);
             }
         }
         impl From<Permille> for i16 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_i16(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_i16(value);
             }
         }
         impl From<Permille> for i32 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_i32(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_i32(value);
             }
         }
         impl From<Permille> for i64 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_i64(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_i64(value);
             }
         }
         impl From<Permille> for i128 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_i128(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_i128(value);
             }
         }
         impl From<Permille> for f32 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_f32(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_f32(value);
             }
         }
         impl From<Permille> for f64 {
             #[inline(always)]
-            fn from(__value: Permille) -> Self {
-                return <Permille>::into_f64(__value);
+            fn from(value: Permille) -> Self {
+                return <Permille>::into_f64(value);
             }
         }
         impl TryFrom<Permille> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Permille) -> Result<Self, Self::Error> {
-                return <Permille>::try_into_u8(__value);
+            fn try_from(value: Permille) -> Result<Self, Self::Error> {
+                return <Permille>::try_into_u8(value);
             }
         }
         impl TryFrom<Permille> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: Permille) -> Result<Self, Self::Error> {
-                return <Permille>::try_into_i8(__value);
+            fn try_from(value: Permille) -> Result<Self, Self::Error> {
+                return <Permille>::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for Permille {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f
+                return f
                     .debug_tuple("Permille")
                     .field(&{
-                        let __raw = self.0;
+                        let raw = self.0;
                         #[allow(unused_comparisons)]
-                        let __held = (0 <= __raw) & (__raw <= 1000);
+                        let held = (0 <= raw) & (raw <= 1000);
                         debug_assert!(
-                            __held,
+                            held,
                             "typekin storage invariant violated"
                         );
-                        unsafe { core::hint::assert_unchecked(__held) };
-                        __raw
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
                     })
                     .finish();
             }
         }
         impl core::hash::Hash for Permille {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                __state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(
                     &{
-                        let __raw = self.0;
+                        let raw = self.0;
                         #[allow(unused_comparisons)]
-                        let __held = (0 <= __raw) & (__raw <= 1000);
+                        let held = (0 <= raw) & (raw <= 1000);
                         debug_assert!(
-                            __held,
+                            held,
                             "typekin storage invariant violated"
                         );
-                        unsafe { core::hint::assert_unchecked(__held) };
-                        __raw
+                        unsafe { core::hint::assert_unchecked(held) };
+                        raw
                     },
-                    __state,
+                    state,
                 );
             }
         }
@@ -5335,641 +5106,625 @@ mod __permille {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
-        impl __AddRhs for Permille {
+        impl AddRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn add(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                let __value = __lhs.checked_add(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                let value = lhs.checked_add(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_add(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<Permille> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn add(
                 self,
-                __rhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                return <Permille as __AddRhs>::add(self, __rhs);
+                return <Permille as AddRhs>::add(self, rhs);
             }
         }
-        impl<__T> __AddRhs for __T
+        impl<T> AddRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn add(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                let __value = __lhs.checked_add(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                let value = lhs.checked_add(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_add(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Add<u16> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn add(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __AddRhs>::add(self, __rhs);
+                return <u16 as AddRhs>::add(self, rhs);
             }
         }
-        impl __SubRhs for Permille {
+        impl SubRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn sub(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                let __value = __lhs.checked_sub(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                let value = lhs.checked_sub(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_sub(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<Permille> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn sub(
                 self,
-                __rhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                return <Permille as __SubRhs>::sub(self, __rhs);
+                return <Permille as SubRhs>::sub(self, rhs);
             }
         }
-        impl<__T> __SubRhs for __T
+        impl<T> SubRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn sub(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                let __value = __lhs.checked_sub(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                let value = lhs.checked_sub(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_sub(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Sub<u16> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn sub(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __SubRhs>::sub(self, __rhs);
+                return <u16 as SubRhs>::sub(self, rhs);
             }
         }
-        impl __MulRhs for Permille {
+        impl MulRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn mul(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                let __value = __lhs.checked_mul(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                let value = lhs.checked_mul(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_mul(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<Permille> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn mul(
                 self,
-                __rhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                return <Permille as __MulRhs>::mul(self, __rhs);
+                return <Permille as MulRhs>::mul(self, rhs);
             }
         }
-        impl<__T> __MulRhs for __T
+        impl<T> MulRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn mul(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                let __value = __lhs.checked_mul(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                let value = lhs.checked_mul(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_mul(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Mul<u16> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn mul(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __MulRhs>::mul(self, __rhs);
+                return <u16 as MulRhs>::mul(self, rhs);
             }
         }
-        impl __DivRhs for Permille {
+        impl DivRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn div(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                let __value = __lhs.checked_div(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                let value = lhs.checked_div(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_div(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<Permille> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn div(
                 self,
-                __rhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                return <Permille as __DivRhs>::div(self, __rhs);
+                return <Permille as DivRhs>::div(self, rhs);
             }
         }
-        impl<__T> __DivRhs for __T
+        impl<T> DivRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn div(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                let __value = __lhs.checked_div(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                let value = lhs.checked_div(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_div(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Div<u16> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn div(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __DivRhs>::div(self, __rhs);
+                return <u16 as DivRhs>::div(self, rhs);
             }
         }
-        impl __RemRhs for Permille {
+        impl RemRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn rem(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                let __value = __lhs.checked_rem(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                let value = lhs.checked_rem(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_rem(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                return match __lhs.checked_rem(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<Permille> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn rem(
                 self,
-                __rhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                return <Permille as __RemRhs>::rem(self, __rhs);
+                return <Permille as RemRhs>::rem(self, rhs);
             }
         }
-        impl<__T> __RemRhs for __T
+        impl<T> RemRhs for T
         where
-            __T: __Math + __Seal,
+            T: Math + Seal,
         {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn rem(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                let __value = __lhs.checked_rem(__rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                let value = lhs.checked_rem(rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_rem(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                return match __lhs.checked_rem(__rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::Rem<u16> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn rem(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __RemRhs>::rem(self, __rhs);
+                return <u16 as RemRhs>::rem(self, rhs);
             }
         }
-        impl __BitAndRhs for Permille {
+        impl BitAndRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitand(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                let __value = Some(__lhs & __rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                let value = Some(lhs & rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_bitand(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                return match Some(__lhs & __rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<Permille> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                return <Permille as __BitAndRhs>::bitand(self, __rhs);
+                return <Permille as BitAndRhs>::bitand(self, rhs);
             }
         }
-        impl<__T> __BitAndRhs for __T
+        impl<T> BitAndRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitand(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                let __value = Some(__lhs & __rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                let value = Some(lhs & rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_bitand(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                return match Some(__lhs & __rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitAnd<u16> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __BitAndRhs>::bitand(self, __rhs);
+                return <u16 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        impl __BitOrRhs for Permille {
+        impl BitOrRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitor(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                let __value = Some(__lhs | __rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                let value = Some(lhs | rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_bitor(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                return match Some(__lhs | __rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<Permille> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                return <Permille as __BitOrRhs>::bitor(self, __rhs);
+                return <Permille as BitOrRhs>::bitor(self, rhs);
             }
         }
-        impl<__T> __BitOrRhs for __T
+        impl<T> BitOrRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitor(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                let __value = Some(__lhs | __rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                let value = Some(lhs | rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_bitor(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                return match Some(__lhs | __rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitOr<u16> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __BitOrRhs>::bitor(self, __rhs);
+                return <u16 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        impl __BitXorRhs for Permille {
+        impl BitXorRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitxor(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                let __value = Some(__lhs ^ __rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                let value = Some(lhs ^ rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_bitxor(
-                __lhs: Permille,
-                __rhs: Permille,
+                lhs: Permille,
+                rhs: Permille,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = Permille::raw(__rhs);
-                return match Some(__lhs ^ __rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Permille::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<Permille> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: Permille,
+                rhs: Permille,
             ) -> Self::Output {
-                return <Permille as __BitXorRhs>::bitxor(self, __rhs);
+                return <Permille as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        impl<__T> __BitXorRhs for __T
+        impl<T> BitXorRhs for T
         where
-            __T: __Bit + __Seal,
+            T: Bit + Seal,
         {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitxor(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                let __value = Some(__lhs ^ __rhs);
-                let __value = Permille::_or_err(__value);
-                return __value;
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                let value = Some(lhs ^ rhs);
+                let value = Permille::_or_err(value);
+                return value;
             }
             type Value = Permille;
             #[inline(always)]
             fn checked_bitxor(
-                __lhs: Permille,
-                __rhs: __T,
+                lhs: Permille,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = Permille::raw(__lhs);
-                let __rhs = __Seal::conv_permille(__rhs);
-                return match Some(__lhs ^ __rhs) {
-                    Some(__value @ _) => Permille::_make(__value),
+                let lhs = Permille::raw(lhs);
+                let rhs = Seal::conv_permille(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value @ _) => Permille::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         impl core::ops::BitXor<u16> for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: u16,
+                rhs: u16,
             ) -> Self::Output {
-                return <u16 as __BitXorRhs>::bitxor(self, __rhs);
+                return <u16 as BitXorRhs>::bitxor(self, rhs);
             }
         }
         impl core::ops::Shl<u32> for Permille {
@@ -5977,11 +5732,11 @@ mod __permille {
             #[inline(always)]
             fn shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs.checked_shl(__rhs);
-                return Self::_or_err(__value);
+                let lhs = Self::raw(self);
+                let value = lhs.checked_shl(rhs);
+                return Self::_or_err(value);
             }
         }
         impl core::ops::Shr<u32> for Permille {
@@ -5989,165 +5744,161 @@ mod __permille {
             #[inline(always)]
             fn shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs.checked_shr(__rhs);
-                return Self::_or_err(__value);
+                let lhs = Self::raw(self);
+                let value = lhs.checked_shr(rhs);
+                return Self::_or_err(value);
             }
         }
         impl core::ops::Not for Permille {
             type Output = Result<Self, Option<u16>>;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = Some(!__lhs);
-                return Self::_or_err(__value);
+                let lhs = Self::raw(self);
+                let value = Some(!lhs);
+                return Self::_or_err(value);
             }
         }
         impl core::fmt::Binary for Permille {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for Permille {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for Permille {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for Permille {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl PartialEq<u16> for Permille
         where
-            u16: __Seal + Copy,
+            u16: Seal + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <u16 as __Seal>::conv_permille(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <u16 as Seal>::conv_permille(*rhs);
+                return lhs == rhs;
             }
         }
         impl PartialOrd<u16> for Permille
         where
-            u16: __Seal + Copy,
+            u16: Seal + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = <u16 as __Seal>::conv_permille(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = <u16 as Seal>::conv_permille(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self)
-                    < <u16 as __Seal>::conv_permille(*__rhs);
+                return Self::raw(*self) < <u16 as Seal>::conv_permille(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self)
-                    <= <u16 as __Seal>::conv_permille(*__rhs);
+                return Self::raw(*self) <= <u16 as Seal>::conv_permille(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self)
-                    > <u16 as __Seal>::conv_permille(*__rhs);
+                return Self::raw(*self) > <u16 as Seal>::conv_permille(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &u16,
+                rhs: &u16,
             ) -> bool {
-                return Self::raw(*self)
-                    >= <u16 as __Seal>::conv_permille(*__rhs);
+                return Self::raw(*self) >= <u16 as Seal>::conv_permille(*rhs);
             }
         }
         impl PartialOrd for Permille {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
     };
 }
 #[allow(unused_imports)]
-use __permille::Permille;
+use permille::Permille;
 
 fn main() {
     let ten = Percent::try_make(10).unwrap();

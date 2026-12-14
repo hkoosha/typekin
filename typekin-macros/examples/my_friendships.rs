@@ -9,6 +9,7 @@ fn convert(it: Thing0) -> u128 {
 }
 
 #[typekin::friends(
+    with = human_readable,
     relation = u128,
     friend = [
         convert(Thing0) -> [Make],

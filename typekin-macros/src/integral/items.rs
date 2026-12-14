@@ -4,7 +4,6 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::format_ident;
 use syn::LitInt;
 
 use crate::domain::within::Opaque;
@@ -38,6 +37,7 @@ use crate::zmachinery::zz_lib::{
     Validation,
 };
 use crate::zmachinery::zz_quote::{
+    generated,
     quote,
     quote_into,
 };
@@ -162,7 +162,6 @@ impl Maker {
         let impl_generics = &self.ctx.impl_generics;
         let where_clause = &self.ctx.where_clause;
         return quote! {
-            #[allow(clippy::unnecessary_cast)]
             impl #impl_generics #ty #where_clause {
                 #parts
             }
@@ -251,7 +250,7 @@ impl Maker {
         let konst = Konst::konst(is_konst);
         let what = self.ctx.friends.bound(capability);
         let bound = Konst::bound(is_konst, what.clone());
-        let parameter = format_ident!("__T");
+        let parameter = generated("__T");
         let FnAttrs {
             must_use,
             track_caller,
@@ -262,7 +261,6 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            #[allow(private_bounds)]
             pub #konst fn #name<#parameter>(
                 __it: #parameter,
             ) -> #ty
@@ -284,14 +282,13 @@ impl Maker {
         let konst = Konst::konst(is_konst);
         let what = self.ctx.friends.try_bound();
         let bound = Konst::bound(is_konst, what.clone());
-        let parameter = format_ident!("__T");
+        let parameter = generated("__T");
         let fn_try_of = self.ctx.names.get(IntegralName::TryOfFn);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.try_of_panics(), Output::MustUseType);
         return quote! {
             #[inline(always)]
             #track_caller
-            #[allow(private_bounds)]
             pub #konst fn #fn_try_of<#parameter>(
                 __it: #parameter,
             ) -> ::core::result::Result<#ty, #rejection>
@@ -379,17 +376,6 @@ impl Maker {
         };
     }
 
-    /// The body of an inherent `into_*`, or of `From` under `rt`.
-    pub(crate) fn lossless_cast(
-        raw: TokenStream,
-        target: Num,
-    ) -> TokenStream {
-        return quote! {
-            let __it = #raw;
-            return __it as #target;
-        };
-    }
-
     pub(crate) fn make_fn_conv_into(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         if cfg.rt.is_some() || !cfg.flags.has(IntegralFlag::Into) {
@@ -400,14 +386,12 @@ impl Maker {
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(true) {
             let conv = self.ctx.names.get(IntegralName::Into(target));
-            let cast = Self::lossless_cast(quote! { #raw_fn(self) }, target);
             quote_into! { &mut methods =>
                 #cfg
                 #[must_use]
                 #[inline(always)]
-                #[allow(clippy::unnecessary_cast)]
                 pub const fn #conv(self) -> #target {
-                    #cast
+                    return #raw_fn(self) as #target;
                 }
             };
         }
@@ -429,7 +413,7 @@ impl Maker {
         let konst = Konst::konst(is_konst);
         let bound =
             Konst::bound(is_konst, quote! { ::core::ops::FnOnce(#el) -> #el });
-        let callback = format_ident!("__F");
+        let callback = generated("__F");
         let map = self.fixed_form().filter(|_| !rt).map(|_| {
             let mapped = self.construction(
                 quote! { __value },
@@ -505,7 +489,6 @@ impl Maker {
             quote_into! { &mut methods =>
                 #cfg
                 #[inline(always)]
-                #[allow(clippy::unnecessary_cast)]
                 pub const fn #conv(self) -> ::core::result::Result<#target, ()> {
                     return ::core::result::Result::Ok(
                         #raw_fn(self) as #target
@@ -533,7 +516,6 @@ impl Maker {
                 quote_into! { &mut methods =>
                     #cfg
                     #[inline(always)]
-                    #[allow(clippy::unnecessary_cast)]
                     pub const fn #name(self) -> ::core::result::Result<#target, ()> {
                         let __r = #raw_fn(self);
                         #body

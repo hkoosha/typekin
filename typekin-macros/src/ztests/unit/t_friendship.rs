@@ -22,7 +22,7 @@ mod tests {
 
         let error = syn::parse_str::<Cfg>(it).unwrap_err();
 
-        assert_eq!(error.to_string(), "unknown attribute");
+        assert_eq!(error.to_string(), "unknown flag");
     }
 
     #[test]

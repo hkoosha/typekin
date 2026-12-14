@@ -1,18 +1,30 @@
 #[typekin::text(
+    with = human_readable,
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
     error = DisplayNameError,
 )]
 pub struct DisplayName(String);
 
-#[typekin::text(len = 1.., chars = ascii_graphic, forbid = ['/', '"'])]
+#[typekin::text(
+    len = 1..,
+    chars = ascii_graphic,
+    forbid = ['/', '"'],
+    with = human_readable,
+)]
 pub struct ToolId(String);
 
-#[typekin::text(forbid = ascii_control, allow = '\t', case = lower)]
+#[typekin::text(
+    forbid = ascii_control,
+    allow = '\t',
+    case = lower,
+    with = human_readable,
+)]
 pub struct FieldValue(String);
 
 /// Every `DisplayName` is a `Label`: its construction skips validation.
 #[typekin::text(
+    with = human_readable,
     len = ..=64,
     chars = [ascii_alphanumeric, ' ', '-', '_', '.'],
     friend = typekin _(DisplayName) -> Make,

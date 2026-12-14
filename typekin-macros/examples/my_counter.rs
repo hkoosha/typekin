@@ -1,10 +1,14 @@
 //! Counters only step by one: `FIRST`, `next`, `saturating_next`, and
 //! `checked_next`, with linear ordering and no arithmetic operators.
 
-#[typekin::counter(domain = 1..)]
+#[typekin::counter(domain = 1.., with = human_readable)]
 struct ControlRevision(u64);
 
-#[typekin::integral(profile = [counter, checked], domain = ..=3)]
+#[typekin::integral(
+    profile = [counter, checked],
+    domain = ..=3,
+    with = human_readable,
+)]
 struct Retry(u8);
 
 fn main() {

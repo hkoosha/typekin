@@ -1,7 +1,6 @@
 use proc_macro2::{
     Ident,
     Literal,
-    Span,
     TokenStream,
 };
 use quote::format_ident;
@@ -40,7 +39,11 @@ use crate::zmachinery::zz_lib::{
     OnInvalid,
     Output,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    generated,
+    lifetime,
+    quote,
+};
 use crate::zmachinery::zz_values::{
     F,
     Num,
@@ -252,7 +255,7 @@ impl Maker {
 
     /// `Sum` and `Product` over values and references.
     pub(crate) fn make_iterator_folds(&self) -> TokenStream {
-        let lifetime = Lifetime::new("'__typekin_item", Span::call_site());
+        let lifetime = lifetime("__typekin_item");
         let mut stream = TokenStream::new();
         for (flag, op, name, method) in FOLDS {
             if !self.ctx.cfg.flags.has(flag) {
@@ -314,7 +317,7 @@ impl Maker {
         translation: Translation,
     ) -> TokenStream {
         let ty = &self.ctx.ty;
-        let iterator = format_ident!("__I");
+        let iterator = generated("__I");
         let (name, method) = (&fold.name, &fold.method);
         let borrow = fold.borrow();
         // By value the trait's parameter is its default, `Self`.
@@ -354,7 +357,7 @@ impl Maker {
     ) -> TokenStream {
         let ty = &self.ctx.ty;
         let el = &self.el;
-        let iterator = format_ident!("__I");
+        let iterator = generated("__I");
         let (name, method) = (&fold.name, &fold.method);
         let borrow = fold.borrow();
         let (impl_generics, where_clause) =

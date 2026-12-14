@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 #[typekin::text(
+    with = human_readable,
     std = true,
     domain = {"draft", "published", "published-new", "archive", "-"},
     tree = TextState {
@@ -13,13 +14,17 @@ pub struct MyTag(String);
 
 /// Text borrowed for `'static`: `Copy`, and `try_make` and the literal
 /// macro work in constants.
-#[typekin::text(domain = {"draft", "published"})]
+#[typekin::text(domain = {"draft", "published"}, with = human_readable)]
 pub struct MyStage(&'static str);
 
 pub const DRAFT: MyStage = my_stage!("draft");
 
 /// Text in a shared allocation: a clone does not copy it.
-#[typekin::text(len = 1..=64, friend = typekin _(MyStage) -> Make)]
+#[typekin::text(
+    len = 1..=64,
+    friend = typekin _(MyStage) -> Make,
+    with = human_readable,
+)]
 pub struct MyLabel(Arc<str>);
 
 const fn tag_len(tag: &MyTag) -> usize {

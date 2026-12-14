@@ -10,7 +10,7 @@
 #[typekin::integral(
     konst = nightly,
     profile = step,
-    with = nightly,
+    with = [nightly, human_readable],
     friend = MyFriend::my_conv(MyFriend) -> Make,
 )]
 pub struct MyU32(u32);

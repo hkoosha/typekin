@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 /// Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and
 /// `Hash` are generated. Queries the domain decides, such as `is_nan` and
 /// `is_finite`, return constants.
-#[typekin::float(domain = 0.0..=1.0, with = display)]
+#[typekin::float(domain = 0.0..=1.0, with = [display, human_readable])]
 pub struct Unit(f64);
 
 fn main() {

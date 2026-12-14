@@ -5,19 +5,20 @@
 
 // `refine = 50..=150` would not compile:
 // error: `refine` is not within `domain`: 101 is outside `..=100`
-#[typekin::integral(domain = ..=100, refine = ..=63)]
+#[typekin::integral(domain = ..=100, refine = ..=63, with = human_readable)]
 pub struct Volume(u8);
 
 // `refine` excludes zero: `NonZero` storage, so `Option<Level>` is two
 // bytes where `..=1000` alone would need four. `&` can reach zero, so its
 // results are validated.
-#[typekin::integral(domain = ..=1000, refine = 1..=1000)]
+#[typekin::integral(domain = ..=1000, refine = 1..=1000, with = human_readable)]
 pub struct Level(u16);
 
 // A `valid` callback in `refine` narrows what the type accepts, not what it
 // publishes: unlike a root `valid`, it leaves `Within` targets the form of
 // `2..=100`. `MIN` and `MAX` cannot be found through a callback.
 #[typekin::integral(
+    with = human_readable,
     domain = 2..=100,
     refine = [valid = is_prime],
     without = domain_consts,
@@ -29,6 +30,7 @@ pub struct Prime(u8);
 // error: SmallPrime: refine not within domain: value not in 2..=100
 // accepted by is_even: 0
 #[typekin::integral(
+    with = human_readable,
     domain = 2..=100,
     refine = [domain = ..=50, valid = is_prime],
     without = domain_consts,
@@ -53,6 +55,7 @@ const fn is_prime(raw: u8) -> bool {
 // primes: still compiles after `Volume` or `Prime` narrows further.
 // `domain = ..=63` here would be refuted.
 #[typekin::integral(
+    with = human_readable,
     domain = ..=100,
     friend = [_(Volume) -> Within, _(Prime) -> Within],
 )]

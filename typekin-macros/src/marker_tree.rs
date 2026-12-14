@@ -50,7 +50,11 @@ use crate::zmachinery::zz_lib::{
     self as zz,
     Named as _,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    Readable,
+    generated,
+    quote,
+};
 use crate::zmachinery::zz_runner::{
     MkErr,
     ToCollection,
@@ -75,8 +79,8 @@ impl Debug for Cfg {
 
 pub(crate) type TreeFlags = Flags<TreeFlag>;
 
-/// A trait every leaf derives and every top-level branch requires, so that
-/// code generic over a branch can use it. All are on; `without` removes them.
+/// The leaf derives and branch bounds (`without`), plus the standalone
+/// tree's naming policy.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum TreeFlag {
     Clone,
@@ -88,6 +92,7 @@ pub(crate) enum TreeFlag {
     Hash,
     PartialOrd,
     Ord,
+    HumanReadable,
 }
 
 impl Flag for TreeFlag {
@@ -101,6 +106,7 @@ impl Flag for TreeFlag {
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::PartialOrd, "partial_ord"),
         FlagRow::on(Self::Ord, "ord"),
+        FlagRow::off(Self::HumanReadable, "human_readable"),
     ];
 
     fn index(self) -> u32 {
@@ -129,8 +135,8 @@ impl TreeFlag {
     ];
 
     /// The trait's path, which is also its derive macro's.
-    fn path(self) -> TokenStream {
-        return match self {
+    fn path(self) -> Option<TokenStream> {
+        return Some(match self {
             Self::Clone => quote! { ::core::clone::Clone },
             Self::Copy => quote! { ::core::marker::Copy },
             Self::Debug => quote! { ::core::fmt::Debug },
@@ -140,7 +146,8 @@ impl TreeFlag {
             Self::Hash => quote! { ::core::hash::Hash },
             Self::PartialOrd => quote! { ::core::cmp::PartialOrd },
             Self::Ord => quote! { ::core::cmp::Ord },
-        };
+            Self::HumanReadable => return None,
+        });
     }
 }
 
@@ -202,7 +209,7 @@ struct PairMember {
 
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        return Self::parse_entries(input);
+        return Self::parse_entries(input, true);
     }
 }
 
@@ -435,26 +442,31 @@ impl Cfg {
 
         let content;
         let _ = bracketed!(content in input);
-        return Self::parse_entries(&content);
+        return Self::parse_entries(&content, false);
     }
 
-    /// Comma-separated nodes and at most one `without = FLAGS`, in any
-    /// order.
-    fn parse_entries(input: ParseStream) -> syn::Result<Self> {
+    /// Embedded trees share their owner's naming policy.
+    fn parse_entries(
+        input: ParseStream,
+        standalone: bool,
+    ) -> syn::Result<Self> {
         let mut nodes = Vec::new();
         let mut settings = FlagSettings::default();
+        let mut with = None;
         let mut without = None;
         while !input.is_empty() {
             if input.peek2(Token![=]) {
                 let key: Ident = input.parse()?;
-                if zz::Key::of(&key.to_string()) != Some(zz::Key::Without) {
-                    return key.span().fail("unknown attribute");
-                }
-                if without.replace(key.span()).is_some() {
+                let (on, seen) = match zz::Key::of(&key.to_string()) {
+                    Some(zz::Key::With) if standalone => (true, &mut with),
+                    Some(zz::Key::Without) => (false, &mut without),
+                    _ => return key.span().fail("unknown attribute"),
+                };
+                if seen.replace(key.span()).is_some() {
                     return key.span().fail("duplicated arg");
                 }
                 input.parse::<Token![=]>()?;
-                settings.parse(input, false)?;
+                settings.parse(input, on)?;
             }
             else {
                 nodes.push(input.parse::<Node>()?);
@@ -464,6 +476,23 @@ impl Cfg {
             }
         }
 
+        for row in TreeFlag::ROWS {
+            let Some((on, span)) = settings.flag(row.flag)
+            else {
+                continue;
+            };
+            if row.flag == TreeFlag::HumanReadable {
+                if !standalone {
+                    return span.fail(
+                        "`human_readable` belongs on the enclosing type",
+                    );
+                }
+            }
+            else if on {
+                return span
+                    .fail("tree derives can only be removed with `without`");
+            }
+        }
         return Self::from_parts(nodes, settings, input.span());
     }
 
@@ -523,10 +552,8 @@ impl Cfg {
             },
             self.flags,
         );
-        let module = format_ident!(
-            "__typekin_marker_tree_for_{}",
-            owner.unraw().to_string(),
-        );
+        let module =
+            generated(&format!("__typekin_marker_tree_for_{}", owner.unraw()));
         let exports = nodes.iter().map(|node| node.emit_export(&module));
 
         return Ok(quote! {
@@ -898,7 +925,7 @@ impl EmittedNode {
         placement: Placement<'_>,
         flags: TreeFlags,
     ) -> TokenStream {
-        let traits = flags.iter().map(TreeFlag::path).vec();
+        let traits = flags.iter().filter_map(TreeFlag::path).vec();
         let branches = nodes.iter().filter_map(|node| {
             let declarations = node.branch.as_ref()?;
             return Some(node.emit_branch(placement, &traits, declarations));
@@ -1054,6 +1081,10 @@ pub(crate) fn expand(
     root: ItemTrait,
 ) -> syn::Result<TokenStream> {
     validate_root(&root)?;
+    let _readable = cfg
+        .flags
+        .has(TreeFlag::HumanReadable)
+        .then(|| Readable::enter(BTreeSet::new()));
 
     let (nodes, _) = cfg.resolve(&root.vis, &root.ident)?;
     let definitions =

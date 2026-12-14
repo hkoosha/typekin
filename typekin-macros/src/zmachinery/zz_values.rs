@@ -895,6 +895,16 @@ impl OpSpec {
         return self.symbol.parse().expect("an operator symbol is a token");
     }
 
+    /// The operand-side view of the runtime dispatch, shared by its
+    /// declaration and the local eligibility supertraits.
+    pub(crate) fn apply_trait(&self) -> String {
+        return format!("Apply{}", self.trait_name);
+    }
+
+    pub(crate) fn apply_method(&self) -> Ident {
+        return quote::format_ident!("apply_{}", self.method);
+    }
+
     /// The constness groups of the operator and its assignment, first
     /// decisive: `[X, family]`.
     pub(crate) fn konsts(&self) -> [Konsts; 2] {

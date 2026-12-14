@@ -1514,6 +1514,10 @@ impl HideCfg for Cfg {
         return &self.hide_in;
     }
 
+    fn human_readable(&self) -> bool {
+        return self.flags.has(PackedFlag::HumanReadable);
+    }
+
     fn written(&self) -> &Written {
         return &self.written;
     }
@@ -1699,6 +1703,7 @@ pub(crate) enum PackedFlag {
     Eq,
     Hash,
     ValuesStruct,
+    HumanReadable,
     NonZero,
     Ord,
     Rt,
@@ -1711,6 +1716,7 @@ impl Flag for PackedFlag {
         FlagRow::on(Self::Eq, "eq"),
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::on(Self::ValuesStruct, "values_struct"),
+        FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Ord, "ord"),
         FlagRow::off(Self::Rt, "rt"),

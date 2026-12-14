@@ -131,12 +131,15 @@ mod tests {
     }
 
     #[test]
-    fn with_is_rejected() {
+    fn with_cannot_enable_derives() {
         let configuration = "with = clone, Direction { In }";
         let this = syn::parse_str::<Cfg>(configuration);
         let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "unknown attribute");
+        assert_eq!(
+            error.to_string(),
+            "tree derives can only be removed with `without`"
+        );
     }
 
     #[test]

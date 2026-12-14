@@ -1,4 +1,5 @@
 #[typekin::integral(
+    with = human_readable,
     konst = none,
     friend = MyFriend::my_conv(MyFriend) -> Make,
 )]

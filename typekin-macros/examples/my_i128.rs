@@ -7,7 +7,7 @@
 #![feature(const_destruct)]
 #![feature(derive_const)]
 
-#[typekin::integral(konst = nightly)]
+#[typekin::integral(konst = nightly, with = human_readable)]
 pub struct MyU128(i128);
 
 fn main() {

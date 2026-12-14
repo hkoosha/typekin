@@ -13,32 +13,32 @@ use typekin::rt::{
     Nominal,
 };
 
-#[typekin::nominal(domain = 1..=1023, with = rt)]
+#[typekin::nominal(domain = 1..=1023, with = [rt, human_readable])]
 struct Port(u16);
 
-#[typekin::integral(with = rt)]
+#[typekin::integral(with = [rt, human_readable])]
 struct Count(u32);
 
-#[typekin::limit(domain = 1..=10, with = rt)]
+#[typekin::limit(domain = 1..=10, with = [rt, human_readable])]
 struct Retries(u8);
 
-#[typekin::counter(domain = 1..=3, with = rt)]
+#[typekin::counter(domain = 1..=3, with = [rt, human_readable])]
 struct Ticket(u8);
 
-#[typekin::float(domain = 0.0..=1.0, math = std, with = rt)]
+#[typekin::float(domain = 0.0..=1.0, math = std, with = [rt, human_readable])]
 struct Share(f64);
 
-#[typekin::text(len = 1..=8, with = rt)]
+#[typekin::text(len = 1..=8, with = [rt, human_readable])]
 struct Tag(String);
 
-#[typekin::bitflag(repr = u8, with = [rt, display])]
+#[typekin::bitflag(repr = u8, with = [rt, display, human_readable])]
 enum Perm {
     Read = 0b001,
     Write = 0b010,
     Exec = 0b100,
 }
 
-#[typekin::packed(repr = u8, with = rt)]
+#[typekin::packed(repr = u8, with = [rt, human_readable])]
 struct Frame {
     #[bit(0)]
     pub(crate) on: bool,

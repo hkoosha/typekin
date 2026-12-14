@@ -124,6 +124,12 @@ impl<X> Seal<SeqPoint<Inbound>, X> for Local {
     fn conversion(self) -> u32 { self.0 }
 }
 impl<X> Math<SeqPoint<Inbound>, X> for Local {}
+impl<X> typekin::rt::TryMake<SeqPoint<Inbound>, X> for Local {}
+impl<X> typekin::rt::Make<SeqPoint<Inbound>, X> for Local {}
+
+pub fn from_local(value: Local) -> SeqPoint<Inbound> {
+    return SeqPoint::of(value);
+}
 
 pub fn distance(mut point: SeqPoint<Inbound>) -> i64 {
     assert_not_impl!(SeqPoint<Inbound>: Add<Local>);
@@ -256,6 +262,13 @@ const TWO: Even = match Even::try_make(2) {
 const _: () = assert!((TWO + TWO).raw() == 4);
 const _: () = assert!(TWO.checked_add(1_u8).is_none());
 const _: () = assert!((TWO & 3_u8).raw() == 2);
+const _: () = {
+    let mut value = TWO;
+    value += TWO;
+    value &= 7_u8;
+    value <<= 1;
+    assert!(value.raw() == 8);
+};
 const _: () = assert!(TWO.checked_bitand(TWO).is_some());
 
 pub trait Direction {}
@@ -271,6 +284,9 @@ const fn retreat<D: Direction>(mut point: SeqPoint<D>) -> SeqPoint<D> {
 }
 
 const _: () = assert!(retreat(SeqPoint::<Inbound>::make(12)).raw() == 7);
+const POINT: SeqPoint<Inbound> = SeqPoint::of(12_u8);
+const _: () = assert!(SeqPoint::<Inbound>::of(POINT).raw() == 12);
+const _: () = assert!(SeqPoint::<Inbound>::try_of(12_u16).is_ok());
 const _: () = assert!(Level::of(250_u8).into_u64() == 250);
 const _: () = assert!(SeqPoint::checked_sub(SeqPoint::<Inbound>::make(2), 3_u32).is_none());
 const _: () = assert!(SeqPoint::<Inbound>::make(1).checked_shr(32).is_none());

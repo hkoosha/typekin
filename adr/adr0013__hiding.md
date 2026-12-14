@@ -30,8 +30,8 @@ spreads through proven results and conversions.
   holds the item first, then the generated code; `$vis use` re-exports the type at the call site (bitflag: the enum and
   the value type; packed: the record and its values struct; also the generated error types and the literal macro).
 
-- The module is named `__` plus the snake-cased type name (a raw identifier's `r#` stripped), resolved through the
-  shared names table (`ModuleName`, ADR 0001). It is not configurable: nothing outside the expansion names it. Two types
+- By default the module is named `__` plus the snake-cased type name (a raw identifier's `r#` stripped), resolved
+  through the shared names table (`ModuleName`, ADR 0001). `with = human_readable` omits the reserved prefix. Two types
   whose names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one module: both expansions declare
   `__http_server`, and an expansion cannot see its sibling to report it, so rustc reports the duplicate module (E0428);
   rename one type or move it to another module.
@@ -142,5 +142,5 @@ use __port::Port;
 - Embedded `tree` output stays beside the module; nothing in the module names its nodes.
 - An expansion's shape depends on what it names: the items naming a friend, and everything with a doc link, keep
   reserved bindings. Which applies is decided at expansion and is not part of the public output. Inside the nested block
-  a caller's item can shadow a generated item of the outer scope of the same name; every such name is `__`-prefixed (ADR
-  0001).
+  a caller's item can shadow a generated item of the outer scope of the same name; the default `__` prefix reduces that
+  risk (ADR 0001).

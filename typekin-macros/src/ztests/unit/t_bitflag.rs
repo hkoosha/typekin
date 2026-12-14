@@ -26,6 +26,21 @@ mod tests {
     }
 
     #[test]
+    fn readable_names_belong_on_the_bitflag_root() {
+        let input = "repr = u8, integral = [with = human_readable]";
+        let result = syn::parse_str::<Cfg>(input);
+        let error = result.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "`human_readable` belongs on the bitflag root, not in integral = [..]",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("human_readable").unwrap()
+        );
+    }
+
+    #[test]
     fn rejects_dangling_friend() {
         let it = "
             friend = convert(Source) -> Bit,

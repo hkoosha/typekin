@@ -5,10 +5,10 @@
 //! converts into. A `typekin` friend validates only what its source's domain
 //! does not imply; `try_of` returns what `of` would panic on.
 
-#[typekin::integral(domain = ..=100)]
+#[typekin::integral(domain = ..=100, with = human_readable)]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = 1..=1023 | 49_152..)]
+#[typekin::integral(domain = 1..=1023 | 49_152.., with = human_readable)]
 pub struct Port(u16);
 
 /// No typekin type: it converts into a `Percent`.
@@ -24,6 +24,7 @@ impl From<Reading> for Percent {
 // error: u16 not within Byte: value not in ..=255: 256
 // `Reading` converts into `Percent`, whose domain stands for its own.
 #[typekin::integral(
+    with = human_readable,
     domain = ..=255,
     friend = [
         _(Percent) -> Within,
@@ -35,11 +36,19 @@ pub struct Byte(u16);
 
 // `_(Byte) -> Within` would not compile:
 // error: Byte not within Positive: value not in 1..: 0
-#[typekin::integral(domain = 1.., friend = _(Port) -> Within)]
+#[typekin::integral(
+    domain = 1..,
+    friend = _(Port) -> Within,
+    with = human_readable,
+)]
 pub struct Positive(u16);
 
 // `Percent`'s domain implies `..=100`; only `1..` is still checked.
-#[typekin::integral(domain = 1..=100, friend = typekin _(Percent) -> Make)]
+#[typekin::integral(
+    domain = 1..=100,
+    friend = typekin _(Percent) -> Make,
+    with = human_readable,
+)]
 pub struct Score(u8);
 
 fn main() {

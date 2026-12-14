@@ -1,5 +1,5 @@
 #[doc(hidden)]
-mod __seq_point {
+mod seq_point {
     #[repr(transparent)]
     #[doc = " `point - point` is generated and gives an offset; `point ± offset` keeps"]
     #[doc = " the point, an output of its own, so it is written by hand below."]
@@ -13,18 +13,19 @@ mod __seq_point {
         #[inline(always)]
         fn clone(&self) -> Self {
             return {
-                let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
                 Self(self.0, core::marker::PhantomData)
             };
         }
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
         impl<D: Direction> SeqPoint<D> {
-            const __TYPEKIN_LAYOUT_ASSERT: () = {
+            const TYPEKIN_LAYOUT_ASSERT: () = {
                 if !(size_of::<SeqPoint<D>>() == size_of::<u32>()) {
                     core::panic!("invalid integral storage size");
                 };
@@ -33,99 +34,97 @@ mod __seq_point {
                 };
             };
         }
-        trait __Seal<D: Direction> {
+        trait Seal<D: Direction> {
             fn conv_seq_point(self) -> u32;
         }
-        trait __Make<D: Direction>: __Seal<D> {
+        trait Make<D: Direction>: Seal<D> {
             #[inline(always)]
             fn make(self) -> SeqPoint<D>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal<D>>::conv_seq_point(self);
-                return <SeqPoint<D>>::_or_panic(__raw);
+                let raw = <Self as Seal<D>>::conv_seq_point(self);
+                return <SeqPoint<D>>::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<SeqPoint<D>, u32>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal<D>>::conv_seq_point(self);
-                return <SeqPoint<D>>::_try_make(__raw);
+                let raw = <Self as Seal<D>>::conv_seq_point(self);
+                return <SeqPoint<D>>::_try_make(raw);
             }
         }
-        trait __Math<D: Direction>: __Seal<D> {}
-        trait __Rel<D: Direction>: __Seal<D> {}
-        impl<D: Direction> __Seal<D> for SeqPoint<D> {
+        trait Math<D: Direction>: Seal<D> {}
+        trait Rel<D: Direction>: Seal<D> {}
+        impl<D: Direction> Seal<D> for SeqPoint<D> {
             #[inline(always)]
             fn conv_seq_point(self) -> u32 {
                 return Self::raw(self);
             }
         }
-        impl<D: Direction> __Make<D> for SeqPoint<D> {}
-        impl<D: Direction> __Math<D> for SeqPoint<D> {}
-        impl<D: Direction> __Rel<D> for SeqPoint<D> {}
-        impl<D: Direction> __Seal<D> for u16 {
+        impl<D: Direction> Make<D> for SeqPoint<D> {}
+        impl<D: Direction> Math<D> for SeqPoint<D> {}
+        impl<D: Direction> Rel<D> for SeqPoint<D> {}
+        impl<D: Direction> Seal<D> for u16 {
             #[inline(always)]
             fn conv_seq_point(self) -> u32 {
                 return self as u32;
             }
         }
-        impl<D: Direction> __Make<D> for u16 {}
-        impl<D: Direction> __Seal<D> for u32 {
+        impl<D: Direction> Make<D> for u16 {}
+        impl<D: Direction> Seal<D> for u32 {
             #[inline(always)]
             fn conv_seq_point(self) -> u32 {
                 return self as u32;
             }
         }
-        impl<D: Direction> __Make<D> for u32 {}
-        impl<D: Direction> __Seal<D> for u8 {
+        impl<D: Direction> Make<D> for u32 {}
+        impl<D: Direction> Seal<D> for u8 {
             #[inline(always)]
             fn conv_seq_point(self) -> u32 {
                 return self as u32;
             }
         }
-        impl<D: Direction> __Make<D> for u8 {}
+        impl<D: Direction> Make<D> for u8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> __Seal<D> for usize {
+        impl<D: Direction> Seal<D> for usize {
             #[inline(always)]
             fn conv_seq_point(self) -> u32 {
                 return self as u32;
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> __Make<D> for usize {}
+        impl<D: Direction> Make<D> for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __SubRhs<D: Direction> {
+        pub(super) trait SubRhs<D: Direction> {
             type Output;
             fn sub(
-                __lhs: SeqPoint<D>,
-                __rhs: Self,
+                lhs: SeqPoint<D>,
+                rhs: Self,
             ) -> Self::Output;
         }
         impl<D: Direction> SeqPoint<D> {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> SeqPoint<D>
+            pub fn of<T>(it: T) -> SeqPoint<D>
             where
-                __T: __Make<D>,
+                T: Make<D>,
             {
-                return <__T as __Make<D>>::make(__it);
+                return <T as Make<D>>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<SeqPoint<D>, u32>
+            pub fn try_of<T>(it: T) -> Result<SeqPoint<D>, u32>
             where
-                __T: __Make<D>,
+                T: Make<D>,
             {
-                return <__T as __Make<D>>::try_make(__it);
+                return <T as Make<D>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(__it: u32) -> SeqPoint<D> {
-                return Self::_or_panic(__it);
+            pub const fn make(it: u32) -> SeqPoint<D> {
+                return Self::_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -138,88 +137,72 @@ mod __seq_point {
             ))]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                return Self::raw(self) as usize;
             }
             #[cfg(target_pointer_width = "64")]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                __function: __F,
+                function: F,
             ) -> Result<Self, u32>
             where
-                __F: FnOnce(u32) -> u32,
+                F: FnOnce(u32) -> u32,
             {
-                let __value = __function(Self::raw(self));
+                let value = function(Self::raw(self));
                 return Ok({
-                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
+                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 });
             }
             #[must_use]
             #[inline(always)]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                __function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(u32) -> u32,
+                F: FnOnce(u32) -> u32,
             {
-                let __value = __function(Self::raw(self));
+                let value = function(Self::raw(self));
                 return {
-                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
+                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 };
             }
             #[cfg(any(
@@ -227,134 +210,98 @@ mod __seq_point {
                 target_pointer_width = "64"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 return Ok(Self::raw(self) as u32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as usize;
-                let __s = __t as u32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as usize;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[cfg(any(
                 target_pointer_width = "16",
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as isize;
-                let __s = __t as u32;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as isize;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u8;
-                let __s = __t as u32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as u8;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u16;
-                let __s = __t as u32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as u16;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i8;
-                let __s = __t as u32;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i16;
-                let __s = __t as u32;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i16;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i32;
-                let __s = __t as u32;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i32;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as f32;
-                return if __t as u32 == __r && __t < 4294967296.0 {
-                    Ok(__t)
+                let r = Self::raw(self);
+                let t = r as f32;
+                return if t as u32 == r && t < 4294967296.0 {
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -364,37 +311,37 @@ mod __seq_point {
             #[inline(always)]
             pub const fn precedes(
                 self,
-                __that: Self,
+                that: Self,
             ) -> bool {
-                let __lhs = Self::raw(self) as u32;
-                let __rhs = Self::raw(__that) as u32;
-                let __difference = __rhs.wrapping_sub(__lhs);
-                let __half = (1 as u32) << u32::BITS - 1;
-                return __difference != 0 && __difference < __half;
+                let lhs = Self::raw(self) as u32;
+                let rhs = Self::raw(that) as u32;
+                let difference = rhs.wrapping_sub(lhs);
+                let half = (1 as u32) << u32::BITS - 1;
+                return difference != 0 && difference < half;
             }
             pub const MIN: Self = {
-                let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
                 Self(u32::MIN, core::marker::PhantomData)
             };
             pub const MAX: Self = {
-                let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
                 Self(u32::MAX, core::marker::PhantomData)
             };
             #[inline(always)]
-            pub const fn try_make(__it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(__it));
+            pub const fn try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(__it: u32) -> Self {
+            pub(self) const fn _or_panic(it: u32) -> Self {
                 return {
-                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__it, core::marker::PhantomData)
+                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(it, core::marker::PhantomData)
                 };
             }
             #[inline(always)]
-            pub(self) const fn _try_make(__it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(__it));
+            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
             pub const WITHIN_FORM: Option<(
@@ -405,10 +352,10 @@ mod __seq_point {
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(__value: u32) -> Option<Self> {
+            pub const fn within_read(value: u32) -> Option<Self> {
                 return Some({
-                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
+                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 });
             }
         }
@@ -421,238 +368,237 @@ mod __seq_point {
         impl<D: Direction> core::str::FromStr for SeqPoint<D> {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
-                    match <u32 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value @ _) => __value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value @ _) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
                 return Ok({
-                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
+                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 });
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl<D: Direction> From<SeqPoint<D>> for usize {
             #[inline(always)]
-            fn from(__value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_usize(__value);
+            fn from(value: SeqPoint<D>) -> Self {
+                return <SeqPoint<D>>::into_usize(value);
             }
         }
         #[cfg(target_pointer_width = "64")]
         impl<D: Direction> From<SeqPoint<D>> for isize {
             #[inline(always)]
-            fn from(__value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_isize(__value);
+            fn from(value: SeqPoint<D>) -> Self {
+                return <SeqPoint<D>>::into_isize(value);
             }
         }
         impl<D: Direction> From<SeqPoint<D>> for u32 {
             #[inline(always)]
-            fn from(__value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_u32(__value);
+            fn from(value: SeqPoint<D>) -> Self {
+                return <SeqPoint<D>>::into_u32(value);
             }
         }
         impl<D: Direction> From<SeqPoint<D>> for u64 {
             #[inline(always)]
-            fn from(__value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_u64(__value);
+            fn from(value: SeqPoint<D>) -> Self {
+                return <SeqPoint<D>>::into_u64(value);
             }
         }
         impl<D: Direction> From<SeqPoint<D>> for u128 {
             #[inline(always)]
-            fn from(__value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_u128(__value);
+            fn from(value: SeqPoint<D>) -> Self {
+                return <SeqPoint<D>>::into_u128(value);
             }
         }
         impl<D: Direction> From<SeqPoint<D>> for i64 {
             #[inline(always)]
-            fn from(__value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_i64(__value);
+            fn from(value: SeqPoint<D>) -> Self {
+                return <SeqPoint<D>>::into_i64(value);
             }
         }
         impl<D: Direction> From<SeqPoint<D>> for i128 {
             #[inline(always)]
-            fn from(__value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_i128(__value);
+            fn from(value: SeqPoint<D>) -> Self {
+                return <SeqPoint<D>>::into_i128(value);
             }
         }
         impl<D: Direction> From<SeqPoint<D>> for f64 {
             #[inline(always)]
-            fn from(__value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_f64(__value);
+            fn from(value: SeqPoint<D>) -> Self {
+                return <SeqPoint<D>>::into_f64(value);
             }
         }
         #[cfg(target_pointer_width = "16")]
         impl<D: Direction> TryFrom<SeqPoint<D>> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_usize(__value);
+            fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
+                return <SeqPoint<D>>::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         impl<D: Direction> TryFrom<SeqPoint<D>> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_isize(__value);
+            fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
+                return <SeqPoint<D>>::try_into_isize(value);
             }
         }
         impl<D: Direction> TryFrom<SeqPoint<D>> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_u8(__value);
+            fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
+                return <SeqPoint<D>>::try_into_u8(value);
             }
         }
         impl<D: Direction> TryFrom<SeqPoint<D>> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_u16(__value);
+            fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
+                return <SeqPoint<D>>::try_into_u16(value);
             }
         }
         impl<D: Direction> TryFrom<SeqPoint<D>> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_i8(__value);
+            fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
+                return <SeqPoint<D>>::try_into_i8(value);
             }
         }
         impl<D: Direction> TryFrom<SeqPoint<D>> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_i16(__value);
+            fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
+                return <SeqPoint<D>>::try_into_i16(value);
             }
         }
         impl<D: Direction> TryFrom<SeqPoint<D>> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_i32(__value);
+            fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
+                return <SeqPoint<D>>::try_into_i32(value);
             }
         }
         impl<D: Direction> TryFrom<SeqPoint<D>> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_f32(__value);
+            fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
+                return <SeqPoint<D>>::try_into_f32(value);
             }
         }
         impl<D: Direction> core::fmt::Debug for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("SeqPoint").field(&self.0).finish();
+                return f.debug_tuple("SeqPoint").field(&self.0).finish();
             }
         }
         impl<D: Direction> core::hash::Hash for SeqPoint<D> {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                __state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, __state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl<D: Direction> Eq for SeqPoint<D> {}
-        impl<D: Direction, __T> __SubRhs<D> for __T
+        impl<D: Direction, T> SubRhs<D> for T
         where
-            __T: __Math<D> + __Seal<D>,
+            T: Math<D> + Seal<D>,
         {
             type Output = SeqOffset<D>;
             #[inline(always)]
             fn sub(
-                __lhs: SeqPoint<D>,
-                __rhs: __T,
+                lhs: SeqPoint<D>,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = <SeqPoint<D>>::raw(__lhs);
-                let __rhs = <__T as __Seal<D>>::conv_seq_point(__rhs);
-                let __value = __lhs.wrapping_sub(__rhs);
-                return <SeqPoint<D>>::into_offset(__value);
+                let lhs = <SeqPoint<D>>::raw(lhs);
+                let rhs = <T as Seal<D>>::conv_seq_point(rhs);
+                let value = lhs.wrapping_sub(rhs);
+                return <SeqPoint<D>>::into_offset(value);
             }
         }
-        #[allow(private_bounds)]
         impl<D: Direction> core::ops::Sub<SeqPoint<D>> for SeqPoint<D> {
             type Output = SeqOffset<D>;
             #[inline(always)]
             fn sub(
                 self,
-                __rhs: SeqPoint<D>,
+                rhs: SeqPoint<D>,
             ) -> Self::Output {
-                return <SeqPoint<D> as __SubRhs<D>>::sub(self, __rhs);
+                return <SeqPoint<D> as SubRhs<D>>::sub(self, rhs);
             }
         }
         impl<D: Direction> core::fmt::Binary for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl<D: Direction> core::fmt::Octal for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl<D: Direction> core::fmt::LowerHex for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl<D: Direction> core::fmt::UpperHex for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl<D: Direction> PartialEq<SeqPoint<D>> for SeqPoint<D>
         where
-            SeqPoint<D>: __Seal<D> + Copy,
+            SeqPoint<D>: Seal<D> + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &SeqPoint<D>,
+                rhs: &SeqPoint<D>,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <SeqPoint<D> as __Seal<D>>::conv_seq_point(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <SeqPoint<D> as Seal<D>>::conv_seq_point(*rhs);
+                return lhs == rhs;
             }
         }
     };
 }
 #[allow(unused_imports)]
-use __seq_point::SeqPoint;
+use seq_point::SeqPoint;
 #[doc(hidden)]
 #[allow(dead_code)]
 #[allow(non_snake_case)]
-mod __typekin_marker_tree_for_SeqPoint {
+mod typekin_marker_tree_for_SeqPoint {
     trait MarkerTreeRoot {}
     #[allow(private_bounds)]
     pub(super) trait Direction:
@@ -700,14 +646,14 @@ mod __typekin_marker_tree_for_SeqPoint {
     impl Direction for Out {}
 }
 #[allow(unused_imports)]
-use __typekin_marker_tree_for_SeqPoint::Direction;
+use typekin_marker_tree_for_SeqPoint::Direction;
 #[allow(unused_imports)]
-use __typekin_marker_tree_for_SeqPoint::In;
+use typekin_marker_tree_for_SeqPoint::In;
 #[allow(unused_imports)]
-use __typekin_marker_tree_for_SeqPoint::Out;
+use typekin_marker_tree_for_SeqPoint::Out;
 
 #[doc(hidden)]
-mod __seq_offset {
+mod seq_offset {
     #[repr(transparent)]
     pub(super) struct SeqOffset<D: Direction>(
         i32,
@@ -722,18 +668,19 @@ mod __seq_offset {
         #[inline(always)]
         fn clone(&self) -> Self {
             return {
-                let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
                 Self(self.0, core::marker::PhantomData)
             };
         }
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
         impl<D: Direction> SeqOffset<D> {
-            const __TYPEKIN_LAYOUT_ASSERT: () = {
+            const TYPEKIN_LAYOUT_ASSERT: () = {
                 if !(size_of::<SeqOffset<D>>() == size_of::<i32>()) {
                     core::panic!("invalid integral storage size");
                 };
@@ -742,131 +689,129 @@ mod __seq_offset {
                 };
             };
         }
-        trait __Seal<D: Direction> {
+        trait Seal<D: Direction> {
             fn conv_seq_offset(self) -> i32;
         }
-        trait __Make<D: Direction>: __Seal<D> {
+        trait Make<D: Direction>: Seal<D> {
             #[inline(always)]
             fn make(self) -> SeqOffset<D>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal<D>>::conv_seq_offset(self);
-                return <SeqOffset<D>>::_or_panic(__raw);
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<SeqOffset<D>, i32>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal<D>>::conv_seq_offset(self);
-                return <SeqOffset<D>>::_try_make(__raw);
+                let raw = <Self as Seal<D>>::conv_seq_offset(self);
+                return <SeqOffset<D>>::_try_make(raw);
             }
         }
-        trait __Math<D: Direction>: __Seal<D> {}
-        trait __Rel<D: Direction>: __Seal<D> {}
-        impl<D: Direction> __Seal<D> for SeqOffset<D> {
+        trait Math<D: Direction>: Seal<D> {}
+        trait Rel<D: Direction>: Seal<D> {}
+        impl<D: Direction> Seal<D> for SeqOffset<D> {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
                 return Self::raw(self);
             }
         }
-        impl<D: Direction> __Make<D> for SeqOffset<D> {}
-        impl<D: Direction> __Math<D> for SeqOffset<D> {}
-        impl<D: Direction> __Rel<D> for SeqOffset<D> {}
-        impl<D: Direction> __Seal<D> for i16 {
+        impl<D: Direction> Make<D> for SeqOffset<D> {}
+        impl<D: Direction> Math<D> for SeqOffset<D> {}
+        impl<D: Direction> Rel<D> for SeqOffset<D> {}
+        impl<D: Direction> Seal<D> for i16 {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
                 return self as i32;
             }
         }
-        impl<D: Direction> __Make<D> for i16 {}
-        impl<D: Direction> __Seal<D> for i32 {
+        impl<D: Direction> Make<D> for i16 {}
+        impl<D: Direction> Seal<D> for i32 {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
                 return self as i32;
             }
         }
-        impl<D: Direction> __Make<D> for i32 {}
-        impl<D: Direction> __Seal<D> for i8 {
+        impl<D: Direction> Make<D> for i32 {}
+        impl<D: Direction> Seal<D> for i8 {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
                 return self as i32;
             }
         }
-        impl<D: Direction> __Make<D> for i8 {}
+        impl<D: Direction> Make<D> for i8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> __Seal<D> for isize {
+        impl<D: Direction> Seal<D> for isize {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
                 return self as i32;
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> __Make<D> for isize {}
-        impl<D: Direction> __Seal<D> for u16 {
+        impl<D: Direction> Make<D> for isize {}
+        impl<D: Direction> Seal<D> for u16 {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
                 return self as i32;
             }
         }
-        impl<D: Direction> __Make<D> for u16 {}
-        impl<D: Direction> __Seal<D> for u8 {
+        impl<D: Direction> Make<D> for u16 {}
+        impl<D: Direction> Seal<D> for u8 {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
                 return self as i32;
             }
         }
-        impl<D: Direction> __Make<D> for u8 {}
+        impl<D: Direction> Make<D> for u8 {}
         #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> __Seal<D> for usize {
+        impl<D: Direction> Seal<D> for usize {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
                 return self as i32;
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> __Make<D> for usize {}
+        impl<D: Direction> Make<D> for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __AddRhs<D: Direction> {
+        pub(super) trait AddRhs<D: Direction> {
             type Output;
             fn add(
-                __lhs: SeqOffset<D>,
-                __rhs: Self,
+                lhs: SeqOffset<D>,
+                rhs: Self,
             ) -> Self::Output;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) trait __SubRhs<D: Direction> {
+        pub(super) trait SubRhs<D: Direction> {
             type Output;
             fn sub(
-                __lhs: SeqOffset<D>,
-                __rhs: Self,
+                lhs: SeqOffset<D>,
+                rhs: Self,
             ) -> Self::Output;
         }
         impl<D: Direction> SeqOffset<D> {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn of<__T>(__it: __T) -> SeqOffset<D>
+            pub fn of<T>(it: T) -> SeqOffset<D>
             where
-                __T: __Make<D>,
+                T: Make<D>,
             {
-                return <__T as __Make<D>>::make(__it);
+                return <T as Make<D>>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn try_of<__T>(__it: __T) -> Result<SeqOffset<D>, i32>
+            pub fn try_of<T>(it: T) -> Result<SeqOffset<D>, i32>
             where
-                __T: __Make<D>,
+                T: Make<D>,
             {
-                return <__T as __Make<D>>::try_make(__it);
+                return <T as Make<D>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(__it: i32) -> SeqOffset<D> {
-                return Self::_or_panic(__it);
+            pub const fn make(it: i32) -> SeqOffset<D> {
+                return Self::_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -879,66 +824,56 @@ mod __seq_offset {
             ))]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i32(self) -> i32 {
-                let __it = Self::raw(self);
-                return __it as i32;
+                return Self::raw(self) as i32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<__F>(
+            pub fn try_map<F>(
                 self,
-                __function: __F,
+                function: F,
             ) -> Result<Self, i32>
             where
-                __F: FnOnce(i32) -> i32,
+                F: FnOnce(i32) -> i32,
             {
-                let __value = __function(Self::raw(self));
+                let value = function(Self::raw(self));
                 return Ok({
-                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
+                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 });
             }
             #[must_use]
             #[inline(always)]
-            pub fn map<__F>(
+            pub fn map<F>(
                 self,
-                __function: __F,
+                function: F,
             ) -> Self
             where
-                __F: FnOnce(i32) -> i32,
+                F: FnOnce(i32) -> i32,
             {
-                let __value = __function(Self::raw(self));
+                let value = function(Self::raw(self));
                 return {
-                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
+                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 };
             }
             #[cfg(any(
@@ -946,168 +881,123 @@ mod __seq_offset {
                 target_pointer_width = "64"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
                 return Ok(Self::raw(self) as i32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as usize;
-                let __s = __t as i32;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as usize;
+                let s = t as i32;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as isize;
-                let __s = __t as i32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as isize;
+                let s = t as i32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u8;
-                let __s = __t as i32;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u8;
+                let s = t as i32;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u16;
-                let __s = __t as i32;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u16;
+                let s = t as i32;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u32;
-                let __s = __t as i32;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u32;
+                let s = t as i32;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u64;
-                let __s = __t as i32;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u64;
+                let s = t as i32;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u128;
-                let __s = __t as i32;
-                return if __s == __r && __r >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as u128;
+                let s = t as i32;
+                return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i8;
-                let __s = __t as i32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as i32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i16;
-                let __s = __t as i32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as i16;
+                let s = t as i32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as f32;
-                return if __t as i32 == __r && __t < 2147483648.0 {
-                    Ok(__t)
+                let r = Self::raw(self);
+                let t = r as f32;
+                return if t as i32 == r && t < 2147483648.0 {
+                    Ok(t)
                 }
                 else {
                     Err(())
                 };
             }
             pub const MIN: Self = {
-                let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
                 Self(i32::MIN, core::marker::PhantomData)
             };
             pub const MAX: Self = {
-                let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
+                let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
                 Self(i32::MAX, core::marker::PhantomData)
             };
             #[inline(always)]
-            pub const fn try_make(__it: i32) -> Result<Self, i32> {
-                return Ok(Self::_or_panic(__it));
+            pub const fn try_make(it: i32) -> Result<Self, i32> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(__it: i32) -> Self {
+            pub(self) const fn _or_panic(it: i32) -> Self {
                 return {
-                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__it, core::marker::PhantomData)
+                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(it, core::marker::PhantomData)
                 };
             }
             #[inline(always)]
-            pub(self) const fn _try_make(__it: i32) -> Result<Self, i32> {
-                return Ok(Self::_or_panic(__it));
+            pub(self) const fn _try_make(it: i32) -> Result<Self, i32> {
+                return Ok(Self::_or_panic(it));
             }
             pub const WITHIN_RAW: (bool, u32) = (true, i32::BITS);
             pub const WITHIN_FORM: Option<(
@@ -1121,10 +1011,10 @@ mod __seq_offset {
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(__value: i32) -> Option<Self> {
+            pub const fn within_read(value: i32) -> Option<Self> {
                 return Some({
-                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
+                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 });
             }
         }
@@ -1137,287 +1027,282 @@ mod __seq_offset {
         impl<D: Direction> core::str::FromStr for SeqOffset<D> {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
-                    match <i32 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value @ _) => __value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <i32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value @ _) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
                 return Ok({
-                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
+                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
+                    Self(value, core::marker::PhantomData)
                 });
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl<D: Direction> From<SeqOffset<D>> for isize {
             #[inline(always)]
-            fn from(__value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_isize(__value);
+            fn from(value: SeqOffset<D>) -> Self {
+                return <SeqOffset<D>>::into_isize(value);
             }
         }
         impl<D: Direction> From<SeqOffset<D>> for i32 {
             #[inline(always)]
-            fn from(__value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_i32(__value);
+            fn from(value: SeqOffset<D>) -> Self {
+                return <SeqOffset<D>>::into_i32(value);
             }
         }
         impl<D: Direction> From<SeqOffset<D>> for i64 {
             #[inline(always)]
-            fn from(__value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_i64(__value);
+            fn from(value: SeqOffset<D>) -> Self {
+                return <SeqOffset<D>>::into_i64(value);
             }
         }
         impl<D: Direction> From<SeqOffset<D>> for i128 {
             #[inline(always)]
-            fn from(__value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_i128(__value);
+            fn from(value: SeqOffset<D>) -> Self {
+                return <SeqOffset<D>>::into_i128(value);
             }
         }
         impl<D: Direction> From<SeqOffset<D>> for f64 {
             #[inline(always)]
-            fn from(__value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_f64(__value);
+            fn from(value: SeqOffset<D>) -> Self {
+                return <SeqOffset<D>>::into_f64(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_usize(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_usize(value);
             }
         }
         #[cfg(target_pointer_width = "16")]
         impl<D: Direction> TryFrom<SeqOffset<D>> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_isize(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_isize(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u8(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_u8(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u16(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_u16(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for u32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u32(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_u32(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for u64 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u64(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_u64(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for u128 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u128(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_u128(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_i8(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_i8(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_i16(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_i16(value);
             }
         }
         impl<D: Direction> TryFrom<SeqOffset<D>> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_f32(__value);
+            fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
+                return <SeqOffset<D>>::try_into_f32(value);
             }
         }
         impl<D: Direction> core::fmt::Debug for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("SeqOffset").field(&self.0).finish();
+                return f.debug_tuple("SeqOffset").field(&self.0).finish();
             }
         }
         impl<D: Direction> core::hash::Hash for SeqOffset<D> {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                __state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, __state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         impl<D: Direction> Eq for SeqOffset<D> {}
-        impl<D: Direction, __T> __AddRhs<D> for __T
+        impl<D: Direction, T> AddRhs<D> for T
         where
-            __T: __Math<D> + __Seal<D>,
+            T: Math<D> + Seal<D>,
         {
             type Output = SeqOffset<D>;
             #[inline(always)]
             fn add(
-                __lhs: SeqOffset<D>,
-                __rhs: __T,
+                lhs: SeqOffset<D>,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = <SeqOffset<D>>::raw(__lhs);
-                let __rhs = <__T as __Seal<D>>::conv_seq_offset(__rhs);
-                let __value = __lhs.wrapping_add(__rhs);
-                let __value = <SeqOffset<D>>::_or_panic(__value);
-                return __value;
+                let lhs = <SeqOffset<D>>::raw(lhs);
+                let rhs = <T as Seal<D>>::conv_seq_offset(rhs);
+                let value = lhs.wrapping_add(rhs);
+                let value = <SeqOffset<D>>::_or_panic(value);
+                return value;
             }
         }
-        #[allow(private_bounds)]
         impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqOffset<D> {
             type Output = SeqOffset<D>;
             #[inline(always)]
             fn add(
                 self,
-                __rhs: SeqOffset<D>,
+                rhs: SeqOffset<D>,
             ) -> Self::Output {
-                return <SeqOffset<D> as __AddRhs<D>>::add(self, __rhs);
+                return <SeqOffset<D> as AddRhs<D>>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl<D: Direction> core::ops::AddAssign<SeqOffset<D>> for SeqOffset<D> {
             #[inline(always)]
             fn add_assign(
                 &mut self,
-                __rhs: SeqOffset<D>,
+                rhs: SeqOffset<D>,
             ) {
-                *self = <SeqOffset<D> as __AddRhs<D>>::add(*self, __rhs);
+                *self = *self + rhs;
             }
         }
-        impl<D: Direction, __T> __SubRhs<D> for __T
+        impl<D: Direction, T> SubRhs<D> for T
         where
-            __T: __Math<D> + __Seal<D>,
+            T: Math<D> + Seal<D>,
         {
             type Output = SeqOffset<D>;
             #[inline(always)]
             fn sub(
-                __lhs: SeqOffset<D>,
-                __rhs: __T,
+                lhs: SeqOffset<D>,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = <SeqOffset<D>>::raw(__lhs);
-                let __rhs = <__T as __Seal<D>>::conv_seq_offset(__rhs);
-                let __value = __lhs.wrapping_sub(__rhs);
-                let __value = <SeqOffset<D>>::_or_panic(__value);
-                return __value;
+                let lhs = <SeqOffset<D>>::raw(lhs);
+                let rhs = <T as Seal<D>>::conv_seq_offset(rhs);
+                let value = lhs.wrapping_sub(rhs);
+                let value = <SeqOffset<D>>::_or_panic(value);
+                return value;
             }
         }
-        #[allow(private_bounds)]
         impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqOffset<D> {
             type Output = SeqOffset<D>;
             #[inline(always)]
             fn sub(
                 self,
-                __rhs: SeqOffset<D>,
+                rhs: SeqOffset<D>,
             ) -> Self::Output {
-                return <SeqOffset<D> as __SubRhs<D>>::sub(self, __rhs);
+                return <SeqOffset<D> as SubRhs<D>>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         impl<D: Direction> core::ops::SubAssign<SeqOffset<D>> for SeqOffset<D> {
             #[inline(always)]
             fn sub_assign(
                 &mut self,
-                __rhs: SeqOffset<D>,
+                rhs: SeqOffset<D>,
             ) {
-                *self = <SeqOffset<D> as __SubRhs<D>>::sub(*self, __rhs);
+                *self = *self - rhs;
             }
         }
         impl<D: Direction> core::ops::Neg for SeqOffset<D> {
             type Output = Self;
             #[inline(always)]
             fn neg(self) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs.wrapping_neg();
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = lhs.wrapping_neg();
+                return Self::_or_panic(value);
             }
         }
         impl<D: Direction> core::fmt::Binary for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl<D: Direction> core::fmt::Octal for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl<D: Direction> core::fmt::LowerHex for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl<D: Direction> core::fmt::UpperHex for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         impl<D: Direction> PartialEq<SeqOffset<D>> for SeqOffset<D>
         where
-            SeqOffset<D>: __Seal<D> + Copy,
+            SeqOffset<D>: Seal<D> + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &SeqOffset<D>,
+                rhs: &SeqOffset<D>,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs =
-                    <SeqOffset<D> as __Seal<D>>::conv_seq_offset(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <SeqOffset<D> as Seal<D>>::conv_seq_offset(*rhs);
+                return lhs == rhs;
             }
         }
     };
 }
 #[allow(unused_imports)]
-use __seq_offset::SeqOffset;
+use seq_offset::SeqOffset;
 
 impl<D: Direction> SeqPoint<D> {
     /// The raw wrapped difference of two points, as an offset.

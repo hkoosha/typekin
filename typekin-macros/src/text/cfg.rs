@@ -80,6 +80,7 @@ pub(crate) enum TextFlag {
     /// `FromStr` through `try_make`, for an owner built from a `&str`.
     FromStr,
     Hash,
+    HumanReadable,
     /// The literal macro (`zz_lit`): `name!("lit")`, checked at compile
     /// time. Its default is `Cfg::lit_macro`'s.
     LitMacro,
@@ -97,6 +98,7 @@ impl Flag for TextFlag {
         FlagRow::on(Self::Display, "display"),
         FlagRow::on(Self::FromStr, "from_str"),
         FlagRow::on(Self::Hash, "hash"),
+        FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::off(Self::Rt, "rt"),
         FlagRow::off(Self::Serde, "serde"),
@@ -556,6 +558,10 @@ impl Debug for Cfg {
 impl HideCfg for Cfg {
     fn hide_in(&self) -> &HideIn {
         return &self.hide_in;
+    }
+
+    fn human_readable(&self) -> bool {
+        return self.flags.has(TextFlag::HumanReadable);
     }
 
     fn written(&self) -> &Written {

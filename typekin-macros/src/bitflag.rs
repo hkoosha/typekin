@@ -836,7 +836,6 @@ impl Maker {
         let known = known();
         let all_bits = self.all_bits();
         return quote! {
-            #[allow(clippy::unnecessary_cast)]
             const #known: #el = #all_bits;
         };
     }
@@ -2010,6 +2009,10 @@ impl HideCfg for Cfg {
         return &self.hide_in;
     }
 
+    fn human_readable(&self) -> bool {
+        return self.bit.has(BitFlag::HumanReadable);
+    }
+
     fn written(&self) -> &Written {
         return &self.written;
     }
@@ -2170,6 +2173,12 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
         return span
             .fail("`rt` belongs on the bitflag root, not in integral = [..]");
     }
+    if let Some((_, span)) = int.explicit_flag(IntegralFlag::HumanReadable) {
+        return span.fail(
+            "`human_readable` belongs on the bitflag root, not in integral = \
+            [..]",
+        );
+    }
     // A set of flags is no number: no `+ - * / %` (their assignments follow
     // them) and no conversions to `f32` and `f64`; shifts stay (ADR 0028).
     int.deny_flags(NOT_A_NUMBER, |flag| {
@@ -2278,6 +2287,7 @@ pub(crate) enum BitFlag {
     Debug,
     MakeValue,
     Display,
+    HumanReadable,
     Rt,
 }
 
@@ -2287,6 +2297,7 @@ impl Flag for BitFlag {
         FlagRow::on(Self::Debug, "debug"),
         FlagRow::on(Self::MakeValue, "make_value"),
         FlagRow::off(Self::Display, "display"),
+        FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::Rt, "rt"),
     ];
 

@@ -5,6 +5,7 @@ fn nonzero_port(value: &str) -> bool {
 }
 
 #[typekin::text(
+    with = human_readable,
     parsed = std::net::SocketAddr,
     valid = nonzero_port,
     error = BindAddressError,

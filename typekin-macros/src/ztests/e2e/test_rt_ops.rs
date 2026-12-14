@@ -280,6 +280,30 @@ mod produce {
         assert_eq!(Score::checked_add(lhs, small), Some(false));
         assert_eq!(lhs.checked_add(large), Some(true));
     }
+
+    #[test]
+    fn reported_operator_preserves_a_generic_callback_output() {
+        #[typekin::integral(
+            with = rt,
+            profile = checked,
+            produce = Self::convert(_) -> T,
+        )]
+        struct Count<T: From<u8>>(u8);
+
+        impl<T: From<u8>> Count<T> {
+            fn convert(raw: u8) -> T {
+                return T::from(raw);
+            }
+        }
+
+        let count = Count::<u64>::make(250);
+        let step = 5_u8;
+        let sum: Result<u64, Option<u8>> = count + step;
+        assert_eq!(sum, Ok(255));
+        let overflow = count + count;
+        assert_eq!(overflow.unwrap_err(), None);
+        assert_eq!(count.checked_add(step), Some(255_u64));
+    }
 }
 
 #[cfg(test)]
@@ -290,6 +314,53 @@ mod friends {
     fn of_builds_from_a_friend() {
         let friend = 7_u8;
         assert_eq!(Level::of(friend).raw(), 7, "{friend}");
+    }
+
+    #[test]
+    fn custom_primitive_conversion_coexists_with_automatic_sources() {
+        #[typekin::integral(with = rt, friend = Self::double(u8) -> Math)]
+        struct Scaled(u32);
+
+        impl Scaled {
+            fn double(value: u8) -> u32 {
+                return u32::from(value) * 2;
+            }
+        }
+
+        let byte = 7_u8;
+        let word = 7_u16;
+        let value = Scaled::of(word);
+        assert_eq!(value.raw(), 7);
+        assert_eq!(Scaled::of(byte).raw(), 14);
+        assert_eq!((value + byte).raw(), 21);
+        assert_eq!(Scaled::of(value).raw(), 7);
+    }
+
+    #[test]
+    fn checked_construction_keeps_validation_on_a_widening_friend() {
+        #[typekin::integral(
+            with = rt,
+            profile = checked,
+            domain = ..=100,
+            friend = _(u8) -> Make,
+        )]
+        struct Percent(u32);
+
+        let invalid = 101_u8;
+        let rejected = Percent::try_of(invalid);
+        assert_eq!(rejected.unwrap_err(), u32::from(invalid));
+        crate::assert_no_associated_fn!(Percent, of);
+    }
+
+    #[test]
+    fn float_friendship_distinguishes_exact_and_rounding_sources() {
+        #[typekin::float(with = rt, friend = _(u32) -> Make)]
+        struct Sample(f32);
+
+        let exact = u16::MAX;
+        let rounded = (1_u32 << 24) + 1;
+        assert_eq!(Sample::of(exact).raw(), f32::from(exact));
+        assert_eq!(Sample::of(rounded).raw(), 16_777_216.0);
     }
 
     #[test]

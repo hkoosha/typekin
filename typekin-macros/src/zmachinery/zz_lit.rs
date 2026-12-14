@@ -31,10 +31,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    format_ident,
-};
+use quote::ToTokens;
 use syn::ext::IdentExt;
 use syn::parse::ParseStream;
 use syn::{
@@ -53,7 +50,10 @@ use crate::zmachinery::zz_names::{
     NameKey,
     Names,
 };
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    generated,
+    quote,
+};
 use crate::zmachinery::zz_runner::{
     MkErr,
     snake_case_of,
@@ -311,7 +311,7 @@ impl LitMacro {
         let (anchor, path) = match &lit.path {
             Some(path) => (Anchor::Path(path.clone()), crate_path(path)?),
             None => {
-                let guard = format_ident!("__typekin_lit_{hash}");
+                let guard = generated(&format!("__typekin_lit_{hash}"));
                 (Anchor::Guard(guard), ty.to_token_stream())
             }
         };
@@ -321,7 +321,7 @@ impl LitMacro {
             }
             (Visibility::Public(_), Anchor::Guard(_)) => {
                 let exported =
-                    format_ident!("__typekin_{}_{hash}", name.unraw());
+                    generated(&format!("__typekin_{}_{hash}", name.unraw()));
                 claim_export(&exported, ty)?;
                 Some(exported)
             }
@@ -343,7 +343,7 @@ impl LitMacro {
             generic: !generics.params.is_empty(),
             defaults,
             head: messages.head(Failure::Literal),
-            konst: format_ident!("__TYPEKIN_LIT_{}", hash.to_uppercase()),
+            konst: generated(&format!("__TYPEKIN_LIT_{}", hash.to_uppercase())),
             constructor: Ident::new("try_make", Span::call_site()),
             build: None,
         });
@@ -687,7 +687,7 @@ fn path_export(
         .take(modules)
         .map(|it| format!("__{}", it.ident.unraw()))
         .collect::<String>();
-    return format_ident!("__typekin__{}{}", name.unraw(), suffix);
+    return generated(&format!("__typekin__{}{}", name.unraw(), suffix));
 }
 
 /// FNV-1a over the type name and its source location, for a macro without

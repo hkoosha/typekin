@@ -1454,6 +1454,10 @@ impl HideCfg for Cfg {
         return &self.hide_in;
     }
 
+    fn human_readable(&self) -> bool {
+        return self.flags.has(IntegralFlag::HumanReadable);
+    }
+
     fn written(&self) -> &Written {
         return &self.written;
     }

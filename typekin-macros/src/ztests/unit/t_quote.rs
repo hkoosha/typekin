@@ -506,7 +506,10 @@ mod expand {
 mod tests {
     use std::path::Path;
 
-    use proc_macro2::TokenStream;
+    use proc_macro2::{
+        TokenStream,
+        TokenTree,
+    };
     use quote::ToTokens as _;
     use syn::visit_mut::VisitMut;
 
@@ -761,6 +764,104 @@ mod tests {
             "domain = 1..=100",
             "/// Above [`Floor`].\nstruct Level(u8);",
         );
+    }
+
+    fn assert_readable(tokens: TokenStream) {
+        for token in tokens {
+            match token {
+                TokenTree::Group(group) => assert_readable(group.stream()),
+                TokenTree::Ident(name) => assert!(
+                    !name.to_string().starts_with("__"),
+                    "reserved identifier {name}",
+                ),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn readable_names_cover_generics_storage_and_literal_macros() {
+        let attr = quote! { with = [human_readable, serde], domain = 1..=12 };
+        let item = quote! { pub struct Month<T, const N: usize>(u8); };
+        let result = expansion("integral", attr, item);
+        assert_readable(result.unwrap());
+    }
+
+    #[test]
+    fn readable_names_cover_inline_proof_engines() {
+        let attr = quote! {
+            with = human_readable, domain = 1..=1000,
+            friend = [_(Percent) -> Within, _(Level) -> Rescale],
+        };
+        let input = quote! { struct Score(u16); };
+        let result = expansion("integral", attr, input);
+        assert_readable(result.unwrap());
+    }
+
+    #[test]
+    fn readable_names_cover_runtime_imports_and_tokens() {
+        let attr = quote! {
+            with = [human_readable, rt], domain = 1..=1000,
+            friend = _(Percent) -> Within,
+        };
+        let input = quote! { struct Score(u16); };
+        let result = expansion("integral", attr, input);
+        assert_readable(result.unwrap());
+    }
+
+    #[test]
+    fn readable_names_cover_bitflag_iterators_and_nested_core() {
+        let attr = quote! { with = human_readable, repr = u8, serde = auto };
+        let input = quote! { enum Mode { Read = 1, Write = 2 } };
+        let result = expansion("bitflag", attr, input);
+        assert_readable(result.unwrap());
+    }
+
+    #[test]
+    fn readable_names_cover_packed_field_checks() {
+        let attr = quote! { with = human_readable, repr = u16 };
+        let input = quote! { struct Header { #[bits(0..4)] tag: Digit } };
+        let result = expansion("packed", attr, input);
+        assert_readable(result.unwrap());
+    }
+
+    #[test]
+    fn readable_names_cover_text_proofs_and_embedded_trees() {
+        let attr = quote! {
+            with = [human_readable, serde],
+            len = 1..=12, tree = Kind { Short, Long },
+        };
+        let input = quote! { pub struct Label(String); };
+        let result = expansion("text", attr, input);
+        assert_readable(result.unwrap());
+    }
+
+    #[test]
+    fn readable_names_preserve_caller_tokens() {
+        let attr = quote! {
+            with = human_readable, valid = __accept, message = "__message",
+        };
+        let item = quote! { struct Number<__Marker>(u8); };
+        let result = expansion("integral", attr, item);
+        let text = result.unwrap().to_string();
+        assert!(text.contains("__accept"));
+        assert!(text.contains("__Marker"));
+        assert!(text.contains("\"__message\""));
+        assert!(!text.contains("__Seal"));
+    }
+
+    #[test]
+    fn readable_names_do_not_escape_the_declaration() {
+        let item = quote! { struct Level(u8); };
+        let enabled = quote! { with = human_readable };
+        let disabled = quote! { without = human_readable };
+        let before = expansion("integral", quote! {}, item.clone());
+        let readable = expansion("integral", enabled, item.clone());
+        let after = expansion("integral", disabled, item);
+        assert_readable(readable.unwrap());
+        let original = before.unwrap().to_string();
+        assert!(original.contains("mod __level"));
+        assert_eq!(original, after.unwrap().to_string());
     }
 
     #[test]

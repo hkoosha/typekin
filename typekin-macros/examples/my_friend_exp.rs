@@ -7,7 +7,7 @@
 #![feature(derive_const)]
 
 #[doc(hidden)]
-mod __page_header {
+mod page_header {
     #[repr(transparent)]
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
@@ -16,6 +16,7 @@ mod __page_header {
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
     const _: () = {
@@ -28,211 +29,211 @@ mod __page_header {
             core::panic!("invalid integral storage alignment");
         };
         {
-            const fn copy<__T: Copy>() {}
+            const fn copy<T: Copy>() {}
             copy::<PageData>();
         }
         {
-            const fn copy<__T: Copy>() {}
+            const fn copy<T: Copy>() {}
             copy::<PageId>();
         }
         {
-            const fn copy<__T: Copy>() {}
+            const fn copy<T: Copy>() {}
             copy::<PageState>();
         }
-        const trait __Seal {
+        const trait Seal {
             fn conv_page_header(self) -> u32;
         }
-        const trait __Make: [const] __Seal {
+        const trait Make: [const] Seal {
             #[inline(always)]
             fn make(self) -> PageHeader
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_page_header(self);
-                return PageHeader::_or_panic(__raw);
+                let raw = <Self as Seal>::conv_page_header(self);
+                return PageHeader::_or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<PageHeader, u32>
             where
                 Self: Sized,
             {
-                let __raw = <Self as __Seal>::conv_page_header(self);
-                return PageHeader::_try_make(__raw);
+                let raw = <Self as Seal>::conv_page_header(self);
+                return PageHeader::_try_make(raw);
             }
         }
-        const trait __Math: [const] __Seal {}
-        const trait __Bit: [const] __Seal {}
-        const trait __Rel: [const] __Seal {}
-        const impl __Seal for PageHeader {
+        const trait _Math: [const] Seal {}
+        const trait Bit: [const] Seal {}
+        const trait _Rel: [const] Seal {}
+        const impl Seal for PageHeader {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
                 return Self::raw(self);
             }
         }
-        const impl __Seal for PageData {
+        const impl Seal for PageData {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
                 return PageData::to_header(self);
             }
         }
-        const impl __Bit for PageData {}
-        const impl __Make for PageData {}
-        const impl __Math for PageData {}
-        const impl __Rel for PageData {}
-        const impl __Make for PageHeader {}
-        const impl __Seal for PageId {
+        const impl Bit for PageData {}
+        const impl Make for PageData {}
+        const impl _Math for PageData {}
+        const impl _Rel for PageData {}
+        const impl Make for PageHeader {}
+        const impl Seal for PageId {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
                 return id_to_header(self);
             }
         }
-        const impl __Bit for PageId {}
-        const impl __Make for PageId {}
-        const impl __Math for PageId {}
-        const impl __Rel for PageId {}
-        const impl __Seal for PageState {
+        const impl Bit for PageId {}
+        const impl Make for PageId {}
+        const impl _Math for PageId {}
+        const impl _Rel for PageId {}
+        const impl Seal for PageState {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
                 return state_to_header(self);
             }
         }
-        const impl __Bit for PageState {}
-        const impl __Make for PageState {}
-        const impl __Math for PageState {}
-        const impl __Rel for PageState {}
-        const impl __Seal for u16 {
+        const impl Bit for PageState {}
+        const impl Make for PageState {}
+        const impl _Math for PageState {}
+        const impl _Rel for PageState {}
+        const impl Seal for u16 {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
                 return self as u32;
             }
         }
-        const impl __Make for u16 {}
-        const impl __Seal for u32 {
+        const impl Make for u16 {}
+        const impl Seal for u32 {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
                 return self as u32;
             }
         }
-        const impl __Bit for u32 {}
-        const impl __Make for u32 {}
-        const impl __Math for u32 {}
-        const impl __Rel for u32 {}
-        const impl __Seal for u8 {
+        const impl Bit for u32 {}
+        const impl Make for u32 {}
+        const impl _Math for u32 {}
+        const impl _Rel for u32 {}
+        const impl Seal for u8 {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
                 return self as u32;
             }
         }
-        const impl __Make for u8 {}
+        const impl Make for u8 {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        const impl __Seal for usize {
+        const impl Seal for usize {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
                 return self as u32;
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        const impl __Make for usize {}
+        const impl Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) const trait __AddRhs {
+        pub(super) const trait AddRhs {
             type Output;
             fn add(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_add(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) const trait __SubRhs {
+        pub(super) const trait SubRhs {
             type Output;
             fn sub(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_sub(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) const trait __MulRhs {
+        pub(super) const trait MulRhs {
             type Output;
             fn mul(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_mul(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) const trait __DivRhs {
+        pub(super) const trait DivRhs {
             type Output;
             fn div(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_div(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) const trait __RemRhs {
+        pub(super) const trait RemRhs {
             type Output;
             fn rem(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Self::Output;
 
             type Value;
             fn checked_rem(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Option<Self::Value>;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) const trait __BitAndRhs {
+        pub(super) const trait BitAndRhs {
             type Output;
             fn bitand(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Self::Output;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) const trait __BitOrRhs {
+        pub(super) const trait BitOrRhs {
             type Output;
             fn bitor(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Self::Output;
         }
         #[doc(hidden)]
         #[allow(private_interfaces)]
-        pub(super) const trait __BitXorRhs {
+        pub(super) const trait BitXorRhs {
             type Output;
             fn bitxor(
-                __lhs: PageHeader,
-                __rhs: Self,
+                lhs: PageHeader,
+                rhs: Self,
             ) -> Self::Output;
         }
         impl PageHeader {
@@ -295,9 +296,9 @@ mod __page_header {
             #[track_caller]
             pub const fn ilog(
                 self,
-                __base: Self,
+                base: Self,
             ) -> u32 {
-                return Self::raw(self).ilog(Self::raw(__base));
+                return Self::raw(self).ilog(Self::raw(base));
             }
             #[must_use]
             #[inline(always)]
@@ -315,9 +316,9 @@ mod __page_header {
             #[inline(always)]
             pub const fn checked_ilog(
                 self,
-                __base: Self,
+                base: Self,
             ) -> Option<u32> {
-                return Self::raw(self).checked_ilog(Self::raw(__base));
+                return Self::raw(self).checked_ilog(Self::raw(base));
             }
             #[must_use]
             #[inline(always)]
@@ -333,21 +334,17 @@ mod __page_header {
             #[inline(always)]
             pub const fn rotate_left(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rotate_left(__n),
-                );
+                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
             }
             #[must_use]
             #[inline(always)]
             pub const fn rotate_right(
                 self,
-                __n: u32,
+                n: u32,
             ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rotate_right(__n),
-                );
+                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
             }
             #[must_use]
             #[inline(always)]
@@ -377,20 +374,20 @@ mod __page_header {
             #[inline(always)]
             pub const fn unbounded_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shl(__rhs),
+                    Self::raw(self).unbounded_shl(rhs),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn unbounded_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shr(__rhs),
+                    Self::raw(self).unbounded_shr(rhs),
                 );
             }
             #[must_use]
@@ -425,56 +422,46 @@ mod __page_header {
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_be(__value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_be(Self::raw(
-                    __value,
-                )));
+            pub const fn from_be(value: Self) -> Self {
+                return Self::_result_or_panic(u32::from_be(Self::raw(value)));
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_le(__value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_le(Self::raw(
-                    __value,
-                )));
+            pub const fn from_le(value: Self) -> Self {
+                return Self::_result_or_panic(u32::from_le(Self::raw(value)));
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_ne_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_ne_bytes(__bytes));
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_be_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_be_bytes(__bytes));
+            pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
-            pub const fn from_le_bytes(
-                __bytes: [u8; size_of::<u32>()]
-            ) -> Self {
-                return Self::_result_or_panic(u32::from_le_bytes(__bytes));
+            pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return Self::_result_or_panic(u32::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             pub const fn abs_diff(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> u32 {
-                return Self::raw(self).abs_diff(Self::raw(__rhs));
+                return Self::raw(self).abs_diff(Self::raw(rhs));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn rem_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).rem_euclid(Self::raw(__rhs)),
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
             #[must_use]
@@ -482,22 +469,21 @@ mod __page_header {
             #[track_caller]
             pub const fn div_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).div_euclid(Self::raw(__rhs)),
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_div_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_div_euclid(Self::raw(__rhs))
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -505,12 +491,11 @@ mod __page_header {
             #[inline(always)]
             pub const fn checked_rem_euclid(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_rem_euclid(Self::raw(__rhs))
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -518,10 +503,10 @@ mod __page_header {
             #[inline(always)]
             pub const fn checked_pow(
                 self,
-                __exp: u32,
+                exp: u32,
             ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(__exp) {
-                    Some(__value @ _) => Self::_make(__value),
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -529,10 +514,10 @@ mod __page_header {
             #[inline(always)]
             pub const fn midpoint(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).midpoint(Self::raw(__rhs)),
+                    Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
             #[must_use]
@@ -540,9 +525,9 @@ mod __page_header {
             #[track_caller]
             pub const fn pow(
                 self,
-                __exp: u32,
+                exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(__exp));
+                return Self::_result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -553,9 +538,9 @@ mod __page_header {
             #[inline(always)]
             pub const fn is_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(__rhs));
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
             }
             #[must_use]
             #[inline(always)]
@@ -569,7 +554,7 @@ mod __page_header {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -578,25 +563,25 @@ mod __page_header {
             #[track_caller]
             pub const fn div_ceil(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).div_ceil(Self::raw(__rhs)),
+                    Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_div_ceil(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
-                return match if Self::raw(__rhs) == 0 {
+                return match if Self::raw(rhs) == 0 {
                     None
                 }
                 else {
-                    Some(Self::raw(self).div_ceil(Self::raw(__rhs)))
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -605,22 +590,22 @@ mod __page_header {
             #[track_caller]
             pub const fn next_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Self {
                 return Self::_result_or_panic(
-                    Self::raw(self).next_multiple_of(Self::raw(__rhs)),
+                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_next_multiple_of(
                 self,
-                __rhs: Self,
+                rhs: Self,
             ) -> Option<Self> {
                 return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(__rhs))
+                    .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(__value @ _) => Self::_make(__value),
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -628,125 +613,120 @@ mod __page_header {
             #[inline(always)]
             pub fn carrying_add(
                 self,
-                __rhs: Self,
-                __carry: bool,
+                rhs: Self,
+                carry: bool,
             ) -> (Self, bool) {
-                let (__value, __carry) =
-                    Self::raw(self).carrying_add(Self::raw(__rhs), __carry);
-                return (Self::_result_or_panic(__value), __carry);
+                let (value, carry) =
+                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
+                return (Self::_result_or_panic(value), carry);
             }
             #[must_use]
             #[inline(always)]
             pub fn borrowing_sub(
                 self,
-                __rhs: Self,
-                __borrow: bool,
+                rhs: Self,
+                borrow: bool,
             ) -> (Self, bool) {
-                let (__value, __borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(__rhs), __borrow);
-                return (Self::_result_or_panic(__value), __borrow);
+                let (value, borrow) =
+                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
+                return (Self::_result_or_panic(value), borrow);
             }
             #[must_use]
             #[inline(always)]
             pub fn carrying_mul(
                 self,
-                __rhs: Self,
-                __carry: Self,
+                rhs: Self,
+                carry: Self,
             ) -> (Self, Self) {
-                let (__low, __high) = Self::raw(self)
-                    .carrying_mul(Self::raw(__rhs), Self::raw(__carry));
+                let (low, high) = Self::raw(self)
+                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
                 return (
-                    Self::_result_or_panic(__low),
-                    Self::_result_or_panic(__high),
+                    Self::_result_or_panic(low),
+                    Self::_result_or_panic(high),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub fn carrying_mul_add(
                 self,
-                __rhs: Self,
-                __carry: Self,
-                __add: Self,
+                rhs: Self,
+                carry: Self,
+                add: Self,
             ) -> (Self, Self) {
-                let (__low, __high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(__rhs),
-                    Self::raw(__carry),
-                    Self::raw(__add),
+                let (low, high) = Self::raw(self).carrying_mul_add(
+                    Self::raw(rhs),
+                    Self::raw(carry),
+                    Self::raw(add),
                 );
                 return (
-                    Self::_result_or_panic(__low),
-                    Self::_result_or_panic(__high),
+                    Self::_result_or_panic(low),
+                    Self::_result_or_panic(high),
                 );
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_add<__T>(
+            pub const fn checked_add<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __AddRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as AddRhs>::Value>
             where
-                __T: [const] __AddRhs + [const] core::marker::Destruct,
+                T: [const] AddRhs + [const] core::marker::Destruct,
             {
-                return <__T as __AddRhs>::checked_add(self, __rhs);
+                return <T as AddRhs>::checked_add(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_sub<__T>(
+            pub const fn checked_sub<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __SubRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as SubRhs>::Value>
             where
-                __T: [const] __SubRhs + [const] core::marker::Destruct,
+                T: [const] SubRhs + [const] core::marker::Destruct,
             {
-                return <__T as __SubRhs>::checked_sub(self, __rhs);
+                return <T as SubRhs>::checked_sub(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_mul<__T>(
+            pub const fn checked_mul<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __MulRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as MulRhs>::Value>
             where
-                __T: [const] __MulRhs + [const] core::marker::Destruct,
+                T: [const] MulRhs + [const] core::marker::Destruct,
             {
-                return <__T as __MulRhs>::checked_mul(self, __rhs);
+                return <T as MulRhs>::checked_mul(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_div<__T>(
+            pub const fn checked_div<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __DivRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as DivRhs>::Value>
             where
-                __T: [const] __DivRhs + [const] core::marker::Destruct,
+                T: [const] DivRhs + [const] core::marker::Destruct,
             {
-                return <__T as __DivRhs>::checked_div(self, __rhs);
+                return <T as DivRhs>::checked_div(self, rhs);
             }
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn checked_rem<__T>(
+            pub const fn checked_rem<T>(
                 self,
-                __rhs: __T,
-            ) -> Option<<__T as __RemRhs>::Value>
+                rhs: T,
+            ) -> Option<<T as RemRhs>::Value>
             where
-                __T: [const] __RemRhs + [const] core::marker::Destruct,
+                T: [const] RemRhs + [const] core::marker::Destruct,
             {
-                return <__T as __RemRhs>::checked_rem(self, __rhs);
+                return <T as RemRhs>::checked_rem(self, rhs);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_shl(__rhs) {
-                    Some(__value @ _) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_shl(rhs) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -754,11 +734,11 @@ mod __page_header {
             #[inline(always)]
             pub const fn checked_shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Option<Self> {
-                let __lhs = Self::raw(self);
-                return match __lhs.checked_shr(__rhs) {
-                    Some(__value @ _) => Self::_make(__value),
+                let lhs = Self::raw(self);
+                return match lhs.checked_shr(rhs) {
+                    Some(value @ _) => Self::_make(value),
                     None => None,
                 };
             }
@@ -766,25 +746,23 @@ mod __page_header {
         impl PageHeader {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn of<__T>(__it: __T) -> PageHeader
+            pub const fn of<T>(it: T) -> PageHeader
             where
-                __T: [const] __Make + [const] core::marker::Destruct,
+                T: [const] Make + [const] core::marker::Destruct,
             {
-                return <__T as __Make>::make(__it);
+                return <T as Make>::make(it);
             }
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub const fn try_of<__T>(__it: __T) -> Result<PageHeader, u32>
+            pub const fn try_of<T>(it: T) -> Result<PageHeader, u32>
             where
-                __T: [const] __Make + [const] core::marker::Destruct,
+                T: [const] Make + [const] core::marker::Destruct,
             {
-                return <__T as __Make>::try_make(__it);
+                return <T as Make>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(__it: u32) -> PageHeader {
-                return Self::_or_panic(__it);
+            pub const fn make(it: u32) -> PageHeader {
+                return Self::_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -797,219 +775,165 @@ mod __page_header {
             ))]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
+                return Self::raw(self) as usize;
             }
             #[cfg(target_pointer_width = "64")]
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
+                return Self::raw(self) as isize;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
+                return Self::raw(self) as u32;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
+                return Self::raw(self) as u64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
+                return Self::raw(self) as u128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
+                return Self::raw(self) as i64;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
+                return Self::raw(self) as i128;
             }
             #[must_use]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
+                return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub const fn try_map<__F>(
+            pub const fn try_map<F>(
                 self,
-                __function: __F,
+                function: F,
             ) -> Result<Self, u32>
             where
-                __F:
-                    [const] FnOnce(u32) -> u32 + [const] core::marker::Destruct,
+                F: [const] FnOnce(u32) -> u32 + [const] core::marker::Destruct,
             {
-                let __value = __function(Self::raw(self));
-                return Ok(Self(__value));
+                let value = function(Self::raw(self));
+                return Ok(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub const fn map<__F>(
+            pub const fn map<F>(
                 self,
-                __function: __F,
+                function: F,
             ) -> Self
             where
-                __F:
-                    [const] FnOnce(u32) -> u32 + [const] core::marker::Destruct,
+                F: [const] FnOnce(u32) -> u32 + [const] core::marker::Destruct,
             {
-                let __value = __function(Self::raw(self));
-                return Self(__value);
+                let value = function(Self::raw(self));
+                return Self(value);
             }
             #[cfg(any(
                 target_pointer_width = "32",
                 target_pointer_width = "64"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
                 return Ok(Self::raw(self) as isize);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u32(self) -> Result<u32, ()> {
                 return Ok(Self::raw(self) as u32);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u64(self) -> Result<u64, ()> {
                 return Ok(Self::raw(self) as u64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u128(self) -> Result<u128, ()> {
                 return Ok(Self::raw(self) as u128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i64(self) -> Result<i64, ()> {
                 return Ok(Self::raw(self) as i64);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i128(self) -> Result<i128, ()> {
                 return Ok(Self::raw(self) as i128);
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as usize;
-                let __s = __t as u32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as usize;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[cfg(any(
                 target_pointer_width = "16",
                 target_pointer_width = "32"
             ))]
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as isize;
-                let __s = __t as u32;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as isize;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u8(self) -> Result<u8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u8;
-                let __s = __t as u32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as u8;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_u16(self) -> Result<u16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as u16;
-                let __s = __t as u32;
-                return if __s == __r && true { Ok(__t) } else { Err(()) };
+                let r = Self::raw(self);
+                let t = r as u16;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i8(self) -> Result<i8, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i8;
-                let __s = __t as u32;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i16(self) -> Result<i16, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i16;
-                let __s = __t as u32;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i16;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_i32(self) -> Result<i32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as i32;
-                let __s = __t as u32;
-                return if __s == __r && __t >= 0 {
-                    Ok(__t)
-                }
-                else {
-                    Err(())
-                };
+                let r = Self::raw(self);
+                let t = r as i32;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
             #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
-                let __r = Self::raw(self);
-                let __t = __r as f32;
-                return if __t as u32 == __r && __t < 4294967296.0 {
-                    Ok(__t)
+                let r = Self::raw(self);
+                let t = r as f32;
+                return if t as u32 == r && t < 4294967296.0 {
+                    Ok(t)
                 }
                 else {
                     Err(())
@@ -1018,17 +942,17 @@ mod __page_header {
             pub const MIN: Self = Self(u32::MIN);
             pub const MAX: Self = Self(u32::MAX);
             #[inline(always)]
-            pub const fn try_make(__it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(__it));
+            pub const fn try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(__it: u32) -> Self {
-                return Self(__it);
+            pub(self) const fn _or_panic(it: u32) -> Self {
+                return Self(it);
             }
             #[inline(always)]
-            pub(self) const fn _try_make(__it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(__it));
+            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
+                return Ok(Self::_or_panic(it));
             }
             pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
             pub const WITHIN_FORM: Option<(
@@ -1039,21 +963,20 @@ mod __page_header {
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(__value: u32) -> Option<Self> {
-                return Some(Self(__value));
+            pub const fn within_read(value: u32) -> Option<Self> {
+                return Some(Self(value));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _result_or_panic(__value: u32) -> Self {
-                return Self(__value);
+            pub(self) const fn _result_or_panic(value: u32) -> Self {
+                return Self(value);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(__value: u32) -> Option<Self> {
-                return Some(Self(__value));
+            pub(self) const fn _make(value: u32) -> Option<Self> {
+                return Some(Self(value));
             }
         }
-        #[allow(clippy::unnecessary_cast)]
         impl PageHeader {
             #[must_use]
             #[inline(always)]
@@ -1101,143 +1024,143 @@ mod __page_header {
         impl core::str::FromStr for PageHeader {
             type Err = ();
             #[inline(always)]
-            fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                let __value =
-                    match <u32 as core::str::FromStr>::from_str(__source) {
-                        Ok(__value @ _) => __value,
-                        Err(_) => {
-                            return Err(());
-                        }
-                    };
-                return Ok(Self(__value));
+            fn from_str(source: &str) -> Result<Self, Self::Err> {
+                let value = match <u32 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value @ _) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return Ok(Self(value));
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         const impl From<PageHeader> for usize {
             #[inline(always)]
-            fn from(__value: PageHeader) -> Self {
-                return <PageHeader>::into_usize(__value);
+            fn from(value: PageHeader) -> Self {
+                return <PageHeader>::into_usize(value);
             }
         }
         #[cfg(target_pointer_width = "64")]
         const impl From<PageHeader> for isize {
             #[inline(always)]
-            fn from(__value: PageHeader) -> Self {
-                return <PageHeader>::into_isize(__value);
+            fn from(value: PageHeader) -> Self {
+                return <PageHeader>::into_isize(value);
             }
         }
         const impl From<PageHeader> for u32 {
             #[inline(always)]
-            fn from(__value: PageHeader) -> Self {
-                return <PageHeader>::into_u32(__value);
+            fn from(value: PageHeader) -> Self {
+                return <PageHeader>::into_u32(value);
             }
         }
         const impl From<PageHeader> for u64 {
             #[inline(always)]
-            fn from(__value: PageHeader) -> Self {
-                return <PageHeader>::into_u64(__value);
+            fn from(value: PageHeader) -> Self {
+                return <PageHeader>::into_u64(value);
             }
         }
         const impl From<PageHeader> for u128 {
             #[inline(always)]
-            fn from(__value: PageHeader) -> Self {
-                return <PageHeader>::into_u128(__value);
+            fn from(value: PageHeader) -> Self {
+                return <PageHeader>::into_u128(value);
             }
         }
         const impl From<PageHeader> for i64 {
             #[inline(always)]
-            fn from(__value: PageHeader) -> Self {
-                return <PageHeader>::into_i64(__value);
+            fn from(value: PageHeader) -> Self {
+                return <PageHeader>::into_i64(value);
             }
         }
         const impl From<PageHeader> for i128 {
             #[inline(always)]
-            fn from(__value: PageHeader) -> Self {
-                return <PageHeader>::into_i128(__value);
+            fn from(value: PageHeader) -> Self {
+                return <PageHeader>::into_i128(value);
             }
         }
         const impl From<PageHeader> for f64 {
             #[inline(always)]
-            fn from(__value: PageHeader) -> Self {
-                return <PageHeader>::into_f64(__value);
+            fn from(value: PageHeader) -> Self {
+                return <PageHeader>::into_f64(value);
             }
         }
         #[cfg(target_pointer_width = "16")]
         const impl TryFrom<PageHeader> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_usize(__value);
+            fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
+                return <PageHeader>::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
         const impl TryFrom<PageHeader> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_isize(__value);
+            fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
+                return <PageHeader>::try_into_isize(value);
             }
         }
         const impl TryFrom<PageHeader> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_u8(__value);
+            fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
+                return <PageHeader>::try_into_u8(value);
             }
         }
         const impl TryFrom<PageHeader> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_u16(__value);
+            fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
+                return <PageHeader>::try_into_u16(value);
             }
         }
         const impl TryFrom<PageHeader> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_i8(__value);
+            fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
+                return <PageHeader>::try_into_i8(value);
             }
         }
         const impl TryFrom<PageHeader> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_i16(__value);
+            fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
+                return <PageHeader>::try_into_i16(value);
             }
         }
         const impl TryFrom<PageHeader> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_i32(__value);
+            fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
+                return <PageHeader>::try_into_i32(value);
             }
         }
         const impl TryFrom<PageHeader> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(__value: PageHeader) -> Result<Self, Self::Error> {
-                return <PageHeader>::try_into_f32(__value);
+            fn try_from(value: PageHeader) -> Result<Self, Self::Error> {
+                return <PageHeader>::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for PageHeader {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return __f.debug_tuple("PageHeader").field(&self.0).finish();
+                return f.debug_tuple("PageHeader").field(&self.0).finish();
             }
         }
         impl core::hash::Hash for PageHeader {
             #[inline(always)]
-            fn hash<__H>(
+            fn hash<H>(
                 &self,
-                __state: &mut __H,
+                state: &mut H,
             ) where
-                __H: core::hash::Hasher,
+                H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(&self.0, __state);
+                return core::hash::Hash::hash(&self.0, state);
             }
         }
         const impl Eq for PageHeader {}
@@ -1245,1479 +1168,1399 @@ mod __page_header {
             #[inline(always)]
             fn cmp(
                 &self,
-                __that: &Self,
+                that: &Self,
             ) -> core::cmp::Ordering {
-                return self.partial_cmp(__that).unwrap();
+                return self.partial_cmp(that).unwrap();
             }
         }
-        const impl __AddRhs for PageHeader {
+        const impl AddRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                let __value = __lhs + __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                let value = lhs + rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_add(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Add<PageHeader> for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                return <PageHeader as __AddRhs>::add(self, __rhs);
+                return <PageHeader as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::AddAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) {
-                *self = <PageHeader as __AddRhs>::add(*self, __rhs);
+                *self = *self + rhs;
             }
         }
-        const impl<__T> __AddRhs for __T
+        const impl<T> AddRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: _Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                let __value = __lhs + __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                let value = lhs + rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_add(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                return match __lhs.checked_add(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Add<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                __rhs: PageData,
+                rhs: PageData,
             ) -> Self::Output {
-                return <PageData as __AddRhs>::add(self, __rhs);
+                return <PageData as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Add<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                __rhs: PageId,
+                rhs: PageId,
             ) -> Self::Output {
-                return <PageId as __AddRhs>::add(self, __rhs);
+                return <PageId as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Add<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                __rhs: PageState,
+                rhs: PageState,
             ) -> Self::Output {
-                return <PageState as __AddRhs>::add(self, __rhs);
+                return <PageState as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Add<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <u32 as __AddRhs>::add(self, __rhs);
+                return <u32 as AddRhs>::add(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::AddAssign<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: PageData,
+                rhs: PageData,
             ) {
-                *self = <PageData as __AddRhs>::add(*self, __rhs);
+                *self = *self + rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::AddAssign<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: PageId,
+                rhs: PageId,
             ) {
-                *self = <PageId as __AddRhs>::add(*self, __rhs);
+                *self = *self + rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::AddAssign<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: PageState,
+                rhs: PageState,
             ) {
-                *self = <PageState as __AddRhs>::add(*self, __rhs);
+                *self = *self + rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::AddAssign<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self = <u32 as __AddRhs>::add(*self, __rhs);
+                *self = *self + rhs;
             }
         }
-        const impl __SubRhs for PageHeader {
+        const impl SubRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                let __value = __lhs - __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                let value = lhs - rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_sub(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Sub<PageHeader> for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                return <PageHeader as __SubRhs>::sub(self, __rhs);
+                return <PageHeader as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::SubAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) {
-                *self = <PageHeader as __SubRhs>::sub(*self, __rhs);
+                *self = *self - rhs;
             }
         }
-        const impl<__T> __SubRhs for __T
+        const impl<T> SubRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: _Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                let __value = __lhs - __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                let value = lhs - rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_sub(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                return match __lhs.checked_sub(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Sub<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                __rhs: PageData,
+                rhs: PageData,
             ) -> Self::Output {
-                return <PageData as __SubRhs>::sub(self, __rhs);
+                return <PageData as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Sub<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                __rhs: PageId,
+                rhs: PageId,
             ) -> Self::Output {
-                return <PageId as __SubRhs>::sub(self, __rhs);
+                return <PageId as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Sub<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                __rhs: PageState,
+                rhs: PageState,
             ) -> Self::Output {
-                return <PageState as __SubRhs>::sub(self, __rhs);
+                return <PageState as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Sub<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <u32 as __SubRhs>::sub(self, __rhs);
+                return <u32 as SubRhs>::sub(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::SubAssign<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: PageData,
+                rhs: PageData,
             ) {
-                *self = <PageData as __SubRhs>::sub(*self, __rhs);
+                *self = *self - rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::SubAssign<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: PageId,
+                rhs: PageId,
             ) {
-                *self = <PageId as __SubRhs>::sub(*self, __rhs);
+                *self = *self - rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::SubAssign<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: PageState,
+                rhs: PageState,
             ) {
-                *self = <PageState as __SubRhs>::sub(*self, __rhs);
+                *self = *self - rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::SubAssign<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self = <u32 as __SubRhs>::sub(*self, __rhs);
+                *self = *self - rhs;
             }
         }
-        const impl __MulRhs for PageHeader {
+        const impl MulRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                let __value = __lhs * __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                let value = lhs * rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_mul(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Mul<PageHeader> for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                return <PageHeader as __MulRhs>::mul(self, __rhs);
+                return <PageHeader as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::MulAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) {
-                *self = <PageHeader as __MulRhs>::mul(*self, __rhs);
+                *self = *self * rhs;
             }
         }
-        const impl<__T> __MulRhs for __T
+        const impl<T> MulRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: _Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                let __value = __lhs * __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                let value = lhs * rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_mul(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                return match __lhs.checked_mul(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Mul<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                __rhs: PageData,
+                rhs: PageData,
             ) -> Self::Output {
-                return <PageData as __MulRhs>::mul(self, __rhs);
+                return <PageData as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Mul<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                __rhs: PageId,
+                rhs: PageId,
             ) -> Self::Output {
-                return <PageId as __MulRhs>::mul(self, __rhs);
+                return <PageId as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Mul<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                __rhs: PageState,
+                rhs: PageState,
             ) -> Self::Output {
-                return <PageState as __MulRhs>::mul(self, __rhs);
+                return <PageState as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Mul<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <u32 as __MulRhs>::mul(self, __rhs);
+                return <u32 as MulRhs>::mul(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::MulAssign<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: PageData,
+                rhs: PageData,
             ) {
-                *self = <PageData as __MulRhs>::mul(*self, __rhs);
+                *self = *self * rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::MulAssign<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: PageId,
+                rhs: PageId,
             ) {
-                *self = <PageId as __MulRhs>::mul(*self, __rhs);
+                *self = *self * rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::MulAssign<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: PageState,
+                rhs: PageState,
             ) {
-                *self = <PageState as __MulRhs>::mul(*self, __rhs);
+                *self = *self * rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::MulAssign<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self = <u32 as __MulRhs>::mul(*self, __rhs);
+                *self = *self * rhs;
             }
         }
-        const impl __DivRhs for PageHeader {
+        const impl DivRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                let __value = __lhs / __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                let value = lhs / rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_div(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Div<PageHeader> for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                return <PageHeader as __DivRhs>::div(self, __rhs);
+                return <PageHeader as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::DivAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) {
-                *self = <PageHeader as __DivRhs>::div(*self, __rhs);
+                *self = *self / rhs;
             }
         }
-        const impl<__T> __DivRhs for __T
+        const impl<T> DivRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: _Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                let __value = __lhs / __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                let value = lhs / rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_div(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                return match __lhs.checked_div(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Div<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                __rhs: PageData,
+                rhs: PageData,
             ) -> Self::Output {
-                return <PageData as __DivRhs>::div(self, __rhs);
+                return <PageData as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Div<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                __rhs: PageId,
+                rhs: PageId,
             ) -> Self::Output {
-                return <PageId as __DivRhs>::div(self, __rhs);
+                return <PageId as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Div<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                __rhs: PageState,
+                rhs: PageState,
             ) -> Self::Output {
-                return <PageState as __DivRhs>::div(self, __rhs);
+                return <PageState as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Div<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <u32 as __DivRhs>::div(self, __rhs);
+                return <u32 as DivRhs>::div(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::DivAssign<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: PageData,
+                rhs: PageData,
             ) {
-                *self = <PageData as __DivRhs>::div(*self, __rhs);
+                *self = *self / rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::DivAssign<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: PageId,
+                rhs: PageId,
             ) {
-                *self = <PageId as __DivRhs>::div(*self, __rhs);
+                *self = *self / rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::DivAssign<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: PageState,
+                rhs: PageState,
             ) {
-                *self = <PageState as __DivRhs>::div(*self, __rhs);
+                *self = *self / rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::DivAssign<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self = <u32 as __DivRhs>::div(*self, __rhs);
+                *self = *self / rhs;
             }
         }
-        const impl __RemRhs for PageHeader {
+        const impl RemRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                let __value = __lhs % __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                let value = lhs % rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_rem(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                return match __lhs.checked_rem(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Rem<PageHeader> for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                return <PageHeader as __RemRhs>::rem(self, __rhs);
+                return <PageHeader as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::RemAssign<PageHeader> for PageHeader {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) {
-                *self = <PageHeader as __RemRhs>::rem(*self, __rhs);
+                *self = *self % rhs;
             }
         }
-        const impl<__T> __RemRhs for __T
+        const impl<T> RemRhs for T
         where
-            __T: __Math + [const] __Seal + [const] core::marker::Destruct,
+            T: _Math + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                let __value = __lhs % __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                let value = lhs % rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
             type Value = PageHeader;
             #[inline(always)]
             fn checked_rem(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Option<Self::Value> {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                return match __lhs.checked_rem(__rhs) {
-                    Some(__value @ _) => PageHeader::_make(__value),
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value @ _) => PageHeader::_make(value),
                     None => None,
                 };
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Rem<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                __rhs: PageData,
+                rhs: PageData,
             ) -> Self::Output {
-                return <PageData as __RemRhs>::rem(self, __rhs);
+                return <PageData as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Rem<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                __rhs: PageId,
+                rhs: PageId,
             ) -> Self::Output {
-                return <PageId as __RemRhs>::rem(self, __rhs);
+                return <PageId as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Rem<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                __rhs: PageState,
+                rhs: PageState,
             ) -> Self::Output {
-                return <PageState as __RemRhs>::rem(self, __rhs);
+                return <PageState as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::Rem<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <u32 as __RemRhs>::rem(self, __rhs);
+                return <u32 as RemRhs>::rem(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::RemAssign<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: PageData,
+                rhs: PageData,
             ) {
-                *self = <PageData as __RemRhs>::rem(*self, __rhs);
+                *self = *self % rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::RemAssign<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: PageId,
+                rhs: PageId,
             ) {
-                *self = <PageId as __RemRhs>::rem(*self, __rhs);
+                *self = *self % rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::RemAssign<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: PageState,
+                rhs: PageState,
             ) {
-                *self = <PageState as __RemRhs>::rem(*self, __rhs);
+                *self = *self % rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::RemAssign<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self = <u32 as __RemRhs>::rem(*self, __rhs);
+                *self = *self % rhs;
             }
         }
-        const impl __BitAndRhs for PageHeader {
+        const impl BitAndRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                let __value = __lhs & __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                let value = lhs & rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAnd<PageHeader> for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                return <PageHeader as __BitAndRhs>::bitand(self, __rhs);
+                return <PageHeader as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<PageHeader> for PageHeader {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) {
-                *self = <PageHeader as __BitAndRhs>::bitand(*self, __rhs);
+                *self = *self & rhs;
             }
         }
-        const impl<__T> __BitAndRhs for __T
+        const impl<T> BitAndRhs for T
         where
-            __T: __Bit + [const] __Seal + [const] core::marker::Destruct,
+            T: Bit + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                let __value = __lhs & __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                let value = lhs & rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAnd<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: PageData,
+                rhs: PageData,
             ) -> Self::Output {
-                return <PageData as __BitAndRhs>::bitand(self, __rhs);
+                return <PageData as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAnd<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: PageId,
+                rhs: PageId,
             ) -> Self::Output {
-                return <PageId as __BitAndRhs>::bitand(self, __rhs);
+                return <PageId as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAnd<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: PageState,
+                rhs: PageState,
             ) -> Self::Output {
-                return <PageState as __BitAndRhs>::bitand(self, __rhs);
+                return <PageState as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAnd<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitAndRhs>::bitand(self, __rhs);
+                return <u32 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: PageData,
+                rhs: PageData,
             ) {
-                *self = <PageData as __BitAndRhs>::bitand(*self, __rhs);
+                *self = *self & rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: PageId,
+                rhs: PageId,
             ) {
-                *self = <PageId as __BitAndRhs>::bitand(*self, __rhs);
+                *self = *self & rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: PageState,
+                rhs: PageState,
             ) {
-                *self = <PageState as __BitAndRhs>::bitand(*self, __rhs);
+                *self = *self & rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitAndAssign<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self = <u32 as __BitAndRhs>::bitand(*self, __rhs);
+                *self = *self & rhs;
             }
         }
-        const impl __BitOrRhs for PageHeader {
+        const impl BitOrRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                let __value = __lhs | __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                let value = lhs | rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOr<PageHeader> for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                return <PageHeader as __BitOrRhs>::bitor(self, __rhs);
+                return <PageHeader as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<PageHeader> for PageHeader {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) {
-                *self = <PageHeader as __BitOrRhs>::bitor(*self, __rhs);
+                *self = *self | rhs;
             }
         }
-        const impl<__T> __BitOrRhs for __T
+        const impl<T> BitOrRhs for T
         where
-            __T: __Bit + [const] __Seal + [const] core::marker::Destruct,
+            T: Bit + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                let __value = __lhs | __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                let value = lhs | rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOr<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: PageData,
+                rhs: PageData,
             ) -> Self::Output {
-                return <PageData as __BitOrRhs>::bitor(self, __rhs);
+                return <PageData as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOr<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: PageId,
+                rhs: PageId,
             ) -> Self::Output {
-                return <PageId as __BitOrRhs>::bitor(self, __rhs);
+                return <PageId as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOr<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: PageState,
+                rhs: PageState,
             ) -> Self::Output {
-                return <PageState as __BitOrRhs>::bitor(self, __rhs);
+                return <PageState as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOr<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitOrRhs>::bitor(self, __rhs);
+                return <u32 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: PageData,
+                rhs: PageData,
             ) {
-                *self = <PageData as __BitOrRhs>::bitor(*self, __rhs);
+                *self = *self | rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: PageId,
+                rhs: PageId,
             ) {
-                *self = <PageId as __BitOrRhs>::bitor(*self, __rhs);
+                *self = *self | rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: PageState,
+                rhs: PageState,
             ) {
-                *self = <PageState as __BitOrRhs>::bitor(*self, __rhs);
+                *self = *self | rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitOrAssign<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self = <u32 as __BitOrRhs>::bitor(*self, __rhs);
+                *self = *self | rhs;
             }
         }
-        const impl __BitXorRhs for PageHeader {
+        const impl BitXorRhs for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
-                __lhs: PageHeader,
-                __rhs: PageHeader,
+                lhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = PageHeader::raw(__rhs);
-                let __value = __lhs ^ __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = PageHeader::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXor<PageHeader> for PageHeader {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) -> Self::Output {
-                return <PageHeader as __BitXorRhs>::bitxor(self, __rhs);
+                return <PageHeader as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<PageHeader> for PageHeader {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: PageHeader,
+                rhs: PageHeader,
             ) {
-                *self = <PageHeader as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = *self ^ rhs;
             }
         }
-        const impl<__T> __BitXorRhs for __T
+        const impl<T> BitXorRhs for T
         where
-            __T: __Bit + [const] __Seal + [const] core::marker::Destruct,
+            T: Bit + [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
-                __lhs: PageHeader,
-                __rhs: __T,
+                lhs: PageHeader,
+                rhs: T,
             ) -> Self::Output {
-                let __lhs = PageHeader::raw(__lhs);
-                let __rhs = __Seal::conv_page_header(__rhs);
-                let __value = __lhs ^ __rhs;
-                let __value = PageHeader::_or_panic(__value);
-                return __value;
+                let lhs = PageHeader::raw(lhs);
+                let rhs = Seal::conv_page_header(rhs);
+                let value = lhs ^ rhs;
+                let value = PageHeader::_or_panic(value);
+                return value;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXor<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: PageData,
+                rhs: PageData,
             ) -> Self::Output {
-                return <PageData as __BitXorRhs>::bitxor(self, __rhs);
+                return <PageData as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXor<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: PageId,
+                rhs: PageId,
             ) -> Self::Output {
-                return <PageId as __BitXorRhs>::bitxor(self, __rhs);
+                return <PageId as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXor<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: PageState,
+                rhs: PageState,
             ) -> Self::Output {
-                return <PageState as __BitXorRhs>::bitxor(self, __rhs);
+                return <PageState as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXor<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                return <u32 as __BitXorRhs>::bitxor(self, __rhs);
+                return <u32 as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct,
+            PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: PageData,
+                rhs: PageData,
             ) {
-                *self = <PageData as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = *self ^ rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct,
+            PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: PageId,
+                rhs: PageId,
             ) {
-                *self = <PageId as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = *self ^ rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct,
+            PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: PageState,
+                rhs: PageState,
             ) {
-                *self = <PageState as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = *self ^ rhs;
             }
         }
-        #[allow(private_bounds)]
         const impl core::ops::BitXorAssign<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct,
+            u32: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                *self = <u32 as __BitXorRhs>::bitxor(*self, __rhs);
+                *self = *self ^ rhs;
             }
         }
         const impl core::ops::Shl<u32> for PageHeader {
@@ -2726,11 +2569,11 @@ mod __page_header {
             #[track_caller]
             fn shl(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs << __rhs;
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return Self::_or_panic(value);
             }
         }
         const impl core::ops::ShlAssign<u32> for PageHeader {
@@ -2738,11 +2581,9 @@ mod __page_header {
             #[track_caller]
             fn shl_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                let __lhs = Self::raw(*self);
-                let __value = __lhs << __rhs;
-                *self = Self::_or_panic(__value);
+                *self = *self << rhs;
             }
         }
         const impl core::ops::Shr<u32> for PageHeader {
@@ -2751,11 +2592,11 @@ mod __page_header {
             #[track_caller]
             fn shr(
                 self,
-                __rhs: u32,
+                rhs: u32,
             ) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = __lhs >> __rhs;
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return Self::_or_panic(value);
             }
         }
         const impl core::ops::ShrAssign<u32> for PageHeader {
@@ -2763,345 +2604,343 @@ mod __page_header {
             #[track_caller]
             fn shr_assign(
                 &mut self,
-                __rhs: u32,
+                rhs: u32,
             ) {
-                let __lhs = Self::raw(*self);
-                let __value = __lhs >> __rhs;
-                *self = Self::_or_panic(__value);
+                *self = *self >> rhs;
             }
         }
         const impl core::ops::Not for PageHeader {
             type Output = Self;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                let __lhs = Self::raw(self);
-                let __value = !__lhs;
-                return Self::_or_panic(__value);
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
             }
         }
         impl core::fmt::Binary for PageHeader {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Binary::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
             }
         }
         impl core::fmt::Octal for PageHeader {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::Octal::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
             }
         }
         impl core::fmt::LowerHex for PageHeader {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::LowerHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
         impl core::fmt::UpperHex for PageHeader {
             #[inline(always)]
             fn fmt(
                 &self,
-                __f: &mut core::fmt::Formatter<'_>,
+                f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                let __raw = Self::raw(*self);
-                return core::fmt::UpperHex::fmt(&__raw, __f);
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
         const impl PartialEq<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct + Copy,
+            PageData: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &PageData,
+                rhs: &PageData,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <PageData as __Seal>::conv_page_header(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <PageData as Seal>::conv_page_header(*rhs);
+                return lhs == rhs;
             }
         }
         const impl PartialEq<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct + Copy,
+            PageId: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &PageId,
+                rhs: &PageId,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <PageId as __Seal>::conv_page_header(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <PageId as Seal>::conv_page_header(*rhs);
+                return lhs == rhs;
             }
         }
         const impl PartialEq<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct + Copy,
+            PageState: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &PageState,
+                rhs: &PageState,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <PageState as __Seal>::conv_page_header(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <PageState as Seal>::conv_page_header(*rhs);
+                return lhs == rhs;
             }
         }
         const impl PartialEq<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct + Copy,
+            u32: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
-                let __lhs = Self::raw(*self);
-                let __rhs = <u32 as __Seal>::conv_page_header(*__rhs);
-                return __lhs == __rhs;
+                let lhs = Self::raw(*self);
+                let rhs = <u32 as Seal>::conv_page_header(*rhs);
+                return lhs == rhs;
             }
         }
         const impl PartialOrd<PageData> for PageHeader
         where
-            PageData: [const] __Seal + [const] core::marker::Destruct + Copy,
+            PageData: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &PageData,
+                rhs: &PageData,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = <PageData as __Seal>::conv_page_header(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = <PageData as Seal>::conv_page_header(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &PageData,
+                rhs: &PageData,
             ) -> bool {
                 return Self::raw(*self)
-                    < <PageData as __Seal>::conv_page_header(*__rhs);
+                    < <PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &PageData,
+                rhs: &PageData,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <PageData as __Seal>::conv_page_header(*__rhs);
+                    <= <PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &PageData,
+                rhs: &PageData,
             ) -> bool {
                 return Self::raw(*self)
-                    > <PageData as __Seal>::conv_page_header(*__rhs);
+                    > <PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &PageData,
+                rhs: &PageData,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <PageData as __Seal>::conv_page_header(*__rhs);
+                    >= <PageData as Seal>::conv_page_header(*rhs);
             }
         }
         const impl PartialOrd<PageId> for PageHeader
         where
-            PageId: [const] __Seal + [const] core::marker::Destruct + Copy,
+            PageId: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &PageId,
+                rhs: &PageId,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = <PageId as __Seal>::conv_page_header(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = <PageId as Seal>::conv_page_header(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &PageId,
+                rhs: &PageId,
             ) -> bool {
                 return Self::raw(*self)
-                    < <PageId as __Seal>::conv_page_header(*__rhs);
+                    < <PageId as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &PageId,
+                rhs: &PageId,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <PageId as __Seal>::conv_page_header(*__rhs);
+                    <= <PageId as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &PageId,
+                rhs: &PageId,
             ) -> bool {
                 return Self::raw(*self)
-                    > <PageId as __Seal>::conv_page_header(*__rhs);
+                    > <PageId as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &PageId,
+                rhs: &PageId,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <PageId as __Seal>::conv_page_header(*__rhs);
+                    >= <PageId as Seal>::conv_page_header(*rhs);
             }
         }
         const impl PartialOrd<PageState> for PageHeader
         where
-            PageState: [const] __Seal + [const] core::marker::Destruct + Copy,
+            PageState: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &PageState,
+                rhs: &PageState,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = <PageState as __Seal>::conv_page_header(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = <PageState as Seal>::conv_page_header(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &PageState,
+                rhs: &PageState,
             ) -> bool {
                 return Self::raw(*self)
-                    < <PageState as __Seal>::conv_page_header(*__rhs);
+                    < <PageState as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &PageState,
+                rhs: &PageState,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <PageState as __Seal>::conv_page_header(*__rhs);
+                    <= <PageState as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &PageState,
+                rhs: &PageState,
             ) -> bool {
                 return Self::raw(*self)
-                    > <PageState as __Seal>::conv_page_header(*__rhs);
+                    > <PageState as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &PageState,
+                rhs: &PageState,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <PageState as __Seal>::conv_page_header(*__rhs);
+                    >= <PageState as Seal>::conv_page_header(*rhs);
             }
         }
         const impl PartialOrd<u32> for PageHeader
         where
-            u32: [const] __Seal + [const] core::marker::Destruct + Copy,
+            u32: [const] Seal + [const] core::marker::Destruct + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = <u32 as __Seal>::conv_page_header(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = <u32 as Seal>::conv_page_header(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
                 return Self::raw(*self)
-                    < <u32 as __Seal>::conv_page_header(*__rhs);
+                    < <u32 as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <u32 as __Seal>::conv_page_header(*__rhs);
+                    <= <u32 as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
                 return Self::raw(*self)
-                    > <u32 as __Seal>::conv_page_header(*__rhs);
+                    > <u32 as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &u32,
+                rhs: &u32,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <u32 as __Seal>::conv_page_header(*__rhs);
+                    >= <u32 as Seal>::conv_page_header(*rhs);
             }
         }
         const impl PartialOrd for PageHeader {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> Option<core::cmp::Ordering> {
-                let __lhs = Self::raw(*self);
-                let __rhs = Self::raw(*__rhs);
-                return PartialOrd::partial_cmp(&__lhs, &__rhs);
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) < Self::raw(*__rhs);
+                return Self::raw(*self) < Self::raw(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) <= Self::raw(*__rhs);
+                return Self::raw(*self) <= Self::raw(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) > Self::raw(*__rhs);
+                return Self::raw(*self) > Self::raw(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                __rhs: &Self,
+                rhs: &Self,
             ) -> bool {
-                return Self::raw(*self) >= Self::raw(*__rhs);
+                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
     };
 }
 #[allow(unused_imports)]
-use __page_header::PageHeader;
+use page_header::PageHeader;
 
 #[derive(Copy, Clone)]
 struct PageId(u8);

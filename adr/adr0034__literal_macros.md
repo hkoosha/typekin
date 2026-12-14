@@ -113,9 +113,9 @@ let outbound = packet!([Out]: 7); // explicit generic arguments, `const` item
     path names one type, so the name is unique in the crate, and it changes only when the path does. Modules are joined
     by `__`, not `_`: snake_case identifiers hold no `__`, which keeps the name injective (`crate::a_b::Port` and
     `crate::a::b::Port` do not meet).
-- The macro's plumbing (the exported `macro_rules!`, the guard, and text's hidden items below) keeps `__` names: it
-  exists only for the macro's expansion in the caller's crate, unlike the documented published items other types read
-  (`WITHIN_*`, ADR 0026; `TEXT_*`, ADR 0030).
+- The macro's plumbing (the exported `macro_rules!`, the guard, and text's hidden items below) keeps `__` names by
+  default. `with = human_readable` removes the leading prefix, not the hash or `lit_path` separators. These names exist
+  only for expansion, unlike the documented published items other types read (`WITHIN_*`, ADR 0026; `TEXT_*`, ADR 0030).
 
 ### Text
 

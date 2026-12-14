@@ -6,10 +6,11 @@
 //! `make_clamped` and, for integers, `from_f64_clamped`.
 
 /// A colour channel, every `u8`.
-#[typekin::integral(domain = ..=255)]
+#[typekin::integral(domain = ..=255, with = human_readable)]
 pub struct Channel(u16);
 
 #[typekin::integral(
+    with = human_readable,
     domain = ..=100,
     friend = [
         _(Channel) -> Rescale,
@@ -19,10 +20,15 @@ pub struct Channel(u16);
 pub struct Percent(u8);
 
 /// `round = floor`: only the greatest `u8` reaches 9.
-#[typekin::integral(domain = ..=9, round = floor, friend = _(u8) -> Rescale)]
+#[typekin::integral(
+    domain = ..=9,
+    round = floor,
+    friend = _(u8) -> Rescale,
+    with = human_readable,
+)]
 pub struct Digit(u8);
 
-#[typekin::float(domain = 0.0..=1.0)]
+#[typekin::float(domain = 0.0..=1.0, with = human_readable)]
 pub struct Unit(f64);
 
 fn main() {

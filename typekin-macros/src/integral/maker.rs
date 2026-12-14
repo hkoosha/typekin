@@ -9,10 +9,7 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
-use quote::{
-    ToTokens,
-    format_ident,
-};
+use quote::ToTokens;
 use syn::ext::IdentExt as _;
 use syn::visit_mut::VisitMut as _;
 use syn::{
@@ -95,6 +92,7 @@ use crate::zmachinery::zz_names::{
 };
 use crate::zmachinery::zz_quote::{
     Emission,
+    generated,
     quote,
     quote_into,
 };
@@ -136,6 +134,7 @@ pub(crate) fn ekran(
     mut item: ItemStruct,
 ) -> syn::Result<TokenStream> {
     attr.derived_default = take_derive(&mut item.attrs, StdTrait::Default)?;
+    let mut envelope = Envelope::new(&*attr, &item, &item.vis);
     let target = IntegralTarget::new(item.ident.clone(), item.generics.clone());
     let attributes = declaration_attributes(&attr, &target);
     let field = value_field(&item)?;
@@ -144,8 +143,7 @@ pub(crate) fn ekran(
     attr.visible_value = !is_private(&field_visibility);
     // A generic item keeps the module-wide import: its parameters must win
     // over the caller's items of their names, also in callbacks.
-    let hidden = attr.hide_in.module_for(&item.ident).is_some();
-    if hidden && !target.has_generics() {
+    if envelope.is_hidden() && !target.has_generics() {
         attr.validation.isolate_callbacks();
     }
     attr.settle(raw)?;
@@ -153,7 +151,6 @@ pub(crate) fn ekran(
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
     check_attributes(&item, &LINT_ATTRIBUTES, &ITEM_ATTRS, attr.flags)?;
 
-    let mut envelope = Envelope::new(&*attr, &item, &item.vis);
     envelope.prepare(&mut item, attr.tree.as_ref())?;
     envelope.callers(attr.callers());
     if target.has_generics() {
@@ -496,7 +493,7 @@ impl IntegralTarget {
     ) -> TokenStream {
         let name = &parameter.ident;
         let type_name = self.ident.unraw();
-        let marker = format_ident!("__Typekin{type_name}Const{index}");
+        let marker = generated(&format!("__Typekin{type_name}Const{index}"));
         let ty = &parameter.ty;
         if self.uses_generic_names(ty.to_token_stream()) {
             // A nightly const type may itself depend on another
@@ -659,7 +656,7 @@ impl IntegralTarget {
     }
 
     pub(crate) fn layout_assertion(&self) -> Ident {
-        return format_ident!("__TYPEKIN_LAYOUT_ASSERT");
+        return generated("__TYPEKIN_LAYOUT_ASSERT");
     }
 
     /// `Self` built from `raw`, which validation accepted or a proof showed
@@ -974,7 +971,7 @@ impl Ctx {
         let fp_or_panic = parse_quote! { Self::#or_panic };
         let raw = names.get(IntegralName::RawFn);
         let raw_fn = parse_quote! { Self::#raw };
-        let rhs_ty = format_ident!("__T");
+        let rhs_ty = generated("__T");
         let runtime = cfg.rt.clone().map(|rt| {
             let protocol = RuntimeProtocol {
                 rt,

@@ -1,5 +1,6 @@
 /// A position: differences are plain `f32`, and positions cannot be added.
 #[typekin::point(
+    with = human_readable,
     konst = none,
     produce = f32,
 )]

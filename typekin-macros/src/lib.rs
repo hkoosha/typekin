@@ -64,6 +64,11 @@ mod ztests;
 ///   (`konst = nightly` stays separate): the `step` profile,
 ///   `storage = pattern`, `funnel_shl`/`funnel_shr`, and for floats
 ///   `core::fNN::math`
+/// - `with = human_readable`: omit the reserved `__` prefix from generated
+///   names, including the private module, helper items and parameters.
+///   Use it to read expansions. This makes collisions with surrounding
+///   names more likely; leave it off for normal use. Caller-supplied names
+///   and strings are not rewritten.
 /// - `produce = CALLBACK(_) -> Type`: operators output `CALLBACK(raw)`, the
 ///   raw result, computed with the slot's arithmetic but never validated as
 ///   `Self` (a point's difference need not be a position); the target
@@ -104,10 +109,10 @@ mod ztests;
 /// private `MarkerTreeRoot` seal stays generated, while its nodes are
 /// re-exported beside the annotated item.
 ///
-/// The item and its generated code live in a private module named `__` plus
-/// the snake-cased type name and are re-exported at the call site, so the
-/// tuple constructor and a private field stay unreachable even from the
-/// defining module. No configuration turns this off: code that reached the
+/// The item and its generated code live in a private module (by default
+/// `__` plus the snake-cased type name) and are re-exported at the call
+/// site, so the tuple constructor and a private field stay unreachable from
+/// the defining module. No configuration turns this off: code that reached the
 /// field could store a value outside the domain, which the generated code
 /// trusts.
 ///
@@ -1074,8 +1079,9 @@ pub fn saturating(
 /// - **Required item:** a non-generic, safe, empty trait without supertraits.
 ///   It is the root seal.
 /// - **Required attribute:** one or more marker nodes.
-/// - **Optional attribute:** `without = FLAG | [FLAG, ...]`, anywhere among the
-///   nodes.
+/// - **Optional attributes:** `without = FLAG | [FLAG, ...]` and
+///   `with = human_readable`, anywhere among the nodes. The seal and
+///   node names are always the caller's.
 ///
 /// A node is `[visibility] Name` for a leaf or `[visibility] Name { ENTRY, ...
 /// }` for a branch, where an entry is a child node or an associated type.
@@ -1162,8 +1168,9 @@ pub fn tree(
 ///   names (`name`), or always the raw value (`value`)
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `hash`,
-///   `debug`, and `make_value` (on by default), `display` and `rt` (off by
-///   default)
+///   `debug`, and `make_value` (on by default), `display`, `rt`, and
+///   `human_readable` (off by default). Set `human_readable` on the root
+///   for both the enum and the value type.
 /// - `integral = [INTEGRAL_CONFIGURATION]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `unsafe_code = allow | deny`, `noun = "words"`, and `message = "words"`
@@ -1232,7 +1239,7 @@ pub fn bitflag(
 ///   as in [`integral`]
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, and `values_struct` (on by default), `non_zero`, `ord`,
-///   `rt`, and `serde` (off by default)
+///   `rt`, `serde`, and `human_readable` (off by default)
 ///
 /// A field is `bool` (one bit), a fixed-width primitive integer (exactly its
 /// width), or a typekin integer type (an integral wrapper, a bitflag value
@@ -1365,6 +1372,7 @@ pub fn packed(
 ///   as in [`integral`]
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
+///   (`human_readable` as in [`integral`])
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
 ///   macro (below)
@@ -1621,6 +1629,7 @@ pub fn text(
 /// - `value = Type`, `seal = Ident`, and `conversion = Ident`
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `scope = self | _ | [visibility] module_name`
+/// - `with = human_readable` as in [`integral`]
 ///
 /// `SPEC` is `conversion(Source) -> Capability | [Capability, ...]`.
 /// Omitting `scope` emits the protocol in an anonymous `const` scope.

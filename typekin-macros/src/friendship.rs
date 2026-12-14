@@ -22,6 +22,11 @@ use syn::{
     Type,
 };
 
+use crate::zmachinery::zz_flags::{
+    Flag,
+    FlagRow,
+    FlagSettings,
+};
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -45,6 +50,7 @@ use crate::zmachinery::zz_names::{
     check_beside,
 };
 use crate::zmachinery::zz_quote::{
+    Readable,
     quote,
     quote_into,
     quote_spanned,
@@ -115,12 +121,29 @@ impl NameKey for FriendsName {
     }
 }
 
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+enum FriendsFlag {
+    HumanReadable,
+}
+
+impl Flag for FriendsFlag {
+    const ROWS: &'static [FlagRow<Self>] =
+        &[FlagRow::off(Self::HumanReadable, "human_readable")];
+
+    fn index(self) -> u32 {
+        return self as u32;
+    }
+}
+
+const _: () = assert!(FriendsFlag::ROWS[0].flag as usize == 0);
+
 pub(crate) struct Cfg {
     relation: Option<Type>,
     value: Option<Type>,
     /// `seal` and `conversion`.
     names: Names<FriendsName>,
     scope: Option<Scope>,
+    settings: FlagSettings<FriendsFlag>,
     /// One entry per source: repeated declarations name one conversion.
     friends: BTreeSet<Friend>,
 }
@@ -307,6 +330,7 @@ impl Parse for Cfg {
             value: None,
             names: Names::default(),
             scope: None,
+            settings: FlagSettings::default(),
             friends: BTreeSet::new(),
         };
 
@@ -321,6 +345,8 @@ impl Parse for Cfg {
                     this.names.choose(FriendsName::Conversion, stream.parse()?);
                 }
                 Key::Scope => this.scope = Some(stream.parse()?),
+                Key::With => this.settings.parse(stream, true)?,
+                Key::Without => this.settings.parse(stream, false)?,
                 Key::Friend => {
                     for declared in one_or_list(stream)? {
                         this.declare(declared)?;
@@ -421,6 +447,17 @@ pub(crate) fn ekran(
 
     let names = friendship.resolved_names(&target, &scope);
     check_seal(&friendship, &names, &target, &scope)?;
+    let _readable = friendship
+        .settings
+        .flag(FriendsFlag::HumanReadable)
+        .filter(|(on, _)| *on)
+        .map(|_| {
+            Readable::enter(BTreeSet::from([
+                target.to_string(),
+                names.get(FriendsName::Seal).to_string(),
+                names.get(FriendsName::Make).to_string(),
+            ]))
+        });
     let types =
         FriendshipTypes::new(&friendship, &target, scope.module().is_some());
     let constructor = emit_constructor(&names, &types, &visibility);

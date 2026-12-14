@@ -1,9 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use quote::{
-        format_ident,
-        quote,
-    };
+    use quote::quote;
 
     use crate::integral::maker::ekran;
     use crate::zmachinery::zz_values::{
@@ -55,18 +52,14 @@ mod tests {
     fn automatic_usize_friend_uses_defaults_only_at_16_and_32_bits() {
         let cfg = syn::parse_quote! { konst = none, with = rt };
         let item = syn::parse_quote! { struct Word(u32); };
-        let expansion = ekran(Box::new(cfg), item).unwrap().to_string();
-        for name in [
-            "Make",
-            "TryMake",
-        ] {
-            let capability = format_ident!("{name}");
-            let implementation = quote! {
-                #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-                impl ::typekin::rt::#capability<Word, __Token> for ::core::primitive::usize {}
-            };
-            assert!(expansion.contains(&implementation.to_string()), "{name}");
-        }
+        let expansion = ekran(Box::new(cfg), item);
+        assert!(expansion.is_ok());
+        let expansion = expansion.unwrap().to_string();
+        let grant = quote! {
+            #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+            impl ::typekin::rt::Grant<(__Token, ::core::primitive::usize)> for Word
+        };
+        assert!(expansion.contains(&grant.to_string()), "{expansion}");
         assert!(!expansion.contains("fn _try_make ("));
     }
 }

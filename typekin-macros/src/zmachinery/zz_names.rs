@@ -14,6 +14,7 @@ use proc_macro2::{
 };
 use syn::ext::IdentExt as _;
 
+use crate::zmachinery::zz_quote::generated_spanned;
 use crate::zmachinery::zz_runner::MkErr as _;
 
 /// One family's name keys: `IntegralName`, `BitflagName`, `TextName`,
@@ -101,7 +102,7 @@ impl<K: NameKey> ResolvedNames<K> {
             return name.clone();
         }
 
-        return Ident::new(
+        return generated_spanned(
             &key.default_name(&self.owner),
             key.default_span(&self.owner),
         );

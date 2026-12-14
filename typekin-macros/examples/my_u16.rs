@@ -1,4 +1,5 @@
 #[typekin::integral(
+    with = human_readable,
     konst = none,
     tree = Unit {
         Byte,
