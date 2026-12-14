@@ -13,7 +13,11 @@ impl MyFriend {
     }
 }
 
+// Bit-part reads remain inherent and stable-const, even without the prelude.
+const HIGH_BYTE: u8 = MyU32WithRt::make(0x1234_5678).byte3();
+
 fn main() {
+    assert_eq!(HIGH_BYTE, 0x12);
     let lhs = 0b1101u32;
     let rhs = 0b0110u32;
 

@@ -1,7 +1,7 @@
 # ADR 0018: Integral API surface
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-14)
 - Related: `typekin-macros/src/integral/items.rs` (`make_fn_make`, `makes_raw`, `make_fn_make_try`, `make_map`,
   `make_fn_raw`, `make_fn_conv_into`, `make_fn_conv_try_into_lossless`, `make_fn_conv_try_into_lossy`,
   `ekran_bit_access_items`), `typekin-macros/src/integral/impls.rs` (`make_from_str`, `make_cast_impls`,
@@ -27,9 +27,11 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 
 - **`try_make(raw) -> Result<Self, Raw>`** validates and returns the rejected raw value; under `error = Name` it returns
   the generated error instead (ADR 0007). It is `const` for an unvalidated type, and by `konst` otherwise (ADR 0010).
-- **`make(raw) -> Self`** exists on every unvalidated wrapper and on no validated one: the primitive, and every
-  primitive that casts into it safely, is then a `Make` friend (ADR 0024), also where the primitive is declared a `Math`
-  friend. It calls the unvalidated `_or_panic` directly rather than through the friend protocol, so it stays `const`.
+- **`make(raw) -> Self`** exists on every unvalidated wrapper and on no validated one. The primitive (even when declared
+  a `Math` friend) and every primitive that casts into it safely are then `Make` friends (ADR 0024). An automatic
+  integer friend exists only at the pointer widths where the cast is lossless; it needs no range test there. An explicit
+  `Make` on a wider primitive still checks for narrowing. `make` calls the unvalidated `_or_panic` directly rather than
+  through the friend protocol, so it stays `const`.
 - **Constructors have no switches.** `try_make` and the `_or_panic` helper exist on every wrapper, and `of` and `try_of`
   (ADR 0024) on every one but a packed record's integral core (ADR 0029); no flag removes one (ADR 0022).
 - **`map(f)` and `try_map(f)`** apply a closure to the raw value and validate the result once: `map` returns `Self` and
@@ -68,14 +70,20 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 
 ### Conversions
 
-- **A trait flag holds its inherent functions.** `into` is `From<Self> for P` and every `into_*`; `try_into` is
-  `TryFrom<Self> for P` and every `try_into_*`, lossless or not (`FALLIBLE_CONVERSIONS`). Each trait impl forwards to
-  its function, so the two never exist apart.
+- **A trait flag holds its named functions.** `into` selects `From<Self> for P` and the corresponding `into_*`;
+  `try_into` selects the fallible `TryFrom<Self> for P` impls and the `try_into_*` methods, lossless or not
+  (`FALLIBLE_CONVERSIONS`). The named functions are inherent in the inline expansion.
 - **The impls sit on the primitive.** `From` and `TryFrom` are implemented for the target, and core's blanket impls give
   the wrapper `Into` and `TryInto`, so both `u8::from(percent)` and `percent.into()` compile. The orphan rule allows
   them for a generic wrapper too: the wrapper is local and is the trait's type parameter. A generated `From` brings
   core's `TryFrom<Error = Infallible>` for its pair, so the user cannot write a fallible one there (as with ADR 0024's
   friends); `without = into` frees the pair. There is no ingress `TryFrom<P> for Self`; `try_make` is that API.
+- **One lossless cast per target.** Inline, `From<W> for P` calls the wrapper's inherent `const fn into_*`. With
+  `with = rt`, `From<W> for P` does the cast instead, and the wrapper opts into one runtime trait per selected target at
+  exactly the same widths (ADR 0038). For example, `IntoU64: Typekin + Into<u64>` supplies `into_u64` by calling
+  `Into::<u64>::into(self)`, which core forwards to `u64::from`. A user-written conversion does not opt into the name.
+  This selection is independent of `try_into`: `limit` keeps its lossless methods and bitflag values get no float
+  targets.
 - **Lossless conversions read the domain.** A primitive target gets `into_*`, `From` and the lossless `try_into_*` at
   each pointer width (ADR 0003) where it holds every value the wrapper can hold: the raw type's range, or, with a
   private value field, the bounds of the API domain's `Within` form (`Maker::held`; ADR 0026; `refine` does not narrow
@@ -122,7 +130,8 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 
 - **Bit-part accessors** (flag `bit_access`; unsigned reprs only): the parts `byte{i}`, `word{i}`, `dword{i}`,
   `qword{i}`, numbered least-significant first, endian-independent, each behind the pointer widths that have it for
-  `usize`. A part as wide as the repr (`byte0` on `u8`) is kept. The block is emitted only when it has a part:
+  `usize`. A part as wide as the repr (`byte0` on `u8`) is kept. Like `raw()`, these stay inherent `const fn`s on stable
+  even with `with = rt`, without a prelude import. The block is emitted only when it has a part:
 
   ``` rust
   let it = My32::make(0xa1_b2_c3_d4);
@@ -203,6 +212,9 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 ## Consequences
 
 - Chains with a forbidden intermediate panic even when the final value is valid; use `map`/`try_map`.
+- With `with = rt`, import `typekin::rt::prelude::*` (or the target trait) for `x.into_u64()` and its siblings.
+  `u64::from(x)` and `x.into()` need no runtime import. The named lossless conversions are no longer `const` on stable
+  in this mode; use `konst = nightly` with `rt_nightly` for constant calls. `raw()` and bit-part access are unaffected.
 - Validation costs a check on every operator, in every build (ADR 0009); README "The Catch" shows a validator that
   compiles to a no-op outside debug builds where the invariant is a development-time diagnostic.
 - Every wrapper exposes its value; there is no opaque wrapper. A type that must not reveal its number is not a typekin

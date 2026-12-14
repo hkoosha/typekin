@@ -73,27 +73,7 @@ mod __my_u16 {
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl __Make for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> MyU16 {
-                let wide = self;
-                let raw = wide as u16;
-                if !(wide as u128 <= u16::MAX as u128) {
-                    core::panic!("MyU16: value rejected")
-                }
-                return MyU16::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<MyU16, u16> {
-                let wide = self;
-                let raw = wide as u16;
-                if !(wide as u128 <= u16::MAX as u128) {
-                    return Err(raw);
-                }
-                return MyU16::_try_make(raw);
-            }
-        }
+        impl __Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub trait __AddRhs {
@@ -712,7 +692,6 @@ mod __my_u16 {
         impl MyU16 {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn of<__T>(it: __T) -> MyU16
             where

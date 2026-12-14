@@ -1,3 +1,5 @@
+use core::marker::PhantomData;
+
 /// A friend that can hold values outside `Level`'s domain.
 pub(crate) struct Big(pub(crate) u16);
 
@@ -113,3 +115,63 @@ pub(crate) enum Access {
     Read = 0b01,
     Write = 0b10,
 }
+
+pub(crate) trait Direction {}
+pub(crate) struct Inbound;
+impl Direction for Inbound {}
+
+pub(crate) struct Step(pub(crate) Box<u32>);
+
+fn step_raw(step: Step) -> u32 {
+    return *step.0;
+}
+
+#[typekin::integral(with = rt, friend = step_raw(Step) -> Math)]
+pub(crate) struct SeqPoint<D: Direction>(u32);
+
+pub(crate) struct Other<D: Direction>(
+    pub(crate) u32,
+    pub(crate) PhantomData<D>,
+);
+
+impl<D: Direction> core::ops::Sub<Other<D>> for SeqPoint<D> {
+    type Output = i64;
+
+    fn sub(
+        self,
+        rhs: Other<D>,
+    ) -> i64 {
+        return i64::from(self.raw()) - i64::from(rhs.0);
+    }
+}
+
+impl<D: Direction> core::ops::SubAssign<Other<D>> for SeqPoint<D> {
+    fn sub_assign(
+        &mut self,
+        rhs: Other<D>,
+    ) {
+        *self -= rhs.0;
+    }
+}
+
+impl<D: Direction> core::ops::Add<Other<D>> for SeqPoint<D> {
+    type Output = Self;
+
+    fn add(
+        self,
+        rhs: Other<D>,
+    ) -> Self {
+        return self + rhs.0;
+    }
+}
+
+#[typekin::integral(
+    with = rt,
+    without = [self_math, assign],
+    friend = _(Big) -> Bit,
+)]
+pub(crate) struct Selective(u16);
+
+/// A checked sum stays a multiple of three; a wrapping sum need not.
+#[typekin::integral(domain = mul(3), with = rt)]
+pub(crate) struct Triple(u8);

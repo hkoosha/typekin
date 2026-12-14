@@ -139,6 +139,65 @@ mod conversions {
     use super::*;
 
     #[test]
+    fn lossless_conversion_through_the_prelude_and_a_generic_bound() {
+        let value = Count::make(u32::MAX);
+        assert_eq!(value.into_u64(), u64::from(u32::MAX));
+        assert_eq!(to_u64(value), u64::from(u32::MAX));
+    }
+
+    #[test]
+    fn domain_makes_a_wide_raw_type_lossless() {
+        #[typekin::limit(domain = ..=255, with = rt)]
+        struct Octet(u128);
+
+        let value = Octet::MAX;
+        assert_eq!(value.into_u8(), u8::MAX);
+        assert_eq!(u8::from(value), u8::MAX);
+        assert_eq!(Into::<u8>::into(value), u8::MAX);
+    }
+
+    #[test]
+    fn integer_to_float_preserves_an_exact_boundary() {
+        let value = Count::make(u32::MAX);
+        assert_eq!(value.into_f64(), f64::from(u32::MAX));
+        assert_no_method!(Count, into_f32);
+        assert_not_impl!(Count: IntoF32);
+    }
+
+    #[test]
+    fn a_domain_wider_than_u8_has_no_lossless_method() {
+        assert_no_method!(Load, into_u8);
+        assert_not_impl!(Load: IntoU8);
+    }
+
+    #[test]
+    fn refinement_does_not_grant_a_lossless_conversion() {
+        #[typekin::integral(domain = ..=256, refine = ..=255, with = rt)]
+        struct Refined(u16);
+
+        assert_no_method!(Refined, into_u8);
+        assert_not_impl!(Refined: Into<u8>);
+    }
+
+    #[test]
+    fn a_user_conversion_does_not_opt_in_to_the_method() {
+        #[typekin::integral(with = rt, without = into)]
+        struct Manual(u16);
+
+        impl From<Manual> for u64 {
+            fn from(value: Manual) -> Self {
+                return u64::from(value.raw());
+            }
+        }
+
+        let value = Manual::make(u16::MAX);
+        assert_eq!(u64::from(value), u64::from(u16::MAX));
+        assert_eq!(Into::<u64>::into(value), u64::from(u16::MAX));
+        assert_not_impl!(Manual: IntoU64);
+        assert_no_method!(Manual, into_u64);
+    }
+
+    #[test]
     fn try_into_converts_a_value_that_fits() {
         let load = Load::try_make(200).unwrap();
         assert_eq!(to_u8(load), Ok(200), "{load:?}");
@@ -164,6 +223,18 @@ mod conversions {
         let too_large: Result<u8, ()> = too_large.try_into();
         assert_eq!(fits, Ok(200));
         assert_eq!(too_large, Err(()));
+    }
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+mod pointer_width_64 {
+    use super::*;
+
+    #[test]
+    fn a_word_fits_both_pointer_targets() {
+        let word = Count::make(u32::MAX);
+        assert_eq!(word.into_usize(), u32::MAX as usize);
+        assert_eq!(word.into_isize(), u32::MAX as isize);
     }
 }
 
@@ -263,6 +334,13 @@ mod inherent {
     use crate::*;
 
     #[test]
+    fn standard_conversion_needs_no_runtime_import() {
+        let value = Count::make(u32::MAX);
+        assert_eq!(u64::from(value), u64::from(u32::MAX));
+        assert_eq!(Into::<u64>::into(value), u64::from(u32::MAX));
+    }
+
+    #[test]
     fn forwards_are_no_inherent_methods_under_rt() {
         assert_no_method!(Load, count_ones);
         assert_no_method!(Load, checked_wrapping_add);
@@ -272,6 +350,7 @@ mod inherent {
     #[test]
     fn conversions_are_no_inherent_methods_under_rt() {
         assert_no_method!(Load, try_into_u8);
+        assert_no_method!(Count, into_u64);
     }
 
     #[test]

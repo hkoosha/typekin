@@ -98,27 +98,7 @@ mod __my_u32 {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        const impl __Make for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> MyU32 {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    core::panic!("MyU32: value rejected")
-                }
-                return MyU32::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<MyU32, u32> {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    return Err(__raw);
-                }
-                return MyU32::_try_make(__raw);
-            }
-        }
+        const impl __Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub const trait __AddRhs {
@@ -811,7 +791,6 @@ mod __my_u32 {
         impl MyU32 {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub const fn of<__T>(__it: __T) -> MyU32
             where

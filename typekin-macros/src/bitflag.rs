@@ -1902,7 +1902,8 @@ impl Maker {
             construction: None,
             konst: self.cfg.int.konst_friendship(),
             runtime,
-        });
+        })
+        .tokens;
     }
 
     /// The root protocol under `with = rt`: the runtime's traits for the
@@ -2138,6 +2139,15 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
         return content.span().fail(
             "bitflag integral configuration only supports the default profile",
         );
+    }
+    for flag in [
+        IntegralFlag::Clone,
+        IntegralFlag::Copy,
+    ] {
+        if let Some((_, span)) = int.explicit_flag(flag) {
+            return span
+                .fail("bitflag value types are always `Clone` and `Copy`");
+        }
     }
     int.resolve()?;
     match int.wide.storage {

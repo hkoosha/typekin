@@ -132,27 +132,7 @@ mod __page_header {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        const impl __Make for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> PageHeader {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    core::panic!("PageHeader: value rejected")
-                }
-                return PageHeader::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<PageHeader, u32> {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    return Err(__raw);
-                }
-                return PageHeader::_try_make(__raw);
-            }
-        }
+        const impl __Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub(super) const trait __AddRhs {
@@ -787,7 +767,6 @@ mod __page_header {
         impl PageHeader {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub const fn of<__T>(__it: __T) -> PageHeader
             where

@@ -1,3 +1,4 @@
+use typekin::rt::prelude::*;
 use typekin::rt::{
     Arith,
     Sequential,
@@ -56,6 +57,20 @@ mod primitive {
     fn checked_form_rejects_a_missing_result() {
         let (lhs, zero) = (Level::try_make(7).unwrap(), 0_u8);
         assert_eq!(lhs.checked_div(zero), None, "{lhs:?} / {zero}");
+        assert_eq!(Level::checked_rem(lhs, zero), None, "{lhs:?} % {zero}");
+    }
+
+    #[test]
+    fn checked_all_includes_infallible_but_not_disabled_operators() {
+        #[typekin::wrapping(with = [rt, checked_all])]
+        struct Cycle(u8);
+
+        let max = Cycle::make(u8::MAX);
+        assert_eq!(max.checked_add(Cycle::make(1)).map(Cycle::raw), Some(0));
+        assert_eq!(max.checked_not().map(Cycle::raw), Some(0));
+        assert_eq!(Cycle::checked_bitor(max, 1_u8), Some(max));
+        crate::assert_no_method!(Cycle, checked_neg);
+        crate::assert_no_method!(Ring, checked_add);
     }
 
     #[test]
@@ -94,6 +109,21 @@ mod unary_and_shift {
     fn checked_shift_rejects_an_invalid_result() {
         let (offset, amount) = (Offset::try_make(50).unwrap(), 2);
         assert_eq!(offset.checked_shl(amount), None, "{offset:?} << {amount}");
+    }
+
+    #[test]
+    fn checked_shifts_reject_the_width() {
+        let point = SeqPoint::<Inbound>::make(1);
+        assert_eq!(point.checked_shl(31).unwrap().raw(), 1 << 31);
+        assert!(point.checked_shl(32).is_none());
+        assert!(SeqPoint::checked_shr(point, 32).is_none());
+    }
+
+    #[test]
+    fn checked_negation_rejects_the_signed_minimum() {
+        assert_eq!(SignedSeq::make(i8::MIN).checked_neg(), None);
+        let negated = SignedSeq::checked_neg(SignedSeq::make(-1));
+        assert_eq!(negated.map(SignedSeq::raw), Some(1));
     }
 }
 
@@ -212,6 +242,8 @@ mod reported {
             (Meter::try_make(60).unwrap(), Meter::try_make(70).unwrap());
         let sum = lhs + rhs;
         assert_eq!(sum.unwrap_err(), MeterError::Invalid(130));
+        let checked: Option<Meter> = Meter::checked_add(lhs, rhs);
+        assert_eq!(checked, None);
     }
 
     #[test]
@@ -233,6 +265,7 @@ mod produce {
             (Mark::try_make(60).unwrap(), Mark::try_make(70).unwrap());
         let sum: u8 = lhs + rhs;
         assert_eq!(sum, 130, "{lhs:?} + {rhs:?}");
+        assert_eq!(lhs.checked_add(rhs), Some(130));
     }
 
     #[test]
@@ -244,6 +277,8 @@ mod produce {
         );
         let (below, above): (bool, bool) = (lhs + small, lhs + large);
         assert_eq!((below, above), (false, true), "{lhs:?}");
+        assert_eq!(Score::checked_add(lhs, small), Some(false));
+        assert_eq!(lhs.checked_add(large), Some(true));
     }
 }
 
@@ -321,5 +356,195 @@ mod friends {
     fn bitflag_root_combines_with_its_bit_friend() {
         let (flag, bits) = (Access::Read, 0b100_u8);
         assert_eq!((flag | bits).raw(), 0b101, "{flag:?} | {bits}");
+    }
+}
+
+#[cfg(test)]
+mod caller_operators {
+    use core::marker::PhantomData;
+    use core::ops::{
+        AddAssign,
+        Mul,
+        Sub,
+        SubAssign,
+    };
+
+    use super::*;
+    use crate::assert_not_impl;
+
+    #[test]
+    fn generated_and_caller_subtraction_keep_their_outputs() {
+        let point = SeqPoint::<Inbound>::make(10);
+        assert_eq!((point - SeqPoint::make(2)).raw(), 8);
+        assert_eq!((point - 3).raw(), 7);
+        assert_eq!((point - Step(Box::new(4))).raw(), 6);
+        let distance: i64 = point - Other(13, PhantomData);
+        assert_eq!(distance, -3);
+    }
+
+    #[test]
+    fn operand_markers_preserve_lifetimes_const_parameters_and_bounds() {
+        #[typekin::integral(with = rt, without = self_bit)]
+        struct Tagged<'a, T, const N: usize>(u32)
+        where
+            T: ?Sized + 'a;
+
+        type Label = Tagged<'static, str, 3>;
+        let value = Label::make(7);
+        let mask = 3_u32;
+        assert_eq!((value + value).raw(), 14);
+        assert_eq!((value & mask).raw(), 3);
+        assert_not_impl!(Label: core::ops::BitAnd<Label>);
+    }
+
+    #[test]
+    fn generic_checked_add_consumes_friends_and_infers_the_token() {
+        let point = SeqPoint::<Inbound>::make(10);
+        assert_eq!(point.checked_add(SeqPoint::make(2)).unwrap().raw(), 12);
+        assert_eq!(SeqPoint::checked_add(point, 3_u32).unwrap().raw(), 13);
+        assert_eq!(point.checked_add(Step(Box::new(4))).unwrap().raw(), 14);
+        let overflow = SeqPoint::checked_add(point, Step(Box::new(u32::MAX)));
+        assert!(overflow.is_none());
+    }
+
+    #[test]
+    fn caller_and_generated_assignment_coexist() {
+        let mut point = SeqPoint::<Inbound>::make(20);
+        point -= SeqPoint::make(2);
+        point -= 3;
+        point -= Step(Box::new(4));
+        point -= Other(5, PhantomData);
+        assert_eq!(point.raw(), 6);
+    }
+
+    #[test]
+    fn caller_add_returning_self_grants_no_assignment() {
+        let point = SeqPoint::<Inbound>::make(10) + Other(3, PhantomData);
+        assert_eq!(point.raw(), 13);
+        assert_not_impl!(SeqPoint<Inbound>: AddAssign<Other<Inbound>>);
+    }
+
+    #[test]
+    fn make_and_bit_friends_do_not_gain_arithmetic() {
+        assert_not_impl!(Level: Sub<Big>);
+        assert_not_impl!(Level: core::ops::BitOr<Big>);
+        assert_not_impl!(Selective: Sub<Big>);
+        assert_eq!((Selective::make(1) | Big(2)).raw(), 3);
+    }
+
+    #[test]
+    fn disabling_same_type_math_keeps_primitive_math() {
+        assert_not_impl!(Selective: Sub<Selective>);
+        assert_eq!((Selective::make(10) - 3).raw(), 7);
+    }
+
+    #[test]
+    fn assignments_respect_flags_reporting_and_output() {
+        assert_not_impl!(Selective: SubAssign<u16>);
+        assert_not_impl!(Gauge: AddAssign<Gauge>);
+        assert_not_impl!(Mark: AddAssign<Mark>);
+        assert_not_impl!(Score: AddAssign<Score>);
+    }
+
+    #[test]
+    fn sequential_does_not_gain_multiplication() {
+        assert_not_impl!(Seq: Mul<Seq>);
+        crate::assert_no_method!(Seq, checked_mul);
+    }
+}
+
+#[cfg(test)]
+mod proof_dispatch {
+    use super::*;
+    use crate::fx_domain::EnumeratedEvenRt;
+
+    #[test]
+    fn same_type_proof_does_not_skip_friend_validation() {
+        let two = EnumeratedEvenRt::try_make(2).unwrap();
+        assert_eq!(two.checked_add(two).map(EnumeratedEvenRt::raw), Some(4));
+        assert_eq!(two.checked_add(1_u8), None);
+        crate::assert_panics(move || two + 1_u8);
+    }
+
+    #[test]
+    fn friend_override_coexists_with_same_type_default() {
+        let six = EnumeratedEvenRt::try_make(6).unwrap();
+        let two = EnumeratedEvenRt::try_make(2).unwrap();
+        let mask = 3_u8;
+        assert_eq!(six & mask, two);
+        assert_eq!(six.checked_bitand(mask), Some(two));
+        assert_eq!(six.checked_bitand(two), Some(two));
+    }
+
+    #[test]
+    fn checked_only_proof_still_rejects_overflow() {
+        let three = Triple::try_make(3).unwrap();
+        let last = Triple::try_make(255).unwrap();
+        assert_eq!(three.checked_add(three).map(Triple::raw), Some(6));
+        assert_eq!(last.checked_add(three), None);
+        assert_eq!(three.checked_add(1_u8), None);
+    }
+
+    #[test]
+    fn checked_binary_forms_work_with_only_proof_overrides() {
+        #[typekin::sequential(domain = -10..=10, with = rt)]
+        struct Small(i8);
+
+        let five = Small::try_make(5).unwrap();
+        let ten = Small::checked_add(five, five).unwrap();
+        assert_eq!(ten.raw(), 10);
+        assert_eq!(ten.checked_add(five), None);
+    }
+}
+
+#[cfg(test)]
+mod inherent {
+    use crate::assert_no_method;
+    use crate::fx_rt_ops::*;
+
+    #[test]
+    fn runtime_checked_forms_are_not_inherent() {
+        assert_no_method!(SeqPoint<Inbound>, checked_add);
+        assert_no_method!(SeqPoint<Inbound>, checked_sub);
+        assert_no_method!(SeqPoint<Inbound>, checked_mul);
+        assert_no_method!(SeqPoint<Inbound>, checked_div);
+        assert_no_method!(SeqPoint<Inbound>, checked_rem);
+        assert_no_method!(SeqPoint<Inbound>, checked_shl);
+        assert_no_method!(SeqPoint<Inbound>, checked_shr);
+        assert_no_method!(SignedSeq, checked_neg);
+        assert_no_method!(Triple, checked_add);
+    }
+
+    #[test]
+    fn proven_unary_and_shift_forms_need_no_import() {
+        let offset = Offset::try_make(-100).unwrap();
+        assert_eq!(offset.checked_neg().map(Offset::raw), Some(100));
+        let level = Level::try_make(1000).unwrap();
+        assert_eq!(Level::checked_shr(level, 3).map(Level::raw), Some(125));
+        assert_eq!(level.checked_shr(16), None);
+    }
+
+    #[test]
+    fn saturating_under_checked_keeps_its_inherent_form() {
+        #[typekin::integral(
+            profile = [saturating, checked],
+            domain = ..=100,
+            with = rt,
+        )]
+        struct Fill(u8);
+
+        let sixty = Fill::try_make(60).unwrap();
+        assert_eq!((sixty + sixty).raw(), 100);
+        assert_eq!(sixty.checked_add(sixty), None);
+    }
+
+    #[test]
+    fn renamed_runtime_prelude_supplies_checked_methods() {
+        use crate::fx_rt::Nearby;
+        use crate::fx_rt::kin::prelude::*;
+
+        let one = Nearby::try_make(1).unwrap();
+        assert_eq!(one.checked_add(2_u8).map(Nearby::raw), Some(3));
+        assert_eq!(Nearby::checked_sub(one, one), None);
     }
 }

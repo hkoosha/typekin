@@ -6,6 +6,7 @@ use typekin::rt::{
     CoreMath,
     CoreWrapping,
     Counter,
+    IntoU64,
     SignedCoreBits,
     SignedCoreMath,
     TryIntoPrim,
@@ -69,6 +70,11 @@ pub(crate) fn is_wrapping<T: CoreWrapping>() {}
 pub(crate) fn is_core_ascii<T: CoreAscii>() {}
 
 pub(crate) fn is_counter<T: Counter>() {}
+
+/// A single lossless target, with no bound on the raw type.
+pub(crate) fn to_u64<T: IntoU64>(it: T) -> u64 {
+    return it.into_u64();
+}
 
 /// `try_into_u8` through the runtime alone.
 pub(crate) fn to_u8<T: TryIntoPrim>(it: T) -> Result<u8, ()> {

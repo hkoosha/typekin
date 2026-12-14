@@ -43,6 +43,7 @@ use crate::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
+use crate::integral::forward::OptionHelpers;
 use crate::integral::profile::Slot;
 use crate::integral::proof::{
     Enumeration,
@@ -1571,9 +1572,12 @@ impl Maker {
     fn ekran_items(
         &self,
         domain_consts: Option<&DomainConsts>,
+        try_make_friend: TokenStream,
+        mut helpers: OptionHelpers,
+        impls: &mut TokenStream,
     ) -> syn::Result<TokenStream> {
         let core_bits = self.make_core_bits();
-        let forwards = self.make_forwards();
+        let forwards = self.make_forwards(&mut helpers, impls);
         let domain_consts = self.make_domain_consts(domain_consts);
         let first = self.make_first()?;
         let make_clamped = self.make_make_clamped();
@@ -1597,7 +1601,7 @@ impl Maker {
             self.make_fn_make_try(),
             self.make_or_panic(),
             self.make_or_err(),
-            self.make_try_make_friend(),
+            try_make_friend,
             self.make_proven(),
             self.make_within(),
             self.make_rescaled(),
@@ -1608,7 +1612,7 @@ impl Maker {
             self.make_closure_proofs(),
             self.make_rescale_hulls(),
             self.make_within_source(),
-            self.forward_items(),
+            self.forward_items(helpers),
         ];
         let bit_access = self.ekran_bit_access_items();
 
@@ -1632,6 +1636,7 @@ impl Maker {
     fn ekran_impls(
         &self,
         domain_consts: Option<&DomainConsts>,
+        helpers: &mut OptionHelpers,
     ) -> TokenStream {
         return [
             self.make_as_ref(),
@@ -1645,7 +1650,7 @@ impl Maker {
             self.make_hash(),
             self.make_eq(),
             self.make_ord(),
-            self.make_operators(),
+            self.make_operators(helpers),
             self.make_fmt(),
             self.make_partial_eq(),
             self.make_partial_ord(),
@@ -1655,7 +1660,7 @@ impl Maker {
             self.make_rt(),
             self.make_rt_bounded(domain_consts),
             self.make_rt_map(),
-            self.make_rt_forwards(),
+            self.make_rt_forwards(helpers),
             self.make_rt_conversions(),
             self.make_rt_counter(),
             self.make_rt_operators(),
@@ -1708,9 +1713,17 @@ impl Maker {
         self.check_prove()?;
         let domain_consts = self.domain_consts()?;
         let declarations = self.ekran_declarations();
-        let protocol = self.ekran_friendship(visibility);
-        let items = self.ekran_items(domain_consts.as_ref())?;
-        let impls = self.ekran_impls(domain_consts.as_ref());
+        let (protocol, try_make_friend) = self.ekran_friendship(visibility);
+        // Emit the impl bodies first: their proof overrides can call either
+        // Option helper. Keep the helper definitions in the inherent items.
+        let mut helpers = OptionHelpers::default();
+        let mut impls = self.ekran_impls(domain_consts.as_ref(), &mut helpers);
+        let items = self.ekran_items(
+            domain_consts.as_ref(),
+            try_make_friend,
+            helpers,
+            &mut impls,
+        )?;
 
         return Ok(quote! {
             #declarations

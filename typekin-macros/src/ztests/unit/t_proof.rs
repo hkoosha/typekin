@@ -143,6 +143,39 @@ mod tests {
     }
 
     #[test]
+    fn runtime_mixed_overrides_keep_both_option_constructors() {
+        // Addition cannot overflow, but its result may exceed the domain.
+        // Checked subtraction, when it has a result, stays in the domain.
+        let input = "profile = sequential, domain = ..=100, with = rt";
+        let expansion = proven_expansion_of(input, N::U008);
+
+        assert!(expansion.contains("Percent :: _make (__value)"), "{input}");
+        assert!(expansion.contains("fn _make ("), "{input}");
+        assert!(expansion.contains(MAKE_PROVEN), "{input}");
+        assert!(expansion.contains("fn _make_proven ("), "{input}");
+    }
+
+    #[test]
+    fn runtime_proven_only_overrides_omit_the_validating_constructor() {
+        // Here addition can overflow and uses the runtime default.
+        let input = "profile = sequential, domain = ..=200, with = rt";
+        let expansion = proven_expansion_of(input, N::U008);
+
+        assert!(expansion.contains(MAKE_PROVEN), "{input}");
+        assert!(expansion.contains("fn _make_proven ("), "{input}");
+        assert!(!expansion.contains("fn _make ("), "{input}");
+    }
+
+    #[test]
+    fn runtime_defaults_need_neither_option_constructor() {
+        let input = "profile = saturating, domain = 10..=90, with = rt";
+        let expansion = proven_expansion_of(input, N::U008);
+
+        assert!(!expansion.contains("fn _make ("), "{input}");
+        assert!(!expansion.contains("fn _make_proven ("), "{input}");
+    }
+
+    #[test]
     fn proven_constructor_rechecks_in_debug_builds() {
         let input = "domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);

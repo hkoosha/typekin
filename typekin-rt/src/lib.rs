@@ -15,12 +15,16 @@
 //! of `Within` and `Rescale` friends.
 //!
 //! Bring the traits' methods into scope with `use typekin::rt::prelude::*`.
+//! Named lossless conversions and runtime-backed checked operators use
+//! this prelude, including `into_u64` and `checked_add`. Operators, `raw`
+//! and stable-const bit-part reads such as `byte0` need no import.
 
 #![no_std]
 #![cfg_attr(
     feature = "nightly",
     feature(
         const_trait_impl,
+        const_convert,
         const_destruct,
         const_ops,
         const_cmp,

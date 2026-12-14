@@ -634,41 +634,6 @@ mod __reply_payload_limit {
                     None
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make(value: usize) -> Option<Self> {
-                return if {
-                    #[cfg(target_pointer_width = "16")]
-                    let __typekin_domain_valid = value >= 1;
-                    #[cfg(target_pointer_width = "32")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
-                    #[cfg(target_pointer_width = "64")]
-                    let __typekin_domain_valid =
-                        (value >= 1) & (value <= 65535);
-                    __typekin_domain_valid
-                } {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ReplyPayloadLimit: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroUsize::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make_proven(value: usize) -> Option<Self> {
-                return Some(Self::_proven(value));
-            }
         }
         impl AsRef<usize> for ReplyPayloadLimit {
             #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]

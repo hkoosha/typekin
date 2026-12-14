@@ -1,7 +1,7 @@
 # ADR 0021: Operation forms: regular and checked
 
 - Status: Accepted (implemented)
-- Date: 2026-11-28 (revised 2026-12-10)
+- Date: 2026-11-28 (revised 2026-12-14)
 - Related: `typekin-macros/src/integral/impls.rs` (`has_checked_form`, `can_fail`, `operator_checked_forms`,
   `inline_checked_form`, `checked_result`, `make_operator`), `typekin-macros/src/integral/friend.rs` (`rhs_trait_decl`,
   `rhs_checked_method`, `rhs_checked_form`), `typekin-macros/src/integral/forward.rs` (`has_checked_forward`,
@@ -10,7 +10,7 @@
   `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`), `typekin-macros/src/integral/flags.rs`
   (`IntegralFlag::CheckedAll`, `IntegralFlag::FnCheckedNext`, `IntegralName::CheckedFn`, `IntegralName::CheckedNextFn`),
   `typekin-macros/src/integral/proof.rs` (`prove_target`); ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0014,
-  ADR 0018, ADR 0019, ADR 0020, ADR 0022, ADR 0028
+  ADR 0018, ADR 0019, ADR 0020, ADR 0022, ADR 0028, ADR 0038
 
 ## Context
 
@@ -67,11 +67,10 @@ or a failure:
   make panic), or under `with = checked_all` (`has_checked_form`). Bit operators and the wrapping `+` of an unvalidated
   type get none by default.
 
-- **Dispatch.** A binary operator's `{Op}Rhs` trait (ADR 0020) gains `type Value` and the checked method; every slot's
-  impl computes `OpRef::Checked` (the operator with every failure reported: `None` wherever the regular form fails or
-  panics) and validates through `_make` (or its proven form, ADR 0005), or hands the raw result to its `produce`
-  callback. The wrapper gets one method over every right-hand side its operator takes, `const` exactly when the operator
-  is:
+- **Inline dispatch.** A binary operator's `{Op}Rhs` trait (ADR 0020) gains `type Value` and the checked method. Each
+  slot's impl computes `OpRef::Checked` (`None` wherever the regular form fails or panics) and validates through `_make`
+  (or `_make_proven`, ADR 0005), or produces the raw or callback result. The wrapper gets one inherent method over the
+  generated operands, `const` exactly when the operator is:
 
   ``` rust
   // `const fn` with `T: [const] AddRhs` where the operator is `const`
@@ -83,16 +82,39 @@ or a failure:
   Shifts by a raw amount and the unary operators carry their checked form inline: `checked_shl(self, rhs: u32)`, as
   core's, and `checked_neg(self)`, `checked_not(self)`.
 
+- **Runtime dispatch.** With `with = rt`, each selected operator whose checked method forwards to the runtime gets one
+  empty impl of a single-method extension trait (ADR 0038). For example, `CheckedAdd<Token>` supplies:
+
+  ``` rust
+  fn checked_add<R>(self, rhs: R) -> Option<<Self as AddRhs<R, Token>>::Value>
+  where
+      Self: AddRhs<R, Token>,
+  {
+      <Self as AddRhs<R, Token>>::checked_add(self, rhs)
+  }
+  ```
+
+  The token belongs to the trait. With `use typekin::rt::prelude::*`, both `x.checked_add(y)` and `W::checked_add(x, y)`
+  infer it from the wrapper's impl. The result projects `Value`, not `Output`: a regular `Result<T, E>` under `checked`
+  still has `Option<T>` as its checked form. The same method reaches a concrete `{Op}Rhs` proof override, even when no
+  operand uses a runtime default.
+
+  Checked shifts take `u32` and checked unary methods take no argument; their extensions call `Shift` or `Unary` only
+  where those supply the body. A domain-specific inline unary or shift body, `saturating` under `checked`, and all
+  non-runtime forms keep their inherent checked methods. There is no inherent copy of a moved method.
+
 - **Forwards.** Core's own `checked_*` forwards are the checked forms of their rows (`CheckedForm::Row`: `checked_pow`
   for `pow`). An integer row whose `Self` result has no core counterpart gets a generated `checked_{name}`
   (`CheckedForm::Generated`, `checked_wrapping_div`) where the row can fail before proofs (validation, or a panicking
   primitive function) or under `checked_all`. None (`CheckedForm::None`) for raw results, `Option`s, tuples,
-  constructors, `strict_*`, and float `clamp`, whose bounds panic.
+  constructors, `strict_*`, and float `clamp`, whose bounds panic. A moved runtime forward group includes all its
+  generated checked twins (ADR 0038); these are not checked operator opt-ins.
 
 - Never a checked form for an assignment operator.
 
 - **Existence is decided from the configuration, before proofs**, so no proof or proof-budget change adds or removes a
-  method. `with = checked_all` adds a checked form to every other operation that has none by default.
+  method. `with = checked_all` includes otherwise infallible eligible rows, never a disabled operator. Opting into
+  `CheckedAdd` does not opt into `CheckedRem`.
 
 - Checked forms follow their operator and `checked_all`; named forwards follow their group flag (ADR 0022).
   `prove = [...]` names operators by their `core::ops` method (`add`, `div`, `bitand`, `neg`), never by their checked
@@ -111,8 +133,9 @@ or a failure:
 
 ### Bodies live in the forms
 
-- Each form carries its own body, shared per right-hand side through `{Op}Rhs`; there are no private operation helpers
-  between the computation and the form (`_add`, `_neg`, `_{op}_wrapping`, `_{op}_proven`), and no unused `_eq`/`_cmp`.
+- Binary forms share their bodies through `{Op}Rhs`; there are no private operation helpers between the computation and
+  the form (`_add`, `_neg`, `_{op}_wrapping`, `_{op}_proven`), and no unused `_eq`/`_cmp`. Only emitted bodies that call
+  `_make` or `_make_proven` require those construction helpers, independently; runtime defaults need neither.
 
 ## Rejected alternatives
 
@@ -137,6 +160,9 @@ or a failure:
 ## Consequences
 
 - Stable `const` code has no checked operator forms: `checked_op<R>` is `const` only with its operator, which needs
-  `konst = nightly` (ADR 0010). Core-named `checked_*` forwards of other rows stay `const` as their rows are.
+  `konst = nightly` (ADR 0010) and, for runtime traits, `rt_nightly`. A moved forward group likewise needs nightly for
+  constant calls; inline core-named `checked_*` forwards are as `const` as their rows.
+- Import the runtime extension trait or its prelude for a moved checked method. Operator syntax (`+`, `+=`, …) and
+  retained inherent methods need no import. `checked_next` remains part of the counter API, not an operator opt-in.
 - An operator's checked form exists with every `core_*` group off.
 - The defaults keep `a + b`: a default type's operators panic on failure and have a `checked_*` beside them.

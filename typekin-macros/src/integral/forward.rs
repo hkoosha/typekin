@@ -97,15 +97,30 @@ impl Site {
     }
 }
 
-impl Maker {
-    /// The inherent items the `core` forwards rely on: the validating
-    /// result helpers.
-    pub(crate) fn forward_items(&self) -> TokenStream {
-        let mut stream = self.make_result_helpers();
-        stream.extend(self.make_option_helpers());
-        return stream;
-    }
+/// The `Option<Self>` constructors referenced by the bodies emitted so far.
+#[derive(Default)]
+pub(crate) struct OptionHelpers {
+    make: bool,
+    proven: bool,
+}
 
+/// A section of emitted methods or impls, recording its helper calls as it
+/// writes them. Runtime defaults emit no body and record no calls.
+pub(crate) struct CheckedItems<'a> {
+    pub(crate) tokens: TokenStream,
+    pub(crate) helpers: &'a mut OptionHelpers,
+}
+
+impl OptionHelpers {
+    pub(crate) fn section(&mut self) -> CheckedItems<'_> {
+        return CheckedItems {
+            tokens: TokenStream::new(),
+            helpers: self,
+        };
+    }
+}
+
+impl Maker {
     /// The constness of the integer or `core_float` forwards (by kind) and
     /// of their result helpers.
     pub(crate) fn core_konst(&self) -> Option<TokenStream> {
@@ -229,7 +244,7 @@ impl Maker {
         translation: Translation,
         body: &Body,
         site: Site,
-        out: &mut TokenStream,
+        out: &mut CheckedItems<'_>,
     ) {
         let name = match site {
             Site::Inherent => self.ctx.names.get(IntegralName::from(row.name)),
@@ -256,9 +271,10 @@ impl Maker {
             track_caller,
         } = FnAttrs::of(panics, returned);
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
-        let (doc, body) = self.core_fwd_body(row, flag, translation, body);
+        let (doc, body) =
+            self.core_fwd_body(row, flag, translation, body, out.helpers);
 
-        quote_into! { out =>
+        quote_into! { &mut out.tokens =>
             #doc
             #must_use
             #[inline(always)]
@@ -389,10 +405,17 @@ impl Maker {
     pub(crate) fn option_constructor(
         &self,
         fails: bool,
+        helpers: &mut OptionHelpers,
     ) -> Path {
         return match !fails && self.closure_proofs() {
-            true => parse_quote! { Self::_make_proven },
-            false => parse_quote! { Self::_make },
+            true => {
+                helpers.proven = true;
+                parse_quote! { Self::_make_proven }
+            }
+            false => {
+                helpers.make = true;
+                parse_quote! { Self::_make }
+            }
         };
     }
 
@@ -405,6 +428,7 @@ impl Maker {
         flag: IntegralFlag,
         translation: Translation,
         body: &Body,
+        helpers: &mut OptionHelpers,
     ) -> (TokenStream, TokenStream) {
         if let Some(decided) = self.decided_query(row) {
             return decided;
@@ -440,7 +464,7 @@ impl Maker {
                 quote! { return #result; }
             }
             Ret::Opt => {
-                let constructor = self.option_constructor(body.fails);
+                let constructor = self.option_constructor(body.fails, helpers);
                 quote! {
                     return match #call {
                         ::core::option::Option::Some(__value @ _) => {
@@ -481,8 +505,13 @@ impl Maker {
     /// The forwarded `core` functions of every group flag that is on, in
     /// table order: each row that applies to this wrapper and has a form,
     /// with its generated checked form; then the operators' checked forms.
-    pub(crate) fn make_forwards(&self) -> TokenStream {
-        let mut forwards = TokenStream::new();
+    /// Runtime checked opt-ins go beside the other trait impls.
+    pub(crate) fn make_forwards(
+        &self,
+        helpers: &mut OptionHelpers,
+        impls: &mut TokenStream,
+    ) -> TokenStream {
+        let mut forwards = helpers.section();
         for (flag, table) in FORWARDS {
             let cfg = &self.ctx.cfg;
             if !cfg.flags.has(flag) || cfg.rt_forwards(table) {
@@ -512,7 +541,8 @@ impl Maker {
                 }
             }
         }
-        self.operator_checked_forms(&mut forwards);
+        self.operator_checked_forms(&mut forwards, impls);
+        let forwards = forwards.tokens;
         if forwards.is_empty() {
             return forwards;
         }
@@ -533,7 +563,10 @@ impl Maker {
     /// validate every `Self` result; a row closed over the domain overrides
     /// its method and its checked form with the inline bodies, which skip
     /// validation.
-    pub(crate) fn make_rt_forwards(&self) -> TokenStream {
+    pub(crate) fn make_rt_forwards(
+        &self,
+        helpers: &mut OptionHelpers,
+    ) -> TokenStream {
         let Some(rt) = self.ctx.cfg.rt.as_ref()
         else {
             return TokenStream::new();
@@ -553,14 +586,14 @@ impl Maker {
                 return exists.then_some((it, wrapper));
             });
             for (it, wrapper) in traits {
-                let mut overrides = TokenStream::new();
+                let mut overrides = helpers.section();
                 for row in it.rows_of(table, false) {
                     self.rt_overrides(row, flag, &mut overrides);
                 }
                 self.append_trait(
                     is_konst && it.konst,
                     rt.item(wrapper.name),
-                    overrides,
+                    overrides.tokens,
                     &mut stream,
                 );
             }
@@ -575,7 +608,7 @@ impl Maker {
         &self,
         row: &CoreFwd,
         flag: IntegralFlag,
-        out: &mut TokenStream,
+        out: &mut CheckedItems<'_>,
     ) {
         let closed = self.ctx.cfg.validation.has_validation()
             && self.core_fwd_closed(row);
@@ -614,7 +647,7 @@ impl Maker {
         row: &CoreFwd,
         flag: IntegralFlag,
         site: Site,
-        out: &mut TokenStream,
+        out: &mut CheckedItems<'_>,
     ) {
         let name = match site {
             Site::Inherent => self
@@ -641,9 +674,9 @@ impl Maker {
                 && !body.fails,
             || self.core_fwd_closed(row),
         );
-        let constructor = self.option_constructor(body.fails);
+        let constructor = self.option_constructor(body.fails, out.helpers);
         let value = &body.tokens;
-        quote_into! { out =>
+        quote_into! { &mut out.tokens =>
             #doc
             #must_use
             #[inline(always)]
@@ -704,39 +737,46 @@ impl Maker {
         };
     }
 
-    /// `_make` validates a raw value into an `Option`, for the checked
-    /// forms; `_make_proven` builds a proven result. `_make` is `const`
-    /// where the forwards are, or where a const item consumes the helpers
-    /// (`helper_konst`).
-    fn make_option_helpers(&self) -> TokenStream {
+    /// The forwards' result helper, then the `Option` constructors their
+    /// bodies and the checked operators call. `_make` validates; it is
+    /// `const` where its callers are. `_make_proven` skips validation.
+    pub(crate) fn forward_items(
+        &self,
+        helpers: OptionHelpers,
+    ) -> TokenStream {
+        let mut stream = self.make_result_helpers();
+        if !helpers.make && !helpers.proven {
+            return stream;
+        }
         let el = &self.el;
-        let konst = Konst::konst(
-            self.core_konst_validating().is_some()
-                || self.ctx.cfg.helper_konst(),
-        );
-        let body = self.construction(
-            quote! { __value },
-            Check::Validate,
-            OnInvalid::None,
-        );
-
         let FnAttrs {
             must_use,
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
-        let mut stream = quote! {
-            #must_use
-            #[inline(always)]
-            #track_caller
-            pub(self) #konst fn _make(
-                __value: #el,
-            ) -> ::core::option::Option<Self> {
-                #body
-            }
-        };
-        if self.closure_proofs() {
+        if helpers.make {
+            let konst = Konst::konst(
+                self.core_konst_validating().is_some()
+                    || self.ctx.cfg.helper_konst(),
+            );
+            let body = self.construction(
+                quote! { __value },
+                Check::Validate,
+                OnInvalid::None,
+            );
+            quote_into! { &mut stream =>
+                #must_use
+                #[inline(always)]
+                #track_caller
+                pub(self) #konst fn _make(
+                    __value: #el,
+                ) -> ::core::option::Option<Self> {
+                    #body
+                }
+            };
+        }
+        if helpers.proven {
             let proven = self.ctx.names.get(IntegralName::ProvenFn);
-            stream.extend(quote! {
+            quote_into! { &mut stream =>
                 #must_use
                 #[inline(always)]
                 #track_caller
@@ -747,7 +787,7 @@ impl Maker {
                         Self::#proven(__value),
                     );
                 }
-            });
+            };
         }
         return stream;
     }

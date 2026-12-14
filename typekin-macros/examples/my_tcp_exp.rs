@@ -94,27 +94,7 @@ mod __seq_point {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> __Make<D> for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> SeqPoint<D> {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    core::panic!("SeqPoint: value rejected")
-                }
-                return <SeqPoint<D>>::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<SeqPoint<D>, u32> {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    return Err(__raw);
-                }
-                return <SeqPoint<D>>::_try_make(__raw);
-            }
-        }
+        impl<D: Direction> __Make<D> for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub(super) trait __SubRhs<D: Direction> {
@@ -127,7 +107,6 @@ mod __seq_point {
         impl<D: Direction> SeqPoint<D> {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn of<__T>(__it: __T) -> SeqPoint<D>
             where
@@ -446,14 +425,6 @@ mod __seq_point {
             #[must_use]
             #[inline(always)]
             pub const fn within_read(__value: u32) -> Option<Self> {
-                return Some({
-                    let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
-                });
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(__value: u32) -> Option<Self> {
                 return Some({
                     let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
                     Self(__value, core::marker::PhantomData)
@@ -851,39 +822,7 @@ mod __seq_offset {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> __Make<D> for isize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> SeqOffset<D> {
-                let __wide = self;
-                let __raw = __wide as i32;
-                if !if (__wide as i128) < 0 {
-                    (__wide as i128).unsigned_abs()
-                        <= (i32::MIN as i128).unsigned_abs()
-                }
-                else {
-                    __wide as u128 <= i32::MAX as u128
-                } {
-                    core::panic!("SeqOffset: value rejected")
-                }
-                return <SeqOffset<D>>::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<SeqOffset<D>, i32> {
-                let __wide = self;
-                let __raw = __wide as i32;
-                if !if (__wide as i128) < 0 {
-                    (__wide as i128).unsigned_abs()
-                        <= (i32::MIN as i128).unsigned_abs()
-                }
-                else {
-                    __wide as u128 <= i32::MAX as u128
-                } {
-                    return Err(__raw);
-                }
-                return <SeqOffset<D>>::_try_make(__raw);
-            }
-        }
+        impl<D: Direction> __Make<D> for isize {}
         impl<D: Direction> __Seal<D> for u16 {
             #[inline(always)]
             fn conv_seq_offset(self) -> i32 {
@@ -906,27 +845,7 @@ mod __seq_offset {
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> __Make<D> for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> SeqOffset<D> {
-                let __wide = self;
-                let __raw = __wide as i32;
-                if !(__wide as u128 <= i32::MAX as u128) {
-                    core::panic!("SeqOffset: value rejected")
-                }
-                return <SeqOffset<D>>::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<SeqOffset<D>, i32> {
-                let __wide = self;
-                let __raw = __wide as i32;
-                if !(__wide as u128 <= i32::MAX as u128) {
-                    return Err(__raw);
-                }
-                return <SeqOffset<D>>::_try_make(__raw);
-            }
-        }
+        impl<D: Direction> __Make<D> for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub(super) trait __AddRhs<D: Direction> {
@@ -948,7 +867,6 @@ mod __seq_offset {
         impl<D: Direction> SeqOffset<D> {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn of<__T>(__it: __T) -> SeqOffset<D>
             where
@@ -1242,14 +1160,6 @@ mod __seq_offset {
             #[must_use]
             #[inline(always)]
             pub const fn within_read(__value: i32) -> Option<Self> {
-                return Some({
-                    let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
-                    Self(__value, core::marker::PhantomData)
-                });
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(__value: i32) -> Option<Self> {
                 return Some({
                     let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
                     Self(__value, core::marker::PhantomData)

@@ -70,31 +70,10 @@ mod __port {
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl __Make for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Port {
-                let wide = self;
-                let raw = wide as u16;
-                if !(wide as u128 <= u16::MAX as u128) {
-                    core::panic!("Port: value rejected")
-                }
-                return Port::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Port, u16> {
-                let wide = self;
-                let raw = wide as u16;
-                if !(wide as u128 <= u16::MAX as u128) {
-                    return Err(raw);
-                }
-                return Port::_try_make(raw);
-            }
-        }
+        impl __Make for usize {}
         impl Port {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn of<__T>(it: __T) -> Port
             where
@@ -160,11 +139,6 @@ mod __port {
             #[must_use]
             #[inline(always)]
             pub const fn within_read(value: u16) -> Option<Self> {
-                return Some(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: u16) -> Option<Self> {
                 return Some(Self(value));
             }
         }
@@ -273,31 +247,10 @@ mod __echo_id {
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl __Make for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> EchoId {
-                let wide = self;
-                let raw = wide as u16;
-                if !(wide as u128 <= u16::MAX as u128) {
-                    core::panic!("EchoId: value rejected")
-                }
-                return EchoId::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<EchoId, u16> {
-                let wide = self;
-                let raw = wide as u16;
-                if !(wide as u128 <= u16::MAX as u128) {
-                    return Err(raw);
-                }
-                return EchoId::_try_make(raw);
-            }
-        }
+        impl __Make for usize {}
         impl EchoId {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn of<__T>(it: __T) -> EchoId
             where
@@ -363,11 +316,6 @@ mod __echo_id {
             #[must_use]
             #[inline(always)]
             pub const fn within_read(value: u16) -> Option<Self> {
-                return Some(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: u16) -> Option<Self> {
                 return Some(Self(value));
             }
         }
@@ -664,25 +612,6 @@ mod __header_words {
                     }
                 }
                 return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make(value: u8) -> Option<Self> {
-                if (value >= 5) & (value <= 15) {
-                    if let Some(value) =
-                        __HeaderWordsStorage::__typekin_store(value)
-                    {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
-                return Some(Self::_proven(value));
             }
         }
         impl core::fmt::Debug for HeaderWords {

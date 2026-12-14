@@ -57,6 +57,12 @@ mod set_traits {
     use super::*;
 
     #[test]
+    fn a_set_has_no_lossless_float_conversions() {
+        assert_no_method!(PermValue, into_f32);
+        assert_no_method!(PermValue, into_f64);
+    }
+
+    #[test]
     fn known_and_unknown_bits_split() {
         let value = PermValue::from_bits_retain(0b1001);
         assert_eq!(value.known_bits(), 0b001);

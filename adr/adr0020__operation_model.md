@@ -1,14 +1,14 @@
 # ADR 0020: Operation model
 
-- Status: Accepted (partly implemented: the runtime dispatch of ADR 0038 is not)
-- Date: 2026-11-04 (revised 2026-12-11)
+- Status: Accepted
+- Date: 2026-11-04 (revised 2026-12-14)
 - Related: `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`, `OPS`), `typekin-macros/src/integral/profile.rs`
   (`RhsKind`, `Slot`), `typekin-macros/src/integral/cfg.rs` (`settle_slots`, `Level::slot`, `translate`,
   `settle_panic_at`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Assign`, `IntegralFlag::of_op`),
   `typekin-macros/src/integral/compute.rs` (`Maker::compute`, `Body`), `typekin-macros/src/integral/maker.rs`
   (`Maker::construction`), `typekin-macros/src/integral/conv.rs` (`Produce`), `typekin-macros/src/integral/friend.rs`
-  (`rhs_impl`, `rhs_operator_impls`, `rhs_assign_impls`, `slot_dispatches`), `typekin-macros/src/integral/impls.rs`
-  (`make_operator`, `impl_rel_friends`), `typekin-macros/examples/my_tcp.rs`,
+  (`rhs_impl`, `rhs_forwards`, `rt_operand_sets`, `rt_slot_group`, `slot_dispatches`),
+  `typekin-macros/src/integral/impls.rs` (`make_operator`, `impl_rel_friends`), `typekin-macros/examples/my_tcp.rs`,
   `typekin-macros/src/ztests/e2e/test_integral_generic.rs` (`caller_operators`), `xscript/rhs_bench/bench.py`,
   `xscript/macro_cost_bench/bench.py`; ADR 0001, ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0012, ADR 0013, ADR 0014,
   ADR 0015, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0028, ADR 0038
@@ -84,8 +84,8 @@ Every generated operation passes through five stages, each with one owner:
   internal `PanicAt`) or on a proof; they read the slot, the `Body`, and the `Translation`, and derive the function
   attributes from them (ADR 0019).
 
-- The emission order follows the tables: rows in `OPS` order, each row's slots in slot order, each slot's forms in form
-  order (regular, then assignment); see ADR 0001 for what is promised about order.
+- The emission order follows the tables: rows in `OPS` order, each row's slots in slot order, regular form before
+  assignment. Runtime forwards shared by a row follow its slots. See ADR 0001 for what is promised about order.
 
 ### One root configuration builds every slot
 
@@ -119,41 +119,85 @@ Every generated operation passes through five stages, each with one owner:
   }
   ```
 
-### Dispatch: one concrete impl per right-hand type
+### Binary dispatch: a body per slot
 
-- **`{Op}Rhs`.** Each binary operator with an operand dispatches every right-hand side through its own trait, `{Op}Rhs`
-  (`type Output`, the operator's method, and, where the operator has a checked form, `type Value` and the checked
-  method; ADR 0021). Each slot has one `{Op}Rhs` impl that holds the body: the raw operands, the computation, then the
-  construction or the `produce` callback. A friend slot's impl is one blanket `impl<T: Cap + Seal> {Op}Rhs for T`, so
-  each body is written once. It is emitted only where some friend holds `Cap`, declared or the wrapper's own primitive
-  (`slot_dispatches`): the seal is unnameable outside the declaration, so without such a friend the impl applies to no
-  type.
-- The inline trait is `#[doc(hidden)]` and as visible as the items beside the annotated one: the operator impls name its
-  `Output`, and a private trait is rejected by the privacy check where a public wrapper exposes that projection, while a
-  more visible trait would put a less visible `Output` into a more visible interface (E0446). The trait and its impls
-  are `const` exactly when the operator is.
+- **`{Op}Rhs`.** Each arithmetic or bitwise binary operator dispatches through its own trait, `{Op}Rhs` (`type Output`,
+  the operator's method, and, where the operator has a checked form, `type Value` and the checked method; ADR 0021). A
+  slot decides the body: the raw operands, the computation, then construction or the `produce` callback. A friend slot
+  with no friend holding the capability emits nothing (`slot_dispatches`).
+- **Inline**, the right-hand type is `Self` in `{Op}Rhs`. One blanket `impl<T: Cap + Seal> {Op}Rhs for T` holds the body
+  for the friends with that capability.
+- The inline trait is `#[doc(hidden)]` and as visible as the items beside the annotated one: the checked form names its
+  `Value`, and a private trait is rejected where a public wrapper exposes that projection, while a more visible trait
+  would put a less visible `Output` into a more visible interface (E0446). The trait and its impls are `const` exactly
+  when the operator is.
 - **Under `with = rt` the dispatch traits are the runtime's** (ADR 0038): the wrapper is `Self` and the right-hand type
   a parameter (`rt::{Op}Rhs<R, Token>`), since the orphan rule rejects the inline shape outside the wrapper's crate. The
-  body is the runtime's, computed from the wrapper's aspects (arithmetic, level, output), and a slot opts in with an
-  empty `rt::{Op}Slot<R, Token>` impl; a slot whose body the domain decides (a proof) implements `rt::{Op}Rhs` with its
-  inline body instead. `Maker::compute`'s per-arithmetic functions write both.
-- **Each right-hand type gets its own `impl core::ops::{Op}<R> for W`**: the wrapper (`RhsKind::Same`, or a generic
-  wrapper's own `Math`/`Bit` friendship) and every friend holding the slot's capability, in the friends' order
-  (`rhs_types`). Each forwards to `<R as {Op}Rhs>::op` (under `rt`, `<W as rt::{Op}Rhs<R, Token>>::op`) and is
-  `#[inline(always)]`.
-- `Output` is the slot's output type, written out. A where-bound on `R: {Op}Rhs` would shadow the `Output` of the
-  `{Op}Rhs` impl (rust-lang/rust#152409), so a friend's impls are bounded on `R: [const] Seal` (under `rt`,
-  `R: [const] rt::Seal<W, Token>`) instead, and only where the operator is `const`: that keeps them `const` exactly
-  where the friend's `{Op}Rhs` impl is.
-- Shifts by a raw amount and the unary operators carry their body inline in their own impl; under `rt` the body is a
-  call of the runtime's `Unary` or `Shift` default (ADR 0038).
-- **Comparisons follow the same rule**: each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`
+  runtime's default uses the wrapper's aspects (arithmetic, level, output). `MathSlots` and `BitSlots` select a body per
+  operator, independently for same-type and friend slots. A proof that changes either the regular or the checked body
+  gets a concrete `rt::{Op}Rhs` override for each affected operand, never a blanket over the capability: that would
+  overlap the runtime impl and extend the proof to other types. A same-type proof says nothing about a friend.
+
+### Which operands get an operator
+
+- **Inline**, each right-hand type gets its own `impl core::ops::{Op}<R> for W`, forwarding to `<R as {Op}Rhs>::op`: the
+  wrapper and each enabled friend in resolved order (`rhs_types`). `Output` is written out. A bound on `R: {Op}Rhs`
+  would shadow the impl's `Output` (rust-lang/rust#152409), so a `const` friend's impl instead requires
+  `R: [const] Seal`.
+
+- **With runtime dispatch**, the wrapper's crate emits one covered impl per enabled binary operator with operands,
+  regardless of how many friends qualify. The runtime cannot implement a foreign trait for an arbitrary wrapper. For
+  example, with paths abbreviated and `Self` output:
+
+  ``` rust
+  trait __MathRhs<W> {}
+  impl<D: Direction> __MathRhs<SeqPoint<D>> for SeqPoint<D> {}
+  impl<D: Direction> __MathRhs<SeqPoint<D>> for u32 {}
+
+  impl<D: Direction, R> core::ops::Sub<R> for SeqPoint<D>
+  where
+      R: __MathRhs<SeqPoint<D>>,
+      Self: rt::SubRhs<R, __Token, Output = Self>,
+  {
+      type Output = Self;
+
+      #[inline(always)]
+      #[track_caller]
+      fn sub(self, rhs: R) -> Self::Output {
+          <Self as rt::SubRhs<R, __Token>>::sub(self, rhs)
+      }
+  }
+  ```
+
+  The first bound selects operands; the second selects a computation. The expansion declares `__MathRhs<W>` and
+  `__BitRhs<W>` only as needed beside `__Token` in `const _: ()`. Each admits exactly the resolved operands for that
+  capability, respecting `self_math` and `self_bit` independently, integer `Math` implying `Bit`, and pointer-width
+  gates. Generic `Self` comes through friendship once. A `Make` friend alone does not qualify. Neither a hand-written
+  operator nor a token-generic runtime capability implements the local marker.
+
+  Both `type Output` and the dispatch equality name the resolved output explicitly, including a raw or callback
+  `produce` and the `checked` profile's `Result` with its configured error. This avoids projection shadowing without
+  exposing an associated type of a local marker. The dispatch bound carries the operator's constness. A shared forward
+  tracks the caller if any admitted slot can panic and claims a proof only if it holds for all of them.
+
+- **Coherence depends on the complete wrapper type**, not on hiding the marker. With `Other<D>: __MathRhs<D>`, a
+  downstream crate could supply its own `D` as a local trait argument. With `Other<D>: __MathRhs<SeqPoint<D>>`, `D` is
+  covered on both sides by ordinary non-fundamental structs. Making `D` local makes neither struct local. Thus a caller
+  can still add `Sub<Other<D>>` with a different output and a separate `SubAssign<Other<D>>`. A downstream owner of a
+  local operand can likewise add `Sub<Local>` and `SubAssign<Local>` for the provider's wrapper.
+  **Open operand families are not supported beside the covered impl** (see Evidence).
+
+- This rule applies to runtime-dispatched integer, float and bitflag value operators. `saturating` under `checked` stays
+  inline (ADR 0038). Shifts by `u32` and unary operators retain their own concrete impls, calling `Shift` or `Unary`
+  where the runtime supplies the body.
+
+- **Comparisons stay concrete**: each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`
   (`impl_rel_friends`, bounded on `R: Seal + Copy`, `[const] Seal` where they are `const`, the runtime's seal under
-  `rt`). Their bodies are short, so they stay in each impl without a trait between, with and without `rt`. What `Rel`
+  `rt`). Their bodies are short and need no shared dispatch, and a blanket would restrict caller impls. What `Rel`
   means, its `Copy` requirement, and the primitive comparing on the left are ADR 0024; same-type comparison is ADR 0019.
+
 - A bitflag enum's own bit operators with its root `Bit` friends (`impl<T: FlagBit + FlagSeal> BitAnd<T> for MyFlag`;
-  under `rt`, `T: rt::Bit<V, Token>` with the root's own token) stay one blanket impl: the enum is never generic, so
-  rustc rules out the overlap with a caller's own impl (ADR 0028).
+  under `rt`, `T: rt::Bit<V, Token>` with the root's own token) keep their separate blanket impl (ADR 0028).
 
 ### `produce`
 
@@ -175,8 +219,10 @@ Every generated operation passes through five stages, each with one owner:
 - One flag, `assign`, on by default. A slot's assignment exists beside its operator when the operator is binary, the
   output is `Self`, and `assign` is on. An assignment cannot report a failure, so the `checked` profile turns `assign`
   off (`settle_panic_at`).
-- Each right-hand type of such a slot gets its own `impl core::ops::{Op}Assign<R> for W`, forwarding to `R`'s `{Op}Rhs`
-  impl. An assignment is `const` exactly when its operator is.
+- Assignments use the same dispatch and constness as their operator: one impl per right-hand type inline, one per
+  enabled assignment for covered operators. The latter requires both the local operand marker and
+  `Self: rt::{Op}Rhs<R, Token, Output = Self>`. The slot's assignment decision is still required; a caller's
+  `Add<Other, Output = Self>` does not grant `AddAssign<Other>`.
 - `without = assign` removes every assignment. An explicit `with = assign` is an error beside a non-`Self` `produce`
   ("produce cannot generate assignment operators"), under the `checked` profile ("assign cannot report failure; the
   `checked` profile removes assignment operators"), and where no operator would carry one (`nominal`, `limit`).
@@ -186,7 +232,22 @@ Every generated operation passes through five stages, each with one owner:
 
 ## Evidence
 
-### Concrete against blanket impls
+### Limits of covered impls
+
+In separate compiler probes on stable 1.100.1 and nightly 1.102.0 (`a27f10be2`), the owner of `W<D>` could add either
+`impl<D: Direction> Sub<D> for W<D>` or `impl<D: Direction, E: Extra> Sub<E> for W<D>` beside concrete `Sub<W<D>>` and
+`Sub<u32>` impls when the generated operands did not satisfy those bounds. Both conflicted with a covered `Sub<R>`
+(E0119), even with the local marker and the dispatch output equality. Wrapping `R` in another local type avoided the
+first conflict, not the second: `E` can be open even on a non-generic wrapper. We accept that restriction for runtime
+dispatch in exchange for a fixed number of operator impls as friends are added. Use inline operators where
+caller-defined open families must coexist with generated operands.
+
+On the default `u32` workload of `xscript/rhs_bench/bench.py --rt`, the expansion has 21 `core::ops` impls instead of
+37: eight binary operators and eight assignments, four shift forms, and `Not`. It adds two local eligibility traits with
+four impls. The four group impls replace 16 slot impls; each group still names its choice per operation. See ADR 0038
+for whole-expansion measurements, including those selections.
+
+### Concrete against the original blanket impls
 
 Model (plain Rust, rustc 1.102.0-nightly, `--emit=metadata`, median of 5): 200 generic wrappers × 8 binary operators,
 each right-hand side with a concrete `{Op}Rhs` impl, blanket against concrete `core::ops` impls. It isolates the impls
@@ -236,10 +297,10 @@ introduced the concrete impls, operators and comparisons:
 - The binaries are identical in `.text`: every impl is an `#[inline(always)]` forward to the same `{Op}Rhs` body, or the
   comparison the blanket impl held.
 
-Wall times of three runs on one workstation vary by a few percent; the line counts are exact. The larger expansion and
-its compile time are accepted: about 85 lines and no measurable compile time for a default wrapper, up to about 10% more
-lines and 4–9% more compile time with several `Math` friends or a generic wrapper, and no runtime cost. In exchange a
-caller can put their own right-hand type beside the generated operators and comparisons.
+Wall times of three runs on one workstation vary by a few percent; the line counts are exact. The initial move to
+concrete impls cost about 85 lines and no measurable compile time for a default wrapper, up to about 10% more lines and
+4–9% more compile time with several `Math` friends or a generic wrapper, and no runtime cost. These figures compare the
+original blanket with concrete operators and comparisons, not the covered runtime impls.
 
 ### Friend slots without a friend
 
@@ -255,26 +316,23 @@ lines) 107,801 → 94,201. A default integer or bitflag, whose primitive holds `
 
 ## Rejected alternatives
 
-- **One blanket operator impl per operator over `{Op}Rhs`**
+- **Blanket operator impls over a bare marker parameter**
   (`impl<D: Direction, T> Sub<T> for SeqPoint<D> where T: SubRhs<D>`), and blanket comparisons
   (`impl<T: Rel + Seal + Copy> PartialEq<T> for W`). Implemented first and replaced: on a generic wrapper a caller's own
   `impl Sub<Other<D>> for W<D>` beside them fails with E0119, "downstream crates may implement trait `SubRhs<_>` for
-  type `Other<_>`", because `D` may be a downstream type (on a non-generic wrapper rustc rules the overlap out, since
-  every impl of the hidden trait is local). A caller could not add one right-hand type to a generated operator; they had
-  to turn the operator off and write every case by hand. A generic wrapper is its own `Rel` friend, so its comparisons
-  failed the same way.
-- **Blanket assignment impls** (`impl<T: Math + Seal> SubAssign<T> for W`). A dispatcher may return a different
-  associated `Output`, so a blanket `AddAssign<T>` is not sound, and it blocks the caller's own assignments as the
-  blanket operator did.
+  type `Other<_>`", because `D` may be a downstream type. Adding that right-hand type required turning the operator off
+  and writing every case by hand. A generic wrapper is its own `Rel` friend, so its comparisons failed the same way.
+- **Assignments gated only by capability** (`impl<T: Math + Seal> SubAssign<T> for W`). A dispatcher may return a
+  different associated `Output`, and a capability alone does not restrict the impl to selected operands.
 - **A public `{Op}Rhs` trait the caller implements.** The trait's shape (`Output`, `Value`, the regular and checked
   methods) would become public API, it would need a re-export out of the hidden module (ADR 0013), and on a generic
   wrapper the caller's impl can still overlap the friends' blanket `{Op}Rhs` impl for the same downstream reason.
 - **A trait per set of operators ("strata")**: `trait AddRem` with `impl<T: AddRem> Add<T> for W` and
   `impl<T: AddRem> Rem<T> for W`, implemented once per friend. Those are blanket impls: two sets sharing an operator
-  (`AddRem`, `AddMul`) collide with each other (E0119 even on a non-generic wrapper), and one blanket alone blocks the
-  caller's own impl as before. Sets with no shared operator are one trait per operator, which `{Op}Rhs` already is. Rust
-  has no trait whose impl provides other trait impls: a supertrait only requires them (E0277 "cannot add `F` to `W`"),
-  and a trait alias cannot be implemented (E0404). Neither would reduce the impls rustc checks either.
+  (`AddRem`, `AddMul`) collide with each other (E0119 even on a non-generic wrapper). The runtime instead groups choices
+  of body, not operator impls. Rust has no trait whose impl provides other trait impls: a supertrait only requires them
+  (E0277 "cannot add `F` to `W`"), and a trait alias cannot be implemented (E0404). Neither would reduce the impls rustc
+  checks.
 - **Facets** (`facet = FACET | [FACET, ...]`): per-right-hand-side identities, each with its own profile, `Math`/`Bit`
   friends, operation surface and `produce`, the root being the implicit default facet that fills unclaimed slots.
   Implemented first and removed (commit `7eabadc`). Once the operator impls are concrete, a hand-written impl beside
@@ -314,19 +372,19 @@ lines) 107,801 → 94,201. A default integer or bitflag, whose primitive holds `
 
 ## Consequences
 
-- A caller's own `Op<Other>`, `OpAssign<Other>`, `PartialEq<Other>`, and `PartialOrd<Other>` compile beside the
+- A caller's own concrete `Op<Other>`, `OpAssign<Other>`, `PartialEq<Other>`, and `PartialOrd<Other>` can coexist with
   generated impls, also on a generic wrapper (`test_integral_generic::caller_operators`): typekin generates
   `point - point → offset` while the caller writes `point ± offset` (`examples/my_tcp.rs`, `examples/my_sequence.rs`).
-- A hand-written right-hand type gets no generated `checked_op`, `OpAssign`, `const` impl, `Result` form, or closure
-  proof; the caller writes what they need. `checked_op<R: {Op}Rhs>` cannot take it, since `{Op}Rhs` is private (under
-  `rt`, bounded on the wrapper's private token).
+  An open `Op<E>` or `OpAssign<E>` can conflict with runtime dispatch even when `E` has a user-defined bound.
+- A hand-written operator alone gets no generated `checked_op`, `OpAssign`, `const` impl, `Result` form, or closure
+  proof; the caller writes what they need. The checked method requires separate dispatch (ADR 0021).
 - Dimensional arithmetic (`Current * Voltage = Power`) has no declarative form. Hand-written impls widen and scale
   correctly; a declarative design would be a separate feature (output-typed relations computing in the output's
   primitive).
-- A wrong right-hand type is reported as a missing `Op<R>` impl, with rustc's list of the types that have one, instead
-  of an unmet `{Op}Rhs` bound.
-- Two declared friend types that can unify (`Foo<D>` and `Foo<u8>`) overlap in the operator impls; their seal impls
-  already do.
-- An assignment exists exactly where its operator does: the profile that removes `^` removes `^=`, and `+=` without `+`
-  is not expressible; a type that wants it writes the `AddAssign` impl by hand.
+- Inline, a wrong operand is reported as a missing `Op<R>` impl. With runtime dispatch, diagnostics and rustdoc may show
+  the local eligibility and runtime dispatch bounds; users neither import nor implement the local traits.
+- Two declared friend types that can unify (`Foo<D>` and `Foo<u8>`) overlap in the concrete impls or the local
+  eligibility impls; their seal impls already do.
+- A generated assignment requires its operator: the profile that removes `^` removes `^=`, and `+=` without `+` is not
+  expressible; a type that wants it writes the `AddAssign` impl by hand.
 - One generic declaration produces one configuration; behavior that differs per marker needs concrete types (ADR 0015).

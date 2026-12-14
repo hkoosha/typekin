@@ -17,6 +17,11 @@ pub mod net {
         lit_path = crate::net::Percent,
     )]
     pub struct Percent(u8);
+
+    pub trait Direction {}
+
+    #[typekin::integral(with = rt)]
+    pub struct SeqPoint<D: Direction>(u32);
 }
 "#;
 
@@ -27,7 +32,8 @@ pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
     name: "literal_consumer",
     toolchain: Toolchain::Nightly,
     target: None,
-    header: "
+    header: concat!(
+        "
 #![feature(const_clone)]
 #![feature(const_closures)]
 #![feature(const_cmp)]
@@ -37,6 +43,8 @@ pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
 #![feature(const_trait_impl)]
 #![feature(derive_const)]
 ",
+        include_str!("machinery/absent.rs"),
+    ),
     features: &[
         "rt_nightly",
         "rt_alloc",
@@ -82,6 +90,46 @@ pub fn is_five(byte: u8) -> bool {
 
 pub fn is_percent(percent: Percent, byte: u8) -> bool {
     return percent == byte;
+}
+"#,
+};
+
+pub(crate) const LOCAL_RUNTIME_OPERAND: Case = Case {
+    name: "dependency_operators_coexist_with_a_local_operand",
+    source: r#"
+use core::ops::{Add, Sub, SubAssign};
+use literal_provider::net::{Direction, SeqPoint};
+use typekin::rt::{Math, Seal};
+
+pub struct Inbound;
+impl Direction for Inbound {}
+pub struct Local(pub u32);
+
+impl<D: Direction> Sub<Local> for SeqPoint<D> {
+    type Output = i64;
+    fn sub(self, rhs: Local) -> i64 {
+        return i64::from(self.raw()) - i64::from(rhs.0);
+    }
+}
+
+impl<D: Direction> SubAssign<Local> for SeqPoint<D> {
+    fn sub_assign(&mut self, rhs: Local) {
+        *self -= rhs.0;
+    }
+}
+
+// Even providing the provider's runtime capability for *every* token
+// doesn't make this consumer's Local a generated operator operand.
+impl<X> Seal<SeqPoint<Inbound>, X> for Local {
+    fn conversion(self) -> u32 { self.0 }
+}
+impl<X> Math<SeqPoint<Inbound>, X> for Local {}
+
+pub fn distance(mut point: SeqPoint<Inbound>) -> i64 {
+    assert_not_impl!(SeqPoint<Inbound>: Add<Local>);
+    point -= Local(1);
+    point -= SeqPoint::make(2);
+    return (point - 3) - Local(4);
 }
 "#,
 };
@@ -160,11 +208,13 @@ pub const TOO_MANY: bool = THREE.try_map(const |it| it + 8).is_err();
 "#,
 };
 
-/// `konst = nightly`: operators and friends dispatched through the
-/// runtime's `{Op}Rhs`, `Unary`, and protocol traits in constants.
+/// `konst = nightly`: operators, checked forms and friends dispatched
+/// through the runtime in constants.
 pub(crate) const RUNTIME_OPS_CONST: Case = Case {
     name: "runtime_operators_are_const_under_nightly_konst",
     source: r#"
+use typekin::rt::prelude::*;
+
 #[typekin::integral(
     domain = ..=1000,
     konst = nightly,
@@ -186,6 +236,44 @@ pub struct Clamp(u8);
     with = rt,
 )]
 pub struct Gauge(u8);
+
+const fn even(value: u8) -> bool {
+    return value & 1 == 0;
+}
+
+#[typekin::integral(
+    valid = even,
+    prove = [add, bitand(u8)],
+    konst = nightly,
+    with = rt,
+)]
+pub struct Even(u8);
+
+const TWO: Even = match Even::try_make(2) {
+    Ok(value) => value,
+    Err(_) => panic!("even value rejected"),
+};
+const _: () = assert!((TWO + TWO).raw() == 4);
+const _: () = assert!(TWO.checked_add(1_u8).is_none());
+const _: () = assert!((TWO & 3_u8).raw() == 2);
+const _: () = assert!(TWO.checked_bitand(TWO).is_some());
+
+pub trait Direction {}
+pub struct Inbound;
+impl Direction for Inbound {}
+
+#[typekin::integral(konst = nightly, with = rt)]
+pub struct SeqPoint<D: Direction>(u32);
+
+const fn retreat<D: Direction>(mut point: SeqPoint<D>) -> SeqPoint<D> {
+    point -= SeqPoint::make(2);
+    return point - 3;
+}
+
+const _: () = assert!(retreat(SeqPoint::<Inbound>::make(12)).raw() == 7);
+const _: () = assert!(Level::of(250_u8).into_u64() == 250);
+const _: () = assert!(SeqPoint::checked_sub(SeqPoint::<Inbound>::make(2), 3_u32).is_none());
+const _: () = assert!(SeqPoint::<Inbound>::make(1).checked_shr(32).is_none());
 
 const fn offset(value: i16) -> Offset {
     return match Offset::try_make(value) {
@@ -211,6 +299,10 @@ const fn gauge(value: u8) -> Gauge {
 pub const SUM: u16 = (Level::of(7_u8) + Level::of(250_u8) + 3_u8).raw();
 pub const CHECKED: bool =
     (Level::of(250_u8) * 4_u16).checked_add(1_u8).is_none();
+const _: () = assert!(CHECKED);
+const _: () = assert!(Offset::checked_shl(offset(25), 2).is_some());
+const _: () = assert!(offset(100).checked_not().is_none());
+const _: () = assert!(gauge(60).checked_add(gauge(70)).is_none());
 pub const NEGATED: i16 = (-offset(-100)).raw();
 pub const SHIFTED: i16 = (offset(3) << 2).raw();
 pub const SATURATED: u8 = (clamp(80) + clamp(50)).raw();
@@ -348,13 +440,14 @@ pub const GAP: bool = Frame::try_construct(2).is_err();
 };
 
 pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
-    write_crate("literal_provider", &[], "", LITERAL_PROVIDER);
+    write_crate("literal_provider", &["rt"], "", LITERAL_PROVIDER);
     return check(
         &LITERAL_CONSUMER,
         &cases(&[
             &PUBLIC_LITERAL,
             &PATH_LITERAL_EXPORT,
             &PRIMITIVE_LEFT_OTHER_CRATE,
+            &LOCAL_RUNTIME_OPERAND,
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
             &RT_WITHIN_GENERIC_UNINSTANTIATED,

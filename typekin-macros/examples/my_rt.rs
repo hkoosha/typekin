@@ -2,9 +2,10 @@
 //! (`typekin`'s `rt` feature; `rt_std` and `rt_alloc` for float math and
 //! text), so generic code can build and read any typekin wrapper. `make`,
 //! `try_make`, and `raw` stay inherent `const fn`s; what the runtime
-//! provides, such as `map`, the `core_bits` functions, `try_into_*`, a
-//! counter's `next`, a text's edits, and a bitflag's set algebra, is a trait
-//! method, in scope through the prelude.
+//! provides, such as `map`, `into_u64`, `try_into_u8` and `checked_add`,
+//! needs the prelude below. These trait methods are not const on stable.
+//! Ordinary operators and `From` need no import. Bit-part reads like
+//! `byte0` stay inherent and stable-const.
 
 use typekin::rt::prelude::*;
 use typekin::rt::{
@@ -73,6 +74,8 @@ fn main() {
     assert_eq!(retry_once_more(retries).map(Retries::raw), Some(10));
     assert!(retry_once_more(retries.map(|raw| raw + 1)).is_none());
     assert_eq!(count.count_ones(), 2);
+    assert_eq!(count.into_u64(), u64::from(count));
+    assert_eq!(count.checked_add(2u32).map(Count::raw), Some(5));
     assert_eq!(count.try_into_u8(), Ok(3));
     assert_eq!(ticket.next().raw(), 2);
     assert_eq!(ticket.next().next().checked_next(), None);

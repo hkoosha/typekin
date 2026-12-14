@@ -768,12 +768,6 @@ mod __volume {
                 }
                 return None;
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
-                return Some(Self::_proven(value));
-            }
         }
         impl core::str::FromStr for Volume {
             type Err = ();

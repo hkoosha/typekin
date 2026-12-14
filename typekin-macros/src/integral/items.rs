@@ -138,6 +138,13 @@ impl Miss {
     }
 }
 
+/// The runtime's lossless conversion trait for `target`, e.g. `IntoU64`.
+pub(crate) fn into_trait(target: Num) -> String {
+    let name = target.name();
+    let first = char::from(name.as_bytes()[0]).to_ascii_uppercase();
+    return format!("Into{first}{}", &name[1..]);
+}
+
 impl Maker {
     /// A form's `Self` output: in a `Result` with `_or_err`'s error when
     /// its body `fails` and `translation` passes the failure on.
@@ -391,8 +398,20 @@ impl Maker {
         };
     }
 
+    /// The body of an inherent `into_*`, or of `From` under `rt`.
+    pub(crate) fn lossless_cast(
+        raw: TokenStream,
+        target: Num,
+    ) -> TokenStream {
+        return quote! {
+            let __it = #raw;
+            return __it as #target;
+        };
+    }
+
     pub(crate) fn make_fn_conv_into(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Into) {
+        let cfg = &self.ctx.cfg;
+        if cfg.rt.is_some() || !cfg.flags.has(IntegralFlag::Into) {
             return TokenStream::new();
         }
 
@@ -400,14 +419,14 @@ impl Maker {
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(true) {
             let conv = self.ctx.names.get(IntegralName::Into(target));
+            let cast = Self::lossless_cast(quote! { #raw_fn(self) }, target);
             quote_into! { &mut methods =>
                 #cfg
                 #[must_use]
                 #[inline(always)]
                 #[allow(clippy::unnecessary_cast)]
                 pub const fn #conv(self) -> #target {
-                    let __it = #raw_fn(self);
-                    return __it as #target;
+                    #cast
                 }
             };
         }
@@ -1332,12 +1351,13 @@ impl Maker {
 
     /// `_try_make`: a friend's raw value, validated, its rejection reported
     /// as `try_make` reports it (the raw value, or `error = Name`), for the
-    /// `Make::try_make` beside a `make` that panics on it. Only where
-    /// validation panics (without `checked`) and a friend constructs.
-    pub(crate) fn make_try_make_friend(&self) -> TokenStream {
-        if self.fixed_form().is_none()
-            || !self.has_friend_with(Capability::Make)
-        {
+    /// `Make::try_make` beside a `make` that panics on it. Emit it only
+    /// when a protocol body calls this reporting path (not `_or_err`).
+    pub(crate) fn make_try_make_friend(
+        &self,
+        needed: bool,
+    ) -> TokenStream {
+        if !needed {
             return TokenStream::new();
         }
         let name = self.ctx.names.get(IntegralName::TryMakeFriendFn);

@@ -408,11 +408,6 @@ mod __meters {
             pub(self) fn _result_or_panic(value: f64) -> Self {
                 return Self(value);
             }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: f64) -> Option<Self> {
-                return Some(Self(value));
-            }
         }
         impl AsRef<f64> for Meters {
             #[inline(always)]

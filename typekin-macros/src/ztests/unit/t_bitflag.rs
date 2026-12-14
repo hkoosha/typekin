@@ -256,6 +256,39 @@ mod tests {
         assert!(this.is_err(), "{it}");
     }
 
+    fn assert_fixed_value_trait(
+        input: &str,
+        flag: &str,
+    ) {
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "bitflag value types are always `Clone` and `Copy`"
+        );
+        assert_eq!(error.span().start().column, input.find(flag).unwrap());
+    }
+
+    #[test]
+    fn rejects_disabling_value_copy() {
+        assert_fixed_value_trait("integral = [without = copy]", "copy");
+    }
+
+    #[test]
+    fn rejects_disabling_value_clone() {
+        assert_fixed_value_trait("integral = [without = clone]", "clone");
+    }
+
+    #[test]
+    fn rejects_requesting_value_copy() {
+        assert_fixed_value_trait("integral = [with = copy]", "copy");
+    }
+
+    #[test]
+    fn rejects_requesting_value_clone() {
+        assert_fixed_value_trait("integral = [with = clone]", "clone");
+    }
+
     #[test]
     fn rejects_unsafe_code_in_nested_integral_configuration() {
         let it = "integral = [unsafe_code = deny]";

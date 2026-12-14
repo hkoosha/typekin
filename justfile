@@ -73,11 +73,11 @@ words-export:
 words-import:
   xscript/words_import.sh
 
-expand: z-expand fmt
+expand it='': (z-expand it) fmt
 
 [group("z")]
-z-expand:
-  just z-expand-files "$(mktemp -d)" "$(just z-expand-get-paths)"
+z-expand it:
+  just z-expand-files "$(mktemp -d)" "$(just z-expand-get-paths '{{ it }}')"
 
 [group("z")]
 z-expand-files out sources:
@@ -87,9 +87,13 @@ z-expand-files out sources:
     mv "$file" "{{ macros }}/examples/${name%.rs}_exp.rs"; done
 
 [group("z")]
-z-expand-get-paths:
-  sources=''; for file in '{{ macros }}/examples/'*'.rs'; do \
-    case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
+z-expand-get-paths it:
+  if [[ -z '{{ it }}' ]]; then \
+      sources=''; for file in '{{ macros }}/examples/'*'.rs'; do \
+        case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
+  else \
+      sources=''; for file in '{{ macros }}/examples/'*'{{ it }}'*'.rs' ; do \
+        case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; fi; \
   printf '%s' "$sources"
 
 new it:

@@ -71,7 +71,8 @@ pub(crate) const RT_ACCEPTED: Fixture = Fixture {
     name: "wasm32_rt_accepted",
     toolchain: Toolchain::Nightly,
     target: Some(TARGET),
-    header: "
+    header: concat!(
+        "
 #![no_std]
 #![feature(const_clone)]
 #![feature(const_cmp)]
@@ -81,6 +82,8 @@ pub(crate) const RT_ACCEPTED: Fixture = Fixture {
 #![feature(const_trait_impl)]
 #![feature(derive_const)]
 ",
+        include_str!("machinery/absent.rs"),
+    ),
     features: &["rt_nightly"],
     dependencies: "",
 };
@@ -88,7 +91,13 @@ pub(crate) const RT_ACCEPTED: Fixture = Fixture {
 pub(crate) static RT_ACCEPTED_CHECKED: LazyLock<Checked> =
     LazyLock::new(|| {
         assert_target_installed();
-        return check(&RT_ACCEPTED, &cases(&[&RT_USIZE_AT_32_BITS]));
+        return check(
+            &RT_ACCEPTED,
+            &cases(&[
+                &RT_USIZE_AT_32_BITS,
+                &RT_WORD_AT_32_BITS,
+            ]),
+        );
     });
 
 pub(crate) const RT_USIZE_AT_32_BITS: Case = Case {
@@ -116,6 +125,11 @@ const fn size(raw: usize) -> Size {
     };
 }
 
+fn no_lossless_usize() {
+    assert_no_method!(Wide, into_usize);
+    assert_not_impl!(Wide: IntoUsize);
+}
+
 const _: () = match wide(1u64 << 32).try_into_usize() {
     Err(()) => (),
     Ok(_) => panic!("u64 overflow accepted"),
@@ -127,6 +141,32 @@ const _: () = match wide(u32::MAX as u64).try_into_usize() {
 const _: () = assert!(Size::BITS == 32);
 const _: () = assert!(size(usize::MAX).checked_add(size(1)).is_none());
 const _: () = assert!(size(1 << 31).leading_zeros() == 0);
+"#,
+};
+
+pub(crate) const RT_WORD_AT_32_BITS: Case = Case {
+    name: "wasm32_const_word_friends_and_pointer_conversions",
+    source: r#"
+use typekin::rt::prelude::*;
+
+#[typekin::integral(konst = nightly, with = rt)]
+struct Word(u32);
+
+#[typekin::integral(konst = nightly, with = rt)]
+struct SignedWord(i32);
+
+fn no_lossless_isize() {
+    assert_no_method!(Word, into_isize);
+    assert_not_impl!(Word: IntoIsize);
+}
+
+const _: () = assert!(Word::of(usize::MAX).raw() == u32::MAX);
+const _: () = match Word::try_of(usize::MAX) {
+    Ok(value) => assert!(value.raw() == u32::MAX),
+    Err(_) => panic!("implicit usize friend rejected"),
+};
+const _: () = assert!(Word::make(u32::MAX).into_usize() == usize::MAX);
+const _: () = assert!(SignedWord::make(i32::MIN).into_isize() == isize::MIN);
 "#,
 };
 
@@ -201,6 +241,10 @@ const _: () = assert!(MAX.into_usize() == usize::MAX);
 
 fn infallible_trait(value: Number) -> usize {
     return value.into();
+}
+
+fn implicit_friend(raw: usize) -> Number {
+    return Number::of(raw);
 }
 "#,
 };

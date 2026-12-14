@@ -371,11 +371,6 @@ mod __position {
             pub(self) const fn _try_make(it: f32) -> Result<Self, f32> {
                 return Ok(Self::_or_panic(it));
             }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: f32) -> Option<Self> {
-                return Some(Self(value));
-            }
         }
         impl AsRef<f32> for Position {
             #[inline(always)]

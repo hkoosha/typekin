@@ -15,7 +15,7 @@ pub(crate) const REJECTED: Fixture = Fixture {
 };
 
 pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
-    write_crate("literal_provider", &[], "", LITERAL_PROVIDER);
+    write_crate("literal_provider", &["rt"], "", LITERAL_PROVIDER);
     return check(
         &REJECTED,
         &rejections(&[
@@ -412,6 +412,46 @@ fn forbidden() -> Borrowed<'static> {
 }
 "#,
 };
+
+/// Negative control for the generated `SeqPoint<D>` caller impls: a bare
+/// `D` in the gate would let another crate implement `Rhs<TheirMarker>`
+/// for `Other<TheirMarker>`, overlapping the caller's subtraction (E0119).
+pub(crate) const BARE_MARKER_OPERAND: Rejection = Rejection {
+    name: "bare_marker_gate_conflicts_with_caller_subtraction",
+    expected: "conflicting implementations of trait",
+    source: r#"
+use core::{marker::PhantomData, ops::Sub};
+pub trait Direction {}
+pub struct SeqPoint<D: Direction>(u32, PhantomData<D>);
+pub struct Other<D: Direction>(u32, PhantomData<D>);
+trait Rhs<D> { fn raw(self) -> u32; }
+impl<D: Direction> Rhs<D> for u32 {
+    fn raw(self) -> u32 { self }
+}
+impl<D: Direction, R: Rhs<D>> Sub<R> for SeqPoint<D> {
+    type Output = Self;
+    fn sub(self, rhs: R) -> Self { Self(self.0 - rhs.raw(), PhantomData) }
+}
+impl<D: Direction> Sub<Other<D>> for SeqPoint<D> {
+    type Output = i64;
+    fn sub(self, rhs: Other<D>) -> i64 { i64::from(self.0) - i64::from(rhs.0) }
+}
+"#,
+};
+
+pub(crate) static COHERENCE: LazyLock<Checked> = LazyLock::new(|| {
+    return check(
+        &Fixture {
+            name: "bare_marker_coherence",
+            toolchain: Toolchain::Nightly,
+            target: None,
+            header: "",
+            features: &[],
+            dependencies: "",
+        },
+        &rejections(&[&BARE_MARKER_OPERAND]),
+    );
+});
 
 // -------------------------------------------------------------------------
 // Literal macros

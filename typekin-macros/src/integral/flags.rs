@@ -254,6 +254,9 @@ pub(crate) enum IntegralName {
     /// `__{Op}Rhs`: the trait a binary operator dispatches its right-hand
     /// sides through.
     RhsTrait(Op),
+    /// The local eligibility traits for runtime binary operators.
+    MathRhs,
+    BitRhs,
     /// `__Token`: the zero-sized seal of the runtime's protocol and operators
     /// (`with = rt`, ADR 0038).
     Token,
@@ -378,6 +381,8 @@ impl NameKey for IntegralName {
             Self::RhsTrait(operator) => {
                 format!("__{}Rhs", operator.spec().trait_name)
             }
+            Self::MathRhs => "__MathRhs".to_string(),
+            Self::BitRhs => "__BitRhs".to_string(),
             Self::Token => "__Token".to_string(),
             Self::Producer => "__Producer".to_string(),
             Self::Conversion => {

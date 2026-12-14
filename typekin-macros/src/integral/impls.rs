@@ -20,7 +20,11 @@ use crate::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::forward::Site;
+use crate::integral::forward::{
+    CheckedItems,
+    OptionHelpers,
+    Site,
+};
 use crate::integral::items::Miss;
 use crate::integral::maker::Maker;
 use crate::integral::profile::Slot;
@@ -39,7 +43,6 @@ use crate::zmachinery::zz_lib::{
     FnAttrs,
     Konst,
     Konsts,
-    Named as _,
     OnInvalid,
     Output,
 };
@@ -72,6 +75,15 @@ pub(crate) struct SlotForm {
 struct SlotForms {
     value: SlotForm,
     assign: Option<SlotForm>,
+}
+
+/// The public forwards of a binary operator. Runtime slots share an output
+/// and assignment policy, but may differ in panic paths and proofs.
+pub(crate) struct RhsForms {
+    pub(crate) output: TokenStream,
+    pub(crate) panics: bool,
+    pub(crate) assign: Option<bool>,
+    pub(crate) doc: TokenStream,
 }
 
 /// The integral `core::fmt` traits, in output order.
@@ -555,10 +567,10 @@ impl Maker {
             return TokenStream::new();
         }
 
-        // Under `rt` the runtime's `TryIntoPrim` has the conversions, and
-        // `TryFrom` is as `const` as its impl.
+        // The runtime's lossless extensions call `Into` (through `From`);
+        // for fallible conversions `TryFrom` calls `TryIntoPrim` instead.
         let rt = self.ctx.cfg.rt.as_ref().filter(|_| {
-            return !safe && self.ctx.cfg.rt_conversions();
+            return safe || self.ctx.cfg.rt_conversions();
         });
         let is_konst = match rt {
             Some(_) => self.ctx.cfg.konst_for(&[Konsts::Rt]),
@@ -573,14 +585,28 @@ impl Maker {
             true => quote! { ::core::convert::From<#ty> },
             false => quote! { ::core::convert::TryFrom<#ty> },
         };
-        let provider = rt.map(|rt| {
+        let provider = rt.filter(|_| !safe).map(|rt| {
             let try_into_prim = rt.item("TryIntoPrim");
             quote! { as #try_into_prim }
         });
         let mut stream = TokenStream::new();
         for (target, cfg) in self.cast_targets(safe) {
-            let body = match safe {
-                true => {
+            let body = match (safe, rt) {
+                (true, Some(_)) => {
+                    let raw = self.ctx.names.get(IntegralName::RawFn);
+                    let cast = Self::lossless_cast(
+                        quote! { <#ty>::#raw(__value) },
+                        target,
+                    );
+                    quote! {
+                        #[inline(always)]
+                        #[allow(clippy::unnecessary_cast)]
+                        fn from(__value: #ty) -> Self {
+                            #cast
+                        }
+                    }
+                }
+                (true, None) => {
                     let conv = self.ctx.names.get(IntegralName::Into(target));
                     quote! {
                         #[inline(always)]
@@ -589,7 +615,7 @@ impl Maker {
                         }
                     }
                 }
-                false => {
+                (false, _) => {
                     let conv =
                         self.ctx.names.get(IntegralName::TryInto(target));
                     quote! {
@@ -610,6 +636,15 @@ impl Maker {
                     #body
                 }
             };
+            if let (true, Some(rt)) = (safe, rt) {
+                stream.extend(cfg);
+                self.append_trait(
+                    is_konst,
+                    rt.item(&crate::integral::items::into_trait(target)),
+                    TokenStream::new(),
+                    &mut stream,
+                );
+            }
         }
         return stream;
     }
@@ -970,12 +1005,15 @@ impl Maker {
 
     /// The operator impls: rows in `OPS` order, each row's slots in slot
     /// order, each slot's forms in form order.
-    pub(crate) fn make_operators(&self) -> TokenStream {
-        let mut stream = TokenStream::new();
+    pub(crate) fn make_operators(
+        &self,
+        helpers: &mut OptionHelpers,
+    ) -> TokenStream {
+        let mut stream = helpers.section();
         for operator in OPS {
             self.make_operator(operator, &mut stream);
         }
-        return stream;
+        return stream.tokens;
     }
 
     /// Whether `operator` has a checked form (`checked_add`): the operator
@@ -1007,30 +1045,47 @@ impl Maker {
             || (!plain && arithmetic_panics(slot.arithmetic, operator));
     }
 
-    /// The operators' checked forms, in `OPS` order: a binary operator's
-    /// dispatches through its `{Op}Rhs` trait, a shift's by a raw amount
-    /// and a unary operator's compute themselves.
+    /// Checked forms in `OPS` order. Runtime binary forms dispatch through
+    /// `{Op}Rhs` even for proof overrides. A unary or shift proof instead
+    /// needs an inherent body, not the runtime's per-wrapper default.
     pub(crate) fn operator_checked_forms(
         &self,
-        out: &mut TokenStream,
+        out: &mut CheckedItems<'_>,
+        impls: &mut TokenStream,
     ) {
+        let runtime =
+            self.ctx.friends.runtime().filter(|_| self.rt_operators());
         for operator in OPS {
             if !self.has_checked_form(operator) {
                 continue;
             }
-            let name = self.ctx.names.get(IntegralName::from(operator.checked));
-            if operator.kind.has_operand() {
-                self.rhs_checked_form(operator, &name, out);
+            let per_wrapper = (!operator.kind.has_operand()).then(|| {
+                self.ctx
+                    .cfg
+                    .slots
+                    .of(operator.op)
+                    .first()
+                    .expect("a checked form has its operator")
+            });
+            if let Some(runtime) = runtime
+                && per_wrapper.is_none_or(|slot| self.rt_plain(operator, slot))
+            {
+                let name = format!("Checked{}", operator.trait_name);
+                self.append_trait(
+                    self.rhs_konst(operator),
+                    runtime.tokened(&name),
+                    TokenStream::new(),
+                    impls,
+                );
                 continue;
             }
-            let slot = self
-                .ctx
-                .cfg
-                .slots
-                .of(operator.op)
-                .first()
-                .expect("a checked form has its operator");
-            self.inline_checked_form(operator, slot, &name, out);
+            let name = self.ctx.names.get(IntegralName::from(operator.checked));
+            match per_wrapper {
+                Some(slot) => {
+                    self.inline_checked_form(operator, slot, &name, out)
+                }
+                None => self.rhs_checked_form(operator, &name, &mut out.tokens),
+            }
         }
     }
 
@@ -1042,7 +1097,7 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
         name: &Ident,
-        out: &mut TokenStream,
+        out: &mut CheckedItems<'_>,
     ) {
         let is_konst = self.rhs_konst(operator);
         let body = self.compute(OpRef::Checked {
@@ -1052,21 +1107,7 @@ impl Maker {
         let value_ty =
             self.output_of(slot, false, false, Translation::Pass).ty();
         let raw_fn = &self.ctx.raw_fn;
-        let result = match self.rt_per_wrapper(operator, slot) {
-            Some(dispatch) => {
-                let checked = format_ident!("{}", operator.checked.name());
-                let amount =
-                    (operator.kind == OpKind::Shift).then(|| quote! { __rhs });
-                quote! { return #dispatch::#checked(self, #amount); }
-            }
-            None => {
-                let result = self.checked_result(slot, &body, false);
-                quote! {
-                    let __lhs = #raw_fn(self);
-                    #result
-                }
-            }
-        };
+        let result = self.checked_result(slot, &body, false, out.helpers);
         let parameter = (operator.kind == OpKind::Shift)
             .then(|| quote! { __rhs: ::core::primitive::u32, });
         let konst = Konst::konst(is_konst);
@@ -1078,7 +1119,7 @@ impl Maker {
             must_use,
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
-        quote_into! { out =>
+        quote_into! { &mut out.tokens =>
             #doc
             #must_use
             #[inline(always)]
@@ -1087,6 +1128,7 @@ impl Maker {
                 self,
                 #parameter
             ) -> ::core::option::Option<#value_ty> {
+                let __lhs = #raw_fn(self);
                 #result
             }
         };
@@ -1120,11 +1162,12 @@ impl Maker {
         slot: &Slot,
         body: &Body,
         external: bool,
+        helpers: &mut OptionHelpers,
     ) -> TokenStream {
         let value = &body.tokens;
         let produced = match slot.produce.is_self() {
             true => {
-                let constructor = self.option_constructor(body.fails);
+                let constructor = self.option_constructor(body.fails, helpers);
                 let constructor = match external {
                     true => self.target.qualify_path(&constructor),
                     false => quote! { #constructor },
@@ -1147,24 +1190,22 @@ impl Maker {
         };
     }
 
-    /// One operator's impls. A binary operator with an operand dispatches
-    /// every right-hand side through its `{Op}Rhs` trait: for each slot with
-    /// a right-hand type (`slot_dispatches`) its `{Op}Rhs` impl, which holds
-    /// the body, then the `core::ops` impl and the assignment of each of its
-    /// right-hand types, which forward to that impl. A shift by a raw amount
-    /// and a unary operator carry the body in their own impls.
+    /// Keep computation and proofs per slot. Inline operators forward per
+    /// operand; runtime operators share one forward across eligible slots.
     fn make_operator(
         &self,
         operator: &OpSpec,
-        out: &mut TokenStream,
+        out: &mut CheckedItems<'_>,
     ) {
         let slots = self.ctx.cfg.slots.of(operator.op);
         if !operator.kind.has_operand() {
             for slot in slots {
-                self.make_inline_operator(operator, slot, out);
+                self.make_inline_operator(operator, slot, &mut out.tokens);
             }
             return;
         }
+        let runtime = self.rt_operators();
+        let mut shared: Option<RhsForms> = None;
         for slot in slots.iter().filter(|slot| self.slot_dispatches(slot)) {
             let body = self.compute(OpRef::Operator {
                 spec: operator,
@@ -1172,15 +1213,54 @@ impl Maker {
             });
             let forms = self.slot_forms(slot, &body);
             self.rhs_impl(operator, slot, &body, &forms.value, out);
-            self.rhs_operator_impls(operator, slot, &body, &forms.value, out);
-            if let Some(assign) = &forms.assign {
-                self.rhs_assign_impls(
+            let panics = self.rhs_panics(slot, &body, &forms.value);
+            let assign = forms.assign.as_ref().map(|form| {
+                return self.rhs_panics(slot, &body, form);
+            });
+            if let Some(first) = &mut shared {
+                first.panics |= panics;
+                if let (Some(any), Some(this)) = (&mut first.assign, assign) {
+                    *any |= this;
+                }
+                if !first.doc.is_empty()
+                    && self.slot_proof_doc(operator, slot).is_empty()
+                {
+                    first.doc = TokenStream::new();
+                }
+                continue;
+            }
+            let forwards = RhsForms {
+                output: self
+                    .output_of(
+                        slot,
+                        !runtime,
+                        body.fails,
+                        forms.value.translation,
+                    )
+                    .ty(),
+                panics,
+                assign,
+                doc: if assign.is_some() {
+                    self.slot_proof_doc(operator, slot)
+                }
+                else {
+                    TokenStream::new()
+                },
+            };
+            if runtime {
+                shared = Some(forwards);
+            }
+            else {
+                self.rhs_forwards(
                     operator,
-                    slot,
-                    self.rhs_panics(slot, &body, assign),
-                    out,
+                    Some(slot),
+                    forwards,
+                    &mut out.tokens,
                 );
             }
+        }
+        if let Some(forms) = shared {
+            self.rhs_forwards(operator, None, forms, &mut out.tokens);
         }
     }
 

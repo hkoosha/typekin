@@ -58,14 +58,14 @@ def declaration(index: int, rt: bool) -> str:
         f"let it = {name}::try_make(black_box(1 as {raw})).ok()?;",
         "let mut sum = it.try_into_u8().is_ok() as u64;",
     ]
-    # Only `int` and `wrapping` have `core_int`; only a validated type has
-    # every checked form inline.
+    # Restricted profiles do not expose the bit forwards. Use a checked
+    # operator on validated integers without opting into extra forward groups.
     if macro in ("integral", "wrapping"):
         uses.append("sum += it.count_ones() as u64;")
         uses.append("sum += it.leading_zeros() as u64;")
     if macro == "integral" and domain is not None:
         uses.append(
-            "sum += it.checked_wrapping_add(black_box(it)).is_some() as u64;"
+            "sum += it.checked_add(black_box(it)).is_some() as u64;"
         )
     if macro == "counter":
         uses.append("sum += it.checked_next().is_some() as u64;")

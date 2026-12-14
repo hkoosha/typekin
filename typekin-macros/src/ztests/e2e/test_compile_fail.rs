@@ -118,6 +118,11 @@ mod generic_markers {
     fn lifetime_markers_cannot_escape_their_borrow() {
         assert_rejected(&CHECKED, &LIFETIME_ESCAPE);
     }
+
+    #[test]
+    fn bare_marker_gate_conflicts_with_caller_subtraction() {
+        assert_rejected_at(&COHERENCE, &BARE_MARKER_OPERAND, "Sub<Other<D>>");
+    }
 }
 
 #[cfg(test)]

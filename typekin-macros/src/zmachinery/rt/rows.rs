@@ -18,7 +18,15 @@ use crate::zmachinery::zz_values::{
     F,
     N,
     Num,
+    OpKind,
 };
+
+/// Binary dispatch groups shared by the runtime renderer and the wrapper.
+/// A group's associated types follow its rows in `OPS` order.
+pub(crate) const SLOT_GROUPS: [(OpKind, &str); 2] = [
+    (OpKind::Arith, "MathSlots"),
+    (OpKind::Bitwise, "BitSlots"),
+];
 
 /// The primitives a primitive trait is implemented for.
 #[derive(Clone, Copy)]

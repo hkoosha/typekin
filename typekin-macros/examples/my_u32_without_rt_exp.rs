@@ -89,27 +89,7 @@ mod __my_u32_without_rt {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl __Make for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> MyU32WithoutRt {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    core::panic!("MyU32WithoutRt: value rejected")
-                }
-                return MyU32WithoutRt::_or_panic(__raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<MyU32WithoutRt, u32> {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    return Err(__raw);
-                }
-                return MyU32WithoutRt::_try_make(__raw);
-            }
-        }
+        impl __Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub trait __AddRhs {
@@ -744,7 +724,6 @@ mod __my_u32_without_rt {
         impl MyU32WithoutRt {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn of<__T>(__it: __T) -> MyU32WithoutRt
             where

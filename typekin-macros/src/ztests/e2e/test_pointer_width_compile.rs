@@ -81,6 +81,11 @@ mod rt_accepted {
     fn wasm32_rt_conversions_and_defaults_follow_the_pointer_width() {
         assert_compiles(&RT_ACCEPTED_CHECKED, &RT_USIZE_AT_32_BITS);
     }
+
+    #[test]
+    fn wasm32_const_word_friends_and_pointer_conversions() {
+        assert_compiles(&RT_ACCEPTED_CHECKED, &RT_WORD_AT_32_BITS);
+    }
 }
 
 #[cfg(test)]

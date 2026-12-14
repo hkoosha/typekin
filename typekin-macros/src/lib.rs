@@ -96,8 +96,11 @@ mod ztests;
 /// profile's arithmetic apply to every right-hand side; a right-hand type with
 /// an output or arithmetic of its own (`Current * Voltage` giving `Power`) is
 /// written by hand as `impl Mul<Voltage> for Current`, which compiles beside
-/// the generated operators, one per right-hand type. `TREE` uses the [`tree`]
-/// node grammar, and a bracketed list also takes the tree's `without`. Its
+/// the generated operators. With `rt`, binary operators share a generic impl
+/// over eligible operands: a concrete `Voltage<D>` still works, but a
+/// caller's open-ended `impl<E: Extra> Mul<E>` can overlap it (E0119).
+/// `TREE` uses the [`tree`] node grammar, and a bracketed list also takes
+/// the tree's `without`. Its
 /// private `MarkerTreeRoot` seal stays generated, while its nodes are
 /// re-exported beside the annotated item.
 ///
@@ -223,6 +226,11 @@ mod ztests;
 /// `Error = ()`. `with = core_ascii` (a `u8` only) forwards the ASCII
 /// methods: `is_ascii_digit`, `eq_ignore_ascii_case`, `escape_ascii`, and
 /// the validated `to_ascii_uppercase` and `to_ascii_lowercase`.
+///
+/// With `rt`, import `typekin::rt::prelude::*` for named lossless
+/// conversions and runtime-backed checked operators. These trait methods
+/// are not `const` on stable. `From`, ordinary operators, and inherent
+/// stable-const bit-part reads such as `byte0()` need no runtime import.
 ///
 /// A wrapper with a `domain` publishes it as constants: `DOMAIN`, the
 /// domain as written, and `MIN` and `MAX`, the smallest and the largest
@@ -1164,6 +1172,8 @@ pub fn tree(
 /// otherwise; `narrow` and `pattern` are errors. Its `error = Name` names
 /// the value type's error enum, and the value type's `FromStr` fails with
 /// `{Value}ParseError`; the enum's `FromStr` keeps `()`.
+/// A value type is always `Clone` and `Copy`; its nested `with` and
+/// `without` lists cannot name `clone` or `copy`.
 /// Pointer-sized conversions follow the target width, as with [`integral`].
 /// The value type, its errors, and its parse error take the enum's
 /// visibility. The variants' constants share the value type's namespace:

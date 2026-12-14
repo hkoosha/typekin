@@ -25,6 +25,11 @@ mod tests {
     }
 
     #[test]
+    fn dependency_operators_coexist_with_a_local_operand() {
+        assert_compiles(&LITERAL, &LOCAL_RUNTIME_OPERAND);
+    }
+
+    #[test]
     fn const_parameter_types_keep_their_generic_scope() {
         assert_compiles(&DEPENDENT, &CONST_PARAMETER_TYPES);
     }

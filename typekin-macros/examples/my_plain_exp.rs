@@ -124,27 +124,7 @@ mod __my_plain {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        const impl __Make for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> MyPlain {
-                let wide = self;
-                let raw = wide as i64;
-                if !(wide as u128 <= i64::MAX as u128) {
-                    core::panic!("MyPlain: value rejected")
-                }
-                return MyPlain::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<MyPlain, i64> {
-                let wide = self;
-                let raw = wide as i64;
-                if !(wide as u128 <= i64::MAX as u128) {
-                    return Err(raw);
-                }
-                return MyPlain::_try_make(raw);
-            }
-        }
+        const impl __Make for usize {}
         #[doc(hidden)]
         #[allow(private_interfaces)]
         pub const trait __AddRhs {
@@ -683,7 +663,6 @@ mod __my_plain {
         impl MyPlain {
             #[must_use]
             #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub const fn of<__T>(it: __T) -> MyPlain
             where

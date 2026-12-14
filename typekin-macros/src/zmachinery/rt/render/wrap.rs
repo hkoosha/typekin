@@ -1,7 +1,7 @@
 //! Renders the runtime's wrapper traits (ADR 0038) into its trait modules:
 //! the wrapper side of each row trait (`CoreBits`, `CoreAscii`, …), whose
 //! default methods call the raw type's primitive trait and validate every
-//! `Self` result; `TryIntoPrim`; and `Counter`.
+//! `Self` result; the lossless `Into*` traits; `TryIntoPrim`; and `Counter`.
 
 use proc_macro2::{
     Ident,
@@ -9,6 +9,7 @@ use proc_macro2::{
 };
 use quote::format_ident;
 
+use crate::integral::items::into_trait;
 use crate::text::methods::{
     TextGroup,
     TextSite,
@@ -376,6 +377,44 @@ fn row_wrapper(
     };
 }
 
+/// One opt-in per primitive: a caller's own `From` must not add a method.
+fn into_prim(
+    variant: Variant,
+    target: Num,
+) -> (Ident, TokenStream) {
+    let name = format_ident!("{}", into_trait(target));
+    let method = format_ident!("into_{}", target.name());
+    let target = format_ident!("{}", target.name());
+    let konst = variant.konst();
+    let typekin = variant.bound(quote! { Typekin });
+    let into = variant.bound(quote! { ::core::convert::Into<#target> });
+    let docs = [
+        doc(&format!(
+            "A wrapper that converts losslessly to `{target}`."
+        )),
+        doc(""),
+        doc(&format!(
+            "Import `typekin::rt::prelude::*` to call `{method}`. \
+            `Into<{target}>` needs no runtime import."
+        )),
+        doc("The method is not const on stable Rust. For const calls, \
+            enable `rt_nightly` and use `konst = nightly`."),
+    ];
+    let method_doc = doc(&format!("The value as `{target}`, without loss."));
+    let tokens = quote! {
+        #(#docs)*
+        pub #konst trait #name: #typekin + #into {
+            #method_doc
+            #[must_use]
+            #[inline(always)]
+            fn #method(self) -> #target {
+                return <Self as ::core::convert::Into<#target>>::into(self);
+            }
+        }
+    };
+    return (name, tokens);
+}
+
 /// `TryIntoPrim`: the wrapper's `try_into_*`, the raw value's conversions.
 fn try_into_prim(variant: Variant) -> TokenStream {
     let konst = variant.konst();
@@ -569,7 +608,7 @@ pub(crate) fn wrappers(
     let try_into = try_into_prim(variant);
     let counter = counter(variant);
     let text = text(variant);
-    let names = ROW_TRAITS
+    let mut names = ROW_TRAITS
         .iter()
         .flat_map(|it| {
             let std = it.needs_std(variant.nightly()).then_some("std");
@@ -583,9 +622,17 @@ pub(crate) fn wrappers(
             ("TextEdit", Some("alloc")),
         ])
         .map(|(name, feature)| (format_ident!("{name}"), feature))
-        .collect();
+        .collect::<Vec<_>>();
+    let mut into = TokenStream::new();
+    for target in Num::items() {
+        let (name, item) = into_prim(variant, target);
+        into.extend(item);
+        names.push((name, None));
+    }
     let tokens = quote! {
         #(#rows)*
+
+        #into
 
         #try_into
 

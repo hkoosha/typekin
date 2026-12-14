@@ -126,7 +126,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
     let (flags, flag_names) =
         crate::zmachinery::rt::render::flags::flag_traits(variant);
     let serde = crate::zmachinery::rt::render::serde::serde_module();
-    let ops = crate::zmachinery::rt::render::ops::ops(variant);
+    let (ops, checked_names) = crate::zmachinery::rt::render::ops::ops(variant);
     let base = [
         "Bounded",
         "Construct",
@@ -138,11 +138,23 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
     let (gated, mut prelude): (Vec<_>, Vec<_>) = base
         .into_iter()
         .chain(wrapper_names)
-        .chain(flag_names.into_iter().map(|it| (it, None)))
+        .chain(
+            flag_names
+                .into_iter()
+                .chain(checked_names)
+                .map(|it| (it, None)),
+        )
         .partition(|(_, feature)| feature.is_some());
     // rustfmt's order: within a `use` list, and of `use` items, whose
     // single paths come before a list.
-    prelude.sort_by_key(|(it, _)| it.to_string());
+    // Numeric suffixes sort by value (`IntoU8` before `IntoU16`).
+    prelude.sort_by_cached_key(|(it, _)| {
+        let mut name = it.to_string();
+        let end = name.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+        let width = name[end..].parse::<u16>().ok();
+        name.truncate(end);
+        return (name, width);
+    });
     let prelude = prelude.into_iter().map(|(it, _)| it);
     let mut gated = gated
         .into_iter()
@@ -247,6 +259,10 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
 
         /// The runtime traits whose methods a wrapper's callers use, for
         /// `use typekin::rt::prelude::*`.
+        ///
+        /// With `rt`, named lossless conversions and checked operator
+        /// extensions need their traits in scope and are not `const` on
+        /// stable Rust. Bit-part access remains inherent and `const`.
         pub mod prelude {
             #(#gated)*
             pub use super::{

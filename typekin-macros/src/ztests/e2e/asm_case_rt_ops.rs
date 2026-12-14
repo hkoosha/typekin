@@ -8,6 +8,8 @@
 //! storage in safe code (`unsafe_code = deny`, domains admitting zero), so
 //! the probes compare the operators alone.
 
+use typekin::rt::prelude::*;
+
 #[typekin::integral(
     domain = ..=1000,
     unsafe_code = deny,

@@ -3574,6 +3574,174 @@ pub trait CoreAsciiNonConst:
         );
     }
 }
+/// A wrapper that converts losslessly to `usize`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_usize`. `Into<usize>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoUsize: Typekin + ::core::convert::Into<usize> {
+    /// The value as `usize`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_usize(self) -> usize {
+        return <Self as ::core::convert::Into<usize>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `isize`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_isize`. `Into<isize>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoIsize: Typekin + ::core::convert::Into<isize> {
+    /// The value as `isize`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_isize(self) -> isize {
+        return <Self as ::core::convert::Into<isize>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `u8`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_u8`. `Into<u8>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoU8: Typekin + ::core::convert::Into<u8> {
+    /// The value as `u8`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_u8(self) -> u8 {
+        return <Self as ::core::convert::Into<u8>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `u16`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_u16`. `Into<u16>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoU16: Typekin + ::core::convert::Into<u16> {
+    /// The value as `u16`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_u16(self) -> u16 {
+        return <Self as ::core::convert::Into<u16>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `u32`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_u32`. `Into<u32>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoU32: Typekin + ::core::convert::Into<u32> {
+    /// The value as `u32`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_u32(self) -> u32 {
+        return <Self as ::core::convert::Into<u32>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `u64`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_u64`. `Into<u64>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoU64: Typekin + ::core::convert::Into<u64> {
+    /// The value as `u64`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_u64(self) -> u64 {
+        return <Self as ::core::convert::Into<u64>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `u128`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_u128`. `Into<u128>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoU128: Typekin + ::core::convert::Into<u128> {
+    /// The value as `u128`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_u128(self) -> u128 {
+        return <Self as ::core::convert::Into<u128>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `i8`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_i8`. `Into<i8>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoI8: Typekin + ::core::convert::Into<i8> {
+    /// The value as `i8`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_i8(self) -> i8 {
+        return <Self as ::core::convert::Into<i8>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `i16`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_i16`. `Into<i16>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoI16: Typekin + ::core::convert::Into<i16> {
+    /// The value as `i16`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_i16(self) -> i16 {
+        return <Self as ::core::convert::Into<i16>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `i32`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_i32`. `Into<i32>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoI32: Typekin + ::core::convert::Into<i32> {
+    /// The value as `i32`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_i32(self) -> i32 {
+        return <Self as ::core::convert::Into<i32>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `i64`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_i64`. `Into<i64>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoI64: Typekin + ::core::convert::Into<i64> {
+    /// The value as `i64`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_i64(self) -> i64 {
+        return <Self as ::core::convert::Into<i64>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `i128`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_i128`. `Into<i128>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoI128: Typekin + ::core::convert::Into<i128> {
+    /// The value as `i128`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_i128(self) -> i128 {
+        return <Self as ::core::convert::Into<i128>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `f32`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_f32`. `Into<f32>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoF32: Typekin + ::core::convert::Into<f32> {
+    /// The value as `f32`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_f32(self) -> f32 {
+        return <Self as ::core::convert::Into<f32>>::into(self);
+    }
+}
+/// A wrapper that converts losslessly to `f64`.
+///
+/// Import `typekin::rt::prelude::*` to call `into_f64`. `Into<f64>` needs no runtime import.
+/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+pub trait IntoF64: Typekin + ::core::convert::Into<f64> {
+    /// The value as `f64`, without loss.
+    #[must_use]
+    #[inline(always)]
+    fn into_f64(self) -> f64 {
+        return <Self as ::core::convert::Into<f64>>::into(self);
+    }
+}
 /// A wrapper as every primitive: `Ok` only where its value converts exactly, the type's `try_into_*`.
 #[allow(
     clippy::result_unit_err,
@@ -6639,6 +6807,25 @@ where
         return ::core::option::Option::Some(-__lhs);
     }
 }
+/// Use the runtime body selected by the wrapper's `Aspects`.
+pub struct DefaultBody;
+/// The wrapper supplies its own body for this operator and operand.
+pub struct Override;
+/// The wrapper does not offer this operator for this operand.
+pub struct Disabled;
+/// The arithmetic operators of a wrapper with right-hand side `Rhs`. Each selects `DefaultBody`, `Override` or `Disabled`.
+pub trait MathSlots<Rhs, Token>: Aspects {
+    /// The body selection for `+`.
+    type Add;
+    /// The body selection for `-`.
+    type Sub;
+    /// The body selection for `*`.
+    type Mul;
+    /// The body selection for `/`.
+    type Div;
+    /// The body selection for `%`.
+    type Rem;
+}
 /// The right-hand side `Rhs` of `+` on a wrapper, under its expansion's `Token`.
 pub trait AddRhs<Rhs, Token> {
     /// The operator's output.
@@ -6656,11 +6843,9 @@ pub trait AddRhs<Rhs, Token> {
         __rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-/// A right-hand side whose `+` computes as the wrapper's aspects say.
-pub trait AddSlot<Rhs, Token>: Aspects {}
 impl<W, __R, Token> AddRhs<__R, Token> for W
 where
-    W: AddSlot<__R, Token>,
+    W: MathSlots<__R, Token, Add = DefaultBody>,
     __R: Seal<W, Token>,
     W::Arith: Arith<W, op::Add>,
 {
@@ -6730,11 +6915,9 @@ pub trait SubRhs<Rhs, Token> {
         __rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-/// A right-hand side whose `-` computes as the wrapper's aspects say.
-pub trait SubSlot<Rhs, Token>: Aspects {}
 impl<W, __R, Token> SubRhs<__R, Token> for W
 where
-    W: SubSlot<__R, Token>,
+    W: MathSlots<__R, Token, Sub = DefaultBody>,
     __R: Seal<W, Token>,
     W::Arith: Arith<W, op::Sub>,
 {
@@ -6804,11 +6987,9 @@ pub trait MulRhs<Rhs, Token> {
         __rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-/// A right-hand side whose `*` computes as the wrapper's aspects say.
-pub trait MulSlot<Rhs, Token>: Aspects {}
 impl<W, __R, Token> MulRhs<__R, Token> for W
 where
-    W: MulSlot<__R, Token>,
+    W: MathSlots<__R, Token, Mul = DefaultBody>,
     __R: Seal<W, Token>,
     W::Arith: Arith<W, op::Mul>,
 {
@@ -6878,11 +7059,9 @@ pub trait DivRhs<Rhs, Token> {
         __rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-/// A right-hand side whose `/` computes as the wrapper's aspects say.
-pub trait DivSlot<Rhs, Token>: Aspects {}
 impl<W, __R, Token> DivRhs<__R, Token> for W
 where
-    W: DivSlot<__R, Token>,
+    W: MathSlots<__R, Token, Div = DefaultBody>,
     __R: Seal<W, Token>,
     W::Arith: Arith<W, op::Div>,
 {
@@ -6952,11 +7131,9 @@ pub trait RemRhs<Rhs, Token> {
         __rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-/// A right-hand side whose `%` computes as the wrapper's aspects say.
-pub trait RemSlot<Rhs, Token>: Aspects {}
 impl<W, __R, Token> RemRhs<__R, Token> for W
 where
-    W: RemSlot<__R, Token>,
+    W: MathSlots<__R, Token, Rem = DefaultBody>,
     __R: Seal<W, Token>,
     W::Arith: Arith<W, op::Rem>,
 {
@@ -7009,6 +7186,15 @@ where
         };
     }
 }
+/// The bitwise operators of a wrapper with right-hand side `Rhs`. Each selects `DefaultBody`, `Override` or `Disabled`.
+pub trait BitSlots<Rhs, Token>: Aspects {
+    /// The body selection for `&`.
+    type BitAnd;
+    /// The body selection for `|`.
+    type BitOr;
+    /// The body selection for `^`.
+    type BitXor;
+}
 /// The right-hand side `Rhs` of `&` on a wrapper, under its expansion's `Token`.
 pub trait BitAndRhs<Rhs, Token> {
     /// The operator's output.
@@ -7026,11 +7212,9 @@ pub trait BitAndRhs<Rhs, Token> {
         __rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-/// A right-hand side whose `&` computes as the wrapper's aspects say.
-pub trait BitAndSlot<Rhs, Token>: Aspects {}
 impl<W, __R, Token> BitAndRhs<__R, Token> for W
 where
-    W: BitAndSlot<__R, Token>,
+    W: BitSlots<__R, Token, BitAnd = DefaultBody>,
     __R: Seal<W, Token>,
     W::Arith: Arith<W, op::BitAnd>,
 {
@@ -7100,11 +7284,9 @@ pub trait BitOrRhs<Rhs, Token> {
         __rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-/// A right-hand side whose `|` computes as the wrapper's aspects say.
-pub trait BitOrSlot<Rhs, Token>: Aspects {}
 impl<W, __R, Token> BitOrRhs<__R, Token> for W
 where
-    W: BitOrSlot<__R, Token>,
+    W: BitSlots<__R, Token, BitOr = DefaultBody>,
     __R: Seal<W, Token>,
     W::Arith: Arith<W, op::BitOr>,
 {
@@ -7174,11 +7356,9 @@ pub trait BitXorRhs<Rhs, Token> {
         __rhs: Rhs,
     ) -> ::core::option::Option<Self::Value>;
 }
-/// A right-hand side whose `^` computes as the wrapper's aspects say.
-pub trait BitXorSlot<Rhs, Token>: Aspects {}
 impl<W, __R, Token> BitXorRhs<__R, Token> for W
 where
-    W: BitXorSlot<__R, Token>,
+    W: BitSlots<__R, Token, BitXor = DefaultBody>,
     __R: Seal<W, Token>,
     W::Arith: Arith<W, op::BitXor>,
 {
@@ -7463,6 +7643,208 @@ pub trait Shift<Token>: Aspects {
         };
     }
 }
+/// The `checked_add` method for `+`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedAdd<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_add<__R>(
+        self,
+        __rhs: __R,
+    ) -> ::core::option::Option<<Self as AddRhs<__R, Token>>::Value>
+    where
+        Self: AddRhs<__R, Token>,
+    {
+        return <Self as AddRhs<__R, Token>>::checked_add(self, __rhs);
+    }
+}
+/// The `checked_sub` method for `-`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedSub<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_sub<__R>(
+        self,
+        __rhs: __R,
+    ) -> ::core::option::Option<<Self as SubRhs<__R, Token>>::Value>
+    where
+        Self: SubRhs<__R, Token>,
+    {
+        return <Self as SubRhs<__R, Token>>::checked_sub(self, __rhs);
+    }
+}
+/// The `checked_mul` method for `*`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedMul<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_mul<__R>(
+        self,
+        __rhs: __R,
+    ) -> ::core::option::Option<<Self as MulRhs<__R, Token>>::Value>
+    where
+        Self: MulRhs<__R, Token>,
+    {
+        return <Self as MulRhs<__R, Token>>::checked_mul(self, __rhs);
+    }
+}
+/// The `checked_div` method for `/`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedDiv<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_div<__R>(
+        self,
+        __rhs: __R,
+    ) -> ::core::option::Option<<Self as DivRhs<__R, Token>>::Value>
+    where
+        Self: DivRhs<__R, Token>,
+    {
+        return <Self as DivRhs<__R, Token>>::checked_div(self, __rhs);
+    }
+}
+/// The `checked_rem` method for `%`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedRem<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_rem<__R>(
+        self,
+        __rhs: __R,
+    ) -> ::core::option::Option<<Self as RemRhs<__R, Token>>::Value>
+    where
+        Self: RemRhs<__R, Token>,
+    {
+        return <Self as RemRhs<__R, Token>>::checked_rem(self, __rhs);
+    }
+}
+/// The `checked_bitand` method for `&`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedBitAnd<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_bitand<__R>(
+        self,
+        __rhs: __R,
+    ) -> ::core::option::Option<<Self as BitAndRhs<__R, Token>>::Value>
+    where
+        Self: BitAndRhs<__R, Token>,
+    {
+        return <Self as BitAndRhs<__R, Token>>::checked_bitand(self, __rhs);
+    }
+}
+/// The `checked_bitor` method for `|`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedBitOr<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_bitor<__R>(
+        self,
+        __rhs: __R,
+    ) -> ::core::option::Option<<Self as BitOrRhs<__R, Token>>::Value>
+    where
+        Self: BitOrRhs<__R, Token>,
+    {
+        return <Self as BitOrRhs<__R, Token>>::checked_bitor(self, __rhs);
+    }
+}
+/// The `checked_bitxor` method for `^`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedBitXor<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_bitxor<__R>(
+        self,
+        __rhs: __R,
+    ) -> ::core::option::Option<<Self as BitXorRhs<__R, Token>>::Value>
+    where
+        Self: BitXorRhs<__R, Token>,
+    {
+        return <Self as BitXorRhs<__R, Token>>::checked_bitxor(self, __rhs);
+    }
+}
+/// The `checked_neg` method for `-`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedNeg<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_neg(
+        self
+    ) -> ::core::option::Option<
+        <<Self as Aspects>::Produce as Produce<Self>>::Out,
+    >
+    where
+        Self: Unary<Token>,
+        Self::Arith: ArithUnary<Self, op::Neg>,
+    {
+        return <Self as Unary<Token>>::checked_neg(self);
+    }
+}
+/// The `checked_not` method for `!`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedNot<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_not(
+        self
+    ) -> ::core::option::Option<
+        <<Self as Aspects>::Produce as Produce<Self>>::Out,
+    >
+    where
+        Self: Unary<Token>,
+        Self::Arith: ArithUnary<Self, op::Not>,
+    {
+        return <Self as Unary<Token>>::checked_not(self);
+    }
+}
+/// The `checked_shl` method for `<<`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedShl<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_shl(
+        self,
+        __rhs: ::core::primitive::u32,
+    ) -> ::core::option::Option<
+        <<Self as Aspects>::Produce as Produce<Self>>::Out,
+    >
+    where
+        Self: Shift<Token>,
+        Self::Arith: ArithAmount<Self, op::Shl>,
+    {
+        return <Self as Shift<Token>>::checked_shl(self, __rhs);
+    }
+}
+/// The `checked_shr` method for `>>`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+pub trait CheckedShr<Token>: Sized {
+    /// The produced value, or `None` if the operation or
+    /// validation fails.
+    #[inline(always)]
+    #[track_caller]
+    fn checked_shr(
+        self,
+        __rhs: ::core::primitive::u32,
+    ) -> ::core::option::Option<
+        <<Self as Aspects>::Produce as Produce<Self>>::Out,
+    >
+    where
+        Self: Shift<Token>,
+        Self::Arith: ArithAmount<Self, op::Shr>,
+    {
+        return <Self as Shift<Token>>::checked_shr(self, __rhs);
+    }
+}
 /// `__source` parsed as the raw value, then validated: the body of a
 /// wrapper's `FromStr`, `None` where either step fails.
 #[inline(always)]
@@ -7483,6 +7865,10 @@ where
 }
 /// The runtime traits whose methods a wrapper's callers use, for
 /// `use typekin::rt::prelude::*`.
+///
+/// With `rt`, named lossless conversions and checked operator
+/// extensions need their traits in scope and are not `const` on
+/// stable Rust. Bit-part access remains inherent and `const`.
 pub mod prelude {
     #[cfg(feature = "std")]
     pub use super::FloatMath;
@@ -7496,6 +7882,18 @@ pub mod prelude {
     pub use super::TextString;
     pub use super::{
         Bounded,
+        CheckedAdd,
+        CheckedBitAnd,
+        CheckedBitOr,
+        CheckedBitXor,
+        CheckedDiv,
+        CheckedMul,
+        CheckedNeg,
+        CheckedNot,
+        CheckedRem,
+        CheckedShl,
+        CheckedShr,
+        CheckedSub,
         Construct,
         CoreAscii,
         CoreAsciiNonConst,
@@ -7514,6 +7912,20 @@ pub mod prelude {
         FlagEnumNonConst,
         FlagSet,
         FlagSetNonConst,
+        IntoF32,
+        IntoF64,
+        IntoI8,
+        IntoI16,
+        IntoI32,
+        IntoI64,
+        IntoI128,
+        IntoIsize,
+        IntoU8,
+        IntoU16,
+        IntoU32,
+        IntoU64,
+        IntoU128,
+        IntoUsize,
         Map,
         SignedCoreBits,
         SignedCoreMath,

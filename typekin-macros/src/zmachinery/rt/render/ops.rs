@@ -5,7 +5,10 @@
 //! the body. The arithmetic bodies are `compute.rs`'s, so the inline
 //! expansion and the runtime compute alike.
 
-use proc_macro2::TokenStream;
+use proc_macro2::{
+    Ident,
+    TokenStream,
+};
 use quote::format_ident;
 
 use crate::integral::compute::{
@@ -24,7 +27,10 @@ use crate::zmachinery::rt::render::traits::{
     doc,
 };
 use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_quote::quote;
+use crate::zmachinery::zz_quote::{
+    quote,
+    quote_into,
+};
 use crate::zmachinery::zz_values::{
     OPS,
     Op,
@@ -33,8 +39,9 @@ use crate::zmachinery::zz_values::{
 };
 
 /// The protocol traits, the aspects, the arithmetic types and their impls,
-/// the operator markers (`op`), and each operator's dispatch.
-pub(crate) fn ops(variant: Variant) -> TokenStream {
+/// the operator markers (`op`), each operator's dispatch, and the checked
+/// extensions whose names the prelude re-exports.
+pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
     let protocol = protocol(variant);
     let aspects = aspects(variant);
     let arith = arith_traits(variant);
@@ -53,13 +60,24 @@ pub(crate) fn ops(variant: Variant) -> TokenStream {
             .iter()
             .filter_map(move |spec| arith_impl(variant, arith, spec));
     });
-    let dispatch = OPS
-        .iter()
-        .filter(|spec| spec.kind.has_operand())
-        .map(|spec| dispatch(variant, spec));
-    let unary = per_wrapper(variant, OpKind::Unary);
-    let shift = per_wrapper(variant, OpKind::Shift);
-    return quote! {
+    let mut extensions = CheckedExtensions {
+        tokens: TokenStream::new(),
+        names: Vec::with_capacity(OPS.len()),
+    };
+    let groups =
+        crate::zmachinery::rt::rows::SLOT_GROUPS.map(|(kind, name)| {
+            let slots = format_ident!("{name}");
+            return slot_group(
+                variant,
+                kind,
+                &quote! { #slots },
+                &mut extensions,
+            );
+        });
+    let unary = per_wrapper(variant, OpKind::Unary, &mut extensions);
+    let shift = per_wrapper(variant, OpKind::Shift, &mut extensions);
+    let checked = extensions.tokens;
+    let tokens = quote! {
         // The arithmetic bodies call the primitive layer's methods on the
         // raw values, as `compute.rs` writes them.
         use crate::num::{
@@ -77,10 +95,22 @@ pub(crate) fn ops(variant: Variant) -> TokenStream {
         }
 
         #(#impls)*
-        #(#dispatch)*
+
+        /// Use the runtime body selected by the wrapper's `Aspects`.
+        pub struct DefaultBody;
+
+        /// The wrapper supplies its own body for this operator and operand.
+        pub struct Override;
+
+        /// The wrapper does not offer this operator for this operand.
+        pub struct Disabled;
+
+        #(#groups)*
         #unary
         #shift
+        #checked
     };
+    return (tokens, extensions.names);
 }
 
 /// `[const] Destruct` in the nightly module: what a `const` body drops.
@@ -736,20 +766,95 @@ fn bodies(
     return (value, checked);
 }
 
-/// A binary operator's `{Op}Rhs` and `{Op}Slot`, and the impl that holds
-/// its body for every slot that opts in.
+/// Each checked form has its own opt-in. Only these extensions go in
+/// the prelude, not the dispatch traits with the same method names.
+struct CheckedExtensions {
+    tokens: TokenStream,
+    names: Vec<Ident>,
+}
+
+impl CheckedExtensions {
+    fn push(
+        &mut self,
+        variant: Variant,
+        spec: &OpSpec,
+        method: TokenStream,
+    ) {
+        let konst = variant.konst();
+        let name = format_ident!("Checked{}", spec.trait_name);
+        let trait_doc = doc(&format!(
+            "The `{}` method for `{}`. Import `typekin::rt::prelude::*` \
+            to call it. It is not `const` on stable Rust.",
+            spec.checked.name(),
+            spec.symbol,
+        ));
+        quote_into! { &mut self.tokens =>
+            #trait_doc
+            pub #konst trait #name<Token>: Sized {
+                /// The produced value, or `None` if the operation or
+                /// validation fails.
+                #[inline(always)]
+                #[track_caller]
+                #method
+            }
+        };
+        self.names.push(name);
+    }
+}
+
+/// One selection per operator, sharing the wrapper and operand but not
+/// the choice of body. Only `DefaultBody` enables the runtime impl.
+fn slot_group(
+    variant: Variant,
+    kind: OpKind,
+    slots: &TokenStream,
+    extensions: &mut CheckedExtensions,
+) -> TokenStream {
+    let konst = variant.konst();
+    let aspects = variant.bound(quote! { Aspects });
+    let family = match kind {
+        OpKind::Arith => "arithmetic",
+        OpKind::Bitwise => "bitwise",
+        _ => unreachable!("only operand operators have slot groups"),
+    };
+    let group_doc = doc(&format!(
+        "The {family} operators of a wrapper with right-hand side `Rhs`. \
+        Each selects `DefaultBody`, `Override` or `Disabled`.",
+    ));
+    let rows = OPS.iter().filter(|spec| spec.kind == kind);
+    let choices = rows.clone().map(|spec| {
+        let op = format_ident!("{}", spec.trait_name);
+        let doc = doc(&format!("The body selection for `{}`.", spec.symbol));
+        return quote! {
+            #doc
+            type #op;
+        };
+    });
+    let dispatch = rows.map(|spec| dispatch(variant, spec, slots, extensions));
+    return quote! {
+        #group_doc
+        pub #konst trait #slots<Rhs, Token>: #aspects {
+            #(#choices)*
+        }
+
+        #(#dispatch)*
+    };
+}
+
+/// A binary operator's `{Op}Rhs` and its impl for every slot that opts in.
 fn dispatch(
     variant: Variant,
     spec: &OpSpec,
+    slots: &TokenStream,
+    extensions: &mut CheckedExtensions,
 ) -> TokenStream {
     let konst = variant.konst();
     let op = format_ident!("{}", spec.trait_name);
     let rhs_trait = format_ident!("{}Rhs", spec.trait_name);
-    let slot = format_ident!("{}Slot", spec.trait_name);
     let method = format_ident!("{}", spec.method);
     let checked = format_ident!("{}", spec.checked.name());
-    let aspects = variant.bound(quote! { Aspects });
-    let slot_bound = variant.bound(quote! { #slot<__R, Token> });
+    let slot_bound =
+        variant.bound(quote! { #slots<__R, Token, #op = DefaultBody> });
     let seal = variant.bound(quote! { Seal<W, Token> });
     let arith = variant.bound(quote! { Arith<W, op::#op> });
     let destruct = destruct(variant).map(|it| quote! { __R: #it, });
@@ -764,10 +869,18 @@ fn dispatch(
         expansion's `Token`.",
         spec.symbol,
     ));
-    let slot_doc = doc(&format!(
-        "A right-hand side whose `{}` computes as the wrapper's aspects say.",
-        spec.symbol,
-    ));
+    let dispatch = quote! { #rhs_trait<__R, Token> };
+    let bound = variant.bound(dispatch.clone());
+    let forward = quote! {
+        fn #checked<__R>(self, __rhs: __R)
+            -> ::core::option::Option<<Self as #dispatch>::Value>
+        where
+            Self: #bound,
+        {
+            return <Self as #dispatch>::#checked(self, __rhs);
+        }
+    };
+    extensions.push(variant, spec, forward);
     return quote! {
         #rhs_doc
         pub #konst trait #rhs_trait<Rhs, Token> {
@@ -782,9 +895,6 @@ fn dispatch(
             /// Its checked form: `None` where it fails.
             fn #checked(self, __rhs: Rhs) -> ::core::option::Option<Self::Value>;
         }
-
-        #slot_doc
-        pub #konst trait #slot<Rhs, Token>: #aspects {}
 
         #konst impl<W, __R, Token> #rhs_trait<__R, Token> for W
         where
@@ -820,30 +930,34 @@ fn dispatch(
 fn per_wrapper(
     variant: Variant,
     kind: OpKind,
+    extensions: &mut CheckedExtensions,
 ) -> TokenStream {
     let konst = variant.konst();
     let aspects = variant.bound(quote! { Aspects });
     let w = quote! { Self };
     let (output, value) = outputs(&w);
     let body_destruct = body_destruct(variant, &w);
-    let (name, arith_trait, parameter, args, text) = match kind {
+    let (name, arith_trait, parameter, amount, text) = match kind {
         OpKind::Unary => (
             quote! { Unary },
             quote! { ArithUnary },
             TokenStream::new(),
-            quote! { __lhs },
+            TokenStream::new(),
             "The unary operators of a wrapper, under its expansion's `Token`.",
         ),
         _ => (
             quote! { Shift },
             quote! { ArithAmount },
             quote! { __rhs: ::core::primitive::u32, },
-            quote! { __lhs, __rhs },
+            quote! { __rhs },
             "The shifts of a wrapper by a raw amount, under its expansion's \
             `Token`.",
         ),
     };
     let trait_doc = doc(text);
+    let args = quote! { __lhs, #amount };
+    let dispatch = quote! { #name<Token> };
+    let bound = variant.bound(dispatch.clone());
     let methods = OPS.iter().filter(|spec| spec.kind == kind).map(|spec| {
         let op = format_ident!("{}", spec.trait_name);
         let method = format_ident!("{}", spec.method);
@@ -857,14 +971,27 @@ fn per_wrapper(
             "`{}`'s checked form: `None` where it fails.",
             spec.symbol
         ));
+        let bounds = quote! {
+            Self::Arith: #arith,
+            #body_destruct
+        };
+        let forward = quote! {
+            fn #checked(self, #parameter) -> ::core::option::Option<#value>
+            where
+                Self: #bound,
+                #bounds
+            {
+                return <Self as #dispatch>::#checked(self, #amount);
+            }
+        };
+        extensions.push(variant, spec, forward);
         return quote! {
             #method_doc
             #[inline(always)]
             #[track_caller]
             fn #method(self, #parameter) -> #output
             where
-                Self::Arith: #arith,
-                #body_destruct
+                #bounds
             {
                 let __lhs = <Self as Typekin>::raw(self);
                 #body
@@ -874,8 +1001,7 @@ fn per_wrapper(
             #[inline(always)]
             fn #checked(self, #parameter) -> ::core::option::Option<#value>
             where
-                Self::Arith: #arith,
-                #body_destruct
+                #bounds
             {
                 let __lhs = <Self as Typekin>::raw(self);
                 #checked_body

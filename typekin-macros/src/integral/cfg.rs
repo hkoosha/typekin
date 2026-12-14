@@ -208,9 +208,8 @@ pub(crate) enum Storage {
     /// The primitive, or `NonZero` for a domain without zero; never enum
     /// storage.
     Default,
-    /// An enum over the domain's hull, so that rustc and LLVM know it: up
-    /// to `ENUM_STORAGE_MAX` values (`ENUM_STORAGE_DEFAULT` when chosen by
-    /// typekin).
+    /// An enum over the domain's hull, so that rustc and LLVM know it.
+    /// `ENUM_STORAGE_MAX` bounds both explicit and automatic enum storage.
     Enum,
     /// The narrowest primitive of the raw type's signedness that holds the
     /// domain's hull: `size_of` changes.

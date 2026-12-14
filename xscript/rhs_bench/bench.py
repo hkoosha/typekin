@@ -24,7 +24,7 @@ Measured per crate, with dependencies already built:
 - `cargo check` and `cargo build --release` wall time after touching
   `main.rs` (the median of `--runs`);
 - the stripped release binary's `.text` section;
-- the typekin expansion (`expandem --fix`): non-blank lines.
+- the typekin expansion (`expandem --fix`): bytes and non-blank lines.
 """
 
 import argparse
@@ -38,9 +38,16 @@ ROOT = Path(__file__).resolve().parents[2]
 FRIENDS = 4
 
 
-def default(index: int) -> str:
+def attribute(rt: bool, *keys: str) -> str:
+    if rt:
+        keys = (*keys, "with = rt")
+    args = f"({', '.join(keys)})" if keys else ""
+    return f"#[typekin::integral{args}]"
+
+
+def default(index: int, rt: bool) -> str:
     name = f"T{index}"
-    return f"""#[typekin::integral]
+    return f"""{attribute(rt)}
 pub struct {name}(u32);
 
 #[inline(never)]
@@ -53,11 +60,11 @@ fn use_{index}() -> u64 {{
 """
 
 
-def friends(index: int) -> str:
+def friends(index: int, rt: bool) -> str:
     name = f"T{index}"
     sources = [f"F{index}_{it}" for it in range(FRIENDS)]
     declared = "\n".join(
-        f"#[typekin::integral]\npub struct {it}(u8);\n" for it in sources
+        f"{attribute(rt)}\npub struct {it}(u8);\n" for it in sources
     )
     friend = ", ".join(f"_({it})" for it in sources)
     adds = "\n    ".join(
@@ -65,7 +72,7 @@ def friends(index: int) -> str:
         for k, it in enumerate(sources)
     )
     return f"""{declared}
-#[typekin::integral(friend = [{friend}])]
+{attribute(rt, f"friend = [{friend}]")}
 pub struct {name}(u32);
 
 #[inline(never)]
@@ -78,9 +85,9 @@ fn use_{index}() -> u64 {{
 """
 
 
-def generic(index: int) -> str:
+def generic(index: int, rt: bool) -> str:
     name = f"T{index}"
-    return f"""#[typekin::integral]
+    return f"""{attribute(rt)}
 pub struct {name}<D>(u32);
 
 #[inline(never)]
@@ -103,8 +110,9 @@ SHAPES = {
 def source(
     shape: str,
     count: int,
+    rt: bool,
 ) -> str:
-    items = "\n".join(SHAPES[shape](it) for it in range(count))
+    items = "\n".join(SHAPES[shape](it, rt) for it in range(count))
     calls = "\n    ".join(f"total += use_{it}();" for it in range(count))
     return f"""#![allow(dead_code, clippy::needless_return)]
 
@@ -122,7 +130,9 @@ fn main() {{
 def manifest(
     name: str,
     typekin: Path,
+    rt: bool,
 ) -> str:
+    features = ', features = ["rt"]' if rt else ""
     return f"""[package]
 name = "{name}"
 version = "0.0.0"
@@ -132,7 +142,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{typekin / 'typekin'}" }}
+typekin = {{ path = "{typekin / 'typekin'}"{features} }}
 
 [profile.release]
 strip = true
@@ -144,14 +154,15 @@ def write_crate(
     typekin: Path,
     shape: str,
     count: int,
+    rt: bool,
 ) -> Path:
     name = f"bench_{shape}_{count}"
     crate = work / name
     if crate.exists():
         shutil.rmtree(crate)
     (crate / "src").mkdir(parents=True)
-    (crate / "Cargo.toml").write_text(manifest(name, typekin))
-    (crate / "src" / "main.rs").write_text(source(shape, count))
+    (crate / "Cargo.toml").write_text(manifest(name, typekin, rt))
+    (crate / "src" / "main.rs").write_text(source(shape, count, rt))
     return crate
 
 
@@ -203,15 +214,14 @@ def text_size(binary: Path) -> int:
     raise RuntimeError(f"no .text in {binary}")
 
 
-def expansion_lines(crate: Path) -> int:
+def expansion(crate: Path) -> tuple[int, int]:
     output = subprocess.run(
         ["expandem", "--fix", str(crate / "src" / "main.rs"), "typekin::**"],
         check=True,
         capture_output=True,
-        text=True,
         cwd=crate,
     ).stdout
-    return sum(1 for line in output.splitlines() if line.strip())
+    return len(output), sum(1 for line in output.splitlines() if line.strip())
 
 
 def main() -> None:
@@ -219,23 +229,25 @@ def main() -> None:
     parser.add_argument("counts", type=int, nargs="+")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--label", default="current")
+    parser.add_argument("--rt", action="store_true", help="use runtime-backed wrappers")
     parser.add_argument("--typekin", type=Path, default=ROOT)
     args = parser.parse_args()
     work = ROOT / "target" / "rhs_bench" / args.label
     print(
         "| shape | N | `check` s | `build --release` s | `.text` B | "
-        "expansion lines |"
+        "expansion B | expansion lines |"
     )
-    print("| --- | --- | --- | --- | --- | --- |")
+    print("| --- | --- | --- | --- | --- | --- | --- |")
     for count in args.counts:
         for shape in SHAPES:
-            crate = write_crate(work, args.typekin.resolve(), shape, count)
+            crate = write_crate(work, args.typekin.resolve(), shape, count, args.rt)
             check = timed(work, crate, args.runs, "check")
             release = timed(work, crate, args.runs, "build", "--release")
             binary = work / "target" / "release" / crate.name
+            size, lines = expansion(crate)
             print(
                 f"| {shape} | {count} | {check:.2f} | {release:.2f} | "
-                f"{text_size(binary)} | {expansion_lines(crate)} |",
+                f"{text_size(binary)} | {size} | {lines} |",
                 flush=True,
             )
 

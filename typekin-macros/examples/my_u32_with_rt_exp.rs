@@ -76,118 +76,48 @@ mod __my_u32_with_rt {
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl typekin::rt::TryMake<MyU32WithRt, __Token> for usize {
-            #[inline(always)]
-            fn try_make(self) -> Result<MyU32WithRt, u32> {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    return Err(__raw);
-                }
-                return MyU32WithRt::_try_make(__raw);
-            }
-        }
+        impl typekin::rt::TryMake<MyU32WithRt, __Token> for usize {}
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl typekin::rt::Make<MyU32WithRt, __Token> for usize {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> MyU32WithRt {
-                let __wide = self;
-                let __raw = __wide as u32;
-                if !(__wide as u128 <= u32::MAX as u128) {
-                    core::panic!("MyU32WithRt: value rejected")
-                }
-                return MyU32WithRt::_or_panic(__raw);
-            }
+        impl typekin::rt::Make<MyU32WithRt, __Token> for usize {}
+        trait __MathRhs<__W> {}
+        impl __MathRhs<MyU32WithRt> for MyU32WithRt {}
+        impl typekin::rt::MathSlots<MyU32WithRt, __Token> for MyU32WithRt {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
+        }
+        impl __MathRhs<MyU32WithRt> for u32 {}
+        impl<__T> typekin::rt::MathSlots<__T, __Token> for MyU32WithRt
+        where
+            __T: typekin::rt::Math<MyU32WithRt, __Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
+        }
+        trait __BitRhs<__W> {}
+        impl __BitRhs<MyU32WithRt> for MyU32WithRt {}
+        impl typekin::rt::BitSlots<MyU32WithRt, __Token> for MyU32WithRt {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
+        }
+        impl __BitRhs<MyU32WithRt> for u32 {}
+        impl<__T> typekin::rt::BitSlots<__T, __Token> for MyU32WithRt
+        where
+            __T: typekin::rt::Bit<MyU32WithRt, __Token>,
+        {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl MyU32WithRt {
             #[must_use]
             #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_add<__T>(
-                self,
-                __rhs: __T,
-            ) -> Option<<Self as typekin::rt::AddRhs<__T, __Token>>::Value>
-            where
-                Self: typekin::rt::AddRhs<__T, __Token>,
-            {
-                return<Self as typekin::rt::AddRhs<__T, __Token> > ::checked_add(self, __rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_sub<__T>(
-                self,
-                __rhs: __T,
-            ) -> Option<<Self as typekin::rt::SubRhs<__T, __Token>>::Value>
-            where
-                Self: typekin::rt::SubRhs<__T, __Token>,
-            {
-                return<Self as typekin::rt::SubRhs<__T, __Token> > ::checked_sub(self, __rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_mul<__T>(
-                self,
-                __rhs: __T,
-            ) -> Option<<Self as typekin::rt::MulRhs<__T, __Token>>::Value>
-            where
-                Self: typekin::rt::MulRhs<__T, __Token>,
-            {
-                return<Self as typekin::rt::MulRhs<__T, __Token> > ::checked_mul(self, __rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_div<__T>(
-                self,
-                __rhs: __T,
-            ) -> Option<<Self as typekin::rt::DivRhs<__T, __Token>>::Value>
-            where
-                Self: typekin::rt::DivRhs<__T, __Token>,
-            {
-                return<Self as typekin::rt::DivRhs<__T, __Token> > ::checked_div(self, __rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(private_bounds)]
-            pub fn checked_rem<__T>(
-                self,
-                __rhs: __T,
-            ) -> Option<<Self as typekin::rt::RemRhs<__T, __Token>>::Value>
-            where
-                Self: typekin::rt::RemRhs<__T, __Token>,
-            {
-                return<Self as typekin::rt::RemRhs<__T, __Token> > ::checked_rem(self, __rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shl(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return <Self as typekin::rt::Shift<__Token>>::checked_shl(
-                    self,
-                    __rhs,
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shr(
-                self,
-                __rhs: u32,
-            ) -> Option<Self> {
-                return <Self as typekin::rt::Shift<__Token>>::checked_shr(
-                    self,
-                    __rhs,
-                );
-            }
-        }
-        impl MyU32WithRt {
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
             #[allow(private_bounds)]
             pub fn of<__T>(__it: __T) -> MyU32WithRt
             where
@@ -216,67 +146,6 @@ mod __my_u32_with_rt {
             pub const fn raw(self) -> u32 {
                 return self.0;
             }
-            #[cfg(any(
-                target_pointer_width = "32",
-                target_pointer_width = "64"
-            ))]
-            #[must_use]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn into_usize(self) -> usize {
-                let __it = Self::raw(self);
-                return __it as usize;
-            }
-            #[cfg(target_pointer_width = "64")]
-            #[must_use]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn into_isize(self) -> isize {
-                let __it = Self::raw(self);
-                return __it as isize;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn into_u32(self) -> u32 {
-                let __it = Self::raw(self);
-                return __it as u32;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn into_u64(self) -> u64 {
-                let __it = Self::raw(self);
-                return __it as u64;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn into_u128(self) -> u128 {
-                let __it = Self::raw(self);
-                return __it as u128;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn into_i64(self) -> i64 {
-                let __it = Self::raw(self);
-                return __it as i64;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn into_i128(self) -> i128 {
-                let __it = Self::raw(self);
-                return __it as i128;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[allow(clippy::unnecessary_cast)]
-            pub const fn into_f64(self) -> f64 {
-                let __it = Self::raw(self);
-                return __it as f64;
-            }
             #[doc = " The smallest valid value."]
             pub const MIN: Self = Self(u32::MIN);
             #[doc = " The largest valid value."]
@@ -289,10 +158,6 @@ mod __my_u32_with_rt {
             #[inline(always)]
             pub(self) const fn _or_panic(__it: u32) -> Self {
                 return Self(__it);
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(__it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(__it));
             }
             #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
             #[doc = r" proofs."]
@@ -320,11 +185,6 @@ mod __my_u32_with_rt {
             #[must_use]
             #[inline(always)]
             pub const fn within_read(__value: u32) -> Option<Self> {
-                return Some(Self(__value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(__value: u32) -> Option<Self> {
                 return Some(Self(__value));
             }
         }
@@ -386,53 +246,79 @@ mod __my_u32_with_rt {
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl From<MyU32WithRt> for usize {
             #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             fn from(__value: MyU32WithRt) -> Self {
-                return <MyU32WithRt>::into_usize(__value);
+                let __it = <MyU32WithRt>::raw(__value);
+                return __it as usize;
             }
         }
+        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+        impl typekin::rt::IntoUsize for MyU32WithRt {}
         #[cfg(target_pointer_width = "64")]
         impl From<MyU32WithRt> for isize {
             #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             fn from(__value: MyU32WithRt) -> Self {
-                return <MyU32WithRt>::into_isize(__value);
+                let __it = <MyU32WithRt>::raw(__value);
+                return __it as isize;
             }
         }
+        #[cfg(target_pointer_width = "64")]
+        impl typekin::rt::IntoIsize for MyU32WithRt {}
         impl From<MyU32WithRt> for u32 {
             #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             fn from(__value: MyU32WithRt) -> Self {
-                return <MyU32WithRt>::into_u32(__value);
+                let __it = <MyU32WithRt>::raw(__value);
+                return __it as u32;
             }
         }
+        impl typekin::rt::IntoU32 for MyU32WithRt {}
         impl From<MyU32WithRt> for u64 {
             #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             fn from(__value: MyU32WithRt) -> Self {
-                return <MyU32WithRt>::into_u64(__value);
+                let __it = <MyU32WithRt>::raw(__value);
+                return __it as u64;
             }
         }
+        impl typekin::rt::IntoU64 for MyU32WithRt {}
         impl From<MyU32WithRt> for u128 {
             #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             fn from(__value: MyU32WithRt) -> Self {
-                return <MyU32WithRt>::into_u128(__value);
+                let __it = <MyU32WithRt>::raw(__value);
+                return __it as u128;
             }
         }
+        impl typekin::rt::IntoU128 for MyU32WithRt {}
         impl From<MyU32WithRt> for i64 {
             #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             fn from(__value: MyU32WithRt) -> Self {
-                return <MyU32WithRt>::into_i64(__value);
+                let __it = <MyU32WithRt>::raw(__value);
+                return __it as i64;
             }
         }
+        impl typekin::rt::IntoI64 for MyU32WithRt {}
         impl From<MyU32WithRt> for i128 {
             #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             fn from(__value: MyU32WithRt) -> Self {
-                return <MyU32WithRt>::into_i128(__value);
+                let __it = <MyU32WithRt>::raw(__value);
+                return __it as i128;
             }
         }
+        impl typekin::rt::IntoI128 for MyU32WithRt {}
         impl From<MyU32WithRt> for f64 {
             #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
             fn from(__value: MyU32WithRt) -> Self {
-                return <MyU32WithRt>::into_f64(__value);
+                let __it = <MyU32WithRt>::raw(__value);
+                return __it as f64;
             }
         }
+        impl typekin::rt::IntoF64 for MyU32WithRt {}
         #[cfg(target_pointer_width = "16")]
         impl TryFrom<MyU32WithRt> for usize {
             type Error = ();
@@ -533,490 +419,294 @@ mod __my_u32_with_rt {
                 return self.partial_cmp(__that).unwrap();
             }
         }
-        impl typekin::rt::AddSlot<MyU32WithRt, __Token> for MyU32WithRt {}
         #[allow(private_bounds)]
-        impl core::ops::Add<MyU32WithRt> for MyU32WithRt {
-            type Output = MyU32WithRt;
+        impl<__T> core::ops::Add<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::AddRhs<__T, __Token, Output = Self>,
+        {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::AddRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::add(self, __rhs);
+                return <Self as typekin::rt::AddRhs<__T, __Token>>::add(
+                    self,
+                    __rhs,
+                );
             }
         }
         #[allow(private_bounds)]
-        impl core::ops::AddAssign<MyU32WithRt> for MyU32WithRt {
+        impl<__T> core::ops::AddAssign<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::AddRhs<__T, __Token, Output = Self>,
+        {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) {
-                *self = <MyU32WithRt as typekin::rt::AddRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::add(*self, __rhs);
-            }
-        }
-        impl<__T> typekin::rt::AddSlot<__T, __Token> for MyU32WithRt where
-            __T: typekin::rt::Math<MyU32WithRt, __Token>
-                + typekin::rt::Seal<MyU32WithRt, __Token>
-        {
-        }
-        #[allow(private_bounds)]
-        impl core::ops::Add<u32> for MyU32WithRt {
-            type Output = MyU32WithRt;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                __rhs: u32,
-            ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::AddRhs<u32, __Token>>::add(
-                    self,
-                    __rhs,
-                );
-            }
-        }
-        #[allow(private_bounds)]
-        impl core::ops::AddAssign<u32> for MyU32WithRt {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                __rhs: u32,
-            ) {
-                *self = <MyU32WithRt as typekin::rt::AddRhs<u32, __Token>>::add(
+                *self = <Self as typekin::rt::AddRhs<__T, __Token>>::add(
                     *self,
                     __rhs,
                 );
             }
         }
-        impl typekin::rt::SubSlot<MyU32WithRt, __Token> for MyU32WithRt {}
         #[allow(private_bounds)]
-        impl core::ops::Sub<MyU32WithRt> for MyU32WithRt {
-            type Output = MyU32WithRt;
+        impl<__T> core::ops::Sub<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::SubRhs<__T, __Token, Output = Self>,
+        {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::SubRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::sub(self, __rhs);
+                return <Self as typekin::rt::SubRhs<__T, __Token>>::sub(
+                    self,
+                    __rhs,
+                );
             }
         }
         #[allow(private_bounds)]
-        impl core::ops::SubAssign<MyU32WithRt> for MyU32WithRt {
+        impl<__T> core::ops::SubAssign<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::SubRhs<__T, __Token, Output = Self>,
+        {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) {
-                *self = <MyU32WithRt as typekin::rt::SubRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::sub(*self, __rhs);
-            }
-        }
-        impl<__T> typekin::rt::SubSlot<__T, __Token> for MyU32WithRt where
-            __T: typekin::rt::Math<MyU32WithRt, __Token>
-                + typekin::rt::Seal<MyU32WithRt, __Token>
-        {
-        }
-        #[allow(private_bounds)]
-        impl core::ops::Sub<u32> for MyU32WithRt {
-            type Output = MyU32WithRt;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                __rhs: u32,
-            ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::SubRhs<u32, __Token>>::sub(
-                    self,
-                    __rhs,
-                );
-            }
-        }
-        #[allow(private_bounds)]
-        impl core::ops::SubAssign<u32> for MyU32WithRt {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                __rhs: u32,
-            ) {
-                *self = <MyU32WithRt as typekin::rt::SubRhs<u32, __Token>>::sub(
+                *self = <Self as typekin::rt::SubRhs<__T, __Token>>::sub(
                     *self,
                     __rhs,
                 );
             }
         }
-        impl typekin::rt::MulSlot<MyU32WithRt, __Token> for MyU32WithRt {}
         #[allow(private_bounds)]
-        impl core::ops::Mul<MyU32WithRt> for MyU32WithRt {
-            type Output = MyU32WithRt;
+        impl<__T> core::ops::Mul<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::MulRhs<__T, __Token, Output = Self>,
+        {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::MulRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::mul(self, __rhs);
+                return <Self as typekin::rt::MulRhs<__T, __Token>>::mul(
+                    self,
+                    __rhs,
+                );
             }
         }
         #[allow(private_bounds)]
-        impl core::ops::MulAssign<MyU32WithRt> for MyU32WithRt {
+        impl<__T> core::ops::MulAssign<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::MulRhs<__T, __Token, Output = Self>,
+        {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) {
-                *self = <MyU32WithRt as typekin::rt::MulRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::mul(*self, __rhs);
-            }
-        }
-        impl<__T> typekin::rt::MulSlot<__T, __Token> for MyU32WithRt where
-            __T: typekin::rt::Math<MyU32WithRt, __Token>
-                + typekin::rt::Seal<MyU32WithRt, __Token>
-        {
-        }
-        #[allow(private_bounds)]
-        impl core::ops::Mul<u32> for MyU32WithRt {
-            type Output = MyU32WithRt;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                __rhs: u32,
-            ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::MulRhs<u32, __Token>>::mul(
-                    self,
-                    __rhs,
-                );
-            }
-        }
-        #[allow(private_bounds)]
-        impl core::ops::MulAssign<u32> for MyU32WithRt {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                __rhs: u32,
-            ) {
-                *self = <MyU32WithRt as typekin::rt::MulRhs<u32, __Token>>::mul(
+                *self = <Self as typekin::rt::MulRhs<__T, __Token>>::mul(
                     *self,
                     __rhs,
                 );
             }
         }
-        impl typekin::rt::DivSlot<MyU32WithRt, __Token> for MyU32WithRt {}
         #[allow(private_bounds)]
-        impl core::ops::Div<MyU32WithRt> for MyU32WithRt {
-            type Output = MyU32WithRt;
+        impl<__T> core::ops::Div<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::DivRhs<__T, __Token, Output = Self>,
+        {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::DivRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::div(self, __rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl core::ops::DivAssign<MyU32WithRt> for MyU32WithRt {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                __rhs: MyU32WithRt,
-            ) {
-                *self = <MyU32WithRt as typekin::rt::DivRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::div(*self, __rhs);
-            }
-        }
-        impl<__T> typekin::rt::DivSlot<__T, __Token> for MyU32WithRt where
-            __T: typekin::rt::Math<MyU32WithRt, __Token>
-                + typekin::rt::Seal<MyU32WithRt, __Token>
-        {
-        }
-        #[allow(private_bounds)]
-        impl core::ops::Div<u32> for MyU32WithRt {
-            type Output = MyU32WithRt;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                __rhs: u32,
-            ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::DivRhs<u32, __Token>>::div(
+                return <Self as typekin::rt::DivRhs<__T, __Token>>::div(
                     self,
                     __rhs,
                 );
             }
         }
         #[allow(private_bounds)]
-        impl core::ops::DivAssign<u32> for MyU32WithRt {
+        impl<__T> core::ops::DivAssign<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::DivRhs<__T, __Token, Output = Self>,
+        {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                __rhs: u32,
+                __rhs: __T,
             ) {
-                *self = <MyU32WithRt as typekin::rt::DivRhs<u32, __Token>>::div(
+                *self = <Self as typekin::rt::DivRhs<__T, __Token>>::div(
                     *self,
                     __rhs,
                 );
             }
         }
-        impl typekin::rt::RemSlot<MyU32WithRt, __Token> for MyU32WithRt {}
         #[allow(private_bounds)]
-        impl core::ops::Rem<MyU32WithRt> for MyU32WithRt {
-            type Output = MyU32WithRt;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                __rhs: MyU32WithRt,
-            ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::RemRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::rem(self, __rhs);
-            }
-        }
-        #[allow(private_bounds)]
-        impl core::ops::RemAssign<MyU32WithRt> for MyU32WithRt {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                __rhs: MyU32WithRt,
-            ) {
-                *self = <MyU32WithRt as typekin::rt::RemRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::rem(*self, __rhs);
-            }
-        }
-        impl<__T> typekin::rt::RemSlot<__T, __Token> for MyU32WithRt where
-            __T: typekin::rt::Math<MyU32WithRt, __Token>
-                + typekin::rt::Seal<MyU32WithRt, __Token>
+        impl<__T> core::ops::Rem<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::RemRhs<__T, __Token, Output = Self>,
         {
-        }
-        #[allow(private_bounds)]
-        impl core::ops::Rem<u32> for MyU32WithRt {
-            type Output = MyU32WithRt;
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                __rhs: u32,
+                __rhs: __T,
             ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::RemRhs<u32, __Token>>::rem(
+                return <Self as typekin::rt::RemRhs<__T, __Token>>::rem(
                     self,
                     __rhs,
                 );
             }
         }
         #[allow(private_bounds)]
-        impl core::ops::RemAssign<u32> for MyU32WithRt {
+        impl<__T> core::ops::RemAssign<__T> for MyU32WithRt
+        where
+            __T: __MathRhs<Self>,
+            Self: typekin::rt::RemRhs<__T, __Token, Output = Self>,
+        {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                __rhs: u32,
+                __rhs: __T,
             ) {
-                *self = <MyU32WithRt as typekin::rt::RemRhs<u32, __Token>>::rem(
+                *self = <Self as typekin::rt::RemRhs<__T, __Token>>::rem(
                     *self,
                     __rhs,
                 );
             }
         }
-        impl typekin::rt::BitAndSlot<MyU32WithRt, __Token> for MyU32WithRt {}
         #[allow(private_bounds)]
-        impl core::ops::BitAnd<MyU32WithRt> for MyU32WithRt {
-            type Output = MyU32WithRt;
+        impl<__T> core::ops::BitAnd<__T> for MyU32WithRt
+        where
+            __T: __BitRhs<Self>,
+            Self: typekin::rt::BitAndRhs<__T, __Token, Output = Self>,
+        {
+            type Output = Self;
             #[inline(always)]
             fn bitand(
                 self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::BitAndRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::bitand(self, __rhs);
+                return <Self as typekin::rt::BitAndRhs<__T, __Token>>::bitand(
+                    self,
+                    __rhs,
+                );
             }
         }
         #[allow(private_bounds)]
-        impl core::ops::BitAndAssign<MyU32WithRt> for MyU32WithRt {
+        impl<__T> core::ops::BitAndAssign<__T> for MyU32WithRt
+        where
+            __T: __BitRhs<Self>,
+            Self: typekin::rt::BitAndRhs<__T, __Token, Output = Self>,
+        {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) {
-                *self = <MyU32WithRt as typekin::rt::BitAndRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::bitand(*self, __rhs);
+                *self = <Self as typekin::rt::BitAndRhs<__T, __Token>>::bitand(
+                    *self,
+                    __rhs,
+                );
             }
         }
-        impl<__T> typekin::rt::BitAndSlot<__T, __Token> for MyU32WithRt where
-            __T: typekin::rt::Bit<MyU32WithRt, __Token>
-                + typekin::rt::Seal<MyU32WithRt, __Token>
+        #[allow(private_bounds)]
+        impl<__T> core::ops::BitOr<__T> for MyU32WithRt
+        where
+            __T: __BitRhs<Self>,
+            Self: typekin::rt::BitOrRhs<__T, __Token, Output = Self>,
         {
-        }
-        #[allow(private_bounds)]
-        impl core::ops::BitAnd<u32> for MyU32WithRt {
-            type Output = MyU32WithRt;
-            #[inline(always)]
-            fn bitand(
-                self,
-                __rhs: u32,
-            ) -> Self::Output {
-                return<MyU32WithRt as typekin::rt::BitAndRhs< u32, __Token> > ::bitand(self, __rhs,);
-            }
-        }
-        #[allow(private_bounds)]
-        impl core::ops::BitAndAssign<u32> for MyU32WithRt {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                __rhs: u32,
-            ) {
-                *self =  <MyU32WithRt as typekin::rt::BitAndRhs< u32, __Token> > ::bitand(*self, __rhs,);
-            }
-        }
-        impl typekin::rt::BitOrSlot<MyU32WithRt, __Token> for MyU32WithRt {}
-        #[allow(private_bounds)]
-        impl core::ops::BitOr<MyU32WithRt> for MyU32WithRt {
-            type Output = MyU32WithRt;
+            type Output = Self;
             #[inline(always)]
             fn bitor(
                 self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::BitOrRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::bitor(self, __rhs);
+                return <Self as typekin::rt::BitOrRhs<__T, __Token>>::bitor(
+                    self,
+                    __rhs,
+                );
             }
         }
         #[allow(private_bounds)]
-        impl core::ops::BitOrAssign<MyU32WithRt> for MyU32WithRt {
+        impl<__T> core::ops::BitOrAssign<__T> for MyU32WithRt
+        where
+            __T: __BitRhs<Self>,
+            Self: typekin::rt::BitOrRhs<__T, __Token, Output = Self>,
+        {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) {
-                *self = <MyU32WithRt as typekin::rt::BitOrRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::bitor(*self, __rhs);
+                *self = <Self as typekin::rt::BitOrRhs<__T, __Token>>::bitor(
+                    *self,
+                    __rhs,
+                );
             }
         }
-        impl<__T> typekin::rt::BitOrSlot<__T, __Token> for MyU32WithRt where
-            __T: typekin::rt::Bit<MyU32WithRt, __Token>
-                + typekin::rt::Seal<MyU32WithRt, __Token>
+        #[allow(private_bounds)]
+        impl<__T> core::ops::BitXor<__T> for MyU32WithRt
+        where
+            __T: __BitRhs<Self>,
+            Self: typekin::rt::BitXorRhs<__T, __Token, Output = Self>,
         {
-        }
-        #[allow(private_bounds)]
-        impl core::ops::BitOr<u32> for MyU32WithRt {
-            type Output = MyU32WithRt;
-            #[inline(always)]
-            fn bitor(
-                self,
-                __rhs: u32,
-            ) -> Self::Output {
-                return<MyU32WithRt as typekin::rt::BitOrRhs< u32, __Token> > ::bitor(self, __rhs,);
-            }
-        }
-        #[allow(private_bounds)]
-        impl core::ops::BitOrAssign<u32> for MyU32WithRt {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                __rhs: u32,
-            ) {
-                *self =
-                    <MyU32WithRt as typekin::rt::BitOrRhs<u32, __Token>>::bitor(
-                        *self,
-                        __rhs,
-                    );
-            }
-        }
-        impl typekin::rt::BitXorSlot<MyU32WithRt, __Token> for MyU32WithRt {}
-        #[allow(private_bounds)]
-        impl core::ops::BitXor<MyU32WithRt> for MyU32WithRt {
-            type Output = MyU32WithRt;
+            type Output = Self;
             #[inline(always)]
             fn bitxor(
                 self,
-                __rhs: MyU32WithRt,
+                __rhs: __T,
             ) -> Self::Output {
-                return <MyU32WithRt as typekin::rt::BitXorRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::bitxor(self, __rhs);
+                return <Self as typekin::rt::BitXorRhs<__T, __Token>>::bitxor(
+                    self,
+                    __rhs,
+                );
             }
         }
         #[allow(private_bounds)]
-        impl core::ops::BitXorAssign<MyU32WithRt> for MyU32WithRt {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                __rhs: MyU32WithRt,
-            ) {
-                *self = <MyU32WithRt as typekin::rt::BitXorRhs<
-                    MyU32WithRt,
-                    __Token,
-                >>::bitxor(*self, __rhs);
-            }
-        }
-        impl<__T> typekin::rt::BitXorSlot<__T, __Token> for MyU32WithRt where
-            __T: typekin::rt::Bit<MyU32WithRt, __Token>
-                + typekin::rt::Seal<MyU32WithRt, __Token>
+        impl<__T> core::ops::BitXorAssign<__T> for MyU32WithRt
+        where
+            __T: __BitRhs<Self>,
+            Self: typekin::rt::BitXorRhs<__T, __Token, Output = Self>,
         {
-        }
-        #[allow(private_bounds)]
-        impl core::ops::BitXor<u32> for MyU32WithRt {
-            type Output = MyU32WithRt;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                __rhs: u32,
-            ) -> Self::Output {
-                return<MyU32WithRt as typekin::rt::BitXorRhs< u32, __Token> > ::bitxor(self, __rhs,);
-            }
-        }
-        #[allow(private_bounds)]
-        impl core::ops::BitXorAssign<u32> for MyU32WithRt {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                __rhs: u32,
+                __rhs: __T,
             ) {
-                *self =  <MyU32WithRt as typekin::rt::BitXorRhs< u32, __Token> > ::bitxor(*self, __rhs,);
+                *self = <Self as typekin::rt::BitXorRhs<__T, __Token>>::bitxor(
+                    *self,
+                    __rhs,
+                );
             }
         }
         impl core::ops::Shl<u32> for MyU32WithRt {
@@ -1249,6 +939,13 @@ mod __my_u32_with_rt {
         }
         impl typekin::rt::Unary<__Token> for MyU32WithRt {}
         impl typekin::rt::Shift<__Token> for MyU32WithRt {}
+        impl typekin::rt::CheckedAdd<__Token> for MyU32WithRt {}
+        impl typekin::rt::CheckedSub<__Token> for MyU32WithRt {}
+        impl typekin::rt::CheckedMul<__Token> for MyU32WithRt {}
+        impl typekin::rt::CheckedDiv<__Token> for MyU32WithRt {}
+        impl typekin::rt::CheckedRem<__Token> for MyU32WithRt {}
+        impl typekin::rt::CheckedShl<__Token> for MyU32WithRt {}
+        impl typekin::rt::CheckedShr<__Token> for MyU32WithRt {}
     };
 }
 #[allow(unused_imports)]
@@ -1263,7 +960,11 @@ impl MyFriend {
     }
 }
 
+// Bit-part reads remain inherent and stable-const, even without the prelude.
+const HIGH_BYTE: u8 = MyU32WithRt::make(0x1234_5678).byte3();
+
 fn main() {
+    assert_eq!(HIGH_BYTE, 0x12);
     let lhs = 0b1101u32;
     let rhs = 0b0110u32;
 

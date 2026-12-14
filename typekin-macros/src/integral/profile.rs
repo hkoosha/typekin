@@ -583,15 +583,14 @@ impl Parse for Profiles {
 }
 
 /// What stands on an operator's right-hand side.
-#[derive(Clone)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum RhsKind {
     /// The wrapper itself: `Add for Ty`.
     Same,
     /// A raw `u32` amount: a shift's bits.
     Amount,
-    /// Any friend holding the capability, converted by the seal: one
-    /// `{Op}Rhs` impl over `T: Math + Seal`, and `Add<F> for Ty` for each
-    /// such friend `F`.
+    /// Any friend holding the capability, converted by the seal. Runtime
+    /// operators admit these operands through a local eligibility trait.
     Friend(Capability),
     /// Nothing: a unary operator.
     Unary,

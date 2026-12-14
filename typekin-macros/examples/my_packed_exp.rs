@@ -7463,19 +7463,6 @@ mod __page_header {
                 }
                 return None;
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make(__value: u32) -> Option<Self> {
-                if __value != 0 && __typekin_packed_valid(__value) {
-                    if let Some(__value @ _) =
-                        core::num::NonZeroU32::new(__value)
-                    {
-                        return Some(Self(__value));
-                    }
-                }
-                return None;
-            }
         }
         impl core::hash::Hash for PageHeader {
             #[inline(always)]

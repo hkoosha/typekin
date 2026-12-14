@@ -598,31 +598,6 @@ mod __control_revision {
                     None
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make(value: u64) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make_proven(value: u64) -> Option<Self> {
-                return Some(Self::_proven(value));
-            }
         }
         impl AsRef<u64> for ControlRevision {
             #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
@@ -1429,18 +1404,6 @@ mod __retry {
             #[inline(always)]
             #[track_caller]
             pub const fn within_read(value: u8) -> Option<Self> {
-                if value <= 3 {
-                    if let Some(value) = __RetryStorage::__typekin_store(value)
-                    {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make(value: u8) -> Option<Self> {
                 if value <= 3 {
                     if let Some(value) = __RetryStorage::__typekin_store(value)
                     {
