@@ -150,7 +150,6 @@ impl Maker {
 
         return quote! {
             impl #impl_generics #ty #where_clause {
-                /// The number of bits in the wrapped primitive integer.
                 pub const BITS: ::core::primitive::u32 = #el::BITS;
             }
         };

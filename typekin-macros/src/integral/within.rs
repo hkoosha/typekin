@@ -119,15 +119,6 @@ impl Maker {
         let public = quote! { pub };
         let form = per_width_const(
             &public,
-            &quote! {
-                /// The values this type can hold, for typekin's proofs:
-                /// `Some((modulus, pieces))`, each piece
-                /// `(residue, lo_negative, lo, hi_negative, hi)` holding
-                /// `lo, lo + modulus, …, hi` (ends in sign and magnitude,
-                /// zero never negative), sorted by `(residue, lo)`. `None`
-                /// where the values have no such form; `WITHIN_NO_FORM`
-                /// says why. Per pointer width where they differ.
-            },
             &form,
             &quote! {
                 ::core::option::Option<(
@@ -139,9 +130,6 @@ impl Maker {
         );
         let no_form = per_width_const(
             &public,
-            &quote! {
-                /// Why `WITHIN_FORM` is `None`; empty where it is `Some`.
-            },
             &no_form,
             &quote! { &'static ::core::primitive::str },
             no_form_values,
@@ -150,15 +138,9 @@ impl Maker {
         let read_fn = self.within_read_fn();
 
         return quote! {
-            /// Whether the raw type is signed, and its bits, for typekin's
-            /// proofs.
             pub const #raw: (::core::primitive::bool, ::core::primitive::u32) = (#signed, #el::BITS);
             #form
             #no_form
-            /// For an 8-bit raw type, whether this type can hold each
-            /// value, indexed by the value (offset by 128 when signed), for
-            /// typekin's proofs; `None` for a wider raw type or where
-            /// validation cannot run in a constant.
             pub const #table: ::core::option::Option<[::core::primitive::bool; 256]> =
                 #table_value;
             #read_fn
@@ -186,8 +168,6 @@ impl Maker {
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
         return quote! {
-            /// The raw value as this type, `None` where validation rejects it,
-            /// for typekin types that store this one (packed records).
             #must_use
             #[inline(always)]
             #track_caller
@@ -504,11 +484,6 @@ impl Maker {
         return self.debug_checked_constructor(
             &self.ctx.names.get(IntegralName::WithinFn),
             "typekin within proof violated",
-            quote! {
-                /// Builds a value from a `Within` friend, whose every value
-                /// lies in the domain (proven at compile time); debug builds
-                /// still check it.
-            },
             self.ctx.cfg.helper_konst(),
         );
     }
@@ -1212,7 +1187,6 @@ impl Maker {
         });
         return per_width_const(
             &TokenStream::new(),
-            &TokenStream::new(),
             &name,
             &quote! { &'static [::core::primitive::bool] },
             values,
@@ -1628,11 +1602,10 @@ fn message(
     return text.as_str().to_string();
 }
 
-/// `#doc #vis const #name: #ty = #value;`, once, or once per pointer width
+/// `#vis const #name: #ty = #value;`, once, or once per pointer width
 /// when the values differ.
 pub(crate) fn per_width_const(
     vis: &TokenStream,
-    doc: &TokenStream,
     name: &proc_macro2::Ident,
     ty: &TokenStream,
     values: [TokenStream; Width::COUNT],
@@ -1640,7 +1613,6 @@ pub(crate) fn per_width_const(
     let items = by_width(values).into_iter().map(|(cfg, value)| {
         return quote! {
             #cfg
-            #doc
             #vis const #name: #ty = #value;
         };
     });

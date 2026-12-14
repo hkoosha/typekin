@@ -8758,6 +8758,21 @@ pub const trait CheckedShr<Token>: Sized {
         return <Self as Shift<Token>>::checked_shr(self, __rhs);
     }
 }
+/// Asserts that `W` has the size and alignment of its storage
+/// primitive, which can differ from its raw type under `storage = narrow`.
+///
+/// # Panics
+///
+/// Panics on either mismatch. Generated wrappers call this in a constant.
+#[track_caller]
+pub const fn assert_layout<W, Storage>() {
+    if !(::core::mem::size_of::<W>() == ::core::mem::size_of::<Storage>()) {
+        ::core::panic!("invalid integral storage size");
+    };
+    if !(::core::mem::align_of::<W>() == ::core::mem::align_of::<Storage>()) {
+        ::core::panic!("invalid integral storage alignment");
+    };
+}
 /// `__source` parsed as the raw value, then validated: the body of a
 /// wrapper's `FromStr`, `None` where either step fails.
 #[inline(always)]

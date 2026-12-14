@@ -78,10 +78,7 @@ impl Maker {
         let mut arms = Vec::new();
         if self.ctx.cfg.validation.has_validation() {
             arms.push(ErrorArm {
-                declaration: quote! {
-                    /// Validation rejected the raw value.
-                    Invalid(#el),
-                },
+                declaration: quote! { Invalid(#el), },
                 pattern: quote! { Self::Invalid(_) },
                 message: self.message(Failure::Value),
                 display: quote! { Self::Invalid(__value) },
@@ -92,11 +89,7 @@ impl Maker {
         }
         if self.ctx.cfg.wide.panic_at.fallible() {
             arms.push(ErrorArm {
-                declaration: quote! {
-                    /// The operation has no result: overflow or division by
-                    /// zero.
-                    Arithmetic,
-                },
+                declaration: quote! { Arithmetic, },
                 pattern: quote! { Self::Arithmetic },
                 message: self.message(Failure::Arithmetic),
                 display: quote! { Self::Arithmetic },
@@ -112,9 +105,6 @@ impl Maker {
             ),
             derive: Some(error_derive(matches!(self.num, Num::Int(_)))),
             konst: self.ctx.cfg.konst_for(&[Konsts::TryMake]),
-            message_doc: quote! {
-                /// What failed, naming the type and its validation.
-            },
             debug: None,
             deref: false,
             arms,

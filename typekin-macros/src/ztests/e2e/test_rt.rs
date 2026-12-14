@@ -75,6 +75,37 @@ mod base {
 }
 
 #[cfg(test)]
+mod layout {
+    #[test]
+    fn generic_layout_uses_the_narrow_storage_primitive() {
+        #[typekin::integral(domain = ..=100, storage = narrow, with = rt)]
+        struct Percent<T>(u64);
+
+        const VALUE: Percent<String> = match Percent::try_make(100) {
+            Ok(value) => value,
+            Err(_) => panic!("valid percentage rejected"),
+        };
+        assert_eq!(size_of::<Percent<String>>(), size_of::<u8>());
+        assert_eq!(VALUE.raw(), 100_u64);
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid integral storage size")]
+    fn different_sizes_are_rejected() {
+        typekin::rt::assert_layout::<[u8; 2], u8>();
+    }
+
+    #[test]
+    #[should_panic(expected = "invalid integral storage alignment")]
+    fn equal_sizes_do_not_mask_different_alignments() {
+        #[repr(align(2))]
+        struct Aligned;
+
+        typekin::rt::assert_layout::<Aligned, ()>();
+    }
+}
+
+#[cfg(test)]
 mod messages {
     use super::*;
 

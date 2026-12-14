@@ -115,22 +115,11 @@ impl Miss {
         };
     }
 
-    /// The form's documentation, its output, and what a miss returns.
-    fn parts(self) -> (TokenStream, TokenStream, TokenStream) {
+    /// The form's output and what a miss returns.
+    fn parts(self) -> (TokenStream, TokenStream) {
         return match self {
-            Self::Saturate => (
-                quote! {
-                    /// The value after this one, or this one where there is none:
-                    /// at the type's maximum or before a value validation rejects.
-                },
-                quote! { Self },
-                quote! { self },
-            ),
+            Self::Saturate => (quote! { Self }, quote! { self }),
             Self::Check => (
-                quote! {
-                    /// The value after this one, or `None` where there is none: at
-                    /// the type's maximum or before a value validation rejects.
-                },
                 quote! { ::core::option::Option<Self> },
                 quote! { ::core::option::Option::None },
             ),
@@ -389,7 +378,6 @@ impl Maker {
         let raw = &self.self_raw();
         let name = self.ctx.names.get(IntegralName::RawFn);
         return quote! {
-            /// The value as its primitive.
             #[must_use]
             #[inline(always)]
             pub const fn #name(self) -> #el {
@@ -598,11 +586,7 @@ impl Maker {
             Err(why) => return self.first_error(&why),
         };
         let name = self.ctx.names.get(IntegralName::FirstConst);
-        return Ok(self.per_width_self_const(
-            &name,
-            " The lowest valid value.",
-            lowest,
-        ));
+        return Ok(self.per_width_self_const(&name, lowest));
     }
 
     /// The lowest and the highest value validation admits at each pointer
@@ -627,7 +611,6 @@ impl Maker {
     fn per_width_self_const(
         &self,
         name: &Ident,
-        doc: &str,
         values: [Option<Extreme>; Width::COUNT],
     ) -> TokenStream {
         return by_width_grouped(values)
@@ -637,7 +620,6 @@ impl Maker {
                 let constructed = self.construct_self(raw);
                 return Some(quote! {
                     #cfg
-                    #[doc = #doc]
                     pub const #name: Self = #constructed;
                 });
             })
@@ -798,7 +780,6 @@ impl Maker {
         let expression = &body.tokens;
         let result = self.constructed(body.fails, translation, quote! { __it });
         return quote! {
-            /// The value after this one: `self + 1`, which never wraps.
             #doc
             #must_use
             #[inline(always)]
@@ -860,9 +841,8 @@ impl Maker {
         };
         let el = &self.el;
         let expression = &body.tokens;
-        let (lead, output, missed) = miss.parts();
+        let (output, missed) = miss.parts();
         return quote! {
-            #lead
             #doc
             #must_use
             #[inline(always)]
@@ -921,8 +901,6 @@ impl Maker {
                 // through `i64`; above, every `f64` is whole already.
                 quote! {
                     #[doc = #doc]
-                    #[doc = ""]
-                    #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
                     #must_use
                     #[inline(always)]
                     #track_caller
@@ -981,8 +959,6 @@ impl Maker {
                 );
                 quote! {
                     #[doc = #doc]
-                    #[doc = ""]
-                    #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
                     #must_use
                     #[inline(always)]
                     #track_caller
@@ -1459,10 +1435,6 @@ impl Maker {
         return self.debug_checked_constructor(
             &self.ctx.names.get(IntegralName::ProvenFn),
             "typekin closure proof violated",
-            quote! {
-                /// Builds a result that an expansion-time closure proof
-                /// shows valid; debug builds still check it.
-            },
             true,
         );
     }

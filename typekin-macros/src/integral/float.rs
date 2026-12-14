@@ -211,12 +211,6 @@ impl Maker {
         );
         return Ok(quote! {
             #[doc = #doc]
-            #[doc = ""]
-            #[doc = " Cannot fail validation for a number: the domain is one interval (decided by typekin at expansion)."]
-            #[doc = ""]
-            #[doc = " # Panics"]
-            #[doc = ""]
-            #[doc = " On NaN, which has no nearest valid value, as `of` does."]
             #must_use
             #[inline(always)]
             #track_caller

@@ -467,7 +467,7 @@ impl LitMacro {
         let ty = &self.ty;
         let summary = format!(
             " Builds a [`{ty}`] from a constant checked at compile time: an \
-            invalid value is a compile error."
+            invalid value is a compile error.\n"
         );
         let usage = match (self.generic, &self.build) {
             (false, None) => format!(
@@ -490,7 +490,6 @@ impl LitMacro {
         };
         return quote! {
             #[doc = #summary]
-            #[doc = ""]
             #[doc = #usage]
         };
     }

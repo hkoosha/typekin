@@ -138,8 +138,7 @@ The places where an invalid value becomes undefined behavior must be known and d
 
   - **U7 is temporary.** `impl From<&NonZero<T>> for &T` (`more_from_nonzero`) is stable in 1.101 (`since = "1.101.0"`
     in nightly 1.102's `core`). Once `rust-version` (1.97) reaches 1.101, the borrow becomes that conversion, U7 is
-    retired, and `deny` gets `AsRef<raw>` too. The emitter says so beside the cast, and the generated `as_ref` carries
-    the same note as a doc line (`StoragePlan::borrow_doc`).
+    retired, and `deny` gets `AsRef<raw>` too. The emitter records the change beside the cast.
 - **`unsafe` core methods are never forwarded** as API (ADR 0018), even where typekin uses them internally.
 
 ### What `deny` restores

@@ -914,16 +914,10 @@ impl RuntimeProtocol {
         return quote! { #path<#target, #token> };
     }
 
-    /// The token's declaration.
+    /// Public for privacy checks, unnameable outside the `const _` scope.
     pub(crate) fn declaration(&self) -> TokenStream {
         let token = &self.token;
-        return quote! {
-            /// The seal of this item's runtime protocol and operators: only
-            /// code that names it implements them (ADR 0038). Public, so
-            /// bounds and projections naming it pass privacy checks; the
-            /// `const _` scope keeps it unnameable.
-            pub struct #token;
-        };
+        return quote! { pub struct #token; };
     }
 
     /// The runtime's per-wrapper trait `name` under the token (`Unary`,

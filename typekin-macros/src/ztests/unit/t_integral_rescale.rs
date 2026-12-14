@@ -300,7 +300,11 @@ mod tokens {
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            expansion.contains("Cannot fail validation: both hulls are one"),
+            expansion.contains(
+                "Cannot fail validation: maps a `Rescale` friend's hull \
+                linearly onto the domain of `Percent` (`..=100`), rounding \
+                half away from zero."
+            ),
             "{config}: {expansion}"
         );
         assert!(

@@ -133,7 +133,6 @@ enum Payload {
 /// One variant of the enum `error = Name` generates.
 struct ErrorVariant {
     name: Ident,
-    doc: String,
     payload: Payload,
     /// What `message()` returns for it.
     message: String,
@@ -141,29 +140,23 @@ struct ErrorVariant {
 
 impl ErrorVariant {
     fn declaration(&self) -> TokenStream {
-        let (name, doc) = (&self.name, format!(" {}", self.doc));
+        let name = &self.name;
         let fields = match &self.payload {
             Payload::Length => quote! {
                 {
-                    /// The byte length found.
                     length: ::core::primitive::usize,
                 }
             },
             Payload::Character => quote! {
                 {
-                    /// The first character rejected.
                     character: ::core::primitive::char,
-                    /// Its byte offset in the text.
                     offset: ::core::primitive::usize,
                 }
             },
             Payload::Foreign(ty) => quote! { (#ty) },
             Payload::None => TokenStream::new(),
         };
-        return quote! {
-            #[doc = #doc]
-            #name #fields,
-        };
+        return quote! { #name #fields, };
     }
 
     /// The variant as the shared error emitter takes it: `Display` writes
@@ -422,7 +415,6 @@ impl TextMaker {
         if constraints.length_verdict().is_some() {
             variants.push(ErrorVariant {
                 name: format_ident!("Length"),
-                doc: "The byte length lies outside `len`.".to_string(),
                 payload: Payload::Length,
                 message: self.length_message(),
             });
@@ -430,11 +422,6 @@ impl TextMaker {
         for rule in constraints.char_rules() {
             variants.push(ErrorVariant {
                 name: rule.variant(),
-                doc: format!(
-                    "`{}` rejects a character: the first one, at its byte \
-                    offset.",
-                    rule.key().name(),
-                ),
                 payload: Payload::Character,
                 message: self.character_message(rule),
             });
@@ -442,8 +429,6 @@ impl TextMaker {
         if let Some(parsed) = &constraints.parsed {
             variants.push(ErrorVariant {
                 name: format_ident!("Parse"),
-                doc: "The text does not parse: the `FromStr` error."
-                    .to_string(),
                 payload: Payload::Foreign(parsed.error()),
                 message: self.parsed_message(),
             });
@@ -452,8 +437,6 @@ impl TextMaker {
         if callbacks.iter().any(|it| it.reason.is_none()) {
             variants.push(ErrorVariant {
                 name: format_ident!("Invalid"),
-                doc: "A callback without a reason rejected the text."
-                    .to_string(),
                 payload: Payload::None,
                 message: self.callbacks_message(),
             });
@@ -461,7 +444,6 @@ impl TextMaker {
         if let Some(reason) = self.cfg.validation.reason() {
             variants.push(ErrorVariant {
                 name: format_ident!("Rejected"),
-                doc: "A callback rejected the text, saying why.".to_string(),
                 payload: Payload::Foreign(reason.to_token_stream()),
                 message: self.callbacks_message(),
             });
@@ -543,10 +525,6 @@ impl TextMaker {
             doc,
             derive: (!foreign).then(|| zz::error_derive(true)),
             konst: self.message_konst(),
-            message_doc: quote! {
-                /// What failed, naming the type and the part of its
-                /// validation that rejected the text.
-            },
             debug,
             deref: false,
             arms: variants.iter().map(ErrorVariant::arm).collect(),
@@ -748,9 +726,6 @@ impl TextMaker {
             ),
         };
         return quote! {
-            /// The text, whose bytes before the base pass the character
-            /// constraints, checked as `try_make` checks: the length, then
-            /// the characters from the base on.
             #[inline]
             #konst fn #name(
                 __value: &::core::primitive::str,
@@ -798,7 +773,6 @@ impl TextMaker {
             }
         };
         return quote! {
-            /// The text checked as `try_make` checks it.
             #[inline]
             #konst fn #name(
                 __value: &::core::primitive::str,
@@ -909,7 +883,6 @@ impl TextMaker {
 
         return quote! {
             impl #ty {
-                /// The text parsed as the type of `parsed`, again.
                 #must_use
                 #[inline(always)]
                 #track_caller
@@ -1104,7 +1077,6 @@ impl TextMaker {
         if self.owner.is_copy() {
             let konst = Konst::konst(self.ingress_konst());
             return quote! {
-                /// The text.
                 #[must_use]
                 #[inline(always)]
                 pub #konst fn #name(self) -> &'static ::core::primitive::str {
@@ -1118,7 +1090,6 @@ impl TextMaker {
         ]));
         let text = self.owner.as_str(&quote! { self.0 });
         return quote! {
-            /// The text.
             #[must_use]
             #[inline(always)]
             pub #konst fn #name(&self) -> &::core::primitive::str {
@@ -1191,8 +1162,6 @@ impl TextMaker {
 
         return quote! {
             impl #ty {
-                /// The literal macro's check: the text's proof when
-                /// validation admits it.
                 #[doc(hidden)]
                 #must_use
                 #[inline(always)]
@@ -1203,8 +1172,6 @@ impl TextMaker {
                     #checked
                 }
 
-                /// The literal macro's value, built from a proof without
-                /// validation; debug builds still check it.
                 #[doc(hidden)]
                 #must_use
                 #[inline(always)]
@@ -1657,7 +1624,6 @@ impl TextMaker {
 
         return quote! {
             impl #ty {
-                /// The empty text, which validation admits.
                 pub const #name: Self = Self(#empty);
             }
 
@@ -2031,28 +1997,11 @@ impl TextMaker {
         let chars = constraints.published_chars();
         let owner = self.owner as u8;
 
-        let owners = TextOwner::all()
-            .map(|it| format!("`{}` `{}`", it as u8, it.name()))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let owner_doc =
-            format!(" This type's owner, for `typekin` friends: {owners}.");
         return quote! {
             impl #ty {
-                /// The literals this type admits, for `typekin` friends of
-                /// other text types; `None` without a literal `domain` or
-                /// with a visible field.
                 pub const #source_values: ::core::option::Option<&'static [&'static ::core::primitive::str]> = #values;
-                /// The least and greatest byte length of this type's
-                /// texts, for `typekin` friends; every length without
-                /// `len` or with a visible field.
                 pub const #source_length: (::core::primitive::u64, ::core::primitive::u64) = #length;
-                /// The characters this type's texts hold, as sorted
-                /// inclusive ranges of code points, for `typekin` friends;
-                /// every character without character constraints or with a
-                /// visible field.
                 pub const #source_chars: &'static [(::core::primitive::u32, ::core::primitive::u32)] = #chars;
-                #[doc = #owner_doc]
                 pub const #source_owner: ::core::primitive::u8 = #owner;
             }
         };
@@ -2416,7 +2365,6 @@ impl TextMaker {
         };
         return Some(quote! {
             impl #ty {
-                /// The text checked as `Deserialize` reports it.
                 #[inline(always)]
                 fn #name<__E>(
                     __value: &::core::primitive::str,

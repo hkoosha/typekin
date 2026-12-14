@@ -255,12 +255,10 @@ mod tests {
         let input = "domain = 1..=4_294_967_296, without = non_zero";
         let expansion = item_expansion(input, "struct Big(usize);").to_string();
         let narrow = "# [cfg (any (target_pointer_width = \"16\" , \
-            target_pointer_width = \"32\"))] # [doc = \" The largest valid \
-            value.\"] pub const MAX : Self = Self (:: core :: primitive :: \
-            usize :: MAX) ;";
-        let wide = "# [cfg (target_pointer_width = \"64\")] # [doc = \" The \
-            largest valid value.\"] pub const MAX : Self = Self \
-            (4294967296) ;";
+            target_pointer_width = \"32\"))] pub const MAX : Self = Self \
+            (:: core :: primitive :: usize :: MAX) ;";
+        let wide = "# [cfg (target_pointer_width = \"64\")] pub const MAX : \
+            Self = Self (4294967296) ;";
 
         assert!(expansion.contains(narrow), "{expansion}");
         assert!(expansion.contains(wide), "{expansion}");
@@ -869,6 +867,15 @@ mod tests {
         let expansion = item_expansion(input, source).to_string();
 
         assert!(!expansion.contains("# Domain"), "{expansion}");
+    }
+
+    #[test]
+    fn plain_runtime_wrapper_needs_no_generated_prose() {
+        let input = "with = rt";
+        let source = "struct Code(u32);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(!expansion.contains("# [doc ="), "{expansion}");
     }
 
     #[test]

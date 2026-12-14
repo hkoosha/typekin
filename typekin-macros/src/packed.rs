@@ -1070,9 +1070,6 @@ impl Maker {
         let track_write = self.track_write();
         let track_read = Self::track_read(&self.fields);
         return Some(quote! {
-            /// Builds the record from its field values. Cannot fail: each
-            /// value is valid for its type, and each type's values fit its
-            /// bits (proven at compile time).
             #[must_use]
             #[inline(always)]
             #track_write
@@ -1081,7 +1078,6 @@ impl Maker {
                 #construct
             }
 
-            /// The record's field values.
             #[must_use]
             #[inline(always)]
             #track_read

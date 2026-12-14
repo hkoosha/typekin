@@ -205,7 +205,6 @@ impl Maker {
                 .map(|(_, friend)| {
                     return per_width_const(
                         &TokenStream::new(),
-                        &TokenStream::new(),
                         &format_ident!("_"),
                         &quote! { (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) },
                         self.rescale_hull_values(friend),
@@ -234,7 +233,6 @@ impl Maker {
             .map(|(index, friend)| {
                 let name = self.ctx.names.get(IntegralName::RescaleHulls(index));
                 return per_width_const(
-                    &TokenStream::new(),
                     &TokenStream::new(),
                     &name,
                     &quote! { (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) },
@@ -419,21 +417,14 @@ impl Maker {
             Round::Ceil => "up (`round = ceil`)",
         };
         let maps = format!(
-            " The value of a `Rescale` friend mapped linearly from the hull \
-            of its domain onto {}, rounding {round}.",
+            " Cannot fail validation: maps a `Rescale` friend's hull \
+            linearly onto {}, rounding {round}.",
             self.rescale_onto()
         );
-        let proven = " Cannot fail validation: both hulls are one interval \
-            (proven by typekin at expansion, for wrapper sources by rustc at \
-            compile time).";
         return self.fn_conv_of(
             Capability::Rescale,
             &name,
-            quote! {
-                #[doc = #maps]
-                #[doc = ""]
-                #[doc = #proven]
-            },
+            quote! { #[doc = #maps] },
             self.storage.write_panics(),
         );
     }
@@ -447,11 +438,6 @@ impl Maker {
         return self.debug_checked_constructor(
             &self.ctx.names.get(IntegralName::RescaledFn),
             "typekin rescale proof violated",
-            quote! {
-                /// Builds a value a `Rescale` friend mapped onto the domain's
-                /// hull, which is one interval (proven); debug builds still
-                /// check it.
-            },
             true,
         );
     }

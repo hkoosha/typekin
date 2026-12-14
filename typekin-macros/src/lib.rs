@@ -299,12 +299,22 @@ mod ztests;
 /// compile time that every value of `Source` (an integral wrapper, a bitflag
 /// value type, or a primitive integer) lies in the domain; a failed proof is a
 /// compile error naming a counterexample. `Within` implies `Make`, converts
-/// through the source's raw value, and takes no explicit conversion. Sources
-/// publish what the proof reads (`WITHIN_RAW`, `WITHIN_FORM`, `WITHIN_NO_FORM`,
-/// `WITHIN_TABLE`, and `within_read`, documented on each type);
-/// a generic target proves where it is instantiated (`cargo build` reports a
+/// through the source's raw value, and takes no explicit conversion. A
+/// generic target proves where it is instantiated (`cargo build` reports a
 /// failure) unless its proof names none of its parameters, which
 /// `cargo check` then reports.
+///
+/// Integer wrappers, bitflag values and packed records publish these items:
+///
+/// - `WITHIN_RAW` is `(signed, bits)` for the raw integer.
+/// - `WITHIN_FORM` is `Some((modulus, pieces))` for a representable API
+///   domain. Each piece `(residue, lo_negative, lo, hi_negative, hi)` holds
+///   `lo, lo + modulus, …, hi`, with endpoints in sign and magnitude. Pieces
+///   are sorted by `(residue, lo)`. `WITHIN_NO_FORM` explains `None` and
+///   is empty otherwise.
+/// - `WITHIN_TABLE` gives membership for each 8-bit value (index `i + 128`
+///   for signed values), or `None` for wider types or non-const validation.
+/// - `within_read(raw)` validates like `try_make` but returns `Option<Self>`.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100)]
@@ -1310,6 +1320,12 @@ pub fn packed(
 /// friend converts the source's value to the target's owner: moved for the
 /// same owner, else copied or converted by `From`; a `&'static str` target
 /// of an owned source fails to compile.
+///
+/// For these conversions `TEXT_OWNER` identifies `String` (0), `Box<str>`
+/// (1), `Arc<str>` (2) or `&'static str` (3). `TEXT_VALUES` gives the literal
+/// domain, if any. `TEXT_LENGTH` gives inclusive byte-length bounds and
+/// `TEXT_CHARS` sorted inclusive code-point ranges. A visible field publishes
+/// `None` for literals and permits every length and character in these proofs.
 ///
 /// ```
 /// use std::sync::Arc;

@@ -360,13 +360,11 @@ impl Maker {
         };
 
         let el = &self.el;
-        let doc = self.storage.borrow_doc().map(|it| quote! { #[doc = #it] });
         let path = quote! { ::core::convert::AsRef<#el> };
         return self.impl_trait(
             false,
             path,
             quote! {
-                #doc
                 #[inline(always)]
                 fn as_ref(&self) -> &#el {
                     return #self_raw_ref;
@@ -976,7 +974,8 @@ impl Maker {
     /// compares with itself only where it has it).
     pub(crate) fn make_assertions(&self) -> TokenStream {
         let ty = &self.ctx.ty;
-        let mut assertions = self.storage.layout_assertions(quote! { #ty });
+        let mut assertions =
+            self.storage.layout_assertions(ty, self.ctx.cfg.rt.as_ref());
         for friend in &self.ctx.cfg.friends {
             let path = friend.ty.path();
             if friend.has(Capability::Rel)

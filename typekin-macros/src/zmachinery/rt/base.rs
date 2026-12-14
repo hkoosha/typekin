@@ -149,28 +149,23 @@ impl DomainConsts {
         };
     }
 
-    /// `MIN` and `MAX`, each behind its pointer widths, introduced by
-    /// `lead` (attributes and visibility).
+    /// `MIN` and `MAX`, each behind its pointer widths.
     fn bounds(
         &self,
-        lead: [TokenStream; 2],
+        visibility: TokenStream,
         min: &Ident,
         max: &Ident,
     ) -> TokenStream {
-        let [
-            min_lead,
-            max_lead,
-        ] = lead;
         let least = self.least.iter().map(|(cfg, value)| {
             return quote! {
                 #cfg
-                #min_lead const #min: Self = #value;
+                #visibility const #min: Self = #value;
             };
         });
         let greatest = self.greatest.iter().map(|(cfg, value)| {
             return quote! {
                 #cfg
-                #max_lead const #max: Self = #value;
+                #visibility const #max: Self = #value;
             };
         });
         return quote! {
@@ -189,24 +184,10 @@ impl DomainConsts {
     ) -> TokenStream {
         let text = self.domain.as_ref().map(|text| {
             return quote! {
-                /// The domain, as written.
                 pub const #domain: &'static ::core::primitive::str = #text;
             };
         });
-        let bounds = self.bounds(
-            [
-                quote! {
-                    #[doc = " The smallest valid value."]
-                    pub
-                },
-                quote! {
-                    #[doc = " The largest valid value."]
-                    pub
-                },
-            ],
-            min,
-            max,
-        );
+        let bounds = self.bounds(quote! { pub }, min, max);
         return quote! {
             #text
             #bounds
@@ -324,10 +305,7 @@ impl Rt {
             return TokenStream::new();
         };
         let bounds = consts.bounds(
-            [
-                TokenStream::new(),
-                TokenStream::new(),
-            ],
+            TokenStream::new(),
             &format_ident!("MIN"),
             &format_ident!("MAX"),
         );

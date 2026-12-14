@@ -1022,8 +1022,6 @@ impl Constraints {
             },
         };
         return quote! {
-            /// The byte offset of the first character from the offset on
-            /// that the character constraints reject.
             #[inline]
             const fn #scan(__value: &::core::primitive::str, mut __offset: ::core::primitive::usize) -> ::core::option::Option<::core::primitive::usize> {
                 const TABLE: [::core::primitive::u8; 256] = *#table;
@@ -1035,9 +1033,6 @@ impl Constraints {
                 return ::core::option::Option::None;
             }
 
-            /// The character at the offset the scan rejected, and
-            /// the constraint that rejects it (`0` chars, `1` forbid, `2`
-            /// case).
             #[cold]
             const fn #report(__value: &::core::primitive::str, __offset: ::core::primitive::usize) -> (::core::primitive::char, ::core::primitive::u8) {
                 let __bytes = __value.as_bytes();

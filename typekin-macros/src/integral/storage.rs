@@ -21,6 +21,7 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::maker::IntegralTarget;
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_flags::Flag as _;
 use crate::zmachinery::zz_lib::{
     Failure,
@@ -735,8 +736,7 @@ impl StoragePlan {
 
     /// A borrow of the raw value in `storage`: the raw type itself lends
     /// one, `NonZero` storage under `unsafe_code = allow` by a pointer cast
-    /// (U7, documented on the borrowing method by
-    /// `borrow_doc`). `None` where the storage lends none: enum, narrow,
+    /// (U7). `None` where the storage lends none: enum, narrow,
     /// niche and pattern storage hold no raw value, and safe `NonZero`
     /// storage has no safe borrow; `Cfg::settle` turns `AsRef` off for
     /// them, with a diagnostic where it was asked for (a plan an
@@ -781,17 +781,6 @@ impl StoragePlan {
         };
     }
 
-    /// The doc line of a method that borrows through `extract_ref`, where
-    /// that is a pointer cast (U7): when the cast goes.
-    pub(crate) fn borrow_doc(&self) -> Option<&'static str> {
-        return (self.base == Base::NonZero && self.unchecked).then_some(
-            " Borrows out of `NonZero` storage by a pointer cast (typekin's \
-            `unsafe_code = allow`); once typekin's `rust-version` reaches \
-            1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this \
-            becomes that safe conversion.",
-        );
-    }
-
     /// What the storage holds, for the annotated type's `# Layout` doc
     /// paragraph: the stored type, which bit patterns are valid, and the
     /// key that keeps the primitive. `None` where the field holds the raw
@@ -811,7 +800,7 @@ impl StoragePlan {
             Base::Plain => {
                 let (lo, hi) = assumed?;
                 return Some(format!(
-                    " Stored as `{raw}`, but every read assumes \
+                    "\n# Layout\n\nStored as `{raw}`, but every read assumes \
                     `{lo}..={hi}` (`unsafe_code = allow`): a stored value \
                     outside it, which only `unsafe` code builds \
                     (`transmute`, FFI, `bytemuck`), is undefined behavior. \
@@ -868,10 +857,10 @@ impl StoragePlan {
         let assumes = assumes.unwrap_or_default();
         let drop = drop.unwrap_or_default();
         return Some(format!(
-            " Stored as {stored}: {valid}{assumes}. Building it from other \
-            bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and \
-            rustc's `improper_ctypes` lints do not flag this type: pass the \
-            raw `{raw}` across FFI and build it with `try_make`. \
+            "\n# Layout\n\nStored as {stored}: {valid}{assumes}. Building \
+            it from other bits (`transmute`, FFI, `bytemuck`) is undefined \
+            behavior, and rustc's `improper_ctypes` lints do not flag this \
+            type: pass the raw `{raw}` across FFI and build it with `try_make`. \
             `{primitive}` keeps the primitive{drop}."
         ));
     }
@@ -1006,26 +995,39 @@ impl StoragePlan {
 
     pub(crate) fn layout_assertions(
         &self,
-        target: TokenStream,
+        target: &TokenStream,
+        rt: Option<&Rt>,
     ) -> TokenStream {
-        let raw = self.held();
-        return quote! {
-            if !(::core::mem::size_of::<#target>()
-                == ::core::mem::size_of::<#raw>())
-            {
-                ::core::panic!(
-                    "invalid integral storage size"
-                );
-            };
-            if !(::core::mem::align_of::<#target>()
-                == ::core::mem::align_of::<#raw>())
-            {
-                ::core::panic!(
-                    "invalid integral storage alignment"
-                );
-            };
-        };
+        let held = self.held();
+        if let Some(rt) = rt {
+            let assert_layout = rt.item("assert_layout");
+            return quote! { #assert_layout::<#target, #held>(); };
+        }
+        return layout_checks(target, &held);
     }
+}
+
+/// The same checks inline and in the runtime's `const fn assert_layout`.
+pub(crate) fn layout_checks(
+    target: &TokenStream,
+    held: &impl quote::ToTokens,
+) -> TokenStream {
+    return quote! {
+        if !(::core::mem::size_of::<#target>()
+            == ::core::mem::size_of::<#held>())
+        {
+            ::core::panic!(
+                "invalid integral storage size"
+            );
+        };
+        if !(::core::mem::align_of::<#target>()
+            == ::core::mem::align_of::<#held>())
+        {
+            ::core::panic!(
+                "invalid integral storage alignment"
+            );
+        };
+    };
 }
 
 impl Cfg {

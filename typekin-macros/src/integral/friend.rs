@@ -1674,9 +1674,6 @@ impl Maker {
                     self.target.external_header(&[], &[]);
                 let konst = Konst::konst(is_konst);
                 let producer = quote! {
-                    /// The `produce` callback as the runtime's `Produce`,
-                    /// public as `Aspects::Produce` requires; the `const _`
-                    /// scope keeps it unnameable.
                     pub struct #name;
 
                     #konst impl #parameters #produce<#target> for #name

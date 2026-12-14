@@ -671,14 +671,14 @@ impl EnumSite {
     /// documents.
     fn function(
         &self,
-        doc: TokenStream,
+        doc: &'static str,
         signature: TokenStream,
         body: &TokenStream,
         out: &mut TokenStream,
     ) {
         let (visibility, konst, track_caller) =
             (&self.visibility, &self.konst, &self.track_caller);
-        let doc = self.docs.then_some(doc);
+        let doc = self.docs.then(|| quote! { #[doc = #doc] });
         quote_into! { out =>
             #doc
             #[must_use]
@@ -695,9 +695,7 @@ impl EnumSite {
         let output = &self.output;
         let mut method = TokenStream::new();
         self.function(
-            quote! {
-                /// Every variant.
-            },
+            " Every variant.",
             quote! { all() -> #output },
             &self.all,
             &mut method,
@@ -710,9 +708,7 @@ impl EnumSite {
         let output = &self.output;
         let mut method = TokenStream::new();
         self.function(
-            quote! {
-                /// Both variants.
-            },
+            " Both variants.",
             quote! { inserted(self, __that: Self) -> #output },
             &quote! { return self.into_value().inserted(__that.into_value()); },
             &mut method,
@@ -727,33 +723,25 @@ impl EnumSite {
         let all_unknown = &self.all_unknown;
         let mut methods = TokenStream::new();
         self.function(
-            quote! {
-                /// `Value::from_bits_retain`.
-            },
+            " `Value::from_bits_retain`.",
             quote! { from_bits_retain(__bits: #raw) -> #output },
             &quote! { return #value::from_bits_retain(__bits); },
             &mut methods,
         );
         self.function(
-            quote! {
-                /// `Value::empty`.
-            },
+            " `Value::empty`.",
             quote! { empty() -> #output },
             &quote! { return #value::empty(); },
             &mut methods,
         );
         self.function(
-            quote! {
-                /// `Value::all_unknown`.
-            },
+            " `Value::all_unknown`.",
             quote! { all_unknown() -> #output },
             &quote! { return #all_unknown; },
             &mut methods,
         );
         self.function(
-            quote! {
-                /// `Value::from_bits`.
-            },
+            " `Value::from_bits`.",
             quote! {
                 from_bits(__bits: #raw) -> ::core::option::Option<#output>
             },
@@ -761,9 +749,7 @@ impl EnumSite {
             &mut methods,
         );
         self.function(
-            quote! {
-                /// `Value::from_bits_truncate`.
-            },
+            " `Value::from_bits_truncate`.",
             quote! { from_bits_truncate(__bits: #raw) -> #output },
             &quote! { return #value::from_bits_truncate(__bits); },
             &mut methods,

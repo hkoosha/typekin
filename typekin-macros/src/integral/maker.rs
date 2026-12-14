@@ -1427,12 +1427,11 @@ impl Maker {
     /// A constructor named `name` that a proof spares validation
     /// (`_proven`, `_within`, `_rescaled`): debug builds still check it and
     /// panic with `violated`, the proof's "typekin … violated" message.
-    /// `doc` explains the proof, and `konst` makes it `const`.
+    /// `konst` makes it `const`.
     pub(crate) fn debug_checked_constructor(
         &self,
         name: &Ident,
         violated: &'static str,
-        doc: TokenStream,
         konst: bool,
     ) -> TokenStream {
         let el = &self.el;
@@ -1444,7 +1443,6 @@ impl Maker {
         let konst = Konst::konst(konst);
         let track_caller = self.track_write();
         return quote! {
-            #doc
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1673,7 +1671,7 @@ impl Maker {
     /// documentation: `# Domain`, the validation as written and what a
     /// failing operation does, on a validated type; `# Layout`, the
     /// storage's facts (`StoragePlan::layout_doc`), where it has any.
-    fn type_docs(&self) -> Vec<syn::Attribute> {
+    fn type_docs(&self) -> impl Iterator<Item = syn::Attribute> {
         let cfg = &self.ctx.cfg;
         let failure = match cfg.wide.panic_at {
             PanicAt::Nothing => {
@@ -1685,22 +1683,14 @@ impl Maker {
                 the fallible forms (`try_*`, `checked_*`) report it instead."
             }
         };
-        let domain = cfg.validation.summary().map(|it| {
-            return (" # Domain", format!(" {it}{failure}"));
-        });
-        let layout = self.storage.layout_doc().map(|it| (" # Layout", it));
+        let domain = cfg
+            .validation
+            .summary()
+            .map(|it| format!("\n# Domain\n\n{it}{failure}"));
         return domain
             .into_iter()
-            .chain(layout)
-            .flat_map(|(heading, text)| {
-                return [
-                    parse_quote! { #[doc = ""] },
-                    parse_quote! { #[doc = #heading] },
-                    parse_quote! { #[doc = ""] },
-                    parse_quote! { #[doc = #text] },
-                ];
-            })
-            .collect();
+            .chain(self.storage.layout_doc())
+            .map(|text| parse_quote! { #[doc = #text] });
     }
 
     /// Everything generated after the annotated item but its error types,

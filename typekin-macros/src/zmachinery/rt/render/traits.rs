@@ -6,6 +6,7 @@
 use proc_macro2::TokenStream;
 use quote::format_ident;
 
+use crate::integral::storage::layout_checks;
 use crate::zmachinery::rt::base::RUNTIME_FAILURES;
 use crate::zmachinery::zz_quote::quote;
 
@@ -127,6 +128,7 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         crate::zmachinery::rt::render::flags::flag_traits(variant);
     let serde = crate::zmachinery::rt::render::serde::serde_module();
     let (ops, checked_names) = crate::zmachinery::rt::render::ops::ops(variant);
+    let layout = layout_checks(&quote! { W }, &quote! { Storage });
     let base = [
         "Bounded",
         "Construct",
@@ -239,6 +241,17 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         #serde
 
         #ops
+
+        /// Asserts that `W` has the size and alignment of its storage
+        /// primitive, which can differ from its raw type under `storage = narrow`.
+        ///
+        /// # Panics
+        ///
+        /// Panics on either mismatch. Generated wrappers call this in a constant.
+        #[track_caller]
+        pub const fn assert_layout<W, Storage>() {
+            #layout
+        }
 
         /// `__source` parsed as the raw value, then validated: the body of a
         /// wrapper's `FromStr`, `None` where either step fails.

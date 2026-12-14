@@ -1002,7 +1002,6 @@ pub(crate) fn unit_error(
         #visibility struct #name;
 
         impl #name {
-            /// What failed, naming the type and its validation.
             #[must_use]
             #[inline(always)]
             pub #konst fn message(&self) -> &'static ::core::primitive::str {
@@ -1066,8 +1065,6 @@ pub(crate) struct ErrorEnum<'a> {
     pub(crate) derive: Option<TokenStream>,
     /// Whether `message()` is `const`.
     pub(crate) konst: bool,
-    /// The documentation of `message()`.
-    pub(crate) message_doc: TokenStream,
     /// A hand-written `Debug` impl where nothing is derived.
     pub(crate) debug: Option<TokenStream>,
     /// Whether the impls match on `*self` rather than `self`.
@@ -1083,7 +1080,6 @@ impl ErrorEnum<'_> {
             doc,
             derive,
             konst,
-            message_doc,
             debug,
             deref,
             arms,
@@ -1120,7 +1116,6 @@ impl ErrorEnum<'_> {
             }
 
             impl #name {
-                #message_doc
                 #[must_use]
                 #[inline(always)]
                 pub #konst fn message(&self) -> &'static ::core::primitive::str {

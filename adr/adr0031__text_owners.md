@@ -115,7 +115,7 @@ nightly, and a `String` has only on nightly (`const_destruct`). A `&'static str`
   (`const` with the friendship), owned to owned and `&'static str` to owned convert with `From`, and `Arc<str>` copies
   through `&str`.
 - An owned source cannot become a `&'static str`. The source's owner is unknown at expansion, so every text publishes
-  `TEXT_OWNER: u8` (its doc lists the owner indices, generated from `TextOwner`), and a `&'static str` target checks it
+  `TEXT_OWNER: u8` (the `text` macro documents the owner indices once), and a `&'static str` target checks it
   in a `const _` item that `cargo check` evaluates: `` Label: cannot borrow a `String` source for `'static`: Draft ``.
   The `TextOwnerInto` impl for an owned source panics (`typekin text owner invariant violated`), which the check makes
   unreachable.
