@@ -9,10 +9,7 @@ mod __unit {
     #[doc = " Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and"]
     #[doc = " `Hash` are generated. Queries the domain decides, such as `is_nan` and"]
     #[doc = " `is_finite`, return constants."]
-    #[doc = ""]
-    #[doc = " # Domain"]
-    #[doc = ""]
-    #[doc = " Valid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n# Domain\n\nValid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
     pub struct Unit(f64);
 
     #[doc(hidden)]
@@ -53,8 +50,7 @@ mod __unit {
             __TYPEKIN_LIT_AC7349EBBED4D348
         }};
     }
-    #[doc = " Builds a [`Unit`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`Unit`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `unit!(value)` uses a `const` item, checked by `cargo check`; `unit!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -526,7 +522,6 @@ mod __unit {
             {
                 return <__T as __Make>::try_make(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> f64 {
@@ -732,19 +727,10 @@ mod __unit {
                     Err(())
                 };
             }
-            #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "0.0..=1.0";
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = Self(0.0);
-            #[doc = " The largest valid value."]
             pub const MAX: Self = Self(1.0);
             #[doc = " The value clamped into the domain `0.0..=1.0`: the value itself where it is valid, else the nearer end."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation for a number: the domain is one interval (decided by typekin at expansion)."]
-            #[doc = ""]
-            #[doc = " # Panics"]
-            #[doc = ""]
-            #[doc = " On NaN, which has no nearest valid value, as `of` does."]
             #[must_use]
             #[inline(always)]
             #[track_caller]

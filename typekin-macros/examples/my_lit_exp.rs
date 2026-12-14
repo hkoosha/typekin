@@ -7,14 +7,8 @@ mod __port {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = ""]
-    #[doc = " # Domain"]
-    #[doc = ""]
-    #[doc = " Valid values: `1..=1023 | 49_152..=65_535`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = ""]
-    #[doc = " # Layout"]
-    #[doc = ""]
-    #[doc = " Stored as `NonZeroU16`: the bit pattern 0 is invalid, and every read assumes `1..=65535` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n# Domain\n\nValid values: `1..=1023 | 49_152..=65_535`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n# Layout\n\nStored as `NonZeroU16`: the bit pattern 0 is invalid, and every read assumes `1..=65535` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
     pub struct Port(core::num::NonZeroU16);
 
     #[doc(hidden)]
@@ -55,8 +49,7 @@ mod __port {
             __TYPEKIN_LIT_3B9CF883DC2108C3
         }};
     }
-    #[doc = " Builds a [`Port`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`Port`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `port!(value)` uses a `const` item, checked by `cargo check`; `port!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -240,7 +233,6 @@ mod __port {
             ) -> Option<Self::Value>;
         }
         impl Port {
-            #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u16::BITS;
         }
         impl Port {
@@ -975,7 +967,6 @@ mod __port {
             {
                 return <__T as __Make>::try_make(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u16 {
@@ -1210,9 +1201,7 @@ mod __port {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..=1023 | 49_152..=65_535";
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = Self({
                 let value = 1;
                 if cfg!(debug_assertions) && value == 0 {
@@ -1220,7 +1209,6 @@ mod __port {
                 }
                 unsafe { core::num::NonZeroU16::new_unchecked(value) }
             });
-            #[doc = " The largest valid value."]
             pub const MAX: Self = Self({
                 let value = u16::MAX;
                 if cfg!(debug_assertions) && value == 0 {
@@ -1284,8 +1272,6 @@ mod __port {
                     Err(it)
                 };
             }
-            #[doc = r" Builds a result that an expansion-time closure proof"]
-            #[doc = r" shows valid; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1303,16 +1289,7 @@ mod __port {
                     unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (false, u16::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
@@ -1323,15 +1300,8 @@ mod __port {
                     (0u128, false, 49152u128, false, 65535u128),
                 ],
             ));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1411,7 +1381,6 @@ mod __port {
             }
         }
         impl AsRef<u16> for Port {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u16 {
                 return {
@@ -2669,14 +2638,8 @@ pub use __port::port;
 #[doc(hidden)]
 mod __packet {
     #[repr(transparent)]
-    #[doc = ""]
-    #[doc = " # Domain"]
-    #[doc = ""]
-    #[doc = " Valid values: `1..`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = ""]
-    #[doc = " # Layout"]
-    #[doc = ""]
-    #[doc = " Stored as `NonZeroU32`: the bit pattern 0 is invalid, and every read assumes `1..=4294967295` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n# Domain\n\nValid values: `1..`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n# Layout\n\nStored as `NonZeroU32`: the bit pattern 0 is invalid, and every read assumes `1..=4294967295` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
     pub struct Packet<D: Direction>(
         core::num::NonZeroU32,
         core::marker::PhantomData<D>,
@@ -2722,8 +2685,7 @@ mod __packet {
             ::core::compile_error!("`packet!` needs generic arguments: `packet!([Args]: value)`, or `packet!(const value)` to infer them")
         };
     }
-    #[doc = " Builds a [`Packet`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`Packet`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `packet!([Args]: value)` uses a `const` item, checked by `cargo check`; `packet!(const [Args]: value)` uses an inline `const` block, and `packet!(const value)` infers the arguments."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -2925,7 +2887,6 @@ mod __packet {
             ) -> Option<Self::Value>;
         }
         impl<D: Direction> Packet<D> {
-            #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u32::BITS;
         }
         impl<D: Direction> Packet<D> {
@@ -3672,7 +3633,6 @@ mod __packet {
             {
                 return <__T as __Make<D>>::try_make(__it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -3955,9 +3915,7 @@ mod __packet {
                     Err(())
                 };
             }
-            #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..";
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = {
                 let () = <Packet<D>>::__TYPEKIN_LAYOUT_ASSERT;
                 Self(
@@ -3971,7 +3929,6 @@ mod __packet {
                     core::marker::PhantomData,
                 )
             };
-            #[doc = " The largest valid value."]
             pub const MAX: Self = {
                 let () = <Packet<D>>::__TYPEKIN_LAYOUT_ASSERT;
                 Self(
@@ -3986,8 +3943,6 @@ mod __packet {
                 )
             };
             #[doc = " The value clamped into the domain `1..`: the value itself where it is valid, else the nearer end."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4014,8 +3969,6 @@ mod __packet {
                 };
             }
             #[doc = " The value rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4153,8 +4106,6 @@ mod __packet {
                     Err(__it)
                 };
             }
-            #[doc = r" Builds a result that an expansion-time closure proof"]
-            #[doc = r" shows valid; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -4180,29 +4131,13 @@ mod __packet {
                     )
                 };
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 1u128, false, 4294967295u128)]));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4337,7 +4272,6 @@ mod __packet {
             }
         }
         impl<D: Direction> AsRef<u32> for Packet<D> {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
                 return {

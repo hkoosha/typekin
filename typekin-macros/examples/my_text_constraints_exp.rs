@@ -13,22 +13,10 @@ mod __display_name {
         ::core::cmp::Eq,
     )]
     pub enum DisplayNameError {
-        #[doc = " The byte length lies outside `len`."]
-        Length {
-            #[doc = r" The byte length found."]
-            length: usize,
-        },
-        #[doc = " `chars` rejects a character: the first one, at its byte offset."]
-        Chars {
-            #[doc = r" The first character rejected."]
-            character: char,
-            #[doc = r" Its byte offset in the text."]
-            offset: usize,
-        },
+        Length { length: usize },
+        Chars { character: char, offset: usize },
     }
     impl DisplayNameError {
-        #[doc = r" What failed, naming the type and the part of its"]
-        #[doc = r" validation that rejected the text."]
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
@@ -126,8 +114,7 @@ mod __display_name {
             __value
         }};
     }
-    #[doc = " Builds a [`DisplayName`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`DisplayName`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `display_name!(value)` checks it in a `const` item, checked by `cargo check`; `display_name!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -141,8 +128,6 @@ mod __display_name {
     #[allow(unused_qualifications)]
     const _: () = {
         impl DisplayName {
-            #[doc = r" The byte offset of the first character from the offset on"]
-            #[doc = r" that the character constraints reject."]
             #[inline]
             const fn __typekin_rejected_character(
                 value: &str,
@@ -160,9 +145,6 @@ mod __display_name {
                 }
                 return None;
             }
-            #[doc = r" The character at the offset the scan rejected, and"]
-            #[doc = r" the constraint that rejects it (`0` chars, `1` forbid, `2`"]
-            #[doc = r" case)."]
             #[cold]
             const fn __typekin_reported_character(
                 value: &str,
@@ -189,9 +171,6 @@ mod __display_name {
                 };
                 return (__character, 0);
             }
-            #[doc = r" The text, whose bytes before the base pass the character"]
-            #[doc = r" constraints, checked as `try_make` checks: the length, then"]
-            #[doc = r" the characters from the base on."]
             #[inline]
             fn __typekin_check_from(
                 value: &str,
@@ -215,7 +194,6 @@ mod __display_name {
                 }
                 return Ok(());
             }
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(value: &str) -> Result<(), DisplayNameError> {
                 return Self::__typekin_check_from(value, 0);
@@ -261,7 +239,6 @@ mod __display_name {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(&self) -> &str {
@@ -269,8 +246,6 @@ mod __display_name {
             }
         }
         impl DisplayName {
-            #[doc = r" The literal macro's check: the text's proof when"]
-            #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -289,8 +264,6 @@ mod __display_name {
                     None
                 };
             }
-            #[doc = r" The literal macro's value, built from a proof without"]
-            #[doc = r" validation; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -616,18 +589,8 @@ mod __display_name {
             }
         }
         impl DisplayName {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (3u64, 30u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x20, 0x20),
                 (0x2D, 0x2D),
@@ -636,7 +599,6 @@ mod __display_name {
                 (0x5F, 0x5F),
                 (0x61, 0x7A),
             ];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
         }
     };
@@ -694,8 +656,7 @@ mod __tool_id {
             }
         };
     }
-    #[doc = " Builds a [`ToolId`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`ToolId`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `tool_id!(value)` checks it in a `const` item, checked by `cargo check`; `tool_id!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -709,8 +670,6 @@ mod __tool_id {
     #[allow(unused_qualifications)]
     const _: () = {
         impl ToolId {
-            #[doc = r" The byte offset of the first character from the offset on"]
-            #[doc = r" that the character constraints reject."]
             #[inline]
             const fn __typekin_rejected_character(
                 value: &str,
@@ -728,9 +687,6 @@ mod __tool_id {
                 }
                 return None;
             }
-            #[doc = r" The character at the offset the scan rejected, and"]
-            #[doc = r" the constraint that rejects it (`0` chars, `1` forbid, `2`"]
-            #[doc = r" case)."]
             #[cold]
             const fn __typekin_reported_character(
                 value: &str,
@@ -765,9 +721,6 @@ mod __tool_id {
                     },
                 );
             }
-            #[doc = r" The text, whose bytes before the base pass the character"]
-            #[doc = r" constraints, checked as `try_make` checks: the length, then"]
-            #[doc = r" the characters from the base on."]
             #[inline]
             fn __typekin_check_from(
                 value: &str,
@@ -784,7 +737,6 @@ mod __tool_id {
                     Err(())
                 };
             }
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(value: &str) -> Result<(), ()> {
                 return Self::__typekin_check_from(value, 0);
@@ -829,7 +781,6 @@ mod __tool_id {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(&self) -> &str {
@@ -837,8 +788,6 @@ mod __tool_id {
             }
         }
         impl ToolId {
-            #[doc = r" The literal macro's check: the text's proof when"]
-            #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -856,8 +805,6 @@ mod __tool_id {
                     None
                 };
             }
-            #[doc = r" The literal macro's value, built from a proof without"]
-            #[doc = r" validation; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1179,24 +1126,13 @@ mod __tool_id {
             }
         }
         impl ToolId {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (1u64, usize::MAX as u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x21, 0x21),
                 (0x23, 0x2E),
                 (0x30, 0x7E),
             ];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
         }
     };
@@ -1252,8 +1188,7 @@ mod __field_value {
             }
         };
     }
-    #[doc = " Builds a [`FieldValue`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`FieldValue`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `field_value!(value)` checks it in a `const` item, checked by `cargo check`; `field_value!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -1267,8 +1202,6 @@ mod __field_value {
     #[allow(unused_qualifications)]
     const _: () = {
         impl FieldValue {
-            #[doc = r" The byte offset of the first character from the offset on"]
-            #[doc = r" that the character constraints reject."]
             #[inline]
             const fn __typekin_rejected_character(
                 value: &str,
@@ -1286,9 +1219,6 @@ mod __field_value {
                 }
                 return None;
             }
-            #[doc = r" The character at the offset the scan rejected, and"]
-            #[doc = r" the constraint that rejects it (`0` chars, `1` forbid, `2`"]
-            #[doc = r" case)."]
             #[cold]
             const fn __typekin_reported_character(
                 value: &str,
@@ -1307,9 +1237,6 @@ mod __field_value {
                     },
                 );
             }
-            #[doc = r" The text, whose bytes before the base pass the character"]
-            #[doc = r" constraints, checked as `try_make` checks: the length, then"]
-            #[doc = r" the characters from the base on."]
             #[inline]
             fn __typekin_check_from(
                 value: &str,
@@ -1325,7 +1252,6 @@ mod __field_value {
                     Err(())
                 };
             }
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(value: &str) -> Result<(), ()> {
                 return Self::__typekin_check_from(value, 0);
@@ -1366,7 +1292,6 @@ mod __field_value {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(&self) -> &str {
@@ -1374,8 +1299,6 @@ mod __field_value {
             }
         }
         impl FieldValue {
-            #[doc = r" The literal macro's check: the text's proof when"]
-            #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1392,8 +1315,6 @@ mod __field_value {
                     None
                 };
             }
-            #[doc = r" The literal macro's value, built from a proof without"]
-            #[doc = r" validation; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1717,25 +1638,14 @@ mod __field_value {
             }
         }
         impl FieldValue {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x9, 0x9),
                 (0x20, 0x40),
                 (0x5B, 0x7E),
                 (0x80, 0x10FFFF),
             ];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
         }
     };
@@ -1813,8 +1723,7 @@ mod __label {
             __value
         }};
     }
-    #[doc = " Builds a [`Label`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`Label`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `label!(value)` checks it in a `const` item, checked by `cargo check`; `label!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -1828,8 +1737,6 @@ mod __label {
     #[allow(unused_qualifications)]
     const _: () = {
         impl Label {
-            #[doc = r" The byte offset of the first character from the offset on"]
-            #[doc = r" that the character constraints reject."]
             #[inline]
             const fn __typekin_rejected_character(
                 value: &str,
@@ -1847,9 +1754,6 @@ mod __label {
                 }
                 return None;
             }
-            #[doc = r" The character at the offset the scan rejected, and"]
-            #[doc = r" the constraint that rejects it (`0` chars, `1` forbid, `2`"]
-            #[doc = r" case)."]
             #[cold]
             const fn __typekin_reported_character(
                 value: &str,
@@ -1876,9 +1780,6 @@ mod __label {
                 };
                 return (__character, 0);
             }
-            #[doc = r" The text, whose bytes before the base pass the character"]
-            #[doc = r" constraints, checked as `try_make` checks: the length, then"]
-            #[doc = r" the characters from the base on."]
             #[inline]
             fn __typekin_check_from(
                 value: &str,
@@ -1895,7 +1796,6 @@ mod __label {
                     Err(())
                 };
             }
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(value: &str) -> Result<(), ()> {
                 return Self::__typekin_check_from(value, 0);
@@ -1940,7 +1840,6 @@ mod __label {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(&self) -> &str {
@@ -1948,8 +1847,6 @@ mod __label {
             }
         }
         impl Label {
-            #[doc = r" The literal macro's check: the text's proof when"]
-            #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1967,8 +1864,6 @@ mod __label {
                     None
                 };
             }
-            #[doc = r" The literal macro's value, built from a proof without"]
-            #[doc = r" validation; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -2290,18 +2185,8 @@ mod __label {
             }
         }
         impl Label {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (0u64, 64u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[
                 (0x20, 0x20),
                 (0x2D, 0x2E),
@@ -2310,7 +2195,6 @@ mod __label {
                 (0x5F, 0x5F),
                 (0x61, 0x7A),
             ];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
         }
     };

@@ -108,8 +108,8 @@ Every integer wrapper publishes documented public items for proofs over its valu
   collides and is renamed.
 - **Documented API, no prefix.** The items are associated items on the type, `pub`, documented, without `__`, a version
   tag, or `#[doc(hidden)]`: everything another crate's generated code reads is public API. The `integral` and `text`
-  macros document the shared formats once rather than on each type (ADR 0030). Constants the target computes for
-  itself (`__TYPEKIN_WITHIN_PROOF_{n}`, `__TYPEKIN_IMPLIED_{n}`) stay hidden: no other type reads them.
+  macros document the shared formats once rather than on each type (ADR 0030). Constants the target computes for itself
+  (`__TYPEKIN_WITHIN_PROOF_{n}`, `__TYPEKIN_IMPLIED_{n}`) stay hidden: no other type reads them.
 
 ### Forms
 

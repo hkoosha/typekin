@@ -7,14 +7,8 @@ mod __volume {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = ""]
-    #[doc = " # Domain"]
-    #[doc = ""]
-    #[doc = " Valid values: `1..=100`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = ""]
-    #[doc = " # Layout"]
-    #[doc = ""]
-    #[doc = " Stored as a `#[repr(u8)]` enum over `1..=100`: only the bit patterns of `1..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n# Domain\n\nValid values: `1..=100`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=100`: only the bit patterns of `1..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Volume(__VolumeStorage);
 
     #[doc(hidden)]
@@ -138,8 +132,7 @@ mod __volume {
             return None;
         }
     }
-    #[doc = " Builds a [`Volume`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`Volume`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `volume!(value)` uses a `const` item, checked by `cargo check`; `volume!(const value)` uses an inline `const` block."]
     #[allow(unused_macros)]
     macro_rules! volume {
@@ -358,7 +351,6 @@ mod __volume {
             {
                 return <__T as __Make>::try_make(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -568,9 +560,7 @@ mod __volume {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..=100";
-            #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __VolumeStorage::__typekin_store(1) {
                     Some(value) => value,
@@ -578,7 +568,6 @@ mod __volume {
                         core::panic!("Volume: value outside the stored range")
                     }
                 });
-            #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __VolumeStorage::__typekin_store(100) {
                     Some(value) => value,
@@ -587,8 +576,6 @@ mod __volume {
                     }
                 });
             #[doc = " The value clamped into the domain `1..=100`: the value itself where it is valid, else the nearer end."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -611,8 +598,6 @@ mod __volume {
                 });
             }
             #[doc = " The value rounded half away from zero, then clamped into the domain `1..=100`; `None` only for NaN, and the infinities clamp to the ends."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -694,8 +679,6 @@ mod __volume {
                 }
                 return Err(it);
             }
-            #[doc = r" Builds a result that an expansion-time closure proof"]
-            #[doc = r" shows valid; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -712,26 +695,12 @@ mod __volume {
                     }
                 });
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 1u128, false, 100u128)]));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
                 let mut __index = 0;
@@ -742,8 +711,6 @@ mod __volume {
                 }
                 Some(table)
             };
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1260,14 +1227,8 @@ mod __balance {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = ""]
-    #[doc = " # Domain"]
-    #[doc = ""]
-    #[doc = " Valid values: `-50..=50`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = ""]
-    #[doc = " # Layout"]
-    #[doc = ""]
-    #[doc = " Stored as a `#[repr(i16)]` enum over `-50..=50`: only the bit patterns of `-50..=50` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `i16` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n# Domain\n\nValid values: `-50..=50`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n# Layout\n\nStored as a `#[repr(i16)]` enum over `-50..=50`: only the bit patterns of `-50..=50` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `i16` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub(super) struct Balance(__BalanceStorage);
 
     #[doc(hidden)]
@@ -1392,8 +1353,7 @@ mod __balance {
             return None;
         }
     }
-    #[doc = " Builds a [`Balance`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`Balance`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `balance!(value)` uses a `const` item, checked by `cargo check`; `balance!(const value)` uses an inline `const` block."]
     #[allow(unused_macros)]
     macro_rules! balance {
@@ -1623,7 +1583,6 @@ mod __balance {
             {
                 return <__T as __Make>::try_make(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> i16 {
@@ -1811,9 +1770,7 @@ mod __balance {
                 let s = t as i16;
                 return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
-            #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "-50..=50";
-            #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __BalanceStorage::__typekin_store(-50) {
                     Some(value) => value,
@@ -1821,7 +1778,6 @@ mod __balance {
                         core::panic!("Balance: value outside the stored range")
                     }
                 });
-            #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __BalanceStorage::__typekin_store(50) {
                     Some(value) => value,
@@ -1830,8 +1786,6 @@ mod __balance {
                     }
                 });
             #[doc = " The value clamped into the domain `-50..=50`: the value itself where it is valid, else the nearer end."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1854,8 +1808,6 @@ mod __balance {
                 });
             }
             #[doc = " The value rounded half away from zero, then clamped into the domain `-50..=50`; `None` only for NaN, and the infinities clamp to the ends."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1937,8 +1889,6 @@ mod __balance {
                 }
                 return Err(it);
             }
-            #[doc = r" Builds a result that an expansion-time closure proof"]
-            #[doc = r" shows valid; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1955,29 +1905,13 @@ mod __balance {
                     }
                 });
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (true, i16::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, true, 50u128, false, 50u128)]));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]

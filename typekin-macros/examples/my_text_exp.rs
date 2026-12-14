@@ -43,8 +43,7 @@ mod __my_tag {
             }
         };
     }
-    #[doc = " Builds a [`MyTag`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`MyTag`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `my_tag!(value)` checks it in a `const` item, checked by `cargo check`; `my_tag!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -58,7 +57,6 @@ mod __my_tag {
     #[allow(unused_qualifications)]
     const _: () = {
         impl MyTag {
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(value: &str) -> Result<(), ()> {
                 return if Self::is_valid(value) {
@@ -108,7 +106,6 @@ mod __my_tag {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(&self) -> &str {
@@ -116,8 +113,6 @@ mod __my_tag {
             }
         }
         impl MyTag {
-            #[doc = r" The literal macro's check: the text's proof when"]
-            #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -153,8 +148,6 @@ mod __my_tag {
                     None
                 };
             }
-            #[doc = r" The literal macro's value, built from a proof without"]
-            #[doc = r" validation; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -460,9 +453,6 @@ mod __my_tag {
             }
         }
         impl MyTag {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = Some(&[
                 "draft",
                 "published",
@@ -470,16 +460,8 @@ mod __my_tag {
                 "archive",
                 "-",
             ]);
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
         }
     };
@@ -644,8 +626,7 @@ mod __my_stage {
             }
         };
     }
-    #[doc = " Builds a [`MyStage`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`MyStage`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `my_stage!(value)` checks it in a `const` item, checked by `cargo check`; `my_stage!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -659,7 +640,6 @@ mod __my_stage {
     #[allow(unused_qualifications)]
     const _: () = {
         impl MyStage {
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             const fn __typekin_check(value: &str) -> Result<(), ()> {
                 return if Self::is_valid(value) {
@@ -703,7 +683,6 @@ mod __my_stage {
             pub const fn into_inner(self) -> &'static str {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> &'static str {
@@ -711,8 +690,6 @@ mod __my_stage {
             }
         }
         impl MyStage {
-            #[doc = r" The literal macro's check: the text's proof when"]
-            #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -743,8 +720,6 @@ mod __my_stage {
                     None
                 };
             }
-            #[doc = r" The literal macro's value, built from a proof without"]
-            #[doc = r" validation; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -890,23 +865,12 @@ mod __my_stage {
             }
         }
         impl MyStage {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = Some(&[
                 "draft",
                 "published",
             ]);
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 3u8;
         }
     };
@@ -986,8 +950,7 @@ mod __my_label {
             __value
         }};
     }
-    #[doc = " Builds a [`MyLabel`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`MyLabel`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `my_label!(value)` checks it in a `const` item, checked by `cargo check`; `my_label!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -1001,7 +964,6 @@ mod __my_label {
     #[allow(unused_qualifications)]
     const _: () = {
         impl MyLabel {
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(value: &str) -> Result<(), ()> {
                 return if Self::is_valid(value) {
@@ -1037,7 +999,6 @@ mod __my_label {
             pub fn into_inner(self) -> std::sync::Arc<str> {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub fn raw(&self) -> &str {
@@ -1045,8 +1006,6 @@ mod __my_label {
             }
         }
         impl MyLabel {
-            #[doc = r" The literal macro's check: the text's proof when"]
-            #[doc = r" validation admits it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1062,8 +1021,6 @@ mod __my_label {
                     None
                 };
             }
-            #[doc = r" The literal macro's value, built from a proof without"]
-            #[doc = r" validation; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1245,20 +1202,9 @@ mod __my_label {
             }
         }
         impl MyLabel {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (1u64, 64u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 2u8;
         }
     };

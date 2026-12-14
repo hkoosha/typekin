@@ -191,7 +191,6 @@ mod __meters {
             pub const fn make(it: f64) -> Meters {
                 return Self::_or_panic(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> f64 {
@@ -386,9 +385,7 @@ mod __meters {
                     Err(())
                 };
             }
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = Self(-f64::INFINITY);
-            #[doc = " The largest valid value."]
             pub const MAX: Self = Self(f64::INFINITY);
             #[inline(always)]
             pub const fn try_make(it: f64) -> Result<Self, f64> {

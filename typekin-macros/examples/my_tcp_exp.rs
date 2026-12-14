@@ -127,7 +127,6 @@ mod __seq_point {
             pub const fn make(__it: u32) -> SeqPoint<D> {
                 return Self::_or_panic(__it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -373,12 +372,10 @@ mod __seq_point {
                 let __half = (1 as u32) << u32::BITS - 1;
                 return __difference != 0 && __difference < __half;
             }
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = {
                 let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
                 Self(u32::MIN, core::marker::PhantomData)
             };
-            #[doc = " The largest valid value."]
             pub const MAX: Self = {
                 let () = <SeqPoint<D>>::__TYPEKIN_LAYOUT_ASSERT;
                 Self(u32::MAX, core::marker::PhantomData)
@@ -399,29 +396,13 @@ mod __seq_point {
             pub(self) const fn _try_make(__it: u32) -> Result<Self, u32> {
                 return Ok(Self::_or_panic(__it));
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967295u128)]));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             pub const fn within_read(__value: u32) -> Option<Self> {
@@ -887,7 +868,6 @@ mod __seq_offset {
             pub const fn make(__it: i32) -> SeqOffset<D> {
                 return Self::_or_panic(__it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> i32 {
@@ -1105,12 +1085,10 @@ mod __seq_offset {
                     Err(())
                 };
             }
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = {
                 let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
                 Self(i32::MIN, core::marker::PhantomData)
             };
-            #[doc = " The largest valid value."]
             pub const MAX: Self = {
                 let () = <SeqOffset<D>>::__TYPEKIN_LAYOUT_ASSERT;
                 Self(i32::MAX, core::marker::PhantomData)
@@ -1131,16 +1109,7 @@ mod __seq_offset {
             pub(self) const fn _try_make(__it: i32) -> Result<Self, i32> {
                 return Ok(Self::_or_panic(__it));
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (true, i32::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
@@ -1148,15 +1117,8 @@ mod __seq_offset {
                 1u128,
                 &[(0u128, true, 2147483648u128, false, 2147483647u128)],
             ));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             pub const fn within_read(__value: i32) -> Option<Self> {

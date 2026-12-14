@@ -37,14 +37,8 @@ mod __interval_ms {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = ""]
-    #[doc = " # Domain"]
-    #[doc = ""]
-    #[doc = " Valid values: `200..=60000`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = ""]
-    #[doc = " # Layout"]
-    #[doc = ""]
-    #[doc = " Stored as `NonZeroU32`: the bit pattern 0 is invalid, and every read assumes `200..=60000` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n# Domain\n\nValid values: `200..=60000`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n# Layout\n\nStored as `NonZeroU32`: the bit pattern 0 is invalid, and every read assumes `200..=60000` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
     pub struct IntervalMs(core::num::NonZeroU32);
 
     #[doc = " Why a [`IntervalMs`] could not be built."]
@@ -56,11 +50,9 @@ mod __interval_ms {
         ::core::cmp::Eq,
     )]
     pub enum IntervalMsError {
-        #[doc = r" Validation rejected the raw value."]
         Invalid(u32),
     }
     impl IntervalMsError {
-        #[doc = r" What failed, naming the type and its validation."]
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
@@ -96,7 +88,6 @@ mod __interval_ms {
     pub struct IntervalMsParseError;
 
     impl IntervalMsParseError {
-        #[doc = r" What failed, naming the type and its validation."]
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
@@ -153,8 +144,7 @@ mod __interval_ms {
             __TYPEKIN_LIT_5A1BE919D44D7DC1
         }};
     }
-    #[doc = " Builds a [`IntervalMs`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`IntervalMs`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `interval_ms!(value)` uses a `const` item, checked by `cargo check`; `interval_ms!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -338,7 +328,6 @@ mod __interval_ms {
             ) -> Option<Self::Value>;
         }
         impl IntervalMs {
-            #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u32::BITS;
         }
         impl IntervalMs {
@@ -1072,7 +1061,6 @@ mod __interval_ms {
             {
                 return <__T as __Make>::try_make(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -1305,9 +1293,7 @@ mod __interval_ms {
                 let s = t as u32;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "200..=60000";
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = Self({
                 let value = 200;
                 if cfg!(debug_assertions) && value == 0 {
@@ -1315,7 +1301,6 @@ mod __interval_ms {
                 }
                 unsafe { core::num::NonZeroU32::new_unchecked(value) }
             });
-            #[doc = " The largest valid value."]
             pub const MAX: Self = Self({
                 let value = 60000;
                 if cfg!(debug_assertions) && value == 0 {
@@ -1324,8 +1309,6 @@ mod __interval_ms {
                 unsafe { core::num::NonZeroU32::new_unchecked(value) }
             });
             #[doc = " The value clamped into the domain `200..=60000`: the value itself where it is valid, else the nearer end."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1349,8 +1332,6 @@ mod __interval_ms {
                 });
             }
             #[doc = " The value rounded half away from zero, then clamped into the domain `200..=60000`; `None` only for NaN, and the infinities clamp to the ends."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1449,8 +1430,6 @@ mod __interval_ms {
                     Err(IntervalMsError::Invalid(it))
                 };
             }
-            #[doc = r" Builds a result that an expansion-time closure proof"]
-            #[doc = r" shows valid; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -1468,29 +1447,13 @@ mod __interval_ms {
                     unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 200u128, false, 60000u128)]));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1591,7 +1554,6 @@ mod __interval_ms {
             }
         }
         impl AsRef<u32> for IntervalMs {
-            #[doc = " Borrows out of `NonZero` storage by a pointer cast (typekin's `unsafe_code = allow`); once typekin's `rust-version` reaches 1.101, which stabilizes `impl From<&NonZero<T>> for &T`, this becomes that safe conversion."]
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
                 return {
@@ -2869,14 +2831,8 @@ mod __retry_limit {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = ""]
-    #[doc = " # Domain"]
-    #[doc = ""]
-    #[doc = " Valid values: `1..=10`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = ""]
-    #[doc = " # Layout"]
-    #[doc = ""]
-    #[doc = " Stored as a `#[repr(u8)]` enum over `1..=10`: only the bit patterns of `1..=10` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n# Domain\n\nValid values: `1..=10`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=10`: only the bit patterns of `1..=10` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
     pub struct RetryLimit(__RetryLimitStorage);
 
     #[doc(hidden)]
@@ -2919,11 +2875,9 @@ mod __retry_limit {
         ::core::cmp::Eq,
     )]
     pub enum RetryLimitError {
-        #[doc = r" Validation rejected the raw value."]
         Invalid(u8),
     }
     impl RetryLimitError {
-        #[doc = r" What failed, naming the type and its validation."]
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
@@ -2958,7 +2912,6 @@ mod __retry_limit {
     pub struct RetryLimitParseError;
 
     impl RetryLimitParseError {
-        #[doc = r" What failed, naming the type and its validation."]
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
@@ -3015,8 +2968,7 @@ mod __retry_limit {
             __TYPEKIN_LIT_D76168B63E6297ED
         }};
     }
-    #[doc = " Builds a [`RetryLimit`] from a constant checked at compile time: an invalid value is a compile error."]
-    #[doc = ""]
+    #[doc = " Builds a [`RetryLimit`] from a constant checked at compile time: an invalid value is a compile error.\n"]
     #[doc = " `retry_limit!(value)` uses a `const` item, checked by `cargo check`; `retry_limit!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
@@ -3199,7 +3151,6 @@ mod __retry_limit {
             ) -> Option<Self::Value>;
         }
         impl RetryLimit {
-            #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u8::BITS;
         }
         impl RetryLimit {
@@ -3922,7 +3873,6 @@ mod __retry_limit {
             {
                 return <__T as __Make>::try_make(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
@@ -4134,9 +4084,7 @@ mod __retry_limit {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "1..=10";
-            #[doc = " The smallest valid value."]
             pub const MIN: Self =
                 Self(match __RetryLimitStorage::__typekin_store(1) {
                     Some(value) => value,
@@ -4146,7 +4094,6 @@ mod __retry_limit {
                         )
                     }
                 });
-            #[doc = " The largest valid value."]
             pub const MAX: Self =
                 Self(match __RetryLimitStorage::__typekin_store(10) {
                     Some(value) => value,
@@ -4157,8 +4104,6 @@ mod __retry_limit {
                     }
                 });
             #[doc = " The value clamped into the domain `1..=10`: the value itself where it is valid, else the nearer end."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4183,8 +4128,6 @@ mod __retry_limit {
                 });
             }
             #[doc = " The value rounded half away from zero, then clamped into the domain `1..=10`; `None` only for NaN, and the infinities clamp to the ends."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4272,8 +4215,6 @@ mod __retry_limit {
                 }
                 return Err(RetryLimitError::Invalid(it));
             }
-            #[doc = r" Builds a result that an expansion-time closure proof"]
-            #[doc = r" shows valid; debug builds still check it."]
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
@@ -4292,26 +4233,12 @@ mod __retry_limit {
                     }
                 });
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 1u128, false, 10u128)]));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = {
                 let mut table = [false; 256];
                 let mut __index = 0;
@@ -4322,8 +4249,6 @@ mod __retry_limit {
                 }
                 Some(table)
             };
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -5601,14 +5526,8 @@ mod __gauge {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = ""]
-    #[doc = " # Domain"]
-    #[doc = ""]
-    #[doc = " Valid values: `..=1000`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
-    #[doc = ""]
-    #[doc = " # Layout"]
-    #[doc = ""]
-    #[doc = " Stored as `u32`, but every read assumes `0..=1000` (`unsafe_code = allow`): a stored value outside it, which only `unsafe` code builds (`transmute`, FFI, `bytemuck`), is undefined behavior. `unsafe_code = deny` drops the assumption."]
+    #[doc = "\n# Domain\n\nValid values: `..=1000`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
+    #[doc = "\n# Layout\n\nStored as `u32`, but every read assumes `0..=1000` (`unsafe_code = allow`): a stored value outside it, which only `unsafe` code builds (`transmute`, FFI, `bytemuck`), is undefined behavior. `unsafe_code = deny` drops the assumption."]
     pub struct Gauge(u32);
 
     #[doc = " Why a [`Gauge`] could not be built."]
@@ -5620,14 +5539,10 @@ mod __gauge {
         ::core::cmp::Eq,
     )]
     pub enum GaugeError {
-        #[doc = r" Validation rejected the raw value."]
         Invalid(u32),
-        #[doc = r" The operation has no result: overflow or division by"]
-        #[doc = r" zero."]
         Arithmetic,
     }
     impl GaugeError {
-        #[doc = r" What failed, naming the type and its validation."]
         #[must_use]
         #[inline(always)]
         pub fn message(&self) -> &'static str {
@@ -5666,7 +5581,6 @@ mod __gauge {
     pub struct GaugeParseError;
 
     impl GaugeParseError {
-        #[doc = r" What failed, naming the type and its validation."]
         #[must_use]
         #[inline(always)]
         pub fn message(&self) -> &'static str {
@@ -5848,7 +5762,6 @@ mod __gauge {
             ) -> Option<Self::Value>;
         }
         impl Gauge {
-            #[doc = r" The number of bits in the wrapped primitive integer."]
             pub const BITS: u32 = u32::BITS;
         }
         impl Gauge {
@@ -6270,7 +6183,6 @@ mod __gauge {
             {
                 return <__T as __Make>::try_make(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
@@ -6459,15 +6371,10 @@ mod __gauge {
                 let s = t as u32;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            #[doc = r" The domain, as written."]
             pub const DOMAIN: &'static str = "..=1000";
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = Self(u32::MIN);
-            #[doc = " The largest valid value."]
             pub const MAX: Self = Self(1000);
             #[doc = " The value clamped into the domain `..=1000`: the value itself where it is valid, else the nearer end."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             pub fn make_clamped(raw: u32) -> Self {
@@ -6476,8 +6383,6 @@ mod __gauge {
                 return Self(raw);
             }
             #[doc = " The value rounded half away from zero, then clamped into the domain `..=1000`; `None` only for NaN, and the infinities clamp to the ends."]
-            #[doc = ""]
-            #[doc = " Cannot fail validation: the domain is one interval (decided by typekin at expansion)."]
             #[must_use]
             #[inline(always)]
             pub fn from_f64_clamped(value: f64) -> Option<Self> {
@@ -6534,29 +6439,13 @@ mod __gauge {
                     Err(GaugeError::Invalid(it))
                 };
             }
-            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
-            #[doc = r" proofs."]
             pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            #[doc = r" The values this type can hold, for typekin's proofs:"]
-            #[doc = r" `Some((modulus, pieces))`, each piece"]
-            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
-            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
-            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
-            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
-            #[doc = r" says why. Per pointer width where they differ."]
             pub const WITHIN_FORM: Option<(
                 u128,
                 &'static [(u128, bool, u128, bool, u128)],
             )> = Some((1u128, &[(0u128, false, 0u128, false, 1000u128)]));
-            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
             pub const WITHIN_NO_FORM: &'static str = "";
-            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
-            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
-            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
-            #[doc = r" validation cannot run in a constant."]
             pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
-            #[doc = r" for typekin types that store this one (packed records)."]
             #[must_use]
             #[inline(always)]
             pub fn within_read(value: u32) -> Option<Self> {
@@ -7610,7 +7499,6 @@ mod __slug {
     pub struct SlugError;
 
     impl SlugError {
-        #[doc = r" What failed, naming the type and its validation."]
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
@@ -7631,7 +7519,6 @@ mod __slug {
     #[allow(unused_qualifications)]
     const _: () = {
         impl Slug {
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(value: &str) -> Result<(), SlugError> {
                 return if Self::is_valid(value) {
@@ -7681,7 +7568,6 @@ mod __slug {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(&self) -> &str {
@@ -7982,20 +7868,9 @@ mod __slug {
             }
         }
         impl Slug {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
         }
     };
@@ -8016,12 +7891,9 @@ mod __username {
     use super::*;
     #[doc = " Why a [`Username`] could not be built."]
     pub enum UsernameError {
-        #[doc = " A callback rejected the text, saying why."]
         Rejected(NameReason),
     }
     impl UsernameError {
-        #[doc = r" What failed, naming the type and the part of its"]
-        #[doc = r" validation that rejected the text."]
         #[must_use]
         #[inline(always)]
         pub const fn message(&self) -> &'static str {
@@ -8067,7 +7939,6 @@ mod __username {
     #[allow(unused_qualifications)]
     const _: () = {
         impl Username {
-            #[doc = r" The text checked as `try_make` checks it."]
             #[inline]
             fn __typekin_check(__value: &str) -> Result<(), UsernameError> {
                 if let Err(__reason @ _) = {
@@ -8111,7 +7982,6 @@ mod __username {
             pub fn into_inner(self) -> String {
                 return self.0;
             }
-            #[doc = r" The text."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(&self) -> &str {
@@ -8414,20 +8284,9 @@ mod __username {
             }
         }
         impl Username {
-            #[doc = r" The literals this type admits, for `typekin` friends of"]
-            #[doc = r" other text types; `None` without a literal `domain` or"]
-            #[doc = r" with a visible field."]
             pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            #[doc = r" The least and greatest byte length of this type's"]
-            #[doc = r" texts, for `typekin` friends; every length without"]
-            #[doc = r" `len` or with a visible field."]
             pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            #[doc = r" The characters this type's texts hold, as sorted"]
-            #[doc = r" inclusive ranges of code points, for `typekin` friends;"]
-            #[doc = r" every character without character constraints or with a"]
-            #[doc = r" visible field."]
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            #[doc = " This type's owner, for `typekin` friends: `0` `String`, `1` `Box<str>`, `2` `Arc<str>`, `3` `&'static str`."]
             pub const TEXT_OWNER: u8 = 0u8;
         }
     };

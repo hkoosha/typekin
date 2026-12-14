@@ -131,7 +131,6 @@ mod __position {
             pub const fn make(it: f32) -> Position {
                 return Self::_or_panic(it);
             }
-            #[doc = r" The value as its primitive."]
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> f32 {
@@ -354,9 +353,7 @@ mod __position {
                     Err(())
                 };
             }
-            #[doc = " The smallest valid value."]
             pub const MIN: Self = Self(-f32::INFINITY);
-            #[doc = " The largest valid value."]
             pub const MAX: Self = Self(f32::INFINITY);
             #[inline(always)]
             pub const fn try_make(it: f32) -> Result<Self, f32> {
