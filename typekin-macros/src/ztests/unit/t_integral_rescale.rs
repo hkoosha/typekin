@@ -302,15 +302,14 @@ mod tokens {
         assert!(
             expansion.contains(
                 "Cannot fail validation: maps a `Rescale` friend's hull \
-                linearly onto the domain of `Percent` (`..=100`), rounding \
-                half away from zero."
+                linearly onto the type's domain, rounding half away from zero."
             ),
             "{config}: {expansion}"
         );
         assert!(
             expansion.contains(
-                "Cannot fail validation: the hull of `u8` maps linearly onto \
-                the domain of `Percent` (`..=100`)"
+                "Cannot fail validation: the source's hull maps linearly onto \
+                the target's domain.\""
             ),
             "{config}: {expansion}"
         );

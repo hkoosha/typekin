@@ -423,7 +423,7 @@ impl LitMacro {
     ) -> TokenStream {
         let name = &self.name;
         let arms = self.arms();
-        let doc = self.doc();
+        let doc = format!(" A compile-time checked [`{}`] literal.", self.ty);
 
         return match &self.exported {
             Some(exported) => quote! {
@@ -433,7 +433,7 @@ impl LitMacro {
                     #arms
                 }
 
-                #doc
+                #[doc = #doc]
                 #[doc(inline)]
                 #[allow(unused_imports)]
                 pub use #exported as #name;
@@ -446,7 +446,7 @@ impl LitMacro {
                     false => visibility.to_token_stream(),
                 };
                 quote! {
-                    #doc
+                    #[doc = #doc]
                     #[allow(unused_macros)]
                     macro_rules! #name {
                         #arms
@@ -456,32 +456,6 @@ impl LitMacro {
                     #visibility use #name;
                 }
             }
-        };
-    }
-
-    fn doc(&self) -> TokenStream {
-        let name = &self.name;
-        let ty = &self.ty;
-        let summary = format!(
-            " Builds a [`{ty}`] from a constant checked at compile time: an \
-            invalid value is a compile error.\n"
-        );
-        let usage = match self.generic {
-            false => format!(
-                " `{name}!(value)` uses a `const` item, checked by \
-                `cargo check`; `{name}!(const value)` uses an inline `const` \
-                block."
-            ),
-            true => format!(
-                " `{name}!([Args]: value)` uses a `const` item, checked by \
-                `cargo check`; `{name}!(const [Args]: value)` uses an inline \
-                `const` block, and `{name}!(const value)` infers the \
-                arguments."
-            ),
-        };
-        return quote! {
-            #[doc = #summary]
-            #[doc = #usage]
         };
     }
 

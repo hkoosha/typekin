@@ -4,8 +4,7 @@ mod percent {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..=100`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=100`: only the bit patterns of `1..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Percent(PercentStorage);
 
     #[doc(hidden)]
@@ -894,7 +893,7 @@ mod percent {
                         core::panic!("Percent: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `1..=100`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -916,7 +915,7 @@ mod percent {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3606,8 +3605,7 @@ mod permille {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `..=1000`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
-    #[doc = "\n# Layout\n\nStored as `u16`, but every read assumes `0..=1000` (`unsafe_code = allow`): a stored value outside it, which only `unsafe` code builds (`transmute`, FFI, `bytemuck`), is undefined behavior. `unsafe_code = deny` drops the assumption."]
+    #[doc = "\n\ndomain = `..=1000`, storage = `u16`"]
     pub(super) struct Permille(u16);
 
     #[allow(dead_code)]
@@ -4034,7 +4032,7 @@ mod permille {
         }
         impl Make for Percent {}
         impl _Within for Percent {
-            #[doc = " Cannot fail validation: every value of `Percent` lies in the domain of `Permille` (proven by rustc at compile time)."]
+            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             fn make(self) -> Permille {
                 let raw = <Self as Seal>::conv_permille(self);
@@ -4745,7 +4743,7 @@ mod permille {
             pub const DOMAIN: &'static str = "..=1000";
             pub const MIN: Self = Self(u16::MIN);
             pub const MAX: Self = Self(1000);
-            #[doc = " The value clamped into the domain `..=1000`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             pub fn make_clamped(raw: u16) -> Self {
@@ -4753,7 +4751,7 @@ mod permille {
                 debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Self(raw);
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..=1000`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             pub fn from_f64_clamped(value: f64) -> Option<Self> {

@@ -46,6 +46,7 @@ use crate::zmachinery::zz_quote::{
 };
 use crate::zmachinery::zz_values::{
     F,
+    FnName,
     Num,
     Op,
     OpSpec,
@@ -207,11 +208,7 @@ impl Maker {
             track_caller,
         } = FnAttrs::of(true, Output::Value);
         let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
-        let doc = format!(
-            " The value clamped into the domain `{}`: the value itself where it is \
-            valid, else the nearer end.",
-            validation.domain_text(),
-        );
+        let doc = self.clamped_doc();
         return Ok(quote! {
             #[doc = #doc]
             #must_use
@@ -238,10 +235,20 @@ impl Maker {
         }
         let validation = &self.ctx.cfg.validation;
         let answer = validation.float_domain()?.query(row.name)?;
+        let quantifier = if answer { "every" } else { "no" };
+        let property = match row.name {
+            FnName::IsNan => "is NaN",
+            FnName::IsFinite => "is finite",
+            FnName::IsInfinite => "is infinite",
+            FnName::IsNormal => "is normal",
+            FnName::IsSubnormal => "is subnormal",
+            FnName::IsSignPositive => "has a positive sign",
+            FnName::IsSignNegative => "has a negative sign",
+            _ => unreachable!("only float predicates have decided answers"),
+        };
         let doc = format!(
-            " Always `{answer}`: every value in the domain `{}` answers \
-            alike (decided by typekin at expansion).",
-            validation.domain_text(),
+            " Always `{answer}`: {quantifier} value in the type's domain \
+             {property}."
         );
         return Some((quote! { #[doc = #doc] }, quote! { return #answer; }));
     }

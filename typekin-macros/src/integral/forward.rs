@@ -20,7 +20,12 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::maker::Maker;
-use crate::zmachinery::rt::rows::ROW_TRAITS;
+use crate::zmachinery::rt::rows::{
+    CORE_ALIASES,
+    CoreOps,
+    CoreSlot,
+    core_slots,
+};
 use crate::zmachinery::zz_forward::{
     Arg,
     CheckedForm,
@@ -139,7 +144,7 @@ impl Maker {
     pub(crate) fn make_core_bits(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
         if !cfg.flags.has(IntegralFlag::CoreBits)
-            || cfg.rt_forwards(Table::CoreBits)
+            || cfg.rt_forwards(Table::CoreBits).is_some()
         {
             return TokenStream::new();
         }
@@ -513,7 +518,7 @@ impl Maker {
         let mut forwards = helpers.section();
         for (flag, table) in FORWARDS {
             let cfg = &self.ctx.cfg;
-            if !cfg.flags.has(flag) || cfg.rt_forwards(table) {
+            if !cfg.flags.has(flag) || cfg.rt_forwards(table).is_some() {
                 continue;
             }
             let rows = table.rows().iter();
@@ -556,12 +561,8 @@ impl Maker {
         };
     }
 
-    /// Under `rt`, the forward tables it moves (`Cfg::rt_forwards`) as
-    /// impls of the runtime's wrapper traits (`CoreBits`, …), one per row
-    /// trait of the raw type that holds the table. Their default methods
-    /// validate every `Self` result; a row closed over the domain overrides
-    /// its method and its checked form with the inline bodies, which skip
-    /// validation.
+    /// Bundle the runtime's default map, forward and conversion impls.
+    /// A trait with even one proven override keeps its own impl instead.
     pub(crate) fn make_rt_forwards(
         &self,
         helpers: &mut OptionHelpers,
@@ -572,30 +573,68 @@ impl Maker {
         };
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
         let mut stream = TokenStream::new();
-        for (flag, table) in FORWARDS {
-            if !self.ctx.cfg.rt_forwards(table) {
-                continue;
-            }
-            let traits = ROW_TRAITS.iter().filter_map(|it| {
-                let wrapper = it.wrapper(table)?;
-                let exists = self.core_fwd_exists(When {
-                    sign: it.sign,
-                    gate: it.gate,
-                });
-                return exists.then_some((it, wrapper));
-            });
-            for (it, wrapper) in traits {
-                let mut overrides = helpers.section();
-                for row in it.rows_of(table, false) {
-                    self.rt_overrides(row, flag, &mut overrides);
+        let mut ops = CoreOps::default();
+        let map = self.ctx.cfg.flags.has(IntegralFlag::Map);
+        for (enabled, slot) in ops.0.iter_mut().zip(core_slots()) {
+            let (konst, overrides) = match slot {
+                CoreSlot::TryMap => {
+                    *enabled = map;
+                    continue;
                 }
+                CoreSlot::Map => {
+                    *enabled = map && self.rt_map();
+                    continue;
+                }
+                CoreSlot::TryIntoPrim => {
+                    if !self.ctx.cfg.rt_conversions() {
+                        continue;
+                    }
+                    (is_konst, self.rt_conversion_overrides())
+                }
+                CoreSlot::Forward(it, wrapper) => {
+                    let Some(flag) = self.ctx.cfg.rt_forwards(wrapper.table)
+                    else {
+                        continue;
+                    };
+                    if !self.core_fwd_exists(When {
+                        sign: it.sign,
+                        gate: it.gate,
+                    }) {
+                        continue;
+                    }
+                    let mut overrides = helpers.section();
+                    for row in it.rows_of(wrapper.table, false) {
+                        self.rt_overrides(row, flag, &mut overrides);
+                    }
+                    (is_konst && it.konst, overrides.tokens)
+                }
+            };
+            *enabled = overrides.is_empty();
+            if !*enabled {
                 self.append_trait(
-                    is_konst && it.konst,
-                    rt.item(wrapper.name),
-                    overrides.tokens,
+                    konst,
+                    rt.item(slot.name()),
+                    overrides,
                     &mut stream,
                 );
             }
+        }
+        if ops != CoreOps::default() {
+            let selection = match CORE_ALIASES.iter().find(|(_, it)| *it == ops)
+            {
+                Some((name, _)) => rt.item(name),
+                None => {
+                    let core = rt.item("CoreOps");
+                    let flags = ops.0;
+                    quote! { #core<#(#flags),*> }
+                }
+            };
+            self.append_trait(
+                false,
+                rt.item("TypekinCore"),
+                quote! { type Operations = #selection; },
+                &mut stream,
+            );
         }
         return stream;
     }
@@ -704,7 +743,7 @@ impl Maker {
         let flags = &self.ctx.cfg.flags;
         let used = FORWARDS
             .into_iter()
-            .filter(|(_, table)| !self.ctx.cfg.rt_forwards(*table))
+            .filter(|(_, table)| self.ctx.cfg.rt_forwards(*table).is_none())
             .map(|(flag, _)| flag)
             .chain([
                 IntegralFlag::Sum,

@@ -517,14 +517,14 @@ impl Cfg {
         return Ok(());
     }
 
-    /// Whether `rt` moves the forwards of `table` into the runtime's
+    /// The flag moving `table`'s forwards into the runtime's
     /// traits: those of its flag (`core_bits`, …, `core_ascii`, `core_float`,
     /// `float_math`), where the traits' default bodies are the inline ones
     /// (without `checked`). Elsewhere they stay inline.
     pub(crate) fn rt_forwards(
         &self,
         table: Table,
-    ) -> bool {
+    ) -> Option<IntegralFlag> {
         let flag = match table {
             Table::CoreBits => IntegralFlag::CoreBits,
             Table::CoreBytes => IntegralFlag::CoreBytes,
@@ -537,7 +537,8 @@ impl Cfg {
             Table::CoreFloat => IntegralFlag::CoreFloat,
             Table::FloatMath => IntegralFlag::FloatMath,
         };
-        return self.rt_inline_bodies() && self.flags.has(flag);
+        return (self.rt_inline_bodies() && self.flags.has(flag))
+            .then_some(flag);
     }
 
     /// Whether `rt` moves the `try_into_*` conversions into the runtime's

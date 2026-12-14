@@ -1,9 +1,7 @@
 //! Rescaling and clamping: `_(Source) -> Rescale` maps the hull of the
 //! source's domain linearly onto the target's, rounding half away from zero
-//! (or as `round` says), without validation: both hulls are one interval,
-//! proven by typekin at expansion (primitives) or by rustc at compile time
-//! (typekin wrappers). Every wrapper whose domain is one interval also gets
-//! `make_clamped` and, for integers, `from_f64_clamped`.
+//! (or as `round` says). Both domains must be single intervals.
+//! The examples also show `make_clamped` and `from_f64_clamped`.
 
 #[doc(hidden)]
 mod channel {
@@ -12,8 +10,7 @@ mod channel {
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
     #[doc = " A colour channel, every `u8`."]
-    #[doc = "\n# Domain\n\nValid values: `..=255`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u16)]` enum over `0..=255`: only the bit patterns of `0..=255` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `..=255`, storage = `#[repr(u16)]` enum"]
     pub struct Channel(ChannelStorage);
 
     #[doc(hidden)]
@@ -331,8 +328,7 @@ mod channel {
             TYPEKIN_LIT_5CCB9258C640B831
         }};
     }
-    #[doc = " Builds a [`Channel`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `channel!(value)` uses a `const` item, checked by `cargo check`; `channel!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Channel`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_channel_5ccb9258c640b831 as channel;
@@ -548,7 +544,7 @@ mod channel {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -738,7 +734,7 @@ mod channel {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -748,7 +744,7 @@ mod channel {
             ) -> Self {
                 return Self::_proven(Self::raw(self).unbounded_shr(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -849,7 +845,7 @@ mod channel {
             ) -> u16 {
                 return Self::raw(self).abs_diff(Self::raw(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -861,7 +857,7 @@ mod channel {
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -873,7 +869,7 @@ mod channel {
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -887,7 +883,7 @@ mod channel {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -912,7 +908,7 @@ mod channel {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -922,7 +918,7 @@ mod channel {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1192,7 +1188,7 @@ mod channel {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1412,7 +1408,7 @@ mod channel {
                         core::panic!("Channel: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `..=255`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1426,7 +1422,7 @@ mod channel {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..=255`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1838,7 +1834,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -1892,7 +1888,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -2039,7 +2035,7 @@ mod channel {
         }
         impl DivRhs for Channel {
             type Output = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -2053,7 +2049,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -2080,7 +2076,7 @@ mod channel {
             }
         }
         impl core::ops::DivAssign<Channel> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -2095,7 +2091,7 @@ mod channel {
             T: Math + Seal,
         {
             type Output = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -2109,7 +2105,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -2136,7 +2132,7 @@ mod channel {
             }
         }
         impl core::ops::DivAssign<u16> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -2148,7 +2144,7 @@ mod channel {
         }
         impl RemRhs for Channel {
             type Output = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -2162,7 +2158,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -2189,7 +2185,7 @@ mod channel {
             }
         }
         impl core::ops::RemAssign<Channel> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -2204,7 +2200,7 @@ mod channel {
             T: Math + Seal,
         {
             type Output = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -2218,7 +2214,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -2245,7 +2241,7 @@ mod channel {
             }
         }
         impl core::ops::RemAssign<u16> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -2257,7 +2253,7 @@ mod channel {
         }
         impl BitAndRhs for Channel {
             type Output = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -2271,7 +2267,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -2298,7 +2294,7 @@ mod channel {
             }
         }
         impl core::ops::BitAndAssign<Channel> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -2313,7 +2309,7 @@ mod channel {
             T: Bit + Seal,
         {
             type Output = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -2327,7 +2323,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -2354,7 +2350,7 @@ mod channel {
             }
         }
         impl core::ops::BitAndAssign<u16> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -2366,7 +2362,7 @@ mod channel {
         }
         impl BitOrRhs for Channel {
             type Output = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
@@ -2380,7 +2376,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
@@ -2407,7 +2403,7 @@ mod channel {
             }
         }
         impl core::ops::BitOrAssign<Channel> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
@@ -2472,7 +2468,7 @@ mod channel {
         }
         impl BitXorRhs for Channel {
             type Output = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitxor(
@@ -2486,7 +2482,7 @@ mod channel {
                 return value;
             }
             type Value = Channel;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitxor(
@@ -2513,7 +2509,7 @@ mod channel {
             }
         }
         impl core::ops::BitXorAssign<Channel> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
@@ -2601,7 +2597,7 @@ mod channel {
         }
         impl core::ops::Shr<u32> for Channel {
             type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr(
@@ -2614,7 +2610,7 @@ mod channel {
             }
         }
         impl core::ops::ShrAssign<u32> for Channel {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=255` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
@@ -2782,8 +2778,7 @@ mod percent {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `..=100`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `0..=100`: only the bit patterns of `0..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `..=100`, storage = `#[repr(u8)]` enum"]
     pub struct Percent(PercentStorage);
 
     #[doc(hidden)]
@@ -2946,8 +2941,7 @@ mod percent {
             TYPEKIN_LIT_6FB2E49CE6302EDF
         }};
     }
-    #[doc = " Builds a [`Percent`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `percent!(value)` uses a `const` item, checked by `cargo check`; `percent!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Percent`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_percent_6fb2e49ce6302edf as percent;
@@ -3339,7 +3333,7 @@ mod percent {
             }
         }
         impl _Rescale for Channel {
-            #[doc = " Cannot fail validation: the hull of `Channel` maps linearly onto the domain of `Percent` (`..=100`) (proven one interval by rustc at compile time)."]
+            #[doc = " Cannot fail validation: the source's hull maps linearly onto the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Percent {
@@ -3387,7 +3381,7 @@ mod percent {
             }
         }
         impl _Rescale for u64 {
-            #[doc = " Cannot fail validation: the hull of `u64` maps linearly onto the domain of `Percent` (`..=100`) (proven one interval by typekin at expansion)."]
+            #[doc = " Cannot fail validation: the source's hull maps linearly onto the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Percent {
@@ -3574,7 +3568,7 @@ mod percent {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3764,7 +3758,7 @@ mod percent {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3774,7 +3768,7 @@ mod percent {
             ) -> Self {
                 return Self::_proven(Self::raw(self).unbounded_shr(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3875,7 +3869,7 @@ mod percent {
             ) -> u8 {
                 return Self::raw(self).abs_diff(Self::raw(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3887,7 +3881,7 @@ mod percent {
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3899,7 +3893,7 @@ mod percent {
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3913,7 +3907,7 @@ mod percent {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3938,7 +3932,7 @@ mod percent {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3948,7 +3942,7 @@ mod percent {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4218,7 +4212,7 @@ mod percent {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4260,7 +4254,7 @@ mod percent {
             {
                 return <T as Make>::try_make(it);
             }
-            #[doc = " Cannot fail validation: maps a `Rescale` friend's hull linearly onto the domain of `Percent` (`..=100`), rounding half away from zero."]
+            #[doc = " Cannot fail validation: maps a `Rescale` friend's hull linearly onto the type's domain, rounding half away from zero."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4454,7 +4448,7 @@ mod percent {
                         core::panic!("Percent: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `..=100`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4468,7 +4462,7 @@ mod percent {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4926,7 +4920,7 @@ mod percent {
                 return value;
             }
             type Value = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -4980,7 +4974,7 @@ mod percent {
                 return value;
             }
             type Value = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -5121,7 +5115,7 @@ mod percent {
         }
         impl DivRhs for Percent {
             type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -5135,7 +5129,7 @@ mod percent {
                 return value;
             }
             type Value = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -5162,7 +5156,7 @@ mod percent {
             }
         }
         impl core::ops::DivAssign<Percent> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -5177,7 +5171,7 @@ mod percent {
             T: Math + Seal,
         {
             type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -5191,7 +5185,7 @@ mod percent {
                 return value;
             }
             type Value = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -5218,7 +5212,7 @@ mod percent {
             }
         }
         impl core::ops::DivAssign<u8> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -5230,7 +5224,7 @@ mod percent {
         }
         impl RemRhs for Percent {
             type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -5244,7 +5238,7 @@ mod percent {
                 return value;
             }
             type Value = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -5271,7 +5265,7 @@ mod percent {
             }
         }
         impl core::ops::RemAssign<Percent> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -5286,7 +5280,7 @@ mod percent {
             T: Math + Seal,
         {
             type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -5300,7 +5294,7 @@ mod percent {
                 return value;
             }
             type Value = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -5327,7 +5321,7 @@ mod percent {
             }
         }
         impl core::ops::RemAssign<u8> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -5339,7 +5333,7 @@ mod percent {
         }
         impl BitAndRhs for Percent {
             type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -5353,7 +5347,7 @@ mod percent {
                 return value;
             }
             type Value = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -5380,7 +5374,7 @@ mod percent {
             }
         }
         impl core::ops::BitAndAssign<Percent> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -5395,7 +5389,7 @@ mod percent {
             T: Bit + Seal,
         {
             type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -5409,7 +5403,7 @@ mod percent {
                 return value;
             }
             type Value = Percent;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -5436,7 +5430,7 @@ mod percent {
             }
         }
         impl core::ops::BitAndAssign<u8> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -5677,7 +5671,7 @@ mod percent {
         }
         impl core::ops::Shr<u32> for Percent {
             type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr(
@@ -5690,7 +5684,7 @@ mod percent {
             }
         }
         impl core::ops::ShrAssign<u32> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
@@ -5859,8 +5853,7 @@ mod digit {
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
     #[doc = " `round = floor`: only the greatest `u8` reaches 9."]
-    #[doc = "\n# Domain\n\nValid values: `..=9`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `0..=9`: only the bit patterns of `0..=9` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `..=9`, storage = `#[repr(u8)]` enum"]
     pub struct Digit(DigitStorage);
 
     #[doc(hidden)]
@@ -5932,8 +5925,7 @@ mod digit {
             TYPEKIN_LIT_6787B8CB4528B813
         }};
     }
-    #[doc = " Builds a [`Digit`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `digit!(value)` uses a `const` item, checked by `cargo check`; `digit!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Digit`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_digit_6787b8cb4528b813 as digit;
@@ -6114,7 +6106,7 @@ mod digit {
         impl Math for u8 {}
         impl Rel for u8 {}
         impl _Rescale for u8 {
-            #[doc = " Cannot fail validation: the hull of `u8` maps linearly onto the domain of `Digit` (`..=9`) (proven one interval by typekin at expansion)."]
+            #[doc = " Cannot fail validation: the source's hull maps linearly onto the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Digit {
@@ -6292,7 +6284,7 @@ mod digit {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6482,7 +6474,7 @@ mod digit {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6492,7 +6484,7 @@ mod digit {
             ) -> Self {
                 return Self::_proven(Self::raw(self).unbounded_shr(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6593,7 +6585,7 @@ mod digit {
             ) -> u8 {
                 return Self::raw(self).abs_diff(Self::raw(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6605,7 +6597,7 @@ mod digit {
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6617,7 +6609,7 @@ mod digit {
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6631,7 +6623,7 @@ mod digit {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6656,7 +6648,7 @@ mod digit {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6666,7 +6658,7 @@ mod digit {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6936,7 +6928,7 @@ mod digit {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -6978,7 +6970,7 @@ mod digit {
             {
                 return <T as Make>::try_make(it);
             }
-            #[doc = " Cannot fail validation: maps a `Rescale` friend's hull linearly onto the domain of `Digit` (`..=9`), rounding down (`round = floor`)."]
+            #[doc = " Cannot fail validation: maps a `Rescale` friend's hull linearly onto the type's domain, rounding down (`round = floor`)."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -7167,7 +7159,7 @@ mod digit {
                     core::panic!("Digit: value outside the stored range")
                 }
             });
-            #[doc = " The value clamped into the domain `..=9`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -7181,7 +7173,7 @@ mod digit {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..=9`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -7607,7 +7599,7 @@ mod digit {
                 return value;
             }
             type Value = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -7661,7 +7653,7 @@ mod digit {
                 return value;
             }
             type Value = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -7808,7 +7800,7 @@ mod digit {
         }
         impl DivRhs for Digit {
             type Output = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -7822,7 +7814,7 @@ mod digit {
                 return value;
             }
             type Value = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -7849,7 +7841,7 @@ mod digit {
             }
         }
         impl core::ops::DivAssign<Digit> for Digit {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -7864,7 +7856,7 @@ mod digit {
             T: Math + Seal,
         {
             type Output = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -7878,7 +7870,7 @@ mod digit {
                 return value;
             }
             type Value = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -7905,7 +7897,7 @@ mod digit {
             }
         }
         impl core::ops::DivAssign<u8> for Digit {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -7917,7 +7909,7 @@ mod digit {
         }
         impl RemRhs for Digit {
             type Output = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -7931,7 +7923,7 @@ mod digit {
                 return value;
             }
             type Value = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -7958,7 +7950,7 @@ mod digit {
             }
         }
         impl core::ops::RemAssign<Digit> for Digit {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -7973,7 +7965,7 @@ mod digit {
             T: Math + Seal,
         {
             type Output = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -7987,7 +7979,7 @@ mod digit {
                 return value;
             }
             type Value = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -8014,7 +8006,7 @@ mod digit {
             }
         }
         impl core::ops::RemAssign<u8> for Digit {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -8026,7 +8018,7 @@ mod digit {
         }
         impl BitAndRhs for Digit {
             type Output = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -8040,7 +8032,7 @@ mod digit {
                 return value;
             }
             type Value = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -8067,7 +8059,7 @@ mod digit {
             }
         }
         impl core::ops::BitAndAssign<Digit> for Digit {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -8082,7 +8074,7 @@ mod digit {
             T: Bit + Seal,
         {
             type Output = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -8096,7 +8088,7 @@ mod digit {
                 return value;
             }
             type Value = Digit;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -8123,7 +8115,7 @@ mod digit {
             }
         }
         impl core::ops::BitAndAssign<u8> for Digit {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -8364,7 +8356,7 @@ mod digit {
         }
         impl core::ops::Shr<u32> for Digit {
             type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr(
@@ -8377,7 +8369,7 @@ mod digit {
             }
         }
         impl core::ops::ShrAssign<u32> for Digit {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=9` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
@@ -8545,7 +8537,7 @@ mod unit {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n\ndomain = `0.0..=1.0`, storage = `f64`"]
     pub struct Unit(f64);
 
     #[doc(hidden)]
@@ -8586,8 +8578,7 @@ mod unit {
             TYPEKIN_LIT_AC7349EBBED4D348
         }};
     }
-    #[doc = " Builds a [`Unit`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `unit!(value)` uses a `const` item, checked by `cargo check`; `unit!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Unit`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_unit_ac7349ebbed4d348 as unit;
@@ -8723,19 +8714,19 @@ mod unit {
             ) -> Option<Self::Value>;
         }
         impl Unit {
-            #[doc = " Always `false`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
             #[must_use]
             #[inline(always)]
             pub const fn is_nan(self) -> bool {
                 return false;
             }
-            #[doc = " Always `true`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `true`: every value in the type's domain is finite."]
             #[must_use]
             #[inline(always)]
             pub const fn is_finite(self) -> bool {
                 return true;
             }
-            #[doc = " Always `false`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
             #[must_use]
             #[inline(always)]
             pub const fn is_infinite(self) -> bool {
@@ -9236,7 +9227,7 @@ mod unit {
             pub const DOMAIN: &'static str = "0.0..=1.0";
             pub const MIN: Self = Self(0.0);
             pub const MAX: Self = Self(1.0);
-            #[doc = " The value clamped into the domain `0.0..=1.0`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]

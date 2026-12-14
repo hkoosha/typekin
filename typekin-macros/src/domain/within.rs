@@ -19,6 +19,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::ops::Bound as Limit;
 
 use proc_macro2::{
@@ -569,6 +570,47 @@ impl ResolvedDomain {
         return self.forms[index]
             .get_or_init(|| self.node_values(&self.per_width[index], width))
             .as_ref();
+    }
+
+    /// A union of exact intervals, never the hull of a domain with holes.
+    /// Pointer-sized bounds may shorten only if the spelling works at
+    /// every width.
+    pub(crate) fn interval_text(&self) -> Option<String> {
+        let render = |width| {
+            let form = self.values(width).ok()?;
+            if form.modulus != 1 || form.pieces.is_empty() {
+                return None;
+            }
+            let (min, max) = self.subject.bounds_for_pointer_width(width);
+            let mut text = String::new();
+            for &Piece { lo, hi, .. } in &form.pieces {
+                if !text.is_empty() {
+                    text.push_str(" | ");
+                }
+                match (lo == min, hi == max) {
+                    (true, true) => return None,
+                    _ if lo == hi => write!(text, "{{{lo}}}"),
+                    (true, false) => write!(text, "..={hi}"),
+                    (false, true) => write!(text, "{lo}.."),
+                    (false, false) => write!(text, "{lo}..={hi}"),
+                }
+                .unwrap();
+            }
+            return Some(text);
+        };
+        let [
+            first,
+            rest @ ..,
+        ] = Width::ALL;
+        let text = render(first)?;
+        for width in rest {
+            if self.analysis(width) != self.analysis(first)
+                && render(width)? != text
+            {
+                return None;
+            }
+        }
+        return Some(text);
     }
 
     /// Each top-level conjunct's values at `width` as a form, in

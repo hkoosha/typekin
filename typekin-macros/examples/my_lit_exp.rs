@@ -7,8 +7,7 @@ mod port {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..=1023 | 49_152..=65_535`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as `NonZeroU16`: the bit pattern 0 is invalid, and every read assumes `1..=65535` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n\ndomain = `1..=1023 | 49152..`, storage = `NonZeroU16`"]
     pub struct Port(core::num::NonZeroU16);
 
     #[doc(hidden)]
@@ -49,8 +48,7 @@ mod port {
             TYPEKIN_LIT_3B9CF883DC2108C3
         }};
     }
-    #[doc = " Builds a [`Port`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `port!(value)` uses a `const` item, checked by `cargo check`; `port!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Port`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_port_3b9cf883dc2108c3 as port;
@@ -267,7 +265,7 @@ mod port {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=1023 | 49_152..=65_535` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -2141,7 +2139,7 @@ mod port {
         }
         impl BitOrRhs for Port {
             type Output = Port;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=1023 | 49_152..=65_535` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
@@ -2155,7 +2153,7 @@ mod port {
                 return value;
             }
             type Value = Port;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=1023 | 49_152..=65_535` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
@@ -2182,7 +2180,7 @@ mod port {
             }
         }
         impl core::ops::BitOrAssign<Port> for Port {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=1023 | 49_152..=65_535` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
@@ -2549,8 +2547,7 @@ pub use port::port;
 #[doc(hidden)]
 mod packet {
     #[repr(transparent)]
-    #[doc = "\n# Domain\n\nValid values: `1..`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as `NonZeroU32`: the bit pattern 0 is invalid, and every read assumes `1..=4294967295` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n\ndomain = `1..`, storage = `NonZeroU32`"]
     pub struct Packet<D: Direction>(
         core::num::NonZeroU32,
         core::marker::PhantomData<D>,
@@ -2596,8 +2593,7 @@ mod packet {
             ::core::compile_error!("`packet!` needs generic arguments: `packet!([Args]: value)`, or `packet!(const value)` to infer them")
         };
     }
-    #[doc = " Builds a [`Packet`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `packet!([Args]: value)` uses a `const` item, checked by `cargo check`; `packet!(const [Args]: value)` uses an inline `const` block, and `packet!(const value)` infers the arguments."]
+    #[doc = " A compile-time checked [`Packet`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_packet_8b71a21cb91fb41a as packet;
@@ -2832,7 +2828,7 @@ mod packet {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3193,7 +3189,7 @@ mod packet {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3203,7 +3199,7 @@ mod packet {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3770,7 +3766,7 @@ mod packet {
                     core::marker::PhantomData,
                 )
             };
-            #[doc = " The value clamped into the domain `1..`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3793,7 +3789,7 @@ mod packet {
                     )
                 };
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4314,7 +4310,7 @@ mod packet {
                 return value;
             }
             type Value = Packet<D>;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_add(
@@ -4746,7 +4742,7 @@ mod packet {
             T: Bit<D> + Seal<D>,
         {
             type Output = Packet<D>;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
@@ -4760,7 +4756,7 @@ mod packet {
                 return value;
             }
             type Value = Packet<D>;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
@@ -4798,7 +4794,7 @@ mod packet {
             }
         }
         impl<D: Direction> core::ops::BitOrAssign<Packet<D>> for Packet<D> {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
@@ -4809,7 +4805,7 @@ mod packet {
             }
         }
         impl<D: Direction> core::ops::BitOrAssign<u32> for Packet<D> {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(

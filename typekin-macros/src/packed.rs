@@ -939,12 +939,7 @@ impl Maker {
         let hash = flags
             .has(PackedFlag::Hash)
             .then(|| quote! { , ::core::hash::Hash });
-        let doc = format!(
-            " The field values of [`{}`], for `{}` and `{}`.",
-            self.ty.unraw(),
-            self.names.get(PackedName::MakeFn),
-            self.names.get(PackedName::FieldsFn),
-        );
+        let doc = format!(" The field values of [`{}`].", self.ty.unraw());
         let fields = self.fields.iter().map(|field| {
             let Field {
                 name,

@@ -518,7 +518,7 @@ impl Maker {
             );
         });
         let bits = (int.flags.has(IntegralFlag::CoreBits)
-            && !int.rt_forwards(Table::CoreBits))
+            && int.rt_forwards(Table::CoreBits).is_none())
         .then(|| {
             return (
                 format_ident!("{CORE_BITS_BITS}"),

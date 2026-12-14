@@ -376,6 +376,10 @@ mod item {
         ";
         let expansion = expanded(CONFIG, source);
         assert!(expansion.contains("\" Whether it is on.\""), "{expansion}");
+        assert!(
+            expansion.contains("\" The field values of [`Header`].\""),
+            "{source}"
+        );
     }
 
     #[test]

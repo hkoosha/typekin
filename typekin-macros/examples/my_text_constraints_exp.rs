@@ -56,7 +56,6 @@ mod display_name {
         }
     }
     impl core::error::Error for DisplayNameError {}
-    #[doc = " A literal that [`DisplayName`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -114,8 +113,7 @@ mod display_name {
             value
         }};
     }
-    #[doc = " Builds a [`DisplayName`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `display_name!(value)` uses a `const` item, checked by `cargo check`; `display_name!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`DisplayName`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_display_name_ac86493abc635733 as display_name;
@@ -615,7 +613,6 @@ mod tool_id {
     #[derive(::core::clone::Clone)]
     pub struct ToolId(String);
 
-    #[doc = " A literal that [`ToolId`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -652,8 +649,7 @@ mod tool_id {
             }
         };
     }
-    #[doc = " Builds a [`ToolId`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `tool_id!(value)` uses a `const` item, checked by `cargo check`; `tool_id!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`ToolId`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_tool_id_681d021f854a390f as tool_id;
@@ -1146,7 +1142,6 @@ mod field_value {
     #[derive(::core::clone::Clone)]
     pub struct FieldValue(String);
 
-    #[doc = " A literal that [`FieldValue`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -1183,8 +1178,7 @@ mod field_value {
             }
         };
     }
-    #[doc = " Builds a [`FieldValue`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `field_value!(value)` uses a `const` item, checked by `cargo check`; `field_value!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`FieldValue`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_field_value_224bdce887bda329 as field_value;
@@ -1658,7 +1652,6 @@ mod label {
     #[doc = " Every `DisplayName` is a `Label`: its construction skips validation."]
     pub struct Label(String);
 
-    #[doc = " A literal that [`Label`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -1716,8 +1709,7 @@ mod label {
             value
         }};
     }
-    #[doc = " Builds a [`Label`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `label!(value)` uses a `const` item, checked by `cargo check`; `label!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Label`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_label_510ae418f352e24e as label;

@@ -28,7 +28,6 @@ use syn::{
 use crate::integral::cfg::{
     Cfg,
     Kind,
-    PanicAt,
     Translation,
     translate,
 };
@@ -1686,40 +1685,19 @@ impl Maker {
             self.make_iterator_folds(),
             self.make_rt(),
             self.make_rt_bounded(domain_consts),
-            self.make_rt_map(),
             self.make_rt_forwards(helpers),
-            self.make_rt_conversions(),
             self.make_rt_counter(),
-            self.make_rt_operators(),
         ]
         .into_iter()
         .collect();
     }
 
-    /// The paragraphs typekin appends to the annotated item's own
-    /// documentation: `# Domain`, the validation as written and what a
-    /// failing operation does, on a validated type; `# Layout`, the
-    /// storage's facts (`StoragePlan::layout_doc`), where it has any.
-    fn type_docs(&self) -> impl Iterator<Item = syn::Attribute> {
-        let cfg = &self.ctx.cfg;
-        let failure = match cfg.wide.panic_at {
-            PanicAt::Nothing => {
-                " Under the `checked` profile no generated operation panics: \
-                each one that can fail returns a `Result`."
-            }
-            PanicAt::Anything => {
-                " An operation whose result would leave the domain panics; \
-                the fallible forms (`try_*`, `checked_*`) report it instead."
-            }
-        };
-        let domain = cfg
-            .validation
-            .summary()
-            .map(|it| format!("\n# Domain\n\n{it}{failure}"));
-        return domain
-            .into_iter()
-            .chain(self.storage.layout_doc())
-            .map(|text| parse_quote! { #[doc = #text] });
+    /// Append one line after the caller's documentation on validated types.
+    fn type_docs(&self) -> Option<syn::Attribute> {
+        let domain = self.ctx.cfg.validation.summary()?;
+        let storage = self.storage.layout_doc();
+        let doc = format!("\n\ndomain = {domain}, storage = {storage}");
+        return Some(parse_quote! { #[doc = #doc] });
     }
 
     /// Everything generated after the annotated item but its error types,

@@ -781,88 +781,35 @@ impl StoragePlan {
         };
     }
 
-    /// What the storage holds, for the annotated type's `# Layout` doc
-    /// paragraph: the stored type, which bit patterns are valid, and the
-    /// key that keeps the primitive. `None` where the field holds the raw
-    /// type and reads assume nothing.
-    pub(crate) fn layout_doc(&self) -> Option<String> {
-        let raw = self.raw.name();
-        let assumed = self.assumed.filter(|_| self.unchecked);
-        let assumes = assumed.map(|(lo, hi)| {
-            format!(
-                ", and every read assumes `{lo}..={hi}` \
-                (`unsafe_code = allow`)"
-            )
-        });
-        let drop =
-            assumed.map(|_| "; `unsafe_code = deny` drops the read assumption");
-        let (stored, valid, primitive) = match &self.base {
-            Base::Plain => {
-                let (lo, hi) = assumed?;
-                return Some(format!(
-                    "\n# Layout\n\nStored as `{raw}`, but every read assumes \
-                    `{lo}..={hi}` (`unsafe_code = allow`): a stored value \
-                    outside it, which only `unsafe` code builds \
-                    (`transmute`, FFI, `bytemuck`), is undefined behavior. \
-                    `unsafe_code = deny` drops the assumption."
-                ));
-            }
-            Base::NonZero => {
-                let non_zero = self.non_zero_name();
-                let valid = "the bit pattern 0 is invalid".to_string();
-                (format!("`{non_zero}`"), valid, "without = non_zero")
-            }
-            Base::Enum { lo, hi, .. } => (
-                format!("a `#[repr({raw})]` enum over `{lo}..={hi}`"),
-                format!("only the bit patterns of `{lo}..={hi}` are valid"),
-                "storage = default",
-            ),
-            Base::Narrow {
-                ty,
-                enumerated: Some((lo, hi, _)),
+    /// The underlying representation, including the encoding of a niche.
+    pub(crate) fn layout_doc(&self) -> String {
+        let raw = self.held().name();
+        return match &self.base {
+            Base::Plain
+            | Base::Narrow {
+                enumerated: None, ..
             } => {
-                let narrow = ty.name();
-                (
-                    format!("a `#[repr({narrow})]` enum over `{lo}..={hi}`"),
-                    format!(
-                        "only the bit patterns of `{lo}..={hi}` are valid, \
-                        and its size is that of `{narrow}`, not `{raw}`"
-                    ),
-                    "storage = default",
-                )
+                format!("`{raw}`")
             }
-            Base::Narrow { ty, .. } => {
-                let narrow = ty.name();
-                (
-                    format!("`{narrow}`"),
-                    format!("its size is that of `{narrow}`, not `{raw}`"),
-                    "storage = default",
-                )
+            Base::NonZero => format!("`{}`", self.non_zero_name()),
+            Base::Enum { .. }
+            | Base::Narrow {
+                enumerated: Some(_),
+                ..
+            } => {
+                format!("`#[repr({raw})]` enum")
             }
-            Base::Niche(codes) => (
-                format!("`{}`", self.non_zero_name()),
+            Base::Niche(codes) => {
                 format!(
-                    "it holds {}, not the value, so the bit pattern 0 is \
-                    invalid",
+                    "`{}` ({})",
+                    self.non_zero_name(),
                     self.niche_doc(codes)
-                ),
-                "storage = default",
-            ),
-            Base::Pattern { lo, hi } => (
-                format!("`pattern_type!({raw} is {lo}..={hi})`"),
-                format!("only the bit patterns of `{lo}..={hi}` are valid"),
-                "storage = default",
-            ),
+                )
+            }
+            Base::Pattern { lo, hi } => {
+                format!("`pattern_type!({raw} is {lo}..={hi})`")
+            }
         };
-        let assumes = assumes.unwrap_or_default();
-        let drop = drop.unwrap_or_default();
-        return Some(format!(
-            "\n# Layout\n\nStored as {stored}: {valid}{assumes}. Building \
-            it from other bits (`transmute`, FFI, `bytemuck`) is undefined \
-            behavior, and rustc's `improper_ctypes` lints do not flag this \
-            type: pass the raw `{raw}` across FFI and build it with `try_make`. \
-            `{primitive}` keeps the primitive{drop}."
-        ));
     }
 
     /// The encoding of niche storage `codes` as documentation text: one

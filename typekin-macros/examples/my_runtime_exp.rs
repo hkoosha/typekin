@@ -19,12 +19,10 @@ mod port {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..=1023`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as `NonZeroU16`: the bit pattern 0 is invalid, and every read assumes `1..=1023` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u16` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n\ndomain = `1..=1023`, storage = `NonZeroU16`"]
     pub(super) struct Port(core::num::NonZeroU16);
 
-    #[doc = " Builds a [`Port`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `port!(value)` uses a `const` item, checked by `cargo check`; `port!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Port`] literal."]
     #[allow(unused_macros)]
     macro_rules! port {
         (const $value: expr) => {
@@ -993,29 +991,17 @@ mod count {
                 return Self::_or_panic(it);
             }
         }
-        impl typekin::rt::TryMap for Count {}
-        impl typekin::rt::Map for Count {}
-        impl typekin::rt::CoreBits for Count {}
-        impl typekin::rt::UnsignedCoreBits for Count {}
-        impl typekin::rt::CoreBytes for Count {}
-        impl typekin::rt::CoreMath for Count {}
-        impl typekin::rt::UnsignedCoreMath for Count {}
-        impl typekin::rt::UnsignedCoreMathNonConst for Count {}
-        impl typekin::rt::TryIntoPrim for Count {}
+        impl typekin::rt::TypekinCore for Count {
+            type Operations = typekin::rt::DefaultUnsignedCore;
+        }
         impl typekin::rt::Aspects for Count {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
             type Produce = typekin::rt::Validated;
         }
-        impl typekin::rt::Unary<Token> for Count {}
-        impl typekin::rt::Shift<Token> for Count {}
-        impl typekin::rt::CheckedAdd<Token> for Count {}
-        impl typekin::rt::CheckedSub<Token> for Count {}
-        impl typekin::rt::CheckedMul<Token> for Count {}
-        impl typekin::rt::CheckedDiv<Token> for Count {}
-        impl typekin::rt::CheckedRem<Token> for Count {}
-        impl typekin::rt::CheckedShl<Token> for Count {}
-        impl typekin::rt::CheckedShr<Token> for Count {}
+        impl typekin::rt::TypekinMath<Token> for Count {
+            type Operations = typekin::rt::DefaultIntegerOps;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -1027,8 +1013,7 @@ mod retries {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..=10`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=10`: only the bit patterns of `1..=10` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `1..=10`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Retries(RetriesStorage);
 
     #[doc(hidden)]
@@ -1062,8 +1047,7 @@ mod retries {
             return None;
         }
     }
-    #[doc = " Builds a [`Retries`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `retries!(value)` uses a `const` item, checked by `cargo check`; `retries!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Retries`] literal."]
     #[allow(unused_macros)]
     macro_rules! retries {
         (const $value: expr) => {
@@ -1162,7 +1146,7 @@ mod retries {
                         core::panic!("Retries: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `1..=10`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1184,7 +1168,7 @@ mod retries {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=10`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1614,8 +1598,9 @@ mod retries {
                 }
             });
         }
-        impl typekin::rt::TryMap for Retries {}
-        impl typekin::rt::Map for Retries {}
+        impl typekin::rt::TypekinCore for Retries {
+            type Operations = typekin::rt::MapOps;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -1629,8 +1614,7 @@ mod ticket {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..=3`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=3`: only the bit patterns of `1..=3` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `1..=3`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Ticket(TicketStorage);
 
     #[doc(hidden)]
@@ -1657,8 +1641,7 @@ mod ticket {
             return None;
         }
     }
-    #[doc = " Builds a [`Ticket`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `ticket!(value)` uses a `const` item, checked by `cargo check`; `ticket!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Ticket`] literal."]
     #[allow(unused_macros)]
     macro_rules! ticket {
         (const $value: expr) => {
@@ -1759,7 +1742,7 @@ mod ticket {
                         core::panic!("Ticket: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `1..=3`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1781,7 +1764,7 @@ mod ticket {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=3`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -2137,13 +2120,14 @@ mod ticket {
                 }
             });
         }
-        impl typekin::rt::TryMap for Ticket {}
-        impl typekin::rt::Map for Ticket {}
         impl typekin::rt::TryIntoPrim for Ticket {
             #[inline(always)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
+        }
+        impl typekin::rt::TypekinCore for Ticket {
+            type Operations = typekin::rt::MapOps;
         }
         impl typekin::rt::Counter for Ticket {}
     };
@@ -2159,11 +2143,10 @@ mod share {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n\ndomain = `0.0..=1.0`, storage = `f64`"]
     pub(super) struct Share(f64);
 
-    #[doc = " Builds a [`Share`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `share!(value)` uses a `const` item, checked by `cargo check`; `share!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Share`] literal."]
     #[allow(unused_macros)]
     macro_rules! share {
         (const $value: expr) => {
@@ -2275,7 +2258,7 @@ mod share {
             pub const DOMAIN: &'static str = "0.0..=1.0";
             pub const MIN: Self = Self(0.0);
             pub const MAX: Self = Self(1.0);
-            #[doc = " The value clamped into the domain `0.0..=1.0`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -2843,20 +2826,18 @@ mod share {
             const MIN: Self = Self(0.0);
             const MAX: Self = Self(1.0);
         }
-        impl typekin::rt::TryMap for Share {}
-        impl typekin::rt::Map for Share {}
         impl typekin::rt::CoreFloat for Share {
-            #[doc = " Always `false`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
             #[inline(always)]
             fn is_nan(self) -> bool {
                 return false;
             }
-            #[doc = " Always `true`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `true`: every value in the type's domain is finite."]
             #[inline(always)]
             fn is_finite(self) -> bool {
                 return true;
             }
-            #[doc = " Always `false`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
             #[inline(always)]
             fn is_infinite(self) -> bool {
                 return false;
@@ -2874,23 +2855,17 @@ mod share {
                 };
             }
         }
-        impl typekin::rt::CoreFloatNonConst for Share {}
-        impl typekin::rt::FloatMath for Share {}
-        impl typekin::rt::FloatMathNonConst for Share {}
-        impl typekin::rt::FloatMathStd for Share {}
-        impl typekin::rt::TryIntoPrim for Share {}
+        impl typekin::rt::TypekinCore for Share {
+            type Operations = typekin::rt::ValidatedFloatStdOps;
+        }
         impl typekin::rt::Aspects for Share {
             type Arith = typekin::rt::Float;
             type Level = typekin::rt::Panics;
             type Produce = typekin::rt::Validated;
         }
-        impl typekin::rt::Unary<Token> for Share {}
-        impl typekin::rt::CheckedAdd<Token> for Share {}
-        impl typekin::rt::CheckedSub<Token> for Share {}
-        impl typekin::rt::CheckedMul<Token> for Share {}
-        impl typekin::rt::CheckedDiv<Token> for Share {}
-        impl typekin::rt::CheckedRem<Token> for Share {}
-        impl typekin::rt::CheckedNeg<Token> for Share {}
+        impl typekin::rt::TypekinMath<Token> for Share {
+            type Operations = typekin::rt::CheckedFloatOps;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -2904,14 +2879,12 @@ mod tag {
     #[derive(::core::clone::Clone)]
     pub(super) struct Tag(String);
 
-    #[doc = " A literal that [`Tag`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     pub(super) struct TagLiteral(&'static str);
 
-    #[doc = " Builds a [`Tag`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `tag!(value)` uses a `const` item, checked by `cargo check`; `tag!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Tag`] literal."]
     #[allow(unused_macros)]
     macro_rules! tag {
         (const $value: expr) => {{
@@ -3885,18 +3858,17 @@ mod perm {
                 return Self::_or_panic(it);
             }
         }
-        impl typekin::rt::TryMap for PermValue {}
-        impl typekin::rt::Map for PermValue {}
-        impl typekin::rt::CoreBits for PermValue {}
-        impl typekin::rt::UnsignedCoreBits for PermValue {}
+        impl typekin::rt::TypekinCore for PermValue {
+            type Operations = typekin::rt::UnsignedBitOps;
+        }
         impl typekin::rt::Aspects for PermValue {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
             type Produce = typekin::rt::Validated;
         }
-        impl typekin::rt::Shift<Token> for PermValue {}
-        impl typekin::rt::CheckedShl<Token> for PermValue {}
-        impl typekin::rt::CheckedShr<Token> for PermValue {}
+        impl typekin::rt::TypekinMath<Token> for PermValue {
+            type Operations = typekin::rt::ShiftOps;
+        }
         impl PermValue {
             #[allow(non_upper_case_globals)]
             pub const Read: Self = Self::_or_panic(Perm::Read as u8);
@@ -4142,7 +4114,7 @@ mod frame {
     )]
     pub(super) struct Frame(u8);
 
-    #[doc = " The field values of [`Frame`], for `make` and `fields`."]
+    #[doc = " The field values of [`Frame`]."]
     #[derive(
         ::core::clone::Clone,
         ::core::marker::Copy,

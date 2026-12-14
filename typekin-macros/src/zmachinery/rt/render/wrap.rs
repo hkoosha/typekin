@@ -18,14 +18,18 @@ use crate::zmachinery::rt::base::{
     primitive_suffix,
 };
 use crate::zmachinery::rt::render::num::Assoc;
+use crate::zmachinery::rt::render::ops::require_slot;
 use crate::zmachinery::rt::render::traits::{
     Variant,
     doc,
 };
 use crate::zmachinery::rt::rows::{
+    CORE_ALIASES,
+    CoreSlot,
     ROW_TRAITS,
     RowTrait,
     Wrapper,
+    core_slots,
 };
 use crate::zmachinery::zz_forward::{
     Arg,
@@ -657,6 +661,66 @@ fn text(variant: Variant) -> TokenStream {
     };
 }
 
+/// Only empty impls come from `TypekinCore`. Match a single right by
+/// equality so a direct impl with overrides is disjoint from the blanket.
+fn core_ops(variant: Variant) -> TokenStream {
+    let slots = core_slots()
+        .map(|slot| format_ident!("{}", slot.name().to_ascii_uppercase()))
+        .collect::<Vec<_>>();
+    let impls = core_slots().enumerate().map(|(index, slot)| {
+        let (free, selection) = require_slot(&slots, index);
+        let mut konst = variant.konst();
+        let mut std = None;
+        let bounds = match slot {
+            CoreSlot::TryMap => variant.bound(quote! { Typekin }),
+            CoreSlot::Map => variant.bound(quote! { TryMap }),
+            CoreSlot::TryIntoPrim => {
+                let raw = variant.bound(quote! { crate::num::TryIntoPrim });
+                variant.bound(quote! { Typekin<Raw: #raw> })
+            }
+            CoreSlot::Forward(owner, wrapper) => {
+                if !owner.konst {
+                    konst = TokenStream::new();
+                }
+                std = owner
+                    .needs_std(variant.nightly())
+                    .then(|| quote! { #[cfg(feature = "std")] });
+                wrapper_bounds(owner, wrapper, variant)
+            }
+        };
+        let name = format_ident!("{}", slot.name());
+        return quote! {
+            #std
+            #konst impl<W, #free> #name for W
+            where
+                W: #bounds + TypekinCore<Operations = CoreOps<#selection>>,
+            {}
+        };
+    });
+    let aliases = CORE_ALIASES.iter().map(|(name, ops)| {
+        let name = format_ident!("{name}");
+        let flags = &ops.0;
+        return quote! {
+            /// A common selection of `TypekinCore` operations.
+            pub type #name = CoreOps<#(#flags),*>;
+        };
+    });
+    return quote! {
+        /// Default map, conversion and primitive forwarding implementations.
+        pub struct CoreOps<#(const #slots: bool),*>;
+
+        #(#aliases)*
+
+        /// The default wrapper traits selected by this type.
+        pub trait TypekinCore: Typekin {
+            /// The wrapper's `CoreOps` selection.
+            type Operations;
+        }
+
+        #(#impls)*
+    };
+}
+
 /// The wrapper traits of `zz_gen_stable.rs` or `zz_gen_nightly.rs`, and the
 /// names the prelude re-exports, each with the runtime feature it needs.
 pub(crate) fn wrappers(
@@ -669,6 +733,7 @@ pub(crate) fn wrappers(
     });
     let conversions = conversions();
     let try_into = try_into_prim(variant);
+    let core = core_ops(variant);
     let counter = counter(variant);
     let text = text(variant);
     let mut names = ROW_TRAITS
@@ -699,6 +764,7 @@ pub(crate) fn wrappers(
         #into
 
         #try_into
+        #core
 
         #counter
 

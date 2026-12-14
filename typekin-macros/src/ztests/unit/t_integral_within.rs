@@ -294,8 +294,8 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "\" Cannot fail validation: every value of `Percent` lies in \
-                the domain of `Byte` (proven by rustc at compile time).\""
+                "\" Cannot fail validation: every value of the source lies in \
+                the target's domain.\""
             ),
             "{config}: {expansion}"
         );
@@ -727,9 +727,8 @@ mod via {
 
         assert!(
             expansion.contains(
-                "\" Cannot fail validation: `Reading` converts into \
-                `Percent`, and every value of it lies in the domain of `Byte` \
-                (proven by rustc at compile time).\""
+                "\" Cannot fail validation: the source converts into \
+                `Percent`, and every value of it lies in the target's domain.\""
             ),
             "{config}: {expansion}"
         );

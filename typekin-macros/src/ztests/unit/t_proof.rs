@@ -71,8 +71,7 @@ mod tests {
     }
 
     const PROOF_DOC: &str = "\" Cannot fail validation: every result lies in \
-        the domain `..=127` at every pointer width (proven by typekin at \
-        expansion).\"";
+        the type's domain.\"";
 
     #[test]
     fn proven_shr_is_documented() {
@@ -120,14 +119,7 @@ mod tests {
         let input = "domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
 
-        assert!(
-            expansion.contains(
-                "\" Cannot fail validation: every result lies in the domain \
-                `..=100` at every pointer width (proven by typekin at \
-                expansion).\""
-            ),
-            "{input}: {expansion}"
-        );
+        assert!(expansion.contains(PROOF_DOC), "{input}: {expansion}");
     }
 
     /// The checked form's constructor of a proven result.
@@ -605,15 +597,7 @@ mod tests {
         let input = "domain = ..=100, valid = crate::is_valid, prove = div";
         let expansion = proven_expansion_of(input, N::U008);
 
-        assert!(
-            expansion.contains(
-                "\" Cannot fail validation: every result lies in the domain \
-                `..=100` and is accepted by `is_valid` (proven by typekin for \
-                every valid operand, in a constant that `cargo check` \
-                evaluates).\""
-            ),
-            "{input}: {expansion}"
-        );
+        assert!(expansion.contains(PROOF_DOC), "{input}: {expansion}");
     }
 
     #[test]

@@ -86,9 +86,9 @@ decisions.
 
 - `core_float` queries (`is_nan`, `is_normal`, …) depend only on sign × `FpCategory` (10 classes). Where every class the
   domain may admit answers alike, the forward returns a constant with a doc line
-  (`` Always `false`: every value in the domain `…` answers alike (decided by typekin at expansion). ``). Exact for
-  NaN/±inf/±0, conservative for subnormal/normal. Only with a private field: `ExposedUnit(f64::NAN).is_nan()` stays
-  `true`. `valid` callbacks do not block it, since they only narrow. `classify()` is not folded.
+  (`` Always `false`: no value in the type's domain is NaN. ``). Exact for NaN/±inf/±0, conservative for
+  subnormal/normal. Only with a private field: `ExposedUnit(f64::NAN).is_nan()` stays `true`. `valid` callbacks do not
+  block it, since they only narrow. `classify()` is not folded.
 - No primitive constant is forwarded. `Self`-typed ones (`NAN`, `EPSILON`, `PI`, the primitive's `MAX`) could be
   invalid; typekin's `MIN`/`MAX` are the domain's extremes (ADR 0023). The format metadata (`RADIX`, `MANTISSA_DIGITS`,
   `DIGITS`, `MIN_EXP`, `MAX_EXP`, `MIN_10_EXP`, `MAX_10_EXP`) was forwarded until 2026-12-12 and dropped: the

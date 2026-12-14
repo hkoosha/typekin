@@ -7,12 +7,10 @@ mod control_revision {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as `NonZeroU64`: the bit pattern 0 is invalid, and every read assumes `1..=18446744073709551615` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u64` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n\ndomain = `1..`, storage = `NonZeroU64`"]
     pub(super) struct ControlRevision(core::num::NonZeroU64);
 
-    #[doc = " Builds a [`ControlRevision`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `control_revision!(value)` uses a `const` item, checked by `cargo check`; `control_revision!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`ControlRevision`] literal."]
     #[allow(unused_macros)]
     macro_rules! control_revision {
         (const $value: expr) => {
@@ -329,7 +327,7 @@ mod control_revision {
                 }
                 unsafe { core::num::NonZeroU64::new_unchecked(value) }
             });
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -344,7 +342,7 @@ mod control_revision {
                 };
                 return Self::_proven(it);
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -364,7 +362,7 @@ mod control_revision {
                 };
                 return Self::_proven(it);
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -377,7 +375,7 @@ mod control_revision {
                 };
                 return Some(Self::_proven(it));
             }
-            #[doc = " The value clamped into the domain `1..`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -392,7 +390,7 @@ mod control_revision {
                     unsafe { core::num::NonZeroU64::new_unchecked(value) }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -831,8 +829,7 @@ mod retry {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `..=3`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `0..=3`: only the bit patterns of `0..=3` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `..=3`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Retry(RetryStorage);
 
     #[doc(hidden)]
@@ -860,8 +857,7 @@ mod retry {
             return None;
         }
     }
-    #[doc = " Builds a [`Retry`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `retry!(value)` uses a `const` item, checked by `cargo check`; `retry!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Retry`] literal."]
     #[allow(unused_macros)]
     macro_rules! retry {
         (const $value: expr) => {
@@ -1156,7 +1152,7 @@ mod retry {
                 }
                 return None;
             }
-            #[doc = " The value clamped into the domain `..=3`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1170,7 +1166,7 @@ mod retry {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..=3`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]

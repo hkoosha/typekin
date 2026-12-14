@@ -53,8 +53,8 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
   check (ADR 0025).
 - **Construction.** The proven constructor `_within` skips validation, writes through the same storage path as every
   constructor (ADR 0012), and keeps `debug_assert!(…, "typekin within proof violated")`. The friend's `make` carries the
-  doc line "Cannot fail validation: every value of `Percent` lies in the domain of `Byte` (proven by rustc at compile
-  time)". The proof is forced in the friend's seal conversion, which `Make`, `Rel`, and `Math` share.
+  doc line "Cannot fail validation: every value of the source lies in the target's domain." The proof is forced in the
+  friend's seal conversion, which `Make`, `Rel`, and `Math` share.
 
 ### What a source publishes
 

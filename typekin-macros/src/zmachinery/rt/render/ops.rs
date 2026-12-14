@@ -26,6 +26,7 @@ use crate::zmachinery::rt::render::traits::{
     Variant,
     doc,
 };
+use crate::zmachinery::rt::rows::MathOps;
 use crate::zmachinery::zz_friend::{
     Capability,
     Grant,
@@ -83,6 +84,7 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
         });
     let unary = per_wrapper(variant, OpKind::Unary, &mut extensions);
     let shift = per_wrapper(variant, OpKind::Shift, &mut extensions);
+    let math = math_ops(variant);
     let checked = extensions.tokens;
     let tokens = quote! {
         // The arithmetic bodies call the primitive layer's methods on the
@@ -117,6 +119,7 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
         #unary
         #shift
         #checked
+        #math
     };
     return (tokens, extensions.names);
 }
@@ -249,6 +252,76 @@ fn builtin_sources(variant: Variant) -> TokenStream {
     };
 }
 
+/// The other flags stay free; this impl requires just the selected right.
+pub(super) fn require_slot(
+    slots: &[Ident],
+    index: usize,
+) -> (TokenStream, TokenStream) {
+    let free = slots
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != index)
+        .map(|(_, slot)| quote! { const #slot: bool });
+    let selection = slots.iter().enumerate().map(|(i, slot)| {
+        if i == index {
+            return quote! { true };
+        }
+        return quote! { #slot };
+    });
+    return (quote! { #(#free),* }, quote! { #(#selection),* });
+}
+
+/// Only dispatch and method availability move here. The bodies, including
+/// their per-operand and const bounds, stay on the original traits.
+fn math_ops(variant: Variant) -> TokenStream {
+    let konst = variant.konst();
+    let aspects = variant.bound(quote! { Aspects });
+    let names = [
+        format_ident!("Unary"),
+        format_ident!("Shift"),
+    ]
+    .into_iter()
+    .chain(
+        OPS.iter()
+            .map(|spec| format_ident!("Checked{}", spec.trait_name)),
+    );
+    let slots = names
+        .clone()
+        .map(|name| format_ident!("{}", name.to_string().to_ascii_uppercase()))
+        .collect::<Vec<_>>();
+    let impls = names.enumerate().map(|(index, name)| {
+        let (free, selection) = require_slot(&slots, index);
+        return quote! {
+            #konst impl<W, Token, #free> #name<Token> for W
+            where
+                W: #aspects + TypekinMath<Token, Operations = MathOps<#selection>>,
+            {}
+        };
+    });
+    let aliases = MathOps::ALIASES.iter().map(|(name, ops)| {
+        let name = format_ident!("{name}");
+        let flags = ops.flags();
+        return quote! {
+            /// A common selection of `TypekinMath` operations.
+            pub type #name = MathOps<#(#flags),*>;
+        };
+    });
+    return quote! {
+        /// Unary and shift dispatch, then one flag per checked operator.
+        pub struct MathOps<#(const #slots: bool),*>;
+
+        #(#aliases)*
+
+        /// The operator traits enabled under a wrapper's private token.
+        pub trait TypekinMath<Token>: Aspects {
+            /// The wrapper's `MathOps` selection.
+            type Operations;
+        }
+
+        #(#impls)*
+    };
+}
+
 /// Fix one slot by equality, not a marker bound: rustc must be able to
 /// rule out `Math<W, Token> for W` beside a separate same-type slot.
 /// `Builtin` also keeps these impls disjoint from downstream local friends
@@ -262,15 +335,7 @@ fn grants(variant: Variant) -> TokenStream {
         .map(|slot| format_ident!("{}", slot.name().to_ascii_uppercase()));
     let impls = Grant::ALL.into_iter().enumerate().map(|(index, grant)| {
         let name = format_ident!("{}", grant.name());
-        let free = slots.iter().enumerate()
-            .filter(|(i, _)| *i != index)
-            .map(|(_, slot)| quote! { const #slot: bool });
-        let selection = slots.iter().enumerate().map(|(i, slot)| {
-            if i == index {
-                return quote! { true };
-            }
-            return quote! { #slot };
-        });
+        let (free, selection) = require_slot(&slots, index);
         let parent = if matches!(grant, Grant::Direct(Capability::Make)) {
             variant.bound(quote! { TryMake<W, Token> })
         }
@@ -278,9 +343,9 @@ fn grants(variant: Variant) -> TokenStream {
             variant.bound(quote! { Seal<W, Token> })
         };
         return quote! {
-            #konst impl<W, Token, P, #(#free),*> #name<W, Token> for P
+            #konst impl<W, Token, P, #free> #name<W, Token> for P
             where
-                W: #typekin + Grant<(Token, P), Rights = Rights<#(#selection),*>>,
+                W: #typekin + Grant<(Token, P), Rights = Rights<#selection>>,
                 P: Builtin<W, W::Raw> + #parent,
             {}
         };

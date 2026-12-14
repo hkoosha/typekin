@@ -16,8 +16,7 @@ mod reading {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `..=4_000_000_000`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as `NonZeroU32`: it holds `!raw`, not the value, so the bit pattern 0 is invalid, and every read assumes `0..=4000000000` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `storage = default` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n\ndomain = `..=4000000000`, storage = `NonZeroU32` (`!raw`)"]
     pub struct Reading(core::num::NonZeroU32);
 
     #[doc(hidden)]
@@ -58,8 +57,7 @@ mod reading {
             TYPEKIN_LIT_357230987C50CC04
         }};
     }
-    #[doc = " Builds a [`Reading`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `reading!(value)` uses a `const` item, checked by `cargo check`; `reading!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Reading`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_reading_357230987c50cc04 as reading;
@@ -276,7 +274,7 @@ mod reading {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -466,7 +464,7 @@ mod reading {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -476,7 +474,7 @@ mod reading {
             ) -> Self {
                 return Self::_proven(Self::raw(self).unbounded_shr(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -577,7 +575,7 @@ mod reading {
             ) -> u32 {
                 return Self::raw(self).abs_diff(Self::raw(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -589,7 +587,7 @@ mod reading {
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -601,7 +599,7 @@ mod reading {
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -615,7 +613,7 @@ mod reading {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -641,7 +639,7 @@ mod reading {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -651,7 +649,7 @@ mod reading {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -923,7 +921,7 @@ mod reading {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1206,7 +1204,7 @@ mod reading {
                 }
                 unsafe { core::num::NonZeroU32::new_unchecked(value) }
             });
-            #[doc = " The value clamped into the domain `..=4_000_000_000`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1224,7 +1222,7 @@ mod reading {
                     unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..=4_000_000_000`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1792,7 +1790,7 @@ mod reading {
                 return value;
             }
             type Value = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -1846,7 +1844,7 @@ mod reading {
                 return value;
             }
             type Value = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -1987,7 +1985,7 @@ mod reading {
         }
         impl DivRhs for Reading {
             type Output = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -2001,7 +1999,7 @@ mod reading {
                 return value;
             }
             type Value = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -2028,7 +2026,7 @@ mod reading {
             }
         }
         impl core::ops::DivAssign<Reading> for Reading {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -2043,7 +2041,7 @@ mod reading {
             T: Math + Seal,
         {
             type Output = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -2057,7 +2055,7 @@ mod reading {
                 return value;
             }
             type Value = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -2084,7 +2082,7 @@ mod reading {
             }
         }
         impl core::ops::DivAssign<u32> for Reading {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -2096,7 +2094,7 @@ mod reading {
         }
         impl RemRhs for Reading {
             type Output = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -2110,7 +2108,7 @@ mod reading {
                 return value;
             }
             type Value = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -2137,7 +2135,7 @@ mod reading {
             }
         }
         impl core::ops::RemAssign<Reading> for Reading {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -2152,7 +2150,7 @@ mod reading {
             T: Math + Seal,
         {
             type Output = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -2166,7 +2164,7 @@ mod reading {
                 return value;
             }
             type Value = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -2193,7 +2191,7 @@ mod reading {
             }
         }
         impl core::ops::RemAssign<u32> for Reading {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -2205,7 +2203,7 @@ mod reading {
         }
         impl BitAndRhs for Reading {
             type Output = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -2219,7 +2217,7 @@ mod reading {
                 return value;
             }
             type Value = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -2246,7 +2244,7 @@ mod reading {
             }
         }
         impl core::ops::BitAndAssign<Reading> for Reading {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -2261,7 +2259,7 @@ mod reading {
             T: Bit + Seal,
         {
             type Output = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -2275,7 +2273,7 @@ mod reading {
                 return value;
             }
             type Value = Reading;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -2302,7 +2300,7 @@ mod reading {
             }
         }
         impl core::ops::BitAndAssign<u32> for Reading {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -2543,7 +2541,7 @@ mod reading {
         }
         impl core::ops::Shr<u32> for Reading {
             type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr(
@@ -2556,7 +2554,7 @@ mod reading {
             }
         }
         impl core::ops::ShrAssign<u32> for Reading {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
@@ -2721,8 +2719,7 @@ pub use reading::reading;
 #[doc(hidden)]
 mod sample {
     #[repr(transparent)]
-    #[doc = "\n# Domain\n\nValid values: `..=4_000_000_000`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as `pattern_type!(u32 is 0..=4000000000)`: only the bit patterns of `0..=4000000000` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `..=4000000000`, storage = `pattern_type!(u32 is 0..=4000000000)`"]
     pub struct Sample(pattern_type!(::core::primitive::u32 is 0..=4000000000));
 
     #[doc(hidden)]
@@ -2763,8 +2760,7 @@ mod sample {
             TYPEKIN_LIT_2E08014FFEA26BE8
         }};
     }
-    #[doc = " Builds a [`Sample`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `sample!(value)` uses a `const` item, checked by `cargo check`; `sample!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Sample`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_sample_2e08014ffea26be8 as sample;
@@ -2990,7 +2986,7 @@ mod sample {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3180,7 +3176,7 @@ mod sample {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3190,7 +3186,7 @@ mod sample {
             ) -> Self {
                 return Self::_proven(Self::raw(self).unbounded_shr(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3351,7 +3347,7 @@ mod sample {
             ) -> u32 {
                 return Self::raw(self).abs_diff(Self::raw(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3363,7 +3359,7 @@ mod sample {
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3375,7 +3371,7 @@ mod sample {
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3389,7 +3385,7 @@ mod sample {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3415,7 +3411,7 @@ mod sample {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3425,7 +3421,7 @@ mod sample {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3697,7 +3693,7 @@ mod sample {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3991,7 +3987,7 @@ mod sample {
                     >(value)
                 }
             });
-            #[doc = " The value clamped into the domain `..=4_000_000_000`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4013,7 +4009,7 @@ mod sample {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..=4_000_000_000`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4595,7 +4591,7 @@ mod sample {
                 return value;
             }
             type Value = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -4649,7 +4645,7 @@ mod sample {
                 return value;
             }
             type Value = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -4790,7 +4786,7 @@ mod sample {
         }
         impl DivRhs for Sample {
             type Output = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -4804,7 +4800,7 @@ mod sample {
                 return value;
             }
             type Value = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -4831,7 +4827,7 @@ mod sample {
             }
         }
         impl core::ops::DivAssign<Sample> for Sample {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -4846,7 +4842,7 @@ mod sample {
             T: Math + Seal,
         {
             type Output = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -4860,7 +4856,7 @@ mod sample {
                 return value;
             }
             type Value = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -4887,7 +4883,7 @@ mod sample {
             }
         }
         impl core::ops::DivAssign<u32> for Sample {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -4899,7 +4895,7 @@ mod sample {
         }
         impl RemRhs for Sample {
             type Output = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -4913,7 +4909,7 @@ mod sample {
                 return value;
             }
             type Value = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -4940,7 +4936,7 @@ mod sample {
             }
         }
         impl core::ops::RemAssign<Sample> for Sample {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -4955,7 +4951,7 @@ mod sample {
             T: Math + Seal,
         {
             type Output = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -4969,7 +4965,7 @@ mod sample {
                 return value;
             }
             type Value = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -4996,7 +4992,7 @@ mod sample {
             }
         }
         impl core::ops::RemAssign<u32> for Sample {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -5008,7 +5004,7 @@ mod sample {
         }
         impl BitAndRhs for Sample {
             type Output = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -5022,7 +5018,7 @@ mod sample {
                 return value;
             }
             type Value = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -5049,7 +5045,7 @@ mod sample {
             }
         }
         impl core::ops::BitAndAssign<Sample> for Sample {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -5064,7 +5060,7 @@ mod sample {
             T: Bit + Seal,
         {
             type Output = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -5078,7 +5074,7 @@ mod sample {
                 return value;
             }
             type Value = Sample;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -5105,7 +5101,7 @@ mod sample {
             }
         }
         impl core::ops::BitAndAssign<u32> for Sample {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -5346,7 +5342,7 @@ mod sample {
         }
         impl core::ops::Shr<u32> for Sample {
             type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr(
@@ -5359,7 +5355,7 @@ mod sample {
             }
         }
         impl core::ops::ShrAssign<u32> for Sample {
-            #[doc = " Cannot fail validation: every result lies in the domain `..=4_000_000_000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr_assign(

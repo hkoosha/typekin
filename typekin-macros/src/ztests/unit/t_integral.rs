@@ -697,39 +697,23 @@ mod tests {
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source).to_string();
 
-        assert!(expansion.contains("# Layout"), "{expansion}");
         assert!(
-            expansion.contains(
-                "Stored as a `#[repr(u8)]` enum over `0..=100`: only the bit \
-                patterns of `0..=100` are valid."
-            ),
-            "{expansion}",
-        );
-        assert!(
-            expansion.contains("`storage = default` keeps the primitive."),
-            "{expansion}",
+            expansion.contains("storage = `#[repr(u8)]` enum\""),
+            "{input}"
         );
     }
 
     #[test]
     fn layout_doc_states_non_zero_storage() {
-        let input = "domain = 1..";
-        let source = "struct Code(u32);";
+        let input = "domain = 1..=1023";
+        let source = "struct Port(u16);";
         let expansion = item_expansion(input, source).to_string();
 
         assert!(
             expansion.contains(
-                "Stored as `NonZeroU32`: the bit pattern 0 is invalid, and \
-                every read assumes `1..=4294967295` (`unsafe_code = allow`)."
+                "\"\\n\\ndomain = `1..=1023`, storage = `NonZeroU16`\""
             ),
-            "{expansion}",
-        );
-        assert!(
-            expansion.contains(
-                "`without = non_zero` keeps the primitive; `unsafe_code = \
-                deny` drops the read assumption."
-            ),
-            "{expansion}",
+            "{input}",
         );
     }
 
@@ -740,11 +724,8 @@ mod tests {
         let expansion = item_expansion(input, source).to_string();
 
         assert!(
-            expansion.contains(
-                "Stored as `NonZeroU8`: it holds `!raw`, not the value, so the \
-                bit pattern 0 is invalid, and every read assumes `0..=250`"
-            ),
-            "{expansion}",
+            expansion.contains("storage = `NonZeroU8` (`!raw`)\""),
+            "{input}",
         );
     }
 
@@ -756,26 +737,23 @@ mod tests {
 
         assert!(
             expansion.contains(
-                "it holds `!raw` on 16-bit targets, \
+                "storage = `NonZeroUsize` (`!raw` on 16-bit targets, \
                 `raw.wrapping_sub(65535)` on 32-bit targets, \
-                `raw.wrapping_sub(65535)` on 64-bit targets, not the value"
+                `raw.wrapping_sub(65535)` on 64-bit targets)"
             ),
             "{expansion}",
         );
     }
 
     #[test]
-    fn layout_doc_states_the_assumed_hull() {
+    fn layout_doc_names_the_primitive_without_read_assumptions() {
         let input = "domain = ..=1000";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
         assert!(
-            expansion.contains(
-                "Stored as `u32`, but every read assumes `0..=1000` \
-                (`unsafe_code = allow`)"
-            ),
-            "{expansion}",
+            expansion.contains("domain = `..=1000`, storage = `u32`\""),
+            "{input}",
         );
     }
 
@@ -786,52 +764,51 @@ mod tests {
         let expansion = item_expansion(input, source).to_string();
 
         assert!(
-            expansion.contains(
-                "Stored as a `#[repr(u8)]` enum over `0..=200`: only the bit \
-                patterns of `0..=200` are valid, and its size is that of \
-                `u8`, not `u32`."
-            ),
-            "{expansion}",
+            expansion.contains("storage = `#[repr(u8)]` enum\""),
+            "{input}",
         );
     }
 
     #[test]
-    fn layout_doc_is_absent_on_safe_primitive_storage() {
-        let input = "domain = ..=1000, unsafe_code = deny";
+    fn layout_doc_names_safe_narrow_storage() {
+        let input = "domain = ..=1000, storage = narrow, unsafe_code = deny";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
-        assert!(!expansion.contains("# Layout"), "{expansion}");
+        assert!(expansion.contains("storage = `u16`\""), "{input}");
     }
 
     #[test]
-    fn domain_doc_states_the_domain_and_its_panics() {
-        let input = "domain = 1..=100";
+    fn domain_doc_merges_overlapping_intervals_only_in_the_docs() {
+        let input = "domain = 1..=700 | 500..=1023";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
-        assert!(expansion.contains("# Domain"), "{expansion}");
-        assert!(
-            expansion.contains(
-                "Valid values: `1..=100`. An operation whose result would \
-                leave the domain panics"
-            ),
-            "{expansion}",
-        );
+        assert!(expansion.contains("domain = `1..=1023`,"), "{input}");
+        assert!(expansion.contains("\"1..=700 | 500..=1023\""), "{input}");
     }
 
     #[test]
-    fn domain_doc_states_that_checked_types_do_not_panic() {
-        let input = "konst = none, profile = checked, domain = 1..=100";
+    fn domain_doc_preserves_holes_under_checked() {
+        let input = "profile = checked, domain = 1..=1000 & !{5}";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
         assert!(
             expansion.contains(
-                "Under the `checked` profile no generated operation panics"
+                "domain = `1..=1000 & !{5}`, storage = `NonZeroU32`\""
             ),
-            "{expansion}",
+            "{input}",
         );
+    }
+
+    #[test]
+    fn domain_doc_never_generalizes_a_single_pointer_width() {
+        let input = "domain = 1..=65535";
+        let source = "struct Code(usize);";
+        let expansion = item_expansion(input, source).to_string();
+
+        assert!(expansion.contains("domain = `1..=65535`,"), "{input}");
     }
 
     #[test]
@@ -840,23 +817,18 @@ mod tests {
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
-        assert!(
-            expansion.contains("Valid values: `1..`, accepted by `is_even`."),
-            "{expansion}",
-        );
+        assert!(expansion.contains("domain = `1..` ∩ `is_even`,"), "{input}",);
     }
 
     #[test]
-    fn domain_doc_names_the_published_domain_beside_refine() {
+    fn domain_doc_names_only_the_accepted_set_with_refine() {
         let input = "domain = ..=100, refine = 1..=50";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
         assert!(
-            expansion.contains(
-                "Valid values: `1..=50` (the published domain is `..=100`)."
-            ),
-            "{expansion}",
+            expansion.contains("domain = `1..=50`, storage = "),
+            "{input}"
         );
     }
 
@@ -866,7 +838,7 @@ mod tests {
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
-        assert!(!expansion.contains("# Domain"), "{expansion}");
+        assert!(!expansion.contains("domain = `"), "{input}");
     }
 
     #[test]
@@ -884,7 +856,7 @@ mod tests {
         let source = "/// Written by hand.\nstruct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
         let own = expansion.find("Written by hand.");
-        let generated = expansion.find("# Domain");
+        let generated = expansion.find("domain = `1..`");
 
         assert!(own.is_some() && generated.is_some(), "{expansion}");
         assert!(own < generated, "{expansion}");

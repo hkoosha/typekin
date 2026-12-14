@@ -37,8 +37,7 @@ mod interval_ms {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `200..=60000`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as `NonZeroU32`: the bit pattern 0 is invalid, and every read assumes `200..=60000` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u32` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n\ndomain = `200..=60000`, storage = `NonZeroU32`"]
     pub struct IntervalMs(core::num::NonZeroU32);
 
     #[doc = " Why a [`IntervalMs`] could not be built."]
@@ -144,8 +143,7 @@ mod interval_ms {
             TYPEKIN_LIT_5A1BE919D44D7DC1
         }};
     }
-    #[doc = " Builds a [`IntervalMs`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `interval_ms!(value)` uses a `const` item, checked by `cargo check`; `interval_ms!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`IntervalMs`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_interval_ms_5a1be919d44d7dc1 as interval_ms;
@@ -722,7 +720,7 @@ mod interval_ms {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `200..=60000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -732,7 +730,7 @@ mod interval_ms {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `200..=60000` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1256,7 +1254,7 @@ mod interval_ms {
                 }
                 unsafe { core::num::NonZeroU32::new_unchecked(value) }
             });
-            #[doc = " The value clamped into the domain `200..=60000`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1279,7 +1277,7 @@ mod interval_ms {
                     unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `200..=60000`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -2742,8 +2740,7 @@ mod retry_limit {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..=10`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=10`: only the bit patterns of `1..=10` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `1..=10`, storage = `#[repr(u8)]` enum"]
     pub struct RetryLimit(RetryLimitStorage);
 
     #[doc(hidden)]
@@ -2879,8 +2876,7 @@ mod retry_limit {
             TYPEKIN_LIT_D76168B63E6297ED
         }};
     }
-    #[doc = " Builds a [`RetryLimit`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `retry_limit!(value)` uses a `const` item, checked by `cargo check`; `retry_limit!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`RetryLimit`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_retry_limit_d76168b63e6297ed as retry_limit;
@@ -3096,7 +3092,7 @@ mod retry_limit {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=10` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3454,7 +3450,7 @@ mod retry_limit {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=10` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3464,7 +3460,7 @@ mod retry_limit {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=10` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3961,7 +3957,7 @@ mod retry_limit {
                         )
                     }
                 });
-            #[doc = " The value clamped into the domain `1..=10`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3985,7 +3981,7 @@ mod retry_limit {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=10`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -5334,8 +5330,7 @@ mod gauge {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `..=1000`. Under the `checked` profile no generated operation panics: each one that can fail returns a `Result`."]
-    #[doc = "\n# Layout\n\nStored as `u32`, but every read assumes `0..=1000` (`unsafe_code = allow`): a stored value outside it, which only `unsafe` code builds (`transmute`, FFI, `bytemuck`), is undefined behavior. `unsafe_code = deny` drops the assumption."]
+    #[doc = "\n\ndomain = `..=1000`, storage = `u32`"]
     pub struct Gauge(u32);
 
     #[doc = " Why a [`Gauge`] could not be built."]
@@ -6136,7 +6131,7 @@ mod gauge {
             pub const DOMAIN: &'static str = "..=1000";
             pub const MIN: Self = Self(u32::MIN);
             pub const MAX: Self = Self(1000);
-            #[doc = " The value clamped into the domain `..=1000`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             pub fn make_clamped(raw: u32) -> Self {
@@ -6144,7 +6139,7 @@ mod gauge {
                 debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
                 return Self(raw);
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..=1000`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             pub fn from_f64_clamped(value: f64) -> Option<Self> {

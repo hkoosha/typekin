@@ -617,11 +617,7 @@ mod ztests;
 /// }
 /// ```
 ///
-/// The type's own documentation says so: typekin appends a `# Layout`
-/// paragraph where the stored bits are not the raw type's (enum, `NonZero`,
-/// niche, narrow and pattern storage) or reads assume a hull
-/// (`unsafe_code = allow`), and a `# Domain` paragraph on every validated
-/// type: its valid values and whether a failing operation panics. rustc's
+/// Each validated type documents its domain and storage. rustc's
 /// `improper_ctypes` lints do not flag these types; pass the raw primitive
 /// across FFI and build with `try_make`.
 ///

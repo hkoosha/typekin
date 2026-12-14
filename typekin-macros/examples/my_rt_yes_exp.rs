@@ -709,29 +709,17 @@ mod my_u32_with_rt {
                 return Self::_or_panic(it);
             }
         }
-        impl typekin::rt::TryMap for MyU32WithRt {}
-        impl typekin::rt::Map for MyU32WithRt {}
-        impl typekin::rt::CoreBits for MyU32WithRt {}
-        impl typekin::rt::UnsignedCoreBits for MyU32WithRt {}
-        impl typekin::rt::CoreBytes for MyU32WithRt {}
-        impl typekin::rt::CoreMath for MyU32WithRt {}
-        impl typekin::rt::UnsignedCoreMath for MyU32WithRt {}
-        impl typekin::rt::UnsignedCoreMathNonConst for MyU32WithRt {}
-        impl typekin::rt::TryIntoPrim for MyU32WithRt {}
+        impl typekin::rt::TypekinCore for MyU32WithRt {
+            type Operations = typekin::rt::DefaultUnsignedCore;
+        }
         impl typekin::rt::Aspects for MyU32WithRt {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
             type Produce = typekin::rt::Validated;
         }
-        impl typekin::rt::Unary<Token> for MyU32WithRt {}
-        impl typekin::rt::Shift<Token> for MyU32WithRt {}
-        impl typekin::rt::CheckedAdd<Token> for MyU32WithRt {}
-        impl typekin::rt::CheckedSub<Token> for MyU32WithRt {}
-        impl typekin::rt::CheckedMul<Token> for MyU32WithRt {}
-        impl typekin::rt::CheckedDiv<Token> for MyU32WithRt {}
-        impl typekin::rt::CheckedRem<Token> for MyU32WithRt {}
-        impl typekin::rt::CheckedShl<Token> for MyU32WithRt {}
-        impl typekin::rt::CheckedShr<Token> for MyU32WithRt {}
+        impl typekin::rt::TypekinMath<Token> for MyU32WithRt {
+            type Operations = typekin::rt::DefaultIntegerOps;
+        }
     };
 }
 #[allow(unused_imports)]

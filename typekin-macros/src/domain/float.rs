@@ -48,7 +48,10 @@ use crate::zmachinery::zz_lib::{
     parse_choice,
 };
 use crate::zmachinery::zz_quote::quote;
-use crate::zmachinery::zz_runner::MkErr;
+use crate::zmachinery::zz_runner::{
+    MkErr,
+    spelled,
+};
 use crate::zmachinery::zz_values::{
     F,
     FnName,
@@ -1156,6 +1159,34 @@ fn value_intervals(
 }
 
 impl ResolvedFloatDomain {
+    /// The normalized union, retaining the original bound tokens and
+    /// exclusive ends rather than rounding to adjacent float values.
+    pub(crate) fn interval_text(&self) -> Option<String> {
+        let mut text = String::new();
+        for (lo, hi) in value_intervals(&self.root)? {
+            if !text.is_empty() {
+                text.push_str(" | ");
+            }
+            if lo.is_none() && hi.is_none() {
+                return Some("!is_nan".to_string());
+            }
+            if let Some(lo) = lo {
+                if !lo.inclusive {
+                    return None;
+                }
+                text.push_str(&spelled(&lo.tokens));
+            }
+            text.push_str("..");
+            if let Some(hi) = hi {
+                if hi.inclusive {
+                    text.push('=');
+                }
+                text.push_str(&spelled(&hi.tokens));
+            }
+        }
+        return (!text.is_empty()).then_some(text);
+    }
+
     /// Membership of `value` (an exact `f32` value when the subject is
     /// `f32`).
     pub(crate) fn contains(

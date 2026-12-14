@@ -530,7 +530,7 @@ impl Maker {
     /// validation: `proven` over the accepted domain, and where `refine`
     /// narrows `domain`, also over the API domain, which `api` asks (a
     /// proof question `on_api` runs). The line promises what dependents
-    /// see, so it names the API domain and never follows `refine` alone.
+    /// see, so it never follows `refine` alone.
     pub(crate) fn proof_doc(
         &self,
         proven: bool,
@@ -540,35 +540,8 @@ impl Maker {
         if !proven || (validation.refined() && !self.on_api(api)) {
             return TokenStream::new();
         }
-        let domain = validation.api_domain_text();
-        let doc = match self.enumerations.is_empty() {
-            true => format!(
-                " Cannot fail validation: every result lies in the domain \
-                `{domain}` at every pointer width (proven by typekin at \
-                expansion)."
-            ),
-            false => {
-                let callbacks = validation
-                    .callbacks
-                    .iter()
-                    .filter_map(|it| it.segments.last())
-                    .map(|it| format!("`{}`", it.ident))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let valid = match domain.is_empty() {
-                    true => format!("is accepted by {callbacks}"),
-                    false => format!(
-                        "lies in the domain `{domain}` and is accepted by \
-                        {callbacks}"
-                    ),
-                };
-                format!(
-                    " Cannot fail validation: every result {valid} (proven \
-                    by typekin for every valid operand, in a constant that \
-                    `cargo check` evaluates)."
-                )
-            }
-        };
+        let doc = " Cannot fail validation: every result lies in the type's \
+                   domain.";
         return quote! { #[doc = #doc] };
     }
 

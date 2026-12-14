@@ -1197,14 +1197,8 @@ impl TextMaker {
             return None;
         }
         let name = self.names.get(TextName::LiteralProof);
-        let doc = format!(
-            " A literal that [`{}`]'s validation admits; only its literal \
-            check builds one.",
-            self.ty.unraw(),
-        );
         let allows = lint_allows(TEXT_LINTS);
         let proof = quote! {
-            #[doc = #doc]
             #[doc(hidden)]
             #allows
             #visibility struct #name(&'static ::core::primitive::str);

@@ -6,6 +6,8 @@
 //! primitive's. The generator writes both from this table; the integral
 //! emitter reads which wrapper trait holds a row.
 
+use std::sync::LazyLock;
+
 use crate::zmachinery::zz_forward::{
     CoreFwd,
     FwdKonst,
@@ -18,6 +20,8 @@ use crate::zmachinery::zz_values::{
     F,
     N,
     Num,
+    OPS,
+    Op,
     OpKind,
 };
 
@@ -27,6 +31,62 @@ pub(crate) const SLOT_GROUPS: [(OpKind, &str); 2] = [
     (OpKind::Arith, "MathSlots"),
     (OpKind::Bitwise, "BitSlots"),
 ];
+
+/// One wrapper's runtime dispatch and checked extensions. The checked
+/// slots follow `OPS`, independently of the order the traits are rendered.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct MathOps {
+    pub(crate) unary: bool,
+    pub(crate) shift: bool,
+    pub(crate) checked: [bool; OPS.len()],
+}
+
+impl MathOps {
+    /// Short spellings for common selections. Match the actual routes,
+    /// not the profile: proofs and disabled operators can change them.
+    pub(crate) const ALIASES: &[(&str, Self)] = &{
+        let mut shifts = Self {
+            unary: false,
+            shift: true,
+            checked: [false; OPS.len()],
+        };
+        shifts.checked[Op::Shl as usize] = true;
+        shifts.checked[Op::Shr as usize] = true;
+        let mut integer = shifts;
+        integer.unary = true;
+        let mut float = Self {
+            unary: true,
+            shift: false,
+            checked: [false; OPS.len()],
+        };
+        let mut i = 0;
+        while i < OPS.len() {
+            if matches!(OPS[i].kind, OpKind::Arith) {
+                integer.checked[i] = true;
+                float.checked[i] = true;
+            }
+            i += 1;
+        }
+        let mut signed = integer;
+        signed.checked[Op::Neg as usize] = true;
+        float.checked[Op::Neg as usize] = true;
+        [
+            ("DefaultIntegerOps", integer),
+            ("DefaultSignedOps", signed),
+            ("CheckedFloatOps", float),
+            ("ShiftOps", shifts),
+        ]
+    };
+
+    pub(crate) fn flags(&self) -> impl Iterator<Item = bool> {
+        return [
+            self.unary,
+            self.shift,
+        ]
+        .into_iter()
+        .chain(self.checked.iter().copied());
+    }
+}
 
 /// The primitives a primitive trait is implemented for.
 #[derive(Clone, Copy)]
@@ -465,6 +525,126 @@ pub(crate) const ROW_TRAITS: &[RowTrait] = &[
         ],
     },
 ];
+
+/// One independent right per wrapper trait, not per table: a proof can
+/// override `CoreFloat` without overriding `CoreFloatNonConst`.
+#[derive(Clone, Copy)]
+pub(crate) enum CoreSlot {
+    TryMap,
+    Map,
+    TryIntoPrim,
+    Forward(&'static RowTrait, &'static Wrapper),
+}
+
+impl CoreSlot {
+    pub(crate) fn name(self) -> &'static str {
+        return match self {
+            Self::TryMap => "TryMap",
+            Self::Map => "Map",
+            Self::TryIntoPrim => "TryIntoPrim",
+            Self::Forward(_, wrapper) => wrapper.name,
+        };
+    }
+}
+
+const CORE_COUNT: usize = {
+    let mut count = 3;
+    let mut i = 0;
+    while i < ROW_TRAITS.len() {
+        count += ROW_TRAITS[i].wrappers.len();
+        i += 1;
+    }
+    count
+};
+
+pub(crate) fn core_slots() -> impl Iterator<Item = CoreSlot> {
+    let rows = ROW_TRAITS.iter().flat_map(|owner| {
+        owner
+            .wrappers
+            .iter()
+            .map(move |it| CoreSlot::Forward(owner, it))
+    });
+    return [
+        CoreSlot::TryMap,
+        CoreSlot::Map,
+        CoreSlot::TryIntoPrim,
+    ]
+    .into_iter()
+    .chain(rows);
+}
+
+#[derive(Default, PartialEq, Eq)]
+pub(crate) struct CoreOps(pub(crate) [bool; CORE_COUNT]);
+
+impl CoreOps {
+    fn enable(
+        &mut self,
+        name: &str,
+    ) {
+        let index = core_slots()
+            .position(|it| it.name() == name)
+            .expect("every runtime wrapper trait has a slot");
+        self.0[index] = true;
+    }
+}
+
+/// The emitter and runtime use the same aliases, including when a
+/// wrapper supplies its own conversion or float-query bodies.
+pub(crate) static CORE_ALIASES: LazyLock<[(&str, CoreOps); 5]> =
+    LazyLock::new(|| {
+        let mapped = |extra: &[&str]| {
+            let mut ops = CoreOps::default();
+            ops.enable("TryMap");
+            ops.enable("Map");
+            for name in extra {
+                ops.enable(name);
+            }
+            return ops;
+        };
+        [
+            ("MapOps", mapped(&[])),
+            (
+                "UnsignedBitOps",
+                mapped(&[
+                    "CoreBits",
+                    "UnsignedCoreBits",
+                ]),
+            ),
+            (
+                "DefaultUnsignedCore",
+                mapped(&[
+                    "CoreBits",
+                    "UnsignedCoreBits",
+                    "CoreBytes",
+                    "CoreMath",
+                    "UnsignedCoreMath",
+                    "UnsignedCoreMathNonConst",
+                    "TryIntoPrim",
+                ]),
+            ),
+            (
+                "DefaultSignedCore",
+                mapped(&[
+                    "CoreBits",
+                    "SignedCoreBits",
+                    "CoreBytes",
+                    "CoreMath",
+                    "SignedCoreMath",
+                    "TryIntoPrim",
+                ]),
+            ),
+            (
+                "ValidatedFloatStdOps",
+                mapped(&[
+                    "CoreFloatNonConst",
+                    "FloatMath",
+                    "FloatMathNonConst",
+                    "FloatMathStd",
+                    "TryIntoPrim",
+                ]),
+            ),
+        ]
+    });
 
 impl RowTrait {
     /// Whether `row` of `table` is a method of this trait in the runtime's

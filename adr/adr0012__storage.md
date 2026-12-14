@@ -230,19 +230,14 @@ nothing (ADR 0028).
 
 rustc's `improper_ctypes` lints do not flag a `#[repr(transparent)]` wrapper over a `#[repr(u8)]` enum or a `NonZeroU16`
 passed by value in `extern "C"` definitions and declarations (nightly 1.102.0, 2026-12-01), so the declaration
-`#[repr(transparent)] struct Percent(u8)` alone misleads at an FFI boundary. The annotated integral or float item's own
-documentation therefore gets up to two generated paragraphs, after the item's doc comments (`Maker::type_docs`, decided
-2026-12-11):
+`#[repr(transparent)] struct Percent(u8)` alone misleads at an FFI boundary. The macro documentation covers FFI and the
+safety requirements. Each validated integral or float type gets one line after its own comments (`Maker::type_docs`):
+`` domain = `1..=1023`, storage = `NonZeroU16` ``.
 
-- **`# Domain`**, on every validated type (`ValidationCfg::summary`): the accepted domain as written, the `valid`
-  callbacks, `refine`'s published domain where it differs (ADR 0006), and what a failing operation does: it panics and
-  the fallible forms report it, or under the `checked` profile (ADR 0008) nothing generated panics.
-- **`# Layout`**, where the stored bits are not the raw type's or reads assume a hull (`StoragePlan::layout_doc`): what
-  is stored (enum, `NonZero`, niche with its encoding per pointer width where that differs, narrow, pattern), which bit
-  patterns are valid, U1's assumed hull under `unsafe_code = allow` (ADR 0011), that building the type from other bits
-  is undefined behavior and the lints stay silent, so the raw primitive crosses FFI and `try_make` builds it, and which
-  key keeps the primitive (`storage = default`, `without = non_zero`, `unsafe_code = deny`, which also drops U1's read
-  assumption). Primitive storage without U1 gets none.
+- `ValidationCfg::summary` describes the accepted set, including callbacks and refinements. A shorter equivalent
+  interval expression may replace the written set here, not in `DOMAIN` or failure messages.
+- `StoragePlan::layout_doc` names the stored primitive, enum representation, `NonZero` type, or pattern type. Niche
+  storage includes its encoding, per pointer width where it differs.
 
 Bitflag value types and packed records are declared by their families and get neither. A consumer cannot observe a doc
 attribute, so unit tests (`t_integral`, `layout_doc_*`, `domain_doc_*`) pin the text.

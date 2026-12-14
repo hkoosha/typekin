@@ -108,13 +108,12 @@ domain.
   `refine` would add or remove functions as `refine` narrows. `domain` bounds every held value, so this is sound, only
   less precise.
 - **Doc lines and `prove` promise what dependents see.** An item's "Cannot fail validation" line appears only when its
-  result is proven over the accepted domain (so it constructs through `_proven`) and over the API domain, and it names
-  `domain`. `prove = [...]` asserts both: it checks the API domain and fails with its counterexample, then requires what
-  the emitters decide for the slot or forward it names (`slot_proven`, `core_fwd_closed`, over the accepted domain) and
-  fails with the accepted domain's counterexample where they still validate
-  (`` `Pct / Pct` is not closed: 1 / 2 = 0 is outside `1..=100` `` under `refine = 1..=100`). The proof machinery asks
-  the API domain through `Maker::on_api`, which selects `ValidationCfg::api_view` for the proofs it runs (memoized per
-  domain).
+  result is proven over both the accepted and API domains. It refers to the type's domain. `prove = [...]` asserts both:
+  it checks the API domain and fails with its counterexample, then requires what the emitters decide for the slot or
+  forward it names (`slot_proven`, `core_fwd_closed`, over the accepted domain) and fails with the accepted domain's
+  counterexample where they still validate (`` `Pct / Pct` is not closed: 1 / 2 = 0 is outside `1..=100` `` under
+  `refine = 1..=100`). The proof machinery asks the API domain through `Maker::on_api`, which selects
+  `ValidationCfg::api_view` for the proofs it runs (memoized per domain).
 
 What `refine`'s callbacks change, beside the table above:
 
@@ -159,8 +158,8 @@ What `refine`'s callbacks change, beside the table above:
 - Floats reject it (`` `refine` requires an integer type; narrow the float `domain` itself ``), `text` rejects it
   (`` `text` does not support `refine`; its `domain` is a set of literals ``), and `packed` names it as a key it does
   not take.
-- It is checked before callbacks, as `domain` is (ADR 0002). Generated documentation and failure messages show the
-  accepted domain as written; the "Cannot fail validation" doc lines show `domain`.
+- It is checked before callbacks, as `domain` is (ADR 0002). Failure messages show the accepted domain as written. The
+  type's documentation may shorten it to an equivalent expression (ADR 0012).
 
 ### The catch
 

@@ -84,7 +84,8 @@ where its values are checked, by the typekin type's own validation.
   or `_or_err` under `checked`) with each check emitted as `(IMPLIED[i] || check)`, evaluated in the usual order; rustc
   folds the constants. The friend's `make` calls it, and without `checked` its `try_make` calls the reporting twin
   `_typekin_try_{n}` (ADR 0024, `TryMakeWith::Own`), so `try_of` skips the same checks. The friend's `make` carries a
-  doc line: "Skips each check of `Score` that the domain of `Percent` implies (decided by rustc at compile time)."
+  doc line: "Skips each check of the target implied by the source's domain." (with `via`: "Converts into `Percent`, then
+  skips each check of the target implied by its domain.")
 - **Nothing has to be contained.** Partial overlap is the point: `Sparse(domain = 1..10 & !{3})` with
   `typekin _(Small) -> Make`, `Small` being `1..4`, skips `1..10` and still rejects 3
   (`Sparse: value not in 1..10 & !{3}`). Full containment with nothing left to check is `Within` (ADR 0026).

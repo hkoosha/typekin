@@ -501,7 +501,7 @@ mod proofs {
     }
 
     #[test]
-    fn bit_and_proven_over_both_names_the_api_domain() {
+    fn bit_and_proven_over_both_is_documented() {
         let input = "domain = ..=100, refine = ..=63";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitAndRhs for Pct");
@@ -509,9 +509,7 @@ mod proofs {
         assert!(body.contains(PROVEN), "{input}: {body}");
         assert!(
             body.contains(
-                "\" Cannot fail validation: every result lies in the domain \
-                `..=100` at every pointer width (proven by typekin at \
-                expansion).\""
+                "\" Cannot fail validation: every result lies in the type's domain.\""
             ),
             "{input}: {body}"
         );

@@ -7,12 +7,10 @@ mod reply_payload_limit {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..=65535`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as `NonZeroUsize`: the bit pattern 0 is invalid, and every read assumes `1..=65535` (`unsafe_code = allow`). Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `usize` across FFI and build it with `try_make`. `without = non_zero` keeps the primitive; `unsafe_code = deny` drops the read assumption."]
+    #[doc = "\n\ndomain = `1..=65535`, storage = `NonZeroUsize`"]
     pub(super) struct ReplyPayloadLimit(core::num::NonZeroUsize);
 
-    #[doc = " Builds a [`ReplyPayloadLimit`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `reply_payload_limit!(value)` uses a `const` item, checked by `cargo check`; `reply_payload_limit!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`ReplyPayloadLimit`] literal."]
     #[allow(unused_macros)]
     macro_rules! reply_payload_limit {
         (const $value: expr) => {
@@ -293,7 +291,7 @@ mod reply_payload_limit {
                 unsafe { core::num::NonZeroUsize::new_unchecked(value) }
             });
             #[cfg(target_pointer_width = "16")]
-            #[doc = " The value clamped into the domain `1..=65535`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -312,7 +310,7 @@ mod reply_payload_limit {
                 target_pointer_width = "32",
                 target_pointer_width = "64"
             ))]
-            #[doc = " The value clamped into the domain `1..=65535`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -336,7 +334,7 @@ mod reply_payload_limit {
                 });
             }
             #[cfg(target_pointer_width = "16")]
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=65535`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -377,7 +375,7 @@ mod reply_payload_limit {
                 target_pointer_width = "32",
                 target_pointer_width = "64"
             ))]
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=65535`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]

@@ -367,39 +367,21 @@ impl Maker {
         return self.ctx.cfg.wide.round.map_or(Round::default(), |it| it.0);
     }
 
-    /// What the rescaled values fill: the domain as written, or the whole
-    /// raw type.
-    fn rescale_onto(&self) -> String {
-        let ty = self.target.ident.unraw();
-        return match self.ctx.cfg.validation.domain_text() {
-            text if text.is_empty() => {
-                format!("the range of `{}`", self.el.name())
-            }
-            text => format!("the domain of `{ty}` (`{text}`)"),
-        };
-    }
-
     /// The doc line on a `Rescale` friend's `make`.
     fn rescale_friend_doc(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let by = match friend.domain_primitive() {
-            Some(_) => "typekin at expansion",
-            None => "rustc at compile time",
-        };
         let source = match &friend.via {
             Some(via) => format!(
-                "`{}` converts into `{}`, whose hull",
-                spelled(friend.ty.path()),
+                "the source converts into `{}`, whose hull",
                 spelled(via)
             ),
-            None => format!("the hull of `{}`", spelled(friend.ty.path())),
+            None => "the source's hull".to_string(),
         };
         let doc = format!(
-            " Cannot fail validation: {source} maps linearly onto {} \
-            (proven one interval by {by}).",
-            self.rescale_onto()
+            " Cannot fail validation: {source} maps linearly onto the \
+            target's domain."
         );
         return quote! { #[doc = #doc] };
     }
@@ -418,8 +400,7 @@ impl Maker {
         };
         let maps = format!(
             " Cannot fail validation: maps a `Rescale` friend's hull \
-            linearly onto {}, rounding {round}.",
-            self.rescale_onto()
+            linearly onto the type's domain, rounding {round}."
         );
         return self.fn_conv_of(
             Capability::Rescale,

@@ -554,22 +554,15 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let source = spelled(friend.ty.path());
-        let ty = self.target.ident.unraw();
-        let by = match self.within_proof(friend) {
-            WithinProof::Expanded => "typekin at expansion",
-            WithinProof::Compiled { .. } => "rustc at compile time",
-        };
         let values = match &friend.via {
             Some(via) => format!(
-                "`{source}` converts into `{}`, and every value of it",
+                "the source converts into `{}`, and every value of it",
                 spelled(via)
             ),
-            None => format!("every value of `{source}`"),
+            None => "every value of the source".to_string(),
         };
         let doc = format!(
-            " Cannot fail validation: {values} lies in the domain of `{ty}` \
-            (proven by {by})."
+            " Cannot fail validation: {values} lies in the target's domain."
         );
         return quote! { #[doc = #doc] };
     }
@@ -1128,16 +1121,16 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let ty = self.target.ident.unraw();
-        let domain = spelled(friend.domain_source());
-        let converts = match &friend.via {
-            Some(_) => format!("Converts into `{domain}`, then skips"),
-            None => "Skips".to_string(),
+        let doc = match &friend.via {
+            Some(via) => format!(
+                " Converts into `{}`, then skips each check of the target \
+                implied by its domain.",
+                spelled(via)
+            ),
+            None => " Skips each check of the target implied by the source's \
+                     domain."
+                .to_string(),
         };
-        let doc = format!(
-            " {converts} each check of `{ty}` that the domain of `{domain}` \
-            implies (decided by rustc at compile time)."
-        );
         return quote! { #[doc = #doc] };
     }
 

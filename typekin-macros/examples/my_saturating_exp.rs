@@ -7,8 +7,7 @@ mod volume {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..=100`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=100`: only the bit patterns of `1..=100` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Volume(VolumeStorage);
 
     #[doc(hidden)]
@@ -132,8 +131,7 @@ mod volume {
             return None;
         }
     }
-    #[doc = " Builds a [`Volume`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `volume!(value)` uses a `const` item, checked by `cargo check`; `volume!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Volume`] literal."]
     #[allow(unused_macros)]
     macro_rules! volume {
         (const $value: expr) => {
@@ -525,7 +523,7 @@ mod volume {
                         core::panic!("Volume: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `1..=100`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -547,7 +545,7 @@ mod volume {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..=100`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -815,7 +813,7 @@ mod volume {
         }
         impl AddRhs for Volume {
             type Output = Volume;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add(
@@ -867,7 +865,7 @@ mod volume {
             }
         }
         impl core::ops::AddAssign<Volume> for Volume {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add_assign(
@@ -879,7 +877,7 @@ mod volume {
         }
         impl SubRhs for Volume {
             type Output = Volume;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn sub(
@@ -931,7 +929,7 @@ mod volume {
             }
         }
         impl core::ops::SubAssign<Volume> for Volume {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
@@ -943,7 +941,7 @@ mod volume {
         }
         impl MulRhs for Volume {
             type Output = Volume;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn mul(
@@ -995,7 +993,7 @@ mod volume {
             }
         }
         impl core::ops::MulAssign<Volume> for Volume {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
@@ -1007,7 +1005,7 @@ mod volume {
         }
         impl DivRhs for Volume {
             type Output = Volume;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -1059,7 +1057,7 @@ mod volume {
             }
         }
         impl core::ops::DivAssign<Volume> for Volume {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..=100` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -1161,8 +1159,7 @@ mod balance {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `-50..=50`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(i16)]` enum over `-50..=50`: only the bit patterns of `-50..=50` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `i16` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `-50..=50`, storage = `#[repr(i16)]` enum"]
     pub(super) struct Balance(BalanceStorage);
 
     #[doc(hidden)]
@@ -1287,8 +1284,7 @@ mod balance {
             return None;
         }
     }
-    #[doc = " Builds a [`Balance`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `balance!(value)` uses a `const` item, checked by `cargo check`; `balance!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Balance`] literal."]
     #[allow(unused_macros)]
     macro_rules! balance {
         (const $value: expr) => {
@@ -1483,7 +1479,7 @@ mod balance {
             {
                 return <T as DivRhs>::checked_div(self, rhs);
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1680,7 +1676,7 @@ mod balance {
                         core::panic!("Balance: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `-50..=50`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1702,7 +1698,7 @@ mod balance {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `-50..=50`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1977,7 +1973,7 @@ mod balance {
         }
         impl AddRhs for Balance {
             type Output = Balance;
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add(
@@ -2029,7 +2025,7 @@ mod balance {
             }
         }
         impl core::ops::AddAssign<Balance> for Balance {
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add_assign(
@@ -2041,7 +2037,7 @@ mod balance {
         }
         impl SubRhs for Balance {
             type Output = Balance;
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn sub(
@@ -2093,7 +2089,7 @@ mod balance {
             }
         }
         impl core::ops::SubAssign<Balance> for Balance {
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
@@ -2105,7 +2101,7 @@ mod balance {
         }
         impl MulRhs for Balance {
             type Output = Balance;
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn mul(
@@ -2157,7 +2153,7 @@ mod balance {
             }
         }
         impl core::ops::MulAssign<Balance> for Balance {
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
@@ -2169,7 +2165,7 @@ mod balance {
         }
         impl DivRhs for Balance {
             type Output = Balance;
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -2195,7 +2191,7 @@ mod balance {
                 return value;
             }
             type Value = Balance;
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -2222,7 +2218,7 @@ mod balance {
             }
         }
         impl core::ops::DivAssign<Balance> for Balance {
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -2234,7 +2230,7 @@ mod balance {
         }
         impl core::ops::Neg for Balance {
             type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `-50..=50` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn neg(self) -> Self::Output {

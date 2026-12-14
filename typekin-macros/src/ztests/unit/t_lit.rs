@@ -166,10 +166,20 @@ mod tests {
     }
 
     #[test]
+    fn literal_doc_names_the_type_without_usage_instructions() {
+        let source = "struct Port(u16);";
+        let definition = definition_of(source);
+
+        assert!(definition.contains("[`Port`] literal."), "{source}");
+        assert!(!definition.contains("cargo check"), "{source}");
+    }
+
+    #[test]
     fn generic_type_without_defaults_rejects_the_plain_form() {
         let source = "struct Tagged<D>(u32);";
         let definition = definition_of(source);
 
+        assert!(!definition.contains("cargo check"), "{source}");
         assert!(
             definition.contains(
                 "($ value : expr) => { :: core :: compile_error ! (\"`tagged!` \

@@ -231,11 +231,9 @@ pub struct Even(u8);
 
 ### Documentation
 
-- Proven items carry the doc line "Cannot fail validation: every result lies in the domain `…` at every pointer width
-  (proven by typekin at expansion)", with the API domain as written, and only where the proof also holds over it (ADR
-  0006). Infallibility is caller-visible API. `Shl`, `ShlAssign`, `Shr` and `ShrAssign` get the line where proven. An
-  enumerated entry's items say "Cannot fail validation: every result [lies in the domain `…` and] is accepted by
-  `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)".
+- Proven items carry the doc line "Cannot fail validation: every result lies in the type's domain." The line sits on the
+  wrapper's own items, so it names neither the type nor the domain expression or proof method. The proof must also hold
+  over the API domain (ADR 0006). This applies equally to enumerated entries, shifts and shift assignments.
 
 ## Evidence
 

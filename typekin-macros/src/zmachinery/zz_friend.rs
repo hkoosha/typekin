@@ -946,8 +946,7 @@ impl RuntimeProtocol {
         return quote! { pub struct #token; };
     }
 
-    /// The runtime's per-wrapper trait `name` under the token (`Unary`,
-    /// `Shift`).
+    /// The runtime's per-wrapper trait `name` under the token.
     pub(crate) fn tokened(
         &self,
         name: &str,

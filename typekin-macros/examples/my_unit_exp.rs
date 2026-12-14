@@ -9,7 +9,7 @@ mod unit {
     #[doc = " Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and"]
     #[doc = " `Hash` are generated. Queries the domain decides, such as `is_nan` and"]
     #[doc = " `is_finite`, return constants."]
-    #[doc = "\n# Domain\n\nValid values: `0.0..=1.0`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    #[doc = "\n\ndomain = `0.0..=1.0`, storage = `f64`"]
     pub struct Unit(f64);
 
     #[doc(hidden)]
@@ -50,8 +50,7 @@ mod unit {
             TYPEKIN_LIT_AC7349EBBED4D348
         }};
     }
-    #[doc = " Builds a [`Unit`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `unit!(value)` uses a `const` item, checked by `cargo check`; `unit!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Unit`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_unit_ac7349ebbed4d348 as unit;
@@ -187,19 +186,19 @@ mod unit {
             ) -> Option<Self::Value>;
         }
         impl Unit {
-            #[doc = " Always `false`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
             #[must_use]
             #[inline(always)]
             pub const fn is_nan(self) -> bool {
                 return false;
             }
-            #[doc = " Always `true`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `true`: every value in the type's domain is finite."]
             #[must_use]
             #[inline(always)]
             pub const fn is_finite(self) -> bool {
                 return true;
             }
-            #[doc = " Always `false`: every value in the domain `0.0..=1.0` answers alike (decided by typekin at expansion)."]
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
             #[must_use]
             #[inline(always)]
             pub const fn is_infinite(self) -> bool {
@@ -700,7 +699,7 @@ mod unit {
             pub const DOMAIN: &'static str = "0.0..=1.0";
             pub const MIN: Self = Self(0.0);
             pub const MAX: Self = Self(1.0);
-            #[doc = " The value clamped into the domain `0.0..=1.0`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]

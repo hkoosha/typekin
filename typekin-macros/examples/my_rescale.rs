@@ -1,9 +1,7 @@
 //! Rescaling and clamping: `_(Source) -> Rescale` maps the hull of the
 //! source's domain linearly onto the target's, rounding half away from zero
-//! (or as `round` says), without validation: both hulls are one interval,
-//! proven by typekin at expansion (primitives) or by rustc at compile time
-//! (typekin wrappers). Every wrapper whose domain is one interval also gets
-//! `make_clamped` and, for integers, `from_f64_clamped`.
+//! (or as `round` says). Both domains must be single intervals.
+//! The examples also show `make_clamped` and `from_f64_clamped`.
 
 /// A colour channel, every `u8`.
 #[typekin::integral(domain = ..=255, with = human_readable)]

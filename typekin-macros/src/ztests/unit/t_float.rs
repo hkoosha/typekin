@@ -1205,8 +1205,7 @@ mod tests {
 
         assert!(
             expansion.contains(
-                "\" Always `false`: every value in the domain `0.0..=1.0` \
-                answers alike (decided by typekin at expansion).\""
+                "\" Always `false`: no value in the type's domain is NaN.\""
             ),
             "{expansion}"
         );
@@ -1216,6 +1215,32 @@ mod tests {
                 false ; }"
             ),
             "{expansion}"
+        );
+    }
+
+    #[test]
+    fn type_summary_merges_touching_float_intervals() {
+        let input = "domain = 1.0..2.0 | 2.0..4.0";
+        let summary = resolved(input, F::F032).validation.summary();
+        assert_eq!(summary.as_deref(), Some("`1.0..4.0`"), "{input}");
+    }
+
+    #[test]
+    fn decided_queries_refer_to_the_type_instead_of_repeating_the_range() {
+        let input = "domain = 1.0..2.0 | 2.0..4.0";
+        let expansion = expansion_of(input, F::F032);
+
+        assert!(
+            expansion.contains(
+                "Always `true`: every value in the type's domain is finite."
+            ),
+            "{input}"
+        );
+        assert!(
+            expansion.contains(
+                "Always `false`: no value in the type's domain has a negative sign."
+            ),
+            "{input}"
         );
     }
 

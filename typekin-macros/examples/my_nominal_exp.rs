@@ -316,8 +316,7 @@ mod header_words {
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
-    #[doc = "\n# Domain\n\nValid values: `5..=15`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `5..=15`: only the bit patterns of `5..=15` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `5..=15`, storage = `#[repr(u8)]` enum"]
     pub(super) struct HeaderWords(HeaderWordsStorage);
 
     #[doc(hidden)]
@@ -352,8 +351,7 @@ mod header_words {
             return None;
         }
     }
-    #[doc = " Builds a [`HeaderWords`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `header_words!(value)` uses a `const` item, checked by `cargo check`; `header_words!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`HeaderWords`] literal."]
     #[allow(unused_macros)]
     macro_rules! header_words {
         (const $value: expr) => {

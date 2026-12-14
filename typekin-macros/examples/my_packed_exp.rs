@@ -10,8 +10,7 @@ mod page_id {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `1..`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `1..=255`: only the bit patterns of `1..=255` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `1..`, storage = `#[repr(u8)]` enum"]
     pub struct PageId(PageIdStorage);
 
     #[doc(hidden)]
@@ -328,8 +327,7 @@ mod page_id {
             TYPEKIN_LIT_31064660153B11B4
         }};
     }
-    #[doc = " Builds a [`PageId`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `page_id!(value)` uses a `const` item, checked by `cargo check`; `page_id!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`PageId`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_page_id_31064660153b11b4 as page_id;
@@ -545,7 +543,7 @@ mod page_id {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -903,7 +901,7 @@ mod page_id {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -913,7 +911,7 @@ mod page_id {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1401,7 +1399,7 @@ mod page_id {
                         core::panic!("PageId: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `1..`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1415,7 +1413,7 @@ mod page_id {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `1..`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -1713,7 +1711,7 @@ mod page_id {
                 return value;
             }
             type Value = PageId;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_add(
@@ -1767,7 +1765,7 @@ mod page_id {
                 return value;
             }
             type Value = PageId;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_add(
@@ -1921,7 +1919,7 @@ mod page_id {
                 return value;
             }
             type Value = PageId;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
@@ -2321,7 +2319,7 @@ mod page_id {
         }
         impl BitOrRhs for PageId {
             type Output = PageId;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
@@ -2335,7 +2333,7 @@ mod page_id {
                 return value;
             }
             type Value = PageId;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
@@ -2362,7 +2360,7 @@ mod page_id {
             }
         }
         impl core::ops::BitOrAssign<PageId> for PageId {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
@@ -2377,7 +2375,7 @@ mod page_id {
             T: Bit + Seal,
         {
             type Output = PageId;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
@@ -2391,7 +2389,7 @@ mod page_id {
                 return value;
             }
             type Value = PageId;
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
@@ -2418,7 +2416,7 @@ mod page_id {
             }
         }
         impl core::ops::BitOrAssign<u8> for PageId {
-            #[doc = " Cannot fail validation: every result lies in the domain `1..` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
@@ -2735,8 +2733,7 @@ mod version {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
-    #[doc = "\n# Domain\n\nValid values: `..64`. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
-    #[doc = "\n# Layout\n\nStored as a `#[repr(u8)]` enum over `0..=63`: only the bit patterns of `0..=63` are valid. Building it from other bits (`transmute`, FFI, `bytemuck`) is undefined behavior, and rustc's `improper_ctypes` lints do not flag this type: pass the raw `u8` across FFI and build it with `try_make`. `storage = default` keeps the primitive."]
+    #[doc = "\n\ndomain = `..64`, storage = `#[repr(u8)]` enum"]
     pub struct Version(VersionStorage);
 
     #[doc(hidden)]
@@ -2862,8 +2859,7 @@ mod version {
             TYPEKIN_LIT_AAF8C3070A588F18
         }};
     }
-    #[doc = " Builds a [`Version`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `version!(value)` uses a `const` item, checked by `cargo check`; `version!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`Version`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_version_aaf8c3070a588f18 as version;
@@ -3079,7 +3075,7 @@ mod version {
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3269,7 +3265,7 @@ mod version {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3279,7 +3275,7 @@ mod version {
             ) -> Self {
                 return Self::_proven(Self::raw(self).unbounded_shr(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3380,7 +3376,7 @@ mod version {
             ) -> u8 {
                 return Self::raw(self).abs_diff(Self::raw(rhs));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3392,7 +3388,7 @@ mod version {
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3404,7 +3400,7 @@ mod version {
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3418,7 +3414,7 @@ mod version {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3443,7 +3439,7 @@ mod version {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3453,7 +3449,7 @@ mod version {
             ) -> Self {
                 return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3723,7 +3719,7 @@ mod version {
                     None => None,
                 };
             }
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3945,7 +3941,7 @@ mod version {
                         core::panic!("Version: value outside the stored range")
                     }
                 });
-            #[doc = " The value clamped into the domain `..64`: the value itself where it is valid, else the nearer end."]
+            #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -3959,7 +3955,7 @@ mod version {
                     }
                 });
             }
-            #[doc = " The value rounded half away from zero, then clamped into the domain `..64`; `None` only for NaN, and the infinities clamp to the ends."]
+            #[doc = " Rounds half away from zero, then clamps to the type's domain. Returns `None` only for NaN."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -4368,7 +4364,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -4422,7 +4418,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
@@ -4563,7 +4559,7 @@ mod version {
         }
         impl DivRhs for Version {
             type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -4577,7 +4573,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -4604,7 +4600,7 @@ mod version {
             }
         }
         impl core::ops::DivAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -4619,7 +4615,7 @@ mod version {
             T: Math + Seal,
         {
             type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
@@ -4633,7 +4629,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_div(
@@ -4660,7 +4656,7 @@ mod version {
             }
         }
         impl core::ops::DivAssign<u8> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -4672,7 +4668,7 @@ mod version {
         }
         impl RemRhs for Version {
             type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -4686,7 +4682,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -4713,7 +4709,7 @@ mod version {
             }
         }
         impl core::ops::RemAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -4728,7 +4724,7 @@ mod version {
             T: Math + Seal,
         {
             type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
@@ -4742,7 +4738,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
@@ -4769,7 +4765,7 @@ mod version {
             }
         }
         impl core::ops::RemAssign<u8> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -4781,7 +4777,7 @@ mod version {
         }
         impl BitAndRhs for Version {
             type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -4795,7 +4791,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -4822,7 +4818,7 @@ mod version {
             }
         }
         impl core::ops::BitAndAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -4837,7 +4833,7 @@ mod version {
             T: Bit + Seal,
         {
             type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
@@ -4851,7 +4847,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
@@ -4878,7 +4874,7 @@ mod version {
             }
         }
         impl core::ops::BitAndAssign<u8> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
@@ -4890,7 +4886,7 @@ mod version {
         }
         impl BitOrRhs for Version {
             type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
@@ -4904,7 +4900,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
@@ -4931,7 +4927,7 @@ mod version {
             }
         }
         impl core::ops::BitOrAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
@@ -4996,7 +4992,7 @@ mod version {
         }
         impl BitXorRhs for Version {
             type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitxor(
@@ -5010,7 +5006,7 @@ mod version {
                 return value;
             }
             type Value = Version;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn checked_bitxor(
@@ -5037,7 +5033,7 @@ mod version {
             }
         }
         impl core::ops::BitXorAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
@@ -5125,7 +5121,7 @@ mod version {
         }
         impl core::ops::Shr<u32> for Version {
             type Output = Self;
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr(
@@ -5138,7 +5134,7 @@ mod version {
             }
         }
         impl core::ops::ShrAssign<u32> for Version {
-            #[doc = " Cannot fail validation: every result lies in the domain `..64` at every pointer width (proven by typekin at expansion)."]
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
@@ -7014,7 +7010,7 @@ mod page_header {
 
     #[allow(unused_imports)]
     use super::*;
-    #[doc = " The field values of [`PageHeader`], for `make` and `fields`."]
+    #[doc = " The field values of [`PageHeader`]."]
     #[derive(
         ::core::clone::Clone,
         ::core::marker::Copy,

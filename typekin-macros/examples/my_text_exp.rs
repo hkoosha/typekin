@@ -6,7 +6,6 @@ mod my_tag {
     #[derive(::core::clone::Clone)]
     pub struct MyTag(String);
 
-    #[doc = " A literal that [`MyTag`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -43,8 +42,7 @@ mod my_tag {
             }
         };
     }
-    #[doc = " Builds a [`MyTag`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `my_tag!(value)` uses a `const` item, checked by `cargo check`; `my_tag!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`MyTag`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_tag_d7124a1c67cda21a as my_tag;
@@ -589,7 +587,6 @@ mod my_stage {
     #[doc = " macro work in constants."]
     pub struct MyStage(&'static str);
 
-    #[doc = " A literal that [`MyStage`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -626,8 +623,7 @@ mod my_stage {
             }
         };
     }
-    #[doc = " Builds a [`MyStage`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `my_stage!(value)` uses a `const` item, checked by `cargo check`; `my_stage!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`MyStage`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_stage_bc0c749263618b60 as my_stage;
@@ -890,7 +886,6 @@ mod my_label {
     #[doc = " Text in a shared allocation: a clone does not copy it."]
     pub struct MyLabel(std::sync::Arc<str>);
 
-    #[doc = " A literal that [`MyLabel`]'s validation admits; only its literal check builds one."]
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -948,8 +943,7 @@ mod my_label {
             value
         }};
     }
-    #[doc = " Builds a [`MyLabel`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `my_label!(value)` uses a `const` item, checked by `cargo check`; `my_label!(const value)` uses an inline `const` block."]
+    #[doc = " A compile-time checked [`MyLabel`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_label_2da2ce22ee565904 as my_label;

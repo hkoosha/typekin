@@ -400,7 +400,7 @@ impl Maker {
 
     /// `try_map`, and `map` where an invalid mapped value may panic: `map`
     /// returns `Self`, and ingress keeps its own panic message. Under `rt`
-    /// the runtime's `TryMap` and `Map` provide them (`make_rt_map`).
+    /// the runtime's `TryMap` and `Map` provide them (`make_rt_forwards`).
     pub(crate) fn make_map(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
             return TokenStream::new();
@@ -847,6 +847,10 @@ impl Maker {
         return made.unwrap_or_default();
     }
 
+    pub(crate) fn clamped_doc(&self) -> &'static str {
+        return " Clamps the value to the type's domain.";
+    }
+
     /// `from_f64_clamped(value) -> Option<Self>` on integers: `value`
     /// rounded half away from zero and clamped as `make_clamped` clamps,
     /// `None` only for NaN. Generated where `make_clamped` can be.
@@ -865,12 +869,8 @@ impl Maker {
                 } = FnAttrs::of(self.storage.write_panics(), Output::Value);
                 let konst =
                     Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
-                let doc = format!(
-                    " The value rounded half away from zero, then clamped into \
-                    the domain `{}`; `None` only for NaN, and the infinities \
-                    clamp to the ends.",
-                    self.ctx.cfg.validation.domain_text(),
-                );
+                let doc = " Rounds half away from zero, then clamps to the \
+                           type's domain. Returns `None` only for NaN.";
                 // Below 2^52 in magnitude the whole part converts exactly
                 // through `i64`; above, every `f64` is whole already.
                 quote! {
@@ -926,11 +926,7 @@ impl Maker {
                 } = FnAttrs::of(self.storage.write_panics(), Output::Value);
                 let konst =
                     Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
-                let doc = format!(
-                    " The value clamped into the domain `{}`: the value itself where \
-                    it is valid, else the nearer end.",
-                    self.ctx.cfg.validation.domain_text(),
-                );
+                let doc = self.clamped_doc();
                 quote! {
                     #[doc = #doc]
                     #must_use

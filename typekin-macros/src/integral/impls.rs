@@ -33,6 +33,7 @@ use crate::zmachinery::rt::base::{
     Conversions,
     DomainConsts,
 };
+use crate::zmachinery::rt::rows::MathOps;
 use crate::zmachinery::zz_friend::{
     Capability,
     assert_copy,
@@ -758,41 +759,11 @@ impl Maker {
         });
     }
 
-    /// The runtime's `TryMap`, and `Map` where `map` validates in every
-    /// build (`rt_map`): their default methods are `try_map` and `map`.
-    pub(crate) fn make_rt_map(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt.as_ref()
-        else {
-            return TokenStream::new();
-        };
-        if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
-            return TokenStream::new();
-        }
-
-        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
-        let try_map =
-            self.impl_trait(is_konst, rt.item("TryMap"), TokenStream::new());
-        let map = self.rt_map().then(|| {
-            self.impl_trait(is_konst, rt.item("Map"), TokenStream::new())
-        });
-        return quote! {
-            #try_map
-            #map
-        };
-    }
-
     /// The runtime's `TryIntoPrim` (`rt_conversions`): its default methods
     /// convert the raw value. Where the wrapper's domain makes a target
     /// lossless that the raw type is not, at a pointer width, the method
     /// is overridden there with the plain cast.
-    pub(crate) fn make_rt_conversions(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt.as_ref()
-        else {
-            return TokenStream::new();
-        };
-        if !self.ctx.cfg.rt_conversions() {
-            return TokenStream::new();
-        }
+    pub(crate) fn rt_conversion_overrides(&self) -> TokenStream {
         let raw_fn = &self.ctx.raw_fn;
         let mut overrides = TokenStream::new();
         for target in Num::items() {
@@ -812,11 +783,7 @@ impl Maker {
                 }
             };
         }
-        return self.impl_trait(
-            self.ctx.cfg.konst_for(&[Konsts::Rt]),
-            rt.item("TryIntoPrim"),
-            overrides,
-        );
+        return overrides;
     }
 
     /// The runtime's `Counter` (`rt_counter`): its default methods check
@@ -1028,9 +995,9 @@ impl Maker {
             || (!plain && arithmetic_panics(slot.arithmetic, operator));
     }
 
-    /// Checked forms in `OPS` order. Runtime binary forms dispatch through
-    /// `{Op}Rhs` even for proof overrides. A unary or shift proof instead
-    /// needs an inherent body, not the runtime's per-wrapper default.
+    /// Select runtime dispatch and checked extensions together. Binary
+    /// forms use `{Op}Rhs` even for proof overrides. A unary or shift
+    /// proof instead needs an inherent checked body.
     pub(crate) fn operator_checked_forms(
         &self,
         out: &mut CheckedItems<'_>,
@@ -1038,28 +1005,30 @@ impl Maker {
     ) {
         let runtime =
             self.ctx.friends.runtime().filter(|_| self.rt_operators());
+        let mut aspects = None;
+        let mut operations = MathOps::default();
         for operator in OPS {
-            if !self.has_checked_form(operator) {
+            let Some(first) = self.ctx.cfg.slots.of(operator.op).first()
+            else {
                 continue;
-            }
-            let per_wrapper = (!operator.kind.has_operand()).then(|| {
-                self.ctx
-                    .cfg
-                    .slots
-                    .of(operator.op)
-                    .first()
-                    .expect("a checked form has its operator")
-            });
+            };
+            let per_wrapper = (!operator.kind.has_operand()).then_some(first);
+            let checked = self.has_checked_form(operator);
             if let Some(runtime) = runtime
                 && per_wrapper.is_none_or(|slot| self.rt_plain(operator, slot))
             {
-                let name = format!("Checked{}", operator.trait_name);
-                self.append_trait(
-                    self.rhs_konst(operator),
-                    runtime.tokened(&name),
-                    TokenStream::new(),
-                    impls,
-                );
+                // Binary slots need Aspects for their output even when
+                // every body is overridden and no checked form is enabled.
+                aspects = Some(runtime);
+                match operator.kind {
+                    OpKind::Unary => operations.unary = true,
+                    OpKind::Shift => operations.shift = true,
+                    OpKind::Arith | OpKind::Bitwise => {}
+                }
+                operations.checked[operator.op as usize] = checked;
+                continue;
+            }
+            if !checked {
                 continue;
             }
             let name = self.ctx.names.get(IntegralName::from(operator.checked));
@@ -1069,6 +1038,9 @@ impl Maker {
                 }
                 None => self.rhs_checked_form(operator, &name, &mut out.tokens),
             }
+        }
+        if let Some(runtime) = aspects {
+            impls.extend(self.make_rt_operators(runtime, operations));
         }
     }
 

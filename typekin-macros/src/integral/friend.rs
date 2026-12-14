@@ -40,6 +40,7 @@ use crate::integral::profile::{
     Slot,
 };
 use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::rt::rows::MathOps;
 use crate::zmachinery::zz_friend::{
     Capability,
     Construction,
@@ -1598,40 +1599,16 @@ impl Maker {
         };
     }
 
-    /// The operand adapters need `Aspects` for their output even when
-    /// every computation is overridden. Unary and shift only need it
-    /// for runtime bodies.
-    fn rt_routes(
-        &self,
-        kind: Option<OpKind>,
-    ) -> bool {
-        return OPS
-            .iter()
-            .filter(|it| kind.is_none_or(|kind| it.kind == kind))
-            .any(|operator| {
-                let slots = self.ctx.cfg.slots.of(operator.op);
-                return if operator.kind.has_operand() {
-                    self.rt_operators() && !slots.is_empty()
-                }
-                else {
-                    slots.iter().any(|slot| self.rt_plain(operator, slot))
-                };
-            });
-    }
-
     /// The wrapper's runtime aspects and what they need (ADR 0038):
     /// `Aspects`, `Reported` under `checked`, `Saturation` for saturating
-    /// arithmetic, the `produce` callback's `Producer`, and `Unary` and
-    /// `Shift` where their operators compute as the runtime does.
-    pub(crate) fn make_rt_operators(&self) -> TokenStream {
-        let (Some(rt), Some(runtime)) =
-            (self.ctx.cfg.rt.as_ref(), self.ctx.friends.runtime())
-        else {
-            return TokenStream::new();
-        };
-        if !self.rt_routes(None) {
-            return TokenStream::new();
-        }
+    /// arithmetic, the `produce` callback's `Producer`, and the wrapper's
+    /// single `TypekinMath` selection.
+    pub(crate) fn make_rt_operators(
+        &self,
+        runtime: &RuntimeProtocol,
+        operations: MathOps,
+    ) -> TokenStream {
+        let rt = &runtime.rt;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
         let arithmetic = match self.num {
             Num::Float(_) => None,
@@ -1662,26 +1639,31 @@ impl Maker {
                     self.saturation_consts(),
                 );
             });
-        let mut stream = quote! {
+        let math = (operations != MathOps::default()).then(|| {
+            let selection = match MathOps::ALIASES
+                .iter()
+                .find(|(_, ops)| *ops == operations)
+            {
+                Some((name, _)) => rt.item(name),
+                None => {
+                    let ops = rt.item("MathOps");
+                    let flags = operations.flags();
+                    quote! { #ops<#(#flags),*> }
+                }
+            };
+            return self.impl_trait(
+                false,
+                runtime.tokened("TypekinMath"),
+                quote! { type Operations = #selection; },
+            );
+        });
+        return quote! {
             #producer
             #aspects
             #reported
             #saturation
+            #math
         };
-        for (kind, name) in [
-            (OpKind::Unary, "Unary"),
-            (OpKind::Shift, "Shift"),
-        ] {
-            if self.rt_routes(Some(kind)) {
-                self.append_trait(
-                    is_konst,
-                    runtime.tokened(name),
-                    TokenStream::new(),
-                    &mut stream,
-                );
-            }
-        }
-        return stream;
     }
 
     /// The runtime's `Produce` of the root's `produce`: `Validated`,
