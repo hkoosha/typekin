@@ -31,7 +31,10 @@ use crate::text::methods::{
     TextSite,
 };
 use crate::text::owner::TextOwner;
-use crate::zmachinery::rt::base::BaseParts;
+use crate::zmachinery::rt::base::{
+    BaseParts,
+    Conversions,
+};
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -917,6 +920,7 @@ impl TextMaker {
         let parts = BaseParts {
             raw: self.raw.clone(),
             error: self.error.clone(),
+            conversions: &Conversions::NONE,
             try_construct: (
                 None,
                 quote! {
@@ -1209,8 +1213,7 @@ impl TextMaker {
     }
 
     /// The literal macro, when generated: `tag!("draft")` checks the
-    /// literal with the hidden check in a `const` and builds the value at
-    /// runtime from its proof.
+    /// literal with the hidden check in a `const` and builds from its proof.
     fn lit_macro(
         &self,
         visibility: &syn::Visibility,

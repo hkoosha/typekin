@@ -117,6 +117,15 @@ mod operators {
     }
 
     #[test]
+    fn no_checked_subtraction_without_an_operand() {
+        #[typekin::point(without = self_math)]
+        struct Stamp(u32);
+
+        assert_not_impl!(Stamp: core::ops::Sub<Stamp>);
+        assert_no_method!(Stamp, checked_sub);
+    }
+
+    #[test]
     fn wrapping_division_by_zero_is_none() {
         let one = Cycle::make(1);
 

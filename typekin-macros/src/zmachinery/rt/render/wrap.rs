@@ -9,10 +9,13 @@ use proc_macro2::{
 };
 use quote::format_ident;
 
-use crate::integral::items::into_trait;
 use crate::text::methods::{
     TextGroup,
     TextSite,
+};
+use crate::zmachinery::rt::base::{
+    CONVERSION_ALIASES,
+    primitive_suffix,
 };
 use crate::zmachinery::rt::render::num::Assoc;
 use crate::zmachinery::rt::render::traits::{
@@ -377,12 +380,65 @@ fn row_wrapper(
     };
 }
 
-/// One opt-in per primitive: a caller's own `From` must not add a method.
+/// A boolean per target avoids generic const expressions in trait bounds.
+/// Each `Supports` impl fixes just its own slot to `true`.
+fn conversions() -> TokenStream {
+    let parameter =
+        |it: Num| format_ident!("{}", it.name().to_ascii_uppercase());
+    let declaration = |it| {
+        let name = parameter(it);
+        quote! { const #name: bool }
+    };
+    let parameters = Num::items().map(declaration);
+    let supports = Num::items().map(|target| {
+        let free = Num::items().filter(|it| *it != target).map(declaration);
+        let slots = Num::items().map(|it| {
+            if it == target {
+                return quote! { true };
+            }
+            let name = parameter(it);
+            return quote! { #name };
+        });
+        return quote! {
+            impl<#(#free),*> Supports<#target> for Targets<#(#slots),*> {}
+        };
+    });
+    let aliases = CONVERSION_ALIASES.iter().map(|(name, targets)| {
+        let name = format_ident!("{name}");
+        let definitions = targets.grouped().map(|(cfg, slots)| {
+            quote! {
+                #cfg
+                pub type #name = super::Targets<#(#slots),*>;
+            }
+        });
+        return quote! { #(#definitions)* };
+    });
+    return quote! {
+        /// Lossless targets of `Typekin::Conversions`, one boolean per
+        /// primitive. Prefer the aliases in `conversions` when applicable.
+        pub struct Targets<#(#parameters),*>;
+
+        /// A conversion descriptor that enables the named conversion to `P`.
+        pub trait Supports<P> {}
+
+        #(#supports)*
+
+        /// Common `Typekin::Conversions` sets. `None` selects no targets,
+        /// `All` selects every target, and a primitive's alias (e.g. `U32`)
+        /// selects every exact conversion from that primitive on this target.
+        pub mod conversions {
+            #(#aliases)*
+        }
+    };
+}
+
+/// Both the descriptor and `Into` are required: a caller's own `From`
+/// alone must not add a named method.
 fn into_prim(
     variant: Variant,
     target: Num,
 ) -> (Ident, TokenStream) {
-    let name = format_ident!("{}", into_trait(target));
+    let name = format_ident!("Into{}", primitive_suffix(target));
     let method = format_ident!("into_{}", target.name());
     let target = format_ident!("{}", target.name());
     let konst = variant.konst();
@@ -411,6 +467,12 @@ fn into_prim(
                 return <Self as ::core::convert::Into<#target>>::into(self);
             }
         }
+
+        #konst impl<W> #name for W
+        where
+            W: #typekin + #into,
+            W::Conversions: Supports<#target>,
+        {}
     };
     return (name, tokens);
 }
@@ -605,6 +667,7 @@ pub(crate) fn wrappers(
             return row_wrapper(it, wrapper, variant);
         });
     });
+    let conversions = conversions();
     let try_into = try_into_prim(variant);
     let counter = counter(variant);
     let text = text(variant);
@@ -632,6 +695,7 @@ pub(crate) fn wrappers(
     let tokens = quote! {
         #(#rows)*
 
+        #conversions
         #into
 
         #try_into

@@ -115,7 +115,7 @@ mod __display_name {
         }};
     }
     #[doc = " Builds a [`DisplayName`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `display_name!(value)` checks it in a `const` item, checked by `cargo check`; `display_name!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc = " `display_name!(value)` uses a `const` item, checked by `cargo check`; `display_name!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use __typekin_display_name_ac86493abc635733 as display_name;
@@ -657,7 +657,7 @@ mod __tool_id {
         };
     }
     #[doc = " Builds a [`ToolId`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `tool_id!(value)` checks it in a `const` item, checked by `cargo check`; `tool_id!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc = " `tool_id!(value)` uses a `const` item, checked by `cargo check`; `tool_id!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use __typekin_tool_id_681d021f854a390f as tool_id;
@@ -1189,7 +1189,7 @@ mod __field_value {
         };
     }
     #[doc = " Builds a [`FieldValue`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `field_value!(value)` checks it in a `const` item, checked by `cargo check`; `field_value!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc = " `field_value!(value)` uses a `const` item, checked by `cargo check`; `field_value!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use __typekin_field_value_224bdce887bda329 as field_value;
@@ -1724,7 +1724,7 @@ mod __label {
         }};
     }
     #[doc = " Builds a [`Label`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `label!(value)` checks it in a `const` item, checked by `cargo check`; `label!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc = " `label!(value)` uses a `const` item, checked by `cargo check`; `label!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use __typekin_label_510ae418f352e24e as label;

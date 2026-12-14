@@ -54,6 +54,7 @@ generated code, proof, or consumer needs `typekin-rt` without `with = rt`.
 pub trait Typekin: Sized {
     type Raw;
     type Error;
+    type Conversions;
     const FAILURE_VALUE: &'static str;
     const FAILURE_RESULT: &'static str;
     const FAILURE_MAP: &'static str;
@@ -124,9 +125,13 @@ pub trait Construct: Typekin {
 
 ### Lossless numeric conversions
 
-- For each lossless target selected by the conversion flags, held domain and pointer width (ADR 0018), the macro emits a
-  concrete `From<W> for P` containing the raw cast and an empty impl of the target's extension trait at exactly the same
-  widths. For example:
+- The macro computes exact casts once from the held API domain and pointer width (ADR 0018). With `into` enabled, each
+  exact target gets `From<W> for P` containing the raw cast. The same selection supplies one associated type,
+  `Typekin::Conversions`. With `without = into`, and on text, it is `rt::conversions::None`.
+
+- `rt::Targets` has one const boolean per primitive in `Num::items()` order. `rt::Supports<P>` fixes only the slot for
+  `P` to `true`; this works on stable without a generic const expression. The runtime provides the extension impls, for
+  example:
 
   ``` rust
   pub trait IntoU64: Typekin + Into<u64> {
@@ -135,11 +140,23 @@ pub trait Construct: Typekin {
           <Self as core::convert::Into<u64>>::into(self)
       }
   }
+
+  impl<W: Typekin + Into<u64>> IntoU64 for W
+  where
+      W::Conversions: Supports<u64>,
+  {}
   ```
 
-  Core supplies `Into` from `From`; there is no second conversion impl or call back into the named method. A
-  hand-written conversion alone does not enable `into_u64`. Without `rt`, the inherent `const fn into_u64` does the cast
-  and `From` calls it.
+- `rt::conversions` names the sets `All`, `None`, and one per primitive (`U32`, `Isize`, …). The macro chooses an alias
+  only if all pointer widths agree with it. Otherwise it writes `Targets<…>` once per distinct selection, gated by
+  pointer width. The descriptor is a type, not a field or a runtime check. Both the aliases and their selection come
+  from the same table. A hand-written `Typekin` impl specifies its own descriptor.
+
+- A bound cannot make `W` local to the runtime for `From<W> for u64` or `FromStr for W`. Those impls stay in the
+  wrapper's crate. The runtime owns `IntoU64`, so its blanket impl is legal. Under `rt_nightly` it is a `const impl`
+  with conditional const bounds on `Typekin` and `Into`; `Supports` is only a type-level predicate. Core supplies `Into`
+  from `From`; there is no second conversion impl or call back into the named method. A hand-written conversion alone
+  does not enable `into_u64`. Without `rt`, the inherent `const fn into_u64` does the cast and `From` calls it.
 
 - This is independent of `TryIntoPrim` and its lossless overrides. `limit` retains its lossless methods without the
   fallible group, and bitflag values can opt into integer targets without getting float methods. Core's blanket
@@ -766,7 +783,8 @@ s, about 0.5 ms per target. The emitted tokens are unchanged.
 - Panics in runtime code go through `fail`, an `Option::expect` on `None`; assembly comparisons of `rt` cases compare
   against the same.
 - Profile marker traits keep the profile's name. A moved forward group includes every checked twin; checked operator
-  names and lossless conversions have individual opt-ins. Generic code can require, for example, `T: rt::IntoU64`.
+  names have individual opt-ins; one conversion descriptor selects the lossless names. Generic code can require, for
+  example, `T: rt::IntoU64`.
 - Every runtime change is a table change in `typekin-macros` followed by `just rt-gen`; the e2e `fx_rt*` modules check
   the same behavior with and without `rt` (ADR 0039).
 - Grouped choices share dispatch headers, not proofs. A runtime binary operator has one covered forward instead of one

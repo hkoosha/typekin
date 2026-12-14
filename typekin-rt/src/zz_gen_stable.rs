@@ -29,6 +29,8 @@ pub trait Typekin: Sized {
     type Raw;
     /// What `try_construct` rejects with, as the type's `try_make` does.
     type Error;
+    /// Lossless named conversions: a `conversions` alias or `Targets`. Use `conversions::None` to opt out, even with manual `From` impls.
+    type Conversions;
     /// Validation rejected a raw value on ingress: `Port: value not in 1..=1023`.
     const FAILURE_VALUE: &'static ::core::primitive::str;
     /// Validation rejected the result of a named operation: `Port: operation result not in 1..=1023`.
@@ -3574,6 +3576,926 @@ pub trait CoreAsciiNonConst:
         );
     }
 }
+/// Lossless targets of `Typekin::Conversions`, one boolean per
+/// primitive. Prefer the aliases in `conversions` when applicable.
+pub struct Targets<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+>;
+/// A conversion descriptor that enables the named conversion to `P`.
+pub trait Supports<P> {}
+impl<
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::usize>
+    for Targets<
+        true,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::isize>
+    for Targets<
+        USIZE,
+        true,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::u8>
+    for Targets<
+        USIZE,
+        ISIZE,
+        true,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::u16>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        true,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::u32>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        true,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::u64>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        true,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::u128>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        true,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::i8>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        true,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::i16>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        true,
+        I32,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::i32>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        true,
+        I64,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I128: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::i64>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        true,
+        I128,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const F32: bool,
+    const F64: bool,
+> Supports<::core::primitive::i128>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        true,
+        F32,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F64: bool,
+> Supports<::core::primitive::f32>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        true,
+        F64,
+    >
+{
+}
+impl<
+    const USIZE: bool,
+    const ISIZE: bool,
+    const U8: bool,
+    const U16: bool,
+    const U32: bool,
+    const U64: bool,
+    const U128: bool,
+    const I8: bool,
+    const I16: bool,
+    const I32: bool,
+    const I64: bool,
+    const I128: bool,
+    const F32: bool,
+> Supports<::core::primitive::f64>
+    for Targets<
+        USIZE,
+        ISIZE,
+        U8,
+        U16,
+        U32,
+        U64,
+        U128,
+        I8,
+        I16,
+        I32,
+        I64,
+        I128,
+        F32,
+        true,
+    >
+{
+}
+/// Common `Typekin::Conversions` sets. `None` selects no targets,
+/// `All` selects every target, and a primitive's alias (e.g. `U32`)
+/// selects every exact conversion from that primitive on this target.
+pub mod conversions {
+    pub type None = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+    >;
+    pub type All = super::Targets<
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+    >;
+    #[cfg(target_pointer_width = "16")]
+    pub type Usize = super::Targets<
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+    >;
+    #[cfg(target_pointer_width = "32")]
+    pub type Usize = super::Targets<
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+    >;
+    #[cfg(target_pointer_width = "64")]
+    pub type Usize = super::Targets<
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+    >;
+    #[cfg(target_pointer_width = "16")]
+    pub type Isize = super::Targets<
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+    >;
+    #[cfg(target_pointer_width = "32")]
+    pub type Isize = super::Targets<
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+    >;
+    #[cfg(target_pointer_width = "64")]
+    pub type Isize = super::Targets<
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+    >;
+    pub type U8 = super::Targets<
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+    >;
+    #[cfg(target_pointer_width = "16")]
+    pub type U16 = super::Targets<
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+    >;
+    #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+    pub type U16 = super::Targets<
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+    >;
+    #[cfg(target_pointer_width = "16")]
+    pub type U32 = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+    >;
+    #[cfg(target_pointer_width = "32")]
+    pub type U32 = super::Targets<
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+    >;
+    #[cfg(target_pointer_width = "64")]
+    pub type U32 = super::Targets<
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+    >;
+    #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+    pub type U64 = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+    >;
+    #[cfg(target_pointer_width = "64")]
+    pub type U64 = super::Targets<
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+    >;
+    pub type U128 = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+    >;
+    pub type I8 = super::Targets<
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+    >;
+    pub type I16 = super::Targets<
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+    >;
+    #[cfg(target_pointer_width = "16")]
+    pub type I32 = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+    >;
+    #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
+    pub type I32 = super::Targets<
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+    >;
+    #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+    pub type I64 = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+    >;
+    #[cfg(target_pointer_width = "64")]
+    pub type I64 = super::Targets<
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+    >;
+    pub type I128 = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+    >;
+    pub type F32 = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+    >;
+    pub type F64 = super::Targets<
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+    >;
+}
 /// A wrapper that converts losslessly to `usize`.
 ///
 /// Import `typekin::rt::prelude::*` to call `into_usize`. `Into<usize>` needs no runtime import.
@@ -3585,6 +4507,12 @@ pub trait IntoUsize: Typekin + ::core::convert::Into<usize> {
     fn into_usize(self) -> usize {
         return <Self as ::core::convert::Into<usize>>::into(self);
     }
+}
+impl<W> IntoUsize for W
+where
+    W: Typekin + ::core::convert::Into<usize>,
+    W::Conversions: Supports<usize>,
+{
 }
 /// A wrapper that converts losslessly to `isize`.
 ///
@@ -3598,6 +4526,12 @@ pub trait IntoIsize: Typekin + ::core::convert::Into<isize> {
         return <Self as ::core::convert::Into<isize>>::into(self);
     }
 }
+impl<W> IntoIsize for W
+where
+    W: Typekin + ::core::convert::Into<isize>,
+    W::Conversions: Supports<isize>,
+{
+}
 /// A wrapper that converts losslessly to `u8`.
 ///
 /// Import `typekin::rt::prelude::*` to call `into_u8`. `Into<u8>` needs no runtime import.
@@ -3609,6 +4543,12 @@ pub trait IntoU8: Typekin + ::core::convert::Into<u8> {
     fn into_u8(self) -> u8 {
         return <Self as ::core::convert::Into<u8>>::into(self);
     }
+}
+impl<W> IntoU8 for W
+where
+    W: Typekin + ::core::convert::Into<u8>,
+    W::Conversions: Supports<u8>,
+{
 }
 /// A wrapper that converts losslessly to `u16`.
 ///
@@ -3622,6 +4562,12 @@ pub trait IntoU16: Typekin + ::core::convert::Into<u16> {
         return <Self as ::core::convert::Into<u16>>::into(self);
     }
 }
+impl<W> IntoU16 for W
+where
+    W: Typekin + ::core::convert::Into<u16>,
+    W::Conversions: Supports<u16>,
+{
+}
 /// A wrapper that converts losslessly to `u32`.
 ///
 /// Import `typekin::rt::prelude::*` to call `into_u32`. `Into<u32>` needs no runtime import.
@@ -3633,6 +4579,12 @@ pub trait IntoU32: Typekin + ::core::convert::Into<u32> {
     fn into_u32(self) -> u32 {
         return <Self as ::core::convert::Into<u32>>::into(self);
     }
+}
+impl<W> IntoU32 for W
+where
+    W: Typekin + ::core::convert::Into<u32>,
+    W::Conversions: Supports<u32>,
+{
 }
 /// A wrapper that converts losslessly to `u64`.
 ///
@@ -3646,6 +4598,12 @@ pub trait IntoU64: Typekin + ::core::convert::Into<u64> {
         return <Self as ::core::convert::Into<u64>>::into(self);
     }
 }
+impl<W> IntoU64 for W
+where
+    W: Typekin + ::core::convert::Into<u64>,
+    W::Conversions: Supports<u64>,
+{
+}
 /// A wrapper that converts losslessly to `u128`.
 ///
 /// Import `typekin::rt::prelude::*` to call `into_u128`. `Into<u128>` needs no runtime import.
@@ -3657,6 +4615,12 @@ pub trait IntoU128: Typekin + ::core::convert::Into<u128> {
     fn into_u128(self) -> u128 {
         return <Self as ::core::convert::Into<u128>>::into(self);
     }
+}
+impl<W> IntoU128 for W
+where
+    W: Typekin + ::core::convert::Into<u128>,
+    W::Conversions: Supports<u128>,
+{
 }
 /// A wrapper that converts losslessly to `i8`.
 ///
@@ -3670,6 +4634,12 @@ pub trait IntoI8: Typekin + ::core::convert::Into<i8> {
         return <Self as ::core::convert::Into<i8>>::into(self);
     }
 }
+impl<W> IntoI8 for W
+where
+    W: Typekin + ::core::convert::Into<i8>,
+    W::Conversions: Supports<i8>,
+{
+}
 /// A wrapper that converts losslessly to `i16`.
 ///
 /// Import `typekin::rt::prelude::*` to call `into_i16`. `Into<i16>` needs no runtime import.
@@ -3681,6 +4651,12 @@ pub trait IntoI16: Typekin + ::core::convert::Into<i16> {
     fn into_i16(self) -> i16 {
         return <Self as ::core::convert::Into<i16>>::into(self);
     }
+}
+impl<W> IntoI16 for W
+where
+    W: Typekin + ::core::convert::Into<i16>,
+    W::Conversions: Supports<i16>,
+{
 }
 /// A wrapper that converts losslessly to `i32`.
 ///
@@ -3694,6 +4670,12 @@ pub trait IntoI32: Typekin + ::core::convert::Into<i32> {
         return <Self as ::core::convert::Into<i32>>::into(self);
     }
 }
+impl<W> IntoI32 for W
+where
+    W: Typekin + ::core::convert::Into<i32>,
+    W::Conversions: Supports<i32>,
+{
+}
 /// A wrapper that converts losslessly to `i64`.
 ///
 /// Import `typekin::rt::prelude::*` to call `into_i64`. `Into<i64>` needs no runtime import.
@@ -3705,6 +4687,12 @@ pub trait IntoI64: Typekin + ::core::convert::Into<i64> {
     fn into_i64(self) -> i64 {
         return <Self as ::core::convert::Into<i64>>::into(self);
     }
+}
+impl<W> IntoI64 for W
+where
+    W: Typekin + ::core::convert::Into<i64>,
+    W::Conversions: Supports<i64>,
+{
 }
 /// A wrapper that converts losslessly to `i128`.
 ///
@@ -3718,6 +4706,12 @@ pub trait IntoI128: Typekin + ::core::convert::Into<i128> {
         return <Self as ::core::convert::Into<i128>>::into(self);
     }
 }
+impl<W> IntoI128 for W
+where
+    W: Typekin + ::core::convert::Into<i128>,
+    W::Conversions: Supports<i128>,
+{
+}
 /// A wrapper that converts losslessly to `f32`.
 ///
 /// Import `typekin::rt::prelude::*` to call `into_f32`. `Into<f32>` needs no runtime import.
@@ -3730,6 +4724,12 @@ pub trait IntoF32: Typekin + ::core::convert::Into<f32> {
         return <Self as ::core::convert::Into<f32>>::into(self);
     }
 }
+impl<W> IntoF32 for W
+where
+    W: Typekin + ::core::convert::Into<f32>,
+    W::Conversions: Supports<f32>,
+{
+}
 /// A wrapper that converts losslessly to `f64`.
 ///
 /// Import `typekin::rt::prelude::*` to call `into_f64`. `Into<f64>` needs no runtime import.
@@ -3741,6 +4741,12 @@ pub trait IntoF64: Typekin + ::core::convert::Into<f64> {
     fn into_f64(self) -> f64 {
         return <Self as ::core::convert::Into<f64>>::into(self);
     }
+}
+impl<W> IntoF64 for W
+where
+    W: Typekin + ::core::convert::Into<f64>,
+    W::Conversions: Supports<f64>,
+{
 }
 /// A wrapper as every primitive: `Ok` only where its value converts exactly, the type's `try_into_*`.
 #[allow(
@@ -5112,8 +6118,9 @@ use crate::num::{
     Int as _,
     SignedInt as _,
 };
-/// A friend of `W`: how it converts into `W`'s raw value. `Token` is
-/// `W`'s private seal, so only `W`'s expansion implements it.
+/// How a friend converts into `W`'s raw value. `Token` identifies
+/// the protocol; a generic impl can cover every token. Binary
+/// operators on `W` also require a locally declared operand.
 pub trait Seal<W: Typekin, Token> {
     /// The friend as `W`'s raw value.
     fn conversion(self) -> W::Raw;

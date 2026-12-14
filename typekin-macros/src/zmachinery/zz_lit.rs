@@ -5,11 +5,10 @@
 //! `port!(const 443)` uses an inline `const` block instead, which also works
 //! where the type mentions generic parameters of the enclosing item.
 //!
-//! A text type cannot hold its `String` in a constant: its check returns a
-//! proof of the literal's validity (`Option<Proof>`), checked in a
-//! `const _` item (`cargo check`) and taken from an inline `const` block,
-//! which a hidden runtime constructor turns into the value
-//! (`LitMacro::building_with`).
+//! Text literals use a proof of validity (`Option<Proof>`), checked in a
+//! `const _` item (`cargo check`) and taken from an inline `const` block.
+//! A hidden constructor builds the owner from the proof; for `&'static str`
+//! this can also happen in a constant (`LitMacro::building_with`).
 //!
 //! The macro is named after the snake-cased type. Below `pub` it is a
 //! `macro_rules!` made path-addressable by a `use`; a `pub` type needs
@@ -184,7 +183,7 @@ pub(crate) struct LitMacro {
     /// The const constructor the expansion calls: `try_make`, or a text's
     /// literal check.
     constructor: Ident,
-    /// The runtime constructor that turns the proof `constructor` returns
+    /// The constructor that turns the proof `constructor` returns
     /// into the value; `None` where `constructor` returns the value.
     build: Option<Ident>,
 }
@@ -350,10 +349,8 @@ impl LitMacro {
         });
     }
 
-    /// This macro checking with `check`, a `const fn(&'static str) ->
-    /// Option<Proof>`, and building at runtime with `build`, a `fn(Proof)
-    /// -> Self`: for a type no constant can hold (text). The type is not
-    /// generic.
+    /// Check a text literal with `check`, a `const fn(&'static str) ->
+    /// Option<Proof>`, then turn the proof into its owner with `build`.
     pub(crate) fn building_with(
         mut self,
         check: Ident,
@@ -469,19 +466,13 @@ impl LitMacro {
             " Builds a [`{ty}`] from a constant checked at compile time: an \
             invalid value is a compile error.\n"
         );
-        let usage = match (self.generic, &self.build) {
-            (false, None) => format!(
+        let usage = match self.generic {
+            false => format!(
                 " `{name}!(value)` uses a `const` item, checked by \
                 `cargo check`; `{name}!(const value)` uses an inline `const` \
                 block."
             ),
-            (false, Some(_)) => format!(
-                " `{name}!(value)` checks it in a `const` item, checked by \
-                `cargo check`; `{name}!(const value)` only in an inline \
-                `const` block, which a build evaluates. The value itself is \
-                built at runtime, without a check."
-            ),
-            (true, _) => format!(
+            true => format!(
                 " `{name}!([Args]: value)` uses a `const` item, checked by \
                 `cargo check`; `{name}!(const [Args]: value)` uses an inline \
                 `const` block, and `{name}!(const value)` infers the \
@@ -556,7 +547,7 @@ impl LitMacro {
         };
     }
 
-    /// The arms of a literal built at runtime from a proof: the proof taken
+    /// The arms of a literal built from a proof: the proof taken
     /// from an inline `const` block, beside a `const _` item that checks
     /// the same call for `cargo check` (an inline `const` block in a
     /// function body is evaluated only by a build).

@@ -44,6 +44,7 @@ use crate::zmachinery::zz_friend::{
     FLOAT,
     Friend,
     INTEGRAL,
+    any_friend_has,
     check_typekin,
     check_via,
     check_within,
@@ -405,7 +406,7 @@ pub(crate) struct Cfg {
     pub(crate) non_zero: NonZeroPolicy,
     pub(crate) ty_out: Produce,
     pub(crate) profile: Profiles,
-    /// Every operator's slots, from `settle`.
+    /// Every operator's slots, built after resolving friendships.
     pub(crate) slots: Slots,
     /// Set by bitflag, whose named values are `const` items built through
     /// `_or_panic`: its validation must stay const-callable.
@@ -614,33 +615,32 @@ impl Cfg {
         ));
     }
 
-    /// The root's rows of the slot table, built once its flags are final:
-    /// for every operator, the same type (`self_math`, `self_bit`) and then
-    /// the capability's friends, or a shift's amount. A `generic` wrapper
-    /// has no same-type slot: a separate `Self` impl would overlap its
-    /// friend impl, so it is its own `Math` or `Bit` friend instead.
-    fn settle_slots(
+    /// Build slots only for actual operands, after `fix_friendship` has
+    /// added the primitive and generic `Self` capabilities. A generic
+    /// wrapper uses the friend slot for `Self` to avoid overlapping impls.
+    pub(crate) fn settle_slots(
         &mut self,
         generic: bool,
-    ) {
+    ) -> syn::Result<()> {
         let level = Level {
             flags: self.flags,
             arithmetic: self.profile.arithmetic(),
             produce: &self.ty_out,
         };
-        let same = |flag| {
-            return (self.flags.has(flag) && !generic).then_some(RhsKind::Same);
+        let operands = |flag, capability| {
+            let same = !generic && self.flags.has(flag);
+            let friends = any_friend_has(&self.friends, capability);
+            return [
+                same.then_some(RhsKind::Same),
+                friends.then_some(RhsKind::Friend(capability)),
+            ];
         };
+        let math = operands(IntegralFlag::SelfMath, Capability::Math);
+        let bit = operands(IntegralFlag::SelfBit, Capability::Bit);
         for operator in OPS {
             let rhs = match operator.kind {
-                OpKind::Arith => [
-                    same(IntegralFlag::SelfMath),
-                    Some(RhsKind::Friend(Capability::Math)),
-                ],
-                OpKind::Bitwise => [
-                    same(IntegralFlag::SelfBit),
-                    Some(RhsKind::Friend(Capability::Bit)),
-                ],
+                OpKind::Arith => math,
+                OpKind::Bitwise => bit,
                 OpKind::Shift => [
                     None,
                     Some(RhsKind::Amount),
@@ -668,6 +668,7 @@ impl Cfg {
                     .to_string();
             });
         }
+        return self.check_denied();
     }
 
     pub(crate) fn explicit_flag(
@@ -819,12 +820,10 @@ impl Cfg {
     /// Settles what depends on the declaration: resolves the domain for
     /// the value type, checks that a primitive `produce` names it, then
     /// `Neg`'s, `bit_access`'s, `core_ascii`'s, `proven`'s, and `AsRef`'s
-    /// defaults, the root's slots (`generic`: the wrapper has generic
-    /// parameters), and the `Default` typekin generates.
+    /// defaults, and the `Default` typekin generates.
     pub(crate) fn settle(
         &mut self,
         raw: Num,
-        generic: bool,
     ) -> syn::Result<()> {
         self.validation.resolve(raw, self.math)?;
         self.ty_out.check_raw(raw)?;
@@ -833,7 +832,6 @@ impl Cfg {
         self.settle_ascii(raw);
         self.settle_proven(raw)?;
         self.settle_as_ref(raw);
-        self.settle_slots(generic);
         self.check_denied()?;
         self.settle_default()?;
         let rejects =

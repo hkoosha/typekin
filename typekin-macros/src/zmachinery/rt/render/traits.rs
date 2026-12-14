@@ -95,6 +95,10 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         `String`.");
     let error_doc = doc("What `try_construct` rejects with, as the type's \
         `try_make` does.");
+    let conversions_doc = doc(
+        "Lossless named conversions: a `conversions` alias or `Targets`. \
+        Use `conversions::None` to opt out, even with manual `From` impls.",
+    );
     let failures = failure_constants();
     let try_construct_doc =
         doc("`__raw` as the wrapper, or the rejection: the \
@@ -201,6 +205,8 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
             type Raw;
             #error_doc
             type Error;
+            #conversions_doc
+            type Conversions;
 
             #failures
 

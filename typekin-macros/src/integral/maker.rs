@@ -56,7 +56,10 @@ use crate::integral::storage::{
     storage_plan,
 };
 use crate::integral::within::WithinProof;
-use crate::zmachinery::rt::base::DomainConsts;
+use crate::zmachinery::rt::base::{
+    Conversions,
+    DomainConsts,
+};
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -145,7 +148,7 @@ pub(crate) fn ekran(
     if hidden && !target.has_generics() {
         attr.validation.isolate_callbacks();
     }
-    attr.settle(raw, target.has_generics())?;
+    attr.settle(raw)?;
     let storage = storage_plan(&mut attr, &target, raw)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
     check_attributes(&item, &LINT_ATTRIBUTES, &ITEM_ATTRS, attr.flags)?;
@@ -411,7 +414,7 @@ pub(crate) fn ekran_with(
     mut cfg: Box<Cfg>,
     storage: StoragePlan,
 ) -> syn::Result<Maker> {
-    cfg.settle(storage.raw, false)?;
+    cfg.settle(storage.raw)?;
     return Maker::new_target(
         IntegralTarget::new(ty, Generics::default()),
         cfg,
@@ -1026,6 +1029,8 @@ pub(crate) struct Maker {
     pub(crate) el: Num,
     pub(crate) target: IntegralTarget,
     pub(crate) ctx: Ctx,
+    /// Exact casts, shared by `From`, `TryFrom` and the named methods.
+    pub(crate) casts: Conversions,
     pub(crate) conditional_make: BTreeMap<Num, TokenStream>,
     /// The `Within` friends and how each is proven.
     pub(crate) within: Vec<(Friend, WithinProof)>,
@@ -1059,6 +1064,7 @@ impl Maker {
             storage,
             el,
             target,
+            casts: Self::plan_casts(el, &ctx.cfg),
             ctx,
             conditional_make: BTreeMap::new(),
             within: Vec::new(),
@@ -1071,6 +1077,7 @@ impl Maker {
         };
 
         this.fix_friendship()?;
+        this.ctx.cfg.settle_slots(this.target.has_generics())?;
         this.within = this.plan_within()?;
         this.rescale = this.plan_rescale()?;
         this.saturation = this.plan_saturation()?;
@@ -1490,34 +1497,56 @@ impl Maker {
             .expect("integer-only emitter on a float type");
     }
 
+    fn cast_enabled(
+        cfg: &Cfg,
+        target: Num,
+    ) -> bool {
+        return matches!(target, Num::Int(_))
+            || cfg.flags.has(IntegralFlag::IntoFloat);
+    }
+
     /// Primitive conversion targets: lossless ones with `safe`, lossy ones
     /// without (`lossless`); `f32` and `f64` only with `into_float`.
     pub(crate) fn cast_targets(
         &self,
         safe: bool,
     ) -> impl Iterator<Item = (Num, TokenStream)> + '_ {
-        let held = self.held();
-        let float = self.ctx.cfg.flags.has(IntegralFlag::IntoFloat);
         return Num::items().filter_map(move |target| {
-            if !float && matches!(target, Num::Float(_)) {
+            if !Self::cast_enabled(&self.ctx.cfg, target) {
                 return None;
             }
             let cfg = pointer_width_cfg(|width| {
-                return self.lossless(&held, target, width) == safe;
+                return self.casts.has(target, width) == safe;
             })?;
             Some((target, cfg))
         });
     }
 
-    /// Whether `target` holds every value the wrapper can hold exactly at
-    /// `width`: every raw value, or every value from `held`'s bounds.
-    pub(crate) fn lossless(
-        &self,
+    /// Decide exactness once, even when only the fallible group needs it
+    /// (its exact targets have a `try_into_*` that always returns `Ok`).
+    fn plan_casts(
+        raw: Num,
+        cfg: &Cfg,
+    ) -> Conversions {
+        if !cfg.flags.has(IntegralFlag::Into)
+            && !cfg.flags.has(IntegralFlag::TryInto)
+        {
+            return Conversions::NONE;
+        }
+        let held = Self::held(raw, cfg);
+        return Conversions::new(|target, width| {
+            return Self::cast_enabled(cfg, target)
+                && Self::lossless(raw, &held, target, width);
+        });
+    }
+
+    fn lossless(
+        raw: Num,
         held: &[Option<(Int, Int)>; Width::COUNT],
         target: Num,
         width: Width,
     ) -> bool {
-        if self.num.can_safe_cast_to(target, width) {
+        if raw.can_safe_cast_to(target, width) {
             return true;
         }
         let Some((lo, hi)) = held[width.index()]
@@ -1542,12 +1571,15 @@ impl Maker {
     /// reject more, so the domain's bounds hold beside them, and so does
     /// `refine` (ADR 0006): the generated conversions are API and do not
     /// follow it.
-    pub(crate) fn held(&self) -> [Option<(Int, Int)>; Width::COUNT] {
+    fn held(
+        raw: Num,
+        cfg: &Cfg,
+    ) -> [Option<(Int, Int)>; Width::COUNT] {
         return Width::ALL.map(|width| {
-            if !self.ctx.cfg.owns_value() || self.num.int().is_none() {
+            if !cfg.owns_value() || raw.int().is_none() {
                 return None;
             }
-            let domain = self.ctx.cfg.validation.api_resolved()?;
+            let domain = cfg.validation.api_resolved()?;
             return domain.values(width).ok()?.hull();
         });
     }

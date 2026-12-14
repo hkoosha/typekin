@@ -30,6 +30,7 @@ use crate::integral::maker::Maker;
 use crate::integral::profile::Slot;
 use crate::zmachinery::rt::base::{
     BaseParts,
+    Conversions,
     DomainConsts,
 };
 use crate::zmachinery::zz_friend::{
@@ -391,16 +392,7 @@ impl Maker {
         let body = match self.ctx.cfg.rt.as_ref() {
             Some(rt) => {
                 let parse = rt.item("parse");
-                quote! {
-                    return match #parse::<Self>(__source) {
-                        ::core::option::Option::Some(__it @ _) => {
-                            ::core::result::Result::Ok(__it)
-                        }
-                        ::core::option::Option::None => {
-                            ::core::result::Result::Err(#error)
-                        }
-                    };
-                }
+                quote! { return #parse::<Self>(__source).ok_or(#error); }
             }
             None => {
                 let result = self.construction(
@@ -634,15 +626,6 @@ impl Maker {
                     #body
                 }
             };
-            if let (true, Some(rt)) = (safe, rt) {
-                stream.extend(cfg);
-                self.append_trait(
-                    is_konst,
-                    rt.item(&crate::integral::items::into_trait(target)),
-                    TokenStream::new(),
-                    &mut stream,
-                );
-            }
         }
         return stream;
     }
@@ -727,6 +710,12 @@ impl Maker {
         let parts = BaseParts {
             raw: quote! { #el },
             error: self.rejection(),
+            conversions: if self.ctx.cfg.flags.has(IntegralFlag::Into) {
+                &self.casts
+            }
+            else {
+                &Conversions::NONE
+            },
             try_construct: self.try_make_body(),
             raw_body: quote! { return #self_raw; },
         };
@@ -807,12 +796,11 @@ impl Maker {
         if !self.ctx.cfg.rt_conversions() {
             return TokenStream::new();
         }
-        let held = self.held();
         let raw_fn = &self.ctx.raw_fn;
         let mut overrides = TokenStream::new();
         for target in Num::items() {
             let Some(cfg) = pointer_width_cfg(|width| {
-                return self.lossless(&held, target, width)
+                return self.casts.has(target, width)
                     && !self.num.can_safe_cast_to(target, width);
             })
             else {
@@ -1205,7 +1193,7 @@ impl Maker {
         }
         let runtime = self.rt_operators();
         let mut shared: Option<RhsForms> = None;
-        for slot in slots.iter().filter(|slot| self.slot_dispatches(slot)) {
+        for slot in slots {
             let body = self.compute(OpRef::Operator {
                 spec: operator,
                 slot,

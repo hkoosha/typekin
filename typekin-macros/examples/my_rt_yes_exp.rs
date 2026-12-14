@@ -209,10 +209,7 @@ mod __my_u32_with_rt {
             type Err = ();
             #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                return match typekin::rt::parse::<Self>(__source) {
-                    Some(__it @ _) => Ok(__it),
-                    None => Err(()),
-                };
+                return typekin::rt::parse::<Self>(__source).ok_or(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
@@ -224,8 +221,6 @@ mod __my_u32_with_rt {
                 return __it as usize;
             }
         }
-        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl typekin::rt::IntoUsize for MyU32WithRt {}
         #[cfg(target_pointer_width = "64")]
         impl From<MyU32WithRt> for isize {
             #[inline(always)]
@@ -235,8 +230,6 @@ mod __my_u32_with_rt {
                 return __it as isize;
             }
         }
-        #[cfg(target_pointer_width = "64")]
-        impl typekin::rt::IntoIsize for MyU32WithRt {}
         impl From<MyU32WithRt> for u32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -245,7 +238,6 @@ mod __my_u32_with_rt {
                 return __it as u32;
             }
         }
-        impl typekin::rt::IntoU32 for MyU32WithRt {}
         impl From<MyU32WithRt> for u64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -254,7 +246,6 @@ mod __my_u32_with_rt {
                 return __it as u64;
             }
         }
-        impl typekin::rt::IntoU64 for MyU32WithRt {}
         impl From<MyU32WithRt> for u128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -263,7 +254,6 @@ mod __my_u32_with_rt {
                 return __it as u128;
             }
         }
-        impl typekin::rt::IntoU128 for MyU32WithRt {}
         impl From<MyU32WithRt> for i64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -272,7 +262,6 @@ mod __my_u32_with_rt {
                 return __it as i64;
             }
         }
-        impl typekin::rt::IntoI64 for MyU32WithRt {}
         impl From<MyU32WithRt> for i128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -281,7 +270,6 @@ mod __my_u32_with_rt {
                 return __it as i128;
             }
         }
-        impl typekin::rt::IntoI128 for MyU32WithRt {}
         impl From<MyU32WithRt> for f64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -290,7 +278,6 @@ mod __my_u32_with_rt {
                 return __it as f64;
             }
         }
-        impl typekin::rt::IntoF64 for MyU32WithRt {}
         #[cfg(target_pointer_width = "16")]
         impl TryFrom<MyU32WithRt> for usize {
             type Error = ();
@@ -870,6 +857,7 @@ mod __my_u32_with_rt {
         impl typekin::rt::Typekin for MyU32WithRt {
             type Raw = u32;
             type Error = u32;
+            type Conversions = typekin::rt::conversions::U32;
             const FAILURE_VALUE: &'static str = "MyU32WithRt: value rejected";
             const FAILURE_RESULT: &'static str =
                 "MyU32WithRt: operation result rejected";

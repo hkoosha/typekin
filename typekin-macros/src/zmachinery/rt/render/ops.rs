@@ -149,8 +149,9 @@ fn protocol(variant: Variant) -> TokenStream {
         };
     });
     return quote! {
-        /// A friend of `W`: how it converts into `W`'s raw value. `Token` is
-        /// `W`'s private seal, so only `W`'s expansion implements it.
+        /// How a friend converts into `W`'s raw value. `Token` identifies
+        /// the protocol; a generic impl can cover every token. Binary
+        /// operators on `W` also require a locally declared operand.
         pub #konst trait Seal<W: Typekin, Token> {
             /// The friend as `W`'s raw value.
             fn conversion(self) -> W::Raw;

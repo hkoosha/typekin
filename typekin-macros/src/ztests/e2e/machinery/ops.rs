@@ -904,6 +904,7 @@ pub const RT_INT_OPERATIONS: &[Operation] = &[
         "wrapped_rt_leading_zeros",
     ),
     Operation::new("rt midpoint", "raw_rt_midpoint", "wrapped_rt_midpoint"),
+    Operation::new("rt into_i16", "raw_rt_into_i16", "wrapped_rt_into_i16"),
     Operation::new(
         "rt try_into_u8",
         "raw_rt_try_into_u8",

@@ -79,11 +79,11 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   core's `TryFrom<Error = Infallible>` for its pair, so the user cannot write a fallible one there (as with ADR 0024's
   friends); `without = into` frees the pair. There is no ingress `TryFrom<P> for Self`; `try_make` is that API.
 - **One lossless cast per target.** Inline, `From<W> for P` calls the wrapper's inherent `const fn into_*`. With
-  `with = rt`, `From<W> for P` does the cast instead, and the wrapper opts into one runtime trait per selected target at
-  exactly the same widths (ADR 0038). For example, `IntoU64: Typekin + Into<u64>` supplies `into_u64` by calling
-  `Into::<u64>::into(self)`, which core forwards to `u64::from`. A user-written conversion does not opt into the name.
-  This selection is independent of `try_into`: `limit` keeps its lossless methods and bitflag values get no float
-  targets.
+  `with = rt`, `From<W> for P` does the cast instead. The same per-width selection supplies `Typekin::Conversions`, a
+  single descriptor for all lossless targets (ADR 0038). For example, `IntoU64: Typekin + Into<u64>` supplies `into_u64`
+  by calling `Into::<u64>::into(self)`, which core forwards to `u64::from`. A user-written conversion alone does not opt
+  into the name. This selection is independent of `try_into`: `limit` keeps its lossless methods and bitflag values get
+  no float targets.
 - **Lossless conversions read the domain.** A primitive target gets `into_*`, `From` and the lossless `try_into_*` at
   each pointer width (ADR 0003) where it holds every value the wrapper can hold: the raw type's range, or, with a
   private value field, the bounds of the API domain's `Within` form (`Maker::held`; ADR 0026; `refine` does not narrow

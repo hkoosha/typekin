@@ -51,6 +51,28 @@ mod layout {
     }
 
     #[test]
+    fn automatic_and_explicit_storage_include_the_last_allowed_hull() {
+        #[typekin::limit(domain = ..=255)]
+        struct Automatic(u16);
+        #[typekin::limit(domain = ..=255, storage = enum, unsafe_code = deny)]
+        struct Explicit(u16);
+
+        assert_eq!(size_of::<Option<Automatic>>(), size_of::<u16>());
+        assert_eq!(size_of::<Option<Explicit>>(), size_of::<u16>());
+        assert_eq!(Automatic::MAX.raw(), 255);
+        assert_eq!(Explicit::MAX.raw(), 255);
+    }
+
+    #[test]
+    fn one_more_value_keeps_the_primitive() {
+        #[typekin::limit(domain = ..=256)]
+        struct Wider(u16);
+
+        assert_eq!(size_of::<Option<Wider>>(), 2 * size_of::<u16>());
+        assert_eq!(Wider::MAX.raw(), 256);
+    }
+
+    #[test]
     fn default_limit_keeps_a_large_hull_primitive() {
         assert_eq!(size_of::<Option<Thousand>>(), 2 * size_of::<u16>());
     }

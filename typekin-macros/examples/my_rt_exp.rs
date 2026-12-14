@@ -249,6 +249,7 @@ mod __port {
         impl typekin::rt::Typekin for Port {
             type Raw = u16;
             type Error = u16;
+            type Conversions = typekin::rt::conversions::None;
             const FAILURE_VALUE: &'static str = "Port: value not in 1..=1023";
             const FAILURE_RESULT: &'static str =
                 "Port: operation result not in 1..=1023";
@@ -494,10 +495,7 @@ mod __count {
             type Err = ();
             #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                return match typekin::rt::parse::<Self>(__source) {
-                    Some(it) => Ok(it),
-                    None => Err(()),
-                };
+                return typekin::rt::parse::<Self>(__source).ok_or(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
@@ -509,8 +507,6 @@ mod __count {
                 return it as usize;
             }
         }
-        #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl typekin::rt::IntoUsize for Count {}
         #[cfg(target_pointer_width = "64")]
         impl From<Count> for isize {
             #[inline(always)]
@@ -520,8 +516,6 @@ mod __count {
                 return it as isize;
             }
         }
-        #[cfg(target_pointer_width = "64")]
-        impl typekin::rt::IntoIsize for Count {}
         impl From<Count> for u32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -530,7 +524,6 @@ mod __count {
                 return it as u32;
             }
         }
-        impl typekin::rt::IntoU32 for Count {}
         impl From<Count> for u64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -539,7 +532,6 @@ mod __count {
                 return it as u64;
             }
         }
-        impl typekin::rt::IntoU64 for Count {}
         impl From<Count> for u128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -548,7 +540,6 @@ mod __count {
                 return it as u128;
             }
         }
-        impl typekin::rt::IntoU128 for Count {}
         impl From<Count> for i64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -557,7 +548,6 @@ mod __count {
                 return it as i64;
             }
         }
-        impl typekin::rt::IntoI64 for Count {}
         impl From<Count> for i128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -566,7 +556,6 @@ mod __count {
                 return it as i128;
             }
         }
-        impl typekin::rt::IntoI128 for Count {}
         impl From<Count> for f64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -575,7 +564,6 @@ mod __count {
                 return it as f64;
             }
         }
-        impl typekin::rt::IntoF64 for Count {}
         #[cfg(target_pointer_width = "16")]
         impl TryFrom<Count> for usize {
             type Error = ();
@@ -1171,6 +1159,7 @@ mod __count {
         impl typekin::rt::Typekin for Count {
             type Raw = u32;
             type Error = u32;
+            type Conversions = typekin::rt::conversions::U32;
             const FAILURE_VALUE: &'static str = "Count: value rejected";
             const FAILURE_RESULT: &'static str =
                 "Count: operation result rejected";
@@ -1517,10 +1506,7 @@ mod __retries {
             #[inline(always)]
             #[track_caller]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                return match typekin::rt::parse::<Self>(__source) {
-                    Some(it) => Ok(it),
-                    None => Err(()),
-                };
+                return typekin::rt::parse::<Self>(__source).ok_or(());
             }
         }
         impl From<Retries> for usize {
@@ -1531,7 +1517,6 @@ mod __retries {
                 return it as usize;
             }
         }
-        impl typekin::rt::IntoUsize for Retries {}
         impl From<Retries> for isize {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1540,7 +1525,6 @@ mod __retries {
                 return it as isize;
             }
         }
-        impl typekin::rt::IntoIsize for Retries {}
         impl From<Retries> for u8 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1549,7 +1533,6 @@ mod __retries {
                 return it as u8;
             }
         }
-        impl typekin::rt::IntoU8 for Retries {}
         impl From<Retries> for u16 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1558,7 +1541,6 @@ mod __retries {
                 return it as u16;
             }
         }
-        impl typekin::rt::IntoU16 for Retries {}
         impl From<Retries> for u32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1567,7 +1549,6 @@ mod __retries {
                 return it as u32;
             }
         }
-        impl typekin::rt::IntoU32 for Retries {}
         impl From<Retries> for u64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1576,7 +1557,6 @@ mod __retries {
                 return it as u64;
             }
         }
-        impl typekin::rt::IntoU64 for Retries {}
         impl From<Retries> for u128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1585,7 +1565,6 @@ mod __retries {
                 return it as u128;
             }
         }
-        impl typekin::rt::IntoU128 for Retries {}
         impl From<Retries> for i8 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1594,7 +1573,6 @@ mod __retries {
                 return it as i8;
             }
         }
-        impl typekin::rt::IntoI8 for Retries {}
         impl From<Retries> for i16 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1603,7 +1581,6 @@ mod __retries {
                 return it as i16;
             }
         }
-        impl typekin::rt::IntoI16 for Retries {}
         impl From<Retries> for i32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1612,7 +1589,6 @@ mod __retries {
                 return it as i32;
             }
         }
-        impl typekin::rt::IntoI32 for Retries {}
         impl From<Retries> for i64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1621,7 +1597,6 @@ mod __retries {
                 return it as i64;
             }
         }
-        impl typekin::rt::IntoI64 for Retries {}
         impl From<Retries> for i128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1630,7 +1605,6 @@ mod __retries {
                 return it as i128;
             }
         }
-        impl typekin::rt::IntoI128 for Retries {}
         impl From<Retries> for f32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1639,7 +1613,6 @@ mod __retries {
                 return it as f32;
             }
         }
-        impl typekin::rt::IntoF32 for Retries {}
         impl From<Retries> for f64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -1648,7 +1621,6 @@ mod __retries {
                 return it as f64;
             }
         }
-        impl typekin::rt::IntoF64 for Retries {}
         impl core::fmt::Debug for Retries {
             #[inline(always)]
             fn fmt(
@@ -1838,6 +1810,7 @@ mod __retries {
         impl typekin::rt::Typekin for Retries {
             type Raw = u8;
             type Error = u8;
+            type Conversions = typekin::rt::conversions::All;
             const FAILURE_VALUE: &'static str = "Retries: value not in 1..=10";
             const FAILURE_RESULT: &'static str =
                 "Retries: operation result not in 1..=10";
@@ -2175,10 +2148,7 @@ mod __ticket {
             #[inline(always)]
             #[track_caller]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                return match typekin::rt::parse::<Self>(__source) {
-                    Some(it) => Ok(it),
-                    None => Err(()),
-                };
+                return typekin::rt::parse::<Self>(__source).ok_or(());
             }
         }
         impl From<Ticket> for usize {
@@ -2189,7 +2159,6 @@ mod __ticket {
                 return it as usize;
             }
         }
-        impl typekin::rt::IntoUsize for Ticket {}
         impl From<Ticket> for isize {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2198,7 +2167,6 @@ mod __ticket {
                 return it as isize;
             }
         }
-        impl typekin::rt::IntoIsize for Ticket {}
         impl From<Ticket> for u8 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2207,7 +2175,6 @@ mod __ticket {
                 return it as u8;
             }
         }
-        impl typekin::rt::IntoU8 for Ticket {}
         impl From<Ticket> for u16 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2216,7 +2183,6 @@ mod __ticket {
                 return it as u16;
             }
         }
-        impl typekin::rt::IntoU16 for Ticket {}
         impl From<Ticket> for u32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2225,7 +2191,6 @@ mod __ticket {
                 return it as u32;
             }
         }
-        impl typekin::rt::IntoU32 for Ticket {}
         impl From<Ticket> for u64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2234,7 +2199,6 @@ mod __ticket {
                 return it as u64;
             }
         }
-        impl typekin::rt::IntoU64 for Ticket {}
         impl From<Ticket> for u128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2243,7 +2207,6 @@ mod __ticket {
                 return it as u128;
             }
         }
-        impl typekin::rt::IntoU128 for Ticket {}
         impl From<Ticket> for i8 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2252,7 +2215,6 @@ mod __ticket {
                 return it as i8;
             }
         }
-        impl typekin::rt::IntoI8 for Ticket {}
         impl From<Ticket> for i16 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2261,7 +2223,6 @@ mod __ticket {
                 return it as i16;
             }
         }
-        impl typekin::rt::IntoI16 for Ticket {}
         impl From<Ticket> for i32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2270,7 +2231,6 @@ mod __ticket {
                 return it as i32;
             }
         }
-        impl typekin::rt::IntoI32 for Ticket {}
         impl From<Ticket> for i64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2279,7 +2239,6 @@ mod __ticket {
                 return it as i64;
             }
         }
-        impl typekin::rt::IntoI64 for Ticket {}
         impl From<Ticket> for i128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2288,7 +2247,6 @@ mod __ticket {
                 return it as i128;
             }
         }
-        impl typekin::rt::IntoI128 for Ticket {}
         impl From<Ticket> for f32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2297,7 +2255,6 @@ mod __ticket {
                 return it as f32;
             }
         }
-        impl typekin::rt::IntoF32 for Ticket {}
         impl From<Ticket> for f64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -2306,7 +2263,6 @@ mod __ticket {
                 return it as f64;
             }
         }
-        impl typekin::rt::IntoF64 for Ticket {}
         impl core::fmt::Debug for Ticket {
             #[inline(always)]
             fn fmt(
@@ -2419,6 +2375,7 @@ mod __ticket {
         impl typekin::rt::Typekin for Ticket {
             type Raw = u8;
             type Error = u8;
+            type Conversions = typekin::rt::conversions::All;
             const FAILURE_VALUE: &'static str = "Ticket: value not in 1..=3";
             const FAILURE_RESULT: &'static str =
                 "Ticket: operation result not in 1..=3";
@@ -2681,10 +2638,7 @@ mod __share {
             type Err = ();
             #[inline(always)]
             fn from_str(__source: &str) -> Result<Self, Self::Err> {
-                return match typekin::rt::parse::<Self>(__source) {
-                    Some(it) => Ok(it),
-                    None => Err(()),
-                };
+                return typekin::rt::parse::<Self>(__source).ok_or(());
             }
         }
         impl From<Share> for f64 {
@@ -2695,7 +2649,6 @@ mod __share {
                 return it as f64;
             }
         }
-        impl typekin::rt::IntoF64 for Share {}
         impl TryFrom<Share> for usize {
             type Error = ();
             #[inline(always)]
@@ -3253,6 +3206,7 @@ mod __share {
         impl typekin::rt::Typekin for Share {
             type Raw = f64;
             type Error = f64;
+            type Conversions = typekin::rt::conversions::F64;
             const FAILURE_VALUE: &'static str = "Share: value not in 0.0..=1.0";
             const FAILURE_RESULT: &'static str =
                 "Share: operation result not in 0.0..=1.0";
@@ -3349,7 +3303,7 @@ mod __tag {
     pub(super) struct __TagLiteral(&'static str);
 
     #[doc = " Builds a [`Tag`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `tag!(value)` checks it in a `const` item, checked by `cargo check`; `tag!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc = " `tag!(value)` uses a `const` item, checked by `cargo check`; `tag!(const value)` uses an inline `const` block."]
     #[allow(unused_macros)]
     macro_rules! tag {
         (const $value: expr) => {{
@@ -3502,6 +3456,7 @@ mod __tag {
         impl typekin::rt::Typekin for Tag {
             type Raw = String;
             type Error = ();
+            type Conversions = typekin::rt::conversions::None;
             const FAILURE_VALUE: &'static str = "Tag: value rejected by len";
             const FAILURE_RESULT: &'static str =
                 "Tag: operation result rejected by len";
@@ -3954,7 +3909,6 @@ mod __perm {
                 return it as usize;
             }
         }
-        impl typekin::rt::IntoUsize for PermValue {}
         impl From<PermValue> for isize {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -3963,7 +3917,6 @@ mod __perm {
                 return it as isize;
             }
         }
-        impl typekin::rt::IntoIsize for PermValue {}
         impl From<PermValue> for u8 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -3972,7 +3925,6 @@ mod __perm {
                 return it as u8;
             }
         }
-        impl typekin::rt::IntoU8 for PermValue {}
         impl From<PermValue> for u16 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -3981,7 +3933,6 @@ mod __perm {
                 return it as u16;
             }
         }
-        impl typekin::rt::IntoU16 for PermValue {}
         impl From<PermValue> for u32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -3990,7 +3941,6 @@ mod __perm {
                 return it as u32;
             }
         }
-        impl typekin::rt::IntoU32 for PermValue {}
         impl From<PermValue> for u64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -3999,7 +3949,6 @@ mod __perm {
                 return it as u64;
             }
         }
-        impl typekin::rt::IntoU64 for PermValue {}
         impl From<PermValue> for u128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -4008,7 +3957,6 @@ mod __perm {
                 return it as u128;
             }
         }
-        impl typekin::rt::IntoU128 for PermValue {}
         impl From<PermValue> for i16 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -4017,7 +3965,6 @@ mod __perm {
                 return it as i16;
             }
         }
-        impl typekin::rt::IntoI16 for PermValue {}
         impl From<PermValue> for i32 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -4026,7 +3973,6 @@ mod __perm {
                 return it as i32;
             }
         }
-        impl typekin::rt::IntoI32 for PermValue {}
         impl From<PermValue> for i64 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -4035,7 +3981,6 @@ mod __perm {
                 return it as i64;
             }
         }
-        impl typekin::rt::IntoI64 for PermValue {}
         impl From<PermValue> for i128 {
             #[inline(always)]
             #[allow(clippy::unnecessary_cast)]
@@ -4044,7 +3989,6 @@ mod __perm {
                 return it as i128;
             }
         }
-        impl typekin::rt::IntoI128 for PermValue {}
         impl TryFrom<PermValue> for i8 {
             type Error = ();
             #[inline(always)]
@@ -4373,6 +4317,22 @@ mod __perm {
         impl typekin::rt::Typekin for PermValue {
             type Raw = u8;
             type Error = u8;
+            type Conversions = typekin::rt::Targets<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+            >;
             const FAILURE_VALUE: &'static str = "PermValue: value rejected";
             const FAILURE_RESULT: &'static str =
                 "PermValue: operation result rejected";
@@ -4741,6 +4701,7 @@ mod __frame {
         impl typekin::rt::Typekin for Frame {
             type Raw = u8;
             type Error = u8;
+            type Conversions = typekin::rt::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "Frame: value has unclaimed bits set or an invalid field";
             const FAILURE_RESULT: &'static str = "Frame: operation result has unclaimed bits set or an invalid field";
@@ -4833,6 +4794,12 @@ fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
     return T::try_construct(raw).ok();
 }
 
+/// `IntoU64` is available when the wrapper's conversion descriptor
+/// selects `u64` and the ordinary `Into<u64>` conversion exists.
+fn widen<T: IntoU64>(value: T) -> u64 {
+    return value.into_u64();
+}
+
 /// One more, where the type allows it.
 fn retry_once_more<T: Limit<Raw = u8>>(it: T) -> Option<T> {
     return it.try_map(|raw| raw + 1).ok();
@@ -4857,7 +4824,7 @@ fn main() {
     assert_eq!(retry_once_more(retries).map(Retries::raw), Some(10));
     assert!(retry_once_more(retries.map(|raw| raw + 1)).is_none());
     assert_eq!(count.count_ones(), 2);
-    assert_eq!(count.into_u64(), u64::from(count));
+    assert_eq!(widen(count), u64::from(count));
     assert_eq!(count.checked_add(2u32).map(Count::raw), Some(5));
     assert_eq!(count.try_into_u8(), Ok(3));
     assert_eq!(ticket.next().raw(), 2);

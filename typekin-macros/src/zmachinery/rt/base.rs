@@ -3,6 +3,8 @@
 //! every family shares, and the published domain constants (`MIN`, `MAX`,
 //! `DOMAIN`) the inherent items and `Bounded` are both written from.
 
+use std::sync::LazyLock;
+
 use proc_macro2::{
     Ident,
     TokenStream,
@@ -17,10 +19,14 @@ use crate::zmachinery::zz_hide::{
 use crate::zmachinery::zz_lib::{
     Failure,
     Messages,
+    Named as _,
 };
 use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr as _;
 use crate::zmachinery::zz_values::{
+    F,
+    N,
+    Num,
     Width,
     by_width_grouped,
     pointer_width_cfg,
@@ -87,12 +93,74 @@ pub(crate) struct Rt {
     callers: Callers,
 }
 
-/// What a family supplies to the base trait's impl: the raw type, the error
-/// of `try_construct`, and the bodies of `try_construct(it)` and
-/// `raw(self)`, each with its `#[track_caller]` when it can panic.
-pub(crate) struct BaseParts {
+/// Lossless primitive targets in `Num::items()` order at each pointer width.
+/// `From` and the runtime descriptor read the same selection.
+const TARGET_COUNT: usize = N::TABLE.len() + F::TABLE.len();
+
+#[derive(PartialEq)]
+pub(crate) struct Conversions([[bool; TARGET_COUNT]; Width::COUNT]);
+
+impl Conversions {
+    pub(crate) const NONE: Self = Self([[false; TARGET_COUNT]; Width::COUNT]);
+
+    pub(crate) fn new(selected: impl Fn(Num, Width) -> bool) -> Self {
+        return Self(Width::ALL.map(|width| {
+            let mut slots = [false; TARGET_COUNT];
+            for (slot, target) in slots.iter_mut().zip(Num::items()) {
+                *slot = selected(target, width);
+            }
+            return slots;
+        }));
+    }
+
+    pub(crate) fn has(
+        &self,
+        target: Num,
+        width: Width,
+    ) -> bool {
+        let index = match target {
+            Num::Int(it) => it.index(),
+            Num::Float(it) => N::TABLE.len() + it.index(),
+        };
+        return self.0[width.index()][index];
+    }
+
+    /// One descriptor per distinct selection, behind its pointer widths.
+    pub(crate) fn grouped(
+        &self
+    ) -> impl Iterator<Item = (TokenStream, [bool; TARGET_COUNT])> {
+        return by_width_grouped(self.0).into_iter();
+    }
+}
+
+/// The shared suffix of `IntoUsize` and `conversions::Usize`.
+pub(crate) fn primitive_suffix(target: Num) -> String {
+    let name = target.name();
+    let first = char::from(name.as_bytes()[0]).to_ascii_uppercase();
+    return format!("{first}{}", &name[1..]);
+}
+
+/// Both the runtime renderer and the macro use these exact sets. Match all
+/// widths together so even a pointer-dependent alias costs just one path.
+pub(crate) static CONVERSION_ALIASES: LazyLock<Vec<(String, Conversions)>> =
+    LazyLock::new(|| {
+        let mut aliases = Vec::with_capacity(TARGET_COUNT + 2);
+        aliases.push(("None".into(), Conversions::NONE));
+        aliases.push(("All".into(), Conversions::new(|_, _| true)));
+        aliases.extend(Num::items().map(|raw| {
+            let targets = Conversions::new(|target, width| {
+                return raw.can_safe_cast_to(target, width);
+            });
+            return (primitive_suffix(raw), targets);
+        }));
+        return aliases;
+    });
+
+/// What a family supplies to the base trait's impl.
+pub(crate) struct BaseParts<'a> {
     pub(crate) raw: TokenStream,
     pub(crate) error: TokenStream,
+    pub(crate) conversions: &'a Conversions,
     pub(crate) try_construct: (Option<TokenStream>, TokenStream),
     pub(crate) raw_body: TokenStream,
 }
@@ -256,23 +324,49 @@ impl Rt {
             .collect();
     }
 
+    fn conversions(
+        &self,
+        targets: &Conversions,
+    ) -> TokenStream {
+        if let Some((name, _)) =
+            CONVERSION_ALIASES.iter().find(|(_, set)| set == targets)
+        {
+            let module = self.item("conversions");
+            let name = format_ident!("{name}");
+            return quote! { type Conversions = #module::#name; };
+        }
+        let descriptor = self.item("Targets");
+        return targets
+            .grouped()
+            .map(|(cfg, slots)| {
+                quote! {
+                    #cfg
+                    type Conversions = #descriptor<#(#slots),*>;
+                }
+            })
+            .collect();
+    }
+
     /// The items of the base trait's impl (`Typekin`), inside the family's
     /// impl header.
     pub(crate) fn base_items(
         &self,
-        parts: BaseParts,
+        parts: BaseParts<'_>,
         messages: &Messages,
     ) -> TokenStream {
         let BaseParts {
             raw,
             error,
+            conversions,
             try_construct: (track_caller, try_construct),
             raw_body,
         } = parts;
+        let conversions = self.conversions(conversions);
         let messages = Self::failures(messages);
         return quote! {
             type Raw = #raw;
             type Error = #error;
+            #conversions
 
             #messages
 

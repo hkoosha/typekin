@@ -6,9 +6,11 @@
 //! panics with (`FAILURE_*`). With the `nightly` feature the traits are
 //! `const trait`s, which `konst = nightly` implements as `const impl`.
 //!
-//! The friend protocols and the operators (`Seal`, `Make`, `AddRhs`, …)
-//! are typekin's machinery: they take a type's private token, so only its
-//! expansion implements them.
+//! The friend protocols and operator dispatch traits (`Seal`, `Make`,
+//! `AddRhs`, …) take a token only the expansion can name. An impl generic
+//! over the token can still provide a conversion for constructors and
+//! default checked methods. It does not grant binary operators on a
+//! numeric wrapper: the expansion selects their operands separately.
 //!
 //! [`num`] holds the primitives as traits, for runtime code generic over a
 //! wrapper's raw type. [`within`] and [`rescale`] are the `const fn` engines
@@ -18,6 +20,9 @@
 //! Named lossless conversions and runtime-backed checked operators use
 //! this prelude, including `into_u64` and `checked_add`. Operators, `raw`
 //! and stable-const bit-part reads such as `byte0` need no import.
+//! [`Typekin::Conversions`] selects the named lossless conversions. Use
+//! a [`conversions`] alias or [`Targets`] for a hand-written impl. A
+//! standard conversion alone does not add a named method.
 
 #![no_std]
 #![cfg_attr(

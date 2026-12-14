@@ -1670,6 +1670,20 @@ mod tests {
     }
 
     #[test]
+    fn rejects_assign_when_no_friend_can_take_the_operator() {
+        let input = "profile = point, without = self_math, with = assign";
+        let source = "struct Stamp(u32);";
+        let error = item_failure(input, source);
+
+        assert_eq!(
+            error.to_string(),
+            "assign adds an assignment beside each binary operator with a \
+            `Self` output, and this configuration generates none",
+        );
+        assert_eq!(error.span().start().column, input.find("assign").unwrap());
+    }
+
+    #[test]
     fn rejects_duplicate_error_configuration() {
         let error =
             syn::parse_str::<Cfg>("konst = none, error = (), error = ()")

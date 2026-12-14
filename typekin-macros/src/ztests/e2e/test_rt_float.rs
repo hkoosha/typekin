@@ -49,6 +49,16 @@ mod core_float {
     }
 
     #[test]
+    fn widening_preserves_the_exact_f32_value() {
+        let raw = 0.1_f32;
+        let value = Unit::try_make(raw).unwrap();
+        assert_eq!(value.into_f64(), f64::from(raw));
+        assert_eq!(value.into_f32(), raw);
+        assert_not_impl!(Unit: IntoU32);
+        assert_not_impl!(Reading: IntoF32);
+    }
+
+    #[test]
     fn f32_rows_follow_the_raw_type() {
         let unit = Unit::try_make(-0.5).unwrap();
         assert_eq!(unit.abs().raw(), 0.5);

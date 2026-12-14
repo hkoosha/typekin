@@ -155,6 +155,12 @@ struct Word(u32);
 #[typekin::integral(konst = nightly, with = rt)]
 struct SignedWord(i32);
 
+#[typekin::limit(domain = ..=2_147_483_647, konst = nightly, with = rt)]
+struct Index(u64);
+
+const _: () = assert!(Index::MAX.into_isize() == isize::MAX);
+const _: () = assert!(Index::MAX.into_usize() == i32::MAX as usize);
+
 fn no_lossless_isize() {
     assert_no_method!(Word, into_isize);
     assert_not_impl!(Word: IntoIsize);

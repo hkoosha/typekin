@@ -127,13 +127,6 @@ impl Miss {
     }
 }
 
-/// The runtime's lossless conversion trait for `target`, e.g. `IntoU64`.
-pub(crate) fn into_trait(target: Num) -> String {
-    let name = target.name();
-    let first = char::from(name.as_bytes()[0]).to_ascii_uppercase();
-    return format!("Into{first}{}", &name[1..]);
-}
-
 impl Maker {
     /// A form's `Self` output: in a `Result` with `_or_err`'s error when
     /// its body `fails` and `translation` passes the failure on.
@@ -530,12 +523,11 @@ impl Maker {
         }
 
         let raw_fn = &self.ctx.raw_fn;
-        let held = self.held();
         let mut methods = TokenStream::new();
         for (target, cfg) in self.cast_targets(false) {
             let name = self.ctx.names.get(IntegralName::TryInto(target));
             let bodies = cast::lossy_bodies(self.num, target, cfg, |width| {
-                return self.lossless(&held, target, width);
+                return self.casts.has(target, width);
             });
             for (cfg, body) in bodies {
                 quote_into! { &mut methods =>

@@ -50,6 +50,12 @@ fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
     return T::try_construct(raw).ok();
 }
 
+/// `IntoU64` is available when the wrapper's conversion descriptor
+/// selects `u64` and the ordinary `Into<u64>` conversion exists.
+fn widen<T: IntoU64>(value: T) -> u64 {
+    return value.into_u64();
+}
+
 /// One more, where the type allows it.
 fn retry_once_more<T: Limit<Raw = u8>>(it: T) -> Option<T> {
     return it.try_map(|raw| raw + 1).ok();
@@ -74,7 +80,7 @@ fn main() {
     assert_eq!(retry_once_more(retries).map(Retries::raw), Some(10));
     assert!(retry_once_more(retries.map(|raw| raw + 1)).is_none());
     assert_eq!(count.count_ones(), 2);
-    assert_eq!(count.into_u64(), u64::from(count));
+    assert_eq!(widen(count), u64::from(count));
     assert_eq!(count.checked_add(2u32).map(Count::raw), Some(5));
     assert_eq!(count.try_into_u8(), Ok(3));
     assert_eq!(ticket.next().raw(), 2);

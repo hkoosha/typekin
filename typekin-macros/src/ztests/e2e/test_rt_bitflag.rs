@@ -60,6 +60,11 @@ mod set_traits {
     fn a_set_has_no_lossless_float_conversions() {
         assert_no_method!(PermValue, into_f32);
         assert_no_method!(PermValue, into_f64);
+        type Targets = <PermValue as Typekin>::Conversions;
+        assert_not_impl!(Targets: typekin::rt::Supports<f32>);
+        assert_not_impl!(Targets: typekin::rt::Supports<f64>);
+        let value = PermValue::from_bits_retain(u8::MAX);
+        assert_eq!(value.into_u16(), u16::from(u8::MAX));
     }
 
     #[test]

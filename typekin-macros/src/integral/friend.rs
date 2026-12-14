@@ -933,22 +933,6 @@ impl Maker {
         };
     }
 
-    /// Whether `slot` has a right-hand type, and so impls: a friend slot
-    /// only where some friend holds its capability. Without one, its
-    /// blanket `{Op}Rhs` impl would apply to no type, since only the
-    /// declaration names the seal.
-    pub(crate) fn slot_dispatches(
-        &self,
-        slot: &Slot,
-    ) -> bool {
-        return match slot.rhs {
-            RhsKind::Friend(capability) => {
-                any_friend_has(&self.ctx.cfg.friends, capability)
-            }
-            RhsKind::Same | RhsKind::Amount | RhsKind::Unary => true,
-        };
-    }
-
     /// The right-hand types of `slot`: the target, or every friend holding
     /// its capability, in the friends' order.
     fn rhs_types(
@@ -1028,14 +1012,8 @@ impl Maker {
                 continue;
             };
             let marker = self.eligibility(kind);
-            for (index, slot) in slots
-                .iter()
-                .filter(|it| self.slot_dispatches(it))
-                .enumerate()
-            {
-                if index == 0 {
-                    quote_into! { &mut out => trait #marker<__W> {} };
-                }
+            quote_into! { &mut out => trait #marker<__W> {} };
+            for slot in slots {
                 for ty in self.rhs_types(slot) {
                     quote_into! { &mut out =>
                         impl #parameters #marker<#target> for #ty #clause {}
@@ -1296,8 +1274,7 @@ impl Maker {
     }
 
     /// Whether something uses `capability`'s protocol trait: a friend
-    /// holding it, or `of` and `try_of` (`Make`). A root slot dispatching on
-    /// its friends has impls only beside such a friend (`slot_dispatches`).
+    /// holding it, or `of` and `try_of` (`Make`).
     fn protocol_trait_used(
         &self,
         capability: Capability,

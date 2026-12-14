@@ -139,6 +139,18 @@ pub fn wrapped_rt_midpoint(
 
 #[unsafe(no_mangle)]
 #[inline(never)]
+pub fn raw_rt_into_i16(it: u16) -> i16 {
+    return it as i16;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn wrapped_rt_into_i16(it: Level) -> i16 {
+    return it.into_i16();
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
 pub fn raw_rt_try_into_u8(it: u16) -> Result<u8, ()> {
     let narrow = it as u8;
     if narrow as u16 == it {
@@ -283,6 +295,13 @@ pub fn main() {
     assert_eq!(wrapped_rt_leading_zeros(low), 7);
     assert_eq!(raw_rt_midpoint(300, 900), 600);
     assert_eq!(wrapped_rt_midpoint(low, high), 600);
+    // The signed cast is an identity at the machine level. Keep both
+    // function pointers live even if LLVM sees through `inline(never)`.
+    let raw = core::hint::black_box(raw_rt_into_i16 as fn(u16) -> i16);
+    let wrapped =
+        core::hint::black_box(wrapped_rt_into_i16 as fn(Level) -> i16);
+    assert_eq!(raw(900), 900);
+    assert_eq!(wrapped(high), 900);
     assert_eq!(raw_rt_try_into_u8(300), Err(()));
     assert_eq!(wrapped_rt_try_into_u8(low), Err(()));
     assert_eq!(raw_rt_next(7), 8);

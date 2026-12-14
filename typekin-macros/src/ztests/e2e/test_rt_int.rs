@@ -146,6 +146,50 @@ mod conversions {
     }
 
     #[test]
+    fn descriptor_and_standard_conversion_supply_the_named_method() {
+        fn widen<W: Typekin + Into<u64>>(value: W) -> u64
+        where
+            W::Conversions: typekin::rt::Supports<u64>,
+        {
+            return value.into_u64();
+        }
+
+        let value = Count::make(u32::MAX);
+        assert_eq!(widen(value), u64::from(u32::MAX));
+    }
+
+    #[test]
+    fn small_unsigned_domain_reaches_every_primitive() {
+        #[typekin::limit(domain = ..=100, with = rt)]
+        struct Percent(u128);
+
+        fn signed<T>(value: T) -> i8
+        where
+            T: Typekin<Conversions = typekin::rt::conversions::All> + Into<i8>,
+        {
+            return value.into_i8();
+        }
+
+        let value = Percent::MAX;
+        assert_eq!(signed(value), 100);
+        assert_eq!(value.into_f32(), 100.0);
+        assert_eq!(value.into_usize(), 100);
+    }
+
+    #[test]
+    fn a_custom_set_selects_signed_and_unsigned_targets_by_range() {
+        #[typekin::limit(domain = ..=500, with = rt)]
+        struct Quantity(u128);
+
+        let value = Quantity::MAX;
+        assert_eq!(value.into_u16(), 500);
+        assert_eq!(value.into_i16(), 500);
+        assert_eq!(value.into_f32(), 500.0);
+        assert_not_impl!(Quantity: IntoU8);
+        assert_not_impl!(Quantity: IntoI8);
+    }
+
+    #[test]
     fn domain_makes_a_wide_raw_type_lossless() {
         #[typekin::limit(domain = ..=255, with = rt)]
         struct Octet(u128);
@@ -195,6 +239,8 @@ mod conversions {
         assert_eq!(Into::<u64>::into(value), u64::from(u16::MAX));
         assert_not_impl!(Manual: IntoU64);
         assert_no_method!(Manual, into_u64);
+        let converted = value.try_into_u64();
+        assert_eq!(converted, Ok(u64::from(u16::MAX)));
     }
 
     #[test]

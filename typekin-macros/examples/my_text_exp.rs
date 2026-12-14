@@ -44,7 +44,7 @@ mod __my_tag {
         };
     }
     #[doc = " Builds a [`MyTag`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `my_tag!(value)` checks it in a `const` item, checked by `cargo check`; `my_tag!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc = " `my_tag!(value)` uses a `const` item, checked by `cargo check`; `my_tag!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use __typekin_my_tag_d7124a1c67cda21a as my_tag;
@@ -627,7 +627,7 @@ mod __my_stage {
         };
     }
     #[doc = " Builds a [`MyStage`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `my_stage!(value)` checks it in a `const` item, checked by `cargo check`; `my_stage!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc = " `my_stage!(value)` uses a `const` item, checked by `cargo check`; `my_stage!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use __typekin_my_stage_bc0c749263618b60 as my_stage;
@@ -951,7 +951,7 @@ mod __my_label {
         }};
     }
     #[doc = " Builds a [`MyLabel`] from a constant checked at compile time: an invalid value is a compile error.\n"]
-    #[doc = " `my_label!(value)` checks it in a `const` item, checked by `cargo check`; `my_label!(const value)` only in an inline `const` block, which a build evaluates. The value itself is built at runtime, without a check."]
+    #[doc = " `my_label!(value)` uses a `const` item, checked by `cargo check`; `my_label!(const value)` uses an inline `const` block."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use __typekin_my_label_2da2ce22ee565904 as my_label;

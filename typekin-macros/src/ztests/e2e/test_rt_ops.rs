@@ -439,6 +439,32 @@ mod caller_operators {
     }
 
     #[test]
+    fn checked_all_needs_an_eligible_operand() {
+        #[typekin::point(with = [rt, checked_all], without = self_math)]
+        struct Stamp<D>(u32);
+
+        assert_not_impl!(Stamp<()>: Sub<Stamp<()>>);
+        assert_not_impl!(Stamp<()>: typekin::rt::Aspects);
+        crate::assert_no_method!(Stamp<()>, checked_sub);
+    }
+
+    #[test]
+    fn a_declared_friend_alone_enables_checked_subtraction() {
+        #[typekin::point(
+            with = rt,
+            without = self_math,
+            friend = _(u8) -> Math,
+        )]
+        struct Stamp(u32);
+
+        let start = Stamp::make(10);
+        let step = 3_u8;
+        assert_not_impl!(Stamp: Sub<Stamp>);
+        assert_eq!((start - step).raw(), 7);
+        assert_eq!(start.checked_sub(step).map(Stamp::raw), Some(7));
+    }
+
+    #[test]
     fn assignments_respect_flags_reporting_and_output() {
         assert_not_impl!(Selective: SubAssign<u16>);
         assert_not_impl!(Gauge: AddAssign<Gauge>);
