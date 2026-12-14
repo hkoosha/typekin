@@ -3121,6 +3121,11 @@ mod __percent {
         type __TypekinWithinValue = (bool, u128);
         type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
         type __TypekinWithinForm<'a> = (u128, &'a [__TypekinWithinPiece]);
+        type __TypekinWithinPair = (
+            __TypekinWithinValue,
+            Option<__TypekinWithinValue>,
+            __TypekinWithinValue,
+        );
         struct __TypekinWithinText {
             bytes: [u8; 512],
             len: usize,
@@ -3203,6 +3208,30 @@ mod __percent {
             let mut __text = __TypekinWithinText::new();
             __text.push(__head);
             __text.push_value(__value);
+            core::panic!("{}", __text.as_str());
+        }
+        const fn __typekin_within_refute_pair(
+            __head: &str,
+            __shape: (&str, &str, &str),
+            __pair: (
+                __TypekinWithinValue,
+                Option<__TypekinWithinValue>,
+                __TypekinWithinValue,
+            ),
+        ) -> ! {
+            let (__before, __between, __after) = __shape;
+            let (__lhs, __rhs, __result) = __pair;
+            let mut __text = __TypekinWithinText::new();
+            __text.push(__head);
+            __text.push(__before);
+            __text.push_value(__lhs);
+            if let Some(__rhs @ _) = __rhs {
+                __text.push(__between);
+                __text.push_value(__rhs);
+            }
+            __text.push(__after);
+            __text.push(" = ");
+            __text.push_value(__result);
             core::panic!("{}", __text.as_str());
         }
         const fn __typekin_within_explain(

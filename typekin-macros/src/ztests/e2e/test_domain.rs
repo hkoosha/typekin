@@ -481,4 +481,90 @@ mod tests {
         assert_eq!((low | high).raw(), 49_153, "{low:?} | {high:?}");
         assert_panics(move || low | outside);
     }
+
+    #[test]
+    fn enumeration_accepts_operations_closed_over_a_callback() {
+        let large = EnumeratedEven::try_make(100);
+        let six = EnumeratedEven::try_make(6);
+        assert!(large.is_ok() && six.is_ok());
+        let large = large.unwrap();
+        let six = six.unwrap();
+
+        assert_eq!((large + six).raw(), 106, "{large:?} + {six:?}");
+        assert_eq!((large - six).raw(), 94, "{large:?} - {six:?}");
+        assert_eq!((six * six).raw(), 36, "{six:?} * {six:?}");
+        assert_eq!((large << 1).raw(), 200, "{large:?} << 1");
+    }
+
+    #[test]
+    fn enumeration_accepts_a_primitive_right_hand_side() {
+        let six = EnumeratedEven::try_make(6);
+        let mask = 0b111u8;
+        assert!(six.is_ok());
+        let six = six.unwrap();
+
+        assert_eq!((six & mask).raw(), 6, "{six:?} & {mask}");
+        assert_eq!((six & six).raw(), 6, "{six:?} & {six:?}");
+    }
+
+    #[test]
+    fn enumeration_accepts_signed_and_unary_operations() {
+        let low = EnumeratedOdd::try_make(-127);
+        let three = EnumeratedOdd::try_make(3);
+        assert!(low.is_ok() && three.is_ok());
+        let low = low.unwrap();
+        let three = three.unwrap();
+
+        assert_eq!((three * three).raw(), 9, "{three:?} * {three:?}");
+        assert_eq!((-low).raw(), 127, "-{low:?}");
+    }
+
+    #[test]
+    fn enumeration_accepts_checked_arithmetic() {
+        let hundred = EnumeratedLarge::try_make(100);
+        let large = EnumeratedLarge::try_make(200);
+        assert!(hundred.is_ok() && large.is_ok());
+        let hundred = hundred.unwrap();
+        let large = large.unwrap();
+
+        assert_eq!((hundred + hundred).raw(), 200, "{hundred:?} + {hundred:?}");
+        assert_eq!(
+            hundred.checked_add(large).map(EnumeratedLarge::raw),
+            None,
+            "{hundred:?} + {large:?}"
+        );
+        assert_panics(move || hundred + large);
+    }
+
+    #[test]
+    fn enumeration_proves_a_generic_type() {
+        let six = EnumeratedTagged::<u32>::try_make(6);
+        let mask = 0b100u8;
+        assert!(six.is_ok());
+        let six = six.unwrap();
+
+        assert_eq!((six & mask).raw(), 4, "{six:?} & {mask}");
+    }
+
+    #[test]
+    fn enumeration_through_the_runtime() {
+        let six = EnumeratedEvenRt::try_make(6);
+        let mask = 0b10u8;
+        assert!(six.is_ok());
+        let six = six.unwrap();
+
+        assert_eq!((six + six).raw(), 12, "{six:?} + {six:?}");
+        assert_eq!((six & mask).raw(), 2, "{six:?} & {mask}");
+    }
+
+    #[test]
+    fn enumeration_leaves_unlisted_operations_validated() {
+        let zero = EnumeratedEven::try_make(0);
+        let two = EnumeratedEven::try_make(2);
+        assert!(zero.is_ok() && two.is_ok());
+        let zero = zero.unwrap();
+        let two = two.unwrap();
+
+        assert_panics(move || zero.midpoint(two));
+    }
 }

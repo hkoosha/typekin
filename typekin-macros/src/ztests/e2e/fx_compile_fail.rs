@@ -65,6 +65,8 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_GENERIC_TARGET_CHECKED,
             &REFINE_CALLBACK_OUTSIDE_DOMAIN,
             &REFINE_NON_CONST_CALLBACK,
+            &PROVE_ENUMERATION_REFUTED,
+            &PROVE_ENUMERATION_FORWARD,
             &RESCALE_HOLEY_SOURCE,
             &RESCALE_POINT_SOURCE,
             &RESCALE_GRANTS_NO_MAKE,
@@ -103,6 +105,7 @@ pub(crate) static BUILT: LazyLock<Checked> = LazyLock::new(|| {
         &rejections(&[
             &WITHIN_GENERIC_TARGET,
             &REFINE_GENERIC,
+            &PROVE_ENUMERATION_GENERIC,
             &RESCALE_GENERIC_TARGET,
             &RT_WITHIN_GENERIC_TARGET,
             &RT_RESCALE_GENERIC_TARGET,
@@ -953,6 +956,58 @@ pub(crate) const REFINE_GENERIC: Rejection = Rejection {
     name: "refine_refutes_a_generic_type_where_instantiated",
     expected: "Tagged: refine not within domain: value not in -50..=50 accepted by is_negative: -100",
     source: REFINE_GENERIC_SOURCE,
+};
+
+// prove by enumeration
+
+/// `prove` over a callback: rustc checks every valid pair and reports the
+/// first whose result the callback rejects.
+pub(crate) const PROVE_ENUMERATION_REFUTED: Rejection = Rejection {
+    name: "prove_enumeration_refutes_an_operation",
+    expected: "Small + Small not closed: result rejected by is_small: 1 + 100 = 101",
+    source: r#"
+const fn is_small(raw: u8) -> bool {
+    return raw <= 100;
+}
+
+#[typekin::integral(valid = is_small, prove = add)]
+pub struct Small(u8);
+"#,
+};
+
+/// A signed forward: `-127` is the first valid left operand.
+pub(crate) const PROVE_ENUMERATION_FORWARD: Rejection = Rejection {
+    name: "prove_enumeration_refutes_a_signed_forward",
+    expected: "Odd::midpoint not closed: result rejected by is_odd: midpoint(-127, -125) = -126",
+    source: r#"
+const fn is_odd(raw: i8) -> bool {
+    return raw % 2 != 0;
+}
+
+#[typekin::integral(valid = is_odd, prove = midpoint)]
+pub struct Odd(i8);
+"#,
+};
+
+/// A generic type proves where a constructor is instantiated.
+pub(crate) const PROVE_ENUMERATION_GENERIC: Rejection = Rejection {
+    name: "prove_enumeration_refutes_a_generic_type_where_instantiated",
+    expected: "Tagged | u8 not closed: result rejected by is_small: 0 | 101 = 101",
+    source: r#"
+const fn is_small(raw: u8) -> bool {
+    return raw <= 100;
+}
+
+#[typekin::integral(valid = is_small, prove = bitor(u8))]
+pub struct Tagged<D>(u8);
+
+pub struct In;
+
+#[unsafe(no_mangle)]
+pub fn tagged(raw: u8) -> Option<Tagged<In>> {
+    return Tagged::try_make(raw).ok();
+}
+"#,
 };
 
 // Rescale

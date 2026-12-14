@@ -108,10 +108,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `src/domain/`: the `domain` expression language. `syntax.rs` holds its grammar, syntax, and parser; `int.rs` types,
   folds per pointer width, normalizes, evaluates, and emits integer domains; `float.rs` types, normalizes, probes, and
   emits float domains; `closure.rs` proves operations closed over integer interval domains (closure proofs); `within.rs`
-  reduces integer domains to residue-class forms for `Within` proofs, and `within_const.rs` holds their subset check,
-  which typekin both compiles and emits with its items private, so it stays plain stable `const fn` code whose
-  parameters and locals are `__`-prefixed and whose primitives are `::core::primitive` paths, as in `rescale_const.rs`:
-  the emitted copy meets the caller's items.
+  reduces integer domains to residue-class forms for `Within` proofs, and `within_const.rs` holds their subset check and
+  the enumeration that proves `prove` entries over callbacks, which typekin both compiles and emits with its items
+  private, so it stays plain stable `const fn` code whose parameters and locals are `__`-prefixed and whose primitives
+  are `::core::primitive` paths, as in `rescale_const.rs`: the emitted copy meets the caller's items.
 - `src/ztests/unit`: unit tests of what the public surface cannot show (diagnostics, crate-private analysis, and token
   details; see "Tests and verification").
 - `src/ztests/e2e`: the `e2e` integration-test target (`Cargo.toml` `[[test]]`, root `src/ztests/e2e/main.rs`) and the
@@ -247,6 +247,16 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   evaluator on Rust's own arithmetic, sampled wide types; ADR 0005), and keep `_proven`'s `debug_assert!`. A proof for
   same-type operands applies only to the same-type impls. Proven items carry a generated "Cannot fail validation" doc
   line, only where the proof also holds over the API domain (`domain`), which it names.
+- `prove` entries over `valid` callbacks are proven by enumeration (ADR 0005 E28, E29) where the type is `u8` or `i8`,
+  owns its value field, and validates in constants (`validation_konst`: `konst = stable` or `nightly`), without `refine`
+  or the `checked` profile (`Maker::enumerable`). Each listed entry becomes a hidden associated constant
+  (`__TYPEKIN_CLOSURE_PROOF_{n}`, `make_closure_proofs`) that runs the engine's `__typekin_within_closed` (the closure
+  part of `domain/within_const.rs`, imported from `rt::within` under `rt`) over `WITHIN_TABLE` and fails with the first
+  valid operand whose result validation rejects
+  (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`), forced as a `refine` proof is (non-generic:
+  `cargo check`; generic: every constructor, `forced_proofs`). The entry then builds through `_proven` (`Maker::proven`
+  asks `Enumeration::covers`); only listed entries do, since a constant that fails fails the build. Keep the engine's
+  verification in `t_domain_prover.rs` (`enumeration`: every 8-bit operand against the reference evaluator).
 - `Within` friends (`_(Source) -> Within`, `domain::within`) construct without validation once a proof shows every
   source value in the target's domain. Every integral wrapper, bitflag value types included, publishes documented public
   items for these proofs (ADR 0026: `WITHIN_RAW`, per-width `WITHIN_FORM` or `WITHIN_NO_FORM` why it has none, an 8-bit

@@ -46,6 +46,8 @@ pub(crate) enum Part {
     Outside,
     /// `within`: the subset check, which takes the `Outside` step first.
     Subset,
+    /// `within`: the closure of an 8-bit operation by enumeration.
+    Closure,
     /// `rescale`: the hull of a published form.
     Hull,
     /// `rescale`: the linear map.
@@ -94,9 +96,10 @@ pub(crate) const WITHIN: Engine = Engine {
     module: "within",
     doc: "The subset check of `Within` proofs: whether every member of a \
         source's form lies in a target's raw range and form, decided during \
-        const evaluation. Values are sign and magnitude, `(negative, \
-        magnitude)`; a form is a modulus and its pieces, sorted by \
-        `(residue, lo)`.",
+        const evaluation, and the closure of an 8-bit operation over a \
+        validation table by enumeration. Values are sign and magnitude, \
+        `(negative, magnitude)`; a form is a modulus and its pieces, sorted \
+        by `(residue, lo)`.",
     source: include_str!("../../domain/within_const.rs"),
     prefixes: &[
         "__typekin_within_",
@@ -107,6 +110,7 @@ pub(crate) const WITHIN: Engine = Engine {
         "__TypekinWithinValue",
         "__TypekinWithinPiece",
         "__TypekinWithinForm",
+        "__TypekinWithinPair",
     ],
     sections: &[
         Section {
@@ -115,6 +119,7 @@ pub(crate) const WITHIN: Engine = Engine {
             public: &[
                 "__typekin_within_refute",
                 "__typekin_within_explain",
+                "__typekin_within_refute_pair",
             ],
         },
         Section {
@@ -128,6 +133,16 @@ pub(crate) const WITHIN: Engine = Engine {
             public: &[
                 "__TypekinWithin",
                 "__typekin_within_subset",
+            ],
+        },
+        Section {
+            part: Part::Closure,
+            heading: "Closure by enumeration",
+            public: &[
+                "__TypekinWithinOp",
+                "__TypekinWithinPolicy",
+                "__TypekinWithinOperand",
+                "__typekin_within_closed",
             ],
         },
     ],

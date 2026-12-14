@@ -390,7 +390,7 @@ impl Maker {
         &self,
         fails: bool,
     ) -> Path {
-        return match !fails && self.proofs_available() {
+        return match !fails && self.closure_proofs() {
             true => parse_quote! { Self::_make_proven },
             false => parse_quote! { Self::_make },
         };
@@ -734,7 +734,7 @@ impl Maker {
                 #body
             }
         };
-        if self.proofs_available() {
+        if self.closure_proofs() {
             let proven = self.ctx.names.get(IntegralName::ProvenFn);
             stream.extend(quote! {
                 #must_use

@@ -155,3 +155,34 @@ pub struct Sixteenths(u8);
     prove = [strict_mul],
 )]
 pub struct SparseHigh(u8);
+
+pub(crate) const fn is_odd(value: i8) -> bool {
+    return value % 2 != 0;
+}
+
+pub(crate) const fn is_large(value: u8) -> bool {
+    return value >= 100;
+}
+
+/// Even values under a callback, opaque to typekin's proofs: wrapped sums,
+/// differences, products, `&` with any `u8`, and `<<` stay even, which
+/// rustc proves by enumeration (ADR 0005).
+#[typekin::integral(valid = is_even, prove = [add, sub, mul, bitand(u8), shl])]
+pub struct EnumeratedEven(u8);
+
+/// Odd values: products and negations stay odd.
+#[typekin::integral(valid = is_odd, prove = [mul, neg])]
+pub struct EnumeratedOdd(i8);
+
+/// Checked arithmetic under a callback: sums of values from 100 stay there
+/// where they do not overflow, which has no result.
+#[typekin::sequential(valid = is_large, prove = add)]
+pub struct EnumeratedLarge(u8);
+
+/// A generic type, proven where a constructor is instantiated.
+#[typekin::integral(valid = is_even, prove = bitand(u8))]
+pub struct EnumeratedTagged<T>(u8);
+
+/// The runtime's enumeration, imported.
+#[typekin::integral(valid = is_even, prove = [add, bitand(u8)], with = rt)]
+pub struct EnumeratedEvenRt(u8);

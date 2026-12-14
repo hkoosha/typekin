@@ -309,6 +309,32 @@ fn int_operations_match_the_primitive() {
 "#,
 };
 
+/// Operations rustc proves by enumeration over a callback build through
+/// `_proven`, here into `NonZero` storage (U2), which the domain infers.
+pub(crate) const MIRI_ENUMERATED_OPERATIONS: Case = Case {
+    name: "enumerated_operations",
+    source: r#"
+const fn is_odd(raw: u8) -> bool {
+    return raw % 2 == 1;
+}
+
+#[typekin::integral(domain = 1.., valid = is_odd, prove = [mul, bitor(u8)])]
+pub struct Odd(u8);
+
+#[test]
+fn enumerated_operations_match_the_primitive() {
+    for lhs in (1..=u8::MAX).step_by(2) {
+        for rhs in (1..=u8::MAX).step_by(34) {
+            let odd = Odd::try_make(lhs).unwrap();
+            let other = Odd::try_make(rhs).unwrap();
+            assert_eq!((odd * other).raw(), lhs.wrapping_mul(rhs));
+            assert_eq!((odd | rhs).raw(), lhs | rhs);
+        }
+    }
+}
+"#,
+};
+
 /// A `sequential` sum whose proof would remove the overflow check (U3) on
 /// valid operands, over a visible field: values set through it reach the
 /// checked arithmetic, never `unchecked_add`.

@@ -76,7 +76,8 @@ mod ztests;
 ///   value field holds (below)
 /// - `round = half_away | floor | ceil`: how `Rescale` friends round
 /// - `prove = OP | [OP, ...]`: operations that must be proven closed over the
-///   domain, each an operator by its `core::ops` method (`add`, `div(Rhs)`,
+///   domain (or, by enumeration, over `valid` callbacks of a `u8` or `i8`),
+///   each an operator by its `core::ops` method (`add`, `div(Rhs)`,
 ///   `bitand`, `neg`) or an integer `core_*` method (`abs`)
 /// - `lit_name = IDENT` and `lit_path = crate::PATH::Type` for the literal
 ///   macro
@@ -421,6 +422,31 @@ mod ztests;
 /// must be proven (and raises the work too) and fails expansion with a
 /// counterexample otherwise.
 /// Under `checked` nothing is proven.
+///
+/// `valid` callbacks are opaque to typekin's proofs, but on a `u8` or `i8`
+/// type whose validation runs in constants (`konst = stable` or `nightly`,
+/// without `refine`), rustc proves the operations `prove` lists: a hidden
+/// constant that `cargo check` evaluates runs the validation on every result
+/// of valid operands and fails the build with the first one it rejects
+/// (`Small + Small not closed: result rejected by is_small: 1 + 100 = 101`).
+/// Those operations then skip validation as proven ones do; each costs some
+/// 30 ms of const evaluation, and the type's other operations still
+/// validate.
+///
+/// ```
+/// const fn is_even(value: u8) -> bool {
+///     return value % 2 == 0;
+/// }
+///
+/// #[typekin::integral(valid = is_even, prove = [add, mul, bitand(u8)])]
+/// struct Even(u8);
+///
+/// fn main() {
+///     let six = Even::try_make(6).unwrap();
+///     assert_eq!((six + six).raw(), 12);
+///     assert_eq!((six & 0b11).raw(), 2);
+/// }
+/// ```
 ///
 /// `refine` narrows what a type accepts without changing what other types
 /// see. `domain` stays the API domain: what `Within` targets and `typekin`

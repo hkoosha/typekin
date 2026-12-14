@@ -45,6 +45,7 @@ use crate::integral::flags::{
 };
 use crate::integral::profile::Slot;
 use crate::integral::proof::{
+    Enumeration,
     ProofMemo,
     Proving,
 };
@@ -1039,6 +1040,8 @@ pub(crate) struct Maker {
     pub(crate) proofs: ProofMemo,
     /// The domain proofs read now (`Maker::on_api`).
     pub(crate) proving: Cell<Proving>,
+    /// The `prove` entries rustc proves by enumeration.
+    pub(crate) enumerations: Vec<Enumeration>,
 }
 
 impl Maker {
@@ -1063,6 +1066,7 @@ impl Maker {
             step_hulls: None,
             proofs: ProofMemo::default(),
             proving: Cell::default(),
+            enumerations: Vec::new(),
         };
 
         this.fix_friendship()?;
@@ -1071,6 +1075,7 @@ impl Maker {
         this.saturation = this.plan_saturation()?;
         this.step_hulls = this.plan_step()?;
         this.check_typekin_targets()?;
+        this.enumerations = this.plan_enumerations();
 
         return Ok(this);
     }
@@ -1376,7 +1381,7 @@ impl Maker {
         raw: TokenStream,
         second: TokenStream,
     ) -> TokenStream {
-        let force = self.refine_force();
+        let force = self.forced_proofs();
         let validation = self.validate_call(&raw);
         let built = self.construct_self(raw);
         let body = validation.construct(
@@ -1454,7 +1459,7 @@ impl Maker {
     /// storage may refuse the value (`StoragePlan::refusable`) and the
     /// check runs in every build, the refusal fails as `on_invalid` says,
     /// with the values validation rejects. A generic type's `refine` proof
-    /// is forced here (`refine_force`).
+    /// and closure enumerations are forced here (`forced_proofs`).
     pub(crate) fn construction_by(
         &self,
         validation: Validation,
@@ -1462,7 +1467,7 @@ impl Maker {
         check: Check,
         on_invalid: OnInvalid,
     ) -> TokenStream {
-        let force = self.refine_force();
+        let force = self.forced_proofs();
         if let (Check::Validate, Some(stored)) =
             (&check, self.storage.refusable(&raw))
             && validation.checks()
@@ -1600,6 +1605,7 @@ impl Maker {
             self.make_within_proofs(),
             self.make_within_check(),
             self.make_refine_proof(),
+            self.make_closure_proofs(),
             self.make_rescale_hulls(),
             self.make_within_source(),
             self.forward_items(),

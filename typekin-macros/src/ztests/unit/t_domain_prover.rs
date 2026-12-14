@@ -2314,3 +2314,332 @@ mod full_wide {
         sweep([ty; 3], &domains, Operands::Sampled).assert_decisive();
     }
 }
+
+/// The enumeration engine that proves `prove` entries over `valid`
+/// callbacks (`within_const`'s closure part): one operation of
+/// `__typekin_within_row` against the reference on every operand of `u8`
+/// and `i8`, and `__typekin_within_closed` against a search of every
+/// operand pair over fixed and sampled validation tables.
+#[cfg(test)]
+mod enumeration {
+    use super::machinery::*;
+    use crate::domain::closure::{
+        ClosureOp,
+        Policy,
+    };
+    use crate::domain::within_const::{
+        __TypekinWithinOp,
+        __TypekinWithinOperand,
+        __TypekinWithinPolicy,
+        __typekin_within_closed,
+        __typekin_within_row,
+    };
+    use crate::zmachinery::zz_values::{
+        Int,
+        IntTy,
+    };
+
+    /// The engine's name of `op`.
+    fn engine_op(op: ClosureOp) -> __TypekinWithinOp {
+        return match op {
+            ClosureOp::Add => __TypekinWithinOp::Add,
+            ClosureOp::Sub => __TypekinWithinOp::Sub,
+            ClosureOp::Mul => __TypekinWithinOp::Mul,
+            ClosureOp::Div => __TypekinWithinOp::Div,
+            ClosureOp::Rem => __TypekinWithinOp::Rem,
+            ClosureOp::DivEuclid => __TypekinWithinOp::DivEuclid,
+            ClosureOp::RemEuclid => __TypekinWithinOp::RemEuclid,
+            ClosureOp::BitAnd => __TypekinWithinOp::BitAnd,
+            ClosureOp::BitOr => __TypekinWithinOp::BitOr,
+            ClosureOp::BitXor => __TypekinWithinOp::BitXor,
+            ClosureOp::Shr => __TypekinWithinOp::Shr,
+            ClosureOp::UnboundedShr => __TypekinWithinOp::UnboundedShr,
+            ClosureOp::Shl => __TypekinWithinOp::Shl,
+            ClosureOp::UnboundedShl => __TypekinWithinOp::UnboundedShl,
+            ClosureOp::Neg => __TypekinWithinOp::Neg,
+            ClosureOp::Not => __TypekinWithinOp::Not,
+            ClosureOp::Abs => __TypekinWithinOp::Abs,
+            ClosureOp::Midpoint => __TypekinWithinOp::Midpoint,
+            ClosureOp::Isqrt => __TypekinWithinOp::Isqrt,
+        };
+    }
+
+    fn engine_policy(policy: Policy) -> __TypekinWithinPolicy {
+        return match policy {
+            Policy::Checked => __TypekinWithinPolicy::Checked,
+            Policy::Wrapping => __TypekinWithinPolicy::Wrapping,
+            Policy::Saturating => __TypekinWithinPolicy::Saturating,
+        };
+    }
+
+    /// The engine's result of `op` on `lhs` and `rhs`: the row of the one
+    /// right operand over a table that rejects every value, so that every
+    /// result is reported.
+    fn apply(
+        op: ClosureOp,
+        policy: Policy,
+        signed: bool,
+        lhs: i32,
+        rhs: i32,
+    ) -> Option<i32> {
+        let rejected = [false; 256];
+        return __typekin_within_row(
+            &engine_op(op),
+            &engine_policy(policy),
+            signed,
+            lhs,
+            &[rhs],
+            &rejected,
+        )
+        .map(|(_, result)| result);
+    }
+
+    /// The operations with the right operands the engine takes for them.
+    fn operations() -> Vec<(ClosureOp, Operand)> {
+        let binary = BINARY.into_iter().flat_map(|op| {
+            return [
+                (op, Operand::Valid),
+                (op, Operand::Every),
+            ];
+        });
+        let shifts = SHIFTS.into_iter().map(|op| (op, Operand::Amount));
+        let unary = UNARY.into_iter().map(|op| (op, Operand::Unary));
+        return binary.chain(shifts).chain(unary).collect();
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Operand {
+        Valid,
+        Every,
+        Amount,
+        Unary,
+    }
+
+    impl Operand {
+        fn engine(self) -> __TypekinWithinOperand {
+            return match self {
+                Self::Valid => __TypekinWithinOperand::Valid,
+                Self::Every => __TypekinWithinOperand::Every,
+                Self::Amount => __TypekinWithinOperand::Amount,
+                Self::Unary => __TypekinWithinOperand::Unary,
+            };
+        }
+    }
+
+    /// The engine and the reference agree on every operand of the 8-bit
+    /// type and every shift amount up to 40, which `Wrapping` masks.
+    fn assert_apply(signed: bool) {
+        let ty = IntTy::of(signed, 8);
+        let mut compared = 0;
+        for (op, operand) in operations() {
+            let rights = match operand {
+                Operand::Valid => continue,
+                Operand::Every => values(ty).into_iter().map(Some).collect(),
+                Operand::Amount => {
+                    (0..=40).map(Int::NonNegative).map(Some).collect()
+                }
+                Operand::Unary => vec![None],
+            };
+            for policy in POLICIES {
+                for lhs in values(ty) {
+                    for rhs in &rights {
+                        let expected = reference(op, policy, ty, lhs, *rhs)
+                            .map(Int::to_i128);
+                        let actual = apply(
+                            op,
+                            policy,
+                            signed,
+                            lhs.to_i128() as i32,
+                            rhs.map_or(0, |it| it.to_i128() as i32),
+                        )
+                        .map(i128::from);
+                        compared += 1;
+
+                        assert_eq!(
+                            actual, expected,
+                            "{lhs} {op:?} {rhs:?} under {policy:?}, signed \
+                            {signed}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(compared > 0, "nothing compared");
+    }
+
+    #[test]
+    fn operations_match_the_reference_on_u8() {
+        assert_apply(false);
+    }
+
+    #[test]
+    fn operations_match_the_reference_on_i8() {
+        assert_apply(true);
+    }
+
+    /// The value entry `index` of a validation table stands for.
+    fn value_at(
+        index: i32,
+        signed: bool,
+    ) -> i32 {
+        return match signed {
+            true => index - 128,
+            false => index,
+        };
+    }
+
+    /// The first counterexample of `op` over `table` in the engine's order,
+    /// found pair by pair: the left operands by entry, then the right ones.
+    fn searched(
+        table: &[bool; 256],
+        signed: bool,
+        (op, operand): (ClosureOp, Operand),
+        policy: Policy,
+    ) -> Option<(i128, Option<i128>, i128)> {
+        let rights = match operand {
+            Operand::Valid => (0..256)
+                .filter(|it| table[*it as usize])
+                .map(|it| Some(value_at(it, signed)))
+                .collect::<Vec<_>>(),
+            Operand::Every => {
+                (0..256).map(|it| Some(value_at(it, signed))).collect()
+            }
+            Operand::Amount => (0..=8).map(Some).collect(),
+            Operand::Unary => vec![None],
+        };
+        for left in (0..256).filter(|it| table[*it as usize]) {
+            let lhs = value_at(left, signed);
+            for rhs in &rights {
+                let Some(result) =
+                    apply(op, policy, signed, lhs, rhs.unwrap_or(0))
+                else {
+                    continue;
+                };
+                let index = match signed {
+                    true => result + 128,
+                    false => result,
+                };
+                if !table[index as usize] {
+                    return Some((
+                        i128::from(lhs),
+                        rhs.map(i128::from),
+                        i128::from(result),
+                    ));
+                }
+            }
+        }
+        return None;
+    }
+
+    /// `closed` finds what `searched` finds, for every operation, right
+    /// operand, and policy over `table`; returns how many were closed.
+    fn assert_closed(
+        table: &[bool; 256],
+        signed: bool,
+    ) -> usize {
+        let signed_value = |(negative, magnitude): (bool, u128)| {
+            let magnitude = magnitude as i128;
+            return if negative { -magnitude } else { magnitude };
+        };
+        let mut closed = 0;
+        for operation in operations() {
+            for policy in POLICIES {
+                let (op, operand) = operation;
+                let expected = searched(table, signed, operation, policy);
+                let actual = __typekin_within_closed(
+                    table,
+                    signed,
+                    engine_op(op),
+                    engine_policy(policy),
+                    operand.engine(),
+                )
+                .map(|(lhs, rhs, result)| {
+                    return (
+                        signed_value(lhs),
+                        rhs.map(signed_value),
+                        signed_value(result),
+                    );
+                });
+                closed += usize::from(expected.is_none());
+
+                assert_eq!(
+                    actual, expected,
+                    "{op:?} {operand:?} under {policy:?}, signed {signed}"
+                );
+            }
+        }
+        return closed;
+    }
+
+    /// The table of the values `valid` accepts.
+    fn table_of(
+        signed: bool,
+        valid: impl Fn(i32) -> bool,
+    ) -> [bool; 256] {
+        return core::array::from_fn(|index| {
+            return valid(value_at(index as i32, signed));
+        });
+    }
+
+    #[test]
+    fn closed_matches_the_search_on_even_u8() {
+        let table = table_of(false, |it| it % 2 == 0);
+
+        let closed = assert_closed(&table, false);
+        assert!(closed > 0, "nothing closed over the even values");
+    }
+
+    #[test]
+    fn closed_matches_the_search_on_odd_i8() {
+        let table = table_of(true, |it| it % 2 != 0);
+
+        let closed = assert_closed(&table, true);
+        assert!(closed > 0, "nothing closed over the odd values");
+    }
+
+    #[test]
+    fn closed_matches_the_search_on_a_range_of_u8() {
+        let table = table_of(false, |it| it <= 100);
+
+        assert_closed(&table, false);
+    }
+
+    #[test]
+    fn closed_matches_the_search_on_powers_of_two_u8() {
+        // `1 << 8` is the first unbounded shift that leaves the powers.
+        let table = table_of(false, |it| it.count_ones() == 1);
+
+        assert_closed(&table, false);
+    }
+
+    #[test]
+    fn closed_matches_the_search_on_every_i8() {
+        let table = [true; 256];
+
+        let closed = assert_closed(&table, true);
+        assert_eq!(closed, operations().len() * POLICIES.len());
+    }
+
+    #[test]
+    fn closed_matches_the_search_on_sampled_tables() {
+        // splitmix64 with a fixed seed: the same tables on every run.
+        let mut state = 0xE0_0008_u64;
+        let mut next = move || {
+            state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut it = state;
+            it = (it ^ (it >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            it = (it ^ (it >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            return it ^ (it >> 31);
+        };
+        for signed in [
+            false,
+            true,
+        ] {
+            for _ in 0..4 {
+                // Dense tables, so that some operations are closed.
+                let table = core::array::from_fn(|_| next() % 16 != 0);
+                assert_closed(&table, signed);
+            }
+        }
+    }
+}

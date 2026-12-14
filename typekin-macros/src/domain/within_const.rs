@@ -40,6 +40,14 @@ pub(crate) type __TypekinWithinPiece = (
 pub(crate) type __TypekinWithinForm<'a> =
     (::core::primitive::u128, &'a [__TypekinWithinPiece]);
 
+// A counterexample of an enumeration proof: the left operand, the right
+// one (none for a unary operation), and the result validation rejects.
+pub(crate) type __TypekinWithinPair = (
+    __TypekinWithinValue,
+    ::core::option::Option<__TypekinWithinValue>,
+    __TypekinWithinValue,
+);
+
 // -----------------------------------------------------------------------------
 // Messages
 
@@ -442,4 +450,328 @@ pub(crate) const fn __typekin_within_gcd(
         __right = __rest;
     }
     return __left;
+}
+
+// -----------------------------------------------------------------------------
+// Closure by enumeration
+
+// An operation an enumeration proof checks, named as typekin's closure
+// proofs name it (`domain::closure::ClosureOp`).
+pub(crate) enum __TypekinWithinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    DivEuclid,
+    RemEuclid,
+    BitAnd,
+    BitOr,
+    BitXor,
+    // Amounts of at least the width yield nothing, or wrap under `Wrapping`.
+    Shr,
+    // Amounts of at least the width give 0 or -1.
+    UnboundedShr,
+    // Amounts of at least the width yield nothing, or wrap under `Wrapping`;
+    // bits shifted past the width are lost.
+    Shl,
+    // Amounts of at least the width give 0.
+    UnboundedShl,
+    Neg,
+    Not,
+    Abs,
+    // Signed rounds towards zero, unsigned down.
+    Midpoint,
+    Isqrt,
+}
+
+// What an operation yields where its exact result leaves the type.
+pub(crate) enum __TypekinWithinPolicy {
+    // Nothing, as checked arithmetic, which also yields nothing for
+    // `MIN % -1` and `MIN.rem_euclid(-1)`.
+    Checked,
+    // The result modulo `2^8`.
+    Wrapping,
+    // The nearest bound of the type.
+    Saturating,
+}
+
+// The right operands an enumeration proof takes.
+pub(crate) enum __TypekinWithinOperand {
+    // Every valid value: another value of the type.
+    Valid,
+    // Every value of the type: its primitive, or a friend.
+    Every,
+    // Every shift amount.
+    Amount,
+    // None: a unary operation.
+    Unary,
+}
+
+// The first operand pair of an 8-bit type whose result `__valid` rejects,
+// where `__valid[i]` says whether the raw value `i` (unsigned) or `i - 128`
+// (signed) is valid, as `WITHIN_TABLE` publishes it. The left operand ranges
+// over the valid values, the right one over `__operand`'s; a pair without a
+// result (a zero divisor, overflow under `Checked`) is no counterexample.
+// `None` proves every result of valid operands valid.
+pub(crate) const fn __typekin_within_closed(
+    __valid: &[::core::primitive::bool; 256],
+    __signed: ::core::primitive::bool,
+    __op: __TypekinWithinOp,
+    __policy: __TypekinWithinPolicy,
+    __operand: __TypekinWithinOperand,
+) -> ::core::option::Option<__TypekinWithinPair> {
+    let __offset: ::core::primitive::i32 = if __signed { 128 } else { 0 };
+    // The right operands, once. An amount of 8 stands for every amount of
+    // at least the width.
+    let mut __rights = [0; 256];
+    let mut __count = 0;
+    let mut __right: ::core::primitive::i32 = 0;
+    while __right < 256 {
+        let __taken = match __operand {
+            __TypekinWithinOperand::Valid => {
+                __valid[__right as ::core::primitive::usize]
+            }
+            __TypekinWithinOperand::Every => true,
+            __TypekinWithinOperand::Amount => __right <= 8,
+            __TypekinWithinOperand::Unary => __right == 0,
+        };
+        if __taken {
+            __rights[__count] = match __operand {
+                __TypekinWithinOperand::Valid
+                | __TypekinWithinOperand::Every => __right - __offset,
+                _ => __right,
+            };
+            __count += 1;
+        }
+        __right += 1;
+    }
+    let (__rights, _) = __rights.split_at(__count);
+
+    let mut __left: ::core::primitive::i32 = 0;
+    while __left < 256 {
+        if __valid[__left as ::core::primitive::usize] {
+            let __lhs = __left - __offset;
+            if let ::core::option::Option::Some((__rhs @ _, __result @ _)) =
+                __typekin_within_row(
+                    &__op,
+                    &__policy,
+                    __signed,
+                    __lhs,
+                    __rights,
+                    __valid,
+                )
+            {
+                let __rhs = match __operand {
+                    __TypekinWithinOperand::Unary => {
+                        ::core::option::Option::None
+                    }
+                    _ => ::core::option::Option::Some(__typekin_within_value(
+                        __rhs,
+                    )),
+                };
+                return ::core::option::Option::Some((
+                    __typekin_within_value(__lhs),
+                    __rhs,
+                    __typekin_within_value(__result),
+                ));
+            }
+        }
+        __left += 1;
+    }
+    return ::core::option::Option::None;
+}
+
+// The first of `__rights` for which `__op` of the 8-bit value `__lhs` under
+// `__policy` yields a result `__valid` rejects, and that result. A right
+// operand is a shift amount, at least 0, for shifts, and ignored for unary
+// operations. Each result is computed exactly in `i32`, then settled by the
+// policy where it leaves the type.
+pub(crate) const fn __typekin_within_row(
+    __op: &__TypekinWithinOp,
+    __policy: &__TypekinWithinPolicy,
+    __signed: ::core::primitive::bool,
+    __lhs: ::core::primitive::i32,
+    __rights: &[::core::primitive::i32],
+    __valid: &[::core::primitive::bool; 256],
+) -> ::core::option::Option<(::core::primitive::i32, ::core::primitive::i32)> {
+    let (__min, __max, __offset): (
+        ::core::primitive::i32,
+        ::core::primitive::i32,
+        ::core::primitive::i32,
+    ) = if __signed {
+        (-128, 127, 128)
+    }
+    else {
+        (0, 255, 0)
+    };
+    // Checked arithmetic also has no `MIN % -1` or `MIN.rem_euclid(-1)`.
+    let __no_remainder = __signed
+        && __lhs == __min
+        && ::core::matches!(
+            (__op, __policy),
+            (
+                __TypekinWithinOp::Rem | __TypekinWithinOp::RemEuclid,
+                __TypekinWithinPolicy::Checked,
+            )
+        );
+    let mut __index = 0;
+    while __index < __rights.len() {
+        let __rhs = __rights[__index];
+        __index += 1;
+        let __exact = match __op {
+            __TypekinWithinOp::Add => __lhs + __rhs,
+            __TypekinWithinOp::Sub => __lhs - __rhs,
+            __TypekinWithinOp::Mul => __lhs * __rhs,
+            __TypekinWithinOp::Div
+            | __TypekinWithinOp::Rem
+            | __TypekinWithinOp::DivEuclid
+            | __TypekinWithinOp::RemEuclid
+                if __rhs == 0 =>
+            {
+                continue;
+            }
+            __TypekinWithinOp::Rem | __TypekinWithinOp::RemEuclid
+                if __no_remainder && __rhs == -1 =>
+            {
+                continue;
+            }
+            __TypekinWithinOp::Div => __lhs / __rhs,
+            __TypekinWithinOp::Rem => __lhs % __rhs,
+            __TypekinWithinOp::DivEuclid => __lhs.div_euclid(__rhs),
+            __TypekinWithinOp::RemEuclid => __lhs.rem_euclid(__rhs),
+            // Values of the type stay in it: sign extension commutes with
+            // the bit operations.
+            __TypekinWithinOp::BitAnd => __lhs & __rhs,
+            __TypekinWithinOp::BitOr => __lhs | __rhs,
+            __TypekinWithinOp::BitXor => __lhs ^ __rhs,
+            // `!x` is `-x - 1` for a signed `x`, `255 - x` for an unsigned
+            // one.
+            __TypekinWithinOp::Not => {
+                if __signed {
+                    !__lhs
+                }
+                else {
+                    255 - __lhs
+                }
+            }
+            __TypekinWithinOp::Shr
+            | __TypekinWithinOp::UnboundedShr
+            | __TypekinWithinOp::Shl
+            | __TypekinWithinOp::UnboundedShl => {
+                match __typekin_within_shift(
+                    __op,
+                    __policy,
+                    __signed,
+                    __lhs,
+                    __rhs,
+                ) {
+                    ::core::option::Option::Some(__it @ _) => __it,
+                    ::core::option::Option::None => continue,
+                }
+            }
+            __TypekinWithinOp::Neg => -__lhs,
+            __TypekinWithinOp::Abs => {
+                if __lhs < 0 {
+                    -__lhs
+                }
+                else {
+                    __lhs
+                }
+            }
+            // `/` truncates towards zero, and the sum of two unsigned values
+            // is never negative.
+            __TypekinWithinOp::Midpoint => (__lhs + __rhs) / 2,
+            __TypekinWithinOp::Isqrt => {
+                if __lhs < 0 {
+                    continue;
+                }
+                let mut __root = 0;
+                while (__root + 1) * (__root + 1) <= __lhs {
+                    __root += 1;
+                }
+                __root
+            }
+        };
+        // Inside the type, every policy yields the exact result.
+        let __result = if __exact < __min || __exact > __max {
+            match __policy {
+                __TypekinWithinPolicy::Checked => continue,
+                __TypekinWithinPolicy::Wrapping => {
+                    __typekin_within_wrap(__exact, __signed)
+                }
+                __TypekinWithinPolicy::Saturating => {
+                    if __exact < __min {
+                        __min
+                    }
+                    else {
+                        __max
+                    }
+                }
+            }
+        }
+        else {
+            __exact
+        };
+        if !__valid[(__result + __offset) as ::core::primitive::usize] {
+            return ::core::option::Option::Some((__rhs, __result));
+        }
+    }
+    return ::core::option::Option::None;
+}
+
+// A shift of `__lhs` by `__amount`, which `Wrapping` takes modulo the width.
+const fn __typekin_within_shift(
+    __op: &__TypekinWithinOp,
+    __policy: &__TypekinWithinPolicy,
+    __signed: ::core::primitive::bool,
+    __lhs: ::core::primitive::i32,
+    __amount: ::core::primitive::i32,
+) -> ::core::option::Option<::core::primitive::i32> {
+    let (__left, __unbounded) = match __op {
+        __TypekinWithinOp::Shl => (true, false),
+        __TypekinWithinOp::UnboundedShl => (true, true),
+        __TypekinWithinOp::UnboundedShr => (false, true),
+        _ => (false, false),
+    };
+    let __amount = match (__unbounded, __policy) {
+        (true, _) if __amount >= 8 => 8,
+        (false, __TypekinWithinPolicy::Wrapping) => __amount % 8,
+        (false, _) if __amount >= 8 => return ::core::option::Option::None,
+        _ => __amount,
+    };
+    if !__left {
+        // An arithmetic shift of the exact value is the floor of its
+        // quotient; 8 places leave 0 or -1.
+        return ::core::option::Option::Some(__lhs >> __amount);
+    }
+    if __amount == 8 {
+        return ::core::option::Option::Some(0);
+    }
+    return ::core::option::Option::Some(__typekin_within_wrap(
+        __lhs << __amount,
+        __signed,
+    ));
+}
+
+// `__value` modulo `2^8`, as the 8-bit type reads it.
+const fn __typekin_within_wrap(
+    __value: ::core::primitive::i32,
+    __signed: ::core::primitive::bool,
+) -> ::core::primitive::i32 {
+    let __low = __value & 0xff;
+    if __signed && __low > 127 {
+        return __low - 256;
+    }
+    return __low;
+}
+
+// `__value` in sign and magnitude.
+const fn __typekin_within_value(
+    __value: ::core::primitive::i32
+) -> __TypekinWithinValue {
+    return (
+        __value < 0,
+        __value.unsigned_abs() as ::core::primitive::u128,
+    );
 }

@@ -336,12 +336,12 @@ and right-hand-side type and at every pointer width, whether every result is val
 the operation and evaluates at most 64 operand part pairs per width (8 parts of a same-type operand), merging the
 nearest parts of larger domains; `with = max_proof_budget` (or any `prove` list) raises that to 256 (16 parts) and
 `without = [proven]` turns proofs off. Intervals, holes, lenses and multiples (`mul`) qualify. `valid` callbacks are
-opaque to it. Proven operations compile without validation and document "Cannot fail validation"; a proof also drops the
-overflow or division-by-zero test the domain rules out. The rest keep their check. Under `checked` nothing is proven.
-`prove` lists operations that must be proven and fails expansion with a counterexample. It checks `domain`, then that
-the generated operation really skips validation over the accepted domain (`refine` and its callbacks included); naming a
-right-hand side the type has no operator for (`div(u64)` on a `u8` wrapper without a `u64` `Math` friend) is an error
-too:
+opaque to it (8-bit types can have `prove` enumerate them, below). Proven operations compile without validation and
+document "Cannot fail validation"; a proof also drops the overflow or division-by-zero test the domain rules out. The
+rest keep their check. Under `checked` nothing is proven. `prove` lists operations that must be proven and fails
+expansion with a counterexample. It checks `domain`, then that the generated operation really skips validation over the
+accepted domain (`refine` and its callbacks included); naming a right-hand side the type has no operator for (`div(u64)`
+on a `u8` wrapper without a `u64` `Math` friend) is an error too:
 
 ```rust
 #[typekin::integral(domain = ..=100, prove = [div, rem, midpoint])]
@@ -358,6 +358,26 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 
 `Port | Port` is proven here, but `Port | u16` is not, so it keeps its check. The runnable
 [proofs example](typekin-macros/examples/my_proven.rs) uses both types.
+
+`valid` callbacks are code typekin cannot read, so over them `prove` asks rustc instead: on a `u8` or `i8` type whose
+validation runs in constants (`konst = stable`, the default, or `nightly`; no `refine`), each listed operation gets a
+hidden constant that `cargo check` evaluates on every valid operand. The build fails with the first result the
+validation rejects; otherwise the operation skips validation like a proven one, and the type's other operations keep
+their check. Each entry costs some 30 ms of const evaluation.
+
+```rust
+const fn is_even(value: u8) -> bool {
+    return value % 2 == 0;
+}
+
+#[typekin::integral(valid = is_even, prove = [add, mul, bitand(u8)])]
+pub struct Even(u8);
+```
+
+```text
+// with `valid = is_small` (`value <= 100`) and `prove = [add]`:
+error[E0080]: evaluation panicked: Small + Small not closed: result rejected by is_small: 1 + 100 = 101
+```
 
 ### Who checks: the `checked` profile
 

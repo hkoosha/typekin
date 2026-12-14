@@ -301,6 +301,26 @@ mod refine {
 }
 
 #[cfg(test)]
+mod prove_enumeration {
+    use super::*;
+
+    #[test]
+    fn prove_enumeration_refutes_an_operation() {
+        assert_rejected(&CHECKED, &PROVE_ENUMERATION_REFUTED);
+    }
+
+    #[test]
+    fn prove_enumeration_refutes_a_signed_forward() {
+        assert_rejected(&CHECKED, &PROVE_ENUMERATION_FORWARD);
+    }
+
+    #[test]
+    fn prove_enumeration_refutes_a_generic_type_where_instantiated() {
+        assert_rejected(&BUILT, &PROVE_ENUMERATION_GENERIC);
+    }
+}
+
+#[cfg(test)]
 mod rescale {
     use super::*;
 

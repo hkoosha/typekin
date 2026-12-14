@@ -1,21 +1,25 @@
 # ADR 0005: Closure proofs
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-13: congruences, known bits, `<<`, the work budget and widening)
+- Date: 2026-11-04 (revised 2026-12-13: congruences, known bits, `<<`, the work budget and widening; 2026-12-14:
+  enumeration over callbacks, the Phase 11 measurements)
 - Related: `typekin-macros/src/domain/closure.rs` (`ResolvedDomain::closure`, `analyze`, `closure_form`, `fits`,
   `fits_in`, `excludes_in`, `successor_closed`, `EVIDENCE`, `Rule`, `Congruence`, `Part`, `KnownBits`, `widened`,
   `shl_hull`), `typekin-macros/src/domain/within.rs` (`Shape`, `sample`, `ResolvedDomain::values`, `Form::contains`,
-  `MAX_EVALUATIONS`, `MAX_PIECES`), `typekin-macros/src/domain/within_const.rs`, `typekin-macros/src/integral/proof.rs`
-  (`closure_policy`, `proofs_available`, `proven`, `proof_work`, `obligation`, `slot_proven`, `proof_doc`,
-  `check_prove`, `prove_target`, `op_closure`, `DEFAULT_WORK`, `MAX_WORK`), `typekin-macros/src/integral/compute.rs`
-  (`panicking`, `check_free`, `unproven`), `typekin-macros/src/integral/cfg.rs` (`settle_proven`),
-  `typekin-macros/src/integral/items.rs` (`make_proven`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Structural`,
-  the `proof` column of the integer group tables), `typekin-macros/src/zmachinery/zz_lib.rs`
-  (`ValidationCfg::neg_closed`, `abs_closed`), `typekin-macros/src/domain/int.rs` and
-  `typekin-macros/src/domain/float.rs` (`symmetric`, `abs_closed`),
+  `MAX_EVALUATIONS`, `MAX_PIECES`), `typekin-macros/src/domain/within_const.rs` (the closure part:
+  `__typekin_within_closed`, `__typekin_within_row`), `typekin-macros/src/integral/proof.rs` (`closure_policy`,
+  `proofs_available`, `proven`, `proof_work`, `obligation`, `slot_proven`, `proof_doc`, `check_prove`, `prove_target`,
+  `op_closure`, `DEFAULT_WORK`, `MAX_WORK`, `Enumeration`, `enumerable`, `plan_enumerations`, `make_closure_proofs`),
+  `typekin-macros/src/integral/compute.rs` (`panicking`, `check_free`, `unproven`), `typekin-macros/src/integral/cfg.rs`
+  (`settle_proven`), `typekin-macros/src/integral/items.rs` (`make_proven`),
+  `typekin-macros/src/zmachinery/zz_forward.rs` (`Structural`, the `proof` column of the integer group tables),
+  `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg::neg_closed`, `abs_closed`),
+  `typekin-macros/src/domain/int.rs` and `typekin-macros/src/domain/float.rs` (`symmetric`, `abs_closed`),
   `typekin-macros/src/ztests/unit/t_domain_closure.rs`, `typekin-macros/src/ztests/unit/t_domain_prover.rs`,
   `typekin-macros/src/ztests/unit/t_proof.rs`, `typekin-macros/src/ztests/e2e/test_domain.rs`,
-  `typekin-macros/examples/my_proven.rs`, `xscript/select_asm/count.py`, README "The Catch"; ADR 0002 (domain), ADR 0003
+  `typekin-macros/src/ztests/e2e/test_compile_fail.rs` (`prove_enumeration`),
+  `typekin-macros/src/ztests/e2e/test_miri.rs`, `typekin-macros/examples/my_proven.rs`, `xscript/select_asm/count.py`,
+  `xscript/select_asm/phase11.py`, `xscript/macro_cost_bench/bench.py`, README "The Catch"; ADR 0002 (domain), ADR 0003
   (pointer widths), ADR 0006 (`refine`), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0011 (`unsafe_code`), ADR
   0014 (profiles, `next`), ADR 0016 (`saturating`), ADR 0020 (slots), ADR 0021 (checked forms), ADR 0026 (`Within`), ADR
   0029 (packed)
@@ -84,8 +88,8 @@ Something has to know that the result is in range.
 ### Eligibility
 
 - Integer wrappers only, validated by their domain alone: no `valid` callbacks (opaque to proofs; any callback blocks
-  them), and not under the `checked` profile. There every result is validated (ADR 0008), and `proven`,
-  `max_proof_budget` and `prove` are errors
+  them, except for the `prove` entries rustc enumerates, below), and not under the `checked` profile. There every result
+  is validated (ADR 0008), and `proven`, `max_proof_budget` and `prove` are errors
   (`` the `checked` profile validates every result and takes no closure proofs ``, and for `prove`
   `` … takes no `prove` ``).
 - The domain's values must have a form at every width (`domain::within`, E10): residue classes modulo one modulus, each
@@ -154,8 +158,10 @@ proof never changes a signature: it changes how a form is computed and adds the 
 ### `prove`
 
 - `prove = [...]` is a checked requirement: each listed operation must be proven over the API domain, or expansion fails
-  with a counterexample, the reachable results, the blocking atom, or the missing evidence. It **only checks**: emission
-  never consults it, so `prove` cannot change which `_proven` paths exist. It raises the work like `max_proof_budget`.
+  with a counterexample, the reachable results, the blocking atom, or the missing evidence. Over a domain it
+  **only checks**: emission never consults it, so `prove` cannot change which `_proven` paths typekin's proofs open.
+  Over `valid` callbacks it is the opt-in to enumeration (below), the one place where listing an entry changes emission.
+  It raises the work like `max_proof_budget`.
 - An entry names an operator by its `core::ops` method (`add`, `sub`, `mul`, `div`, `rem`, `bitand`, `bitor`, `bitxor`,
   `shl`, `shr`, `not`, `neg`; a same-type right-hand side), the same with a primitive integer or friend right-hand side
   (`div(u8)`), or an integer `core_*` method that has a proof (`midpoint`, `isqrt`, `wrapping_add`, …). An operator's
@@ -177,14 +183,59 @@ counterexample that holds only at some widths ends in `at {width}-bit pointer wi
 names the reachable results (`` cannot prove `{expression}`: results may reach {lo}..={hi}, outside `{domain}` ``); an
 ineligible domain names its atom (`` `prove` needs an interval domain; `{atom}` is opaque to closure proofs ``). Other
 errors: an unknown or ungenerated operation, a right-hand side type on a method or one that is neither a primitive
-integer nor a friend, no domain, `valid` callbacks, the `checked` profile, a float type
+integer nor a friend, no domain, `valid` callbacks that rustc cannot enumerate (with what enumeration needs:
+`` …; enumeration proves them on `u8` and `i8` types only `` or
+`` …; enumeration needs them in constants, under `konst = stable` or `nightly` ``), the `checked` profile, a float type
 (`closure proofs support integer wrappers only`).
+
+### Enumeration over callbacks
+
+`valid` callbacks are opaque to typekin, but rustc can run them: on an 8-bit type it checks a listed entry against every
+operand (decided 2026-12-14, Phase 11.4).
+
+- **Only for `prove` entries.** The macro cannot see a constant's result, and a constant either compiles or fails the
+  build, so enumerating every operation would turn each one that is not closed into a compile error.
+
+- **Eligibility** (`Maker::enumerable`): a `u8` or `i8` wrapper owning its value field (`Cfg::owns_value`), validated
+  with `valid` callbacks that run in constants (`validation_konst`: under `konst = stable` or `nightly`; it then
+  publishes `WITHIN_TABLE`), with or without a `domain`, without `refine` and the `checked` profile, with `proven` on.
+  The entry is checked as above (a generated operation, a right-hand side the operator's friend slot takes); a domain
+  alone stays typekin's to prove.
+
+- **Emission** (`make_closure_proofs`): one hidden associated constant per entry (`__TYPEKIN_CLOSURE_PROOF_{n}`; an
+  operation, right-hand side and policy once), which calls the engine's `__typekin_within_closed` on `WITHIN_TABLE` with
+  the operation, the policy of the profile's arithmetic (as the closure question asks it), and the right operands of the
+  entry. It fails with the first valid operand whose result validation rejects, in ADR 0007's format, through the
+  message helper `__typekin_within_refute_pair`:
+
+  ``` text
+  Small + Small not closed: result rejected by is_small: 1 + 100 = 101
+  ```
+
+  A non-generic type forces each constant during `cargo check` (`ekran_within`), a generic one in every constructor
+  (`forced_proofs`, as `refine`'s proof). The engine lives in `domain/within_const.rs` beside the `Within` subset check,
+  so an `rt` type imports it from `typekin::rt::within` (`closed`, `Op`, `Policy`, `Operand`, `refute_pair`).
+
+- **Use.** `Maker::proven` answers yes for every question an entry covers (E29), so the operation builds through
+  `_proven` (with its `debug_assert!`) through the same `slot_proven`, `core_fwd_closed` and `has_proven` as typekin's
+  proofs, and carries the doc line below. Other operations of the type still validate.
+
+``` rust
+const fn is_even(value: u8) -> bool {
+    return value % 2 == 0;
+}
+
+#[typekin::integral(valid = is_even, prove = [add, mul, bitand(u8), shl])]
+pub struct Even(u8);
+```
 
 ### Documentation
 
 - Proven items carry the doc line "Cannot fail validation: every result lies in the domain `…` at every pointer width
   (proven by typekin at expansion)", with the API domain as written, and only where the proof also holds over it (ADR
-  0006). Infallibility is caller-visible API. `Shl`, `ShlAssign`, `Shr` and `ShrAssign` get the line where proven.
+  0006). Infallibility is caller-visible API. `Shl`, `ShlAssign`, `Shr` and `ShrAssign` get the line where proven. An
+  enumerated entry's items say "Cannot fail validation: every result [lies in the domain `…` and] is accepted by
+  `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)".
 
 ## Evidence
 
@@ -366,6 +417,27 @@ A congruence `(m, x)` says every value `v` of a part has `v ≡ x (mod m)`; `m =
   a widened part, so every result of valid operands lies in a result part (E3-E8, E17-E26), and the check against the
   exact form (E21) stays sound: widening only loses proofs. The counterexample search reads the exact form.
 
+#### Enumeration (Phase 11.4)
+
+- **E28 (exhaustion).** For a `u8` or `i8` type `T`, entry `i` of `WITHIN_TABLE` is the type's validation (its domain,
+  then its callbacks, as `try_make` runs them) of the raw value `i` (unsigned) or `i - 128` (signed), evaluated by
+  rustc; a `const fn` of an integer gives the same answer in a constant as at run time. `__typekin_within_closed` visits
+  every valid left operand with every right operand of the entry: the valid values (`SameDomain`), every value of `T`
+  (`Full`, which holds every primitive or friend right operand, since friends convert into `T`'s values), or the amounts
+  `0..=8` (`Shift`): `Wrapping` takes an amount modulo 8, `Checked` and `Saturating` yield nothing from 8 up, and the
+  unbounded shifts treat every amount from 8 up as 8, so these stand for every `u32` amount. `__typekin_within_row`
+  computes each pair's exact result in `i32` (8-bit operands keep every result within `2^16`, so no `i32` operation
+  overflows; `/` and `%` truncate and `div_euclid` and `rem_euclid` are Euclidean, as in `T`), then `eval`'s semantics
+  of the policy: inside `T` the exact result under every policy; outside it nothing (`Checked`), the result modulo `2^8`
+  (`Wrapping`), or the nearest bound (`Saturating`). A zero divisor, `isqrt` of a negative, and under `Checked`
+  `MIN % -1` and `MIN.rem_euclid(-1)` yield nothing; the bit operations, `!`, the shifts and `midpoint` stay in `T`. A
+  pair that yields nothing stores nothing, as in the obligation above. When no visited pair's result is rejected, every
+  result of valid operands is valid: the check is exhaustive over a finite set, so it proves the entry.
+- **E29 (covered questions).** `Enumeration::covers`: an entry for `Full` also answers the `SameDomain` question (the
+  valid values are values of `T`), and an entry under `Wrapping` also answers `Checked` (a checked result is the exact
+  one inside `T`, which wrapping yields unchanged), which the operator's checked form and the `checked_*` forwards ask.
+  An entry answers no other operation.
+
 ### Evidence table
 
 `EVIDENCE` lists the combinations these lemmas cover. E8 and E20 map a result through each policy, so every row holds
@@ -400,7 +472,8 @@ under `Checked`, `Wrapping` and `Saturating`:
 +---------------+------------------------------------------+----------------------+---------------------------+
 
 `Within` proofs (ADR 0026), packed window proofs (ADR 0029) and the `refine` subset check (ADR 0006) rest on E9-E11;
-`next`'s skipped validation (ADR 0014) on E12; the obligations on E13, E14 and E27; eligibility on E15 and E16.
+`next`'s skipped validation (ADR 0014) on E12; the obligations on E13, E14 and E27; eligibility on E15 and E16;
+enumeration on E28 and E29.
 
 ### Prover verification
 
@@ -437,6 +510,15 @@ knows, E27's join ignoring `x₁ - x₂`, and a merged part dropping its last pi
 the last three). A wrong sign fill of `>>` is no control: E24's join with amount 0, which is exact, discards it, so the
 fill only adds precision.
 
+Phase 11.4 (2026-12-14) adds the enumeration engine (`enumeration`): one operation of `__typekin_within_row` (the row of
+a single right operand over a table that rejects every value, so every result is reported) against the reference
+evaluator, for every operation and policy, every `u8` and `i8` left operand, every right operand and every shift amount
+up to 40; and `__typekin_within_closed` against a pair-by-pair search, for every operation, kind of right operand and
+policy, over the even `u8`, odd `i8`, `..=100` `u8`, power-of-two `u8` and all-valid `i8` tables and 8 sampled ones.
+Negative controls, each restored after: `Checked` admitting the bound plus one (5 failing tests), the enumeration
+skipping the first entry (3), `midpoint` rounding down (1), the amounts stopping below 8 (1), and `covers` answering
+every right-hand side (`t_proof.rs`, 1).
+
 ### Regression tests
 
 The exhaustive 8-bit soundness sweeps against Rust's own operations (with boundary samples for `u128`/`i128`) in
@@ -445,7 +527,10 @@ tests stay as regression checks; they are not the evidence. `t_proof.rs` checks 
 budget and widening, the obligations, the U3 tokens, and the `prove` diagnostics; `test_domain.rs` uses `prove` lists
 over a lens domain, a domain with a hole, multiples under checked and wrapping arithmetic (`mul(3)`, `mul(4)`), the bit
 operators and `<<` on `mul(16)`, and a domain of 25 pieces; the emitted-code sweep (`test_proof_sweep.rs`) runs
-`mul(4)`, `mul(3)` and `mul(2)` under `int`, `wrapping`, `sequential`, `circular` and `delta`.
+`mul(4)`, `mul(3)` and `mul(2)` under `int`, `wrapping`, `sequential`, `circular` and `delta`. Enumerated entries over
+callbacks run in `test_domain.rs` (even `u8`, odd `i8`, a `sequential`, a generic and an `rt` type),
+`test_compile_fail.rs` (three refuted entries, a generic one where instantiated) and `test_miri.rs` (over `NonZero`
+storage).
 
 ### Structural `signum`
 
@@ -455,6 +540,29 @@ operators and `<<` on `mul(16)`, and a domain of 25 pieces; the emitted-code swe
 (`3a7f03d`)): 2 instructions before and after. LLVM already drops the check from the result's range, so release code
 gains nothing; the gain is that the forward exists under `checked`, and its correctness rests on the sweeps
 (`t_domain_prover.rs`, `facts::signum_closed_holds_on_every_value`).
+
+### Phase 11 in release code
+
+`+` on a `u32` with `domain = mul(4)`, and `&` and `<<` on a `u32` with `domain = mul(16)`, under the default `int`
+profile, measured as `signum` above (`xscript/select_asm/phase11.py`, which runs `count.py` of each snapshot with these
+probes: x86_64-unknown-linux-gnu, rustc 1.102.0-nightly (a27f10be2 2026-12-13), `--release`, opt-level 3,
+`codegen-units = 1`, function merging off, two deterministic builds each; before `33affcc`, after `2917270`), in
+instructions:
+
++-----------------------+--------+-------+-------------+
+| Probe                 | Before | After | Bare `u32`  |
++=======================+========+=======+=============+
+| `a + b` on `mul(4)`   | 10     | 2     | 2           |
++-----------------------+--------+-------+-------------+
+| `a & b` on `mul(16)`  | 10     | 3     | 3           |
++-----------------------+--------+-------+-------------+
+| `a << s` on `mul(16)` | 11     | 4     | 4           |
++-----------------------+--------+-------+-------------+
+
+Before, each result was validated: a `test` of the low bits and a branch to a cold `panic_fmt` call. After, the results
+build through `_proven` (E17, E20; E22-E24), the same code as the operation on a bare `u32`. Unlike `signum`, LLVM does
+not drop these checks itself, since nothing tells it the operands are multiples of 4 or 16; the proof alone removes
+them.
 
 ### Expansion cost of Phase 11
 
@@ -488,6 +596,28 @@ intervals over the budget); the work budget bounds that cost per operation. A fi
 rosters; three measures brought them back: one verdict for widths of the same type and form (every fixed-width type),
 cheap refutations by membership before the subset walk, and no proof above `MAX_PIECES` pieces.
 
+The remaining cost was accepted (decided 2026-12-14): about 3 ms per `lens60` type and 9 ms per `intervals200` type, for
+proofs those shapes did not get before, bounded by the work budget. Not taken: a cheaper per-result subset walk
+(untried), counting the target's pieces in the budget, or a lower `MAX_PIECES`; the last two give up these proofs.
+
+### Compile cost of enumeration
+
+`xscript/macro_cost_bench/bench.py`, cases `enum20` and `enum20prove` (20 `u8` types with `valid = is_even`, without and
+with `prove = [add, sub, mul, bitand, bitor, bitxor, shl]`: 140 entries of 128 × 128 operand pairs), best of 5, in
+seconds; rustc 1.102.0-nightly (a27f10be2 2026-12-13), x86_64 Linux:
+
++-------------+------------+------------------------+
+| Case        | `check`    | `macro_expand_crate`   |
++=============+============+========================+
+| enum20      | 0.373      | 0.123                  |
++-------------+------------+------------------------+
+| enum20prove | 4.984      | 0.164                  |
++-------------+------------+------------------------+
+
+One entry costs about 33 ms of const evaluation; the worst case, 255 valid values against every `u8` right operand (65
+280 pairs), about 0.25 s. A first version that called a per-pair function cost 62 ms per entry; the row function (one
+call per left operand, the right operands collected once) halved it.
+
 ## Rejected alternatives
 
 - **Letting LLVM find closure from `assert_unchecked(valid(raw))` on every field read.** LLVM learns one interval plus
@@ -512,8 +642,16 @@ cheap refutations by membership before the subset walk, and no proof above `MAX_
   read with its classes (E16-E21).
 - **Testing or a solver instead of lemmas.** Decided against: every rule gets a written lemma; the verification above
   checks the code against Rust's arithmetic on the widths and domains it covers and proves nothing past them.
-- **`prove` enabling or changing emission.** `prove` states a promise to readers; whether an operation skips validation
-  is the proof's answer alone, so listing an operation never changes the generated code.
+  Enumeration (E28) is no test: it checks every operand of an 8-bit type, so it proves the entry it checks (amended
+  2026-12-14).
+- **`prove` enabling or changing emission.** Over a domain, `prove` states a promise to readers; whether an operation
+  skips validation is the proof's answer alone, so listing an operation never changes the generated code. Over callbacks
+  nothing else can opt in to a constant that may fail the build, so listing an entry is what enumerates it and what lets
+  it skip validation (amended 2026-12-14).
+- **Enumerating every operation of a callback type.** A constant that fails fails the build, and most operations of a
+  callback type are not closed; only the user can say which ones are.
+- **Enumerating wider types.** A 16-bit type has `2^32` operand pairs, far beyond a constant's reasonable cost (33 ms
+  for 2^14 pairs, above).
 - **Float proofs.** Rounding, NaN and signed zeros need directed-rounding interval arithmetic; a separate design.
   `prove` and `proven` on floats are errors.
 - **Cross-type proofs in the macro.** The macro sees one type. `Within` does them with rustc-evaluated const proofs (ADR

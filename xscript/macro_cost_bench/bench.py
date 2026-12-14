@@ -55,7 +55,7 @@ The closure-proof shapes of ADR 0005:
   over the proof's work budget, so its operands are widened;
 - `enum20`, `enum20prove`: 20 `u8` `integral(valid = is_even)` with a
   `const fn` callback, without and with `prove = [add, sub, mul, bitand,
-  bitor, bitxor, shr]`, which rustc proves by enumeration.
+  bitor, bitxor, shl]`, which rustc proves by enumeration.
 """
 
 import argparse
@@ -180,7 +180,7 @@ CASES = {
     + repeat(
         20,
         lambda it: "#[typekin::integral(valid = is_even, prove = [add, sub, "
-        "mul, bitand, bitor, bitxor, shr])]\n"
+        "mul, bitand, bitor, bitxor, shl])]\n"
         f"pub struct E{it}(u8);\n",
     ),
 }

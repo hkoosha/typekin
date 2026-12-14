@@ -323,6 +323,9 @@ pub(crate) enum IntegralName {
     /// `__TYPEKIN_REFINE_PROOF`: the proof that `refine`'s callbacks reject
     /// every value its set admits outside `domain`.
     RefineProof,
+    /// `__TYPEKIN_CLOSURE_PROOF_{n}`: the `n`th enumerated `prove` entry's
+    /// proof.
+    ClosureProof(usize),
     /// `__{Type}Storage`: the enum of enum storage.
     StorageEnum,
     /// `FIRST`: a counter's lowest valid value.
@@ -419,6 +422,9 @@ impl NameKey for IntegralName {
             Self::TypekinFn(index) => format!("_typekin_{index}"),
             Self::TypekinTryFn(index) => format!("_typekin_try_{index}"),
             Self::RefineProof => "__TYPEKIN_REFINE_PROOF".to_string(),
+            Self::ClosureProof(index) => {
+                format!("__TYPEKIN_CLOSURE_PROOF_{index}")
+            }
             Self::FirstConst => "FIRST".to_string(),
             Self::MinConst => "MIN".to_string(),
             Self::MaxConst => "MAX".to_string(),

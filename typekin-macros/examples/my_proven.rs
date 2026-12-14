@@ -15,6 +15,15 @@ pub struct Port(u16);
 #[typekin::integral(domain = abs in ..=1000, prove = [div, rem])]
 pub struct Spread(i32);
 
+// `valid` callbacks are opaque to typekin's proofs; on a `u8` or `i8`, rustc
+// proves the listed operations by checking every valid operand.
+const fn is_even(value: u8) -> bool {
+    return value % 2 == 0;
+}
+
+#[typekin::integral(valid = is_even, prove = [add, bitand(u8)])]
+pub struct Even(u8);
+
 fn main() {
     let half = Percent::try_make(50).unwrap();
     let third = Percent::try_make(33).unwrap();
@@ -33,7 +42,12 @@ fn main() {
     let seven = Spread::try_make(7).unwrap();
     let step = low / seven;
 
+    let six = Even::try_make(6).unwrap();
+    let sum = six + six;
+    let masked = six & 0b11;
+
     println!("{} {}", ratio.raw(), middle.raw());
     println!("{}", combined.raw());
     println!("{}", step.raw());
+    println!("{} {}", sum.raw(), masked.raw());
 }

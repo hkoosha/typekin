@@ -500,15 +500,98 @@ mod tests {
     }
 
     #[test]
-    fn prove_rejects_callbacks() {
+    fn prove_rejects_callbacks_of_a_wider_type() {
         let input = "valid = crate::is_valid, prove = div";
+        let expansion = expansion_of(input, N::U016);
+        assert!(expansion.is_err(), "{input}");
+
+        assert_eq!(
+            expansion.unwrap_err().to_string(),
+            "`prove` needs an interval domain; `valid` callbacks are opaque \
+            to closure proofs; enumeration proves them on `u8` and `i8` types \
+            only"
+        );
+    }
+
+    #[test]
+    fn prove_rejects_callbacks_outside_constants() {
+        let input = "konst = read, valid = crate::is_valid, prove = div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
             "`prove` needs an interval domain; `valid` callbacks are opaque \
-            to closure proofs"
+            to closure proofs; enumeration needs them in constants, under \
+            `konst = stable` or `nightly`"
+        );
+    }
+
+    #[test]
+    fn prove_enumerates_callbacks_of_an_eight_bit_type() {
+        let input = "valid = crate::is_valid, prove = div";
+        let expansion = proven_expansion_of(input, N::I008);
+        let body = impl_body(&expansion, "DivRhs for Percent");
+
+        assert!(
+            body.contains("Percent :: _proven (__value)"),
+            "{input}: {body}"
+        );
+        assert!(
+            expansion.contains("const __TYPEKIN_CLOSURE_PROOF_0 : ()"),
+            "{input}: {expansion}"
+        );
+    }
+
+    #[test]
+    fn enumeration_covers_only_the_listed_right_hand_side() {
+        let input = "valid = crate::is_valid, prove = div";
+        let expansion = proven_expansion_of(input, N::U008);
+        let friend = impl_body(&expansion, "DivRhs for __T");
+
+        assert!(
+            friend.contains("Percent :: _or_panic (__value)"),
+            "{input}: {friend}"
+        );
+    }
+
+    #[test]
+    fn enumeration_of_a_primitive_right_hand_side_covers_the_same_type() {
+        let input = "valid = crate::is_valid, prove = div(u8)";
+        let expansion = proven_expansion_of(input, N::U008);
+        let same = impl_body(&expansion, "DivRhs for Percent");
+
+        assert!(
+            same.contains("Percent :: _proven (__value)"),
+            "{input}: {same}"
+        );
+    }
+
+    #[test]
+    fn enumerated_operator_is_documented() {
+        let input = "domain = ..=100, valid = crate::is_valid, prove = div";
+        let expansion = proven_expansion_of(input, N::U008);
+
+        assert!(
+            expansion.contains(
+                "\" Cannot fail validation: every result lies in the domain \
+                `..=100` and is accepted by `is_valid` (proven by typekin for \
+                every valid operand, in a constant that `cargo check` \
+                evaluates).\""
+            ),
+            "{input}: {expansion}"
+        );
+    }
+
+    #[test]
+    fn unlisted_operations_of_an_enumerable_type_validate() {
+        let input = "valid = crate::is_valid, prove = div";
+        let expansion = proven_expansion_of(input, N::U008);
+        let body = impl_body(&expansion, "RemRhs for Percent");
+
+        assert!(
+            body.contains("Percent :: _or_panic (__value)"),
+            "{input}: {body}"
         );
     }
 

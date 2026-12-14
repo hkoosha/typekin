@@ -7644,12 +7644,11 @@ mod __slug {
             #[must_use]
             #[inline(always)]
             fn is_valid(value: &str) -> bool {
-                {
+                ({
                     #[allow(unused_imports)]
                     use super::*;
                     is_slug
-                }
-                value
+                })(value)
             }
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, SlugError> {

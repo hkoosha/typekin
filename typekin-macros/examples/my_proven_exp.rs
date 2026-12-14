@@ -7893,6 +7893,2916 @@ pub use __spread::Spread;
 #[allow(unused_imports)]
 pub use __spread::spread;
 
+// `valid` callbacks are opaque to typekin's proofs; on a `u8` or `i8`, rustc
+// proves the listed operations by checking every valid operand.
+const fn is_even(value: u8) -> bool {
+    return value % 2 == 0;
+}
+
+#[doc(hidden)]
+mod __even {
+    #[repr(transparent)]
+    #[derive(
+        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+    )]
+    #[doc = ""]
+    #[doc = " # Domain"]
+    #[doc = ""]
+    #[doc = " Valid values: those `is_even` accept. An operation whose result would leave the domain panics; the fallible forms (`try_*`, `checked_*`) report it instead."]
+    pub struct Even(u8);
+
+    #[doc(hidden)]
+    #[macro_export]
+    macro_rules! __typekin_even_62d464b482bdab1a {
+        (const $value: expr) => {
+            const {
+                match Even::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
+                        __value.__typekin_lit_62d464b482bdab1a();
+                        __value
+                    }
+                    ::core::result::Result::Err(_) => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "Even: literal rejected by is_even: ",
+                            ::core::stringify!($value)
+                        ),
+                    ),
+                }
+            }
+        };
+        ($value: expr) => {{
+            const __TYPEKIN_LIT_62D464B482BDAB1A: Even =
+                match Even::try_make($value) {
+                    ::core::result::Result::Ok(__value @ _) => {
+                        __value.__typekin_lit_62d464b482bdab1a();
+                        __value
+                    }
+                    ::core::result::Result::Err(_) => ::core::panic!(
+                        "{}",
+                        ::core::concat!(
+                            "Even: literal rejected by is_even: ",
+                            ::core::stringify!($value)
+                        ),
+                    ),
+                };
+            __TYPEKIN_LIT_62D464B482BDAB1A
+        }};
+    }
+    #[doc = " Builds a [`Even`] from a constant checked at compile time: an invalid value is a compile error."]
+    #[doc = ""]
+    #[doc = " `even!(value)` uses a `const` item, checked by `cargo check`; `even!(const value)` uses an inline `const` block."]
+    #[doc(inline)]
+    #[allow(unused_imports)]
+    pub use __typekin_even_62d464b482bdab1a as even;
+    impl Even {
+        #[doc(hidden)]
+        #[inline(always)]
+        pub const fn __typekin_lit_62d464b482bdab1a(&self) {}
+    }
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    const _: () = {
+        if !(size_of::<Even>() == size_of::<u8>()) {
+            core::panic!("invalid integral storage size");
+        };
+        if !(align_of::<Even>() == align_of::<u8>()) {
+            core::panic!("invalid integral storage alignment");
+        };
+        type __TypekinWithinValue = (bool, u128);
+        type __TypekinWithinPiece = (u128, bool, u128, bool, u128);
+        type __TypekinWithinForm<'a> = (u128, &'a [__TypekinWithinPiece]);
+        type __TypekinWithinPair = (
+            __TypekinWithinValue,
+            Option<__TypekinWithinValue>,
+            __TypekinWithinValue,
+        );
+        struct __TypekinWithinText {
+            bytes: [u8; 512],
+            len: usize,
+        }
+        impl __TypekinWithinText {
+            const fn new() -> Self {
+                return Self {
+                    bytes: [0; 512],
+                    len: 0,
+                };
+            }
+            const fn push(
+                &mut self,
+                text: &str,
+            ) {
+                let __bytes = text.as_bytes();
+                let mut __index = 0;
+                while __index < __bytes.len() {
+                    let lead = __bytes[__index];
+                    let width = if lead < 0x80 {
+                        1
+                    }
+                    else if lead >= 0xf0 {
+                        4
+                    }
+                    else if lead >= 0xe0 {
+                        3
+                    }
+                    else {
+                        2
+                    };
+                    if self.len + width > self.bytes.len() {
+                        return;
+                    }
+                    let mut __offset = 0;
+                    while __offset < width {
+                        self.bytes[self.len] = __bytes[__index + __offset];
+                        self.len += 1;
+                        __offset += 1;
+                    }
+                    __index += width;
+                }
+            }
+            const fn push_value(
+                &mut self,
+                value: __TypekinWithinValue,
+            ) {
+                if value.0 {
+                    self.push("-");
+                }
+                let mut digits = [0u8; 39];
+                let mut count = 0;
+                let mut rest = value.1;
+                loop {
+                    digits[count] = b'0' + (rest % 10) as u8;
+                    count += 1;
+                    rest /= 10;
+                    if rest == 0 {
+                        break;
+                    }
+                }
+                while count > 0 && self.len < self.bytes.len() {
+                    count -= 1;
+                    self.bytes[self.len] = digits[count];
+                    self.len += 1;
+                }
+            }
+            const fn as_str(&self) -> &str {
+                let (text, _) = self.bytes.split_at(self.len);
+                return match core::str::from_utf8(text) {
+                    Ok(it) => it,
+                    Err(_) => "",
+                };
+            }
+        }
+        enum __TypekinWithinOp {
+            Add,
+            Sub,
+            Mul,
+            Div,
+            Rem,
+            DivEuclid,
+            RemEuclid,
+            BitAnd,
+            BitOr,
+            BitXor,
+            Shr,
+            UnboundedShr,
+            Shl,
+            UnboundedShl,
+            Neg,
+            Not,
+            Abs,
+            Midpoint,
+            Isqrt,
+        }
+        enum __TypekinWithinPolicy {
+            Checked,
+            Wrapping,
+            Saturating,
+        }
+        enum __TypekinWithinOperand {
+            Valid,
+            Every,
+            Amount,
+            Unary,
+        }
+        const fn __typekin_within_closed(
+            valid: &[bool; 256],
+            signed: bool,
+            op: __TypekinWithinOp,
+            policy: __TypekinWithinPolicy,
+            operand: __TypekinWithinOperand,
+        ) -> Option<__TypekinWithinPair> {
+            let __offset: i32 = if signed { 128 } else { 0 };
+            let mut rights = [0; 256];
+            let mut count = 0;
+            let mut right: i32 = 0;
+            while right < 256 {
+                let taken = match operand {
+                    __TypekinWithinOperand::Valid => valid[right as usize],
+                    __TypekinWithinOperand::Every => true,
+                    __TypekinWithinOperand::Amount => right <= 8,
+                    __TypekinWithinOperand::Unary => right == 0,
+                };
+                if taken {
+                    rights[count] = match operand {
+                        __TypekinWithinOperand::Valid
+                        | __TypekinWithinOperand::Every => right - __offset,
+                        _ => right,
+                    };
+                    count += 1;
+                }
+                right += 1;
+            }
+            let (rights, _) = rights.split_at(count);
+            let mut left: i32 = 0;
+            while left < 256 {
+                if valid[left as usize] {
+                    let lhs = left - __offset;
+                    if let Some((rhs, result)) = __typekin_within_row(
+                        &op,
+                        &policy,
+                        signed,
+                        lhs,
+                        rights,
+                        valid,
+                    ) {
+                        let rhs = match operand {
+                            __TypekinWithinOperand::Unary => None,
+                            _ => Some(__typekin_within_value(rhs)),
+                        };
+                        return Some((
+                            __typekin_within_value(lhs),
+                            rhs,
+                            __typekin_within_value(result),
+                        ));
+                    }
+                }
+                left += 1;
+            }
+            return None;
+        }
+        const fn __typekin_within_row(
+            op: &__TypekinWithinOp,
+            policy: &__TypekinWithinPolicy,
+            signed: bool,
+            lhs: i32,
+            rights: &[i32],
+            valid: &[bool; 256],
+        ) -> Option<(i32, i32)> {
+            let (min, max, __offset): (i32, i32, i32) = if signed {
+                (-128, 127, 128)
+            }
+            else {
+                (0, 255, 0)
+            };
+            let no_remainder = signed
+                && lhs == min
+                && matches!(
+                    (op, policy),
+                    (
+                        __TypekinWithinOp::Rem | __TypekinWithinOp::RemEuclid,
+                        __TypekinWithinPolicy::Checked,
+                    )
+                );
+            let mut __index = 0;
+            while __index < rights.len() {
+                let rhs = rights[__index];
+                __index += 1;
+                let exact = match op {
+                    __TypekinWithinOp::Add => lhs + rhs,
+                    __TypekinWithinOp::Sub => lhs - rhs,
+                    __TypekinWithinOp::Mul => lhs * rhs,
+                    __TypekinWithinOp::Div
+                    | __TypekinWithinOp::Rem
+                    | __TypekinWithinOp::DivEuclid
+                    | __TypekinWithinOp::RemEuclid
+                        if rhs == 0 =>
+                    {
+                        continue;
+                    }
+                    __TypekinWithinOp::Rem | __TypekinWithinOp::RemEuclid
+                        if no_remainder && rhs == -1 =>
+                    {
+                        continue;
+                    }
+                    __TypekinWithinOp::Div => lhs / rhs,
+                    __TypekinWithinOp::Rem => lhs % rhs,
+                    __TypekinWithinOp::DivEuclid => lhs.div_euclid(rhs),
+                    __TypekinWithinOp::RemEuclid => lhs.rem_euclid(rhs),
+                    __TypekinWithinOp::BitAnd => lhs & rhs,
+                    __TypekinWithinOp::BitOr => lhs | rhs,
+                    __TypekinWithinOp::BitXor => lhs ^ rhs,
+                    __TypekinWithinOp::Not => {
+                        if signed {
+                            !lhs
+                        }
+                        else {
+                            255 - lhs
+                        }
+                    }
+                    __TypekinWithinOp::Shr
+                    | __TypekinWithinOp::UnboundedShr
+                    | __TypekinWithinOp::Shl
+                    | __TypekinWithinOp::UnboundedShl => {
+                        match __typekin_within_shift(
+                            op,
+                            policy,
+                            signed,
+                            lhs,
+                            rhs,
+                        ) {
+                            Some(it) => it,
+                            None => continue,
+                        }
+                    }
+                    __TypekinWithinOp::Neg => -lhs,
+                    __TypekinWithinOp::Abs => {
+                        if lhs < 0 {
+                            -lhs
+                        }
+                        else {
+                            lhs
+                        }
+                    }
+                    __TypekinWithinOp::Midpoint => (lhs + rhs) / 2,
+                    __TypekinWithinOp::Isqrt => {
+                        if lhs < 0 {
+                            continue;
+                        }
+                        let mut root = 0;
+                        while (root + 1) * (root + 1) <= lhs {
+                            root += 1;
+                        }
+                        root
+                    }
+                };
+                let result =
+                    if exact < min || exact > max {
+                        match policy {
+                            __TypekinWithinPolicy::Checked => continue,
+                            __TypekinWithinPolicy::Wrapping => {
+                                __typekin_within_wrap(exact, signed)
+                            }
+                            __TypekinWithinPolicy::Saturating => {
+                                if exact < min { min } else { max }
+                            }
+                        }
+                    }
+                    else {
+                        exact
+                    };
+                if !valid[(result + __offset) as usize] {
+                    return Some((rhs, result));
+                }
+            }
+            return None;
+        }
+        const fn __typekin_within_shift(
+            op: &__TypekinWithinOp,
+            policy: &__TypekinWithinPolicy,
+            signed: bool,
+            lhs: i32,
+            amount: i32,
+        ) -> Option<i32> {
+            let (left, unbounded) = match op {
+                __TypekinWithinOp::Shl => (true, false),
+                __TypekinWithinOp::UnboundedShl => (true, true),
+                __TypekinWithinOp::UnboundedShr => (false, true),
+                _ => (false, false),
+            };
+            let amount = match (unbounded, policy) {
+                (true, _) if amount >= 8 => 8,
+                (false, __TypekinWithinPolicy::Wrapping) => amount % 8,
+                (false, _) if amount >= 8 => return None,
+                _ => amount,
+            };
+            if !left {
+                return Some(lhs >> amount);
+            }
+            if amount == 8 {
+                return Some(0);
+            }
+            return Some(__typekin_within_wrap(lhs << amount, signed));
+        }
+        const fn __typekin_within_wrap(
+            value: i32,
+            signed: bool,
+        ) -> i32 {
+            let low = value & 0xff;
+            if signed && low > 127 {
+                return low - 256;
+            }
+            return low;
+        }
+        const fn __typekin_within_value(value: i32) -> __TypekinWithinValue {
+            return (value < 0, value.unsigned_abs() as u128);
+        }
+        const fn __typekin_within_refute(
+            head: &str,
+            value: __TypekinWithinValue,
+        ) -> ! {
+            let mut text = __TypekinWithinText::new();
+            text.push(head);
+            text.push_value(value);
+            core::panic!("{}", text.as_str());
+        }
+        const fn __typekin_within_refute_pair(
+            head: &str,
+            shape: (&str, &str, &str),
+            pair: (
+                __TypekinWithinValue,
+                Option<__TypekinWithinValue>,
+                __TypekinWithinValue,
+            ),
+        ) -> ! {
+            let (before, between, after) = shape;
+            let (lhs, rhs, result) = pair;
+            let mut text = __TypekinWithinText::new();
+            text.push(head);
+            text.push(before);
+            text.push_value(lhs);
+            if let Some(rhs) = rhs {
+                text.push(between);
+                text.push_value(rhs);
+            }
+            text.push(after);
+            text.push(" = ");
+            text.push_value(result);
+            core::panic!("{}", text.as_str());
+        }
+        const fn __typekin_within_explain(
+            head: &str,
+            reason: &str,
+        ) -> ! {
+            let mut text = __TypekinWithinText::new();
+            text.push(head);
+            text.push(reason);
+            core::panic!("{}", text.as_str());
+        }
+        const _: () = <Even>::__TYPEKIN_CLOSURE_PROOF_0;
+        const _: () = <Even>::__TYPEKIN_CLOSURE_PROOF_1;
+        trait __Seal {
+            fn conv_even(self) -> u8;
+        }
+        trait __Make: __Seal {
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> Even
+            where
+                Self: Sized,
+            {
+                let raw = <Self as __Seal>::conv_even(self);
+                return Even::_or_panic(raw);
+            }
+            #[inline(always)]
+            fn try_make(self) -> Result<Even, u8>
+            where
+                Self: Sized,
+            {
+                let raw = <Self as __Seal>::conv_even(self);
+                return Even::_try_make(raw);
+            }
+        }
+        trait __Math: __Seal {}
+        trait __Bit: __Seal {}
+        trait __Rel: __Seal {}
+        impl __Seal for Even {
+            #[inline(always)]
+            fn conv_even(self) -> u8 {
+                return Self::raw(self);
+            }
+        }
+        impl __Make for Even {}
+        impl __Seal for u8 {
+            #[inline(always)]
+            fn conv_even(self) -> u8 {
+                return self as u8;
+            }
+        }
+        impl __Bit for u8 {}
+        impl __Math for u8 {}
+        impl __Rel for u8 {}
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait __AddRhs {
+            type Output;
+            fn add(
+                lhs: Even,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_add(
+                lhs: Even,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait __SubRhs {
+            type Output;
+            fn sub(
+                lhs: Even,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_sub(
+                lhs: Even,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait __MulRhs {
+            type Output;
+            fn mul(
+                lhs: Even,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_mul(
+                lhs: Even,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait __DivRhs {
+            type Output;
+            fn div(
+                lhs: Even,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_div(
+                lhs: Even,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait __RemRhs {
+            type Output;
+            fn rem(
+                lhs: Even,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_rem(
+                lhs: Even,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait __BitAndRhs {
+            type Output;
+            fn bitand(
+                lhs: Even,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitand(
+                lhs: Even,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait __BitOrRhs {
+            type Output;
+            fn bitor(
+                lhs: Even,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitor(
+                lhs: Even,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        #[doc(hidden)]
+        #[allow(private_interfaces)]
+        pub trait __BitXorRhs {
+            type Output;
+            fn bitxor(
+                lhs: Even,
+                rhs: Self,
+            ) -> Self::Output;
+
+            type Value;
+            fn checked_bitxor(
+                lhs: Even,
+                rhs: Self,
+            ) -> Option<Self::Value>;
+        }
+        impl Even {
+            #[doc = r" The number of bits in the wrapped primitive integer."]
+            pub const BITS: u32 = u8::BITS;
+        }
+        impl Even {
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_ones(self) -> u32 {
+                return Self::raw(self).count_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_zeros(self) -> u32 {
+                return Self::raw(self).count_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_zeros(self) -> u32 {
+                return Self::raw(self).leading_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_zeros(self) -> u32 {
+                return Self::raw(self).trailing_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_ones(self) -> u32 {
+                return Self::raw(self).leading_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_ones(self) -> u32 {
+                return Self::raw(self).trailing_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isqrt(self) -> Self {
+                return Self::_result_or_panic(Self::raw(self).isqrt());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_power_of_two(self) -> bool {
+                return Self::raw(self).is_power_of_two();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn highest_one(self) -> Option<u32> {
+                return Self::raw(self).highest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn lowest_one(self) -> Option<u32> {
+                return Self::raw(self).lowest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog(
+                self,
+                base: Self,
+            ) -> u32 {
+                return Self::raw(self).ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog2(self) -> u32 {
+                return Self::raw(self).ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog10(self) -> u32 {
+                return Self::raw(self).ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog(
+                self,
+                base: Self,
+            ) -> Option<u32> {
+                return Self::raw(self).checked_ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog2(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog10(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rotate_left(
+                self,
+                n: u32,
+            ) -> Self {
+                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rotate_left(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_left(n)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rotate_right(
+                self,
+                n: u32,
+            ) -> Self {
+                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rotate_right(
+                self,
+                n: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).rotate_right(n)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn swap_bytes(self) -> Self {
+                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_swap_bytes(self) -> Option<Self> {
+                return match Some(Self::raw(self).swap_bytes()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn reverse_bits(self) -> Self {
+                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_reverse_bits(self) -> Option<Self> {
+                return match Some(Self::raw(self).reverse_bits()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isolate_highest_one(self) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).isolate_highest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_isolate_highest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_highest_one()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isolate_lowest_one(self) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).isolate_lowest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
+                return match Some(Self::raw(self).isolate_lowest_one()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).unbounded_shl(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shl(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<u8>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<u8>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<u8>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_be(self) -> Self {
+                return Self::_result_or_panic(Self::raw(self).to_be());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_be(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_be()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_le(self) -> Self {
+                return Self::_result_or_panic(Self::raw(self).to_le());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_le(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_le()) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be(value: Self) -> Self {
+                return Self::_result_or_panic(u8::from_be(Self::raw(value)));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le(value: Self) -> Self {
+                return Self::_result_or_panic(u8::from_le(Self::raw(value)));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_ne_bytes(__bytes: [u8; size_of::<u8>()]) -> Self {
+                return Self::_result_or_panic(u8::from_ne_bytes(__bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be_bytes(__bytes: [u8; size_of::<u8>()]) -> Self {
+                return Self::_result_or_panic(u8::from_be_bytes(__bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le_bytes(__bytes: [u8; size_of::<u8>()]) -> Self {
+                return Self::_result_or_panic(u8::from_le_bytes(__bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs_diff(
+                self,
+                rhs: Self,
+            ) -> u8 {
+                return Self::raw(self).abs_diff(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn pow(
+                self,
+                exp: u32,
+            ) -> Self {
+                return Self::_result_or_panic(Self::raw(self).pow(exp));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn cast_signed(self) -> i8 {
+                return Self::raw(self).cast_signed();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_multiple_of(
+                self,
+                rhs: Self,
+            ) -> bool {
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_power_of_two(self) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).next_power_of_two(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_power_of_two(self) -> Option<Self> {
+                return match Self::raw(self).checked_next_power_of_two() {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_ceil(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).div_ceil(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return Self::_result_or_panic(
+                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self)
+                    .checked_next_multiple_of(Self::raw(rhs))
+                {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn carrying_add(
+                self,
+                rhs: Self,
+                carry: bool,
+            ) -> (Self, bool) {
+                let (value, carry) =
+                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
+                return (Self::_result_or_panic(value), carry);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn borrowing_sub(
+                self,
+                rhs: Self,
+                borrow: bool,
+            ) -> (Self, bool) {
+                let (value, borrow) =
+                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
+                return (Self::_result_or_panic(value), borrow);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn carrying_mul(
+                self,
+                rhs: Self,
+                carry: Self,
+            ) -> (Self, Self) {
+                let (low, high) = Self::raw(self)
+                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
+                return (
+                    Self::_result_or_panic(low),
+                    Self::_result_or_panic(high),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn carrying_mul_add(
+                self,
+                rhs: Self,
+                carry: Self,
+                add: Self,
+            ) -> (Self, Self) {
+                let (low, high) = Self::raw(self).carrying_mul_add(
+                    Self::raw(rhs),
+                    Self::raw(carry),
+                    Self::raw(add),
+                );
+                return (
+                    Self::_result_or_panic(low),
+                    Self::_result_or_panic(high),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_add<__T>(
+                self,
+                rhs: __T,
+            ) -> Option<<__T as __AddRhs>::Value>
+            where
+                __T: __AddRhs,
+            {
+                return <__T as __AddRhs>::checked_add(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_sub<__T>(
+                self,
+                rhs: __T,
+            ) -> Option<<__T as __SubRhs>::Value>
+            where
+                __T: __SubRhs,
+            {
+                return <__T as __SubRhs>::checked_sub(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_mul<__T>(
+                self,
+                rhs: __T,
+            ) -> Option<<__T as __MulRhs>::Value>
+            where
+                __T: __MulRhs,
+            {
+                return <__T as __MulRhs>::checked_mul(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_div<__T>(
+                self,
+                rhs: __T,
+            ) -> Option<<__T as __DivRhs>::Value>
+            where
+                __T: __DivRhs,
+            {
+                return <__T as __DivRhs>::checked_div(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_rem<__T>(
+                self,
+                rhs: __T,
+            ) -> Option<<__T as __RemRhs>::Value>
+            where
+                __T: __RemRhs,
+            {
+                return <__T as __RemRhs>::checked_rem(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_bitand<__T>(
+                self,
+                rhs: __T,
+            ) -> Option<<__T as __BitAndRhs>::Value>
+            where
+                __T: __BitAndRhs,
+            {
+                return <__T as __BitAndRhs>::checked_bitand(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_bitor<__T>(
+                self,
+                rhs: __T,
+            ) -> Option<<__T as __BitOrRhs>::Value>
+            where
+                __T: __BitOrRhs,
+            {
+                return <__T as __BitOrRhs>::checked_bitor(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn checked_bitxor<__T>(
+                self,
+                rhs: __T,
+            ) -> Option<<__T as __BitXorRhs>::Value>
+            where
+                __T: __BitXorRhs,
+            {
+                return <__T as __BitXorRhs>::checked_bitxor(self, rhs);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_shl(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match lhs.checked_shl(rhs) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match lhs.checked_shr(rhs) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn checked_not(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                return match Some(!lhs) {
+                    Some(value) => Self::_make(value),
+                    None => None,
+                };
+            }
+        }
+        impl Even {
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            #[allow(private_bounds)]
+            pub fn of<__T>(it: __T) -> Even
+            where
+                __T: __Make,
+            {
+                return <__T as __Make>::make(it);
+            }
+            #[inline(always)]
+            #[allow(private_bounds)]
+            pub fn try_of<__T>(it: __T) -> Result<Even, u8>
+            where
+                __T: __Make,
+            {
+                return <__T as __Make>::try_make(it);
+            }
+            #[doc = r" The value as its primitive."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(self) -> u8 {
+                return self.0;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_usize(self) -> usize {
+                let it = Self::raw(self);
+                return it as usize;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_isize(self) -> isize {
+                let it = Self::raw(self);
+                return it as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_u8(self) -> u8 {
+                let it = Self::raw(self);
+                return it as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_u16(self) -> u16 {
+                let it = Self::raw(self);
+                return it as u16;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_u32(self) -> u32 {
+                let it = Self::raw(self);
+                return it as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_u64(self) -> u64 {
+                let it = Self::raw(self);
+                return it as u64;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_u128(self) -> u128 {
+                let it = Self::raw(self);
+                return it as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i16(self) -> i16 {
+                let it = Self::raw(self);
+                return it as i16;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i32(self) -> i32 {
+                let it = Self::raw(self);
+                return it as i32;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i64(self) -> i64 {
+                let it = Self::raw(self);
+                return it as i64;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_i128(self) -> i128 {
+                let it = Self::raw(self);
+                return it as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_f32(self) -> f32 {
+                let it = Self::raw(self);
+                return it as f32;
+            }
+            #[must_use]
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn into_f64(self) -> f64 {
+                let it = Self::raw(self);
+                return it as f64;
+            }
+            #[inline(always)]
+            pub fn try_map<__F>(
+                self,
+                function: __F,
+            ) -> Result<Self, u8>
+            where
+                __F: FnOnce(u8) -> u8,
+            {
+                let value = function(Self::raw(self));
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(value)
+                {
+                    Ok(Self(value))
+                }
+                else {
+                    Err(value)
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub fn map<__F>(
+                self,
+                function: __F,
+            ) -> Self
+            where
+                __F: FnOnce(u8) -> u8,
+            {
+                let value = function(Self::raw(self));
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(value)
+                {
+                    Self(value)
+                }
+                else {
+                    core::panic!("Even: map result rejected by is_even")
+                };
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                return Ok(Self::raw(self) as usize);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                return Ok(Self::raw(self) as u8);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                return Ok(Self::raw(self) as u16);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                return Ok(Self::raw(self) as u32);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                return Ok(Self::raw(self) as u64);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                return Ok(Self::raw(self) as u128);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                return Ok(Self::raw(self) as i32);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                return Ok(Self::raw(self) as i64);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                return Ok(Self::raw(self) as i128);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                return Ok(Self::raw(self) as f32);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            #[inline(always)]
+            #[allow(clippy::unnecessary_cast)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as u8;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[must_use]
+            #[inline(always)]
+            const fn __is_valid(value: u8) -> bool {
+                return {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(value);
+            }
+            #[inline(always)]
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(it)
+                {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) fn _or_panic(it: u8) -> Self {
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(it)
+                {
+                    Self(it)
+                }
+                else {
+                    core::panic!("Even: value rejected by is_even")
+                };
+            }
+            #[inline(always)]
+            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(it)
+                {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[doc = r" Builds a result that an expansion-time closure proof"]
+            #[doc = r" shows valid; debug builds still check it."]
+            #[doc(hidden)]
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _proven(raw: u8) -> Self {
+                debug_assert!(
+                    Self::__is_valid(raw),
+                    "typekin closure proof violated",
+                );
+                return Self(raw);
+            }
+            #[doc(hidden)]
+            const __TYPEKIN_CLOSURE_PROOF_0: () = match Self::WITHIN_TABLE {
+                Some(table) => {
+                    if let Some(pair) = __typekin_within_closed(
+                        &table,
+                        false,
+                        __TypekinWithinOp::Add,
+                        __TypekinWithinPolicy::Wrapping,
+                        __TypekinWithinOperand::Valid,
+                    ) {
+                        __typekin_within_refute_pair(
+                            "Even + Even not closed: result rejected by is_even: ",
+                            ("", " + ", ""),
+                            pair,
+                        );
+                    }
+                }
+                None => core::panic!("typekin closure enumeration violated"),
+            };
+            #[doc(hidden)]
+            const __TYPEKIN_CLOSURE_PROOF_1: () = match Self::WITHIN_TABLE {
+                Some(table) => {
+                    if let Some(pair) = __typekin_within_closed(
+                        &table,
+                        false,
+                        __TypekinWithinOp::BitAnd,
+                        __TypekinWithinPolicy::Wrapping,
+                        __TypekinWithinOperand::Every,
+                    ) {
+                        __typekin_within_refute_pair(
+                            "Even & u8 not closed: result rejected by is_even: ",
+                            ("", " & ", ""),
+                            pair,
+                        );
+                    }
+                }
+                None => core::panic!("typekin closure enumeration violated"),
+            };
+            #[doc = r" Whether the raw type is signed, and its bits, for typekin's"]
+            #[doc = r" proofs."]
+            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
+            #[doc = r" The values this type can hold, for typekin's proofs:"]
+            #[doc = r" `Some((modulus, pieces))`, each piece"]
+            #[doc = r" `(residue, lo_negative, lo, hi_negative, hi)` holding"]
+            #[doc = r" `lo, lo + modulus, …, hi` (ends in sign and magnitude,"]
+            #[doc = r" zero never negative), sorted by `(residue, lo)`. `None`"]
+            #[doc = r" where the values have no such form; `WITHIN_NO_FORM`"]
+            #[doc = r" says why. Per pointer width where they differ."]
+            pub const WITHIN_FORM: Option<(
+                u128,
+                &'static [(u128, bool, u128, bool, u128)],
+            )> = None;
+            #[doc = r" Why `WITHIN_FORM` is `None`; empty where it is `Some`."]
+            pub const WITHIN_NO_FORM: &'static str =
+                "Even has valid = is_even, which is opaque to subdomain proofs";
+            #[doc = r" For an 8-bit raw type, whether this type can hold each"]
+            #[doc = r" value, indexed by the value (offset by 128 when signed), for"]
+            #[doc = r" typekin's proofs; `None` for a wider raw type or where"]
+            #[doc = r" validation cannot run in a constant."]
+            pub const WITHIN_TABLE: Option<[bool; 256]> = {
+                let mut table = [false; 256];
+                let mut __index = 0;
+                while __index < 256 {
+                    let value: u8 = __index as u8;
+                    table[__index] = Self::__is_valid(value);
+                    __index += 1;
+                }
+                Some(table)
+            };
+            #[doc = r" The raw value as this type, `None` where validation rejects it,"]
+            #[doc = r" for typekin types that store this one (packed records)."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn within_read(value: u8) -> Option<Self> {
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(value)
+                {
+                    Some(Self(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn _result_or_panic(value: u8) -> Self {
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(value)
+                {
+                    Self(value)
+                }
+                else {
+                    core::panic!("Even: operation result rejected by is_even")
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make(value: u8) -> Option<Self> {
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(value)
+                {
+                    Some(Self(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
+                return Some(Self::_proven(value));
+            }
+        }
+        #[allow(clippy::unnecessary_cast)]
+        impl Even {
+            #[must_use]
+            #[inline(always)]
+            pub const fn byte0(self) -> u8 {
+                return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
+            }
+        }
+        impl AsRef<u8> for Even {
+            #[inline(always)]
+            fn as_ref(&self) -> &u8 {
+                return &self.0;
+            }
+        }
+        impl core::str::FromStr for Even {
+            type Err = ();
+            #[inline(always)]
+            fn from_str(__source: &str) -> Result<Self, Self::Err> {
+                let value = match <u8 as core::str::FromStr>::from_str(__source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return if {
+                    #[allow(unused_imports)]
+                    use super::*;
+                    is_even
+                }(value)
+                {
+                    Ok(Self(value))
+                }
+                else {
+                    Err(())
+                };
+            }
+        }
+        impl From<Even> for usize {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_usize(value);
+            }
+        }
+        impl From<Even> for isize {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_isize(value);
+            }
+        }
+        impl From<Even> for u8 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_u8(value);
+            }
+        }
+        impl From<Even> for u16 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_u16(value);
+            }
+        }
+        impl From<Even> for u32 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_u32(value);
+            }
+        }
+        impl From<Even> for u64 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_u64(value);
+            }
+        }
+        impl From<Even> for u128 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_u128(value);
+            }
+        }
+        impl From<Even> for i16 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_i16(value);
+            }
+        }
+        impl From<Even> for i32 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_i32(value);
+            }
+        }
+        impl From<Even> for i64 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_i64(value);
+            }
+        }
+        impl From<Even> for i128 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_i128(value);
+            }
+        }
+        impl From<Even> for f32 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_f32(value);
+            }
+        }
+        impl From<Even> for f64 {
+            #[inline(always)]
+            fn from(value: Even) -> Self {
+                return <Even>::into_f64(value);
+            }
+        }
+        impl TryFrom<Even> for i8 {
+            type Error = ();
+            #[inline(always)]
+            fn try_from(value: Even) -> Result<Self, Self::Error> {
+                return <Even>::try_into_i8(value);
+            }
+        }
+        impl core::fmt::Debug for Even {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                return f.debug_tuple("Even").field(&self.0).finish();
+            }
+        }
+        impl core::hash::Hash for Even {
+            #[inline(always)]
+            fn hash<__H>(
+                &self,
+                state: &mut __H,
+            ) where
+                __H: core::hash::Hasher,
+            {
+                return core::hash::Hash::hash(&self.0, state);
+            }
+        }
+        impl Eq for Even {}
+        impl Ord for Even {
+            #[inline(always)]
+            fn cmp(
+                &self,
+                that: &Self,
+            ) -> core::cmp::Ordering {
+                return self.partial_cmp(that).unwrap();
+            }
+        }
+        impl __AddRhs for Even {
+            type Output = Even;
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: Even,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                let value = lhs + rhs;
+                let value = Even::_proven(value);
+                return value;
+            }
+            type Value = Even;
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            fn checked_add(
+                lhs: Even,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Even::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Add<Even> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                return <Even as __AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<Even> for Even {
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: Even,
+            ) {
+                *self = <Even as __AddRhs>::add(*self, rhs);
+            }
+        }
+        impl<__T> __AddRhs for __T
+        where
+            __T: __Math + __Seal,
+        {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                lhs: Even,
+                rhs: __T,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                let value = lhs + rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_add(
+                lhs: Even,
+                rhs: __T,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                return match lhs.checked_add(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Add<u8> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn add(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as __AddRhs>::add(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::AddAssign<u8> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn add_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as __AddRhs>::add(*self, rhs);
+            }
+        }
+        impl __SubRhs for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: Even,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                let value = lhs - rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_sub(
+                lhs: Even,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<Even> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                return <Even as __SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<Even> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: Even,
+            ) {
+                *self = <Even as __SubRhs>::sub(*self, rhs);
+            }
+        }
+        impl<__T> __SubRhs for __T
+        where
+            __T: __Math + __Seal,
+        {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                lhs: Even,
+                rhs: __T,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                let value = lhs - rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_sub(
+                lhs: Even,
+                rhs: __T,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                return match lhs.checked_sub(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Sub<u8> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn sub(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as __SubRhs>::sub(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::SubAssign<u8> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn sub_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as __SubRhs>::sub(*self, rhs);
+            }
+        }
+        impl __MulRhs for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: Even,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                let value = lhs * rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_mul(
+                lhs: Even,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<Even> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                return <Even as __MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<Even> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: Even,
+            ) {
+                *self = <Even as __MulRhs>::mul(*self, rhs);
+            }
+        }
+        impl<__T> __MulRhs for __T
+        where
+            __T: __Math + __Seal,
+        {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                lhs: Even,
+                rhs: __T,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                let value = lhs * rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_mul(
+                lhs: Even,
+                rhs: __T,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                return match lhs.checked_mul(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Mul<u8> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn mul(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as __MulRhs>::mul(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::MulAssign<u8> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn mul_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as __MulRhs>::mul(*self, rhs);
+            }
+        }
+        impl __DivRhs for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: Even,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                let value = lhs / rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_div(
+                lhs: Even,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Div<Even> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                return <Even as __DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<Even> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: Even,
+            ) {
+                *self = <Even as __DivRhs>::div(*self, rhs);
+            }
+        }
+        impl<__T> __DivRhs for __T
+        where
+            __T: __Math + __Seal,
+        {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                lhs: Even,
+                rhs: __T,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                let value = lhs / rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_div(
+                lhs: Even,
+                rhs: __T,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                return match lhs.checked_div(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Div<u8> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn div(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as __DivRhs>::div(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::DivAssign<u8> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn div_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as __DivRhs>::div(*self, rhs);
+            }
+        }
+        impl __RemRhs for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: Even,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                let value = lhs % rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_rem(
+                lhs: Even,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<Even> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                return <Even as __RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<Even> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: Even,
+            ) {
+                *self = <Even as __RemRhs>::rem(*self, rhs);
+            }
+        }
+        impl<__T> __RemRhs for __T
+        where
+            __T: __Math + __Seal,
+        {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                lhs: Even,
+                rhs: __T,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                let value = lhs % rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_rem(
+                lhs: Even,
+                rhs: __T,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                return match lhs.checked_rem(rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::Rem<u8> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn rem(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as __RemRhs>::rem(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::RemAssign<u8> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn rem_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as __RemRhs>::rem(*self, rhs);
+            }
+        }
+        impl __BitAndRhs for Even {
+            type Output = Even;
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            fn bitand(
+                lhs: Even,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                let value = lhs & rhs;
+                let value = Even::_proven(value);
+                return value;
+            }
+            type Value = Even;
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            fn checked_bitand(
+                lhs: Even,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => Even::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<Even> for Even {
+            type Output = Even;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                return <Even as __BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<Even> for Even {
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: Even,
+            ) {
+                *self = <Even as __BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        impl<__T> __BitAndRhs for __T
+        where
+            __T: __Bit + __Seal,
+        {
+            type Output = Even;
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            fn bitand(
+                lhs: Even,
+                rhs: __T,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                let value = lhs & rhs;
+                let value = Even::_proven(value);
+                return value;
+            }
+            type Value = Even;
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            fn checked_bitand(
+                lhs: Even,
+                rhs: __T,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                return match Some(lhs & rhs) {
+                    Some(value) => Even::_make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAnd<u8> for Even {
+            type Output = Even;
+            #[inline(always)]
+            fn bitand(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as __BitAndRhs>::bitand(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitAndAssign<u8> for Even {
+            #[doc = " Cannot fail validation: every result is accepted by `is_even` (proven by typekin for every valid operand, in a constant that `cargo check` evaluates)."]
+            #[inline(always)]
+            fn bitand_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as __BitAndRhs>::bitand(*self, rhs);
+            }
+        }
+        impl __BitOrRhs for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                lhs: Even,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                let value = lhs | rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_bitor(
+                lhs: Even,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<Even> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                return <Even as __BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<Even> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn bitor_assign(
+                &mut self,
+                rhs: Even,
+            ) {
+                *self = <Even as __BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        impl<__T> __BitOrRhs for __T
+        where
+            __T: __Bit + __Seal,
+        {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                lhs: Even,
+                rhs: __T,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                let value = lhs | rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_bitor(
+                lhs: Even,
+                rhs: __T,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                return match Some(lhs | rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOr<u8> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as __BitOrRhs>::bitor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitOrAssign<u8> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn bitor_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as __BitOrRhs>::bitor(*self, rhs);
+            }
+        }
+        impl __BitXorRhs for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                lhs: Even,
+                rhs: Even,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                let value = lhs ^ rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_bitxor(
+                lhs: Even,
+                rhs: Even,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = Even::raw(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<Even> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: Even,
+            ) -> Self::Output {
+                return <Even as __BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<Even> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor_assign(
+                &mut self,
+                rhs: Even,
+            ) {
+                *self = <Even as __BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        impl<__T> __BitXorRhs for __T
+        where
+            __T: __Bit + __Seal,
+        {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                lhs: Even,
+                rhs: __T,
+            ) -> Self::Output {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                let value = lhs ^ rhs;
+                let value = Even::_or_panic(value);
+                return value;
+            }
+            type Value = Even;
+            #[inline(always)]
+            fn checked_bitxor(
+                lhs: Even,
+                rhs: __T,
+            ) -> Option<Self::Value> {
+                let lhs = Even::raw(lhs);
+                let rhs = __Seal::conv_even(rhs);
+                return match Some(lhs ^ rhs) {
+                    Some(value) => Even::_make(value),
+                    None => None,
+                };
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXor<u8> for Even {
+            type Output = Even;
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor(
+                self,
+                rhs: u8,
+            ) -> Self::Output {
+                return <u8 as __BitXorRhs>::bitxor(self, rhs);
+            }
+        }
+        #[allow(private_bounds)]
+        impl core::ops::BitXorAssign<u8> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn bitxor_assign(
+                &mut self,
+                rhs: u8,
+            ) {
+                *self = <u8 as __BitXorRhs>::bitxor(*self, rhs);
+            }
+        }
+        impl core::ops::Shl<u32> for Even {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn shl(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                let lhs = Self::raw(self);
+                let value = lhs << rhs;
+                return Self::_or_panic(value);
+            }
+        }
+        impl core::ops::ShlAssign<u32> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn shl_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                let lhs = Self::raw(*self);
+                let value = lhs << rhs;
+                *self = Self::_or_panic(value);
+            }
+        }
+        impl core::ops::Shr<u32> for Even {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn shr(
+                self,
+                rhs: u32,
+            ) -> Self::Output {
+                let lhs = Self::raw(self);
+                let value = lhs >> rhs;
+                return Self::_or_panic(value);
+            }
+        }
+        impl core::ops::ShrAssign<u32> for Even {
+            #[inline(always)]
+            #[track_caller]
+            fn shr_assign(
+                &mut self,
+                rhs: u32,
+            ) {
+                let lhs = Self::raw(*self);
+                let value = lhs >> rhs;
+                *self = Self::_or_panic(value);
+            }
+        }
+        impl core::ops::Not for Even {
+            type Output = Self;
+            #[inline(always)]
+            #[track_caller]
+            fn not(self) -> Self::Output {
+                let lhs = Self::raw(self);
+                let value = !lhs;
+                return Self::_or_panic(value);
+            }
+        }
+        impl core::fmt::Binary for Even {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Binary::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::Octal for Even {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::Octal::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::LowerHex for Even {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::LowerHex::fmt(&raw, f);
+            }
+        }
+        impl core::fmt::UpperHex for Even {
+            #[inline(always)]
+            fn fmt(
+                &self,
+                f: &mut core::fmt::Formatter<'_>,
+            ) -> core::fmt::Result {
+                let raw = Self::raw(*self);
+                return core::fmt::UpperHex::fmt(&raw, f);
+            }
+        }
+        impl PartialEq<u8> for Even
+        where
+            u8: __Seal + Copy,
+        {
+            #[inline(always)]
+            fn eq(
+                &self,
+                rhs: &u8,
+            ) -> bool {
+                let lhs = Self::raw(*self);
+                let rhs = <u8 as __Seal>::conv_even(*rhs);
+                return lhs == rhs;
+            }
+        }
+        impl PartialOrd<u8> for Even
+        where
+            u8: __Seal + Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &u8,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = <u8 as __Seal>::conv_even(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &u8,
+            ) -> bool {
+                return Self::raw(*self) < <u8 as __Seal>::conv_even(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &u8,
+            ) -> bool {
+                return Self::raw(*self) <= <u8 as __Seal>::conv_even(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &u8,
+            ) -> bool {
+                return Self::raw(*self) > <u8 as __Seal>::conv_even(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &u8,
+            ) -> bool {
+                return Self::raw(*self) >= <u8 as __Seal>::conv_even(*rhs);
+            }
+        }
+        impl PartialOrd for Even {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &Self,
+            ) -> Option<core::cmp::Ordering> {
+                let lhs = Self::raw(*self);
+                let rhs = Self::raw(*rhs);
+                return PartialOrd::partial_cmp(&lhs, &rhs);
+            }
+            #[inline(always)]
+            fn lt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) < Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn le(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) <= Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn gt(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) > Self::raw(*rhs);
+            }
+            #[inline(always)]
+            fn ge(
+                &self,
+                rhs: &Self,
+            ) -> bool {
+                return Self::raw(*self) >= Self::raw(*rhs);
+            }
+        }
+    };
+}
+#[allow(unused_imports)]
+pub use __even::Even;
+#[allow(unused_imports)]
+pub use __even::even;
+
 fn main() {
     let half = Percent::try_make(50).unwrap();
     let third = Percent::try_make(33).unwrap();
@@ -7911,7 +10821,12 @@ fn main() {
     let seven = Spread::try_make(7).unwrap();
     let step = low / seven;
 
+    let six = Even::try_make(6).unwrap();
+    let sum = six + six;
+    let masked = six & 0b11;
+
     println!("{} {}", ratio.raw(), middle.raw());
     println!("{}", combined.raw());
     println!("{}", step.raw());
+    println!("{} {}", sum.raw(), masked.raw());
 }

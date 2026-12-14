@@ -424,7 +424,9 @@ fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
 
 /// The panicking message helpers of generated proofs, beside the shared
 /// check (`WITHIN.inline()`): a static head with a counterexample appended,
-/// or a reason after a head (ADR 0007's `{static}: {context}`).
+/// an operand pair and its result (`{before}{lhs}{between}{rhs}{after} =
+/// {result}`, the right operand left out where there is none), or a reason
+/// after a head (ADR 0007's `{static}: {context}`).
 pub(crate) fn emit_messages() -> TokenStream {
     return quote! {
         const fn __typekin_within_refute(
@@ -434,6 +436,35 @@ pub(crate) fn emit_messages() -> TokenStream {
             let mut __text = __TypekinWithinText::new();
             __text.push(__head);
             __text.push_value(__value);
+            ::core::panic!("{}", __text.as_str());
+        }
+
+        const fn __typekin_within_refute_pair(
+            __head: &::core::primitive::str,
+            __shape: (
+                &::core::primitive::str,
+                &::core::primitive::str,
+                &::core::primitive::str,
+            ),
+            __pair: (
+                __TypekinWithinValue,
+                ::core::option::Option<__TypekinWithinValue>,
+                __TypekinWithinValue,
+            ),
+        ) -> ! {
+            let (__before, __between, __after) = __shape;
+            let (__lhs, __rhs, __result) = __pair;
+            let mut __text = __TypekinWithinText::new();
+            __text.push(__head);
+            __text.push(__before);
+            __text.push_value(__lhs);
+            if let ::core::option::Option::Some(__rhs @ _) = __rhs {
+                __text.push(__between);
+                __text.push_value(__rhs);
+            }
+            __text.push(__after);
+            __text.push(" = ");
+            __text.push_value(__result);
             ::core::panic!("{}", __text.as_str());
         }
 

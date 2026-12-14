@@ -4,7 +4,10 @@ use proc_macro2::{
     Ident,
     TokenStream,
 };
-use quote::ToTokens;
+use quote::{
+    ToTokens,
+    format_ident,
+};
 use syn::Path;
 use syn::ext::IdentExt as _;
 use syn::parse::{
@@ -19,7 +22,10 @@ use crate::domain::closure::{
     Rhs,
 };
 use crate::domain::int::ResolvedDomain;
-use crate::integral::flags::IntegralFlag;
+use crate::integral::flags::{
+    IntegralFlag,
+    IntegralName,
+};
 use crate::integral::maker::Maker;
 use crate::integral::profile::{
     Arithmetic,
@@ -38,11 +44,13 @@ use crate::zmachinery::zz_lib::{
     Konsts,
     Named as _,
     ValidationCfg,
+    panic_with,
 };
 use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     FnName,
+    N,
     Num,
     OPS,
     Op,
@@ -75,6 +83,40 @@ pub(crate) const DEFAULT_WORK: usize = 64;
 /// The operand part pairs a closure proof may evaluate where the user opts
 /// in (`with = max_proof_budget`, `prove = [...]`): the pairs of 16 parts.
 pub(crate) const MAX_WORK: usize = 256;
+
+/// A `prove` entry rustc proves by enumeration (ADR 0005): on an 8-bit
+/// type whose `valid` callbacks, opaque to typekin's proofs, run in
+/// constants, a constant checks the result of every valid operand
+/// (`Maker::make_closure_proofs`).
+pub(crate) struct Enumeration {
+    op: ClosureOp,
+    rhs: Rhs,
+    policy: Policy,
+    /// The operation as messages name it: `Even + Even`.
+    expression: String,
+    /// A counterexample's text before the left operand, between the
+    /// operands, and after the right one: `1 + 3`, `-1`, `midpoint(1, 3)`.
+    shape: [String; 3],
+}
+
+impl Enumeration {
+    /// Whether the enumerated results hold every result of `op` for `rhs`
+    /// under `policy`: every raw right-hand side holds the same-type ones,
+    /// and the wrapped results hold the checked ones, the exact results
+    /// inside the type.
+    fn covers(
+        &self,
+        op: ClosureOp,
+        rhs: Rhs,
+        policy: Policy,
+    ) -> bool {
+        let rhs = self.rhs == rhs
+            || (self.rhs == Rhs::Full && rhs == Rhs::SameDomain);
+        let policy = self.policy == policy
+            || (self.policy == Policy::Wrapping && policy == Policy::Checked);
+        return self.op == op && rhs && policy;
+    }
+}
 
 impl Maker {
     /// The validation proofs read: the accepted domain's, or the API
@@ -145,11 +187,148 @@ impl Maker {
             && !cfg.wide.panic_at.fallible();
     }
 
-    /// Whether the type has `_proven`: where proofs are available, and
-    /// where saturating arithmetic clamps results into the domain (ADR
-    /// 0016), which holds at with and without `checked`.
+    /// Whether the type has `_proven`: where some result is proven valid
+    /// (`closure_proofs`), and where saturating arithmetic clamps results
+    /// into the domain (ADR 0016), which holds at with and without
+    /// `checked`.
     pub(crate) fn has_proven(&self) -> bool {
-        return self.proofs_available() || self.saturation.is_some();
+        return self.closure_proofs() || self.saturation.is_some();
+    }
+
+    /// Whether some result may be proven valid by a closure proof:
+    /// typekin's (`proofs_available`) or an enumeration (`enumerations`).
+    pub(crate) fn closure_proofs(&self) -> bool {
+        return self.proofs_available() || !self.enumerations.is_empty();
+    }
+
+    /// Whether `prove` entries are proven by enumeration: an 8-bit integer
+    /// owning its value field (`Cfg::owns_value`), validated with `valid`
+    /// callbacks that run in constants (`validation_konst`, so it publishes
+    /// `WITHIN_TABLE`), without `refine` or the `checked` profile, with
+    /// proofs on. A domain alone is typekin's to prove.
+    pub(crate) fn enumerable(&self) -> bool {
+        let cfg = &self.ctx.cfg;
+        return matches!(self.num, Num::Int(N::U008 | N::I008))
+            && cfg.owns_value()
+            && !cfg.validation.callbacks.is_empty()
+            && !cfg.validation.refined()
+            && !cfg.wide.panic_at.fallible()
+            && cfg.flags.has(IntegralFlag::Proven)
+            && self.validation_konst();
+    }
+
+    /// The `prove` entries rustc proves by enumeration where the type is
+    /// `enumerable`, one per operation, right-hand side, and policy; an
+    /// entry `check_prove` rejects is left out.
+    pub(crate) fn plan_enumerations(&self) -> Vec<Enumeration> {
+        let mut result = Vec::<Enumeration>::new();
+        if !self.enumerable() {
+            return result;
+        }
+        for item in &self.ctx.cfg.prove {
+            let Some(target) = self.prove_target(&item.name)
+            else {
+                continue;
+            };
+            let Ok((rhs, rhs_text, _)) = self.prove_rhs(item, &target)
+            else {
+                continue;
+            };
+            let (op, policy) = (target.op, target.policy);
+            let known = result.iter().any(|it| {
+                return (it.op, it.rhs, it.policy) == (op, rhs, policy);
+            });
+            if !target.enabled || known {
+                continue;
+            }
+            let name = &item.name;
+            let shape = match (target.symbol, rhs) {
+                (Some(symbol), Rhs::Unary) => [
+                    symbol.to_string(),
+                    String::new(),
+                    String::new(),
+                ],
+                (Some(symbol), _) => [
+                    String::new(),
+                    format!(" {symbol} "),
+                    String::new(),
+                ],
+                (None, _) => [
+                    format!("{name}("),
+                    ", ".to_string(),
+                    ")".to_string(),
+                ],
+            };
+            let expression =
+                prove_expression(&self.target.ident, name, &target, &rhs_text);
+            result.push(Enumeration {
+                op,
+                rhs,
+                policy,
+                expression,
+                shape,
+            });
+        }
+        return result;
+    }
+
+    /// One constant per enumerated `prove` entry (`enumerations`), which
+    /// fails with the first valid operand whose result validation rejects,
+    /// read from `WITHIN_TABLE` by the engine's enumeration
+    /// (`__typekin_within_closed`). A non-generic type forces them during
+    /// `cargo check` (`ekran_within`), a generic one where a constructor is
+    /// instantiated (`forced_proofs`).
+    pub(crate) fn make_closure_proofs(&self) -> TokenStream {
+        if self.enumerations.is_empty() {
+            return TokenStream::new();
+        }
+        let names = &self.ctx.names;
+        let table = names.get(IntegralName::WithinTable);
+        let signed = self.repr().is_signed();
+        let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
+        let violated = panic_with("typekin closure enumeration violated");
+        let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {
+            let name = names.get(IntegralName::ClosureProof(index));
+            let op = format_ident!("{}", format!("{:?}", it.op));
+            let policy = format_ident!("{}", format!("{:?}", it.policy));
+            let operand = match it.rhs {
+                Rhs::SameDomain => quote! { Valid },
+                Rhs::Full => quote! { Every },
+                Rhs::Shift => quote! { Amount },
+                Rhs::Unary => quote! { Unary },
+            };
+            let head =
+                format!("{} not closed: result {verdict}: ", it.expression);
+            let [
+                before,
+                between,
+                after,
+            ] = &it.shape;
+            return quote! {
+                #[doc(hidden)]
+                const #name: () = match Self::#table {
+                    ::core::option::Option::Some(__table @ _) => {
+                        if let ::core::option::Option::Some(__pair @ _) =
+                            __typekin_within_closed(
+                                &__table,
+                                #signed,
+                                __TypekinWithinOp::#op,
+                                __TypekinWithinPolicy::#policy,
+                                __TypekinWithinOperand::#operand,
+                            )
+                        {
+                            __typekin_within_refute_pair(
+                                #head,
+                                (#before, #between, #after),
+                                __pair,
+                            );
+                        }
+                    }
+                    ::core::option::Option::None => #violated,
+                };
+            };
+        });
+        return proofs.collect();
     }
 
     /// `next` of a valid value is valid wherever it does not overflow, by
@@ -160,17 +339,27 @@ impl Maker {
     }
 
     /// Every result of `op` on valid operands is valid at every width, by a
-    /// closure proof the `proven` flag enables. A proof is an analysis of
-    /// the domain that several forms ask for, so each is run once.
+    /// closure proof the `proven` flag enables: typekin's, or rustc's
+    /// enumeration of a `prove` entry that covers it. A proof is an
+    /// analysis of the domain that several forms ask for, so each is run
+    /// once.
     pub(crate) fn proven(
         &self,
         op: ClosureOp,
         rhs: Rhs,
         policy: Policy,
     ) -> bool {
-        if !self.proofs_available()
-            || !self.ctx.cfg.flags.has(IntegralFlag::Proven)
+        if !self.ctx.cfg.flags.has(IntegralFlag::Proven) {
+            return false;
+        }
+        if self
+            .enumerations
+            .iter()
+            .any(|it| it.covers(op, rhs, policy))
         {
+            return true;
+        }
+        if !self.proofs_available() {
             return false;
         }
         let key = (self.proving.get(), op, rhs, policy);
@@ -351,11 +540,35 @@ impl Maker {
         if !proven || (validation.refined() && !self.on_api(api)) {
             return TokenStream::new();
         }
-        let doc = format!(
-            " Cannot fail validation: every result lies in the domain `{}` \
-            at every pointer width (proven by typekin at expansion).",
-            validation.api_domain_text(),
-        );
+        let domain = validation.api_domain_text();
+        let doc = match self.enumerations.is_empty() {
+            true => format!(
+                " Cannot fail validation: every result lies in the domain \
+                `{domain}` at every pointer width (proven by typekin at \
+                expansion)."
+            ),
+            false => {
+                let callbacks = validation
+                    .callbacks
+                    .iter()
+                    .filter_map(|it| it.segments.last())
+                    .map(|it| format!("`{}`", it.ident))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let valid = match domain.is_empty() {
+                    true => format!("is accepted by {callbacks}"),
+                    false => format!(
+                        "lies in the domain `{domain}` and is accepted by \
+                        {callbacks}"
+                    ),
+                };
+                format!(
+                    " Cannot fail validation: every result {valid} (proven \
+                    by typekin for every valid operand, in a constant that \
+                    `cargo check` evaluates)."
+                )
+            }
+        };
         return quote! { #[doc = #doc] };
     }
 
@@ -413,6 +626,17 @@ impl Maker {
             ));
         };
 
+        // Enumerated entries are rustc's to prove (`make_closure_proofs`);
+        // typekin checks only that the emitters skip validation.
+        if self.enumerable() {
+            if emitted {
+                return Ok(());
+            }
+            return name.fail(format!(
+                "cannot prove `{expression}`: typekin still validates its \
+                result"
+            ));
+        }
         // `prove` promises what dependents see: the API domain.
         let validation = self.ctx.cfg.validation.api_view();
         self.check_prove_over(item, &target, rhs, &expression, validation)?;
@@ -446,13 +670,14 @@ impl Maker {
             return Ok(());
         }
         if !validation.callbacks.is_empty() {
-            let whose = match validation.api_view().callbacks.is_empty() {
-                true => "`refine`'s `valid`",
-                false => "`valid`",
+            let (whose, hint) = match validation.api_view().callbacks.is_empty()
+            {
+                true => ("`refine`'s `valid`", ""),
+                false => ("`valid`", self.enumeration_hint()),
             };
             return name.fail(format!(
                 "`prove` needs an interval domain; {whose} callbacks are \
-                opaque to closure proofs",
+                opaque to closure proofs{hint}",
             ));
         }
         let Some(resolved) = validation.resolved()
@@ -601,6 +826,20 @@ impl Maker {
             return item.name.fail("`prove` needs a domain");
         }
         return Ok(());
+    }
+
+    /// Why `prove` does not enumerate an entry over `valid` callbacks, for
+    /// its diagnostic: the width or the constness; empty for any other
+    /// reason, which the diagnostic names itself.
+    fn enumeration_hint(&self) -> &'static str {
+        if !matches!(self.num, Num::Int(N::U008 | N::I008)) {
+            return "; enumeration proves them on `u8` and `i8` types only";
+        }
+        if !self.validation_konst() {
+            return "; enumeration needs them in constants, under \
+                `konst = stable` or `nightly`";
+        }
+        return "";
     }
 }
 

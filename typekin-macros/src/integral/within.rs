@@ -625,12 +625,13 @@ impl Maker {
     }
 
     /// The message helpers, and the shared check where a wrapper source's
-    /// proof or a `typekin` friend's implied checks run it (under `rt`, the
+    /// proof or a `typekin` friend's implied checks run it, and the
+    /// enumeration where `prove` entries are enumerated (under `rt`, the
     /// runtime's, imported), then the constants that force a non-generic
-    /// target's proofs, its `typekin` friends' implied checks, and its
-    /// `refine` proof, during `cargo check`, and a generic target's free
-    /// proofs (`within_free`). `Rescale` friends that rustc proves explain a
-    /// missing form with the message helpers too.
+    /// target's proofs, its `typekin` friends' implied checks, its `refine`
+    /// proof, and its closure enumerations during `cargo check`, and a
+    /// generic target's free proofs (`within_free`). `Rescale` friends that
+    /// rustc proves explain a missing form with the message helpers too.
     pub(crate) fn ekran_within(&self) -> TokenStream {
         let names = &self.ctx.names;
         let proofs = self
@@ -650,9 +651,13 @@ impl Maker {
         let refine = self.ctx.cfg.validation.escapes().map(|_| {
             return names.get(IntegralName::RefineProof);
         });
+        let closure = (0..self.enumerations.len())
+            .map(|index| names.get(IntegralName::ClosureProof(index)))
+            .collect::<Vec<_>>();
         if proofs.is_empty()
             && implied.is_empty()
             && refine.is_none()
+            && closure.is_empty()
             && !self.rescale_compiled()
         {
             return TokenStream::new();
@@ -670,17 +675,17 @@ impl Maker {
                     }
                 );
             });
-        let parts: &[Part] = match forms {
-            true => &[
-                Part::Messages,
-                Part::Subset,
-            ],
-            false => &[Part::Messages],
-        };
+        let mut parts = vec![Part::Messages];
+        if forms {
+            parts.push(Part::Subset);
+        }
+        if !closure.is_empty() {
+            parts.push(Part::Closure);
+        }
         let engine = match self.ctx.cfg.rt.as_ref() {
-            Some(rt) => WITHIN.imports(rt, parts),
+            Some(rt) => WITHIN.imports(rt, &parts),
             None => {
-                let check = WITHIN.inline(parts);
+                let check = WITHIN.inline(&parts);
                 let messages = emit_messages();
                 quote! {
                     #check
@@ -698,6 +703,7 @@ impl Maker {
                 #(const _: () = <#target>::#proofs;)*
                 #(const _: &[::core::primitive::bool] = <#target>::#implied;)*
                 #refine
+                #(const _: () = <#target>::#closure;)*
             }
         });
         let free = self
@@ -799,16 +805,25 @@ impl Maker {
         };
     }
 
-    /// The statement that forces a generic type's `refine` proof
-    /// (`make_refine_proof`) in a constructor, where it is instantiated.
-    pub(crate) fn refine_force(&self) -> Option<TokenStream> {
-        let validation = &self.ctx.cfg.validation;
-        if !self.target.has_generics() || validation.escapes().is_none() {
-            return None;
+    /// The statements that force a generic type's `refine` proof
+    /// (`make_refine_proof`) and closure enumerations
+    /// (`make_closure_proofs`) in a constructor, where it is instantiated.
+    pub(crate) fn forced_proofs(&self) -> TokenStream {
+        if !self.target.has_generics() {
+            return TokenStream::new();
         }
         let target = self.target.ty();
-        let name = self.ctx.names.get(IntegralName::RefineProof);
-        return Some(quote! { let () = <#target>::#name; });
+        let names = &self.ctx.names;
+        let refine = self.ctx.cfg.validation.escapes().map(|_| {
+            return names.get(IntegralName::RefineProof);
+        });
+        let closure = (0..self.enumerations.len())
+            .map(|index| names.get(IntegralName::ClosureProof(index)));
+        return refine
+            .into_iter()
+            .chain(closure)
+            .map(|name| quote! { let () = <#target>::#name; })
+            .collect();
     }
 
     /// The shared proof of the `Within` friends whose proof constants are
