@@ -1,7 +1,8 @@
 # ADR 0038: `typekin-rt`, shared runtime traits (`with = rt`)
 
 - Status: Accepted
-- Date: 2026-11-30 (revised 2026-12-12; 2026-12-14: `rt::within` enumeration, operators and conversions)
+- Date: 2026-11-30 (revised 2026-12-12; 2026-12-14: `rt::within` enumeration, operators and conversions, runtime
+  selections)
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade and its `rt*` features), `typekin-rt/src/lib.rs`
   (`fail`), `typekin-rt/src/zz_gen_*.rs` (generated), `typekin-macros/src/zmachinery/rt/` (`base.rs`: `Rt`,
   `RUNTIME_FAILURES`, `BaseParts`; `rows.rs`: `ROW_TRAITS`; `engines.rs`; `render/`, its `ops.rs` the protocol and
@@ -12,10 +13,11 @@
   `typekin-macros/src/zmachinery/zz_methods_bitflag.rs`, `typekin-macros/src/ztests/unit/t_rt_gen.rs`,
   `typekin-macros/src/ztests/e2e/fx_rt*.rs`, `typekin-macros/src/ztests/e2e/asm_case_rt_ops.rs`,
   `typekin-macros/examples/my_rt.rs`, `typekin-macros/examples/my_u32_with_rt.rs`, `justfile` (`rt-gen`),
-  `xscript/rt_bench/bench.py`, `xscript/engine_bench/bench.py`, `xscript/macro_cost_bench/bench.py`; ADR 0003, ADR 0004,
-  ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0013, ADR 0014, ADR 0015, ADR 0016, ADR 0018, ADR
-  0020, ADR 0021, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0027, ADR 0028, ADR 0029, ADR 0030, ADR 0031,
-  ADR 0037, ADR 0039, ADR 0040
+  `xscript/rt_bench/bench.py`, `xscript/engine_bench/bench.py`, `xscript/macro_cost_bench/bench.py`,
+  `xscript/rt_select_bench/` (`bench.py`, `unbundled.patch`, `markers.patch`); ADR 0003, ADR 0004, ADR 0005, ADR 0007,
+  ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0013, ADR 0014, ADR 0015, ADR 0016, ADR 0018, ADR 0020, ADR 0021, ADR
+  0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0027, ADR 0028, ADR 0029, ADR 0030, ADR 0031, ADR 0037, ADR 0039,
+  ADR 0040
 
 ## Context
 
@@ -161,6 +163,55 @@ pub trait Construct: Typekin {
 - This is independent of `TryIntoPrim` and its lossless overrides. `limit` retains its lossless methods without the
   fallible group, and bitflag values can opt into integer targets without getting float methods. Core's blanket
   `TryFrom` and `TryInto` still apply to lossless pairs.
+
+### Selections
+
+- A wrapper does not write one empty impl per runtime trait whose defaults it takes. It writes one impl per family whose
+  associated type selects them, as `Typekin::Conversions` selects the lossless names:
+
+  ``` rust
+  impl rt::TypekinCore for W {
+      type Operations = rt::DefaultUnsignedCore;
+  }
+  impl rt::TypekinMath<Token> for W {
+      type Operations = rt::DefaultIntegerOps;
+  }
+  ```
+
+- `rt::CoreOps<…>` has one const boolean per trait without a token: `TryMap`, `Map`, `TryIntoPrim`, then every wrapper
+  trait of `ROW_TRAITS` in table order (`CoreBits` … `CoreAsciiNonConst`). `rt::MathOps<…>` has `Unary`, `Shift`, then
+  one `Checked{Op}` per row of `OPS`. The runtime implements each trait once, for every wrapper whose selection holds
+  `true` in that trait's slot and anything in the others (the equality `Grant`'s `Rights` uses, below):
+
+  ``` rust
+  impl<W, const TRYMAP: bool, /* … */> CoreBits for W
+  where
+      W: Typekin<Raw: num::Int> + TypekinCore<Operations = CoreOps<TRYMAP, /* … */ true, /* … */>>,
+  {}
+  ```
+
+  Each blanket impl has the bounds and the constness of its trait (a `const impl` in the nightly module where the trait
+  is a `const trait`), and the bodies stay the traits' defaults: only which impls exist moves, not what they compute.
+
+- Only default impls are selected. A trait with an override (a closed row, a decided float query, a `TryIntoPrim` target
+  the domain makes lossless) keeps its own impl and a `false` slot; the blanket impl requires `true`, so the two are
+  disjoint.
+
+- `MathOps` follows the routes, not the profile: `Unary` and `Shift` where those operators compute as the runtime does,
+  `Checked{Op}` where the checked form exists (ADR 0021) and goes through the runtime. A unary or shift proof keeps its
+  inline checked method and a `false` slot. Without a `true` slot `TypekinMath` is left out.
+
+- `TypekinMath` carries the token, as the checked extensions did, so another crate cannot select checked methods for a
+  wrapper; `TypekinCore` needs none, since its traits take none and the orphan rule keeps a foreign crate from
+  implementing it for the wrapper.
+
+- Common selections have names: `MapOps`, `UnsignedBitOps`, `DefaultUnsignedCore`, `DefaultSignedCore`,
+  `ValidatedFloatStdOps` (`CORE_ALIASES`) and `DefaultIntegerOps`, `DefaultSignedOps`, `CheckedFloatOps`, `ShiftOps`
+  (`MathOps::ALIASES`), in `rt/rows.rs`, which the renderer and the emitter both read. Any other selection is written
+  out as `CoreOps<…>` or `MathOps<…>`. An alias is a spelling, not a separate trait.
+
+- The `core` impls on a local wrapper cannot be selected this way: `impl<W: TypekinCore> From<W> for u32` in the runtime
+  is E0210 (above), so `From<W> for P` stays one impl per target, each under its pointer-width `cfg`.
 
 ### Integer wrappers
 
@@ -390,11 +441,11 @@ pub trait Construct: Typekin {
   dispatch from `R: __MathRhs<Self>` without a second bound per impl. The adapters have no receiver and are not in the
   prelude. They grant neither operator syntax nor a checked method on their own.
 
-- **Checked operator names are opt-ins** (ADR 0021). Each selected runtime forward gets one empty impl, for example
-  `impl rt::CheckedAdd<Token> for W {}`. `checked_add<R>` calls `AddRhs<R, Token>::checked_add` and returns
-  `Option<Value>`, not `Option<Output>`, including for concrete proof overrides. Shift and unary extensions forward to
-  `Shift` and `Unary` where those provide the body. Inline bodies stay inherent. Selection still follows the operator
-  and `checked_all`, independently of the `checked` profile's output policy, core forwards and `Counter`.
+- **Checked operator names are opt-ins** (ADR 0021). Each selected runtime forward is a `true` slot of the wrapper's
+  `MathOps` (Selections). `checked_add<R>` calls `AddRhs<R, Token>::checked_add` and returns `Option<Value>`, not
+  `Option<Output>`, including for concrete proof overrides. Shift and unary extensions forward to `Shift` and `Unary`
+  where those provide the body. Inline bodies stay inherent. Selection still follows the operator and `checked_all`,
+  independently of the `checked` profile's output policy, core forwards and `Counter`.
 
 - The prelude exports the checked extensions, not the protocol, grouped slots or dispatch traits. Method lookup infers
   the token from the wrapper impl; callers neither name nor pass it. Operators themselves require no import.
@@ -648,6 +699,42 @@ covered, 0.131 / 0.164 s grouped and 0.127 / 0.158 s final. These are small samp
 inline and runtime. The optimized and unoptimized operator probes in `typekin-macros/src/ztests/e2e/test_rt_asm.rs`
 check the emitted instructions separately.
 
+### Runtime selections
+
+`python3 xscript/rt_select_bench/bench.py 16 128 --runs 6 --cpu 10` on `debe54b`, which introduced the selections (rustc
+1.102.0-nightly `a27f10be2` 2026-12-13, x86-64 Linux, rustc pinned to one core). Three typekin trees, each with its
+runtime regenerated: `current`; `unbundled`, the emitter before the selections, one empty impl per trait
+(`unbundled.patch`); `markers`, one marker trait per common operator selection (`markers.patch`, below under Rejected
+alternatives). The workloads are library crates of N wrappers, one function per wrapper calling its runtime methods:
+`default`, N `integral(with = rt)` over `u32`; `mixed`, cycling `u32` and `i32` integrals, a validated `f64` `float`,
+and a `wrapping` `u16`. Numbers are rustc's own process (cargo runs the script as `RUSTC_WRAPPER`, which waits on rustc
+with `wait4`): medians of 6 runs that build every variant in rotating order, and the change against `current` is the
+median of the per-run ratios.
+
+| Case                    | `current` ms |   MiB | `unbundled` time | memory | `markers` time | memory |
+| ----------------------- | -----------: | ----: | ---------------: | -----: | -------------: | -----: |
+| `typekin-rt` check      |        172.5 | 204.4 |           −6.32% | −0.82% |         −0.64% | +0.55% |
+| `default`, 16, check    |        157.6 | 185.4 |           +0.64% | +0.92% |         −0.03% | +0.05% |
+| `default`, 16, release  |        202.3 | 198.8 |           −2.15% | +0.54% |         −1.00% | −0.42% |
+| `mixed`, 16, check      |        160.0 | 186.6 |           +0.58% | +2.35% |         −0.42% | +0.63% |
+| `mixed`, 16, release    |        208.9 | 205.7 |           −1.77% | +1.22% |         −1.32% | −0.94% |
+| `default`, 128, check   |       1306.4 | 510.8 |           +0.48% | +1.61% |         −0.04% | +0.01% |
+| `default`, 128, release |       1664.0 | 561.0 |           −3.15% | +1.04% |         −0.85% | +0.19% |
+| `mixed`, 128, check     |       1298.0 | 476.3 |           +0.80% | +8.82% |         −0.09% | −0.47% |
+| `mixed`, 128, release   |       1667.2 | 516.5 |           −1.18% | +8.18% |         −0.65% | −0.40% |
+
+The expansions, in non-blank lines of `-Zunpretty=expanded` (`current` / `unbundled` / `markers`): `default` 16, 9782 /
+9974 / 9798; `mixed` 16, 9738 / 9882 / 9739; `default` 128, 78326 / 79862 / 78454; `mixed` 128, 77960 / 79112 / 77996.
+
+- Memory is the gain. The per-trait impls cost rustc up to 9% more peak memory where many wrappers of different shapes
+  share a crate (`mixed`, 128: 518.5 MiB against 476.3 for `check`, 559.1 against 516.5 for the release build), 1 to 2%
+  elsewhere. Fewer impls do not make compilation faster: `check` time is within 1%, the release build is 1 to 3% slower
+  with the selections, and `typekin-rt` itself checks 6% slower, once per dependency graph, for its blanket impls.
+- The marker traits are within noise of the selections in time and memory.
+- The optimized code is unchanged. Before the change, a throwaway crate of the `asm_case_rt_*.rs` probes and 21 more,
+  one per moved trait and operator (nothing in the repository reproduces those 21), compiled to identical instructions
+  and relocations, symbol by symbol, at opt-levels 1, 2, 3, s, and z with the per-trait impls and with the selections.
+
 ### Operators and protocols
 
 `typekin-macros/examples/my_u32_with_rt_exp.rs` (1876 lines; one `u32` wrapper with primitive and callback friends) held
@@ -801,6 +888,15 @@ s, about 0.5 ms per target. The emitted tokens are unchanged.
   inherent name; a chosen name, or a pointer width where the inherent constant is absent, would resolve to the trait's
   own constant and cycle.
 - **A runtime crate named `typekinrt` or `typekiner`**: the path would not match the crate's name.
+- **One empty impl per runtime trait** (`impl rt::CheckedAdd<Token> for W {}`, `impl rt::CoreBits for W {}`, …), the
+  first form (`unbundled.patch`): eighteen impls on a default `u32` wrapper where two do, and up to 9% more peak memory
+  in rustc (Evidence).
+- **A marker trait per common selection** (`TypekinMathDefaultIntegerOps<Token>`, …, `markers.patch`). Blanket impls
+  keyed on two marker traits overlap (E0119: rustc does not rule out a type implementing both), so each marker needs a
+  token tag of its own (`TypekinMath{Name}Token<Base>`) and the wrapper's token becomes that tag; a selection outside
+  the list falls back to per-trait impls, so one fact gets two spellings. It measured within noise of the selections.
+- **The `core` impls on a wrapper through a selection** (`impl<W: TypekinCore> From<W> for u32`): E0210, the uncovered
+  `W` comes before any local type (Lossless numeric conversions).
 
 ## Consequences
 
@@ -812,9 +908,9 @@ s, about 0.5 ms per target. The emitted tokens are unchanged.
   two remain `const` on stable.
 - Panics in runtime code go through `fail`, an `Option::expect` on `None`; assembly comparisons of `rt` cases compare
   against the same.
-- Profile marker traits keep the profile's name. A moved forward group includes every checked twin; checked operator
-  names have individual opt-ins; one conversion descriptor selects the lossless names. Generic code can require, for
-  example, `T: rt::IntoU64`.
+- Profile marker traits keep the profile's name. A moved forward group includes every checked twin; one `TypekinCore`
+  and one `TypekinMath` impl select the moved groups and the checked operator names (a selection type, not an impl per
+  trait); one conversion descriptor selects the lossless names. Generic code can require, for example, `T: rt::IntoU64`.
 - Every runtime change is a table change in `typekin-macros` followed by `just rt-gen`; the e2e `fx_rt*` modules check
   the same behavior with and without `rt` (ADR 0039).
 - Grouped choices share dispatch headers, not proofs. A runtime binary operator has one covered forward instead of one

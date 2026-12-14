@@ -1,0 +1,228 @@
+diff -r a/typekin-macros/src/bitflag.rs markers/typekin-macros/src/bitflag.rs
+--- a/typekin-macros/src/bitflag.rs
++++ b/typekin-macros/src/bitflag.rs
+@@ -1913,6 +1913,7 @@
+             return RuntimeProtocol {
+                 rt,
+                 token: self.names.get(BitflagName::Token),
++                aliased: false,
+             };
+         });
+     }
+diff -r a/typekin-macros/src/integral/friend.rs markers/typekin-macros/src/integral/friend.rs
+--- a/typekin-macros/src/integral/friend.rs
++++ b/typekin-macros/src/integral/friend.rs
+@@ -1639,24 +1639,50 @@
+                     self.saturation_consts(),
+                 );
+             });
+-        let math = (operations != MathOps::default()).then(|| {
+-            let selection = match MathOps::ALIASES
+-                .iter()
+-                .find(|(_, ops)| *ops == operations)
+-            {
+-                Some((name, _)) => rt.item(name),
+-                None => {
+-                    let ops = rt.item("MathOps");
+-                    let flags = operations.flags();
+-                    quote! { #ops<#(#flags),*> }
++        // A common selection implements its marker under the marker's
++        // token tag; any other selection names each trait, as before.
++        let token = &runtime.token;
++        let base = format_ident!("{}Base", token);
++        let mut math = TokenStream::new();
++        match MathOps::ALIASES.iter().find(|(_, ops)| *ops == operations) {
++            Some((name, _)) => {
++                let tag = rt.item(&format!("TypekinMath{name}Token"));
++                quote_into! { &mut math => pub type #token = #tag<#base>; };
++                self.append_trait(
++                    false,
++                    runtime.tokened(&format!("TypekinMath{name}")),
++                    TokenStream::new(),
++                    &mut math,
++                );
++            }
++            None => {
++                quote_into! { &mut math => pub type #token = #base; };
++                for (name, on) in [
++                    ("Unary", operations.unary),
++                    ("Shift", operations.shift),
++                ] {
++                    if on {
++                        self.append_trait(
++                            is_konst,
++                            runtime.tokened(name),
++                            TokenStream::new(),
++                            &mut math,
++                        );
++                    }
+                 }
+-            };
+-            return self.impl_trait(
+-                false,
+-                runtime.tokened("TypekinMath"),
+-                quote! { type Operations = #selection; },
+-            );
+-        });
++                for operator in OPS {
++                    if operations.checked[operator.op as usize] {
++                        let name = format!("Checked{}", operator.trait_name);
++                        self.append_trait(
++                            self.rhs_konst(operator),
++                            runtime.tokened(&name),
++                            TokenStream::new(),
++                            &mut math,
++                        );
++                    }
++                }
++            }
++        }
+         return quote! {
+             #producer
+             #aspects
+diff -r a/typekin-macros/src/integral/impls.rs markers/typekin-macros/src/integral/impls.rs
+--- a/typekin-macros/src/integral/impls.rs
++++ b/typekin-macros/src/integral/impls.rs
+@@ -1042,6 +1042,12 @@
+         if let Some(runtime) = aspects {
+             impls.extend(self.make_rt_operators(runtime, operations));
+         }
++        else if let Some(runtime) = self.ctx.friends.runtime() {
++            // Without operators the token is the plain base.
++            let token = &runtime.token;
++            let base = format_ident!("{}Base", token);
++            impls.extend(quote! { pub type #token = #base; });
++        }
+     }
+ 
+     /// The checked form, named `name`, of a unary operator or a shift by a
+diff -r a/typekin-macros/src/integral/maker.rs markers/typekin-macros/src/integral/maker.rs
+--- a/typekin-macros/src/integral/maker.rs
++++ b/typekin-macros/src/integral/maker.rs
+@@ -975,6 +975,7 @@
+             let protocol = RuntimeProtocol {
+                 rt,
+                 token: names.get(IntegralName::Token),
++                aliased: true,
+             };
+             return (protocol, ty.clone());
+         });
+diff -r a/typekin-macros/src/text/maker.rs markers/typekin-macros/src/text/maker.rs
+--- a/typekin-macros/src/text/maker.rs
++++ b/typekin-macros/src/text/maker.rs
+@@ -1793,6 +1793,7 @@
+             return RuntimeProtocol {
+                 rt,
+                 token: self.names.get(TextName::Token),
++                aliased: false,
+             };
+         });
+     }
+diff -r a/typekin-macros/src/zmachinery/rt/render/ops.rs markers/typekin-macros/src/zmachinery/rt/render/ops.rs
+--- a/typekin-macros/src/zmachinery/rt/render/ops.rs
++++ b/typekin-macros/src/zmachinery/rt/render/ops.rs
+@@ -271,8 +271,10 @@
+     return (quote! { #(#free),* }, quote! { #(#selection),* });
+ }
+ 
+-/// Only dispatch and method availability move here. The bodies, including
+-/// their per-operand and const bounds, stay on the original traits.
++/// One marker trait per common selection. Blanket impls keyed on two
++/// marker traits overlap (E0119), so each marker owns a token tag: a
++/// wrapper's token is `TypekinMath{Name}Token<Base>`, and the impls of
++/// different markers are disjoint by their token type.
+ fn math_ops(variant: Variant) -> TokenStream {
+     let konst = variant.konst();
+     let aspects = variant.bound(quote! { Aspects });
+@@ -284,42 +286,34 @@
+     .chain(
+         OPS.iter()
+             .map(|spec| format_ident!("Checked{}", spec.trait_name)),
+-    );
+-    let slots = names
+-        .clone()
+-        .map(|name| format_ident!("{}", name.to_string().to_ascii_uppercase()))
+-        .collect::<Vec<_>>();
+-    let impls = names.enumerate().map(|(index, name)| {
+-        let (free, selection) = require_slot(&slots, index);
++    )
++    .collect::<Vec<_>>();
++    let markers = MathOps::ALIASES.iter().map(|(name, ops)| {
++        let marker = format_ident!("TypekinMath{name}");
++        let tag = format_ident!("TypekinMath{name}Token");
++        let impls = names
++            .iter()
++            .zip(ops.flags())
++            .filter(|(_, on)| *on)
++            .map(|(it, _)| {
++                return quote! {
++                    #konst impl<W, __T> #it<#tag<__T>> for W
++                    where
++                        W: #aspects + #marker<#tag<__T>>
++                    {}
++                };
++            });
+         return quote! {
+-            #konst impl<W, Token, #free> #name<Token> for W
+-            where
+-                W: #aspects + TypekinMath<Token, Operations = MathOps<#selection>>,
+-            {}
+-        };
+-    });
+-    let aliases = MathOps::ALIASES.iter().map(|(name, ops)| {
+-        let name = format_ident!("{name}");
+-        let flags = ops.flags();
+-        return quote! {
+-            /// A common selection of `TypekinMath` operations.
+-            pub type #name = MathOps<#(#flags),*>;
+-        };
+-    });
+-    return quote! {
+-        /// Unary and shift dispatch, then one flag per checked operator.
+-        pub struct MathOps<#(const #slots: bool),*>;
++            /// The token tag of one common selection.
++            pub struct #tag<__T>(::core::marker::PhantomData<__T>);
+ 
+-        #(#aliases)*
++            /// One common selection of operator traits.
++            pub trait #marker<Token>: Aspects {}
+ 
+-        /// The operator traits enabled under a wrapper's private token.
+-        pub trait TypekinMath<Token>: Aspects {
+-            /// The wrapper's `MathOps` selection.
+-            type Operations;
+-        }
+-
+-        #(#impls)*
+-    };
++            #(#impls)*
++        };
++    });
++    return quote! { #(#markers)* };
+ }
+ 
+ /// Fix one slot by equality, not a marker bound: rustc must be able to
+diff -r a/typekin-macros/src/zmachinery/zz_friend.rs markers/typekin-macros/src/zmachinery/zz_friend.rs
+--- a/typekin-macros/src/zmachinery/zz_friend.rs
++++ b/typekin-macros/src/zmachinery/zz_friend.rs
+@@ -926,6 +926,9 @@
+     pub(crate) rt: Rt,
+     /// The zero-sized type the protocol declares and names in every impl.
+     pub(crate) token: Ident,
++    /// The token is a type alias the family's emitter writes (integral:
++    /// a common selection's tag over `{token}Base`); only the base here.
++    pub(crate) aliased: bool,
+ }
+ 
+ impl RuntimeProtocol {
+@@ -943,6 +946,10 @@
+     /// Public for privacy checks, unnameable outside the `const _` scope.
+     pub(crate) fn declaration(&self) -> TokenStream {
+         let token = &self.token;
++        if self.aliased {
++            let base = format_ident!("{}Base", token);
++            return quote! { pub struct #base; };
++        }
+         return quote! { pub struct #token; };
+     }
+ 

@@ -1,0 +1,926 @@
+diff -r a/typekin-macros/src/bitflag.rs unbundled/typekin-macros/src/bitflag.rs
+--- a/typekin-macros/src/bitflag.rs
++++ b/typekin-macros/src/bitflag.rs
+@@ -518,7 +518,7 @@
+             );
+         });
+         let bits = (int.flags.has(IntegralFlag::CoreBits)
+-            && int.rt_forwards(Table::CoreBits).is_none())
++            && !int.rt_forwards(Table::CoreBits))
+         .then(|| {
+             return (
+                 format_ident!("{CORE_BITS_BITS}"),
+diff -r a/typekin-macros/src/integral/cfg.rs unbundled/typekin-macros/src/integral/cfg.rs
+--- a/typekin-macros/src/integral/cfg.rs
++++ b/typekin-macros/src/integral/cfg.rs
+@@ -517,14 +517,14 @@
+         return Ok(());
+     }
+ 
+-    /// The flag moving `table`'s forwards into the runtime's
++    /// Whether `rt` moves the forwards of `table` into the runtime's
+     /// traits: those of its flag (`core_bits`, …, `core_ascii`, `core_float`,
+     /// `float_math`), where the traits' default bodies are the inline ones
+     /// (without `checked`). Elsewhere they stay inline.
+     pub(crate) fn rt_forwards(
+         &self,
+         table: Table,
+-    ) -> Option<IntegralFlag> {
++    ) -> bool {
+         let flag = match table {
+             Table::CoreBits => IntegralFlag::CoreBits,
+             Table::CoreBytes => IntegralFlag::CoreBytes,
+@@ -537,8 +537,7 @@
+             Table::CoreFloat => IntegralFlag::CoreFloat,
+             Table::FloatMath => IntegralFlag::FloatMath,
+         };
+-        return (self.rt_inline_bodies() && self.flags.has(flag))
+-            .then_some(flag);
++        return self.rt_inline_bodies() && self.flags.has(flag);
+     }
+ 
+     /// Whether `rt` moves the `try_into_*` conversions into the runtime's
+diff -r a/typekin-macros/src/integral/forward.rs unbundled/typekin-macros/src/integral/forward.rs
+--- a/typekin-macros/src/integral/forward.rs
++++ b/typekin-macros/src/integral/forward.rs
+@@ -20,12 +20,7 @@
+     IntegralName,
+ };
+ use crate::integral::maker::Maker;
+-use crate::zmachinery::rt::rows::{
+-    CORE_ALIASES,
+-    CoreOps,
+-    CoreSlot,
+-    core_slots,
+-};
++use crate::zmachinery::rt::rows::ROW_TRAITS;
+ use crate::zmachinery::zz_forward::{
+     Arg,
+     CheckedForm,
+@@ -144,7 +139,7 @@
+     pub(crate) fn make_core_bits(&self) -> TokenStream {
+         let cfg = &self.ctx.cfg;
+         if !cfg.flags.has(IntegralFlag::CoreBits)
+-            || cfg.rt_forwards(Table::CoreBits).is_some()
++            || cfg.rt_forwards(Table::CoreBits)
+         {
+             return TokenStream::new();
+         }
+@@ -518,7 +513,7 @@
+         let mut forwards = helpers.section();
+         for (flag, table) in FORWARDS {
+             let cfg = &self.ctx.cfg;
+-            if !cfg.flags.has(flag) || cfg.rt_forwards(table).is_some() {
++            if !cfg.flags.has(flag) || cfg.rt_forwards(table) {
+                 continue;
+             }
+             let rows = table.rows().iter();
+@@ -561,8 +556,12 @@
+         };
+     }
+ 
+-    /// Bundle the runtime's default map, forward and conversion impls.
+-    /// A trait with even one proven override keeps its own impl instead.
++    /// Under `rt`, the forward tables it moves (`Cfg::rt_forwards`) as
++    /// impls of the runtime's wrapper traits (`CoreBits`, …), one per row
++    /// trait of the raw type that holds the table. Their default methods
++    /// validate every `Self` result; a row closed over the domain overrides
++    /// its method and its checked form with the inline bodies, which skip
++    /// validation.
+     pub(crate) fn make_rt_forwards(
+         &self,
+         helpers: &mut OptionHelpers,
+@@ -573,69 +572,31 @@
+         };
+         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
+         let mut stream = TokenStream::new();
+-        let mut ops = CoreOps::default();
+-        let map = self.ctx.cfg.flags.has(IntegralFlag::Map);
+-        for (enabled, slot) in ops.0.iter_mut().zip(core_slots()) {
+-            let (konst, overrides) = match slot {
+-                CoreSlot::TryMap => {
+-                    *enabled = map;
+-                    continue;
++        for (flag, table) in FORWARDS {
++            if !self.ctx.cfg.rt_forwards(table) {
++                continue;
++            }
++            let traits = ROW_TRAITS.iter().filter_map(|it| {
++                let wrapper = it.wrapper(table)?;
++                let exists = self.core_fwd_exists(When {
++                    sign: it.sign,
++                    gate: it.gate,
++                });
++                return exists.then_some((it, wrapper));
++            });
++            for (it, wrapper) in traits {
++                let mut overrides = helpers.section();
++                for row in it.rows_of(table, false) {
++                    self.rt_overrides(row, flag, &mut overrides);
+                 }
+-                CoreSlot::Map => {
+-                    *enabled = map && self.rt_map();
+-                    continue;
+-                }
+-                CoreSlot::TryIntoPrim => {
+-                    if !self.ctx.cfg.rt_conversions() {
+-                        continue;
+-                    }
+-                    (is_konst, self.rt_conversion_overrides())
+-                }
+-                CoreSlot::Forward(it, wrapper) => {
+-                    let Some(flag) = self.ctx.cfg.rt_forwards(wrapper.table)
+-                    else {
+-                        continue;
+-                    };
+-                    if !self.core_fwd_exists(When {
+-                        sign: it.sign,
+-                        gate: it.gate,
+-                    }) {
+-                        continue;
+-                    }
+-                    let mut overrides = helpers.section();
+-                    for row in it.rows_of(wrapper.table, false) {
+-                        self.rt_overrides(row, flag, &mut overrides);
+-                    }
+-                    (is_konst && it.konst, overrides.tokens)
+-                }
+-            };
+-            *enabled = overrides.is_empty();
+-            if !*enabled {
+                 self.append_trait(
+-                    konst,
+-                    rt.item(slot.name()),
+-                    overrides,
++                    is_konst && it.konst,
++                    rt.item(wrapper.name),
++                    overrides.tokens,
+                     &mut stream,
+                 );
+             }
+         }
+-        if ops != CoreOps::default() {
+-            let selection = match CORE_ALIASES.iter().find(|(_, it)| *it == ops)
+-            {
+-                Some((name, _)) => rt.item(name),
+-                None => {
+-                    let core = rt.item("CoreOps");
+-                    let flags = ops.0;
+-                    quote! { #core<#(#flags),*> }
+-                }
+-            };
+-            self.append_trait(
+-                false,
+-                rt.item("TypekinCore"),
+-                quote! { type Operations = #selection; },
+-                &mut stream,
+-            );
+-        }
+         return stream;
+     }
+ 
+@@ -743,7 +704,7 @@
+         let flags = &self.ctx.cfg.flags;
+         let used = FORWARDS
+             .into_iter()
+-            .filter(|(_, table)| self.ctx.cfg.rt_forwards(*table).is_none())
++            .filter(|(_, table)| !self.ctx.cfg.rt_forwards(*table))
+             .map(|(flag, _)| flag)
+             .chain([
+                 IntegralFlag::Sum,
+diff -r a/typekin-macros/src/integral/friend.rs unbundled/typekin-macros/src/integral/friend.rs
+--- a/typekin-macros/src/integral/friend.rs
++++ b/typekin-macros/src/integral/friend.rs
+@@ -40,7 +40,6 @@
+     Slot,
+ };
+ use crate::zmachinery::rt::base::Rt;
+-use crate::zmachinery::rt::rows::MathOps;
+ use crate::zmachinery::zz_friend::{
+     Capability,
+     Construction,
+@@ -1599,16 +1598,40 @@
+         };
+     }
+ 
++    /// The operand adapters need `Aspects` for their output even when
++    /// every computation is overridden. Unary and shift only need it
++    /// for runtime bodies.
++    fn rt_routes(
++        &self,
++        kind: Option<OpKind>,
++    ) -> bool {
++        return OPS
++            .iter()
++            .filter(|it| kind.is_none_or(|kind| it.kind == kind))
++            .any(|operator| {
++                let slots = self.ctx.cfg.slots.of(operator.op);
++                return if operator.kind.has_operand() {
++                    self.rt_operators() && !slots.is_empty()
++                }
++                else {
++                    slots.iter().any(|slot| self.rt_plain(operator, slot))
++                };
++            });
++    }
++
+     /// The wrapper's runtime aspects and what they need (ADR 0038):
+     /// `Aspects`, `Reported` under `checked`, `Saturation` for saturating
+-    /// arithmetic, the `produce` callback's `Producer`, and the wrapper's
+-    /// single `TypekinMath` selection.
+-    pub(crate) fn make_rt_operators(
+-        &self,
+-        runtime: &RuntimeProtocol,
+-        operations: MathOps,
+-    ) -> TokenStream {
+-        let rt = &runtime.rt;
++    /// arithmetic, the `produce` callback's `Producer`, and `Unary` and
++    /// `Shift` where their operators compute as the runtime does.
++    pub(crate) fn make_rt_operators(&self) -> TokenStream {
++        let (Some(rt), Some(runtime)) =
++            (self.ctx.cfg.rt.as_ref(), self.ctx.friends.runtime())
++        else {
++            return TokenStream::new();
++        };
++        if !self.rt_routes(None) {
++            return TokenStream::new();
++        }
+         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
+         let arithmetic = match self.num {
+             Num::Float(_) => None,
+@@ -1639,31 +1662,26 @@
+                     self.saturation_consts(),
+                 );
+             });
+-        let math = (operations != MathOps::default()).then(|| {
+-            let selection = match MathOps::ALIASES
+-                .iter()
+-                .find(|(_, ops)| *ops == operations)
+-            {
+-                Some((name, _)) => rt.item(name),
+-                None => {
+-                    let ops = rt.item("MathOps");
+-                    let flags = operations.flags();
+-                    quote! { #ops<#(#flags),*> }
+-                }
+-            };
+-            return self.impl_trait(
+-                false,
+-                runtime.tokened("TypekinMath"),
+-                quote! { type Operations = #selection; },
+-            );
+-        });
+-        return quote! {
++        let mut stream = quote! {
+             #producer
+             #aspects
+             #reported
+             #saturation
+-            #math
+         };
++        for (kind, name) in [
++            (OpKind::Unary, "Unary"),
++            (OpKind::Shift, "Shift"),
++        ] {
++            if self.rt_routes(Some(kind)) {
++                self.append_trait(
++                    is_konst,
++                    runtime.tokened(name),
++                    TokenStream::new(),
++                    &mut stream,
++                );
++            }
++        }
++        return stream;
+     }
+ 
+     /// The runtime's `Produce` of the root's `produce`: `Validated`,
+diff -r a/typekin-macros/src/integral/impls.rs unbundled/typekin-macros/src/integral/impls.rs
+--- a/typekin-macros/src/integral/impls.rs
++++ b/typekin-macros/src/integral/impls.rs
+@@ -33,7 +33,6 @@
+     Conversions,
+     DomainConsts,
+ };
+-use crate::zmachinery::rt::rows::MathOps;
+ use crate::zmachinery::zz_friend::{
+     Capability,
+     assert_copy,
+@@ -759,11 +758,41 @@
+         });
+     }
+ 
++    /// The runtime's `TryMap`, and `Map` where `map` validates in every
++    /// build (`rt_map`): their default methods are `try_map` and `map`.
++    pub(crate) fn make_rt_map(&self) -> TokenStream {
++        let Some(rt) = self.ctx.cfg.rt.as_ref()
++        else {
++            return TokenStream::new();
++        };
++        if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
++            return TokenStream::new();
++        }
++
++        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
++        let try_map =
++            self.impl_trait(is_konst, rt.item("TryMap"), TokenStream::new());
++        let map = self.rt_map().then(|| {
++            self.impl_trait(is_konst, rt.item("Map"), TokenStream::new())
++        });
++        return quote! {
++            #try_map
++            #map
++        };
++    }
++
+     /// The runtime's `TryIntoPrim` (`rt_conversions`): its default methods
+     /// convert the raw value. Where the wrapper's domain makes a target
+     /// lossless that the raw type is not, at a pointer width, the method
+     /// is overridden there with the plain cast.
+-    pub(crate) fn rt_conversion_overrides(&self) -> TokenStream {
++    pub(crate) fn make_rt_conversions(&self) -> TokenStream {
++        let Some(rt) = self.ctx.cfg.rt.as_ref()
++        else {
++            return TokenStream::new();
++        };
++        if !self.ctx.cfg.rt_conversions() {
++            return TokenStream::new();
++        }
+         let raw_fn = &self.ctx.raw_fn;
+         let mut overrides = TokenStream::new();
+         for target in Num::items() {
+@@ -783,7 +812,11 @@
+                 }
+             };
+         }
+-        return overrides;
++        return self.impl_trait(
++            self.ctx.cfg.konst_for(&[Konsts::Rt]),
++            rt.item("TryIntoPrim"),
++            overrides,
++        );
+     }
+ 
+     /// The runtime's `Counter` (`rt_counter`): its default methods check
+@@ -995,9 +1028,9 @@
+             || (!plain && arithmetic_panics(slot.arithmetic, operator));
+     }
+ 
+-    /// Select runtime dispatch and checked extensions together. Binary
+-    /// forms use `{Op}Rhs` even for proof overrides. A unary or shift
+-    /// proof instead needs an inherent checked body.
++    /// Checked forms in `OPS` order. Runtime binary forms dispatch through
++    /// `{Op}Rhs` even for proof overrides. A unary or shift proof instead
++    /// needs an inherent body, not the runtime's per-wrapper default.
+     pub(crate) fn operator_checked_forms(
+         &self,
+         out: &mut CheckedItems<'_>,
+@@ -1005,32 +1038,30 @@
+     ) {
+         let runtime =
+             self.ctx.friends.runtime().filter(|_| self.rt_operators());
+-        let mut aspects = None;
+-        let mut operations = MathOps::default();
+         for operator in OPS {
+-            let Some(first) = self.ctx.cfg.slots.of(operator.op).first()
+-            else {
++            if !self.has_checked_form(operator) {
+                 continue;
+-            };
+-            let per_wrapper = (!operator.kind.has_operand()).then_some(first);
+-            let checked = self.has_checked_form(operator);
++            }
++            let per_wrapper = (!operator.kind.has_operand()).then(|| {
++                self.ctx
++                    .cfg
++                    .slots
++                    .of(operator.op)
++                    .first()
++                    .expect("a checked form has its operator")
++            });
+             if let Some(runtime) = runtime
+                 && per_wrapper.is_none_or(|slot| self.rt_plain(operator, slot))
+             {
+-                // Binary slots need Aspects for their output even when
+-                // every body is overridden and no checked form is enabled.
+-                aspects = Some(runtime);
+-                match operator.kind {
+-                    OpKind::Unary => operations.unary = true,
+-                    OpKind::Shift => operations.shift = true,
+-                    OpKind::Arith | OpKind::Bitwise => {}
+-                }
+-                operations.checked[operator.op as usize] = checked;
++                let name = format!("Checked{}", operator.trait_name);
++                self.append_trait(
++                    self.rhs_konst(operator),
++                    runtime.tokened(&name),
++                    TokenStream::new(),
++                    impls,
++                );
+                 continue;
+             }
+-            if !checked {
+-                continue;
+-            }
+             let name = self.ctx.names.get(IntegralName::from(operator.checked));
+             match per_wrapper {
+                 Some(slot) => {
+@@ -1039,9 +1070,6 @@
+                 None => self.rhs_checked_form(operator, &name, &mut out.tokens),
+             }
+         }
+-        if let Some(runtime) = aspects {
+-            impls.extend(self.make_rt_operators(runtime, operations));
+-        }
+     }
+ 
+     /// The checked form, named `name`, of a unary operator or a shift by a
+diff -r a/typekin-macros/src/integral/items.rs unbundled/typekin-macros/src/integral/items.rs
+--- a/typekin-macros/src/integral/items.rs
++++ b/typekin-macros/src/integral/items.rs
+@@ -400,7 +400,7 @@
+ 
+     /// `try_map`, and `map` where an invalid mapped value may panic: `map`
+     /// returns `Self`, and ingress keeps its own panic message. Under `rt`
+-    /// the runtime's `TryMap` and `Map` provide them (`make_rt_forwards`).
++    /// the runtime's `TryMap` and `Map` provide them (`make_rt_map`).
+     pub(crate) fn make_map(&self) -> TokenStream {
+         if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
+             return TokenStream::new();
+diff -r a/typekin-macros/src/integral/maker.rs unbundled/typekin-macros/src/integral/maker.rs
+--- a/typekin-macros/src/integral/maker.rs
++++ b/typekin-macros/src/integral/maker.rs
+@@ -1685,8 +1685,11 @@
+             self.make_iterator_folds(),
+             self.make_rt(),
+             self.make_rt_bounded(domain_consts),
++            self.make_rt_map(),
+             self.make_rt_forwards(helpers),
++            self.make_rt_conversions(),
+             self.make_rt_counter(),
++            self.make_rt_operators(),
+         ]
+         .into_iter()
+         .collect();
+diff -r a/typekin-macros/src/zmachinery/rt/render/ops.rs unbundled/typekin-macros/src/zmachinery/rt/render/ops.rs
+--- a/typekin-macros/src/zmachinery/rt/render/ops.rs
++++ b/typekin-macros/src/zmachinery/rt/render/ops.rs
+@@ -26,7 +26,6 @@
+     Variant,
+     doc,
+ };
+-use crate::zmachinery::rt::rows::MathOps;
+ use crate::zmachinery::zz_friend::{
+     Capability,
+     Grant,
+@@ -84,7 +83,6 @@
+         });
+     let unary = per_wrapper(variant, OpKind::Unary, &mut extensions);
+     let shift = per_wrapper(variant, OpKind::Shift, &mut extensions);
+-    let math = math_ops(variant);
+     let checked = extensions.tokens;
+     let tokens = quote! {
+         // The arithmetic bodies call the primitive layer's methods on the
+@@ -119,7 +117,6 @@
+         #unary
+         #shift
+         #checked
+-        #math
+     };
+     return (tokens, extensions.names);
+ }
+@@ -252,76 +249,6 @@
+     };
+ }
+ 
+-/// The other flags stay free; this impl requires just the selected right.
+-pub(super) fn require_slot(
+-    slots: &[Ident],
+-    index: usize,
+-) -> (TokenStream, TokenStream) {
+-    let free = slots
+-        .iter()
+-        .enumerate()
+-        .filter(|(i, _)| *i != index)
+-        .map(|(_, slot)| quote! { const #slot: bool });
+-    let selection = slots.iter().enumerate().map(|(i, slot)| {
+-        if i == index {
+-            return quote! { true };
+-        }
+-        return quote! { #slot };
+-    });
+-    return (quote! { #(#free),* }, quote! { #(#selection),* });
+-}
+-
+-/// Only dispatch and method availability move here. The bodies, including
+-/// their per-operand and const bounds, stay on the original traits.
+-fn math_ops(variant: Variant) -> TokenStream {
+-    let konst = variant.konst();
+-    let aspects = variant.bound(quote! { Aspects });
+-    let names = [
+-        format_ident!("Unary"),
+-        format_ident!("Shift"),
+-    ]
+-    .into_iter()
+-    .chain(
+-        OPS.iter()
+-            .map(|spec| format_ident!("Checked{}", spec.trait_name)),
+-    );
+-    let slots = names
+-        .clone()
+-        .map(|name| format_ident!("{}", name.to_string().to_ascii_uppercase()))
+-        .collect::<Vec<_>>();
+-    let impls = names.enumerate().map(|(index, name)| {
+-        let (free, selection) = require_slot(&slots, index);
+-        return quote! {
+-            #konst impl<W, Token, #free> #name<Token> for W
+-            where
+-                W: #aspects + TypekinMath<Token, Operations = MathOps<#selection>>,
+-            {}
+-        };
+-    });
+-    let aliases = MathOps::ALIASES.iter().map(|(name, ops)| {
+-        let name = format_ident!("{name}");
+-        let flags = ops.flags();
+-        return quote! {
+-            /// A common selection of `TypekinMath` operations.
+-            pub type #name = MathOps<#(#flags),*>;
+-        };
+-    });
+-    return quote! {
+-        /// Unary and shift dispatch, then one flag per checked operator.
+-        pub struct MathOps<#(const #slots: bool),*>;
+-
+-        #(#aliases)*
+-
+-        /// The operator traits enabled under a wrapper's private token.
+-        pub trait TypekinMath<Token>: Aspects {
+-            /// The wrapper's `MathOps` selection.
+-            type Operations;
+-        }
+-
+-        #(#impls)*
+-    };
+-}
+-
+ /// Fix one slot by equality, not a marker bound: rustc must be able to
+ /// rule out `Math<W, Token> for W` beside a separate same-type slot.
+ /// `Builtin` also keeps these impls disjoint from downstream local friends
+@@ -335,7 +262,15 @@
+         .map(|slot| format_ident!("{}", slot.name().to_ascii_uppercase()));
+     let impls = Grant::ALL.into_iter().enumerate().map(|(index, grant)| {
+         let name = format_ident!("{}", grant.name());
+-        let (free, selection) = require_slot(&slots, index);
++        let free = slots.iter().enumerate()
++            .filter(|(i, _)| *i != index)
++            .map(|(_, slot)| quote! { const #slot: bool });
++        let selection = slots.iter().enumerate().map(|(i, slot)| {
++            if i == index {
++                return quote! { true };
++            }
++            return quote! { #slot };
++        });
+         let parent = if matches!(grant, Grant::Direct(Capability::Make)) {
+             variant.bound(quote! { TryMake<W, Token> })
+         }
+@@ -343,9 +278,9 @@
+             variant.bound(quote! { Seal<W, Token> })
+         };
+         return quote! {
+-            #konst impl<W, Token, P, #free> #name<W, Token> for P
++            #konst impl<W, Token, P, #(#free),*> #name<W, Token> for P
+             where
+-                W: #typekin + Grant<(Token, P), Rights = Rights<#selection>>,
++                W: #typekin + Grant<(Token, P), Rights = Rights<#(#selection),*>>,
+                 P: Builtin<W, W::Raw> + #parent,
+             {}
+         };
+diff -r a/typekin-macros/src/zmachinery/rt/render/wrap.rs unbundled/typekin-macros/src/zmachinery/rt/render/wrap.rs
+--- a/typekin-macros/src/zmachinery/rt/render/wrap.rs
++++ b/typekin-macros/src/zmachinery/rt/render/wrap.rs
+@@ -18,18 +18,14 @@
+     primitive_suffix,
+ };
+ use crate::zmachinery::rt::render::num::Assoc;
+-use crate::zmachinery::rt::render::ops::require_slot;
+ use crate::zmachinery::rt::render::traits::{
+     Variant,
+     doc,
+ };
+ use crate::zmachinery::rt::rows::{
+-    CORE_ALIASES,
+-    CoreSlot,
+     ROW_TRAITS,
+     RowTrait,
+     Wrapper,
+-    core_slots,
+ };
+ use crate::zmachinery::zz_forward::{
+     Arg,
+@@ -661,66 +657,6 @@
+     };
+ }
+ 
+-/// Only empty impls come from `TypekinCore`. Match a single right by
+-/// equality so a direct impl with overrides is disjoint from the blanket.
+-fn core_ops(variant: Variant) -> TokenStream {
+-    let slots = core_slots()
+-        .map(|slot| format_ident!("{}", slot.name().to_ascii_uppercase()))
+-        .collect::<Vec<_>>();
+-    let impls = core_slots().enumerate().map(|(index, slot)| {
+-        let (free, selection) = require_slot(&slots, index);
+-        let mut konst = variant.konst();
+-        let mut std = None;
+-        let bounds = match slot {
+-            CoreSlot::TryMap => variant.bound(quote! { Typekin }),
+-            CoreSlot::Map => variant.bound(quote! { TryMap }),
+-            CoreSlot::TryIntoPrim => {
+-                let raw = variant.bound(quote! { crate::num::TryIntoPrim });
+-                variant.bound(quote! { Typekin<Raw: #raw> })
+-            }
+-            CoreSlot::Forward(owner, wrapper) => {
+-                if !owner.konst {
+-                    konst = TokenStream::new();
+-                }
+-                std = owner
+-                    .needs_std(variant.nightly())
+-                    .then(|| quote! { #[cfg(feature = "std")] });
+-                wrapper_bounds(owner, wrapper, variant)
+-            }
+-        };
+-        let name = format_ident!("{}", slot.name());
+-        return quote! {
+-            #std
+-            #konst impl<W, #free> #name for W
+-            where
+-                W: #bounds + TypekinCore<Operations = CoreOps<#selection>>,
+-            {}
+-        };
+-    });
+-    let aliases = CORE_ALIASES.iter().map(|(name, ops)| {
+-        let name = format_ident!("{name}");
+-        let flags = &ops.0;
+-        return quote! {
+-            /// A common selection of `TypekinCore` operations.
+-            pub type #name = CoreOps<#(#flags),*>;
+-        };
+-    });
+-    return quote! {
+-        /// Default map, conversion and primitive forwarding implementations.
+-        pub struct CoreOps<#(const #slots: bool),*>;
+-
+-        #(#aliases)*
+-
+-        /// The default wrapper traits selected by this type.
+-        pub trait TypekinCore: Typekin {
+-            /// The wrapper's `CoreOps` selection.
+-            type Operations;
+-        }
+-
+-        #(#impls)*
+-    };
+-}
+-
+ /// The wrapper traits of `zz_gen_stable.rs` or `zz_gen_nightly.rs`, and the
+ /// names the prelude re-exports, each with the runtime feature it needs.
+ pub(crate) fn wrappers(
+@@ -733,7 +669,6 @@
+     });
+     let conversions = conversions();
+     let try_into = try_into_prim(variant);
+-    let core = core_ops(variant);
+     let counter = counter(variant);
+     let text = text(variant);
+     let mut names = ROW_TRAITS
+@@ -764,7 +699,6 @@
+         #into
+ 
+         #try_into
+-        #core
+ 
+         #counter
+ 
+diff -r a/typekin-macros/src/zmachinery/rt/rows.rs unbundled/typekin-macros/src/zmachinery/rt/rows.rs
+--- a/typekin-macros/src/zmachinery/rt/rows.rs
++++ b/typekin-macros/src/zmachinery/rt/rows.rs
+@@ -6,8 +6,6 @@
+ //! primitive's. The generator writes both from this table; the integral
+ //! emitter reads which wrapper trait holds a row.
+ 
+-use std::sync::LazyLock;
+-
+ use crate::zmachinery::zz_forward::{
+     CoreFwd,
+     FwdKonst,
+@@ -20,8 +18,6 @@
+     F,
+     N,
+     Num,
+-    OPS,
+-    Op,
+     OpKind,
+ };
+ 
+@@ -32,62 +28,6 @@
+     (OpKind::Bitwise, "BitSlots"),
+ ];
+ 
+-/// One wrapper's runtime dispatch and checked extensions. The checked
+-/// slots follow `OPS`, independently of the order the traits are rendered.
+-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+-pub(crate) struct MathOps {
+-    pub(crate) unary: bool,
+-    pub(crate) shift: bool,
+-    pub(crate) checked: [bool; OPS.len()],
+-}
+-
+-impl MathOps {
+-    /// Short spellings for common selections. Match the actual routes,
+-    /// not the profile: proofs and disabled operators can change them.
+-    pub(crate) const ALIASES: &[(&str, Self)] = &{
+-        let mut shifts = Self {
+-            unary: false,
+-            shift: true,
+-            checked: [false; OPS.len()],
+-        };
+-        shifts.checked[Op::Shl as usize] = true;
+-        shifts.checked[Op::Shr as usize] = true;
+-        let mut integer = shifts;
+-        integer.unary = true;
+-        let mut float = Self {
+-            unary: true,
+-            shift: false,
+-            checked: [false; OPS.len()],
+-        };
+-        let mut i = 0;
+-        while i < OPS.len() {
+-            if matches!(OPS[i].kind, OpKind::Arith) {
+-                integer.checked[i] = true;
+-                float.checked[i] = true;
+-            }
+-            i += 1;
+-        }
+-        let mut signed = integer;
+-        signed.checked[Op::Neg as usize] = true;
+-        float.checked[Op::Neg as usize] = true;
+-        [
+-            ("DefaultIntegerOps", integer),
+-            ("DefaultSignedOps", signed),
+-            ("CheckedFloatOps", float),
+-            ("ShiftOps", shifts),
+-        ]
+-    };
+-
+-    pub(crate) fn flags(&self) -> impl Iterator<Item = bool> {
+-        return [
+-            self.unary,
+-            self.shift,
+-        ]
+-        .into_iter()
+-        .chain(self.checked.iter().copied());
+-    }
+-}
+-
+ /// The primitives a primitive trait is implemented for.
+ #[derive(Clone, Copy)]
+ #[cfg_attr(not(test), allow(dead_code))]
+@@ -526,126 +466,6 @@
+     },
+ ];
+ 
+-/// One independent right per wrapper trait, not per table: a proof can
+-/// override `CoreFloat` without overriding `CoreFloatNonConst`.
+-#[derive(Clone, Copy)]
+-pub(crate) enum CoreSlot {
+-    TryMap,
+-    Map,
+-    TryIntoPrim,
+-    Forward(&'static RowTrait, &'static Wrapper),
+-}
+-
+-impl CoreSlot {
+-    pub(crate) fn name(self) -> &'static str {
+-        return match self {
+-            Self::TryMap => "TryMap",
+-            Self::Map => "Map",
+-            Self::TryIntoPrim => "TryIntoPrim",
+-            Self::Forward(_, wrapper) => wrapper.name,
+-        };
+-    }
+-}
+-
+-const CORE_COUNT: usize = {
+-    let mut count = 3;
+-    let mut i = 0;
+-    while i < ROW_TRAITS.len() {
+-        count += ROW_TRAITS[i].wrappers.len();
+-        i += 1;
+-    }
+-    count
+-};
+-
+-pub(crate) fn core_slots() -> impl Iterator<Item = CoreSlot> {
+-    let rows = ROW_TRAITS.iter().flat_map(|owner| {
+-        owner
+-            .wrappers
+-            .iter()
+-            .map(move |it| CoreSlot::Forward(owner, it))
+-    });
+-    return [
+-        CoreSlot::TryMap,
+-        CoreSlot::Map,
+-        CoreSlot::TryIntoPrim,
+-    ]
+-    .into_iter()
+-    .chain(rows);
+-}
+-
+-#[derive(Default, PartialEq, Eq)]
+-pub(crate) struct CoreOps(pub(crate) [bool; CORE_COUNT]);
+-
+-impl CoreOps {
+-    fn enable(
+-        &mut self,
+-        name: &str,
+-    ) {
+-        let index = core_slots()
+-            .position(|it| it.name() == name)
+-            .expect("every runtime wrapper trait has a slot");
+-        self.0[index] = true;
+-    }
+-}
+-
+-/// The emitter and runtime use the same aliases, including when a
+-/// wrapper supplies its own conversion or float-query bodies.
+-pub(crate) static CORE_ALIASES: LazyLock<[(&str, CoreOps); 5]> =
+-    LazyLock::new(|| {
+-        let mapped = |extra: &[&str]| {
+-            let mut ops = CoreOps::default();
+-            ops.enable("TryMap");
+-            ops.enable("Map");
+-            for name in extra {
+-                ops.enable(name);
+-            }
+-            return ops;
+-        };
+-        [
+-            ("MapOps", mapped(&[])),
+-            (
+-                "UnsignedBitOps",
+-                mapped(&[
+-                    "CoreBits",
+-                    "UnsignedCoreBits",
+-                ]),
+-            ),
+-            (
+-                "DefaultUnsignedCore",
+-                mapped(&[
+-                    "CoreBits",
+-                    "UnsignedCoreBits",
+-                    "CoreBytes",
+-                    "CoreMath",
+-                    "UnsignedCoreMath",
+-                    "UnsignedCoreMathNonConst",
+-                    "TryIntoPrim",
+-                ]),
+-            ),
+-            (
+-                "DefaultSignedCore",
+-                mapped(&[
+-                    "CoreBits",
+-                    "SignedCoreBits",
+-                    "CoreBytes",
+-                    "CoreMath",
+-                    "SignedCoreMath",
+-                    "TryIntoPrim",
+-                ]),
+-            ),
+-            (
+-                "ValidatedFloatStdOps",
+-                mapped(&[
+-                    "CoreFloatNonConst",
+-                    "FloatMath",
+-                    "FloatMathNonConst",
+-                    "FloatMathStd",
+-                    "TryIntoPrim",
+-                ]),
+-            ),
+-        ]
+-    });
+-
+ impl RowTrait {
+     /// Whether `row` of `table` is a method of this trait in the runtime's
+     /// `nightly` module or its stable one: a table one of its wrapper traits
+diff -r a/typekin-macros/src/zmachinery/zz_friend.rs unbundled/typekin-macros/src/zmachinery/zz_friend.rs
+--- a/typekin-macros/src/zmachinery/zz_friend.rs
++++ b/typekin-macros/src/zmachinery/zz_friend.rs
+@@ -946,7 +946,8 @@
+         return quote! { pub struct #token; };
+     }
+ 
+-    /// The runtime's per-wrapper trait `name` under the token.
++    /// The runtime's per-wrapper trait `name` under the token (`Unary`,
++    /// `Shift`).
+     pub(crate) fn tokened(
+         &self,
+         name: &str,
