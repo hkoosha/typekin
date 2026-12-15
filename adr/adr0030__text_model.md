@@ -1,7 +1,7 @@
 # ADR 0030: Text model
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: `unsafe_code` decides whether a text type vouches)
 - Related: `typekin-macros/src/text/maker.rs` (`TextMaker`, `make_default`, `make_default_or_panic`,
   `make_typekin_source`), `typekin-macros/src/text/cfg.rs` (`TextValidation`, `TextFlag`, `check_default`),
   `typekin-macros/src/text/methods.rs` (`TextSite`), `typekin-macros/src/zmachinery/zz_lib.rs` (`take_derive`),
@@ -123,7 +123,9 @@ type shares, and the mutation model of a `String` text.
   type and skips the validation its published facts imply (ADR 0025).
 - Panicking ingress (`+`, friend `of`, `with = default_or_panic`) validates in every build, as `try_make` does (ADR
   0009), so every text value is valid and its published facts hold.
-- Text has no `unsafe_code` key: it emits no `unsafe` (ADR 0011).
+- `unsafe_code = allow | deny` (default `allow`) decides only whether the text type vouches for its published facts
+  (`unsafe impl Vouched`, U8, ADR 0011; ADR 0026): text output has no other `unsafe`. Under `deny` it is unvouched, so
+  `typekin` friends of other text types validate it fully (ADR 0025).
 
 ### Published facts
 

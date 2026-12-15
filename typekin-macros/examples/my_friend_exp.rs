@@ -2937,6 +2937,10 @@ mod page_header {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for PageHeader {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for PageHeader {}
     };
 }
 #[allow(unused_imports)]

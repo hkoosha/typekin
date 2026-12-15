@@ -566,10 +566,11 @@ impl Maker {
         mut self,
         envelope: &Envelope,
     ) -> syn::Result<(TokenStream, Vec<ItemName>)> {
-        self.cfg.int.validation.resolve(
-            crate::zmachinery::zz_values::Num::Int(self.repr),
-            crate::domain::float::MathProvider::Core,
-        )?;
+        self.cfg
+            .int
+            .resolve_domain(crate::zmachinery::zz_values::Num::Int(
+                self.repr,
+            ))?;
         // Exact on the resolved domain, before any storage is settled.
         if self.cfg.int.validation.domain_excludes_zero() {
             return self.ty.fail("bitflag integral domain must include zero");
@@ -1951,6 +1952,7 @@ impl Maker {
             ty: syn::parse_quote! { #ty },
             capabilities,
             conversion: Some(conversion),
+            conversion_panics: false,
             seal_cfg: TokenStream::new(),
             capability_cfgs: Default::default(),
             doc: None,

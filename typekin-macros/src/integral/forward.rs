@@ -20,6 +20,7 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::maker::Maker;
+use crate::integral::proof::Proving;
 use crate::zmachinery::rt::rows::{
     CORE_ALIASES,
     CoreOps,
@@ -60,18 +61,19 @@ use crate::zmachinery::zz_quote::{
 };
 use crate::zmachinery::zz_values::FnName;
 
-/// The forward tables, each with the flag that generates its rows.
-const FORWARDS: [(IntegralFlag, Table); 10] = [
-    (IntegralFlag::CoreBits, Table::CoreBits),
-    (IntegralFlag::CoreBytes, Table::CoreBytes),
-    (IntegralFlag::CoreMath, Table::CoreMath),
-    (IntegralFlag::CoreWrapping, Table::CoreWrapping),
-    (IntegralFlag::CoreSaturating, Table::CoreSaturating),
-    (IntegralFlag::CoreOverflowing, Table::CoreOverflowing),
-    (IntegralFlag::CoreStrict, Table::CoreStrict),
-    (IntegralFlag::CoreAscii, Table::CoreAscii),
-    (IntegralFlag::CoreFloat, Table::CoreFloat),
-    (IntegralFlag::FloatMath, Table::FloatMath),
+/// The forward tables in emission order; `IntegralFlag::of_table` names
+/// the flag that generates each one's rows.
+const FORWARDS: [Table; 10] = [
+    Table::CoreBits,
+    Table::CoreBytes,
+    Table::CoreMath,
+    Table::CoreWrapping,
+    Table::CoreSaturating,
+    Table::CoreOverflowing,
+    Table::CoreStrict,
+    Table::CoreAscii,
+    Table::CoreFloat,
+    Table::FloatMath,
 ];
 
 /// Where a generated function is written: an inherent function, or under
@@ -168,8 +170,9 @@ impl Maker {
     ) -> Option<(IntegralFlag, &'static CoreFwd)> {
         return FORWARDS
             .into_iter()
-            .filter(|(_, table)| INT_TABLES.contains(table))
-            .find_map(|(flag, table)| {
+            .filter(|table| INT_TABLES.contains(table))
+            .find_map(|table| {
+                let flag = IntegralFlag::of_table(table);
                 return CoreFwd::of(table.rows(), name).map(|row| (flag, row));
             })
             .filter(|(_, it)| self.core_fwd_exists(it.when));
@@ -390,16 +393,17 @@ impl Maker {
     pub(crate) fn core_fwd_closed(
         &self,
         row: &CoreFwd,
+        view: Proving,
     ) -> bool {
         let cfg = &self.ctx.cfg;
         let proven = row.proof.is_some_and(|(op, policy)| {
-            return self.proven(op, row.rhs(), policy);
+            return self.proven(op, row.rhs(), policy, view);
         });
         return proven
             || row.structural.is_some_and(|it| {
                 return cfg.validation.has_validation()
                     && cfg.owns_value()
-                    && it.closed(self.proof_validation());
+                    && it.closed(self.proof_validation(view));
             });
     }
 
@@ -444,7 +448,7 @@ impl Maker {
             row.proof.is_some()
                 && self.ctx.cfg.validation.has_validation()
                 && !body.fails,
-            || self.core_fwd_closed(row),
+            |view| self.core_fwd_closed(row, view),
         );
         let constructed = |value: TokenStream| {
             return self.result_constructed(body.fails, translation, value);
@@ -516,7 +520,8 @@ impl Maker {
         impls: &mut TokenStream,
     ) -> TokenStream {
         let mut forwards = helpers.section();
-        for (flag, table) in FORWARDS {
+        for table in FORWARDS {
+            let flag = IntegralFlag::of_table(table);
             let cfg = &self.ctx.cfg;
             if !cfg.flags.has(flag) || cfg.rt_forwards(table).is_some() {
                 continue;
@@ -649,7 +654,7 @@ impl Maker {
         out: &mut CheckedItems<'_>,
     ) {
         let closed = self.ctx.cfg.validation.has_validation()
-            && self.core_fwd_closed(row);
+            && self.core_fwd_closed(row, Proving::Accepted);
         if !closed && self.decided_query(row).is_none() {
             return;
         }
@@ -710,7 +715,7 @@ impl Maker {
             row.proof.is_some()
                 && self.ctx.cfg.validation.has_validation()
                 && !body.fails,
-            || self.core_fwd_closed(row),
+            |view| self.core_fwd_closed(row, view),
         );
         let constructor = self.option_constructor(body.fails, out.helpers);
         let value = &body.tokens;
@@ -743,8 +748,8 @@ impl Maker {
         let flags = &self.ctx.cfg.flags;
         let used = FORWARDS
             .into_iter()
-            .filter(|(_, table)| self.ctx.cfg.rt_forwards(*table).is_none())
-            .map(|(flag, _)| flag)
+            .filter(|table| self.ctx.cfg.rt_forwards(*table).is_none())
+            .map(IntegralFlag::of_table)
             .chain([
                 IntegralFlag::Sum,
                 IntegralFlag::Product,

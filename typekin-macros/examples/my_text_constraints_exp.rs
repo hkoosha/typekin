@@ -595,6 +595,10 @@ mod display_name {
             ];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::proof::Published for DisplayName {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for DisplayName {}
     };
 }
 #[allow(unused_imports)]
@@ -1126,6 +1130,10 @@ mod tool_id {
             ];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::proof::Published for ToolId {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for ToolId {}
     };
 }
 #[allow(unused_imports)]
@@ -1635,6 +1643,10 @@ mod field_value {
             ];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::proof::Published for FieldValue {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for FieldValue {}
     };
 }
 #[allow(unused_imports)]
@@ -2181,6 +2193,10 @@ mod label {
             ];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::proof::Published for Label {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Label {}
     };
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -2287,7 +2303,9 @@ mod label {
             fn make_text(self) -> Label {
                 let value =
                     TextOwnerInto::into_owner(<DisplayName>::into_inner(self));
-                if Label::TYPEKIN_TEXT_IMPLIED_0 {
+                if typekin::proof::vouched::<DisplayName>()
+                    && Label::TYPEKIN_TEXT_IMPLIED_0
+                {
                     return Label(value);
                 }
                 return match Label::try_make(value) {
@@ -2303,7 +2321,9 @@ mod label {
             fn try_make_text(self) -> Result<Label, ()> {
                 let value =
                     TextOwnerInto::into_owner(<DisplayName>::into_inner(self));
-                if Label::TYPEKIN_TEXT_IMPLIED_0 {
+                if typekin::proof::vouched::<DisplayName>()
+                    && Label::TYPEKIN_TEXT_IMPLIED_0
+                {
                     return Ok(Label(value));
                 }
                 return Label::try_make(value);

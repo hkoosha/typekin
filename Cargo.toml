@@ -23,7 +23,9 @@ typekin = { version = "=0.18.0", path = "typekin" }
 # tests, and `typekin` enabling it would turn them on under
 # `--no-default-features`.
 typekin-macros = { version = "=0.18.0", path = "typekin-macros", default-features = false }
-typekin-rt = { version = "=0.18.0", path = "typekin-rt" }
+# Without `default`: `typekin` always depends on the runtime for its
+# feature-free `proof` module, and its `rt` feature turns `traits` on.
+typekin-rt = { version = "=0.18.0", path = "typekin-rt", default-features = false }
 
 [workspace.lints.clippy]
 needless_return = "allow"

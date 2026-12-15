@@ -712,6 +712,10 @@ mod my_u32_with_rt {
         impl typekin::rt::TypekinCore for MyU32WithRt {
             type Operations = typekin::rt::DefaultUnsignedCore;
         }
+        impl typekin::rt::proof::Published for MyU32WithRt {
+            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::rt::proof::Vouched for MyU32WithRt {}
         impl typekin::rt::Aspects for MyU32WithRt {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;

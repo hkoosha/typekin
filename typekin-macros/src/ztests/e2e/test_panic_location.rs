@@ -109,3 +109,48 @@ mod text_mutations {
         assert_eq!(location, expected, "try_truncate({length})");
     }
 }
+
+#[cfg(test)]
+mod capture {
+    use std::cell::Cell;
+
+    use super::*;
+
+    #[test]
+    fn operation_runs_exactly_once() {
+        let calls = Cell::new(0);
+        let lhs = Count::make(250);
+        let rhs = Count::make(10);
+
+        let _ = panic_location(|| {
+            calls.set(calls.get() + 1);
+            lhs + rhs
+        });
+
+        assert_eq!(calls.get(), 1);
+    }
+
+    #[test]
+    fn panic_of_another_thread_is_not_captured() {
+        let lhs = Count::make(250);
+        let rhs = Count::make(10);
+        let before = delegated_panics();
+
+        let expected = (file!().to_owned(), line!() + 8);
+        let location = panic_location(|| {
+            let other = std::thread::spawn(|| {
+                std::panic::catch_unwind(|| panic!("other thread"))
+            })
+            .join()
+            .unwrap();
+            assert!(other.is_err());
+            lhs + rhs
+        });
+
+        assert_eq!(location, expected);
+        assert!(
+            delegated_panics() > before,
+            "the other panic was not delegated"
+        );
+    }
+}

@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use crate::fx_compile_pass::LITERAL_PROVIDER;
+use crate::fx_compile_pass::LITERAL_PROVIDER_CRATE;
 use crate::*;
 
 /// Depends on `literal_provider`, a sibling fixture directory; `rt` for the
@@ -15,7 +15,7 @@ pub(crate) const REJECTED: Fixture = Fixture {
 };
 
 pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
-    write_crate("literal_provider", &["rt"], "", LITERAL_PROVIDER);
+    LazyLock::force(&LITERAL_PROVIDER_CRATE);
     return check(
         &REJECTED,
         &rejections(&[
@@ -26,6 +26,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FORBIDDEN_DEFAULT_UNSAFE,
             &FORBIDDEN_PROVEN_UNSAFE,
             &FORBIDDEN_BITFLAG_UNSAFE,
+            &FORBIDDEN_TEXT_UNSAFE,
             &BITFLAG_VARIANT_OUTSIDE_DOMAIN,
             &BITFLAG_PRIVATE_VALUE,
             &FRIEND_DIRECTION,
@@ -63,6 +64,8 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_POINTER_WIDTH,
             &WITHIN_OF_UNDER_CHECKED,
             &WITHIN_GENERIC_TARGET_CHECKED,
+            &WITHIN_UNVOUCHED_UNDER_CHECKED,
+            &WITHIN_UNPUBLISHED_SOURCE,
             &REFINE_CALLBACK_OUTSIDE_DOMAIN,
             &REFINE_NON_CONST_CALLBACK,
             &PROVE_ENUMERATION_REFUTED,
@@ -197,7 +200,7 @@ pub struct Tag(String);
 /// Enum storage built by `transmute` (U5).
 pub(crate) const FORBIDDEN_DEFAULT_UNSAFE: Rejection = Rejection {
     name: "forbidden_unsafe_code_rejects_default_unsafe",
-    expected: "usage of an `unsafe` block",
+    expected: "of an `unsafe`",
     source: r#"
 #![forbid(unsafe_code)]
 
@@ -209,7 +212,7 @@ pub struct Level(u8);
 /// The hull assumed on reads (U1) and proven arithmetic (U3).
 pub(crate) const FORBIDDEN_PROVEN_UNSAFE: Rejection = Rejection {
     name: "forbidden_unsafe_code_rejects_proven_unsafe",
-    expected: "usage of an `unsafe` block",
+    expected: "of an `unsafe`",
     source: r#"
 #![forbid(unsafe_code)]
 
@@ -221,7 +224,7 @@ pub struct Score(i32);
 /// A bitflag value type on enum storage (U5).
 pub(crate) const FORBIDDEN_BITFLAG_UNSAFE: Rejection = Rejection {
     name: "forbidden_unsafe_code_rejects_bitflag_unsafe",
-    expected: "usage of an `unsafe` block",
+    expected: "of an `unsafe`",
     source: r#"
 #![forbid(unsafe_code)]
 
@@ -231,6 +234,18 @@ pub enum Flag {
     B,
     C,
 }
+"#,
+};
+
+/// A text type vouching for its published domain by an `unsafe impl`.
+pub(crate) const FORBIDDEN_TEXT_UNSAFE: Rejection = Rejection {
+    name: "forbidden_unsafe_code_rejects_text_vouching",
+    expected: "implementation of an `unsafe` trait",
+    source: r#"
+#![forbid(unsafe_code)]
+
+#[typekin::text(len = 1..=8)]
+pub struct Name(String);
 "#,
 };
 
@@ -786,7 +801,7 @@ pub struct Positive(u16);
 /// no `raw`.
 pub(crate) const TYPEKIN_FRIEND_UNPUBLISHED: Rejection = Rejection {
     name: "typekin_friend_needs_the_source_constants",
-    expected: "not found in `typekin_friend_needs_the_source_constants::Plain`",
+    expected: "`typekin_friend_needs_the_source_constants::Plain",
     source: r#"
 pub struct Plain(u8);
 
@@ -862,7 +877,7 @@ pub struct Small(u32);
 /// values cannot be invalid; the others go through `try_of`.
 pub(crate) const WITHIN_OF_UNDER_CHECKED: Rejection = Rejection {
     name: "checked_of_takes_only_within_friends",
-    expected: "the trait bound `checked_of_takes_only_within_friends::Raw: __Within` is not satisfied",
+    expected: "Raw: __Within` is not satisfied",
     source: r#"
 #[derive(Clone, Copy)]
 pub struct Raw(pub u8);
@@ -924,6 +939,53 @@ pub struct Byte(u16);
 
 #[typekin::integral(domain = ..=50, friend = _(Byte) -> Within)]
 pub struct Half<D>(u16);
+"#,
+};
+
+/// Under `checked`, `of` from a `Within` friend may not panic, so a source
+/// that does not vouch for its domain (`unsafe_code = deny`) cannot be
+/// validated there: its proof constant rejects it.
+pub(crate) const WITHIN_UNVOUCHED_UNDER_CHECKED: Rejection = Rejection {
+    name: "checked_within_rejects_an_unvouched_source",
+    expected: "Level not within Whole: published domain not vouched for",
+    source: r#"
+#[typekin::integral(domain = 1..=50, unsafe_code = deny)]
+pub struct Level(u8);
+
+#[typekin::integral(
+    profile = checked,
+    domain = ..=100,
+    friend = _(Level) -> Within,
+)]
+pub struct Whole(u8);
+"#,
+};
+
+/// A type that publishes a domain without `typekin::proof::Published`
+/// cannot be a `Within` source at all.
+pub(crate) const WITHIN_UNPUBLISHED_SOURCE: Rejection = Rejection {
+    name: "within_rejects_a_source_without_published",
+    expected: "LookAlike: Published` is not satisfied",
+    source: r#"
+#[typekin::integral(domain = ..=100)]
+pub struct Percent(u8);
+
+pub struct LookAlike(pub u8);
+
+impl LookAlike {
+    pub const WITHIN_RAW: (bool, u32) = Percent::WITHIN_RAW;
+    pub const WITHIN_FORM: Option<(u128, &'static [(u128, bool, u128, bool, u128)])> =
+        Percent::WITHIN_FORM;
+    pub const WITHIN_NO_FORM: &'static str = Percent::WITHIN_NO_FORM;
+    pub const WITHIN_TABLE: Option<[bool; 256]> = Percent::WITHIN_TABLE;
+
+    pub const fn raw(self) -> u8 {
+        return self.0;
+    }
+}
+
+#[typekin::integral(domain = ..=100, friend = _(LookAlike) -> Within)]
+pub struct Capped(u8);
 "#,
 };
 
@@ -1270,7 +1332,7 @@ pub struct Header {
 
 pub(crate) const PACKED_NON_ZERO_UNPROVEN: Rejection = Rejection {
     name: "packed_cannot_prove_non_zero_when_every_field_admits_zero",
-    expected: "cannot prove non_zero for Flags: every field admits zero",
+    expected: "cannot prove non_zero for Flags: no field vouched for excludes zero",
     source: r#"
 #[typekin::integral(domain = ..8)]
 pub struct Small(u8);
@@ -1328,7 +1390,7 @@ pub struct Outer {
 /// lacks at the field.
 pub(crate) const PACKED_PLAIN_ENUM_FIELD: Rejection = Rejection {
     name: "packed_reports_a_plain_enum_field_at_the_field",
-    expected: "found for enum `packed_reports_a_plain_enum_field_at_the_field::Mode` in the current scope",
+    expected: "`packed_reports_a_plain_enum_field_at_the_field::Mode",
     source: r#"
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -1346,7 +1408,7 @@ pub struct Record {
 
 pub(crate) const PACKED_FLOAT_WRAPPER_FIELD: Rejection = Rejection {
     name: "packed_reports_a_float_wrapper_field_at_the_field",
-    expected: "found for struct `__ratio::Ratio` in the current scope",
+    expected: "`__ratio::Ratio",
     source: r#"
 #[typekin::float]
 pub struct Ratio(f32);
@@ -1363,7 +1425,7 @@ pub struct Record {
 /// and `u8` lacks a wrapper's items.
 pub(crate) const PACKED_ALIASED_PRIMITIVE_FIELD: Rejection = Rejection {
     name: "packed_reports_an_aliased_primitive_field_at_the_field",
-    expected: "found for type `u8` in the current scope",
+    expected: "`u8",
     source: r#"
 pub type Byte = u8;
 
@@ -1406,3 +1468,42 @@ pub(crate) static RUNTIME_ABSENT_CHECKED: LazyLock<Checked> =
             &rejections(&[&RUNTIME_WITHOUT_FEATURE]),
         );
     });
+
+// -------------------------------------------------------------------------
+// Harness: an error outside every case fails each rejection of its fixture,
+// even one rejected as expected. Both fixtures hold
+// `HIDDEN_TUPLE_CONSTRUCTION`, which `REJECTED` rejects on its own.
+
+/// An error on a line of `src/lib.rs` before every case.
+pub(crate) const ERROR_OUTSIDE_CASES: Fixture = Fixture {
+    name: "harness_error_outside_cases",
+    toolchain: Toolchain::Nightly,
+    target: None,
+    header: r#"pub const OUTSIDE: u8 = "text";"#,
+    features: &[],
+    dependencies: "",
+};
+
+/// An error in `src/other.rs`, a module file of the crate that holds no
+/// case; [`check_error_in_another_file`] writes it.
+pub(crate) const ERROR_IN_ANOTHER_FILE: Fixture = Fixture {
+    name: "harness_error_in_another_file",
+    toolchain: Toolchain::Nightly,
+    target: None,
+    header: "mod other;",
+    features: &[],
+    dependencies: "",
+};
+
+/// Writes the `src/other.rs` of [`ERROR_IN_ANOTHER_FILE`] and checks it.
+pub(crate) fn check_error_in_another_file() -> Checked {
+    let source = fixture_root()
+        .join(ERROR_IN_ANOTHER_FILE.name)
+        .join("src")
+        .join("other.rs");
+    write_if_changed(&source, r#"pub const OTHER: u8 = "text";"#);
+    return check(
+        &ERROR_IN_ANOTHER_FILE,
+        &rejections(&[&HIDDEN_TUPLE_CONSTRUCTION]),
+    );
+}

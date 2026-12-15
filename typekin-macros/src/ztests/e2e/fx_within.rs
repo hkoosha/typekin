@@ -105,9 +105,9 @@ pub(crate) struct ConstByte(u16);
 )]
 pub(crate) struct Small(u8);
 
-/// A validation `Small` implies in part: `1..10`, not `!{3}`. Primitive
-/// storage without `unsafe` code holds what the skipped check would
-/// reject.
+/// A validation `Small` implies in part: `1..10`, not `!{3}`. `Small`
+/// does not vouch for its domain (`unsafe_code = deny`), so every check
+/// still runs on its values.
 #[typekin::integral(
     domain = 1..10 & !{3},
     unsafe_code = deny,
@@ -234,8 +234,8 @@ impl From<Tally> for Small {
     }
 }
 
-/// A `typekin` friend `via` `Small`: `Make` skips the checks `Small`'s
-/// domain implies (`1..10`) and runs the rest (`!{3}`).
+/// A `typekin` friend `via` `Small`, which does not vouch for its domain:
+/// `Make` runs every check.
 #[typekin::integral(
     domain = 1..10 & !{3},
     unsafe_code = deny,
@@ -316,3 +316,66 @@ pub(crate) struct Reach(u8);
     friend = typekin _(Reach) -> Make,
 )]
 pub(crate) struct Indexed(u8);
+
+/// The domain `LookAlike` copies.
+#[typekin::integral(domain = 1..=100)]
+pub(crate) struct Centile(u8);
+
+/// A hand-written type that publishes `Centile`'s domain (`1..=100`) but
+/// whose `raw` returns whatever it holds: `typekin::proof::Published`
+/// without an `unsafe impl` of `Vouched`, so targets validate it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct LookAlike(pub(crate) u8);
+
+impl LookAlike {
+    pub(crate) const WITHIN_RAW: (bool, u32) = Centile::WITHIN_RAW;
+    pub(crate) const WITHIN_FORM: Option<(
+        u128,
+        &'static [(u128, bool, u128, bool, u128)],
+    )> = Centile::WITHIN_FORM;
+    pub(crate) const WITHIN_NO_FORM: &'static str = Centile::WITHIN_NO_FORM;
+    pub(crate) const WITHIN_TABLE: Option<[bool; 256]> = Centile::WITHIN_TABLE;
+
+    pub(crate) const fn raw(self) -> u8 {
+        return self.0;
+    }
+
+    pub(crate) const fn try_make(value: u8) -> Result<Self, u8> {
+        return match value >= 1 && value <= 100 {
+            true => Ok(Self(value)),
+            false => Err(value),
+        };
+    }
+
+    pub(crate) const fn within_read(value: u8) -> Option<Self> {
+        return match Self::try_make(value) {
+            Ok(it) => Some(it),
+            Err(_) => None,
+        };
+    }
+}
+
+impl typekin::proof::Published for LookAlike {
+    type Trust = typekin::proof::Unvouched;
+}
+
+/// `NonZero` storage: an unchecked write of the look-alike's `0` would be
+/// undefined behavior.
+#[typekin::integral(domain = 1..=100, friend = _(LookAlike) -> Within)]
+pub(crate) struct Present(u8);
+
+/// Every value `LookAlike` publishes is implied, so a vouched source would
+/// skip the check.
+#[typekin::integral(domain = 1..=100, friend = typekin _(LookAlike) -> Make)]
+pub(crate) struct Share(u8);
+
+/// The look-alike's hull `1..=100` onto `0..=10`.
+#[typekin::integral(domain = ..=10, friend = _(LookAlike) -> Rescale)]
+pub(crate) struct Decile(u8);
+
+/// A genuine source that cannot vouch: `unsafe_code = deny`.
+#[typekin::integral(domain = 1..=50, unsafe_code = deny)]
+pub(crate) struct DeniedLevel(u8);
+
+#[typekin::integral(domain = 1..=100, friend = _(DeniedLevel) -> Within)]
+pub(crate) struct Level100(u8);

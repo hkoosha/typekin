@@ -79,13 +79,17 @@ mod tests {
         input: &str,
         subject: F,
     ) -> String {
-        let config = config(input);
-        let expansion = ekran_with(
-            format_ident!("Value"),
-            Box::new(config),
-            StoragePlan::primitive(subject),
-        )
-        .and_then(|it| it.ekran(&syn::Visibility::Inherited));
+        let mut config = config(input);
+        let expansion = config
+            .resolve_domain(Num::Float(subject))
+            .and_then(|()| {
+                return ekran_with(
+                    format_ident!("Value"),
+                    Box::new(config),
+                    StoragePlan::primitive(subject),
+                );
+            })
+            .and_then(|it| it.ekran(&syn::Visibility::Inherited));
         assert!(expansion.is_ok(), "{input}: {:?}", expansion.as_ref().err());
         return expansion.unwrap().to_string();
     }
@@ -94,13 +98,17 @@ mod tests {
         input: &str,
         subject: F,
     ) -> String {
-        let config = config(input);
-        let expansion = ekran_with(
-            format_ident!("Value"),
-            Box::new(config),
-            StoragePlan::primitive(subject),
-        )
-        .and_then(|it| it.ekran(&syn::Visibility::Inherited));
+        let mut config = config(input);
+        let expansion = config
+            .resolve_domain(Num::Float(subject))
+            .and_then(|()| {
+                return ekran_with(
+                    format_ident!("Value"),
+                    Box::new(config),
+                    StoragePlan::primitive(subject),
+                );
+            })
+            .and_then(|it| it.ekran(&syn::Visibility::Inherited));
         assert!(expansion.is_err(), "{input}");
         return expansion.unwrap_err().to_string();
     }

@@ -15,7 +15,7 @@ categories.workspace = true
 [features]
 default = []
 # `typekin::rt`: the runtime traits generated code implements with `rt`.
-rt = ["dep:typekin-rt"]
+rt = ["typekin-rt/traits"]
 # The runtime traits as `const trait`s, for `konst = nightly`.
 rt_nightly = ["rt", "typekin-rt/nightly"]
 # The runtime's float math from `std`: `float_math` on stable, `math = std`.
@@ -28,7 +28,9 @@ rt_serde = ["rt", "typekin-rt/serde"]
 
 [dependencies]
 typekin-macros.workspace = true
-typekin-rt = { workspace = true, optional = true }
+# Always: its feature-free `proof` module is `typekin::proof`, which every
+# expansion names; the runtime traits need `rt`.
+typekin-rt = { workspace = true }
 
 [lints]
 workspace = true

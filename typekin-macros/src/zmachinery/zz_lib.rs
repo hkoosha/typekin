@@ -595,6 +595,21 @@ pub(crate) fn unsafe_block(
     return quote_spanned! { span=> unsafe { #body } };
 }
 
+/// `unsafe impl #generics #path for #ty #where_clause {}`, every token
+/// typekin writes at `span`, the annotated type's name, as `unsafe_block`
+/// writes its block: the `unsafe_code` lint reports the impl there.
+pub(crate) fn unsafe_impl(
+    span: Span,
+    generics: &TokenStream,
+    path: TokenStream,
+    ty: &impl ToTokens,
+    where_clause: &TokenStream,
+) -> TokenStream {
+    return quote_spanned! { span=>
+        unsafe impl #generics #path for #ty #where_clause {}
+    };
+}
+
 /// `::core::panic!` with `message`, a literal built at expansion, as a
 /// format string with its braces escaped: the code is the code of a
 /// literal `panic!`, which `"{}"` with an argument is not. The invocation
@@ -1438,6 +1453,8 @@ pub(crate) struct ValidationCfg {
     /// where there are some.
     escapes: Option<[Values; Width::COUNT]>,
     non_zero: bool,
+    /// The value type `resolve` typed the domains for, once it has.
+    subject: Option<Num>,
     /// The callbacks resolve through an expression-local import
     /// (`zz_hide::callback`): the code is hidden and no generic parameter
     /// must win over a caller's item.
@@ -1585,8 +1602,9 @@ impl ValidationCfg {
         };
     }
 
-    /// Types the domains (and `non_zero`) for the value type. Called where
-    /// the type is first known; repeated calls re-resolve. With `refine`,
+    /// Types the domains (and `non_zero`) for the value type, once, where
+    /// the type is first known (`Cfg::resolve_domain`); every later step
+    /// reads the result (`resolved_for`). With `refine`,
     /// both domains resolve, and the `refine` set must lie in `domain` at
     /// every pointer width (`domain::within::check_refines`); beside
     /// `refine`'s callbacks, the values it admits outside `domain` are
@@ -1599,6 +1617,7 @@ impl ValidationCfg {
     ) -> syn::Result<()> {
         self.api = None;
         self.escapes = None;
+        self.subject = Some(subject);
         if let Some(refine) = self.refine.clone() {
             if self.domain.is_none() {
                 return refine.span.fail(
@@ -1654,6 +1673,12 @@ impl ValidationCfg {
             (_, None, _) => None,
         };
         return Ok(());
+    }
+
+    /// The value type the domains were resolved for, `None` before
+    /// `resolve`.
+    pub(crate) fn resolved_for(&self) -> Option<Num> {
+        return self.subject;
     }
 
     /// The validation as the API domain decides it: what other types see
@@ -2478,11 +2503,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Nested,
         Key::UnsafeCode,
         "unsafe_code belongs on the bitflag root, not in integral = [..]",
-    ),
-    (
-        Site::Text,
-        Key::UnsafeCode,
-        "`text` does not support `unsafe_code`",
     ),
     (
         Site::Text,

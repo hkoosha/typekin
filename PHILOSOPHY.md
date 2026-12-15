@@ -223,14 +223,9 @@ another format:
 Typekin preserves its own enum-plus-value model, validation, friendship, and const controls. Compatibility with the
 established text grammar does not mean delegating its type model to another crate.
 
-Serde bitflag representation is explicit:
-
-- the default follows `bitflags`: text for human-readable serializers and raw bits for compact serializers;
-- `serde_with_auto` explicitly selects the default;
-- `serde_with_name` forces the textual form;
-- `serde_with_value` forces the raw integral form;
-- the three representation flags are mutually exclusive;
-- the selected form applies to both serialization and deserialization.
+Serde bitflag representation is explicit: the `serde` key on the bitflag root selects it (see the `bitflag` API
+documentation for its values). Its `auto` form follows `bitflags`, text for human-readable serializers and raw bits for
+compact ones, and the selected form applies to both serialization and deserialization.
 
 Unknown bits are retained when the value type permits them. Deserialization still applies nested integral validation.
 
@@ -242,8 +237,6 @@ and accept its consequences.
 Examples include:
 
 - `with = [serde]` accepts a direct dependency on caller-visible Serde paths;
-- `enforcement = lax` accepts that release builds skip validation on panicking paths, so a value can lie outside its
-  domain;
 - operation flags select which generated behavior becomes part of the public API.
 
 The same honesty applies to the one opt-out: generated `unsafe` code is on by default for integers, because it rests

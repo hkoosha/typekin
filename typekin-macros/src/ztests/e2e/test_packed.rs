@@ -217,6 +217,33 @@ mod validation {
     }
 }
 
+/// A field type that does not vouch for its published domain
+/// (`typekin::proof`): `make` keeps it in its window and validates it.
+#[cfg(test)]
+mod unvouched {
+    use super::*;
+    use crate::fx_within::LookAlike;
+
+    #[test]
+    fn make_keeps_a_lying_field_out_of_the_next_window() {
+        let (share, count) = (LookAlike(0xC8), 5);
+
+        let mixed = Mixed::make(MixedValues { share, count });
+
+        assert_eq!(mixed.count(), count, "{share:?}");
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Mixed: value has unclaimed bits set or an invalid field"
+    )]
+    fn make_validates_a_lying_field() {
+        let share = LookAlike(0);
+
+        let _ = Mixed::make(MixedValues { share, count: 5 });
+    }
+}
+
 /// Signed fields store their low bits and sign-extend on read.
 #[cfg(test)]
 mod signed {

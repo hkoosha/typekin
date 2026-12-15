@@ -155,6 +155,10 @@ mod port {
                 return core::fmt::Display::fmt(&raw, f);
             }
         }
+        impl typekin::proof::Published for Port {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Port {}
     };
 }
 #[allow(unused_imports)]
@@ -304,6 +308,10 @@ mod echo_id {
             }
         }
         impl Eq for EchoId {}
+        impl typekin::proof::Published for EchoId {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for EchoId {}
     };
 }
 #[allow(unused_imports)]
@@ -565,6 +573,10 @@ mod header_words {
             }
         }
         impl Eq for HeaderWords {}
+        impl typekin::proof::Published for HeaderWords {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for HeaderWords {}
     };
 }
 #[allow(unused_imports)]

@@ -926,6 +926,10 @@ mod reply_payload_limit {
                 return *self >= ReplyPayloadLimit::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for ReplyPayloadLimit {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for ReplyPayloadLimit {}
     };
 }
 #[allow(unused_imports)]

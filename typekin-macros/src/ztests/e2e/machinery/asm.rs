@@ -1,6 +1,6 @@
 //! The assembly fixture crate. Every `asm_case_*.rs` is one of its modules;
 //! one crate is built per target and opt-level, once per test run, under
-//! `target/typekin-fixtures/`, and each test compares its own case's probes
+//! [`fixture_root`], and each test compares its own case's probes
 //! symbol by symbol.
 //!
 //! A probe is an `#[unsafe(no_mangle)]`, `#[inline(never)]` function whose
@@ -30,7 +30,10 @@ use crate::{
     exe,
     fixture_cargo,
     fixture_root,
+    nightly_toolchain,
+    seed_lock,
     typekin_crate,
+    write_if_changed,
 };
 
 /// A module of the assembly fixture crate.
@@ -394,11 +397,10 @@ impl fmt::Display for Build {
 }
 
 impl Build {
-    /// Writes the crate `name` holding `cases` under
-    /// `target/typekin-fixtures/` and builds it for `target` (the host when
-    /// `None`) at `opt_level`. A cross target is compiled to one relocatable
-    /// object and never linked, so it needs no cross linker or target C
-    /// library.
+    /// Writes the crate `name` holding `cases` under [`fixture_root`] and
+    /// builds it for `target` (the host when `None`) at `opt_level`. A cross
+    /// target is compiled to one relocatable object and never linked, so it
+    /// needs no cross linker or target C library.
     pub fn new(
         name: &str,
         cases: &[&AsmCase],
@@ -435,10 +437,11 @@ impl Build {
             &directory.join("src").join("main.rs"),
             &main_source(cases),
         );
+        seed_lock(directory);
 
         let mut command = fixture_cargo();
         command
-            .arg("+nightly")
+            .arg(nightly_toolchain())
             .arg(if target.is_some() { "rustc" } else { "build" })
             .args([
                 "--offline",
@@ -667,24 +670,6 @@ fn main() {
     return result;
 }
 
-/// Leaves unchanged files untouched so cargo can reuse its results.
-fn write_if_changed(
-    path: &Path,
-    content: &str,
-) {
-    if std::fs::read_to_string(path).is_ok_and(|it| it == content) {
-        return;
-    }
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).unwrap_or_else(|error| {
-            panic!("cannot create {}: {error}", parent.display())
-        });
-    }
-    std::fs::write(path, content).unwrap_or_else(|error| {
-        panic!("cannot write {}: {error}", path.display())
-    });
-}
-
 /// Cross-target objects need LLVM's tools: the host's GNU binutils read only
 /// the host architecture.
 fn is_object(binary: &Path) -> bool {
@@ -711,16 +696,12 @@ fn llvm_tool(name: &str) -> PathBuf {
 /// `<sysroot>/lib/rustlib/<host>/bin` of the nightly toolchain.
 static LLVM_TOOLS: LazyLock<PathBuf> = LazyLock::new(|| {
     let mut sysroot = Command::new("rustc");
-    sysroot.args([
-        "+nightly",
+    sysroot.arg(nightly_toolchain()).args([
         "--print",
         "sysroot",
     ]);
     let mut version = Command::new("rustc");
-    version.args([
-        "+nightly",
-        "-vV",
-    ]);
+    version.arg(nightly_toolchain()).arg("-vV");
     let version = exe("rustc_version", version);
     let host = version
         .lines()

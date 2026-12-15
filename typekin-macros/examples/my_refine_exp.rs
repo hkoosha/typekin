@@ -2556,6 +2556,10 @@ mod volume {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Volume {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Volume {}
     };
 }
 #[allow(unused_imports)]
@@ -5134,6 +5138,10 @@ mod level {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Level {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Level {}
     };
 }
 #[allow(unused_imports)]
@@ -7656,6 +7664,10 @@ mod prime {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Prime {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Prime {}
     };
 }
 #[allow(unused_imports)]
@@ -10296,6 +10308,10 @@ mod small_prime {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for SmallPrime {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for SmallPrime {}
     };
 }
 #[allow(unused_imports)]
@@ -10918,8 +10934,15 @@ mod percent {
         impl Make for Percent {}
         impl Seal for Prime {
             #[inline(always)]
+            #[track_caller]
             fn conv_percent(self) -> u8 {
-                return <Prime>::raw(self) as u8;
+                let raw = <Prime>::raw(self) as u8;
+                if !typekin::proof::vouched::<Prime>()
+                    && !<Percent>::is_valid(raw)
+                {
+                    core::panic!("Percent: value not in ..=100")
+                }
+                return raw;
             }
         }
         impl Make for Prime {
@@ -10940,8 +10963,15 @@ mod percent {
         }
         impl Seal for Volume {
             #[inline(always)]
+            #[track_caller]
             fn conv_percent(self) -> u8 {
-                return <Volume>::raw(self) as u8;
+                let raw = <Volume>::raw(self) as u8;
+                if !typekin::proof::vouched::<Volume>()
+                    && !<Percent>::is_valid(raw)
+                {
+                    core::panic!("Percent: value not in ..=100")
+                }
+                return raw;
             }
         }
         impl Make for Volume {
@@ -12111,31 +12141,35 @@ mod percent {
                 });
             }
             #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_0: () = Self::within_check(
-                <Prime>::WITHIN_TABLE,
-                <Prime>::WITHIN_RAW.0,
-                <Prime>::WITHIN_FORM,
-                <Prime>::WITHIN_NO_FORM,
-                (
-                    "Prime not within Percent: value outside u8: ",
-                    "Prime not within Percent: value not in ..=100: ",
-                    "cannot prove Prime within Percent: ",
-                    "cannot prove Prime within Percent: steps above the subdomain proof budget of 65536: ",
-                ),
-            );
+            const TYPEKIN_WITHIN_PROOF_0: () = {
+                Self::within_check(
+                    <Prime>::WITHIN_TABLE,
+                    <Prime>::WITHIN_RAW.0,
+                    <Prime>::WITHIN_FORM,
+                    <Prime>::WITHIN_NO_FORM,
+                    (
+                        "Prime not within Percent: value outside u8: ",
+                        "Prime not within Percent: value not in ..=100: ",
+                        "cannot prove Prime within Percent: ",
+                        "cannot prove Prime within Percent: steps above the subdomain proof budget of 65536: ",
+                    ),
+                )
+            };
             #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_1: () = Self::within_check(
-                <Volume>::WITHIN_TABLE,
-                <Volume>::WITHIN_RAW.0,
-                <Volume>::WITHIN_FORM,
-                <Volume>::WITHIN_NO_FORM,
-                (
-                    "Volume not within Percent: value outside u8: ",
-                    "Volume not within Percent: value not in ..=100: ",
-                    "cannot prove Volume within Percent: ",
-                    "cannot prove Volume within Percent: steps above the subdomain proof budget of 65536: ",
-                ),
-            );
+            const TYPEKIN_WITHIN_PROOF_1: () = {
+                Self::within_check(
+                    <Volume>::WITHIN_TABLE,
+                    <Volume>::WITHIN_RAW.0,
+                    <Volume>::WITHIN_FORM,
+                    <Volume>::WITHIN_NO_FORM,
+                    (
+                        "Volume not within Percent: value outside u8: ",
+                        "Volume not within Percent: value not in ..=100: ",
+                        "cannot prove Volume within Percent: ",
+                        "cannot prove Volume within Percent: steps above the subdomain proof budget of 65536: ",
+                    ),
+                )
+            };
             const fn within_check(
                 table: Option<[bool; 256]>,
                 signed: bool,
@@ -13457,6 +13491,10 @@ mod percent {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Percent {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Percent {}
     };
 }
 #[allow(unused_imports)]

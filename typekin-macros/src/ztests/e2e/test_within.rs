@@ -171,13 +171,14 @@ mod typekin_friends {
         let _ = Sparse::of(three);
     }
 
+    /// `Small` does not vouch for its domain (`unsafe_code = deny`), so
+    /// the check its domain implies still runs.
     #[test]
-    fn check_the_friend_implies_is_skipped() {
+    #[should_panic(expected = "Sparse: value not in 1..10 & !{3}")]
+    fn check_an_unvouched_friend_implies_runs() {
         let outside = small_outside(200);
 
-        let sparse = Sparse::of(outside);
-
-        assert_eq!(sparse.raw(), 200, "{outside:?}");
+        let _ = Sparse::of(outside);
     }
 
     #[test]
@@ -224,12 +225,12 @@ mod typekin_friends {
     }
 
     #[test]
-    fn try_of_skips_a_check_the_friend_implies() {
+    fn try_of_reports_a_check_an_unvouched_friend_implies() {
         let outside = small_outside(200);
 
         let sparse = Sparse::try_of(outside);
 
-        assert_eq!(sparse.map(Sparse::raw), Ok(200), "{outside:?}");
+        assert_eq!(sparse.unwrap_err(), 200, "{outside:?}");
     }
 }
 
@@ -371,13 +372,14 @@ mod via_friends {
         assert_eq!(sparse.raw(), 2, "{tally:?}");
     }
 
+    /// `Small` does not vouch for its domain, so `via` it runs every
+    /// check.
     #[test]
-    fn typekin_friend_skips_what_its_via_type_implies() {
+    #[should_panic(expected = "SparseTally: value not in 1..10 & !{3}")]
+    fn typekin_friend_runs_what_an_unvouched_via_type_implies() {
         let tally = Tally(200);
 
-        let sparse = SparseTally::of(tally);
-
-        assert_eq!(sparse.raw(), 200, "{tally:?}");
+        let _ = SparseTally::of(tally);
     }
 
     #[test]
@@ -456,12 +458,12 @@ mod table_tiers {
     }
 
     #[test]
-    fn typekin_friend_into_a_128_bit_target_skips_what_it_implies() {
+    #[should_panic(expected = "HugeSparse: value not in 1..10")]
+    fn typekin_friend_into_a_128_bit_target_runs_what_an_unvouched_source_implies()
+     {
         let outside = small_outside(200);
 
-        let huge = HugeSparse::of(outside);
-
-        assert_eq!(huge.raw(), 200, "{outside:?}");
+        let _ = HugeSparse::of(outside);
     }
 
     #[test]
@@ -480,5 +482,73 @@ mod table_tiers {
         let indexed = Indexed::try_of(reach);
 
         assert_eq!(indexed.unwrap_err(), 9, "{reach:?}");
+    }
+}
+
+/// Sources that do not vouch for their published domain
+/// (`typekin::proof`): a hand-written look-alike and a genuine type under
+/// `unsafe_code = deny`. Targets validate their values instead of trusting
+/// the published domain.
+#[cfg(test)]
+mod unvouched {
+    use super::*;
+
+    #[test]
+    fn a_generated_type_under_allow_vouches() {
+        assert!(typekin::proof::vouched::<Centile>());
+    }
+
+    #[test]
+    fn a_generated_type_under_deny_does_not_vouch() {
+        assert!(!typekin::proof::vouched::<DeniedLevel>());
+    }
+
+    #[test]
+    fn a_look_alike_does_not_vouch() {
+        assert!(!typekin::proof::vouched::<LookAlike>());
+    }
+
+    #[test]
+    fn within_converts_an_honest_look_alike() {
+        let honest = LookAlike(42);
+
+        let present = Present::of(honest);
+
+        assert_eq!(present.raw(), 42, "{honest:?}");
+    }
+
+    #[test]
+    #[should_panic(expected = "Present: value not in 1..=100")]
+    fn within_validates_a_lying_look_alike() {
+        let lying = LookAlike(0);
+
+        let _ = Present::of(lying);
+    }
+
+    #[test]
+    fn typekin_friend_rejects_a_lying_look_alike() {
+        let lying = LookAlike(200);
+
+        let share = Share::try_of(lying);
+
+        assert_eq!(share.unwrap_err(), 200, "{lying:?}");
+    }
+
+    #[test]
+    fn rescale_clamps_a_lying_look_alike_into_the_domain() {
+        let lying = LookAlike(250);
+
+        let decile = Decile::rescale(lying);
+
+        assert_eq!(decile.raw(), 10, "{lying:?}");
+    }
+
+    #[test]
+    fn within_converts_a_denied_source() {
+        let level = DeniedLevel::try_make(50).unwrap();
+
+        let level100 = Level100::of(level);
+
+        assert_eq!(level100.raw(), 50, "{level:?}");
     }
 }

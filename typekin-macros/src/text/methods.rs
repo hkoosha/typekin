@@ -54,8 +54,9 @@ pub(crate) struct TextSite {
     pub(crate) build: TokenStream,
     /// The rebuild after an append where it checks only the appended part:
     /// an expression over `__value`, the `String`, whose first `__base`
-    /// bytes were the text, giving the `Result`. `None` rebuilds by
-    /// `build`.
+    /// bytes were the text of `self`, giving the `Result`. `None` rebuilds
+    /// by `build`. Only an appending edit, which consumed a valid `self`
+    /// and measured `__base` itself, may use it.
     pub(crate) appended: Option<TokenStream>,
     /// The error of the edits.
     pub(crate) error: TokenStream,
@@ -137,18 +138,13 @@ impl TextSite {
         }
     }
 
-    /// The edits. Each `String` method is called in the function itself,
-    /// not in a closure, so `#[track_caller]` reports the caller when it
-    /// panics.
-    fn edits(
+    /// The appending edits (`try_push`, `try_push_str`), which rebuild
+    /// through the site's `appended` where it has one.
+    fn appending_edits(
         &self,
         name: impl Fn(FnName) -> Ident,
         out: &mut TokenStream,
     ) {
-        let take = &self.take;
-        let build = &self.build;
-        let error = &self.error;
-        let visibility = &self.visibility;
         self.edit(
             name(FnName::Push),
             quote! { , __character: ::core::primitive::char },
@@ -165,6 +161,32 @@ impl TextSite {
             true,
             out,
         );
+    }
+
+    /// The appending edits alone, for a wrapper that overrides the
+    /// runtime's defaults with its own `appended` rebuild.
+    pub(crate) fn appends(
+        &self,
+        name: impl Fn(Form, FnName) -> Ident,
+    ) -> TokenStream {
+        let mut methods = TokenStream::new();
+        self.appending_edits(|it| name(Form::Try, it), &mut methods);
+        return methods;
+    }
+
+    /// The edits. Each `String` method is called in the function itself,
+    /// not in a closure, so `#[track_caller]` reports the caller when it
+    /// panics.
+    fn edits(
+        &self,
+        name: impl Fn(FnName) -> Ident,
+        out: &mut TokenStream,
+    ) {
+        let take = &self.take;
+        let build = &self.build;
+        let error = &self.error;
+        let visibility = &self.visibility;
+        self.appending_edits(&name, out);
         self.edit(
             name(FnName::Insert),
             quote! { , __index: ::core::primitive::usize, __character: ::core::primitive::char },

@@ -575,18 +575,16 @@ fn counter(variant: Variant) -> TokenStream {
 /// `Text`, `TextString`, and `TextEdit`: the text family's methods
 /// (`text::methods`) as default methods, on the `&str` every owner lends
 /// (`as_str`), and on the `String` a `String` text lends (`as_string`) or
-/// gives up (`Typekin::raw`), rebuilt through `try_construct`, or after an
-/// append through `try_construct_appended`. `Text` needs no feature; the
-/// other two need `alloc`.
+/// gives up (`Typekin::raw`), rebuilt through `try_construct`, which
+/// validates the whole `String`. `Text` needs no feature; the other two
+/// need `alloc`.
 fn text(variant: Variant) -> TokenStream {
     let site = TextSite {
         take: quote! { Typekin::raw(self) },
         read: quote! { <Self as TextString>::as_string(self) },
         text: quote! { <Self as Text>::as_str(self) },
         build: quote! { Self::try_construct },
-        appended: Some(
-            quote! { Self::try_construct_appended(__value, __base) },
-        ),
+        appended: None,
         error: quote! { Self::Error },
         visibility: None,
         konst: None,
@@ -615,16 +613,9 @@ fn text(variant: Variant) -> TokenStream {
         `String`, read.");
     let edit_doc = doc("A text wrapper's checked edits: each takes the \
         `String`, edits it, and validates the result through \
-        `try_construct`, or after an append through \
-        `try_construct_appended`.");
-    let appended_doc = doc("`try_construct` of `__value`, a `String` whose \
-        first `__appended_from` bytes are the text of a valid wrapper and the \
-        rest was appended to it, with `try_construct`'s result and error. \
-        The default validates the whole `String`; typekin overrides it where \
-        the validation is only declarative constraints, checking the new \
-        length and the characters from `__appended_from` on. `try_push` and \
-        `try_push_str` call it; a hand-written override must agree with \
-        `try_construct`.");
+        `try_construct`. A wrapper whose validation is only declarative \
+        constraints overrides `try_push` and `try_push_str` to check only \
+        the length and what they append.");
     let as_string_doc = doc("The `String` this text holds.");
     return quote! {
         #text_doc
@@ -647,15 +638,6 @@ fn text(variant: Variant) -> TokenStream {
         #edit_doc
         #[cfg(feature = "alloc")]
         pub trait TextEdit: TextString {
-            #appended_doc
-            #[inline(always)]
-            fn try_construct_appended(
-                __value: ::alloc::string::String,
-                __appended_from: ::core::primitive::usize,
-            ) -> ::core::result::Result<Self, Self::Error> {
-                return Self::try_construct(__value);
-            }
-
             #edits
         }
     };

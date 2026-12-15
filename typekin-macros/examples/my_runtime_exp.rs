@@ -277,6 +277,10 @@ mod port {
                 };
             }
         }
+        impl typekin::rt::proof::Published for Port {
+            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::rt::proof::Vouched for Port {}
     };
 }
 #[allow(unused_imports)]
@@ -994,6 +998,10 @@ mod count {
         impl typekin::rt::TypekinCore for Count {
             type Operations = typekin::rt::DefaultUnsignedCore;
         }
+        impl typekin::rt::proof::Published for Count {
+            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::rt::proof::Vouched for Count {}
         impl typekin::rt::Aspects for Count {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
@@ -1601,6 +1609,10 @@ mod retries {
         impl typekin::rt::TypekinCore for Retries {
             type Operations = typekin::rt::MapOps;
         }
+        impl typekin::rt::proof::Published for Retries {
+            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::rt::proof::Vouched for Retries {}
     };
 }
 #[allow(unused_imports)]
@@ -2130,6 +2142,10 @@ mod ticket {
             type Operations = typekin::rt::MapOps;
         }
         impl typekin::rt::Counter for Ticket {}
+        impl typekin::rt::proof::Published for Ticket {
+            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::rt::proof::Vouched for Ticket {}
     };
 }
 #[allow(unused_imports)]
@@ -3073,14 +3089,27 @@ mod tag {
         }
         impl typekin::rt::TextEdit for Tag {
             #[inline(always)]
-            fn try_construct_appended(
-                value: String,
-                appended_from: usize,
-            ) -> Result<Self, Self::Error> {
-                return match Self::typekin_check_from(
-                    value.as_str(),
-                    appended_from,
-                ) {
+            fn try_push(
+                self,
+                character: char,
+            ) -> Result<Self, ()> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push(character);
+                return match Self::typekin_check_from(value.as_str(), base) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn try_push_str(
+                self,
+                text: &str,
+            ) -> Result<Self, ()> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push_str(text);
+                return match Self::typekin_check_from(value.as_str(), base) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -3257,6 +3286,10 @@ mod tag {
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::rt::proof::Published for Tag {
+            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::rt::proof::Vouched for Tag {}
     };
 }
 #[allow(unused_imports)]
@@ -3861,6 +3894,10 @@ mod perm {
         impl typekin::rt::TypekinCore for PermValue {
             type Operations = typekin::rt::UnsignedBitOps;
         }
+        impl typekin::rt::proof::Published for PermValue {
+            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::rt::proof::Vouched for PermValue {}
         impl typekin::rt::Aspects for PermValue {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
@@ -4234,6 +4271,10 @@ mod frame {
                 return self.0;
             }
         }
+        impl typekin::rt::proof::Published for Frame {
+            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::rt::proof::Vouched for Frame {}
         #[must_use]
         #[inline(always)]
         const fn typekin_packed_valid(raw: u8) -> bool {

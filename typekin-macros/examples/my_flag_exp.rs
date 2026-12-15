@@ -1249,6 +1249,10 @@ mod my_flag {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for MyFlags {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for MyFlags {}
         impl MyFlags {
             #[allow(non_upper_case_globals)]
             pub const Z: Self = Self::_or_panic(MyFlag::Z as u128);

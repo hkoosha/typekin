@@ -945,6 +945,47 @@ mod appending_rt {
 
         let _ = token + "-En";
     }
+
+    #[test]
+    fn try_construct_rejects_an_invalid_prefix() {
+        let raw = String::from("A!da Lovelace");
+
+        let constructed =
+            <RtDisplayName as Typekin>::try_construct(raw.clone());
+
+        let made = RtDisplayName::try_from_str(&raw);
+        assert_eq!(constructed, made);
+        assert_eq!(
+            constructed,
+            Err(RtDisplayNameError::Chars {
+                character: '!',
+                offset: 1,
+            }),
+        );
+    }
+
+    #[test]
+    fn qualified_trait_push_reports_the_offset_in_the_whole_text() {
+        let (base, appended) = ("Ada", '!');
+        let name = RtDisplayName::try_from_str(base).unwrap();
+
+        let pushed = <RtDisplayName as TextEdit>::try_push(name, appended);
+
+        let made = RtDisplayName::try_from_str(&format!("{base}{appended}"));
+        assert_eq!(pushed, made);
+        assert_eq!(
+            pushed,
+            Err(RtDisplayNameError::Chars {
+                character: '!',
+                offset: 3,
+            }),
+        );
+    }
+
+    #[test]
+    fn runtime_edits_take_no_raw_string_with_a_checked_prefix() {
+        assert_no_associated_fn!(RtDisplayName, try_construct_appended);
+    }
 }
 
 /// Generated traits and constants.
@@ -1071,6 +1112,72 @@ mod typekin_friends {
         let initials = Initials::try_of(letters);
 
         assert!(initials.is_err());
+    }
+}
+
+/// `typekin` friends of a source that does not vouch for its published
+/// domain: a look-alike that only implements `Published`, and a text type
+/// under `unsafe_code = deny`.
+#[cfg(test)]
+mod unvouched_sources {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "Caption: friend value rejected by len, chars")]
+    fn of_validates_a_lookalike_value() {
+        let lookalike = WordLookalike(String::from("NOT A WORD!"));
+
+        let _ = Caption::of(lookalike);
+    }
+
+    #[test]
+    fn try_of_rejects_a_lookalike_value() {
+        let lookalike = WordLookalike(String::from("NOT A WORD!"));
+
+        let caption = Caption::try_of(lookalike);
+
+        assert!(caption.is_err());
+    }
+
+    #[test]
+    fn of_builds_an_honest_lookalike_value() {
+        let lookalike = WordLookalike(String::from("hello"));
+
+        let caption = Caption::of(lookalike);
+
+        assert_eq!(caption.as_str(), "hello");
+    }
+
+    #[test]
+    fn denied_source_converts() {
+        let word = DeniedWord::try_from_str("hello").unwrap();
+
+        let caption = Caption::of(word);
+
+        assert_eq!(caption.as_str(), "hello");
+    }
+
+    #[test]
+    fn try_of_validates_a_denied_source() {
+        let outside = denied_word_outside("NOT A WORD!");
+
+        let caption = Caption::try_of(outside);
+
+        assert!(caption.is_err());
+    }
+
+    #[test]
+    fn denied_source_does_not_vouch() {
+        let vouched = typekin::proof::vouched::<DeniedWord>();
+
+        assert!(!vouched);
+    }
+
+    #[test]
+    fn allowed_source_vouches() {
+        let vouched = typekin::proof::vouched::<Word>();
+
+        assert!(vouched);
     }
 }
 

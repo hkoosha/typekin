@@ -1,7 +1,7 @@
 # ADR 0029: Packed records
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: unvouched wrapper fields masked and validated)
 - Related: `typekin-macros/src/packed.rs` (`Cfg`, `Maker`, `PackedFlag`, `PackedName`, `fit_proof`, `non_zero_proof`,
   `integral_cfg`, `reject_integral_flags`), `typekin-macros/src/integral/maker.rs` (`ekran_with`),
   `typekin-macros/examples/my_packed.rs`, `typekin-macros/src/ztests/e2e/test_packed.rs`,
@@ -81,11 +81,14 @@ pub struct PageHeader {
 - `make` takes the generated `{Type}Values` struct (named arguments; `value_name = Name` renames it), `fields()` returns
   it, and every field gets a getter and a `with_{field}` setter. A field whose name collides with a generated function
   (`raw`, `try_make`, `within_read`, `make`, `fields`, a setter) is an error.
-- **`make` and `with_*` never validate.** Every field value is already valid for its type, and each wrapper type's
-  values are proven to fit their window, so they build behind a `debug_assert!` of the record's validation
-  (`Check::DebugOnly`), through the same safe storage path as every other constructor. Unsigned wrapper fields are
-  written without a mask, since their fit is proven; signed ones mask off their sign extension. `make` then compiles to
-  the code of the hand-written version.
+- **`make` and `with_*` never validate vouched fields.** Every field value is already valid for its type, and each
+  wrapper type's values are proven to fit their window, so they build behind a `debug_assert!` of the record's
+  validation (`Check::DebugOnly`), through the same safe storage path as every other constructor. Unsigned wrapper
+  fields are written without a mask, since their fit is proven; signed ones mask off their sign extension. `make` then
+  compiles to the code of the hand-written version.
+- **Unvouched wrapper fields** (`unsafe_code = deny`, or a look-alike; ADR 0026) are not trusted to fit: their value is
+  masked to its window on encode, and `make` and the setters then validate the record in release builds, panicking
+  with the record's ingress message. Only vouched fields count for `with = non_zero` (below).
 - **Raw ingress validates** (`try_make`, Serde) through one generated callback, `__typekin_packed_valid`: unclaimed bits
   first, then each wrapper field's `try_make`.
 - **Getters re-check.** A wrapper field is read through its type's `within_read` (ADR 0026), which validates as
@@ -110,10 +113,10 @@ pub struct PageHeader {
   - A field type with neither a form nor a usable table (`valid` callbacks, for one; ADR 0026) fails with its
     `WITHIN_NO_FORM` reason, so such a field's window must be exactly as wide as its raw type.
 - **`with = non_zero`** is opt-in. The record is then stored as `NonZero`, validation also rejects zero, and a constant
-  proves that some wrapper field excludes zero, by its table where it publishes one, else by its form
-  (`cannot prove non_zero for PageHeader: every field admits zero`). A record with only `bool` and primitive fields is
-  an error at the flag. `try_make`'s unchecked `NonZero` construction never depends on the proof, since validation
-  rejects zero; the proof only guarantees that `make` cannot panic.
+  proves that some vouched wrapper field excludes zero, by its table where it publishes one, else by its form
+  (`cannot prove non_zero for Flags: no field vouched for excludes zero`). A record with only `bool` and primitive
+  fields is an error at the flag. `try_make`'s unchecked `NonZero` construction never depends on the proof, since
+  validation rejects zero; the proof only guarantees that `make` cannot panic.
 
 ### Configuration
 

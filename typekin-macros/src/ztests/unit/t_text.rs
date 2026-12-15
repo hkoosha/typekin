@@ -37,20 +37,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unsafe_code_at_the_key() {
-        let input = "unsafe_code = deny";
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-
-        assert_eq!(error.to_string(), "`text` does not support `unsafe_code`");
-        assert_eq!(
-            error.span().start().column,
-            input.find("unsafe_code").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
     fn default_rejects_a_validation_callback_at_the_derive() {
         let input = "valid = is_slug";
         let source = "#[derive(Clone, Default)] struct Slug(String);";

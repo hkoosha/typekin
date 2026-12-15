@@ -39,6 +39,7 @@ use crate::integral::profile::{
     RuntimeArith,
     Slot,
 };
+use crate::integral::proof::Proving;
 use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::rt::rows::MathOps;
 use crate::zmachinery::zz_friend::{
@@ -841,8 +842,8 @@ impl Maker {
         if slot.arithmetic == Arithmetic::Saturating {
             return true;
         }
-        return !self.slot_proven(operator, slot)
-            && !self.checked_slot_proven(operator, slot)
+        return !self.slot_proven(operator, slot, Proving::Accepted)
+            && !self.checked_slot_proven(operator, slot, Proving::Accepted)
             && !self.has_check_free(operator, slot);
     }
 
@@ -869,7 +870,7 @@ impl Maker {
             self.output_of(slot, true, false, Translation::Pass).ty();
         let doc = self.proof_doc(
             self.ctx.cfg.validation.has_validation() && !body.fails,
-            || self.checked_slot_proven(operator, slot),
+            |view| self.checked_slot_proven(operator, slot, view),
         );
         let result = self.checked_result(slot, &body, true, helpers);
         let FnAttrs { track_caller, .. } =
@@ -1456,6 +1457,7 @@ impl Maker {
             .expect("friend types remain valid after target lowering"),
             capabilities,
             conversion,
+            conversion_panics: self.within_checks_unvouched(friend),
             seal_cfg,
             capability_cfgs,
             doc,
@@ -1525,7 +1527,8 @@ impl Maker {
         friend: &Friend,
     ) -> bool {
         if friend.has(Capability::Within) {
-            return self.storage.write_panics();
+            return self.storage.write_panics()
+                || self.within_checks_unvouched(friend);
         }
         return match self.fixed_form() {
             None => self.rejecting_write_panics(),

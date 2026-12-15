@@ -7,8 +7,11 @@
 //! (the runtime's `fail`), written out here; the probes that panic take their
 //! caller's location (`#[track_caller]`, so the Rust ABI). The code stays safe
 //! (`unsafe_code = deny`) on primitive storage: the domains admit zero. The
-//! exception, `GaugeEnum`, is an enum-storage `Rescale` target: its map
-//! equals `GaugeHalf`'s with the steps clamped, which `GaugeHalf`'s lacks.
+//! exceptions: `Gauge`, the `Rescale` source, keeps `unsafe_code = allow`,
+//! so it vouches for its hull (`typekin::proof::Vouched`) and its targets
+//! map without clamping; and `GaugeEnum`, an enum-storage `Rescale` target,
+//! whose map equals `GaugeHalf`'s with the steps clamped, which
+//! `GaugeHalf`'s lacks.
 
 use typekin::rt::prelude::*;
 
@@ -25,7 +28,8 @@ pub struct Turn(u16);
 #[typekin::float(domain = 0.0..=1.0, math = std, with = rt)]
 pub struct Share(f64);
 
-#[typekin::integral(domain = ..=200, unsafe_code = deny)]
+/// Vouches for its hull (`unsafe_code = allow`, the default).
+#[typekin::integral(domain = ..=200)]
 pub struct Gauge(u8);
 
 #[typekin::integral(

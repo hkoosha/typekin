@@ -1146,6 +1146,10 @@ mod volume {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Volume {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Volume {}
     };
 }
 #[allow(unused_imports)]
@@ -2330,6 +2334,10 @@ mod balance {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Balance {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Balance {}
     };
 }
 #[allow(unused_imports)]

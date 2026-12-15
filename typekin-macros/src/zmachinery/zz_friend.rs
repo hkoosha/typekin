@@ -771,6 +771,9 @@ pub(crate) struct ProtocolFriend {
     /// Keyed by trait name: today's impl order.
     pub(crate) capabilities: BTreeMap<Ident, Capability>,
     pub(crate) conversion: Option<TokenStream>,
+    /// Whether the seal conversion can panic: a `Within` friend's that
+    /// validates a source that does not vouch for its domain.
+    pub(crate) conversion_panics: bool,
     pub(crate) seal_cfg: TokenStream,
     pub(crate) capability_cfgs: BTreeMap<Capability, TokenStream>,
     /// The `make` doc of a friend that does not construct through
@@ -1116,6 +1119,7 @@ pub(crate) fn emit_protocol(protocol: Protocol) -> EmittedProtocol {
             &header,
             &protocol.target,
             &TokenStream::new(),
+            false,
             body,
             &mut out.tokens,
         );
@@ -1209,12 +1213,14 @@ fn emit_capability_declaration(
     };
 }
 
-/// Target seal (no cfg) and friend seal impls share one shape.
+/// Target seal (no cfg) and friend seal impls share one shape; `panics`:
+/// whether the conversion can panic.
 fn emit_seal_impl(
     protocol: &Protocol,
     header: &ProtocolHeader,
     ty: &dyn ToTokens,
     cfg: &TokenStream,
+    panics: bool,
     body: &TokenStream,
     out: &mut TokenStream,
 ) {
@@ -1227,12 +1233,14 @@ fn emit_seal_impl(
     let seal = protocol.seal_path(header);
     let conversion = protocol.conversion_name();
     let relation = &protocol.relation;
+    let FnAttrs { track_caller, .. } = FnAttrs::of(panics, Output::Unmarked);
 
     quote_into! { out =>
         #cfg
         #konst impl #parameters #seal for #ty
         #where_clause {
             #[inline(always)]
+            #track_caller
             fn #conversion(self) -> #relation {
                 #body
             }
@@ -1572,6 +1580,7 @@ fn emit_protocol_friend(
             header,
             &friend.ty,
             &friend.seal_cfg,
+            friend.conversion_panics,
             body,
             &mut out.tokens,
         );

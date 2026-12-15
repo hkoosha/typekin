@@ -2598,6 +2598,10 @@ mod percent {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Percent {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Percent {}
     };
 }
 #[allow(unused_imports)]
@@ -5137,6 +5141,10 @@ mod port {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Port {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Port {}
     };
 }
 #[allow(unused_imports)]
@@ -5909,8 +5917,15 @@ mod byte {
         impl Make for Byte {}
         impl Seal for Percent {
             #[inline(always)]
+            #[track_caller]
             fn conv_byte(self) -> u16 {
-                return <Percent>::raw(self) as u16;
+                let raw = <Percent>::raw(self) as u16;
+                if !typekin::proof::vouched::<Percent>()
+                    && !<Byte>::is_valid(raw)
+                {
+                    core::panic!("Byte: value not in ..=255")
+                }
+                return raw;
             }
         }
         impl Make for Percent {
@@ -5931,9 +5946,16 @@ mod byte {
         }
         impl Seal for Reading {
             #[inline(always)]
+            #[track_caller]
             fn conv_byte(self) -> u16 {
-                return <Percent>::raw(<Self as Into<Percent>>::into(self))
-                    as u16;
+                let raw =
+                    <Percent>::raw(<Self as Into<Percent>>::into(self)) as u16;
+                if !typekin::proof::vouched::<Percent>()
+                    && !<Byte>::is_valid(raw)
+                {
+                    core::panic!("Byte: value not in ..=255")
+                }
+                return raw;
             }
         }
         impl Make for Reading {
@@ -7118,31 +7140,35 @@ mod byte {
                 });
             }
             #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_0: () = Self::within_check(
-                <Percent>::WITHIN_TABLE,
-                <Percent>::WITHIN_RAW.0,
-                <Percent>::WITHIN_FORM,
-                <Percent>::WITHIN_NO_FORM,
-                (
-                    "Percent not within Byte: value outside u16: ",
-                    "Percent not within Byte: value not in ..=255: ",
-                    "cannot prove Percent within Byte: ",
-                    "cannot prove Percent within Byte: steps above the subdomain proof budget of 65536: ",
-                ),
-            );
+            const TYPEKIN_WITHIN_PROOF_0: () = {
+                Self::within_check(
+                    <Percent>::WITHIN_TABLE,
+                    <Percent>::WITHIN_RAW.0,
+                    <Percent>::WITHIN_FORM,
+                    <Percent>::WITHIN_NO_FORM,
+                    (
+                        "Percent not within Byte: value outside u16: ",
+                        "Percent not within Byte: value not in ..=255: ",
+                        "cannot prove Percent within Byte: ",
+                        "cannot prove Percent within Byte: steps above the subdomain proof budget of 65536: ",
+                    ),
+                )
+            };
             #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_1: () = Self::within_check(
-                <Percent>::WITHIN_TABLE,
-                <Percent>::WITHIN_RAW.0,
-                <Percent>::WITHIN_FORM,
-                <Percent>::WITHIN_NO_FORM,
-                (
-                    "Reading via Percent not within Byte: value outside u16: ",
-                    "Reading via Percent not within Byte: value not in ..=255: ",
-                    "cannot prove Reading via Percent within Byte: ",
-                    "cannot prove Reading via Percent within Byte: steps above the subdomain proof budget of 65536: ",
-                ),
-            );
+            const TYPEKIN_WITHIN_PROOF_1: () = {
+                Self::within_check(
+                    <Percent>::WITHIN_TABLE,
+                    <Percent>::WITHIN_RAW.0,
+                    <Percent>::WITHIN_FORM,
+                    <Percent>::WITHIN_NO_FORM,
+                    (
+                        "Reading via Percent not within Byte: value outside u16: ",
+                        "Reading via Percent not within Byte: value not in ..=255: ",
+                        "cannot prove Reading via Percent within Byte: ",
+                        "cannot prove Reading via Percent within Byte: steps above the subdomain proof budget of 65536: ",
+                    ),
+                )
+            };
             const fn within_check(
                 table: Option<[bool; 256]>,
                 signed: bool,
@@ -8468,6 +8494,10 @@ mod byte {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Byte {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Byte {}
     };
 }
 #[allow(unused_imports)]
@@ -8953,8 +8983,15 @@ mod positive {
         }
         impl Seal for Port {
             #[inline(always)]
+            #[track_caller]
             fn conv_positive(self) -> u16 {
-                return <Port>::raw(self) as u16;
+                let raw = <Port>::raw(self) as u16;
+                if !typekin::proof::vouched::<Port>()
+                    && !<Positive>::is_valid(raw)
+                {
+                    core::panic!("Positive: value not in 1..")
+                }
+                return raw;
             }
         }
         impl Make for Port {
@@ -10173,18 +10210,20 @@ mod positive {
                 });
             }
             #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_0: () = Self::within_check(
-                <Port>::WITHIN_TABLE,
-                <Port>::WITHIN_RAW.0,
-                <Port>::WITHIN_FORM,
-                <Port>::WITHIN_NO_FORM,
-                (
-                    "Port not within Positive: value outside u16: ",
-                    "Port not within Positive: value not in 1..: ",
-                    "cannot prove Port within Positive: ",
-                    "cannot prove Port within Positive: steps above the subdomain proof budget of 65536: ",
-                ),
-            );
+            const TYPEKIN_WITHIN_PROOF_0: () = {
+                Self::within_check(
+                    <Port>::WITHIN_TABLE,
+                    <Port>::WITHIN_RAW.0,
+                    <Port>::WITHIN_FORM,
+                    <Port>::WITHIN_NO_FORM,
+                    (
+                        "Port not within Positive: value outside u16: ",
+                        "Port not within Positive: value not in 1..: ",
+                        "cannot prove Port within Positive: ",
+                        "cannot prove Port within Positive: steps above the subdomain proof budget of 65536: ",
+                    ),
+                )
+            };
             const fn within_check(
                 table: Option<[bool; 256]>,
                 signed: bool,
@@ -11556,6 +11595,10 @@ mod positive {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Positive {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Positive {}
     };
 }
 #[allow(unused_imports)]
@@ -13400,7 +13443,10 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub(self) fn _typekin_0(it: u8) -> Self {
-                if Self::TYPEKIN_IMPLIED_0[0usize] || (it >= 1) & (it <= 100) {
+                if typekin::proof::vouched::<Percent>()
+                    && Self::TYPEKIN_IMPLIED_0[0usize]
+                    || (it >= 1) & (it <= 100)
+                {
                     if let Some(value @ _) = ScoreStorage::typekin_store(it) {
                         return Self(value);
                     }
@@ -13410,7 +13456,10 @@ mod score {
             #[doc(hidden)]
             #[inline(always)]
             pub(self) fn _typekin_try_0(it: u8) -> Result<Self, u8> {
-                if Self::TYPEKIN_IMPLIED_0[0usize] || (it >= 1) & (it <= 100) {
+                if typekin::proof::vouched::<Percent>()
+                    && Self::TYPEKIN_IMPLIED_0[0usize]
+                    || (it >= 1) & (it <= 100)
+                {
                     if let Some(value @ _) = ScoreStorage::typekin_store(it) {
                         return Ok(Self(value));
                     }
@@ -14638,6 +14687,10 @@ mod score {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Score {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Score {}
     };
 }
 #[allow(unused_imports)]

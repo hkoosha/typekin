@@ -2595,6 +2595,10 @@ mod percent {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Percent {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Percent {}
     };
 }
 #[allow(unused_imports)]
@@ -5138,6 +5142,10 @@ mod port {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Port {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Port {}
     };
 }
 #[allow(unused_imports)]
@@ -7508,6 +7516,10 @@ mod spread {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Spread {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Spread {}
     };
 }
 #[allow(unused_imports)]
@@ -10305,6 +10317,10 @@ mod even {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Even {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Even {}
     };
 }
 #[allow(unused_imports)]

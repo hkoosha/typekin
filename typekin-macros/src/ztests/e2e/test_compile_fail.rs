@@ -54,6 +54,11 @@ mod generated_unsafe {
     fn forbidden_unsafe_code_rejects_bitflag_unsafe() {
         assert_rejected(&CHECKED, &FORBIDDEN_BITFLAG_UNSAFE);
     }
+
+    #[test]
+    fn forbidden_unsafe_code_rejects_text_vouching() {
+        assert_rejected(&CHECKED, &FORBIDDEN_TEXT_UNSAFE);
+    }
 }
 
 #[cfg(test)]
@@ -283,6 +288,16 @@ mod within {
     fn within_refutes_a_generic_target_at_check() {
         assert_rejected(&CHECKED, &WITHIN_GENERIC_TARGET_CHECKED);
     }
+
+    #[test]
+    fn checked_within_rejects_an_unvouched_source() {
+        assert_rejected(&CHECKED, &WITHIN_UNVOUCHED_UNDER_CHECKED);
+    }
+
+    #[test]
+    fn within_rejects_a_source_without_published() {
+        assert_rejected(&CHECKED, &WITHIN_UNPUBLISHED_SOURCE);
+    }
 }
 
 #[cfg(test)]
@@ -453,5 +468,31 @@ mod rt {
     #[test]
     fn rt_rescale_rejects_a_generic_target_where_instantiated() {
         assert_rejected(&BUILT, &RT_RESCALE_GENERIC_TARGET);
+    }
+}
+
+/// Negative controls of the rejection check: the fixture's case is rejected
+/// as expected, and its error outside every case must still fail it.
+#[cfg(test)]
+mod harness {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "error outside every case")]
+    fn an_error_outside_every_case_fails_a_rejection() {
+        let checked = check(
+            &ERROR_OUTSIDE_CASES,
+            &rejections(&[&HIDDEN_TUPLE_CONSTRUCTION]),
+        );
+
+        assert_rejected(&checked, &HIDDEN_TUPLE_CONSTRUCTION);
+    }
+
+    #[test]
+    #[should_panic(expected = "error outside every case")]
+    fn an_error_in_another_file_fails_a_rejection() {
+        let checked = check_error_in_another_file();
+
+        assert_rejected(&checked, &HIDDEN_TUPLE_CONSTRUCTION);
     }
 }

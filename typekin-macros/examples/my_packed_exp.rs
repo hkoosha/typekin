@@ -2720,6 +2720,10 @@ mod page_id {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for PageId {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for PageId {}
     };
 }
 #[allow(unused_imports)]
@@ -5289,6 +5293,10 @@ mod version {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Version {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Version {}
     };
 }
 #[allow(unused_imports)]
@@ -6349,6 +6357,10 @@ mod page_state {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for PageStateValue {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for PageStateValue {}
         impl PageStateValue {
             #[allow(non_upper_case_globals)]
             pub const Dirty: Self = Self::_or_panic(PageState::Dirty as u8);
@@ -7104,6 +7116,10 @@ mod page_header {
             }
         }
         impl Eq for PageHeader {}
+        impl typekin::proof::Published for PageHeader {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for PageHeader {}
         #[must_use]
         #[inline(always)]
         const fn typekin_packed_valid(raw: u32) -> bool {
@@ -7149,7 +7165,9 @@ mod page_header {
             pub const fn make(values: PageHeaderValues) -> Self {
                 let raw: u32 = {
                     let _bits = <PageId>::raw(values.id) as u32;
-                    if <PageId>::WITHIN_RAW.0 {
+                    if <PageId>::WITHIN_RAW.0
+                        || !typekin::proof::vouched::<PageId>()
+                    {
                         _bits & 0xff
                     }
                     else {
@@ -7158,7 +7176,9 @@ mod page_header {
                 } << 24
                     | {
                         let _bits = <PageStateValue>::raw(values.state) as u32;
-                        if <PageStateValue>::WITHIN_RAW.0 {
+                        if <PageStateValue>::WITHIN_RAW.0
+                            || !typekin::proof::vouched::<PageStateValue>()
+                        {
                             _bits & 0xff
                         }
                         else {
@@ -7167,7 +7187,9 @@ mod page_header {
                     } << 16
                     | {
                         let _bits = <Version>::raw(values.version) as u32;
-                        if <Version>::WITHIN_RAW.0 {
+                        if <Version>::WITHIN_RAW.0
+                            || !typekin::proof::vouched::<Version>()
+                        {
                             _bits & 0x3f
                         }
                         else {
@@ -7176,6 +7198,16 @@ mod page_header {
                     } << 10
                     | (values.sealed as u32) << 9
                     | (values.data as u8 as u32) << 0;
+                if !(true
+                    && typekin::proof::vouched::<PageId>()
+                    && typekin::proof::vouched::<PageStateValue>()
+                    && typekin::proof::vouched::<Version>())
+                    && !typekin_packed_valid(raw)
+                {
+                    core::panic!(
+                        "PageHeader: value has unclaimed bits set or an invalid field"
+                    )
+                }
                 debug_assert!(
                     typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
@@ -7227,13 +7259,25 @@ mod page_header {
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xffffff | {
                     let _bits = <PageId>::raw(id) as u32;
-                    if <PageId>::WITHIN_RAW.0 {
+                    if <PageId>::WITHIN_RAW.0
+                        || !typekin::proof::vouched::<PageId>()
+                    {
                         _bits & 0xff
                     }
                     else {
                         _bits
                     }
                 } << 24;
+                if !(true
+                    && typekin::proof::vouched::<PageId>()
+                    && typekin::proof::vouched::<PageStateValue>()
+                    && typekin::proof::vouched::<Version>())
+                    && !typekin_packed_valid(raw)
+                {
+                    core::panic!(
+                        "PageHeader: value has unclaimed bits set or an invalid field"
+                    )
+                }
                 debug_assert!(
                     typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
@@ -7273,13 +7317,25 @@ mod page_header {
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xff00ffff | {
                     let _bits = <PageStateValue>::raw(state) as u32;
-                    if <PageStateValue>::WITHIN_RAW.0 {
+                    if <PageStateValue>::WITHIN_RAW.0
+                        || !typekin::proof::vouched::<PageStateValue>()
+                    {
                         _bits & 0xff
                     }
                     else {
                         _bits
                     }
                 } << 16;
+                if !(true
+                    && typekin::proof::vouched::<PageId>()
+                    && typekin::proof::vouched::<PageStateValue>()
+                    && typekin::proof::vouched::<Version>())
+                    && !typekin_packed_valid(raw)
+                {
+                    core::panic!(
+                        "PageHeader: value has unclaimed bits set or an invalid field"
+                    )
+                }
                 debug_assert!(
                     typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
@@ -7321,13 +7377,25 @@ mod page_header {
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xffff03ff | {
                     let _bits = <Version>::raw(version) as u32;
-                    if <Version>::WITHIN_RAW.0 {
+                    if <Version>::WITHIN_RAW.0
+                        || !typekin::proof::vouched::<Version>()
+                    {
                         _bits & 0x3f
                     }
                     else {
                         _bits
                     }
                 } << 10;
+                if !(true
+                    && typekin::proof::vouched::<PageId>()
+                    && typekin::proof::vouched::<PageStateValue>()
+                    && typekin::proof::vouched::<Version>())
+                    && !typekin_packed_valid(raw)
+                {
+                    core::panic!(
+                        "PageHeader: value has unclaimed bits set or an invalid field"
+                    )
+                }
                 debug_assert!(
                     typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
@@ -7353,6 +7421,16 @@ mod page_header {
                 sealed: bool,
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xfffffdff | (sealed as u32) << 9;
+                if !(true
+                    && typekin::proof::vouched::<PageId>()
+                    && typekin::proof::vouched::<PageStateValue>()
+                    && typekin::proof::vouched::<Version>())
+                    && !typekin_packed_valid(raw)
+                {
+                    core::panic!(
+                        "PageHeader: value has unclaimed bits set or an invalid field"
+                    )
+                }
                 debug_assert!(
                     typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
@@ -7379,6 +7457,16 @@ mod page_header {
             ) -> Self {
                 let raw: u32 =
                     self.0.get() & 0xffffff00 | (data as u8 as u32) << 0;
+                if !(true
+                    && typekin::proof::vouched::<PageId>()
+                    && typekin::proof::vouched::<PageStateValue>()
+                    && typekin::proof::vouched::<Version>())
+                    && !typekin_packed_valid(raw)
+                {
+                    core::panic!(
+                        "PageHeader: value has unclaimed bits set or an invalid field"
+                    )
+                }
                 debug_assert!(
                     typekin_packed_valid(raw),
                     "typekin packed record invariant violated",
@@ -7913,65 +8001,69 @@ mod page_header {
         };
         const _: () = {
             if !(false
-                || match <PageId>::WITHIN_TABLE {
-                    Some(table @ _) => {
-                        !table[if <PageId>::WITHIN_RAW.0 { 128 } else { 0 }]
-                    }
-                    None => match <PageId>::WITHIN_FORM {
-                        Some(form @ _) => matches!(
-                            typekin_within_subset(
-                                (1, &[(0, false, 0, false, 0)]),
-                                form,
-                                (false, 0),
-                                (false, 0),
-                            ),
-                            TypekinWithin::Domain(..)
-                        ),
-                        None => false,
-                    },
-                }
-                || match <PageStateValue>::WITHIN_TABLE {
-                    Some(table @ _) => {
-                        !table[if <PageStateValue>::WITHIN_RAW.0 {
-                            128
+                || typekin::proof::vouched::<PageId>()
+                    && match <PageId>::WITHIN_TABLE {
+                        Some(table @ _) => {
+                            !table[if <PageId>::WITHIN_RAW.0 { 128 } else { 0 }]
                         }
-                        else {
-                            0
-                        }]
-                    }
-                    None => match <PageStateValue>::WITHIN_FORM {
-                        Some(form @ _) => matches!(
-                            typekin_within_subset(
-                                (1, &[(0, false, 0, false, 0)]),
-                                form,
-                                (false, 0),
-                                (false, 0),
+                        None => match <PageId>::WITHIN_FORM {
+                            Some(form @ _) => matches!(
+                                typekin_within_subset(
+                                    (1, &[(0, false, 0, false, 0)]),
+                                    form,
+                                    (false, 0),
+                                    (false, 0),
+                                ),
+                                TypekinWithin::Domain(..)
                             ),
-                            TypekinWithin::Domain(..)
-                        ),
-                        None => false,
-                    },
-                }
-                || match <Version>::WITHIN_TABLE {
-                    Some(table @ _) => {
-                        !table[if <Version>::WITHIN_RAW.0 { 128 } else { 0 }]
+                            None => false,
+                        },
                     }
-                    None => match <Version>::WITHIN_FORM {
-                        Some(form @ _) => matches!(
-                            typekin_within_subset(
-                                (1, &[(0, false, 0, false, 0)]),
-                                form,
-                                (false, 0),
-                                (false, 0),
+                || typekin::proof::vouched::<PageStateValue>()
+                    && match <PageStateValue>::WITHIN_TABLE {
+                        Some(table @ _) => {
+                            !table[if <PageStateValue>::WITHIN_RAW.0 {
+                                128
+                            }
+                            else {
+                                0
+                            }]
+                        }
+                        None => match <PageStateValue>::WITHIN_FORM {
+                            Some(form @ _) => matches!(
+                                typekin_within_subset(
+                                    (1, &[(0, false, 0, false, 0)]),
+                                    form,
+                                    (false, 0),
+                                    (false, 0),
+                                ),
+                                TypekinWithin::Domain(..)
                             ),
-                            TypekinWithin::Domain(..)
-                        ),
-                        None => false,
-                    },
-                })
+                            None => false,
+                        },
+                    }
+                || typekin::proof::vouched::<Version>()
+                    && match <Version>::WITHIN_TABLE {
+                        Some(table @ _) => {
+                            !table
+                                [if <Version>::WITHIN_RAW.0 { 128 } else { 0 }]
+                        }
+                        None => match <Version>::WITHIN_FORM {
+                            Some(form @ _) => matches!(
+                                typekin_within_subset(
+                                    (1, &[(0, false, 0, false, 0)]),
+                                    form,
+                                    (false, 0),
+                                    (false, 0),
+                                ),
+                                TypekinWithin::Domain(..)
+                            ),
+                            None => false,
+                        },
+                    })
             {
                 core::panic!(
-                    "cannot prove non_zero for PageHeader: every field admits zero"
+                    "cannot prove non_zero for PageHeader: no field vouched for excludes zero"
                 );
             }
         };

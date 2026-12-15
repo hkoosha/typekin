@@ -302,6 +302,36 @@ impl Rt {
         return Ok(enabled.then(|| Self::new(path)));
     }
 
+    /// `name` in `typekin-rt`'s feature-free `proof` module, which every
+    /// expansion reaches (the one exception to an optional runtime, ADR
+    /// 0038): through the runtime's path under `rt` (`runtime`), else
+    /// through `typekin`'s re-export, `::typekin::proof`. Both name one
+    /// trait, so `rt` and inline types prove each other.
+    pub(crate) fn proof(
+        runtime: Option<&Self>,
+        name: &str,
+    ) -> TokenStream {
+        let name = format_ident!("{name}");
+        return match runtime {
+            Some(runtime) => {
+                let module = runtime.item("proof");
+                quote! { #module::#name }
+            }
+            None => quote! { ::typekin::proof::#name },
+        };
+    }
+
+    /// Whether `source`'s published domain is vouched for
+    /// (`typekin::proof::Vouched`), as a `const` boolean rustc decides: a
+    /// proof over its values removes a check only where this holds.
+    pub(crate) fn vouched(
+        runtime: Option<&Self>,
+        source: impl quote::ToTokens,
+    ) -> TokenStream {
+        let vouched = Self::proof(runtime, "vouched");
+        return quote! { #vouched::<#source>() };
+    }
+
     /// `{path}::{name}`.
     pub(crate) fn item(
         &self,

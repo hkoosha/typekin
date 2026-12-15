@@ -2723,6 +2723,10 @@ mod interval_ms {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for IntervalMs {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for IntervalMs {}
     };
 }
 #[allow(unused_imports)]
@@ -5313,6 +5317,10 @@ mod retry_limit {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for RetryLimit {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for RetryLimit {}
     };
 }
 #[allow(unused_imports)]
@@ -7213,6 +7221,10 @@ mod gauge {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Gauge {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Gauge {}
     };
 }
 #[allow(unused_imports)]
@@ -7613,6 +7625,10 @@ mod slug {
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::proof::Published for Slug {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Slug {}
     };
 }
 #[allow(unused_imports)]
@@ -8029,6 +8045,10 @@ mod username {
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::proof::Published for Username {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Username {}
     };
 }
 #[allow(unused_imports)]

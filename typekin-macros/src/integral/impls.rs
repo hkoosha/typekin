@@ -28,6 +28,7 @@ use crate::integral::forward::{
 use crate::integral::items::Miss;
 use crate::integral::maker::Maker;
 use crate::integral::profile::Slot;
+use crate::integral::proof::Proving;
 use crate::zmachinery::rt::base::{
     BaseParts,
     Conversions,
@@ -797,8 +798,8 @@ impl Maker {
         if !self.ctx.cfg.rt_counter() {
             return TokenStream::new();
         }
-        let proven =
-            self.ctx.cfg.validation.has_validation() && self.next_proven();
+        let proven = self.ctx.cfg.validation.has_validation()
+            && self.next_proven(Proving::Accepted);
         let overrides = proven.then(|| {
             let name =
                 |it: &str| Ident::new(it, proc_macro2::Span::call_site());
@@ -1068,7 +1069,7 @@ impl Maker {
         let konst = Konst::konst(is_konst);
         let doc = self.proof_doc(
             self.ctx.cfg.validation.has_validation() && !body.fails,
-            || self.checked_slot_proven(operator, slot),
+            |view| self.checked_slot_proven(operator, slot, view),
         );
         let FnAttrs {
             must_use,

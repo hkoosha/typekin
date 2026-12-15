@@ -2,7 +2,9 @@
 //!
 //! The attribute macros come from `typekin-macros`; with the `rt` feature,
 //! [`rt`] re-exports `typekin-rt`, the traits that code generated with `rt`
-//! implements.
+//! implements. [`proof`], `typekin-rt`'s one feature-free module, is always
+//! here: generated code names it to tell a type typekin vouches for from
+//! one that only looks like it.
 //!
 //! # Compile time
 //!
@@ -26,3 +28,4 @@
 pub use typekin_macros::*;
 #[cfg(feature = "rt")]
 pub use typekin_rt as rt;
+pub use typekin_rt::proof;

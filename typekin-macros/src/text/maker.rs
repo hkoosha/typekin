@@ -14,6 +14,7 @@ use syn::{
     Path,
 };
 
+use crate::integral::cfg::UnsafeCode;
 use crate::integral::maker::is_private;
 use crate::text::cfg::{
     Cfg,
@@ -34,6 +35,7 @@ use crate::text::owner::TextOwner;
 use crate::zmachinery::rt::base::{
     BaseParts,
     Conversions,
+    Rt,
 };
 use crate::zmachinery::zz_friend::{
     Capability,
@@ -58,6 +60,7 @@ use crate::zmachinery::zz_lib::{
     lint_allows,
     reject_generics,
     repr_transparent,
+    unsafe_impl,
 };
 use crate::zmachinery::zz_lit::LitMacro;
 use crate::zmachinery::zz_names::{
@@ -638,11 +641,12 @@ impl TextMaker {
     /// Whether a `String` text checks from a byte offset on
     /// (`check_from_fn`): where the whole validation is declarative
     /// constraints, an appending edit (`try_push`, `try_push_str`, `+`, and
-    /// under `rt` the runtime's `try_construct_appended`) checks only what
-    /// it appends, as the bytes before it pass every character rule, and
-    /// `check_fn` checks from `0`. Not where something else must see the
-    /// whole value (a literal `domain`, `parsed`, a callback), nor where
-    /// the field is visible, so the text before an edit may be invalid.
+    /// under `rt` their overrides of the runtime's defaults) checks only
+    /// what it appends, as the bytes before it pass every character rule,
+    /// and `check_fn` checks from `0`. Not where something else must see
+    /// the whole value (a literal `domain`, `parsed`, a callback), nor
+    /// where the field is visible, so the text before an edit may be
+    /// invalid.
     fn checks_from(&self) -> bool {
         return self.owner.is_string()
             && !self.visible_value
@@ -946,23 +950,21 @@ impl TextMaker {
         });
         let edit = self.owner.has(TextGroup::Edit).then(|| {
             let edit = rt.item("TextEdit");
-            // Where `try_make` checks from a byte offset, an append checks
-            // from the old length, as the inline edits do.
-            let appended =
-                self.appended_call(&quote! { __appended_from }).map(|call| {
-                    return quote! {
-                        #[inline(always)]
-                        fn try_construct_appended(
-                            __value: #ty_string,
-                            __appended_from: ::core::primitive::usize,
-                        ) -> ::core::result::Result<Self, Self::Error> {
-                            return #call;
-                        }
-                    };
+            // Where `try_make` checks from a byte offset, the appending
+            // edits check from the old length, as the inline ones do: they
+            // consume a valid `self` and measure that length themselves.
+            let appends = self.checks_from().then(|| {
+                let site = TextSite {
+                    visibility: None,
+                    ..self.inline_site()
+                };
+                return site.appends(|form, name| {
+                    return format_ident!("{}{}", form.prefix(), name.name());
                 });
+            });
             return quote! {
                 impl #edit for #ty {
-                    #appended
+                    #appends
                 }
             };
         });
@@ -1859,10 +1861,11 @@ impl TextMaker {
 
     /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether what `typekin` friend `n`
     /// publishes implies this validation's literal domain or declarative
-    /// constraints, so its construction skips them. `parsed` and `valid`
-    /// callbacks are never implied; without a domain or a declarative
-    /// constraint nothing is. `const _` items evaluate them during `cargo
-    /// check`.
+    /// constraints, so its construction skips them where the source
+    /// vouches for what it publishes (`typekin::proof`). `parsed` and
+    /// `valid` callbacks are never implied; without a domain or a
+    /// declarative constraint nothing is. `const _` items evaluate them
+    /// during `cargo check`.
     fn typekin_implied(&self) -> TokenStream {
         if !self.cfg.has_validation() {
             return TokenStream::new();
@@ -2004,6 +2007,41 @@ impl TextMaker {
         };
     }
 
+    /// `typekin::proof::Published`: under `unsafe_code = allow` the type
+    /// vouches for what it publishes for `typekin` friends
+    /// (`VouchedBy<Self>`, and an `unsafe impl` of `Vouched` at its name:
+    /// every text its `into_inner` returns passed its validation, or it
+    /// publishes every text); under `deny` it is `Unvouched`, and its
+    /// `typekin` friends validate its values.
+    fn make_published(&self) -> TokenStream {
+        let ty = &self.ty;
+        let rt = self.cfg.rt.as_ref();
+        let published = Rt::proof(rt, "Published");
+        if self.cfg.unsafe_code == UnsafeCode::Deny {
+            let unvouched = Rt::proof(rt, "Unvouched");
+            return quote! {
+                impl #published for #ty {
+                    type Trust = #unvouched;
+                }
+            };
+        }
+        let vouched_by = Rt::proof(rt, "VouchedBy");
+        let vouched = unsafe_impl(
+            ty.span(),
+            &TokenStream::new(),
+            Rt::proof(rt, "Vouched"),
+            ty,
+            &TokenStream::new(),
+        );
+        return quote! {
+            impl #published for #ty {
+                type Trust = #vouched_by<Self>;
+            }
+
+            #vouched
+        };
+    }
+
     /// `TextOwnerInto`: a `typekin` friend's value, of the source's owner,
     /// as this text's owner, implemented for every owner: moved for the
     /// same owner (`const` with the friendship), else converted. An owner
@@ -2132,14 +2170,14 @@ impl TextMaker {
 
     /// A friend's value of this text's owner, an expression of `self` (its
     /// conversion, or a `typekin` friend's `into_inner` through
-    /// `TextOwnerInto`), and for a `typekin` friend the constant
-    /// `__TYPEKIN_TEXT_IMPLIED_{n}` saying whether its source's published
-    /// domain implies the literal domain or the declarative constraints.
+    /// `TextOwnerInto`), and for a `typekin` friend whether its
+    /// construction skips what its source's published domain implies: the
+    /// source vouches for that domain, and `__TYPEKIN_TEXT_IMPLIED_{n}`.
     fn friend_value(
         &self,
         friend: &Friend,
         source: &TokenStream,
-    ) -> (TokenStream, Option<Ident>) {
+    ) -> (TokenStream, Option<TokenStream>) {
         return match &friend.conv {
             Some(conv) => (quote! { #conv(self) }, None),
             None => {
@@ -2152,19 +2190,21 @@ impl TextMaker {
                 let value = quote! {
                     #into::into_owner(<#source>::into_inner(self))
                 };
-                (value, Some(name))
+                let ty = &self.ty;
+                let vouched = Rt::vouched(self.cfg.rt.as_ref(), source);
+                (value, Some(quote! { #vouched && #ty::#name }))
             }
         };
     }
 
     /// `make_text`: validation that panics on an invalid value. A
     /// `typekin` friend's `String` skips the part the source's published
-    /// domain implies (`implied`) and still checks `parsed` and the
-    /// callbacks.
+    /// domain implies where `skips` holds, and still checks `parsed` and
+    /// the callbacks.
     fn make_friend_body(
         &self,
         value: &TokenStream,
-        implied: Option<&Ident>,
+        skips: Option<&TokenStream>,
     ) -> TokenStream {
         let ty = &self.ty;
         if !self.cfg.has_validation() {
@@ -2173,7 +2213,7 @@ impl TextMaker {
         let message = self.messages.panic(Failure::TextFriend);
         let made =
             zz::unwrap_or_panic(quote! { #ty::try_make(__value) }, &message);
-        let implied = implied.map(|name| {
+        let implied = skips.map(|skips| {
             let rest =
                 self.rest_conditions(&self.owner.as_str(&quote! { __value }));
             let made = zz::Validation::calls(rest).construct(
@@ -2182,7 +2222,7 @@ impl TextMaker {
                 quote! { #ty(__value) },
             );
             return quote! {
-                if #ty::#name {
+                if #skips {
                     #made
                 }
             };
@@ -2195,19 +2235,19 @@ impl TextMaker {
     }
 
     /// `try_make_text`: `try_make` over the friend's `String`, which it
-    /// drops on a rejection. A `typekin` friend's skips the part `implied`
-    /// covers and still checks `parsed` and the callbacks, reporting them
-    /// as `try_make` does.
+    /// drops on a rejection. A `typekin` friend's skips the part its
+    /// source implies where `skips` holds, and still checks `parsed` and
+    /// the callbacks, reporting them as `try_make` does.
     fn try_make_friend_body(
         &self,
         value: &TokenStream,
-        implied: Option<&Ident>,
+        skips: Option<&TokenStream>,
     ) -> TokenStream {
         let ty = &self.ty;
         if !self.cfg.has_validation() {
             return quote! { return ::core::result::Result::Ok(#ty(#value)); };
         }
-        let implied = implied.map(|name| {
+        let implied = skips.map(|skips| {
             let text = self.owner.as_str(&quote! { __value });
             let made = match self.parts_error_name() {
                 Some(error) => {
@@ -2238,7 +2278,7 @@ impl TextMaker {
                     ),
             };
             return quote! {
-                if #ty::#name {
+                if #skips {
                     #made
                 }
             };
@@ -2518,7 +2558,7 @@ impl TextMaker {
                 false => imports,
             };
         });
-        let parts: [(Imports, TextPart); 18] = [
+        let parts: [(Imports, TextPart); 19] = [
             (parsed, Self::make_core),
             (plain, Self::make_literal),
             (plain, Self::make_forwards),
@@ -2536,6 +2576,7 @@ impl TextMaker {
             (parsed, Self::make_parsed),
             (friends, Self::make_friendship),
             (plain, Self::make_typekin_source),
+            (plain, Self::make_published),
             (serde, Self::make_serde),
         ];
         // The parts beside the glob import keep their bindings reserved.

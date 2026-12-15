@@ -2036,6 +2036,10 @@ mod my_u32_without_rt {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for MyU32WithoutRt {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for MyU32WithoutRt {}
     };
 }
 #[allow(unused_imports)]

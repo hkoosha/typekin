@@ -12,16 +12,19 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
-default = []
+default = ["traits"]
+# The runtime traits: everything but `proof`, which compiles without a
+# feature (every typekin expansion needs it; `typekin` always re-exports it).
+traits = []
 # The traits as `const trait`s, for `konst = nightly`'s `const impl`; the
 # float math through `::core::fNN::math`.
-nightly = []
+nightly = ["traits"]
 # `String`: the `String` text traits, `TextString` and `TextEdit`.
-alloc = []
+alloc = ["traits"]
 # `std`'s float methods: the float math on stable, and `math = std`'s.
 std = ["alloc"]
 # `typekin::rt::serde`: the bodies of generated Serde impls.
-serde = ["dep:serde"]
+serde = ["traits", "dep:serde"]
 
 [dependencies]
 serde = { version = "1", default-features = false, optional = true }
@@ -31,4 +34,4 @@ workspace = true
 
 [package.metadata.docs.rs]
 # Every stable trait module; `nightly` swaps in the `const trait`s.
-features = ["alloc", "std", "serde"]
+features = ["traits", "alloc", "std", "serde"]

@@ -525,18 +525,7 @@ impl Cfg {
         &self,
         table: Table,
     ) -> Option<IntegralFlag> {
-        let flag = match table {
-            Table::CoreBits => IntegralFlag::CoreBits,
-            Table::CoreBytes => IntegralFlag::CoreBytes,
-            Table::CoreMath => IntegralFlag::CoreMath,
-            Table::CoreWrapping => IntegralFlag::CoreWrapping,
-            Table::CoreSaturating => IntegralFlag::CoreSaturating,
-            Table::CoreOverflowing => IntegralFlag::CoreOverflowing,
-            Table::CoreStrict => IntegralFlag::CoreStrict,
-            Table::CoreAscii => IntegralFlag::CoreAscii,
-            Table::CoreFloat => IntegralFlag::CoreFloat,
-            Table::FloatMath => IntegralFlag::FloatMath,
-        };
+        let flag = IntegralFlag::of_table(table);
         return (self.rt_inline_bodies() && self.flags.has(flag))
             .then_some(flag);
     }
@@ -818,15 +807,29 @@ impl Cfg {
         });
     }
 
-    /// Settles what depends on the declaration: resolves the domain for
-    /// the value type, checks that a primitive `produce` names it, then
-    /// `Neg`'s, `bit_access`'s, `core_ascii`'s, `proven`'s, and `AsRef`'s
-    /// defaults, and the `Default` typekin generates.
+    /// Types the domains for the value type `raw`: once per declaration,
+    /// before `settle`, by whoever learns the type first (the standalone
+    /// entry, or the family embedding the core, which checks its own rules
+    /// against the result before `integral::maker::ekran_with`).
+    pub(crate) fn resolve_domain(
+        &mut self,
+        raw: Num,
+    ) -> syn::Result<()> {
+        return self.validation.resolve(raw, self.math);
+    }
+
+    /// Settles what depends on the declaration once its domain is resolved
+    /// for `raw` (`resolve_domain`): checks that a primitive `produce`
+    /// names it, then `Neg`'s, `bit_access`'s, `core_ascii`'s, `proven`'s,
+    /// and `AsRef`'s defaults, and the `Default` typekin generates.
     pub(crate) fn settle(
         &mut self,
         raw: Num,
     ) -> syn::Result<()> {
-        self.validation.resolve(raw, self.math)?;
+        assert!(
+            self.validation.resolved_for() == Some(raw),
+            "typekin resolve-before-settle invariant violated"
+        );
         self.ty_out.check_raw(raw)?;
         self.settle_neg(raw)?;
         self.settle_bit_access(raw);

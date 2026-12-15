@@ -27,6 +27,7 @@ use syn::{
     Type,
 };
 
+use crate::integral::cfg::UnsafeCode;
 use crate::marker_tree;
 use crate::text::constraints::Constraints;
 use crate::text::owner::alloc_path;
@@ -269,6 +270,10 @@ pub(crate) struct Cfg {
     pub(crate) wording: zz::Wording,
     /// The runtime of `with = rt`, at `rt_path = PATH` or `::typekin::rt`.
     pub(crate) rt: Option<Rt>,
+    /// `unsafe_code = allow | deny`: whether the type vouches for its
+    /// published domain (`typekin::proof::Vouched`); text writes no other
+    /// `unsafe`.
+    pub(crate) unsafe_code: UnsafeCode,
     /// `lit_name` and `lit_path`.
     pub(crate) lit: LitCfg,
 }
@@ -541,6 +546,7 @@ impl Cfg {
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
             rt: None,
+            unsafe_code: UnsafeCode::Allow,
             lit: LitCfg::default(),
         };
     }
@@ -582,6 +588,9 @@ impl Parse for Cfg {
                     this.konst = rest.parse()?;
                 }
                 Key::Error => this.error = zz::parse_error(rest)?,
+                Key::UnsafeCode => {
+                    this.unsafe_code = zz::parse_choice(rest)?;
+                }
                 Key::Noun | Key::Message => {
                     return this.wording.parse_attr(attr, rest);
                 }

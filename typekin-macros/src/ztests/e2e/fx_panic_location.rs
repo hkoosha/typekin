@@ -3,6 +3,11 @@ use std::cell::{
     RefCell,
 };
 use std::panic::AssertUnwindSafe;
+use std::sync::Once;
+use std::sync::atomic::{
+    AtomicUsize,
+    Ordering,
+};
 
 use crate::*;
 
@@ -30,45 +35,64 @@ pub(crate) fn accented_word() -> Word {
     return Word::try_make(String::from("é")).unwrap();
 }
 
-/// How often `panic_location` runs its operation again when another test
-/// replaced the panic hook in between.
-const ATTEMPTS: usize = 1000;
-
 thread_local! {
-    /// Whether this thread's panic is the one `panic_location` runs.
+    /// Whether this thread's panic is the one `panic_location` captures.
     static CAPTURING: Cell<bool> = const { Cell::new(false) };
     /// Where that panic was reported.
     static LOCATION: RefCell<Option<(String, u32)>> =
         const { RefCell::new(None) };
 }
 
-/// The file and line that the panic of `operation` reports.
-///
-/// The panic hook is one per process and other tests replace it while
-/// this one runs (`assert_panics`). So the hook writes to a slot of the
-/// panicking thread, and `operation` runs again when another hook took
-/// the panic. A panic of another thread is printed as the default hook
-/// would.
-pub(crate) fn panic_location<T>(operation: impl Fn() -> T) -> (String, u32) {
-    for _ in 0..ATTEMPTS {
-        std::panic::set_hook(Box::new(|info| {
-            if !CAPTURING.get() {
-                eprintln!("{info}");
+/// How many panics the dispatcher handed to the previous hook.
+static DELEGATED: AtomicUsize = AtomicUsize::new(0);
+
+/// Installs, once per process, the hook that captures the panic of a
+/// thread inside `panic_location` and hands every other panic to the hook
+/// installed before it.
+fn install_dispatcher() {
+    static INSTALLED: Once = Once::new();
+    INSTALLED.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if CAPTURING.get() {
+                let location =
+                    info.location().map(|it| (it.file().to_owned(), it.line()));
+                LOCATION.set(location);
                 return;
             }
-            let location =
-                info.location().map(|it| (it.file().to_owned(), it.line()));
-            LOCATION.set(location);
+            DELEGATED.fetch_add(1, Ordering::SeqCst);
+            previous(info);
         }));
-        CAPTURING.set(true);
-        let result = std::panic::catch_unwind(AssertUnwindSafe(&operation));
-        CAPTURING.set(false);
-        let _ = std::panic::take_hook();
+    });
+}
 
-        assert!(result.is_err(), "the operation did not panic");
-        if let Some(location) = LOCATION.take() {
-            return location;
-        }
+/// The number of panics handed to the previous hook so far, by any thread.
+pub(crate) fn delegated_panics() -> usize {
+    return DELEGATED.load(Ordering::SeqCst);
+}
+
+/// Clears this thread's capture request and result, also on unwind.
+struct CaptureGuard;
+
+impl Drop for CaptureGuard {
+    fn drop(&mut self) {
+        CAPTURING.set(false);
+        LOCATION.set(None);
     }
-    panic!("another panic hook took the panic {ATTEMPTS} times");
+}
+
+/// The file and line that the panic of `operation` reports. `operation`
+/// runs exactly once.
+pub(crate) fn panic_location<T>(
+    operation: impl FnOnce() -> T
+) -> (String, u32) {
+    install_dispatcher();
+    let _guard = CaptureGuard;
+    LOCATION.set(None);
+    CAPTURING.set(true);
+    let result = std::panic::catch_unwind(AssertUnwindSafe(operation));
+    CAPTURING.set(false);
+
+    assert!(result.is_err(), "the operation did not panic");
+    return LOCATION.take().expect("the panic reported no location");
 }

@@ -103,9 +103,10 @@ Each error is at the member or key value:
   from a byte offset on. `try_push`, `try_push_str`, and `+` call it with the old length: the bytes before were a valid
   text, so they pass every character rule, and the first rejected character of the result, with its offset, lies in the
   appended part. The result and the error are `try_make`'s on the whole value, and building a text by pushes is linear,
-  not quadratic. The runtime's `TextEdit` (ADR 0038) does the same: its `try_push` and `try_push_str` call
-  `try_construct_appended`, which the generated impl overrides with that call. The other edits and a visible field
-  rebuild through `try_make`.
+  not quadratic. The runtime's `TextEdit` (ADR 0038) does the same: the generated impl overrides its `try_push` and
+  `try_push_str` with the inline bodies, which consume a valid `self` and measure the old length themselves. No public
+  function takes a raw `String` with an offset whose prefix it trusts. The other edits and a visible field rebuild
+  through `try_make`.
 
 ### Messages and errors (ADR 0007)
 
@@ -187,15 +188,15 @@ value. A target with declarative constraints compares a `typekin` source's facts
 
 ## Evidence
 
-The scan table, the cold report, the appending edits (inline and the runtime's `try_construct_appended`), and the linear
-`CharList::parse` (2026-12-12) were measured with `xscript/text_bench/bench.py`, once on `wt/base10` (commit `3a7f03d`,
-`git archive` into a scratch directory, label `before`) and once on the change (label `after`); its docstring has the
-commands. rustc 1.102.0-nightly (cb1dc3302 2026-12-11), x86-64 Linux (`x86_64-unknown-linux-gnu`, AMD Ryzen 9 9950X3D2,
-32 threads). The runtime crate is the default release profile (`opt-level = 3`) with `typekin/rt_alloc`; a call's time
-is the best of 7 batches of 5 000 000 calls, a push's the best of 7 loops of 100 000 pushes through an
-`#[inline(never)]` function (both in ns per call); instructions are the probe function's in the release assembly. The
-compile crates are `cargo check` (dev profile), the median of 5 runs after touching `lib.rs` with dependencies built,
-and the average `#[typekin::text]` expansion (`-Zmacro-stats`).
+The scan table, the cold report, the appending edits (inline and the runtime's, then through a `try_construct_appended`
+hook since removed), and the linear `CharList::parse` (2026-12-12) were measured with `xscript/text_bench/bench.py`,
+once on `wt/base10` (commit `3a7f03d`, `git archive` into a scratch directory, label `before`) and once on the change
+(label `after`); its docstring has the commands. rustc 1.102.0-nightly (cb1dc3302 2026-12-11), x86-64 Linux
+(`x86_64-unknown-linux-gnu`, AMD Ryzen 9 9950X3D2, 32 threads). The runtime crate is the default release profile
+(`opt-level = 3`) with `typekin/rt_alloc`; a call's time is the best of 7 batches of 5 000 000 calls, a push's the best
+of 7 loops of 100 000 pushes through an `#[inline(never)]` function (both in ns per call); instructions are the probe
+function's in the release assembly. The compile crates are `cargo check` (dev profile), the median of 5 runs after
+touching `lib.rs` with dependencies built, and the average `#[typekin::text]` expansion (`-Zmacro-stats`).
 
 +---------------------------------------------------------+--------------+--------------+------------+-----------+
 | probe                                                   | before ns    | after ns     | before ins | after ins |

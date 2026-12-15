@@ -32,6 +32,7 @@ use crate::domain::within_const::{
 };
 use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::rt::engines::{
     Part,
     WITHIN,
@@ -42,12 +43,15 @@ use crate::zmachinery::zz_friend::{
 };
 use crate::zmachinery::zz_lib::{
     Check,
+    Failure,
     FnAttrs,
     Konst,
     Konsts,
     OnInvalid,
     Output,
     callback_names,
+    panic_with,
+    unsafe_impl,
 };
 use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
@@ -145,6 +149,44 @@ impl Maker {
                 #table_value;
             #read_fn
         };
+    }
+
+    /// `typekin::proof::Published`: under `unsafe_code = allow` the type
+    /// vouches for its published items (`VouchedBy<Self>`, and an
+    /// `unsafe impl` of `Vouched` at its name, which they and its readers
+    /// make true by construction); under `deny` it cannot, so it is
+    /// `Unvouched` and proofs over its values validate them.
+    pub(crate) fn make_published(&self) -> TokenStream {
+        if matches!(self.num, Num::Float(_)) {
+            return TokenStream::new();
+        }
+        let cfg = &self.ctx.cfg;
+        let rt = cfg.rt.as_ref();
+        let vouches = cfg.generates_unsafe(self.num);
+        let trust = match vouches {
+            true => {
+                let vouched_by = Rt::proof(rt, "VouchedBy");
+                quote! { #vouched_by<Self> }
+            }
+            false => Rt::proof(rt, "Unvouched"),
+        };
+        let mut out = TokenStream::new();
+        self.append_trait(
+            false,
+            Rt::proof(rt, "Published"),
+            quote! { type Trust = #trust; },
+            &mut out,
+        );
+        if vouches {
+            out.extend(unsafe_impl(
+                self.target.ident.span(),
+                &self.ctx.impl_generics,
+                Rt::proof(rt, "Vouched"),
+                &self.ctx.ty,
+                &self.ctx.where_clause,
+            ));
+        }
+        return out;
     }
 
     /// `within_read`: the wrapper built from a raw value another typekin
@@ -491,7 +533,8 @@ impl Maker {
     /// The seal conversion of a `Within` friend: the raw value of its
     /// domain source, cast losslessly once proven. A generic target's proof
     /// that mentions its parameters runs where the conversion is
-    /// instantiated.
+    /// instantiated. A wrapper source that does not vouch for its domain
+    /// (`unvouched_check`) is validated first.
     pub(crate) fn within_conversion(
         &self,
         friend: &Friend,
@@ -508,9 +551,103 @@ impl Maker {
             }
             _ => None,
         };
+        return match self.unvouched_check(friend) {
+            Some(check) => quote! {
+                #force
+                let __raw = #value;
+                #check
+                return __raw;
+            },
+            None => quote! {
+                #force
+                return #value;
+            },
+        };
+    }
+
+    /// Whether `friend`'s domain source is a type whose published domain
+    /// a proof reads (`typekin::proof`): any but a primitive.
+    pub(crate) fn reads_published(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        return friend.domain_primitive().is_none();
+    }
+
+    /// `vouched::<Source>()` for `friend`'s domain source: whether an
+    /// `unsafe impl` of `typekin::proof::Vouched` stands behind its
+    /// published domain.
+    pub(crate) fn source_vouched(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let path = friend.domain_source();
+        return Rt::vouched(self.ctx.cfg.rt.as_ref(), quote! { #path });
+    }
+
+    /// Where a `Within` friend's wrapper source may not vouch for its
+    /// domain, the check of `__raw`, its raw value, against the target's
+    /// validation: a source that does not vouch is validated, and one whose
+    /// value is invalid fails as `of` fails on an invalid value. rustc folds
+    /// it away for a vouched source. Under `checked`, which may not panic,
+    /// a constant rejects an unvouched source instead (`vouch_assertion`).
+    fn unvouched_check(
+        &self,
+        friend: &Friend,
+    ) -> Option<TokenStream> {
+        if !self.reads_published(friend)
+            || self.fixed_form().is_none()
+            || !self.ctx.cfg.validation.has_validation()
+        {
+            return None;
+        }
+        let vouched = self.source_vouched(friend);
+        // The seal is the friend's impl: `Self` is the source there.
+        let target = self.target.ty();
+        let is_valid = self.ctx.names.get(IntegralName::IsValidFn);
+        let valid = self
+            .ctx
+            .cfg
+            .validation
+            .emit_call(&quote! { <#target>::#is_valid }, &quote! { __raw });
+        let panic = panic_with(&self.ctx.messages.panic(Failure::Value));
+        return Some(quote! {
+            if !#vouched && !(#valid) {
+                #panic
+            }
+        });
+    }
+
+    /// Whether `friend`'s conversion validates an unvouched source and can
+    /// panic on its value (`unvouched_check`).
+    pub(crate) fn within_checks_unvouched(
+        &self,
+        friend: &Friend,
+    ) -> bool {
+        return friend.has(Capability::Within)
+            && self.unvouched_check(friend).is_some();
+    }
+
+    /// Under `checked`, where a `Within` friend's conversion may not
+    /// validate, the statement of a proof constant that rejects a wrapper
+    /// source that does not vouch for its domain.
+    fn vouch_assertion(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        if !self.reads_published(friend) || self.fixed_form().is_some() {
+            return TokenStream::new();
+        }
+        let vouched = self.source_vouched(friend);
+        let source = spelled(friend.domain_source());
+        let target = self.target.ident.unraw();
+        let panic = panic_with(&format!(
+            "{source} not within {target}: published domain not vouched for"
+        ));
         return quote! {
-            #force
-            return #value;
+            if !#vouched {
+                #panic
+            }
         };
     }
 
@@ -584,9 +721,13 @@ impl Maker {
                 let name =
                     self.ctx.names.get(IntegralName::WithinProof(*index));
                 let body = self.within_proof_call(friend, *primitive);
+                let vouch = self.vouch_assertion(friend);
                 return Some(quote! {
                     #[doc(hidden)]
-                    const #name: () = #body;
+                    const #name: () = {
+                        #vouch
+                        #body
+                    };
                 });
             })
             .collect();
@@ -682,7 +823,13 @@ impl Maker {
                     if self.within_free(friend) =>
                 {
                     let body = self.within_proof_body(friend, *primitive);
-                    Some(quote! { const _: () = #body; })
+                    let vouch = self.vouch_assertion(friend);
+                    Some(quote! {
+                        const _: () = {
+                            #vouch
+                            #body
+                        };
+                    })
                 }
                 _ => None,
             })
@@ -1107,7 +1254,7 @@ impl Maker {
             .typekin_friends()
             .map(|(index, friend)| {
                 let implied = self.typekin_implied(index, friend);
-                let constructor = self.typekin_constructor(index);
+                let constructor = self.typekin_constructor(index, friend);
                 return quote! {
                     #implied
                     #constructor
@@ -1137,18 +1284,21 @@ impl Maker {
     /// The constructors a `typekin` friend's `make` and `try_make` call in
     /// place of `_or_panic` and `_try_make` (or `_or_err`, where
     /// construction reports failure instead): the type's validation, each
-    /// check the friend's domain implies skipped.
+    /// check the friend's domain implies skipped where the source vouches
+    /// for that domain (`typekin::proof`).
     fn typekin_constructor(
         &self,
         index: usize,
+        friend: &Friend,
     ) -> TokenStream {
         let names = &self.ctx.names;
         let name = names.get(IntegralName::TypekinFn(index));
         let implied = names.get(IntegralName::TypekinImplied(index));
+        let vouched = self.source_vouched(friend);
         let validation = || {
             return self.ctx.cfg.validation.emit_skipping(
                 &quote! { __it },
-                |i| quote! { Self::#implied[#i] },
+                |i| quote! { (#vouched && Self::#implied[#i]) },
             );
         };
         if self.ctx.failure.is_some() {

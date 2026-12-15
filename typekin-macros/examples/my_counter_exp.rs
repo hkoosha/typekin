@@ -816,6 +816,10 @@ mod control_revision {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for ControlRevision {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for ControlRevision {}
     };
 }
 #[allow(unused_imports)]
@@ -1471,6 +1475,10 @@ mod retry {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Retry {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Retry {}
     };
 }
 #[allow(unused_imports)]

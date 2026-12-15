@@ -304,7 +304,10 @@ impl Maker {
     /// writes (`StoragePlan::tests_hull_on_write`), the map's steps are clamped to the
     /// target's span: they never exceed it, and the clamp shows the
     /// optimizer that the value lies in the hull, so the test and its panic
-    /// fold away. Other storage keeps the map alone, without the `cmov`.
+    /// fold away. Other storage keeps the map alone, without the `cmov`,
+    /// for a source that vouches for its hull (`typekin::proof`); one that
+    /// does not is clamped, so its values, whatever they are, land in the
+    /// target's domain.
     pub(crate) fn rescale_make(
         &self,
         friend: &Friend,
@@ -334,19 +337,32 @@ impl Maker {
                 #round,
             )
         };
-        let ranged = self.storage.tests_hull_on_write();
-        let bits = match ranged {
-            true => quote! {
-                let __steps = #map.wrapping_sub(__hulls.2);
-                let __steps = if __steps > __hulls.3 {
-                    __hulls.3
+        let clamped = quote! {
+            let __steps = #map.wrapping_sub(__hulls.2);
+            let __steps = if __steps > __hulls.3 {
+                __hulls.3
+            }
+            else {
+                __steps
+            };
+            __hulls.2.wrapping_add(__steps)
+        };
+        let bits = if self.storage.tests_hull_on_write() {
+            clamped
+        }
+        else if self.reads_published(friend) {
+            let vouched = self.source_vouched(friend);
+            quote! {
+                if #vouched {
+                    #map
                 }
                 else {
-                    __steps
-                };
-                __hulls.2.wrapping_add(__steps)
-            },
-            false => map,
+                    #clamped
+                }
+            }
+        }
+        else {
+            map
         };
         return RescaleMake {
             raw: quote! {

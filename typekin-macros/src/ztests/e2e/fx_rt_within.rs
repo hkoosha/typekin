@@ -60,3 +60,11 @@ pub(crate) struct Half(u8);
 pub(crate) fn halved(raw: u8) -> u8 {
     return raw / 2 + raw % 2;
 }
+
+/// An `rt` target of a source that does not vouch for its domain.
+#[typekin::integral(
+    domain = 1..=100,
+    with = rt,
+    friend = _(crate::fx_within::LookAlike) -> Within,
+)]
+pub(crate) struct RtPresent(u8);

@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use crate::fx_compile_fail::{
@@ -24,6 +25,13 @@ pub mod net {
     pub struct SeqPoint<D: Direction>(u32);
 }
 "#;
+
+/// The `literal_provider` crate, written once per run before the first
+/// fixture that depends on it is checked.
+pub(crate) static LITERAL_PROVIDER_CRATE: LazyLock<PathBuf> =
+    LazyLock::new(|| {
+        return write_crate("literal_provider", &["rt"], "", LITERAL_PROVIDER);
+    });
 
 /// Depends on `literal_provider`, a sibling fixture directory; `rt_nightly`
 /// makes the runtime traits `const trait`s, and `konst = nightly` the
@@ -456,7 +464,7 @@ pub const GAP: bool = Frame::try_construct(2).is_err();
 };
 
 pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
-    write_crate("literal_provider", &["rt"], "", LITERAL_PROVIDER);
+    LazyLock::force(&LITERAL_PROVIDER_CRATE);
     return check(
         &LITERAL_CONSUMER,
         &cases(&[
@@ -495,6 +503,9 @@ pub struct Level(u8);
 
 #[typekin::integral(domain = 1.., unsafe_code = deny)]
 pub struct Count(u32);
+
+#[typekin::text(len = 1..=8, unsafe_code = deny)]
+pub struct Name(String);
 
 #[typekin::bitflag(
     repr = u8,

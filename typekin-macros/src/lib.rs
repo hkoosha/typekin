@@ -236,6 +236,10 @@ mod ztests;
 /// conversions and runtime-backed checked operators. These trait methods
 /// are not `const` on stable. `From`, ordinary operators, and inherent
 /// stable-const bit-part reads such as `byte0()` need no runtime import.
+/// A forward group the runtime provides has every `checked_*` twin of its
+/// rows, so an `rt` wrapper can have a `checked_*` method that the same
+/// wrapper without `rt` omits: inline, a twin exists only where the
+/// forward can fail or `with = checked_all` asks.
 ///
 /// A wrapper with a `domain` publishes it as constants: `DOMAIN`, the
 /// domain as written, and `MIN` and `MAX`, the smallest and the largest
@@ -307,9 +311,15 @@ mod ztests;
 /// through the source's raw value, and takes no explicit conversion. A
 /// generic target proves where it is instantiated (`cargo build` reports a
 /// failure) unless its proof names none of its parameters, which
-/// `cargo check` then reports.
+/// `cargo check` then reports. A wrapper source counts only where it vouches
+/// for its published items (`typekin::proof::Vouched`, which every typekin
+/// type implements under `unsafe_code = allow`): an unvouched source's value
+/// is validated, panicking with the target's message, and under `checked`
+/// rejected at compile time ("published domain not vouched for"). A source
+/// that does not implement `typekin::proof::Published` does not compile.
 ///
-/// Integer wrappers, bitflag values and packed records publish these items:
+/// Integer wrappers, bitflag values and packed records publish these items,
+/// and implement `typekin::proof::Published`:
 ///
 /// - `WITHIN_RAW` is `(signed, bits)` for the raw integer.
 /// - `WITHIN_FORM` is `Some((modulus, pieces))` for a representable API
@@ -338,10 +348,11 @@ mod ztests;
 /// from it validates only what that domain does not already imply: each
 /// conjunct of the target's validation is skipped where rustc proves the
 /// source's domain implies it, so partial overlap is fine. `Within` is the
-/// case where nothing is left. The source's domain is trusted: a source
-/// value that user `unsafe` code built outside its domain is not checked
-/// again (and is undefined behavior under `unsafe_code = allow`).
-/// Primitive sources are errors.
+/// case where nothing is left. Checks are skipped only for a source that
+/// vouches for its domain; an unvouched one is validated in full. A vouched
+/// source's domain is trusted: a source value that user `unsafe` code built
+/// outside its domain is not checked again (and is undefined behavior under
+/// `unsafe_code = allow`). Primitive sources are errors.
 ///
 /// ```
 /// #[typekin::integral(domain = 1..=10)]
@@ -365,10 +376,10 @@ mod ztests;
 /// decided at expansion. `Rel` and `Math` beside it convert the same way,
 /// and under `checked` the friend keeps `of`. `typekin` and
 /// `Rescale` friends take `via` too (`typekin _(Reading) via Small -> Make`).
-/// Whatever the conversion returns is trusted as a valid `Type`, as every
-/// `Within` source is; `via` beside an explicit conversion, on a primitive
-/// friend, without `Within`, `Rescale`, or `typekin`, and outside integral
-/// targets is an error.
+/// Whatever the conversion returns is a `Type`, trusted as far as `Type`
+/// vouches, as every `Within` source is; `via` beside an explicit
+/// conversion, on a primitive friend, without `Within`, `Rescale`, or
+/// `typekin`, and outside integral targets is an error.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100)]
@@ -407,7 +418,8 @@ mod ztests;
 /// zero, or as `round = floor | ceil` says for all `Rescale` friends of the
 /// type, computed exactly in 128 bits (a 256-bit product where a span
 /// exceeds 64 bits), so `u64` and `u128` sources never overflow. The result
-/// is built without a runtime check, behind a `debug_assert!`. `Rescale`
+/// is built without a runtime check, behind a `debug_assert!`; an unvouched
+/// wrapper source's result is clamped to the target's hull. `Rescale`
 /// grants no `Make` (`of` would cast, not scale), converts through the
 /// source's raw value (no explicit conversion), takes `via`, and keeps
 /// `rescale` under `checked`. A target with `refine` (whose
@@ -630,8 +642,11 @@ mod ztests;
 /// proofs are verified once in typekin's own tests. The catch: a value
 /// outside its domain, which only user `unsafe` code (`transmute`, FFI)
 /// can build, is undefined behavior at its first read or construction, not
-/// merely an invalid value. `unsafe_code = deny` restores fully safe
-/// output; floats and text reject the key. Generated `unsafe` is reported
+/// merely an invalid value. It also vouches for the type's published domain
+/// (`unsafe impl typekin::proof::Vouched`), so `Within`, `Rescale`,
+/// `typekin`, and packed targets trust it. `unsafe_code = deny` restores
+/// fully safe output and leaves the type unvouched, so those targets
+/// validate its values; floats reject the key. Generated `unsafe` is reported
 /// at the type's name, so a crate with `#![forbid(unsafe_code)]` (or
 /// `deny`) rejects it there and sets `unsafe_code = deny` on that type.
 ///
@@ -1246,10 +1261,12 @@ pub fn bitflag(
 /// The record gets `make` from the generated values struct, `fields` back
 /// to it, a getter and a `with_{field}` setter per field, and the integral
 /// core: `raw`, `try_make`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Hash`, and
-/// optionally `Ord` and Serde. `make` and the setters never validate; raw
-/// ingress (`try_make`, deserialization) checks every field and the unclaimed
-/// bits. `with = non_zero` selects `NonZero` storage once rustc proves that
-/// some field excludes zero.
+/// optionally `Ord` and Serde. `make` and the setters never validate fields
+/// whose type vouches for its domain (`typekin::proof::Vouched`); an
+/// unvouched field is masked to its window and the record validated,
+/// panicking on failure. Raw ingress (`try_make`, deserialization) checks
+/// every field and the unclaimed bits. `with = non_zero` selects `NonZero`
+/// storage once rustc proves that some vouched field excludes zero.
 #[proc_macro_attribute]
 pub fn packed(
     attr: proc_macro::TokenStream,
@@ -1367,6 +1384,11 @@ pub fn packed(
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
 /// - `friend = SPEC | [SPEC, ...]`
+/// - `unsafe_code = allow | deny` (default `allow`): only whether the type
+///   vouches for the domain it publishes to `typekin` friends, by an
+///   `unsafe impl` of `typekin::proof::Vouched`; text generates no other
+///   `unsafe`. Under `deny` (as a `#![forbid(unsafe_code)]` crate needs)
+///   it does not, and `typekin` friends of it validate its values
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 ///   (`human_readable` as in [`integral`])
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
@@ -1546,7 +1568,7 @@ pub fn packed(
 ///
 /// `try_insert`, `try_insert_str`, `try_replace_range`, `try_truncate`, and
 /// `try_remove` panic as `String`'s methods do on an index outside the text
-/// or inside a character. Text has no `unsafe_code` key.
+/// or inside a character.
 ///
 /// `friend = typekin _(Source) -> Make`, where `Source` is a typekin text
 /// type, converts through `Source::into_inner` and skips validation when
@@ -1554,8 +1576,11 @@ pub fn packed(
 /// validates. For a target with declarative constraints it skips them when
 /// the source's `len` range and allowed characters lie within the
 /// target's, or when every literal of the source's `domain` passes them;
-/// `parsed` and `valid` callbacks are always checked. `Self`, an explicit
-/// conversion, and a friend without `Make` are errors.
+/// `parsed` and `valid` callbacks are always checked. It skips only what a
+/// source under `unsafe_code = allow` vouches for: a source under `deny`,
+/// or any type implementing `typekin::proof::Published` as `Unvouched`, is
+/// validated in full. `Self`, an explicit conversion, and a friend without
+/// `Make` are errors.
 ///
 /// The functions forwarding to the owner (`len`, `try_push`) are generated
 /// as far as the owner has them; the generated traits do not use them.

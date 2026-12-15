@@ -1,4 +1,3 @@
-use std::cell::Cell;
 use std::collections::{
     BTreeMap,
     BTreeSet,
@@ -44,7 +43,6 @@ use crate::integral::profile::Slot;
 use crate::integral::proof::{
     Enumeration,
     ProofMemo,
-    Proving,
 };
 use crate::integral::storage::{
     Base,
@@ -145,6 +143,7 @@ pub(crate) fn ekran(
     if envelope.is_hidden() && !target.has_generics() {
         attr.validation.isolate_callbacks();
     }
+    attr.resolve_domain(raw)?;
     attr.settle(raw)?;
     let storage = storage_plan(&mut attr, &target, raw)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
@@ -400,7 +399,9 @@ fn manual_copy_clone(
 }
 
 /// The integral core of a type another family declares (a bitflag value
-/// type, a packed record), which its caller writes: the error types of
+/// type, a packed record), whose domain the caller has resolved for
+/// `storage.raw` (`Cfg::resolve_domain`) and checked its own rules
+/// against, and which it writes: the error types of
 /// `error = Name` (`Maker::ekran_errors`), which go beside the item where
 /// callers can name them, their names (`Maker::error_names`), which
 /// `hide_in` re-exports, and the rest (`Maker::ekran`), for the caller's
@@ -1040,8 +1041,6 @@ pub(crate) struct Maker {
     pub(crate) step_hulls: Option<[(Int, Int); Width::COUNT]>,
     /// The closure proofs already run.
     pub(crate) proofs: ProofMemo,
-    /// The domain proofs read now (`Maker::on_api`).
-    pub(crate) proving: Cell<Proving>,
     /// The `prove` entries rustc proves by enumeration.
     pub(crate) enumerations: Vec<Enumeration>,
 }
@@ -1068,7 +1067,6 @@ impl Maker {
             saturation: None,
             step_hulls: None,
             proofs: ProofMemo::default(),
-            proving: Cell::default(),
             enumerations: Vec::new(),
         };
 
@@ -1687,6 +1685,7 @@ impl Maker {
             self.make_rt_bounded(domain_consts),
             self.make_rt_forwards(helpers),
             self.make_rt_counter(),
+            self.make_published(),
         ]
         .into_iter()
         .collect();

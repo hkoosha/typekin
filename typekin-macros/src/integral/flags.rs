@@ -9,6 +9,7 @@ use crate::zmachinery::zz_flags::{
     FlagRow,
     Flags,
 };
+use crate::zmachinery::zz_forward::Table;
 use crate::zmachinery::zz_friend::Capability;
 use crate::zmachinery::zz_lib::{
     Form,
@@ -234,6 +235,23 @@ impl IntegralFlag {
             Op::Shr => Self::MathShr,
             Op::Neg => Self::MathNeg,
             Op::Not => Self::MathNot,
+        };
+    }
+
+    /// The flag of the forward group `table` holds (`core_bits`, …,
+    /// `float_math`): the one owner of that correspondence.
+    pub(crate) fn of_table(table: Table) -> Self {
+        return match table {
+            Table::CoreBits => Self::CoreBits,
+            Table::CoreBytes => Self::CoreBytes,
+            Table::CoreMath => Self::CoreMath,
+            Table::CoreWrapping => Self::CoreWrapping,
+            Table::CoreSaturating => Self::CoreSaturating,
+            Table::CoreOverflowing => Self::CoreOverflowing,
+            Table::CoreStrict => Self::CoreStrict,
+            Table::CoreAscii => Self::CoreAscii,
+            Table::CoreFloat => Self::CoreFloat,
+            Table::FloatMath => Self::FloatMath,
         };
     }
 }

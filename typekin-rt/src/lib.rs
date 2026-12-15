@@ -23,6 +23,15 @@
 //! [`Typekin::Conversions`] selects the named lossless conversions. Use
 //! a [`conversions`] alias or [`Targets`] for a hand-written impl. A
 //! standard conversion alone does not add a named method.
+//!
+//! A runtime wrapper's API is not the inline one under another name. A
+//! forward group the runtime provides carries every `checked_*` twin of
+//! its rows, where the inline wrapper has one only for a forward that can
+//! fail or under `checked_all`.
+//!
+//! Everything above needs the `traits` feature (on by default, and what
+//! `typekin`'s `rt` enables). Without it the crate holds only [`proof`],
+//! which every typekin expansion uses, `rt` or not.
 
 #![no_std]
 #![cfg_attr(
@@ -46,24 +55,29 @@ extern crate std;
 #[cfg(feature = "alloc")]
 extern crate alloc;
 
+pub mod proof;
+
+#[cfg(feature = "traits")]
 mod zz_gen_engines;
-#[cfg(feature = "nightly")]
+#[cfg(all(feature = "traits", feature = "nightly"))]
 mod zz_gen_nightly;
-#[cfg(feature = "nightly")]
+#[cfg(all(feature = "traits", feature = "nightly"))]
 mod zz_gen_num_nightly;
-#[cfg(not(feature = "nightly"))]
+#[cfg(all(feature = "traits", not(feature = "nightly")))]
 mod zz_gen_num_stable;
-#[cfg(not(feature = "nightly"))]
+#[cfg(all(feature = "traits", not(feature = "nightly")))]
 mod zz_gen_stable;
 
+#[cfg(feature = "traits")]
 pub use zz_gen_engines::*;
-#[cfg(feature = "nightly")]
+#[cfg(all(feature = "traits", feature = "nightly"))]
 pub use zz_gen_nightly::*;
-#[cfg(not(feature = "nightly"))]
+#[cfg(all(feature = "traits", not(feature = "nightly")))]
 pub use zz_gen_stable::*;
 
 /// The primitives as traits: the functions typekin forwards, core's checked
 /// operators, the constants, and the exact conversions between them.
+#[cfg(feature = "traits")]
 pub mod num {
     #[cfg(feature = "nightly")]
     pub use crate::zz_gen_num_nightly::*;
@@ -74,6 +88,7 @@ pub mod num {
 /// Panics with `message` alone, the way all runtime code panics: through
 /// `Option::expect`, so the call site passes the message to core's cold
 /// `expect_failed` and formats nothing (ADR 0038).
+#[cfg(feature = "traits")]
 #[inline(always)]
 #[track_caller]
 #[allow(

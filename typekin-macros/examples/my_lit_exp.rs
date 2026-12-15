@@ -2537,6 +2537,10 @@ mod port {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Port {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Port {}
     };
 }
 #[allow(unused_imports)]
@@ -5101,6 +5105,10 @@ mod packet {
                 return Self::raw(*self) >= <u32 as Seal<D>>::conv_packet(*rhs);
             }
         }
+        impl<D: Direction> typekin::proof::Published for Packet<D> {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl<D: Direction> typekin::proof::Vouched for Packet<D> {}
     };
 }
 #[allow(unused_imports)]

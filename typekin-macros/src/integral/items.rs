@@ -744,7 +744,7 @@ impl Maker {
         );
         let doc = self.proof_doc(
             self.ctx.cfg.validation.has_validation() && !body.fails,
-            || self.next_proven(),
+            |view| self.next_proven(view),
         );
         let konst =
             Konst::konst(self.ctx.cfg.konst_validating(&[Konsts::Value]));
@@ -799,7 +799,7 @@ impl Maker {
         );
         let doc = self.proof_doc(
             self.ctx.cfg.validation.has_validation() && !body.fails,
-            || self.next_proven(),
+            |view| self.next_proven(view),
         );
         let konst =
             Konst::konst(self.ctx.cfg.konst_validating(&[Konsts::Value]));

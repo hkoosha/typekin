@@ -1968,6 +1968,10 @@ mod percent {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Percent {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Percent {}
     };
 }
 #[allow(unused_imports)]
@@ -3594,6 +3598,10 @@ mod count {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Count {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Count {}
     };
 }
 #[allow(unused_imports)]
@@ -4814,18 +4822,25 @@ mod permille {
                 return Self(raw);
             }
             #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_0: () = Self::within_check(
-                <Percent>::WITHIN_TABLE,
-                <Percent>::WITHIN_RAW.0,
-                <Percent>::WITHIN_FORM,
-                <Percent>::WITHIN_NO_FORM,
-                (
-                    "Percent not within Permille: value outside u16: ",
-                    "Percent not within Permille: value not in ..=1000: ",
-                    "cannot prove Percent within Permille: ",
-                    "cannot prove Percent within Permille: steps above the subdomain proof budget of 65536: ",
-                ),
-            );
+            const TYPEKIN_WITHIN_PROOF_0: () = {
+                if !typekin::proof::vouched::<Percent>() {
+                    core::panic!(
+                        "Percent not within Permille: published domain not vouched for"
+                    )
+                }
+                Self::within_check(
+                    <Percent>::WITHIN_TABLE,
+                    <Percent>::WITHIN_RAW.0,
+                    <Percent>::WITHIN_FORM,
+                    <Percent>::WITHIN_NO_FORM,
+                    (
+                        "Percent not within Permille: value outside u16: ",
+                        "Percent not within Permille: value not in ..=1000: ",
+                        "cannot prove Percent within Permille: ",
+                        "cannot prove Percent within Permille: steps above the subdomain proof budget of 65536: ",
+                    ),
+                )
+            };
             const fn within_check(
                 table: Option<[bool; 256]>,
                 signed: bool,
@@ -5893,6 +5908,10 @@ mod permille {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Permille {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Permille {}
     };
 }
 #[allow(unused_imports)]

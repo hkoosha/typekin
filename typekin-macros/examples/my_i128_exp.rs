@@ -1980,6 +1980,10 @@ mod my_u128 {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for MyU128 {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for MyU128 {}
     };
 }
 #[allow(unused_imports)]

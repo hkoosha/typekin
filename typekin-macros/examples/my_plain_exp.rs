@@ -1986,6 +1986,10 @@ mod my_plain {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for MyPlain {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for MyPlain {}
     };
 }
 #[allow(unused_imports)]

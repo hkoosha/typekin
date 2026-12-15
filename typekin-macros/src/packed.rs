@@ -57,6 +57,7 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::storage::StoragePlan;
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::rt::engines::{
     Part,
     WITHIN,
@@ -680,6 +681,7 @@ impl Maker {
         }
         let int = integral_cfg(
             &cfg,
+            repr,
             &names.get(PackedName::ValidFn),
             claimed(&fields),
         )?;
@@ -859,9 +861,32 @@ impl Maker {
         };
     }
 
+    /// Whether `field`'s type vouches for its published domain
+    /// (`typekin::proof`), as a `const` boolean: the window proofs and
+    /// `make`'s trust in its values hold only then.
+    fn vouched(
+        &self,
+        field: &Field,
+    ) -> TokenStream {
+        let ty = &field.ty;
+        return Rt::vouched(self.int.rt.as_ref(), quote! { #ty });
+    }
+
+    /// Whether every wrapper field's type vouches for its published domain.
+    fn all_vouched(&self) -> TokenStream {
+        let vouched = self
+            .fields
+            .iter()
+            .filter(|it| matches!(it.shape, Shape::Wrapper))
+            .map(|it| self.vouched(it));
+        return quote! { (true #(&& #vouched)*) };
+    }
+
     /// `value`, a valid value of `field`'s type, in place in the raw type.
     /// An unsigned wrapper's value is proven to fit its window as it is; a
-    /// signed one's sign extension is masked off.
+    /// signed one's sign extension is masked off, and so is every value of
+    /// a type that does not vouch for its domain, so it never reaches
+    /// another field's bits.
     fn encode(
         &self,
         field: &Field,
@@ -878,11 +903,12 @@ impl Maker {
             Shape::Wrapper => {
                 let raw = self.published(field, IntegralName::RawFn);
                 let raw_type = self.published(field, IntegralName::WithinRaw);
+                let vouched = self.vouched(field);
                 let ones = Self::mask(ones(field.window.width()));
                 quote! {
                     ({
                         let __bits = #raw(#value) as #el;
-                        if #raw_type.0 {
+                        if #raw_type.0 || !#vouched {
                             __bits & #ones
                         }
                         else {
@@ -895,18 +921,18 @@ impl Maker {
     }
 
     /// The record built from `raw`, which every field value fits: debug
-    /// builds check it.
+    /// builds check it. Where a field's type does not vouch for its domain
+    /// (`typekin::proof`), release builds validate it too and panic as
+    /// `try_make` rejects.
     fn construct(&self) -> TokenStream {
-        let valid = [self.names.get(PackedName::ValidFn).into()];
-        let zero = self
-            .int
-            .messages(&self.ty, Num::Int(self.repr))
-            .panic(Failure::Zero);
+        let valid = self.names.get(PackedName::ValidFn);
+        let messages = self.int.messages(&self.ty, Num::Int(self.repr));
+        let zero = messages.panic(Failure::Zero);
         let storage = self.storage.storage_expression(quote! { __raw }, &zero);
         let violated = "typekin packed record invariant violated";
-        return crate::zmachinery::zz_lib::Validation::new(
+        let built = crate::zmachinery::zz_lib::Validation::new(
             None,
-            &valid,
+            &[valid.clone().into()],
             &quote! { __raw },
         )
         .construct(
@@ -914,6 +940,28 @@ impl Maker {
             crate::zmachinery::zz_lib::OnInvalid::Panic(violated.to_string()),
             quote! { Self(#storage) },
         );
+        if !self.has_wrappers() {
+            return built;
+        }
+        let vouched = self.all_vouched();
+        let panic = crate::zmachinery::zz_lib::panic_with(
+            &messages.panic(Failure::Value),
+        );
+        return quote! {
+            if !#vouched && !#valid(__raw) {
+                #panic
+            }
+            #built
+        };
+    }
+
+    /// Whether some field is a typekin type, whose published domain the
+    /// record's proofs read.
+    fn has_wrappers(&self) -> bool {
+        return self
+            .fields
+            .iter()
+            .any(|it| matches!(it.shape, Shape::Wrapper));
     }
 
     // -------------------------------------------------------------------------
@@ -1026,11 +1074,12 @@ impl Maker {
     }
 
     /// `#[track_caller]` for a function that builds the record: `NonZero`
-    /// storage tests the bits for zero. The `debug_assert!` of the fit
-    /// proof does not count.
+    /// storage tests the bits for zero, and a wrapper field's type that
+    /// does not vouch for its domain is validated (`construct`). The
+    /// `debug_assert!` of the fit proof does not count.
     fn track_write(&self) -> Option<TokenStream> {
-        return FnAttrs::of(self.storage.write_panics(), Output::Unmarked)
-            .track_caller;
+        let panics = self.storage.write_panics() || self.has_wrappers();
+        return FnAttrs::of(panics, Output::Unmarked).track_caller;
     }
 
     /// `#[track_caller]` for a function that reads `fields`: a wrapper
@@ -1362,8 +1411,9 @@ impl Maker {
                 let raw_type = self.published(field, IntegralName::WithinRaw);
                 let form = self.published(field, IntegralName::WithinForm);
                 let table = self.published(field, IntegralName::WithinTable);
+                let vouched = self.vouched(field);
                 return quote! {
-                    match #table {
+                    #vouched && match #table {
                         ::core::option::Option::Some(__table @ _) => {
                             !__table[if #raw_type.0 { 128 } else { 0 }]
                         }
@@ -1383,7 +1433,7 @@ impl Maker {
                 };
             });
         let message = format!(
-            "cannot prove non_zero for {}: every field admits zero",
+            "cannot prove non_zero for {}: no field vouched for excludes zero",
             self.ty.unraw(),
         );
         return Some(quote! {
@@ -1437,6 +1487,7 @@ impl FitTexts {
 /// `0..=claimed`: the `Within` source form.
 fn integral_cfg(
     cfg: &Cfg,
+    repr: N,
     valid: &Ident,
     claimed: u128,
 ) -> syn::Result<Box<integral::cfg::Cfg>> {
@@ -1476,6 +1527,7 @@ fn integral_cfg(
     // `rt` implements the runtime's base trait on the record: its
     // `try_construct` is the integral core's `try_make`.
     int.embed_rt(cfg.flags.has(PackedFlag::Rt), cfg.wide.rt_path.clone())?;
+    int.resolve_domain(Num::Int(repr))?;
     return Ok(Box::new(int));
 }
 

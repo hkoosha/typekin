@@ -1,7 +1,7 @@
 # ADR 0040: Assembly verification of zero cost
 
-- Status: Accepted (partly implemented: the runtime operator case of ADR 0038 is not)
-- Date: 2026-11-04 (revised 2026-12-11)
+- Status: Accepted
+- Date: 2026-11-04 (revised 2026-12-14)
 - Related: `typekin-macros/src/ztests/e2e/machinery/asm.rs` (`build`, `outlines`, `Build::assert_isolated`),
   `typekin-macros/src/ztests/e2e/machinery/asserts.rs` (`Expect`, `assert_ok`, `assert_not_longer`),
   `typekin-macros/src/ztests/e2e/machinery/ops.rs` (the probe pairs, `CLOSURE_CONTROL_OPERATIONS`),

@@ -1,7 +1,7 @@
 # ADR 0027: `Rescale` friends and clamping constructors
 
 - Status: Accepted (implemented)
-- Date: 2026-11-29 (revised 2026-12-12)
+- Date: 2026-11-29 (revised 2026-12-12; 2026-12-14: unvouched sources clamped)
 - Related: `typekin-macros/src/integral/rescale.rs` (`plan_rescale`, `rescale_make`, `rescale_source_hull`),
   `typekin-macros/src/integral/rescale_const.rs` (`__typekin_rescale`, `__typekin_rescale_muldiv`,
   `__typekin_rescale_divide`, `__typekin_rescale_hull`), `typekin-macros/src/zmachinery/zz_friend.rs`
@@ -71,6 +71,10 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
   away. Other storage has no such test to remove (narrow storage's enum and pattern storage test only in debug builds)
   and keeps the map alone (see Evidence). `u64 → u8` never overflows, and `u128`/`i128` sources and targets are
   supported.
+- **Unvouched sources.** The map assumes the source's value lies in its published hull, which only a vouched source
+  promises (ADR 0026). An unvouched wrapper source (`unsafe_code = deny`, or a look-alike) has its mapped value clamped
+  to the target's hull, so `rescale` stays valid and never panics; vouched sources keep the bare map unless the storage
+  already clamps (above).
 - **Rounding.** `round = half_away | floor | ceil`, default `half_away`, in the target's values: a tie rounds away from
   zero (down below zero), `floor` toward negative infinity, `ceil` toward positive infinity. It is a wrapper-wide key (a
   `Key` row, a `WrapperWide` field) applying to every `Rescale` friend of the type: the friend grammar has no per-friend
@@ -137,11 +141,11 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 - **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_rt_int.rs`, rows `RESCALE_OPERATIONS` and
   `RESCALE_UNCLAMPED_OPERATIONS`, tests `test_rt_asm.rs` `*_rescale_*asm_*` and `test_cross_asm.rs`
   `optimized_rescale_aarch64_*`):
-  - `Gauge(u8)` (`..=200`) onto `u8` (`..=100`) and onto a `u128`, the `rt` target against the inline one, match at
-    opt-levels 1, s, and z on x86-64 and at 3 and z on AArch64, and are not longer at 2 and 3 on x86-64 (the same
-    instructions; LLVM schedules the inline copy's quotient one `mov` longer, as it inlines the helpers in another
-    order). Without `#[inline(always)]` on `muldiv` and `wide` both rows differ at 1, s, and z (the `rt` target calls
-    `muldiv`).
+  - `Gauge(u8)` (`..=200`, `unsafe_code = allow`, so vouched and unclamped) onto `u8` (`..=100`) and onto a `u128`,
+    the `rt` target against the inline one, match at opt-levels 1, s, and z on x86-64 and at 3 and z on AArch64, and
+    are not longer at 2 and 3 on x86-64 (the same instructions; LLVM schedules the inline copy's quotient one `mov`
+    longer, as it inlines the helpers in another order). Without `#[inline(always)]` on `muldiv` and `wide` both rows
+    differ at 1, s, and z (the `rt` target calls `muldiv`).
   - The enum-storage target (`unsafe_code = allow`) matches the primitive-storage target's map followed by `.min(100)`
     at the same levels. Without the clamp it keeps `cmp $0x65; jae` and a panic call: 25 instructions against 21 at 2
     and 3.

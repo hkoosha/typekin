@@ -231,10 +231,10 @@ mod outside_the_hull {
         assert_eq!(sum, None);
     }
 
-    /// Debug builds check the proof first; release builds reach the
-    /// storage, which rejects the value.
+    /// `Narrow` does not vouch for its domain (`unsafe_code = deny`), so
+    /// the conversion validates its value.
     #[test]
-    #[should_panic(expected = "typekin within proof violated")]
+    #[should_panic(expected = "Entry: value not in 10..=20 & !{15}")]
     fn within_friend_outside_its_domain_panics() {
         let outside = narrow_outside(200);
 

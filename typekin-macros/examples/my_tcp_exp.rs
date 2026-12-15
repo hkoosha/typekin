@@ -591,6 +591,10 @@ mod seq_point {
                 return lhs == rhs;
             }
         }
+        impl<D: Direction> typekin::proof::Published for SeqPoint<D> {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl<D: Direction> typekin::proof::Vouched for SeqPoint<D> {}
     };
 }
 #[allow(unused_imports)]
@@ -1299,6 +1303,10 @@ mod seq_offset {
                 return lhs == rhs;
             }
         }
+        impl<D: Direction> typekin::proof::Published for SeqOffset<D> {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl<D: Direction> typekin::proof::Vouched for SeqOffset<D> {}
     };
 }
 #[allow(unused_imports)]

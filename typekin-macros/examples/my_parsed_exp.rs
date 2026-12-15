@@ -436,6 +436,10 @@ mod bind_address {
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::proof::Published for BindAddress {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for BindAddress {}
     };
 }
 #[allow(unused_imports)]

@@ -62,12 +62,17 @@ mod tests {
     fn expansion_of(input: &str) -> String {
         let config = syn::parse_str::<Cfg>(input);
         assert!(config.is_ok(), "{input}");
-        let expansion = ekran_with(
-            format_ident!("Point"),
-            Box::new(config.unwrap()),
-            StoragePlan::primitive(N::U032),
-        )
-        .and_then(|it| it.ekran(&syn::Visibility::Inherited));
+        let mut config = config.unwrap();
+        let expansion = config
+            .resolve_domain(N::U032.into())
+            .and_then(|()| {
+                return ekran_with(
+                    format_ident!("Point"),
+                    Box::new(config),
+                    StoragePlan::primitive(N::U032),
+                );
+            })
+            .and_then(|it| it.ekran(&syn::Visibility::Inherited));
         assert!(expansion.is_ok(), "{input}");
         return expansion.unwrap().to_string();
     }

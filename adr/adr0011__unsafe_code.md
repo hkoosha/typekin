@@ -1,7 +1,7 @@
 # ADR 0011: Generated `unsafe` code (`unsafe_code`), and where UB can arise
 
 - Status: Accepted (implemented)
-- Date: 2026-11-28 (revised 2026-12-12)
+- Date: 2026-11-28 (revised 2026-12-12; 2026-12-14: U8 `unsafe impl Vouched`, `text` takes the key)
 - Related: `typekin-macros/src/integral/cfg.rs` (`UnsafeCode`, `WrapperWide::unsafe_code`),
   `typekin-macros/src/integral/storage.rs` (`Cfg::generates_unsafe`, `Cfg::assumed_hull`, `Cfg::settle_as_ref`,
   `Cfg::settle_pattern_storage`, `StoragePlan`), `typekin-macros/src/integral/compute.rs` (`Maker::unproven`),
@@ -39,16 +39,16 @@ The places where an invalid value becomes undefined behavior must be known and d
 
 - **`allow` is the default** (`WrapperWide::unsafe_code`): as written, else `allow`.
 
-- **Where the key is taken.** Integral and its fixed-profile entry points, and the bitflag root, which forwards it to
-  its value type (`WrapperWide::embed`). Every other site rejects it at the key with a targeted diagnostic: floats
-  (`Cfg::check_kind_settings`; a float form waits for a measured gain, so float output never contains generated
-  `unsafe`), and `text`, `packed` and bitflag's nested `integral = [..]` (`REJECTIONS`). `Cfg::generates_unsafe`
-  decides: integers under `allow`.
+- **Where the key is taken.** Integral and its fixed-profile entry points, the bitflag root, which forwards it to its
+  value type (`WrapperWide::embed`), and `text`, where it decides only U8 (text output has no other `unsafe`). Every
+  other site rejects it at the key with a targeted diagnostic: floats (`Cfg::check_kind_settings`; a float form waits
+  for a measured gain, so float output never contains generated `unsafe`), and `packed` and bitflag's nested
+  `integral = [..]` (`REJECTIONS`; a packed record's integral core vouches as an integer under the default).
+  `Cfg::generates_unsafe` decides: integers under `allow`.
 
   ``` text
   float types generate no `unsafe` code; remove `unsafe_code`
   a packed record generates no `unsafe` code; remove `unsafe_code`
-  `text` does not support `unsafe_code`
   unsafe_code belongs on the bitflag root, not in integral = [..]
   ```
 
@@ -57,7 +57,7 @@ The places where an invalid value becomes undefined behavior must be known and d
 - **Every use rests on a fact that holds in every build:** a validation that has run, a range test beside the form (U5),
   std's layout (U7), or a closure proof with written evidence (ADR 0005). Hence:
   - a `typekin` friend's value outside its published domain (possible only through user `unsafe`, ADR 0025) is undefined
-    behavior in the target;
+    behavior in the target where the source vouches for that domain (U8); an unvouched source's value is validated;
   - under the `checked` profile nothing is proven (ADR 0008), so U3 never applies there.
 - **The analyses are verified once.** The closure prover, `fits_in` (U3), the intervals and the hull the reads assume
   (U1), and the zero probe (U2) are checked in typekin's own tests against a reference evaluator written on Rust's own
@@ -109,6 +109,10 @@ The places where an invalid value becomes undefined behavior must be known and d
 |                                                    | (`StoragePlan::extract_ref`)      | `AsRef<raw>` on `NonZero` |
 |                                                    |                                   | storage                   |
 +----------------------------------------------------+-----------------------------------+---------------------------+
+| U8 `unsafe impl Vouched`                           | every integral wrapper (bitflag   | `Unvouched`: targets      |
+| (`zz_lib::unsafe_impl`; ADR 0026)                  | value types, packed cores) and    | validate the source's     |
+|                                                    | every text type                   | values (ADR 0026)         |
++----------------------------------------------------+-----------------------------------+---------------------------+
 
 - **U1** reads the field, tests the hull with `debug_assert!`, then `assert_unchecked`s it. Bitflag value types assume
   nothing on reads. Like rewritten storage, U1 needs a value field the wrapper owns (`Cfg::owns_value`: private, hidden
@@ -139,6 +143,10 @@ The places where an invalid value becomes undefined behavior must be known and d
   - **U7 is temporary.** `impl From<&NonZero<T>> for &T` (`more_from_nonzero`) is stable in 1.101 (`since = "1.101.0"`
     in nightly 1.102's `core`). Once `rust-version` (1.97) reaches 1.101, the borrow becomes that conversion, U7 is
     retired, and `deny` gets `AsRef<raw>` too. The emitter records the change beside the cast.
+- **U8** implements `typekin::proof::Vouched` (`type Trust = VouchedBy<Self>`): the promise that every value safe code
+  can obtain lies in the published domain, on which proof-dependent targets skip validation and assume the value (ADR
+  0026). The promise holds because typekin generated both the domain and every constructor; the facts are the ones the
+  forms already verify. Under `deny` the type publishes `type Trust = Unvouched` and implements no `Vouched`.
 - **`unsafe` core methods are never forwarded** as API (ADR 0018), even where typekin uses them internally.
 
 ### What `deny` restores
@@ -158,11 +166,11 @@ pattern storage (it is an error), no `AsRef<raw>` on `NonZero` storage, and no a
 | removed a check (an        | `debug_assert!`                   | `value outside the stored range`)                  |
 | analyzer bug)              |                                   |                                                    |
 +----------------------------+-----------------------------------+----------------------------------------------------+
-| A `typekin` friend's value | UB, at construction (U2, U5, U6)  | trusted (ADR 0025): the target may store an        |
-| outside its published      | or at the first read (U1)         | invalid value; a write the storage cannot hold     |
-| domain (only through user  |                                   | still panics                                       |
-| `unsafe`), taken through a |                                   |                                                    |
-| domain-aware friendship    |                                   |                                                    |
+| A `typekin` friend's value | from a vouched source: UB, at     | from a vouched source: trusted (ADR 0025), the     |
+| outside its published      | construction (U2, U5, U6) or at   | target may store an invalid value; a write the     |
+| domain (only through user  | the first read (U1). An           | storage cannot hold still panics. An unvouched     |
+| `unsafe`), taken through a | unvouched source's value is       | source's value is validated                        |
+| domain-aware friendship    | validated (ADR 0026)              |                                                    |
 +----------------------------+-----------------------------------+----------------------------------------------------+
 | User `unsafe`              | UB for any value outside the      | primitive and narrow storage: an invalid but       |
 | (`transmute`, FFI,         | assumed hull, at the first read   | defined value. `NonZero` and niche storage: a      |
@@ -192,8 +200,9 @@ the assembly suite compares every form against hand-written code and requires th
 
 rustc's `unsafe_code` lint skips what an external macro's own spans cover, so `unsafe` written at the macro's spans
 passes `#![forbid(unsafe_code)]` unseen. Typekin writes every generated `unsafe` block's keyword and braces at the
-annotated type's name (`zz_lib::unsafe_block`; a bitflag's at the enum's name), so the lint reports it there, once per
-type, and a consumer that forbids or denies `unsafe` code sets `unsafe_code = deny` on that type. Typekin emits no
+annotated type's name (`zz_lib::unsafe_block`, and `zz_lib::unsafe_impl` for U8; a bitflag's at the enum's name), so
+the lint reports it there ("implementation of an `unsafe` trait" for U8), once per type, and a consumer that forbids or
+denies `unsafe` code sets `unsafe_code = deny` on that type. Typekin emits no
 `allow(unsafe_code)`, which `forbid` would itself reject. There is no key or feature for it. Fixture cases:
 `FORBIDDEN_DEFAULT_UNSAFE`, `FORBIDDEN_PROVEN_UNSAFE`, `FORBIDDEN_BITFLAG_UNSAFE` (rejected), and
 `FORBIDDEN_UNSAFE_CONSUMER` (compiles with `unsafe_code = deny`).

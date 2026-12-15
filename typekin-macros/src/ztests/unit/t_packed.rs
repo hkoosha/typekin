@@ -689,31 +689,36 @@ mod tokens {
     }
 
     #[test]
-    fn make_validates_only_in_debug_builds() {
+    fn make_validates_in_release_only_for_unvouched_fields() {
         let expansion = expanded("repr = u32", RECORD);
         let make = body_of(&expansion, "make");
-        assert_eq!(make.matches("__typekin_packed_valid").count(), 1, "{make}",);
+        assert_eq!(make.matches("__typekin_packed_valid").count(), 2, "{make}",);
         assert!(
             make.contains(
                 ":: core :: debug_assert ! (__typekin_packed_valid (__raw)"
             ),
             "{make}",
         );
+        assert!(make.contains(":: typekin :: proof :: vouched ::"), "{make}",);
     }
 
     #[test]
-    fn setters_validate_only_in_debug_builds() {
+    fn setters_validate_in_release_only_for_unvouched_fields() {
         let expansion = expanded("repr = u32", RECORD);
         let setter = body_of(&expansion, "with_state");
         assert_eq!(
             setter.matches("__typekin_packed_valid").count(),
-            1,
+            2,
             "{setter}",
         );
         assert!(
             setter.contains(
                 ":: core :: debug_assert ! (__typekin_packed_valid (__raw)"
             ),
+            "{setter}",
+        );
+        assert!(
+            setter.contains(":: typekin :: proof :: vouched ::"),
             "{setter}",
         );
     }

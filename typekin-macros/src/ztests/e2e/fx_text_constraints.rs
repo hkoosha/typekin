@@ -201,6 +201,47 @@ pub(crate) fn hue_outside(text: &str) -> Hue {
     };
 }
 
+/// A hand-written look-alike of `Word`: the same published items and
+/// `into_inner`, but no `unsafe impl` vouches for them, so its value can
+/// be anything.
+pub(crate) struct WordLookalike(pub(crate) String);
+
+impl WordLookalike {
+    pub const TEXT_VALUES: Option<&'static [&'static str]> = Word::TEXT_VALUES;
+    pub const TEXT_LENGTH: (u64, u64) = Word::TEXT_LENGTH;
+    pub const TEXT_CHARS: &'static [(u32, u32)] = Word::TEXT_CHARS;
+    pub const TEXT_OWNER: u8 = Word::TEXT_OWNER;
+
+    pub const fn into_inner(self) -> String {
+        return self.0;
+    }
+}
+
+impl typekin::proof::Published for WordLookalike {
+    type Trust = typekin::proof::Unvouched;
+}
+
+/// `Word` under `unsafe_code = deny`: it does not vouch for its domain.
+#[typekin::text(len = 1..=8, chars = ascii_lowercase, unsafe_code = deny)]
+pub(crate) struct DeniedWord(String);
+
+/// Would imply `WordLookalike`'s and `DeniedWord`'s published domain.
+#[typekin::text(
+    len = 1..=64,
+    chars = [ascii_lowercase, ' '],
+    friend = [typekin _(WordLookalike) -> Make, typekin _(DeniedWord) -> Make],
+)]
+pub(crate) struct Caption(String);
+
+/// A `DeniedWord` outside its constraints, as `unsafe` code may build one.
+pub(crate) fn denied_word_outside(text: &str) -> DeniedWord {
+    // SAFETY: `DeniedWord` is a transparent `String`; the value breaks only
+    // its constraints, which these tests probe.
+    return unsafe {
+        ::core::mem::transmute::<String, DeniedWord>(String::from(text))
+    };
+}
+
 /// `DisplayName` under `with = rt`: the runtime's `TextEdit` appends.
 #[typekin::text(
     len = 3..=30,

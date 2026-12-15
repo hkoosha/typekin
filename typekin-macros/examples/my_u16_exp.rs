@@ -1972,6 +1972,10 @@ mod my_u16 {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for MyU16 {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for MyU16 {}
     };
 }
 #[allow(unused_imports)]

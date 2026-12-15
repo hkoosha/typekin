@@ -1,7 +1,7 @@
 # ADR 0026: `Within` friends and the items sources publish for proofs
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: `Published` and `Vouched`, unvouched sources validated)
 - Related: `typekin-macros/src/integral/within.rs` (`make_within_source`, `within_read_fn`, `source_form`,
   `within_table`, `plan_within`, `make_within_check`, `within_proof_call`, `within_proof_body`, `make_within`),
   `xscript/shared_bench/bench.py`, `typekin-macros/src/domain/within.rs` (`Form`, `Opaque`, `ResolvedDomain::values`,
@@ -54,7 +54,8 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
 - **Construction.** The proven constructor `_within` skips validation, writes through the same storage path as every
   constructor (ADR 0012), and keeps `debug_assert!(…, "typekin within proof violated")`. The friend's `make` carries the
   doc line "Cannot fail validation: every value of the source lies in the target's domain." The proof is forced in the
-  friend's seal conversion, which `Make`, `Rel`, and `Math` share.
+  friend's seal conversion, which `Make`, `Rel`, and `Math` share. A wrapper source the proof cannot trust (Trust and
+  soundness, below) is validated there instead.
 
 ### What a source publishes
 
@@ -110,6 +111,14 @@ Every integer wrapper publishes documented public items for proofs over its valu
   tag, or `#[doc(hidden)]`: everything another crate's generated code reads is public API. The `integral` and `text`
   macros document the shared formats once rather than on each type (ADR 0030). Constants the target computes for itself
   (`__TYPEKIN_WITHIN_PROOF_{n}`, `__TYPEKIN_IMPLIED_{n}`) stay hidden: no other type reads them.
+- **Who vouches** (`typekin-rt/src/proof.rs`, re-exported as `typekin::proof`). Inherent items alone prove nothing: a
+  hand-written type can declare the same `WITHIN_*`, `within_read`, and `raw` (or `TEXT_*` and `into_inner`) and lie.
+  Every integer wrapper therefore implements `Published { type Trust: Trust<Self>; }`; under `unsafe_code = allow` it
+  also writes `unsafe impl Vouched` (U8, ADR 0011) with `type Trust = VouchedBy<Self>`, and under `deny` it names
+  `Unvouched`. Text types do the same with their `TEXT_*` items. `VouchedBy<S>` is a `Trust<S>` only where
+  `S: Vouched`, and `Trust<Self>` must name `Self`, so no type can borrow another's promise. Targets decide with the
+  const `vouched::<Source>()`, which rustc folds. A source without `Published` fails to compile (the trait bound
+  `X: Published` is not satisfied). Floats publish nothing and implement nothing.
 
 ### Forms
 
@@ -164,8 +173,13 @@ Every integer wrapper publishes documented public items for proofs over its valu
 
 ### Trust and soundness
 
-- A source's published values are trusted. A source value built outside its domain by user `unsafe` code is not checked
-  again in release builds.
+- A vouched source's published values are trusted. A source value built outside its domain by user `unsafe` code is
+  not checked again in release builds.
+- An unvouched source (`unsafe_code = deny`, or a look-alike) is never trusted: the seal conversion validates its raw
+  value against the target, panicking with the target's ingress message (`Present: value not in 1..=100`); rustc folds
+  the check away for vouched sources. Under `checked`, which may not panic (ADR 0008), the proof constant rejects the
+  source at compile time instead: `Level not within Whole: published domain not vouched for`. Primitive sources are
+  unaffected.
 - A wrong proof, or such a value, stores an invalid value in release builds. Under the default `unsafe_code = allow`
   that is undefined behavior through the storage and read assumptions (U1, U2, U6; ADR 0011); under `deny` it is an
   invalid but defined value, or a panic at an enum- or `NonZero`-storage write, whose test runs in every build. A source

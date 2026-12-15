@@ -2,9 +2,7 @@ use std::fmt::Debug;
 use std::hash::Hash;
 
 pub fn assert_panics<T>(f: impl FnOnce() -> T + std::panic::UnwindSafe) {
-    std::panic::set_hook(Box::new(move |_| {}));
     let result = std::panic::catch_unwind(f);
-    let _ = std::panic::take_hook();
     assert!(result.is_err());
 }
 

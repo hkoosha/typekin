@@ -17,6 +17,7 @@ use crate::integral::profile::{
     ProfileKind,
     Slot,
 };
+use crate::integral::proof::Proving;
 use crate::zmachinery::zz_forward::{
     CoreFwd,
     Panics,
@@ -133,7 +134,7 @@ impl Maker {
                 if slot.arithmetic == Arithmetic::Saturating {
                     return self.saturated(spec, Self::slot_rhs(spec, slot));
                 }
-                let proven = self.slot_proven(spec, slot);
+                let proven = self.slot_proven(spec, slot, Proving::Accepted);
                 let validates = validated && slot.produce.is_self();
                 let (tokens, panics) = self.operator(
                     spec,
@@ -153,7 +154,8 @@ impl Maker {
                 panics: row.panics != Panics::Never,
             },
             OpRef::Checked { spec, slot } => {
-                let proven = self.checked_slot_proven(spec, slot);
+                let proven =
+                    self.checked_slot_proven(spec, slot, Proving::Accepted);
                 let validates = validated && slot.produce.is_self();
                 let (tokens, _) = self.operator(
                     spec,
@@ -169,7 +171,8 @@ impl Maker {
             }
             OpRef::CheckedForward { row, flag } => Body {
                 tokens: self.checked_forward_call(row, flag),
-                fails: validated && !self.core_fwd_closed(row),
+                fails: validated
+                    && !self.core_fwd_closed(row, Proving::Accepted),
                 panics: false,
             },
             OpRef::Fold { spec, items } => {
@@ -226,7 +229,7 @@ impl Maker {
             }
             OpRef::Next { saturating } => {
                 let spec = Op::Add.spec();
-                let proven = self.next_proven();
+                let proven = self.next_proven(Proving::Accepted);
                 let reports = saturating || level.fallible();
                 let tokens = match reports {
                     true => checked(spec),
@@ -275,7 +278,7 @@ impl Maker {
             Ret::Raw(_) => false,
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
                 self.ctx.cfg.validation.has_validation()
-                    && !self.core_fwd_closed(row)
+                    && !self.core_fwd_closed(row, Proving::Accepted)
             }
         };
         return invalid || (level.fallible() && row.panics != Panics::Never);

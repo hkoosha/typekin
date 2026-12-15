@@ -96,3 +96,18 @@ mod rescale {
         assert_eq!(RtHalf::rescale(high).raw(), 100, "{high}");
     }
 }
+
+/// An `rt` target validates a source that does not vouch for its domain
+/// (`typekin::proof`), as an inline one does.
+#[cfg(test)]
+mod unvouched {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "RtPresent: value not in 1..=100")]
+    fn rt_within_validates_a_lying_look_alike() {
+        let lying = crate::fx_within::LookAlike(0);
+
+        let _ = RtPresent::of(lying);
+    }
+}

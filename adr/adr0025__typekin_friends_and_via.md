@@ -1,7 +1,7 @@
 # ADR 0025: `typekin` friends and `via`
 
 - Status: Accepted (implemented)
-- Date: 2026-11-28 (revised 2026-12-10)
+- Date: 2026-11-28 (revised 2026-12-10; 2026-12-14: implied checks skipped only for vouched sources)
 - Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend::typekin`, `Friend::via`, `Friend::domain_source`,
   `parse_typekin_marker`, `parse_via`, `check_typekin`, `check_via`, `CapabilityPolicy::typekin`,
   `CapabilityPolicy::via`, `TryMakeWith::Own`), `typekin-macros/src/integral/within.rs` (`check_typekin_targets`,
@@ -63,9 +63,9 @@ where its values are checked, by the typekin type's own validation.
   - the target itself: "a type always admits its own values; remove `typekin`".
 
 - **A source must publish its domain.** Every typekin integer type publishes its `WITHIN_*` items and every text type
-  its `TEXT_*` items (ADR 0026, ADR 0030); an integral target's friend without them (no typekin type, or a float
-  wrapper) fails to compile at the marker (`no associated item named WITHIN_…`, and `no method named raw` where it has
-  no `raw()`).
+  its `TEXT_*` items (ADR 0026, ADR 0030), and implements `typekin::proof::Published`; an integral target's friend
+  without them (no typekin type, or a float wrapper) fails to compile at the marker (`no associated item named
+  WITHIN_…`, the trait bound `X: Published` is not satisfied, and `no method named raw` where it has no `raw()`).
 
 ### Integral: per-conjunct implication
 
@@ -81,8 +81,9 @@ where its values are checked, by the typekin type's own validation.
     0026); callbacks stay checked. A source whose form is opaque (callbacks, lenses) gets nothing beyond its table.
   - Non-generic targets force the constants during `cargo check`, as `Within` proofs are.
 - **Construction skips exactly the implied checks.** `_typekin_{n}` is the target's validating constructor (`_or_panic`,
-  or `_or_err` under `checked`) with each check emitted as `(IMPLIED[i] || check)`, evaluated in the usual order; rustc
-  folds the constants. The friend's `make` calls it, and without `checked` its `try_make` calls the reporting twin
+  or `_or_err` under `checked`) with each check emitted as `((vouched && IMPLIED[i]) || check)`, `vouched` being
+  `typekin::proof::vouched::<Source>()` (Trust, below), evaluated in the usual order; rustc folds the constants. The
+  friend's `make` calls it, and without `checked` its `try_make` calls the reporting twin
   `_typekin_try_{n}` (ADR 0024, `TryMakeWith::Own`), so `try_of` skips the same checks. The friend's `make` carries a
   doc line: "Skips each check of the target implied by the source's domain." (with `via`: "Converts into `Percent`, then
   skips each check of the target implied by its domain.")
@@ -160,11 +161,17 @@ where its values are checked, by the typekin type's own validation.
 
 ### Trust
 
-- **The friend's published domain is always trusted.** Typekin never re-checks what that domain guarantees, even when
-  user `unsafe` code built an invalid friend value; nothing is trusted on the friend author's word, only on a domain
-  typekin generated. Through `via`, whatever `Into` returns is a `Bar`, trusted as any `Bar` is. A value built outside
-  its domain passes unchecked: undefined behavior under the default `unsafe_code = allow`, an invalid value in the
+- **The friend's published domain is trusted only where the friend vouches for it.** A source vouches by implementing
+  the `unsafe trait typekin::proof::Vouched` (ADR 0026), which every typekin type does under the default
+  `unsafe_code = allow` (U8, ADR 0011); under `deny`, or for a hand-written look-alike with the same inherent items,
+  the source is unvouched and the target validates fully (`try_of` reports, `of` panics), so a look-alike cannot skip
+  validation from safe code. A vouched source's domain is not re-checked, even when user `unsafe` code built an invalid
+  friend value. Through `via`, whatever `Into` returns is a `Bar`, trusted as any `Bar` is. A value built outside a
+  vouched domain passes unchecked: undefined behavior under the default `unsafe_code = allow`, an invalid value in the
   target under `deny` (ADR 0011); `_within`'s `debug_assert!` still catches it in debug builds for `Within` friends.
+- **`Vouched` is not blind trust** (Rejected alternatives): blind trust let a *friend capability* accept any value on
+  the friend author's word; `Vouched` is the *source's* `unsafe` promise that facts typekin generated about it hold,
+  written (and linted by `unsafe_code`) at the source, and skipping still needs a proof over those facts.
 - One limit: the safe storage path still tests zero for `NonZero` storage, which LLVM folds where the friend's storage
   says the value is not zero (ADR 0012; `unsafe_code = allow` removes it).
 

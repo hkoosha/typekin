@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-30 (revised 2026-12-12; 2026-12-14: `rt::within` enumeration, operators and conversions, runtime
-  selections)
+  selections; the always-present `proof` module and the `traits` feature)
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade and its `rt*` features), `typekin-rt/src/lib.rs`
   (`fail`), `typekin-rt/src/zz_gen_*.rs` (generated), `typekin-macros/src/zmachinery/rt/` (`base.rs`: `Rt`,
   `RUNTIME_FAILURES`, `BaseParts`; `rows.rs`: `ROW_TRAITS`; `engines.rs`; `render/`, its `ops.rs` the protocol and
@@ -38,8 +38,15 @@ values combine, what a failure becomes, and what the result is produced as.
 The repository is a workspace. `typekin` is the crate users depend on: it re-exports every macro of the proc-macro crate
 `typekin-macros` and, with its `rt` feature, the runtime crate `typekin-rt` as `typekin::rt`. A proc-macro crate can
 export nothing but macros, so the path `::typekin::rt` needs the facade. The default expansion stays self-sufficient;
-the runtime is opt-in, and providing it (the feature) is the user's part. The runtime is never a required dependency: no
-generated code, proof, or consumer needs `typekin-rt` without `with = rt`.
+the runtime is opt-in, and providing it (the feature) is the user's part. The runtime traits are never a required
+dependency: no generated code, proof, or consumer needs them without `with = rt`.
+
+One exception: `typekin-rt/src/proof.rs`, the feature-free module that says who vouches for a published domain
+(`Published`, `Vouched`, `vouched`; ADR 0026). A target can trust only a trait typekin defines, and one shared trait
+lets `rt` and inline types prove each other, so `typekin` always depends on `typekin-rt` with default features off and
+re-exports the module as `typekin::proof`; generated code names `::typekin::proof::…` without `rt` and
+`{rt_path}::proof::…` with it. Every other module of `typekin-rt` sits behind its default feature `traits`, which the
+facade's `rt` feature enables (`rt = ["typekin-rt/traits"]`), so without `rt` the dependency compiles to `proof` alone.
 
 ### Opting in
 
@@ -494,11 +501,11 @@ pub trait Construct: Typekin {
 - `TextString: Text + Typekin<Raw = String>` (runtime feature `alloc`, `rt_alloc` on `typekin`) requires `as_string` and
   has `capacity` and `into_bytes` (through `Typekin::raw`). `TextEdit: TextString` holds the consuming checked edits
   (`try_push` … `try_retain`, `try_remove`, `try_pop`), each rebuilt through `try_construct`, so `Raw = String` whether
-  the type names `std`'s or `alloc`'s; `try_push` and `try_push_str` rebuild through
-  `try_construct_appended(value, appended_from)`, a provided method that calls `try_construct`. typekin overrides it
-  where the text checks only what is appended (ADR 0032: declarative validation, private field), calling the private
-  `__typekin_check_from`, so the runtime's appends cost what the inline ones do, with the same result and error. A
-  hand-written override must agree with `try_construct`.
+  the type names `std`'s or `alloc`'s. typekin overrides `try_push` and `try_push_str` where the text checks only what
+  is appended (ADR 0032: declarative validation, private field) with the inline bodies, which consume a valid `self`,
+  measure the old length, and call the private `__typekin_check_from`, so the runtime's appends cost what the inline
+  ones do, with the same result and error. No runtime function takes a raw `String` whose prefix it trusts: every one
+  that accepts a `String` from its caller validates all of it.
 - Every owner implements `Typekin` and `Text`; a `String` text also `TextString` and `TextEdit`.
 - An edit at an index that is no `char` boundary, or out of range, panics inside `String`'s own method with its message,
   inline and in the runtime alike (ADR 0009); `TextEdit` has no prechecks of its own.
@@ -627,7 +634,9 @@ hand-written crate root names no generated item. The generated modules are never
 +--------------+----------------------+-------------------------------------------------------------------------------+
 | `typekin`    | `typekin-rt`         | Provides                                                                      |
 +==============+======================+===============================================================================+
-| `rt`         | (the crate)          | `typekin::rt`: base, integer, float core, text reads, bitflag traits, engines |
+| (none)       | (no feature)         | `typekin::proof`: `Published`, `Vouched`, `Trust`, `vouched` (always present) |
++--------------+----------------------+-------------------------------------------------------------------------------+
+| `rt`         | `traits`             | `typekin::rt`: base, integer, float core, text reads, bitflag traits, engines |
 +--------------+----------------------+-------------------------------------------------------------------------------+
 | `rt_nightly` | `nightly`            | the `const trait` modules; the float math through `::core::fNN::math`         |
 +--------------+----------------------+-------------------------------------------------------------------------------+

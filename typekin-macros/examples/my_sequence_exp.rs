@@ -642,6 +642,10 @@ mod seq_point {
                 return lhs == rhs;
             }
         }
+        impl<D: Direction> typekin::proof::Published for SeqPoint<D> {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl<D: Direction> typekin::proof::Vouched for SeqPoint<D> {}
     };
 }
 #[allow(unused_imports)]
@@ -1294,6 +1298,10 @@ mod seq_offset {
                 return lhs == rhs;
             }
         }
+        impl<D: Direction> typekin::proof::Published for SeqOffset<D> {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl<D: Direction> typekin::proof::Vouched for SeqOffset<D> {}
     };
 }
 #[allow(unused_imports)]
@@ -3176,6 +3184,10 @@ mod wrapping_counter {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for WrappingCounter {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for WrappingCounter {}
     };
 }
 #[allow(unused_imports)]
@@ -5781,6 +5793,10 @@ mod non_zero_serial {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for NonZeroSerial {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for NonZeroSerial {}
     };
 }
 #[allow(unused_imports)]

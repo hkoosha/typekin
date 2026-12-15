@@ -1,3 +1,4 @@
+use crate::fx_within::LookAlike;
 use crate::*;
 
 /// A validated field: three bits hold more than its domain admits.
@@ -30,6 +31,16 @@ pub(crate) const GAPPED_LEVEL_MASK: u16 = 0b111;
 pub(crate) const GAPPED_OFFSET_MASK: u16 = 0b1111 << 3;
 pub(crate) const GAPPED_FLAG_MASK: u16 = 1 << 7;
 pub(crate) const GAPPED_TAG_MASK: u16 = 0b11_1111 << 10;
+
+/// A field whose type does not vouch for its published domain
+/// (`typekin::proof`): `make` masks it to its window and validates it.
+#[typekin::packed(repr = u16)]
+pub(crate) struct Mixed {
+    #[bits(0..7)]
+    pub(crate) share: LookAlike,
+    #[bits(8..16)]
+    pub(crate) count: u8,
+}
 
 /// `Gapped`'s validity, written out by hand.
 pub(crate) fn gapped_is_valid(raw: u16) -> bool {

@@ -2765,6 +2765,10 @@ mod channel {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Channel {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Channel {}
     };
 }
 #[allow(unused_imports)]
@@ -5839,6 +5843,10 @@ mod percent {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Percent {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Percent {}
     };
 }
 #[allow(unused_imports)]
@@ -8524,6 +8532,10 @@ mod digit {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Digit {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Digit {}
     };
 }
 #[allow(unused_imports)]

@@ -462,6 +462,10 @@ mod my_tag {
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             pub const TEXT_OWNER: u8 = 0u8;
         }
+        impl typekin::proof::Published for MyTag {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for MyTag {}
     };
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -867,6 +871,10 @@ mod my_stage {
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             pub const TEXT_OWNER: u8 = 3u8;
         }
+        impl typekin::proof::Published for MyStage {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for MyStage {}
     };
 }
 #[allow(unused_imports)]
@@ -1199,6 +1207,10 @@ mod my_label {
             pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
             pub const TEXT_OWNER: u8 = 2u8;
         }
+        impl typekin::proof::Published for MyLabel {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for MyLabel {}
     };
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -1266,7 +1278,9 @@ mod my_label {
             fn make_text(self) -> MyLabel {
                 let value =
                     TextOwnerInto::into_owner(<MyStage>::into_inner(self));
-                if MyLabel::TYPEKIN_TEXT_IMPLIED_0 {
+                if typekin::proof::vouched::<MyStage>()
+                    && MyLabel::TYPEKIN_TEXT_IMPLIED_0
+                {
                     return MyLabel(value);
                 }
                 return match MyLabel::try_make(value) {
@@ -1280,7 +1294,9 @@ mod my_label {
             fn try_make_text(self) -> Result<MyLabel, ()> {
                 let value =
                     TextOwnerInto::into_owner(<MyStage>::into_inner(self));
-                if MyLabel::TYPEKIN_TEXT_IMPLIED_0 {
+                if typekin::proof::vouched::<MyStage>()
+                    && MyLabel::TYPEKIN_TEXT_IMPLIED_0
+                {
                     return Ok(MyLabel(value));
                 }
                 return MyLabel::try_make(value);

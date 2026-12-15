@@ -64,8 +64,9 @@ pub(crate) type ProofMemo =
 
 /// The domain closure proofs read (ADR 0006). Proofs that remove checks
 /// or choose `_proven` read the accepted domain; the "Cannot fail
-/// validation" doc lines and `prove` also ask the API domain, which
-/// `Maker::on_api` selects while it asks.
+/// validation" doc lines and `prove` also ask the API domain. Every proof
+/// query takes it as an argument, so each call site says which set it
+/// proves.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Proving {
     /// `refine`, else `domain`: what validation checks.
@@ -119,25 +120,17 @@ impl Enumeration {
 }
 
 impl Maker {
-    /// The validation proofs read: the accepted domain's, or the API
-    /// domain's while `on_api` asks.
-    pub(crate) fn proof_validation(&self) -> &ValidationCfg {
+    /// The validation a proof over `view` reads: the accepted domain's or
+    /// the API domain's.
+    pub(crate) fn proof_validation(
+        &self,
+        view: Proving,
+    ) -> &ValidationCfg {
         let validation = &self.ctx.cfg.validation;
-        return match self.proving.get() {
+        return match view {
             Proving::Accepted => validation,
             Proving::Api => validation.api_view(),
         };
-    }
-
-    /// `ask`, with every proof it runs reading the API domain.
-    pub(crate) fn on_api<T>(
-        &self,
-        ask: impl FnOnce() -> T,
-    ) -> T {
-        let before = self.proving.replace(Proving::Api);
-        let answer = ask();
-        self.proving.set(before);
-        return answer;
     }
 
     /// A unary operator of a valid value is always valid: by a closure
@@ -146,6 +139,7 @@ impl Maker {
     pub(crate) fn unary_proven(
         &self,
         operator: &OpSpec,
+        view: Proving,
     ) -> bool {
         let Some((op, policy, _)) =
             op_closure(operator, self.arithmetic_policy())
@@ -153,8 +147,8 @@ impl Maker {
             return false;
         };
         let structural =
-            operator.op == Op::Neg && self.proof_validation().neg_closed();
-        return self.validated_closed(structural, op, policy);
+            operator.op == Op::Neg && self.proof_validation(view).neg_closed();
+        return self.validated_closed(structural, op, policy, view);
     }
 
     /// A unary `op` of a valid value is valid, by the domain's shape
@@ -166,11 +160,12 @@ impl Maker {
         structural: bool,
         op: ClosureOp,
         policy: Policy,
+        view: Proving,
     ) -> bool {
         let cfg = &self.ctx.cfg;
         return cfg.validation.has_validation()
             && cfg.owns_value()
-            && (structural || self.proven(op, Rhs::Unary, policy));
+            && (structural || self.proven(op, Rhs::Unary, policy, view));
     }
 
     /// Integer wrappers validated by their domain alone, owning their value
@@ -333,9 +328,12 @@ impl Maker {
 
     /// `next` of a valid value is valid wherever it does not overflow, by
     /// the domain's shape: one interval up to the type's maximum.
-    pub(crate) fn next_proven(&self) -> bool {
+    pub(crate) fn next_proven(
+        &self,
+        view: Proving,
+    ) -> bool {
         return self.proofs_available()
-            && self.proof_validation().successor_closed();
+            && self.proof_validation(view).successor_closed();
     }
 
     /// Every result of `op` on valid operands is valid at every width, by a
@@ -348,6 +346,7 @@ impl Maker {
         op: ClosureOp,
         rhs: Rhs,
         policy: Policy,
+        view: Proving,
     ) -> bool {
         if !self.ctx.cfg.flags.has(IntegralFlag::Proven) {
             return false;
@@ -362,12 +361,12 @@ impl Maker {
         if !self.proofs_available() {
             return false;
         }
-        let key = (self.proving.get(), op, rhs, policy);
+        let key = (view, op, rhs, policy);
         let known = self.proofs.borrow().iter().find(|it| it.0 == key).copied();
         if let Some((_, proven)) = known {
             return proven;
         }
-        let proven = self.proof_validation().resolved().is_some_and(|it| {
+        let proven = self.proof_validation(view).resolved().is_some_and(|it| {
             return it.closure(op, rhs, policy, self.proof_work())
                 == Closure::Proven;
         });
@@ -453,6 +452,7 @@ impl Maker {
         &self,
         operator: &OpSpec,
         slot: &Slot,
+        view: Proving,
     ) -> bool {
         if !slot.produce.is_self() {
             return false;
@@ -461,9 +461,9 @@ impl Maker {
             return self.saturation.is_some();
         }
         if operator.kind == OpKind::Unary {
-            return self.unary_proven(operator);
+            return self.unary_proven(operator, view);
         }
-        let proof = self.operator_proof(operator, slot.arithmetic);
+        let proof = self.operator_proof(operator, slot.arithmetic, view);
         return proof.covers(slot);
     }
 
@@ -474,6 +474,7 @@ impl Maker {
         &self,
         operator: &OpSpec,
         slot: &Slot,
+        view: Proving,
     ) -> bool {
         if !slot.produce.is_self() {
             return false;
@@ -489,11 +490,11 @@ impl Maker {
             else {
                 return false;
             };
-            let structural =
-                operator.op == Op::Neg && self.proof_validation().neg_closed();
-            return self.validated_closed(structural, op, policy);
+            let structural = operator.op == Op::Neg
+                && self.proof_validation(view).neg_closed();
+            return self.validated_closed(structural, op, policy, view);
         }
-        return self.proof_under(operator, policy).covers(slot);
+        return self.proof_under(operator, policy, view).covers(slot);
     }
 
     /// The proof of a binary operator under `arithmetic`, for a raw, friend
@@ -503,8 +504,10 @@ impl Maker {
         &self,
         operator: &OpSpec,
         arithmetic: Arithmetic,
+        view: Proving,
     ) -> OperatorProof {
-        return self.proof_under(operator, self.closure_policy(arithmetic));
+        let policy = self.closure_policy(arithmetic);
+        return self.proof_under(operator, policy, view);
     }
 
     /// `operator_proof` under the overflow behavior `policy`.
@@ -512,32 +515,33 @@ impl Maker {
         &self,
         operator: &OpSpec,
         policy: Policy,
+        view: Proving,
     ) -> OperatorProof {
         let Some((op, policy, rhs)) = op_closure(operator, policy)
         else {
             return OperatorProof::default();
         };
         if operator.kind == OpKind::Shift {
-            let full = self.proven(op, rhs, policy);
+            let full = self.proven(op, rhs, policy, view);
             return OperatorProof { full, same: full };
         }
-        let full = self.proven(op, Rhs::Full, policy);
-        let same = full || self.proven(op, Rhs::SameDomain, policy);
+        let full = self.proven(op, Rhs::Full, policy, view);
+        let same = full || self.proven(op, Rhs::SameDomain, policy, view);
         return OperatorProof { full, same };
     }
 
     /// The doc line of a generated item whose result cannot fail
     /// validation: `proven` over the accepted domain, and where `refine`
-    /// narrows `domain`, also over the API domain, which `api` asks (a
-    /// proof question `on_api` runs). The line promises what dependents
-    /// see, so it never follows `refine` alone.
+    /// narrows `domain`, also over the API domain, which `closed` answers
+    /// for `Proving::Api`. The line promises what dependents see, so it
+    /// never follows `refine` alone.
     pub(crate) fn proof_doc(
         &self,
         proven: bool,
-        api: impl FnOnce() -> bool,
+        closed: impl FnOnce(Proving) -> bool,
     ) -> TokenStream {
         let validation = &self.ctx.cfg.validation;
-        if !proven || (validation.refined() && !self.on_api(api)) {
+        if !proven || (validation.refined() && !closed(Proving::Api)) {
             return TokenStream::new();
         }
         let doc = " Cannot fail validation: every result lies in the type's \
@@ -551,9 +555,10 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
     ) -> TokenStream {
-        return self.proof_doc(self.slot_proven(operator, slot), || {
-            return self.slot_proven(operator, slot);
-        });
+        return self.proof_doc(
+            self.slot_proven(operator, slot, Proving::Accepted),
+            |view| self.slot_proven(operator, slot, view),
+        );
     }
 
     /// `prove = [...]`: every listed operation must be proven closed, or
@@ -678,7 +683,9 @@ impl Maker {
         slot: &RhsKind,
     ) -> Option<bool> {
         let operator = match target.emitter {
-            Emitter::Forward(row) => return Some(self.core_fwd_closed(row)),
+            Emitter::Forward(row) => {
+                return Some(self.core_fwd_closed(row, Proving::Accepted));
+            }
             Emitter::Operator(operator) => operator,
         };
         let slots = self
@@ -692,7 +699,11 @@ impl Maker {
         if slots.is_empty() {
             return None;
         }
-        return Some(slots.iter().all(|it| self.slot_proven(operator, it)));
+        return Some(
+            slots
+                .iter()
+                .all(|it| self.slot_proven(operator, it, Proving::Accepted)),
+        );
     }
 
     /// The question `prove` asks for `name`: an operator, named by its

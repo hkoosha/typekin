@@ -2709,6 +2709,10 @@ mod reading {
                 return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
+        impl typekin::proof::Published for Reading {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Reading {}
     };
 }
 #[allow(unused_imports)]
@@ -5527,6 +5531,10 @@ mod sample {
                 return Self::raw(*self) >= <u32 as Seal>::conv_sample(*rhs);
             }
         }
+        impl typekin::proof::Published for Sample {
+            type Trust = typekin::proof::VouchedBy<Self>;
+        }
+        unsafe impl typekin::proof::Vouched for Sample {}
     };
 }
 #[allow(unused_imports)]

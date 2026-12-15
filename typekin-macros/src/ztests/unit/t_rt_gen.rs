@@ -1,6 +1,9 @@
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::path::{
+        Path,
+        PathBuf,
+    };
     use std::process::Command;
 
     use proc_macro2::{
@@ -136,22 +139,30 @@ mod tests {
         }
     }
 
-    /// Writes `generated` to `path` and formats it, doc attributes as `///`.
-    fn bless(
-        path: &PathBuf,
+    /// Renders `generated` into `directory` as `name`, formatted, doc
+    /// attributes as `///`. Never a checked-in file: `xscript/rt_gen.sh`
+    /// validates the staged set before it publishes any of it.
+    fn stage(
+        directory: &Path,
+        name: &str,
         generated: &TokenStream,
     ) {
-        let written = std::fs::write(path, generated.to_string());
+        let created = std::fs::create_dir_all(directory);
+        assert!(created.is_ok(), "cannot create {}", directory.display());
+        let path = directory.join(name);
+        let written = std::fs::write(&path, generated.to_string());
         assert!(written.is_ok(), "cannot write {}", path.display());
+        let toolchain = std::env::var("TYPEKIN_NIGHTLY")
+            .unwrap_or_else(|_| "nightly".to_string());
         let status = Command::new("rustfmt")
+            .arg(format!("+{toolchain}"))
             .args([
-                "+nightly",
                 "--edition",
                 "2024",
                 "--config",
                 "normalize_doc_attributes=true",
             ])
-            .arg(path)
+            .arg(&path)
             .status();
         assert!(
             status.is_ok_and(|it| it.success()),
@@ -160,16 +171,19 @@ mod tests {
         );
     }
 
-    /// The checked-in module `name` holds `generated`; with
-    /// `TYPEKIN_RT_BLESS` set, it is rewritten first.
+    /// The checked-in module `name` holds `generated`, read and compared,
+    /// never written. With `TYPEKIN_RT_STAGE` set (by `just rt-gen`), the
+    /// module is rendered into that directory instead and nothing is
+    /// compared.
     fn assert_current(
         name: &str,
         generated: TokenStream,
     ) {
-        let path = runtime_file(name);
-        if std::env::var_os("TYPEKIN_RT_BLESS").is_some() {
-            bless(&path, &generated);
+        if let Some(directory) = std::env::var_os("TYPEKIN_RT_STAGE") {
+            stage(Path::new(&directory), name, &generated);
+            return;
         }
+        let path = runtime_file(name);
         let checked_in = std::fs::read_to_string(&path);
         assert!(checked_in.is_ok(), "cannot read {}", path.display());
         let checked_in = checked_in.unwrap().parse::<TokenStream>();

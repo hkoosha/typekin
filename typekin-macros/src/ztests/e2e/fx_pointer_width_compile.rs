@@ -7,9 +7,10 @@ pub(crate) const TARGET: &str = "wasm32-unknown-unknown";
 
 /// Fails instead of skipping: a missing target must not pass.
 pub(crate) fn assert_target_installed() {
+    let toolchain = nightly_toolchain();
     let output = Command::new("rustup")
+        .arg(&toolchain)
         .args([
-            "+nightly",
             "target",
             "list",
             "--installed",
@@ -19,7 +20,7 @@ pub(crate) fn assert_target_installed() {
     let installed = String::from_utf8_lossy(&output.stdout);
     assert!(
         installed.lines().any(|it| it.trim() == TARGET),
-        "{TARGET} is not installed; run `rustup +nightly target add {TARGET}`"
+        "{TARGET} is not installed; run `rustup {toolchain} target add {TARGET}`"
     );
 }
 

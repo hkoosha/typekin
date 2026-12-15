@@ -2,6 +2,13 @@ set shell := ["bash", "-e", "-u", "-o", "pipefail", "-c"]
 
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
 macros := "typekin-macros"
+# The reproducible baseline: the dated nightly the assembly, Miri, and
+# fixture-crate results were last verified on. Nested Cargo and rustup
+# commands of the tests read it from `TYPEKIN_NIGHTLY`; `just test` uses the
+# latest nightly unless `TYPEKIN_NIGHTLY` names another, and `test-baseline`
+# pins this one. Moving it is a deliberate baseline update.
+baseline := "nightly-2026-12-14"
+nightly := env("TYPEKIN_NIGHTLY", "nightly")
 export RUST_BACKTRACE := 'full'
 export RUSTFLAGS := '-Zmacro-backtrace'
 
@@ -22,14 +29,42 @@ arena:
     --to=markdown-smart-fancy_lists-simple_tables-pipe_tables-multiline_tables \
     --columns=120 --lua-filter=.pandoc-arena.lua --output={} {} \;
 
-fmt: markdown
-  cargo fmt
+# Maintenance: rewrites the Markdown (README included) and the Rust sources.
+fmt: markdown fmt-rust
 
-test *what: fmt
-  time cargo +nightly fmt -- --check
-  time cargo +nightly clippy --locked --lib -- -D warnings
-  runner="$(if cargo nextest --version &>/dev/null; then echo 'nextest run'; else echo 'test'; fi)"; \
-  time cargo +nightly --frozen $runner {{ what }}
+# Maintenance: rewrites the Rust sources only.
+fmt-rust:
+  cargo +nightly fmt
+
+# The checks below rewrite nothing: they report what `fmt` would change.
+check-fmt:
+  cargo +nightly fmt -- --check
+
+# `cargo test`, whose process-local caches build each shared fixture crate
+# once per run (ADR 0039). `test-nextest` runs the same under nextest.
+test *what:
+  time cargo +{{ nightly }} fmt -- --check
+  time cargo +{{ nightly }} clippy --locked --lib -- -D warnings
+  time TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked {{ what }}
+
+test-nextest *what:
+  time cargo +{{ nightly }} fmt -- --check
+  time cargo +{{ nightly }} clippy --locked --lib -- -D warnings
+  time TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked {{ what }}
+
+# The full suite on the pinned nightly, outer and nested commands alike.
+test-baseline *what:
+  TYPEKIN_NIGHTLY={{ baseline }} just test {{ what }}
+
+# Downstream consumers on exactly the declared `rust-version`, inline and
+# with each stable runtime feature set (`xscript/msrv/check.sh`).
+msrv:
+  xscript/msrv/check.sh
+
+# A consumer whose graph mixes ordinary `rt` declarations with a library
+# that enables `rt_nightly` (`xscript/compat/mixed.sh`).
+compat-mixed:
+  xscript/compat/mixed.sh {{ nightly }}
 
 test-fast:
   just test --no-default-features
@@ -37,35 +72,45 @@ test-fast:
 clean:
   cargo clean
 
-build: fmt
-  cargo build
+build:
+  cargo build --locked
 
-clippy: fmt
+clippy:
   cargo clippy --frozen
 
-clippy-all: fmt
+clippy-all:
   cargo clippy --frozen --all-targets
 
-fix: fmt
+# Maintenance: applies clippy's fixes, then formats the Rust sources.
+fix:
   cargo clippy --frozen --fix
-  cargo fmt
+  cargo +nightly fmt
 
-fix-all: fmt
+fix-all:
   cargo clippy --frozen --fix --all-targets
-  cargo fmt
+  cargo +nightly fmt
 
+# Provisions every lane: the latest and the pinned nightly with the cross
+# targets, LLVM tools, and Miri, the `rust-version` toolchain, and
+# `expandem`; then checks the host binutils the assembly tests read.
 init:
   cargo install expandem
-  for target in {{ targets }}; do \
-    rustup +nightly target add "$target"; done
-  rustup +nightly component add llvm-tools
+  msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"; \
+    rustup toolchain install "$msrv" --profile minimal
+  for toolchain in nightly {{ baseline }}; do \
+    rustup toolchain install "$toolchain" --profile minimal \
+      --component rustfmt,clippy,llvm-tools,miri,rust-src; \
+    for target in {{ targets }}; do \
+      rustup "+$toolchain" target add "$target"; done; done
+  for tool in nm objdump; do \
+    command -v "$tool" >/dev/null || { echo "missing host tool: $tool (binutils)" >&2; exit 1; }; done
 
-# Rewrites typekin-rt's generated modules from typekin-macros' tables. The
-# runtime is a dev-dependency of the test that writes them, so they must
-# compile before it runs: they are emptied first.
+# Maintenance: regenerates typekin-rt's generated modules from
+# typekin-macros' tables in a disposable copy, validates the whole set there,
+# then publishes the changed files; a failure leaves them untouched
+# (`xscript/rt_gen.sh`). The freshness test alone only compares.
 rt-gen:
-  for file in typekin-rt/src/zz_gen_*.rs; do : > "$file"; done
-  TYPEKIN_RT_BLESS=1 cargo +nightly test --locked -p typekin-macros --lib ztests::unit::t_rt_gen
+  xscript/rt_gen.sh
 
 words-export:
   xscript/words_export.sh
@@ -73,7 +118,9 @@ words-export:
 words-import:
   xscript/words_import.sh
 
-expand it='': (z-expand it) fmt
+# Maintenance: regenerates the checked-in `_exp.rs` expansions, then formats
+# the Rust sources (not the Markdown).
+expand it='': (z-expand it) fmt-rust
 
 [group("z")]
 z-expand it:

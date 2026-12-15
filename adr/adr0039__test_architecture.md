@@ -1,7 +1,8 @@
 # ADR 0039: Test architecture
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Date: 2026-11-04 (revised 2026-12-10; 2026-12-14: JSON diagnostic attribution, fixture root, lock seeding, nightly
+  toolchain)
 - Related: `typekin-macros/src/ztests/e2e/main.rs`, `typekin-macros/src/ztests/e2e/` (`test_*.rs`, `fx_*.rs`),
   `typekin-macros/src/ztests/e2e/machinery/` (`absent.rs`, `fixture.rs`, `alloc.rs`, `asserts.rs`, `asm.rs`, `ops.rs`,
   `proc.rs`), `typekin-macros/src/ztests/unit/`, `typekin-macros/src/ztests/e2e/test_miri.rs`,
@@ -48,12 +49,23 @@ rustc's rejections, other targets and `unsafe` soundness each need a different l
 - **Batched, one module per case.** A fixture crate holds many cases, each its own module, and is checked once
   (`check`), or built once (`build`) for errors only monomorphization reports, such as a generic target's `Within`
   proof. Compile-pass and rejection cases never share a crate.
-- **A rejection matches its own message.** It passes only if rustc reports an error inside that case's module and every
-  error there contains the expected text, mapped to the case through `--message-format=json`.
-- **Isolated builds.** Each fixture crate has its own directory and target directory under `target/typekin-fixtures/`,
-  depends on `typekin/`, carries an empty `[workspace]` table to stay outside the workspace, builds with offline Cargo
-  from cached dependencies, and some use stable. Fixture builds strip the caller's `RUSTFLAGS` (`fixture_cargo`; ADR
-  0040).
+- **A rejection matches its own message.** Fixture builds run with `--message-format=json`, and each error is
+  attributed by its primary span (a span inside another crate's macro counts at the macro's outermost call site, as in
+  rustc's human-readable output). A rejection passes only if rustc reports an error on a line of that case's module in
+  the fixture package's `src/lib.rs` and every error there contains the expected text: the error's message followed by
+  the labels of its primary spans, as rustc's short format shows them. Any other error, outside every case, in another
+  file of the fixture, in a dependency, or without a span, fails every rejection of the fixture; only rustc's closing
+  "aborting due to" summary is ignored. Reports list every error with its crate and position, and rustc's rendered
+  diagnostics. Harness negative controls (`test_compile_fail.rs`, `mod harness`) show a case rejected as expected
+  still failing next to an error outside every case or in another file.
+- **Isolated builds.** Each fixture crate has its own directory and target directory under the fixture root,
+  `target/typekin-fixtures/` unless `TYPEKIN_FIXTURE_ROOT` names another (so independent invocations need not share
+  one), depends on `typekin/`, carries an empty `[workspace]` table to stay outside the workspace, builds with offline
+  Cargo from cached dependencies, and some use stable. A fixture crate without a `Cargo.lock` starts from a copy of the
+  workspace's, so it resolves the versions the workspace pins. Nightly builds use the toolchain `TYPEKIN_NIGHTLY`
+  (`nightly` when unset; `nightly_toolchain`). Files are written only when changed, atomically through a temporary
+  file renamed into place, and a crate shared by several fixtures (`literal_provider`) is written once per run. Fixture
+  builds strip the caller's `RUSTFLAGS` (`fixture_cargo`; ADR 0040).
 - **Miri** runs `cargo miri test --release` over the generated `unsafe` forms as its own fixture (`test_miri.rs`,
   `fixture::miri`) under the default `unsafe_code = allow`: U1, U2, U3, U5, U6 and U7. It needs the nightly `miri`
   component (ADR 0011).
@@ -148,4 +160,4 @@ rustc's rejections, other targets and `unsafe` soundness each need a different l
 - A plain `cargo test` needs nightly, the four extra targets, `llvm-tools`, `nm`/`objdump`, the `miri` component, and
   cached dependencies for offline fixture builds; without them it fails rather than skips.
 - `just test` also runs the Markdown and Rust formatters first.
-- Fixtures cost disk under `target/typekin-fixtures/` (see Evidence).
+- Fixtures cost disk under the fixture root (see Evidence).
