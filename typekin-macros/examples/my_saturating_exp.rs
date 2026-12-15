@@ -136,24 +136,29 @@ mod volume {
     macro_rules! volume {
         (const $value: expr) => {
             const {
-                match Volume::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_1869cced74f175d0();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Volume: literal not in 1..=100: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Volume::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_1869cced74f175d0();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Volume: literal not in 1..=100: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_1869CCED74F175D0: Volume =
-                match Volume::try_make($value) {
+            const TYPEKIN_LIT_1869CCED74F175D0: Volume = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Volume::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_1869cced74f175d0();
                         value
@@ -166,11 +171,14 @@ mod volume {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_1869CCED74F175D0
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use volume;
+    #[allow(clippy::multiple_bound_locations)]
     impl Volume {
         #[doc(hidden)]
         #[inline(always)]
@@ -181,6 +189,12 @@ mod volume {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Volume>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -1293,24 +1307,29 @@ mod balance {
     macro_rules! balance {
         (const $value: expr) => {
             const {
-                match Balance::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_bae56eff79dcc134();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Balance: literal not in -50..=50: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Balance::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_bae56eff79dcc134();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Balance: literal not in -50..=50: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_BAE56EFF79DCC134: Balance =
-                match Balance::try_make($value) {
+            const TYPEKIN_LIT_BAE56EFF79DCC134: Balance = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Balance::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_bae56eff79dcc134();
                         value
@@ -1323,11 +1342,14 @@ mod balance {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_BAE56EFF79DCC134
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use balance;
+    #[allow(clippy::multiple_bound_locations)]
     impl Balance {
         #[doc(hidden)]
         #[inline(always)]
@@ -1338,6 +1360,12 @@ mod balance {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Balance>() == size_of::<i16>()) {
             core::panic!("invalid integral storage size");

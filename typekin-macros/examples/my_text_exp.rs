@@ -9,6 +9,10 @@ mod my_tag {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     pub struct MyTagLiteral(&'static str);
 
     #[doc(hidden)]
@@ -17,8 +21,11 @@ mod my_tag {
         (const $value: expr) => {
             {
                 let value = MyTag::typekin_literal_proven(const {
-                    match MyTag::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
                 });
                 value.typekin_lit_d7124a1c67cda21a();
@@ -28,13 +35,19 @@ mod my_tag {
         ($value: expr) => {
             {
                 const _: () = {
-                    match MyTag::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     };
                 };
                 let value = MyTag::typekin_literal_proven(const {
-                    match MyTag::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
                 });
                 value.typekin_lit_d7124a1c67cda21a();
@@ -46,6 +59,7 @@ mod my_tag {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_tag_d7124a1c67cda21a as my_tag;
+    #[allow(clippy::multiple_bound_locations)]
     impl MyTag {
         #[doc(hidden)]
         #[inline(always)]
@@ -53,6 +67,10 @@ mod my_tag {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl MyTag {
             #[inline]
@@ -469,6 +487,10 @@ mod my_tag {
     };
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         #[allow(unused_imports)]
         use super::*;
@@ -594,6 +616,10 @@ mod my_stage {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     pub struct MyStageLiteral(&'static str);
 
     #[doc(hidden)]
@@ -602,8 +628,11 @@ mod my_stage {
         (const $value: expr) => {
             {
                 let value = MyStage::typekin_literal_proven(const {
-                    match MyStage::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
                 });
                 value.typekin_lit_bc0c749263618b60();
@@ -613,13 +642,19 @@ mod my_stage {
         ($value: expr) => {
             {
                 const _: () = {
-                    match MyStage::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     };
                 };
                 let value = MyStage::typekin_literal_proven(const {
-                    match MyStage::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
                 });
                 value.typekin_lit_bc0c749263618b60();
@@ -631,6 +666,7 @@ mod my_stage {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_stage_bc0c749263618b60 as my_stage;
+    #[allow(clippy::multiple_bound_locations)]
     impl MyStage {
         #[doc(hidden)]
         #[inline(always)]
@@ -638,6 +674,10 @@ mod my_stage {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl MyStage {
             #[inline]
@@ -897,6 +937,10 @@ mod my_label {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     pub struct MyLabelLiteral(&'static str);
 
     #[doc(hidden)]
@@ -905,15 +949,19 @@ mod my_label {
         (const $value: expr) => {{
             let value = MyLabel::typekin_literal_proven(
                 const {
-                    match MyLabel::typekin_literal($value) {
-                        ::core::option::Option::Some(proof @ _) => proof,
-                        ::core::option::Option::None => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "MyLabel: literal rejected by len: ",
-                                ::core::stringify!($value)
+                    {
+                        #[allow(clippy::redundant_pattern)]
+                        let proof = match MyLabel::typekin_literal($value) {
+                            ::core::option::Option::Some(proof @ _) => proof,
+                            ::core::option::Option::None => ::core::panic!(
+                                "{}",
+                                ::core::concat!(
+                                    "MyLabel: literal rejected by len: ",
+                                    ::core::stringify!($value)
+                                ),
                             ),
-                        ),
+                        };
+                        proof
                     }
                 },
             );
@@ -922,20 +970,9 @@ mod my_label {
         }};
         ($value: expr) => {{
             const _: () = {
-                match MyLabel::typekin_literal($value) {
-                    ::core::option::Option::Some(proof @ _) => proof,
-                    ::core::option::Option::None => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "MyLabel: literal rejected by len: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-            };
-            let value = MyLabel::typekin_literal_proven(
-                const {
-                    match MyLabel::typekin_literal($value) {
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let proof = match MyLabel::typekin_literal($value) {
                         ::core::option::Option::Some(proof @ _) => proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
@@ -944,6 +981,25 @@ mod my_label {
                                 ::core::stringify!($value)
                             ),
                         ),
+                    };
+                    proof
+                };
+            };
+            let value = MyLabel::typekin_literal_proven(
+                const {
+                    {
+                        #[allow(clippy::redundant_pattern)]
+                        let proof = match MyLabel::typekin_literal($value) {
+                            ::core::option::Option::Some(proof @ _) => proof,
+                            ::core::option::Option::None => ::core::panic!(
+                                "{}",
+                                ::core::concat!(
+                                    "MyLabel: literal rejected by len: ",
+                                    ::core::stringify!($value)
+                                ),
+                            ),
+                        };
+                        proof
                     }
                 },
             );
@@ -955,6 +1011,7 @@ mod my_label {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_label_2da2ce22ee565904 as my_label;
+    #[allow(clippy::multiple_bound_locations)]
     impl MyLabel {
         #[doc(hidden)]
         #[inline(always)]
@@ -962,6 +1019,10 @@ mod my_label {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl MyLabel {
             #[inline]
@@ -1214,6 +1275,10 @@ mod my_label {
     };
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         #[allow(unused_imports)]
         use super::*;

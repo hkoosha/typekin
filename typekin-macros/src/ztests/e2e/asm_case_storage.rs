@@ -13,6 +13,10 @@
 //! register-only chain of fallible constructions per encoding. `int`'s
 //! proven sum matches `unchecked_add` (U3), and
 //! `STORAGE_NO_WRAP_OPERATIONS` shows what that buys at opt-level 1.
+#![allow(
+    clippy::manual_range_contains,
+    reason = "raw probes are written as the generated code they are compared with"
+)]
 
 use core::hint::assert_unchecked;
 use core::num::{

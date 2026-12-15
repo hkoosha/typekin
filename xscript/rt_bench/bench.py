@@ -1,22 +1,38 @@
 #!/usr/bin/env python3
-"""The ADR 0038 gate: the same crate of N integer wrappers built without and
-with `with = rt`.
+"""The ADR 0038 gate: the same crate built without and with `with = rt`.
 
-For each N it writes two binary crates under `target/rt_bench/` that differ
-only in `with = rt` and the prelude import, sharing one target directory so
-that typekin itself is built once. Every type is used by `main`, through
-`black_box`, so a release build keeps what each type needs.
+Three workloads (`--workload`):
+- `integer` (default): N integer wrappers cycling through `SHAPES`, the
+  historical series;
+- `small`: one small application, a handful of types of every family (N is
+  ignored and printed as the type count);
+- `mixed`: an application-shaped crate of N declarations cycling through
+  integers with friend operators, constrained `String` texts that are
+  appended to, bitflags with their set algebra, floats, and Serde on some
+  types.
 
-Measured per crate, with dependencies already built:
-- `cargo check` and `cargo build --release` wall time after touching
-  `main.rs` (the median of `--runs`);
+For each workload and N it writes two binary crates under `target/rt_bench/`
+that differ only in `with = rt`, the prelude import, and the `typekin`
+features the declarations need (`rt` and `rt_alloc`/`rt_serde`), sharing one
+target directory so that typekin itself is built once. Every type is used by
+`main`, through `black_box`, so a release build keeps what each type needs.
+
+Measured per crate:
+- cold: `cargo build --release` in a fresh target directory, dependencies
+  included (one run; `--cold` turns it on);
+- warm: `cargo check` and `cargo build --release` wall time after touching
+  `main.rs` with dependencies built (the median of `--runs`);
 - the stripped release binary and its `.text` section;
 - the typekin expansion (`expandem --fix`): bytes and non-blank lines.
 
-Run from the repository root: `python3 xscript/rt_bench/bench.py 50 200`.
+It prints the revision, toolchain, host, and sample count first. Run from the
+repository root: `python3 xscript/rt_bench/bench.py 50 200`,
+`python3 xscript/rt_bench/bench.py --workload mixed --cold 40`.
 """
 
 import argparse
+import os
+import platform
 import shutil
 import statistics
 import subprocess
@@ -81,7 +97,151 @@ fn use_{index}() -> Option<u64> {{
 """
 
 
-def source(count: int, rt: bool) -> str:
+def mixed_declaration(index: int, rt: bool) -> str:
+    """One declaration of the mixed workload and a function that uses it."""
+    with_rt = ", with = rt" if rt else ""
+    name = f"M{index}"
+    kind = index % 5
+    if kind == 0:
+        return f"""#[typekin::integral(domain = 1..=1000{with_rt})]
+pub struct {name}(u16);
+
+#[typekin::integral(domain = ..=100{with_rt}, friend = _({name}) -> Math)]
+pub struct {name}Off(u16);
+
+#[inline(never)]
+fn use_{index}() -> Option<u64> {{
+    let it = {name}::try_make(black_box(7)).ok()?;
+    let off = {name}Off::try_make(black_box(3)).ok()?;
+    let sum = (off + it).raw() as u64 + (it + black_box(5u16)).raw() as u64;
+    return Some(sum + it.checked_add(it).is_some() as u64);
+}}
+"""
+    if kind == 1:
+        return f"""#[typekin::text(len = 1..=16, chars = ascii_lowercase{with_rt})]
+pub struct {name}(String);
+
+#[inline(never)]
+fn use_{index}() -> Option<u64> {{
+    let it = {name}::try_from_str(black_box("ab")).ok()?;
+    let it = it.try_push_str(black_box("cd")).ok()?;
+    let it = it.try_push(black_box('e')).ok()?;
+    return Some(it.len() as u64);
+}}
+"""
+    if kind == 2:
+        return f"""#[typekin::bitflag(repr = u8{with_rt})]
+pub enum {name} {{
+    Read = 1,
+    Write = 2,
+    Exec = 4,
+}}
+
+#[inline(never)]
+fn use_{index}() -> Option<u64> {{
+    let set = {name}::Read | black_box({name}::Write);
+    return Some(set.contains({name}::Write) as u64 + set.bits() as u64);
+}}
+"""
+    if kind == 3:
+        return f"""#[typekin::float(domain = 0.0..=1.0{with_rt})]
+pub struct {name}(f64);
+
+#[inline(never)]
+fn use_{index}() -> Option<u64> {{
+    let it = {name}::try_make(black_box(0.25)).ok()?;
+    return Some((it.raw() * 100.0) as u64);
+}}
+"""
+    serde_with = "with = [rt, serde]" if rt else "with = serde"
+    return f"""#[typekin::integral(domain = 1..=1023, {serde_with})]
+pub struct {name}(u16);
+
+#[inline(never)]
+fn use_{index}() -> Option<u64> {{
+    let it = {name}::try_make(black_box(80)).ok()?;
+    return Some(serialized(&it) + it.raw() as u64);
+}}
+"""
+
+
+SMALL = 5
+
+
+def source(count: int, rt: bool, workload: str = "integer") -> str:
+    if workload != "integer":
+        return mixed_source(count if workload == "mixed" else SMALL, rt)
+    return integer_source(count, rt)
+
+
+def mixed_source(count: int, rt: bool) -> str:
+    prelude = "use typekin::rt::prelude::*;\n" if rt else ""
+    items = "\n".join(mixed_declaration(it, rt) for it in range(count))
+    calls = "\n    ".join(
+        f"total += use_{it}().unwrap_or(0);" for it in range(count)
+    )
+    return f"""#![allow(dead_code, clippy::needless_return)]
+
+use std::hint::black_box;
+{prelude}
+/// A Serde serializer that counts the fields it is handed, so the
+/// generated `Serialize` impls are instantiated and kept.
+fn serialized<T: serde::Serialize>(it: &T) -> u64 {{
+    return it.serialize(Counter).unwrap_or(0);
+}}
+
+struct Counter;
+
+impl serde::Serializer for Counter {{
+    type Ok = u64;
+    type Error = serde::de::value::Error;
+    type SerializeSeq = serde::ser::Impossible<u64, Self::Error>;
+    type SerializeTuple = serde::ser::Impossible<u64, Self::Error>;
+    type SerializeTupleStruct = serde::ser::Impossible<u64, Self::Error>;
+    type SerializeTupleVariant = serde::ser::Impossible<u64, Self::Error>;
+    type SerializeMap = serde::ser::Impossible<u64, Self::Error>;
+    type SerializeStruct = serde::ser::Impossible<u64, Self::Error>;
+    type SerializeStructVariant = serde::ser::Impossible<u64, Self::Error>;
+    fn serialize_bool(self, v: bool) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_i8(self, v: i8) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_i16(self, v: i16) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_i32(self, v: i32) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_i64(self, v: i64) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_u8(self, v: u8) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_u16(self, v: u16) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_u32(self, v: u32) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_u64(self, v: u64) -> Result<u64, Self::Error> {{ Ok(v) }}
+    fn serialize_f32(self, v: f32) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_f64(self, v: f64) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_char(self, v: char) -> Result<u64, Self::Error> {{ Ok(v as u64) }}
+    fn serialize_str(self, v: &str) -> Result<u64, Self::Error> {{ Ok(v.len() as u64) }}
+    fn serialize_bytes(self, v: &[u8]) -> Result<u64, Self::Error> {{ Ok(v.len() as u64) }}
+    fn serialize_none(self) -> Result<u64, Self::Error> {{ Ok(0) }}
+    fn serialize_some<T: ?Sized + serde::Serialize>(self, v: &T) -> Result<u64, Self::Error> {{ v.serialize(self) }}
+    fn serialize_unit(self) -> Result<u64, Self::Error> {{ Ok(0) }}
+    fn serialize_unit_struct(self, _: &'static str) -> Result<u64, Self::Error> {{ Ok(0) }}
+    fn serialize_unit_variant(self, _: &'static str, i: u32, _: &'static str) -> Result<u64, Self::Error> {{ Ok(i as u64) }}
+    fn serialize_newtype_struct<T: ?Sized + serde::Serialize>(self, _: &'static str, v: &T) -> Result<u64, Self::Error> {{ v.serialize(self) }}
+    fn serialize_newtype_variant<T: ?Sized + serde::Serialize>(self, _: &'static str, _: u32, _: &'static str, v: &T) -> Result<u64, Self::Error> {{ v.serialize(self) }}
+    fn serialize_seq(self, _: Option<usize>) -> Result<Self::SerializeSeq, Self::Error> {{ Err(serde::ser::Error::custom("seq")) }}
+    fn serialize_tuple(self, _: usize) -> Result<Self::SerializeTuple, Self::Error> {{ Err(serde::ser::Error::custom("tuple")) }}
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeTupleStruct, Self::Error> {{ Err(serde::ser::Error::custom("tuple")) }}
+    fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self::SerializeTupleVariant, Self::Error> {{ Err(serde::ser::Error::custom("tuple")) }}
+    fn serialize_map(self, _: Option<usize>) -> Result<Self::SerializeMap, Self::Error> {{ Err(serde::ser::Error::custom("map")) }}
+    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeStruct, Self::Error> {{ Err(serde::ser::Error::custom("struct")) }}
+    fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self::SerializeStructVariant, Self::Error> {{ Err(serde::ser::Error::custom("struct")) }}
+}}
+
+{items}
+fn main() {{
+    let mut total = 0u64;
+    {calls}
+    println!("{{total}}");
+}}
+"""
+
+
+def integer_source(count: int, rt: bool) -> str:
     prelude = "use typekin::rt::prelude::*;\n" if rt else ""
     items = "\n".join(declaration(it, rt) for it in range(count))
     calls = "\n    ".join(
@@ -100,8 +260,15 @@ fn main() {{
 """
 
 
-def manifest(name: str, rt: bool) -> str:
-    features = ', features = ["rt"]' if rt else ""
+def manifest(name: str, rt: bool, workload: str = "integer") -> str:
+    features = ""
+    serde = ""
+    if workload != "integer":
+        serde = 'serde = "1"'
+        if rt:
+            features = ', features = ["rt", "rt_alloc", "rt_serde"]'
+    elif rt:
+        features = ', features = ["rt"]'
     return f"""[package]
 name = "{name}"
 version = "0.0.0"
@@ -112,35 +279,40 @@ publish = false
 
 [dependencies]
 typekin = {{ path = "{ROOT / 'typekin'}"{features} }}
+{serde}
 
 [profile.release]
 strip = true
 """
 
 
-def write_crate(count: int, rt: bool) -> Path:
-    name = f"bench_{'rt' if rt else 'inline'}_{count}"
+def write_crate(count: int, rt: bool, workload: str = "integer") -> Path:
+    prefix = "bench" if workload == "integer" else f"bench_{workload}"
+    name = f"{prefix}_{'rt' if rt else 'inline'}_{count}"
     crate = WORK / name
     if crate.exists():
         shutil.rmtree(crate)
     (crate / "src").mkdir(parents=True)
-    (crate / "Cargo.toml").write_text(manifest(name, rt))
-    (crate / "src" / "main.rs").write_text(source(count, rt))
+    (crate / "Cargo.toml").write_text(manifest(name, rt, workload))
+    (crate / "src" / "main.rs").write_text(source(count, rt, workload))
     return crate
 
 
-def cargo(crate: Path, *args: str) -> float:
+NIGHTLY = os.environ.get("TYPEKIN_NIGHTLY", "nightly")
+
+
+def cargo(crate: Path, *args: str, target: Path = WORK / "target") -> float:
     """Wall time of one cargo command in `crate`."""
     command = [
         "cargo",
-        "+nightly",
+        f"+{NIGHTLY}",
         *args,
         "--offline",
         "--quiet",
         "--manifest-path",
         str(crate / "Cargo.toml"),
         "--target-dir",
-        str(WORK / "target"),
+        str(target),
     ]
     start = time.perf_counter()
     subprocess.run(command, check=True)
@@ -180,13 +352,27 @@ def expansion(crate: Path) -> tuple[int, int]:
     return len(output.encode()), lines
 
 
-def measure(count: int, rt: bool, runs: int) -> dict:
-    crate = write_crate(count, rt)
+def cold(crate: Path) -> float:
+    """`cargo build --release` in a fresh target directory: the consumer
+    and every dependency, typekin's proc macro included."""
+    target = WORK / "cold-target"
+    if target.exists():
+        shutil.rmtree(target)
+    seconds = cargo(crate, "build", "--release", target=target)
+    shutil.rmtree(target)
+    return seconds
+
+
+def measure(count: int, rt: bool, runs: int, workload: str, with_cold: bool) -> dict:
+    crate = write_crate(count, rt, workload)
+    shutil.copy(ROOT / "Cargo.lock", crate / "Cargo.lock")
+    cold_build = cold(crate) if with_cold else None
     check = timed(crate, runs, "check")
     release = timed(crate, runs, "build", "--release")
     binary = WORK / "target" / "release" / crate.name
     expanded_bytes, expanded_lines = expansion(crate)
     return {
+        "cold": cold_build,
         "check": check,
         "release": release,
         "binary": binary.stat().st_size,
@@ -198,20 +384,46 @@ def measure(count: int, rt: bool, runs: int) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("counts", type=int, nargs="+")
+    parser.add_argument("counts", type=int, nargs="*", default=[SMALL])
     parser.add_argument("--runs", type=int, default=3)
-    args = parser.parse_args()
-    print(
-        "| N | variant | `check` s | `build --release` s | binary B | "
-        "`.text` B | expansion B | expansion lines |"
+    parser.add_argument(
+        "--workload", choices=["integer", "small", "mixed"], default="integer"
     )
-    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
-    for count in args.counts:
+    parser.add_argument("--cold", action="store_true")
+    args = parser.parse_args()
+    revision = subprocess.run(
+        ["git", "describe", "--always", "--dirty"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    rustc = subprocess.run(
+        ["rustc", f"+{NIGHTLY}", "-vV"], capture_output=True, text=True
+    ).stdout
+    version = rustc.splitlines()[0]
+    llvm = next(
+        (it for it in rustc.splitlines() if it.startswith("LLVM version")), ""
+    )
+    print(
+        f"revision {revision}; {version}; {llvm}; host {platform.machine()} "
+        f"{platform.processor() or platform.platform()}, {os.cpu_count()} CPUs; "
+        f"workload {args.workload}; warm: median of {args.runs} runs; cold: one "
+        f"run\n"
+    )
+    print(
+        "| N | variant | cold `build --release` s | `check` s | "
+        "`build --release` s | binary B | `.text` B | expansion B | "
+        "expansion lines |"
+    )
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    counts = [SMALL] if args.workload == "small" else args.counts
+    for count in counts:
         for rt in (False, True):
-            it = measure(count, rt, args.runs)
+            it = measure(count, rt, args.runs, args.workload, args.cold)
             variant = "rt" if rt else "inline"
+            cold_build = "-" if it["cold"] is None else f"{it['cold']:.2f}"
             print(
-                f"| {count} | {variant} | {it['check']:.2f} | "
+                f"| {count} | {variant} | {cold_build} | {it['check']:.2f} | "
                 f"{it['release']:.2f} | {it['binary']} | {it['text']} | "
                 f"{it['expanded_bytes']} | {it['expanded_lines']} |",
                 flush=True,

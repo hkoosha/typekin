@@ -109,6 +109,10 @@ mod round_trip {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "the constant is what const code computed"
+    )]
     fn clone_and_equality_are_const_under_nightly_konst() {
         assert!(KONSTANT_CLONE_EQUAL, "a clone equals its original");
     }

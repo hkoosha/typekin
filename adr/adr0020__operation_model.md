@@ -1,7 +1,7 @@
 # ADR 0020: Operation model
 
 - Status: Accepted
-- Date: 2026-11-04 (revised 2026-12-14)
+- Date: 2026-11-04 (revised 2026-12-14; 2026-12-15: slot plans, placement, `Constructor`)
 - Related: `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`, `OPS`), `typekin-macros/src/integral/profile.rs`
   (`RhsKind`, `Slot`), `typekin-macros/src/integral/cfg.rs` (`settle_slots`, `Level::slot`, `translate`,
   `settle_panic_at`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Assign`, `IntegralFlag::of_op`),
@@ -83,6 +83,20 @@ Every generated operation passes through five stages, each with one owner:
   A function never changes its signature with the `checked` profile (ADR 0008). Emitters do not branch on it (the
   internal `PanicAt`) or on a proof; they read the slot, the `Body`, and the `Translation`, and derive the function
   attributes from them (ADR 0019).
+
+- **Decisions are made once.** `Maker::slot_plan(operator, slot)` makes a `SlotPlan`, memoized per `Maker`: its
+  `SlotProofs` (the regular result proven, the checked result proven, `sequential`'s check proven impossible, all over
+  the accepted domain) and its `Placement`, where the body lives: `Inline` (no runtime operators), `RuntimeDefault` (the
+  runtime's body, selected by an empty marker; every saturating slot), or `RuntimeOverride` (a per-type override with
+  the inline body, because a proof or a removed check makes the regular or the checked body the domain's). `compute`
+  reads the proofs; the `{Op}Rhs` impls, the runtime's `Unary`/`Shift` dispatch, the runtime operation selection, the
+  checked forms and the proof doc lines read the plan; none asks a proof again. Forward rows have the same three
+  placements (`Maker::forward_placement`), and so does the counter (`Maker::counter_placement`). A computed result's
+  constructor is a `Constructor` that names why the value is valid: `Panicking` and `Reporting` validate, `Unvalidated`
+  has nothing to validate, `Proven` builds through `_proven`, and `Direct` builds `Self` without a call where a proof
+  holds and the type has no `_proven`. The plan is compile-time machinery only: it holds no tokens and adds nothing to a
+  wrapper. The cutover changed no generated code: rustc's expansion of the `e2e` target was byte-identical before and
+  after.
 
 - The emission order follows the tables: rows in `OPS` order, each row's slots in slot order, regular form before
   assignment. Runtime forwards shared by a row follow its slots. See ADR 0001 for what is promised about order.

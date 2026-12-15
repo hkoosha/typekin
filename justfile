@@ -44,12 +44,12 @@ check-fmt:
 # once per run (ADR 0039). `test-nextest` runs the same under nextest.
 test *what:
   time cargo +{{ nightly }} fmt -- --check
-  time cargo +{{ nightly }} clippy --locked --lib -- -D warnings
+  time cargo +{{ nightly }} clippy --locked --lib --tests -- -D warnings
   time TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked {{ what }}
 
 test-nextest *what:
   time cargo +{{ nightly }} fmt -- --check
-  time cargo +{{ nightly }} clippy --locked --lib -- -D warnings
+  time cargo +{{ nightly }} clippy --locked --lib --tests -- -D warnings
   time TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked {{ what }}
 
 # The full suite on the pinned nightly, outer and nested commands alike.
@@ -65,6 +65,11 @@ msrv:
 # that enables `rt_nightly` (`xscript/compat/mixed.sh`).
 compat-mixed:
   xscript/compat/mixed.sh {{ nightly }}
+
+# The workspace re-resolved to the newest compatible dependencies, in a
+# disposable copy; needs the network (`xscript/compat/latest_deps.sh`).
+compat-latest-deps:
+  xscript/compat/latest_deps.sh {{ nightly }}
 
 test-fast:
   just test --no-default-features

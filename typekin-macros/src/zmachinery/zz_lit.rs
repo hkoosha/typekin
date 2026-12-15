@@ -45,6 +45,8 @@ use crate::zmachinery::zz_lib::{
     Failure,
     Key,
     Messages,
+    ScopeLint,
+    lint_allows,
 };
 use crate::zmachinery::zz_names::{
     NameKey,
@@ -378,8 +380,11 @@ impl LitMacro {
         ty: impl ToTokens,
         where_clause: impl ToTokens,
     ) -> TokenStream {
+        // Outside the type's lint scope; the caller's generics as written.
+        let allow = lint_allows(&[ScopeLint::MultipleBoundLocations]);
         return match &self.anchor {
             Anchor::Guard(guard) => quote! {
+                #allow
                 impl #impl_generics #ty #where_clause {
                     #[doc(hidden)]
                     #[inline(always)]
@@ -393,6 +398,7 @@ impl LitMacro {
                 quote! {
                     const _: () = {
                         #[allow(dead_code)]
+                        #allow
                         fn names_the_type #impl_generics(
                             __it: #path #ty_generics,
                         ) -> #own #ty_generics #where_clause {
@@ -533,10 +539,15 @@ impl LitMacro {
         let constructor = &self.constructor;
         let guard = self.guard_call();
         let failure = self.failure();
+        let allow = lint_allows(&[ScopeLint::RedundantPattern]);
         let proof = quote! {
-            match #ty::#constructor($value) {
-                ::core::option::Option::Some(__proof @ _) => __proof,
-                ::core::option::Option::None => #failure,
+            {
+                #allow
+                let __proof = match #ty::#constructor($value) {
+                    ::core::option::Option::Some(__proof @ _) => __proof,
+                    ::core::option::Option::None => #failure,
+                };
+                __proof
             }
         };
         let value = quote! {
@@ -569,13 +580,21 @@ impl LitMacro {
     ) -> TokenStream {
         let guard = self.guard_call();
         let failure = self.failure();
+        let allow = lint_allows(&[ScopeLint::RedundantPattern]);
+        // The binding's `@ _` keeps a caller's constant of its name from
+        // becoming the pattern; the allow is on the statement, as an
+        // expression takes no attribute.
         return quote! {
-            match #call {
-                ::core::result::Result::Ok(__value @ _) => {
-                    #guard
-                    __value
-                }
-                ::core::result::Result::Err(_) => #failure,
+            {
+                #allow
+                let __value = match #call {
+                    ::core::result::Result::Ok(__value @ _) => {
+                        #guard
+                        __value
+                    }
+                    ::core::result::Result::Err(_) => #failure,
+                };
+                __value
             }
         };
     }

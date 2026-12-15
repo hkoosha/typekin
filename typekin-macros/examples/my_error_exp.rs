@@ -110,24 +110,29 @@ mod interval_ms {
     macro_rules! typekin_interval_ms_5a1be919d44d7dc1 {
         (const $value: expr) => {
             const {
-                match IntervalMs::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_5a1be919d44d7dc1();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "IntervalMs: literal not in 200..=60000: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match IntervalMs::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_5a1be919d44d7dc1();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "IntervalMs: literal not in 200..=60000: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_5A1BE919D44D7DC1: IntervalMs =
-                match IntervalMs::try_make($value) {
+            const TYPEKIN_LIT_5A1BE919D44D7DC1: IntervalMs = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match IntervalMs::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_5a1be919d44d7dc1();
                         value
@@ -140,6 +145,8 @@ mod interval_ms {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_5A1BE919D44D7DC1
         }};
     }
@@ -147,6 +154,7 @@ mod interval_ms {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_interval_ms_5a1be919d44d7dc1 as interval_ms;
+    #[allow(clippy::multiple_bound_locations)]
     impl IntervalMs {
         #[doc(hidden)]
         #[inline(always)]
@@ -157,6 +165,12 @@ mod interval_ms {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<IntervalMs>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -2847,24 +2861,29 @@ mod retry_limit {
     macro_rules! typekin_retry_limit_d76168b63e6297ed {
         (const $value: expr) => {
             const {
-                match RetryLimit::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_d76168b63e6297ed();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "retry limit: literal not in 1..=10: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match RetryLimit::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_d76168b63e6297ed();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "retry limit: literal not in 1..=10: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_D76168B63E6297ED: RetryLimit =
-                match RetryLimit::try_make($value) {
+            const TYPEKIN_LIT_D76168B63E6297ED: RetryLimit = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match RetryLimit::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_d76168b63e6297ed();
                         value
@@ -2877,6 +2896,8 @@ mod retry_limit {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_D76168B63E6297ED
         }};
     }
@@ -2884,6 +2905,7 @@ mod retry_limit {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_retry_limit_d76168b63e6297ed as retry_limit;
+    #[allow(clippy::multiple_bound_locations)]
     impl RetryLimit {
         #[doc(hidden)]
         #[inline(always)]
@@ -2894,6 +2916,12 @@ mod retry_limit {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<RetryLimit>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -5414,6 +5442,12 @@ mod gauge {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Gauge>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -7269,6 +7303,10 @@ mod slug {
     impl core::error::Error for SlugError {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl Slug {
             #[inline]
@@ -7693,6 +7731,10 @@ mod username {
     impl core::error::Error for UsernameError {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl Username {
             #[inline]

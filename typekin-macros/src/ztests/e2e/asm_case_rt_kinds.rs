@@ -3,6 +3,10 @@
 //! the runtime's `fail`, written out here; the probes that panic take their
 //! caller's location. The code stays safe (`unsafe_code = deny`) on
 //! primitive storage.
+#![allow(
+    clippy::unnecessary_literal_unwrap,
+    reason = "raw probes are written as the generated code they are compared with"
+)]
 
 use typekin::rt::prelude::*;
 

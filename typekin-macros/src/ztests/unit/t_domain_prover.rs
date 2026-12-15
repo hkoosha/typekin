@@ -2260,7 +2260,7 @@ mod wide {
             64,
         ]
         .map(|bits| IntTy::of(false, bits));
-        let domains = domains(types[0], SLICE, 0x7E57_05);
+        let domains = domains(types[0], SLICE, 0x007E_5705);
         sweep(types, &domains, Operands::Sampled).assert_decisive();
     }
 
@@ -2272,7 +2272,7 @@ mod wide {
             64,
         ]
         .map(|bits| IntTy::of(true, bits));
-        let domains = domains(types[0], SLICE, 0x7E57_15);
+        let domains = domains(types[0], SLICE, 0x007E_5715);
         sweep(types, &domains, Operands::Sampled).assert_decisive();
     }
 }

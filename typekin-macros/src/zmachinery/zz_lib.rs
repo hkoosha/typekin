@@ -532,6 +532,26 @@ pub(crate) enum ScopeLint {
     /// Domain checks compare bounds explicitly: `RangeInclusive::contains`
     /// is not `const`.
     ManualRangeContains,
+    /// Generated bindings in refutable patterns are written `__name @ _`,
+    /// so that a caller's constant of the name is an error, not a pattern
+    /// (ADR 0001).
+    RedundantPattern,
+    /// Validation and `next` match an `Option` with `let ... else`, which
+    /// `?` cannot write in a `const fn` on the `rust-version`.
+    QuestionMark,
+    /// A generated function may share its name with a type the caller
+    /// named (`make`, `_make`); the name is typekin's, the type's is theirs.
+    SelfNamedConstructors,
+    /// Code `with = nightly` asks for uses items stable after the
+    /// `rust-version`; it compiles on nightly only, and the `rust-version`
+    /// lane (`xscript/msrv/check.sh`) checks the default output on it.
+    IncompatibleMsrv,
+    /// A proof that fails at compile time is a `panic!` inside the `const`
+    /// expression it guards.
+    DivergingSubExpression,
+    /// Generated impls repeat the caller's generics as written, a bound
+    /// both inline and in the `where` clause included.
+    MultipleBoundLocations,
 }
 
 impl ScopeLint {
@@ -544,6 +564,18 @@ impl ScopeLint {
             Self::ManualRangeContains => {
                 quote! { clippy::manual_range_contains }
             }
+            Self::RedundantPattern => quote! { clippy::redundant_pattern },
+            Self::QuestionMark => quote! { clippy::question_mark },
+            Self::SelfNamedConstructors => {
+                quote! { clippy::self_named_constructors }
+            }
+            Self::IncompatibleMsrv => quote! { clippy::incompatible_msrv },
+            Self::DivergingSubExpression => {
+                quote! { clippy::diverging_sub_expression }
+            }
+            Self::MultipleBoundLocations => {
+                quote! { clippy::multiple_bound_locations }
+            }
         };
     }
 }
@@ -555,12 +587,22 @@ pub(crate) const NUMERIC_LINTS: &[ScopeLint] = &[
     ScopeLint::PrivateBounds,
     ScopeLint::UnnecessaryCast,
     ScopeLint::ManualRangeContains,
+    ScopeLint::RedundantPattern,
+    ScopeLint::QuestionMark,
+    ScopeLint::SelfNamedConstructors,
+    ScopeLint::IncompatibleMsrv,
+    ScopeLint::DivergingSubExpression,
+    ScopeLint::MultipleBoundLocations,
 ];
 
 /// The scope lints of text.
 pub(crate) const TEXT_LINTS: &[ScopeLint] = &[
     ScopeLint::DeadCode,
     ScopeLint::UnusedQualifications,
+    ScopeLint::RedundantPattern,
+    ScopeLint::SelfNamedConstructors,
+    ScopeLint::DivergingSubExpression,
+    ScopeLint::MultipleBoundLocations,
 ];
 
 /// One `#[allow(..)]` per lint, in order.
@@ -2518,11 +2560,6 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
         Site::Nested,
         Key::Message,
         "message belongs on the bitflag root, not in integral = [..]",
-    ),
-    (
-        Site::Packed,
-        Key::UnsafeCode,
-        "a packed record generates no `unsafe` code; remove `unsafe_code`",
     ),
 ];
 

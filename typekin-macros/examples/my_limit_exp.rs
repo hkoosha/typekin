@@ -15,24 +15,29 @@ mod reply_payload_limit {
     macro_rules! reply_payload_limit {
         (const $value: expr) => {
             const {
-                match ReplyPayloadLimit::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_ef36888a0f884537();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "ReplyPayloadLimit: literal not in 1..=65535: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match ReplyPayloadLimit::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_ef36888a0f884537();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "ReplyPayloadLimit: literal not in 1..=65535: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_EF36888A0F884537: ReplyPayloadLimit =
-                match ReplyPayloadLimit::try_make($value) {
+            const TYPEKIN_LIT_EF36888A0F884537: ReplyPayloadLimit = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match ReplyPayloadLimit::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_ef36888a0f884537();
                         value
@@ -45,11 +50,14 @@ mod reply_payload_limit {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_EF36888A0F884537
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use reply_payload_limit;
+    #[allow(clippy::multiple_bound_locations)]
     impl ReplyPayloadLimit {
         #[doc(hidden)]
         #[inline(always)]
@@ -60,6 +68,12 @@ mod reply_payload_limit {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<ReplyPayloadLimit>() == size_of::<usize>()) {
             core::panic!("invalid integral storage size");

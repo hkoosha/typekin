@@ -1248,6 +1248,10 @@ pub fn bitflag(
 ///   with a generated enum, as in [`integral`]
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
+/// - `unsafe_code = allow | deny` (default `allow`): whether the record
+///   vouches for its published domain with an `unsafe impl` of
+///   `typekin::proof::Vouched`, its one `unsafe`; `deny` lets a
+///   `#![forbid(unsafe_code)]` crate declare it
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, and `values_struct` (on by default), `non_zero`, `ord`,
 ///   `rt`, `serde`, and `human_readable` (off by default)

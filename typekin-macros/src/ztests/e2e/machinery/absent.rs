@@ -25,6 +25,8 @@ macro_rules! assert_no_method {
     ($ty:ty, $method:ident) => {{
         struct Absent;
         trait Fallback {
+            // The name is the absent method's, whatever its convention.
+            #[allow(non_snake_case, clippy::wrong_self_convention)]
             fn $method(&self) -> Absent {
                 return Absent;
             }
@@ -43,6 +45,8 @@ macro_rules! assert_no_associated_fn {
     ($ty:ty, $name:ident) => {{
         struct Absent;
         trait Fallback {
+            // The name is the absent function's, a constant's included.
+            #[allow(non_snake_case)]
             fn $name() -> Absent {
                 return Absent;
             }

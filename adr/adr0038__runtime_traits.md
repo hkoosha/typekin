@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-11-30 (revised 2026-12-12; 2026-12-14: `rt::within` enumeration, operators and conversions, runtime
-  selections; the always-present `proof` module and the `traits` feature)
+  selections; the always-present `proof` module and the `traits` feature; 2026-12-15: small and mixed
+  benchmark workloads)
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade and its `rt*` features), `typekin-rt/src/lib.rs`
   (`fail`), `typekin-rt/src/zz_gen_*.rs` (generated), `typekin-macros/src/zmachinery/rt/` (`base.rs`: `Rt`,
   `RUNTIME_FAILURES`, `BaseParts`; `rows.rs`: `ROW_TRAITS`; `engines.rs`; `render/`, its `ops.rs` the protocol and
@@ -679,6 +680,38 @@ already built (rustc 1.102.0-nightly 2026-11-29, x86-64 Linux, 32 threads); the 
   are generic and compile only where used.
 - The gain grows with what moves: the measured crate moves only the forwards, the conversions, and the counter, and
   `sequential`, `circular`, `delta`, and `point` have no `core_*` group.
+
+On 2026-12-15 (rustc 1.102.0-nightly 995a63205 2026-12-14, x86-64 Linux, 32 threads) the benchmark gained two workloads
+beside the integer series: `small` (five declarations: an integer with a `Math` friend, a constrained `String` text that
+is appended to, a bitflag, a float, a Serde integer) and `mixed` (N declarations cycling through the same five). The
+`rt` variants enable `rt`, `rt_alloc`, and `rt_serde`. Cold is one `cargo build --release` in a fresh target directory,
+dependencies and typekin's proc macro included; warm columns are medians of 5 rebuilds
+(`bench.py --workload small --cold`, `bench.py --workload mixed 40 200 --cold`, `bench.py 50 200`).
+
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+| workload  | N   | variant | cold s | `check` s | release s  | `.text` B | expansion B |
++===========+=====+=========+========+===========+============+===========+=============+
+| integer   | 200 | inline  | -      | 2.43      | 2.64       | 247379    | 9205777     |
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+| integer   | 200 | rt      | -      | 1.51      | 1.71       | 247379    | 4927257     |
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+| small     | 5   | inline  | 2.88   | 0.11      | 0.15       | 243155    | 356370      |
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+| small     | 5   | rt      | 2.86   | 0.08      | 0.13       | 243155    | 177189      |
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+| mixed     | 40  | inline  | 3.58   | 0.72      | 0.84       | 245219    | 2835020     |
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+| mixed     | 40  | rt      | 3.27   | 0.42      | 0.54       | 245219    | 1395537     |
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+| mixed     | 200 | inline  | 7.07   | 3.78      | 4.34       | 255011    | 14213832    |
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+| mixed     | 200 | rt      | 5.50   | 2.21      | 2.72       | 255011    | 6989085     |
++-----------+-----+---------+--------+-----------+------------+-----------+-------------+
+
+- Every workload benefits: `rt` halves the expansion, cuts warm `check` by 27 to 42% and cold builds by up to 22% (at
+  `mixed` 200), and the shipped `.text` is identical. A small consumer gains least in absolute time (0.03 s).
+- The operator plan (ADR 0020, 2026-12-15) changed none of these: the same runs before it gave identical sizes and
+  timings within 0.04 s.
 
 ### Covered dispatch and method opt-ins
 

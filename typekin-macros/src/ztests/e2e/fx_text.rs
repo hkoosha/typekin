@@ -174,7 +174,7 @@ pub(crate) fn reset() {
     MUTATION_CALLS.set(0);
 }
 pub(crate) fn inc() {
-    MUTATION_CALLS.update(|it| it + 1);
+    MUTATION_CALLS.set(MUTATION_CALLS.get() + 1);
 }
 pub(crate) fn require(it: usize) {
     MUTATION_CALLS.with(|v| assert_eq!(v.get(), it));

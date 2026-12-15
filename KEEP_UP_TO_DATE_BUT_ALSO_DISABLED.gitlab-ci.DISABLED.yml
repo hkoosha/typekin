@@ -1,0 +1,83 @@
+# NOT: DO NOT ENABLE CI YET.
+
+# The verification lanes (`arena`-free; see `justfile` for their local
+# equivalents). Nothing here rewrites a file: a formatting or staleness
+# difference fails the job.
+#
+# - fast: format check, clippy, unit tests, the fast e2e set, and the
+#   read-only freshness check of the generated runtime (`just test-fast`).
+# - msrv: downstream consumers on exactly `rust-version` (`just msrv`).
+# - baseline: the whole suite (fixture crates, Miri, host and cross
+#   assembly) on the pinned nightly, outer and nested commands alike
+#   (`just test-baseline`). Moving `BASELINE` is a deliberate baseline update.
+# - compatibility: the latest nightly, a feature graph mixing `rt` with
+#   `rt_nightly`, and the newest compatible dependencies; a signal, so a
+#   failure there does not fail the pipeline.
+
+variables:
+  BASELINE: nightly-2026-12-14
+  CARGO_HOME: $CI_PROJECT_DIR/.cargo
+  TARGETS: wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu
+
+default:
+  image: rust:latest
+  cache:
+    key: cargo-$CI_JOB_NAME
+    paths:
+      - .cargo/registry
+      - target
+
+stages:
+  - fast
+  - lanes
+
+.nightly: &nightly
+  - rustup toolchain install "$TYPEKIN_NIGHTLY" --profile minimal --component rustfmt,clippy,llvm-tools,miri,rust-src
+  - for target in $TARGETS; do rustup "+$TYPEKIN_NIGHTLY" target add "$target"; done
+  - apt-get update -qq && apt-get install -y -qq binutils >/dev/null
+  - cargo "+$TYPEKIN_NIGHTLY" fetch --locked
+
+fast:
+  stage: fast
+  variables:
+    TYPEKIN_NIGHTLY: $BASELINE
+  script:
+    - *nightly
+    - cargo "+$TYPEKIN_NIGHTLY" fmt -- --check
+    - cargo "+$TYPEKIN_NIGHTLY" clippy --locked --lib --tests -- -D warnings
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked -p typekin-macros --no-default-features
+
+msrv:
+  stage: lanes
+  script:
+    - cargo fetch --locked
+    - msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
+    - rustup toolchain install "$msrv" --profile minimal
+    - xscript/msrv/check.sh
+
+baseline:
+  stage: lanes
+  variables:
+    TYPEKIN_NIGHTLY: $BASELINE
+  script:
+    - *nightly
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked
+
+latest-nightly:
+  stage: lanes
+  allow_failure: true
+  variables:
+    TYPEKIN_NIGHTLY: nightly
+  script:
+    - *nightly
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked
+    - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
+
+latest-dependencies:
+  stage: lanes
+  allow_failure: true
+  variables:
+    TYPEKIN_NIGHTLY: $BASELINE
+  script:
+    - *nightly
+    - xscript/compat/latest_deps.sh "$TYPEKIN_NIGHTLY"

@@ -295,24 +295,29 @@ mod channel {
     macro_rules! typekin_channel_5ccb9258c640b831 {
         (const $value: expr) => {
             const {
-                match Channel::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_5ccb9258c640b831();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Channel: literal not in ..=255: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Channel::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_5ccb9258c640b831();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Channel: literal not in ..=255: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_5CCB9258C640B831: Channel =
-                match Channel::try_make($value) {
+            const TYPEKIN_LIT_5CCB9258C640B831: Channel = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Channel::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_5ccb9258c640b831();
                         value
@@ -325,6 +330,8 @@ mod channel {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_5CCB9258C640B831
         }};
     }
@@ -332,6 +339,7 @@ mod channel {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_channel_5ccb9258c640b831 as channel;
+    #[allow(clippy::multiple_bound_locations)]
     impl Channel {
         #[doc(hidden)]
         #[inline(always)]
@@ -342,6 +350,12 @@ mod channel {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Channel>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -2912,24 +2926,29 @@ mod percent {
     macro_rules! typekin_percent_6fb2e49ce6302edf {
         (const $value: expr) => {
             const {
-                match Percent::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_6fb2e49ce6302edf();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Percent: literal not in ..=100: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Percent::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_6fb2e49ce6302edf();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Percent: literal not in ..=100: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_6FB2E49CE6302EDF: Percent =
-                match Percent::try_make($value) {
+            const TYPEKIN_LIT_6FB2E49CE6302EDF: Percent = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Percent::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_6fb2e49ce6302edf();
                         value
@@ -2942,6 +2961,8 @@ mod percent {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_6FB2E49CE6302EDF
         }};
     }
@@ -2949,6 +2970,7 @@ mod percent {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_percent_6fb2e49ce6302edf as percent;
+    #[allow(clippy::multiple_bound_locations)]
     impl Percent {
         #[doc(hidden)]
         #[inline(always)]
@@ -2959,6 +2981,12 @@ mod percent {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         #[allow(unused_imports)]
         use super::*;
@@ -5900,24 +5928,29 @@ mod digit {
     macro_rules! typekin_digit_6787b8cb4528b813 {
         (const $value: expr) => {
             const {
-                match Digit::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_6787b8cb4528b813();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Digit: literal not in ..=9: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Digit::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_6787b8cb4528b813();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Digit: literal not in ..=9: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_6787B8CB4528B813: Digit =
-                match Digit::try_make($value) {
+            const TYPEKIN_LIT_6787B8CB4528B813: Digit = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Digit::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_6787b8cb4528b813();
                         value
@@ -5930,6 +5963,8 @@ mod digit {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_6787B8CB4528B813
         }};
     }
@@ -5937,6 +5972,7 @@ mod digit {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_digit_6787b8cb4528b813 as digit;
+    #[allow(clippy::multiple_bound_locations)]
     impl Digit {
         #[doc(hidden)]
         #[inline(always)]
@@ -5947,6 +5983,12 @@ mod digit {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Digit>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -8557,24 +8599,29 @@ mod unit {
     macro_rules! typekin_unit_ac7349ebbed4d348 {
         (const $value: expr) => {
             const {
-                match Unit::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_ac7349ebbed4d348();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Unit: literal not in 0.0..=1.0: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Unit::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_ac7349ebbed4d348();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Unit: literal not in 0.0..=1.0: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_AC7349EBBED4D348: Unit =
-                match Unit::try_make($value) {
+            const TYPEKIN_LIT_AC7349EBBED4D348: Unit = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Unit::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_ac7349ebbed4d348();
                         value
@@ -8587,6 +8634,8 @@ mod unit {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_AC7349EBBED4D348
         }};
     }
@@ -8594,6 +8643,7 @@ mod unit {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_unit_ac7349ebbed4d348 as unit;
+    #[allow(clippy::multiple_bound_locations)]
     impl Unit {
         #[doc(hidden)]
         #[inline(always)]
@@ -8604,6 +8654,12 @@ mod unit {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Unit>() == size_of::<f64>()) {
             core::panic!("invalid integral storage size");

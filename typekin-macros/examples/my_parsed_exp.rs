@@ -64,6 +64,10 @@ mod bind_address {
     impl core::error::Error for BindAddressError {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl BindAddress {
             #[inline]

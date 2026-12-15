@@ -15,43 +15,37 @@ mod port {
     macro_rules! typekin_port_3b9cf883dc2108c3 {
         (const $value: expr) => {
             const {
-                match Port::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3b9cf883dc2108c3();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Port: literal not in 1..=1023 | 49_152..=65_535: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
+                {
+                    #[allow(clippy::redundant_pattern)]let value = match Port::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            value.typekin_lit_3b9cf883dc2108c3();
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
+                    };
+                    value
                 }
             }
         };
-        ($value: expr) => {{
-            const TYPEKIN_LIT_3B9CF883DC2108C3: Port =
-                match Port::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3b9cf883dc2108c3();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Port: literal not in 1..=1023 | 49_152..=65_535: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
+        ($value: expr) => {
+            {
+                const TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
+                    #[allow(clippy::redundant_pattern)]let value = match Port::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            value.typekin_lit_3b9cf883dc2108c3();
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
+                    };
+                    value
                 };
-            TYPEKIN_LIT_3B9CF883DC2108C3
-        }};
+                TYPEKIN_LIT_3B9CF883DC2108C3
+            }
+        };
     }
     #[doc = " A compile-time checked [`Port`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_port_3b9cf883dc2108c3 as port;
+    #[allow(clippy::multiple_bound_locations)]
     impl Port {
         #[doc(hidden)]
         #[inline(always)]
@@ -62,6 +56,12 @@ mod port {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Port>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -2564,31 +2564,40 @@ mod packet {
     macro_rules! typekin_packet_8b71a21cb91fb41a {
         (const [$($args: tt)*]: $value: expr) => {
             const {
-                match Packet:: < $($args)* > ::try_make($value){
-                    ::core::result::Result::Ok(value@_) => {
-                        value.typekin_lit_8b71a21cb91fb41a();
-                        value
-                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
+                {
+                    #[allow(clippy::redundant_pattern)]let value = match Packet:: < $($args)* > ::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            value.typekin_lit_8b71a21cb91fb41a();
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
+                    };
+                    value
                 }
             }
         };
         (const $value: expr) => {
             const {
-                match Packet::try_make($value){
-                    ::core::result::Result::Ok(value@_) => {
-                        value.typekin_lit_8b71a21cb91fb41a();
-                        value
-                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
+                {
+                    #[allow(clippy::redundant_pattern)]let value = match Packet::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            value.typekin_lit_8b71a21cb91fb41a();
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
+                    };
+                    value
                 }
             }
         };
         ([$($args: tt)*]: $value: expr) => {
             {
-                const TYPEKIN_LIT_8B71A21CB91FB41A: Packet< $($args)* >  = match Packet:: < $($args)* > ::try_make($value){
-                    ::core::result::Result::Ok(value@_) => {
-                        value.typekin_lit_8b71a21cb91fb41a();
-                        value
-                    }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
+                const TYPEKIN_LIT_8B71A21CB91FB41A: Packet< $($args)* >  = {
+                    #[allow(clippy::redundant_pattern)]let value = match Packet:: < $($args)* > ::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            value.typekin_lit_8b71a21cb91fb41a();
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Packet: literal not in 1..: ", ::core::stringify!($value)),),
+                    };
+                    value
                 };
                 TYPEKIN_LIT_8B71A21CB91FB41A
             }
@@ -2601,7 +2610,29 @@ mod packet {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_packet_8b71a21cb91fb41a as packet;
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     impl<D: Direction> Copy for Packet<D> {}
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl<D: Direction> Clone for Packet<D> {
         #[inline(always)]
@@ -2612,6 +2643,7 @@ mod packet {
             };
         }
     }
+    #[allow(clippy::multiple_bound_locations)]
     impl<D: Direction> Packet<D> {
         #[doc(hidden)]
         #[inline(always)]
@@ -2622,6 +2654,12 @@ mod packet {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl<D: Direction> Packet<D> {
             const TYPEKIN_LAYOUT_ASSERT: () = {

@@ -162,6 +162,10 @@ mod nan_able_comparisons {
     use super::*;
 
     #[test]
+    #[allow(
+        clippy::neg_cmp_op_on_partial_ord,
+        reason = "NaN must make each comparison false"
+    )]
     fn nan_is_unordered() {
         let nan = Meters::make(f64::NAN);
         let one = Meters::make(1.0);
@@ -205,6 +209,10 @@ mod nan_able_comparisons {
     }
 
     #[test]
+    #[allow(
+        clippy::neg_cmp_op_on_partial_ord,
+        reason = "NaN must make each comparison false"
+    )]
     fn nan_primitive_is_unordered_on_the_left() {
         let value = Meters::make(2.0);
         let nan = f64::NAN;

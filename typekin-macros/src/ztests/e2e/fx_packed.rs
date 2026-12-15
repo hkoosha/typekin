@@ -32,6 +32,23 @@ pub(crate) const GAPPED_OFFSET_MASK: u16 = 0b1111 << 3;
 pub(crate) const GAPPED_FLAG_MASK: u16 = 1 << 7;
 pub(crate) const GAPPED_TAG_MASK: u16 = 0b11_1111 << 10;
 
+/// `unsafe_code = deny`: the record does not vouch for its published
+/// domain, so it writes no `unsafe`.
+#[typekin::packed(repr = u8, unsafe_code = deny)]
+pub(crate) struct DeniedRecord {
+    #[bits(0..4)]
+    pub(crate) low: Low,
+}
+
+/// `DeniedRecord`'s field.
+#[typekin::integral(domain = ..16)]
+pub(crate) struct Low(u8);
+
+/// A record whose published domain `DeniedRecord` holds, read as a
+/// `Within` source that does not vouch.
+#[typekin::integral(domain = ..16, friend = _(DeniedRecord) -> Within)]
+pub(crate) struct Nibble(u8);
+
 /// A field whose type does not vouch for its published domain
 /// (`typekin::proof`): `make` masks it to its window and validates it.
 #[typekin::packed(repr = u16)]

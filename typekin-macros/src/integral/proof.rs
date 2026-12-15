@@ -556,7 +556,7 @@ impl Maker {
         slot: &Slot,
     ) -> TokenStream {
         return self.proof_doc(
-            self.slot_proven(operator, slot, Proving::Accepted),
+            self.slot_plan(operator, slot).proofs.regular,
             |view| self.slot_proven(operator, slot, view),
         );
     }
@@ -702,7 +702,7 @@ impl Maker {
         return Some(
             slots
                 .iter()
-                .all(|it| self.slot_proven(operator, it, Proving::Accepted)),
+                .all(|it| self.slot_plan(operator, it).proofs.regular),
         );
     }
 

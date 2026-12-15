@@ -53,6 +53,7 @@ pub(crate) const READING: Reading = match Reading::try_make(7) {
 pub(crate) struct Konstant(u32);
 
 /// A clone compared with its original in const code.
+#[allow(clippy::eq_op, reason = "the const `==` itself is under test")]
 pub(crate) const KONSTANT_CLONE_EQUAL: bool = {
     let value = match Konstant::try_make(5) {
         Ok(it) => it,

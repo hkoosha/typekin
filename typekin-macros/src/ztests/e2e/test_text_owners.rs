@@ -95,7 +95,7 @@ mod reads {
 
     #[test]
     fn static_text_gives_its_static_str_as_raw_in_a_constant() {
-        const RAW: &'static str = HTTP.raw();
+        const RAW: &str = HTTP.raw();
 
         assert_eq!(RAW, "http");
     }
@@ -279,6 +279,10 @@ mod constness {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "the constant is what const code computed"
+    )]
     fn static_str_try_make_runs_in_a_constant() {
         assert_eq!(FTP.map(StaticTag::into_inner), Some("ftp"));
         assert!(REJECTED, "FTP");

@@ -59,64 +59,57 @@ mod display_name {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     pub struct DisplayNameLiteral(&'static str);
 
     #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_display_name_ac86493abc635733 {
-        (const $value: expr) => {{
-            let value = DisplayName::typekin_literal_proven(
-                const {
-                    match DisplayName::typekin_literal($value) {
-                        ::core::option::Option::Some(proof @ _) => proof,
-                        ::core::option::Option::None => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "DisplayName: literal rejected by len, chars: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
+        (const $value: expr) => {
+            {
+                let value = DisplayName::typekin_literal_proven(const {
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
-                },
-            );
-            value.typekin_lit_ac86493abc635733();
-            value
-        }};
-        ($value: expr) => {{
-            const _: () = {
-                match DisplayName::typekin_literal($value) {
-                    ::core::option::Option::Some(proof @ _) => proof,
-                    ::core::option::Option::None => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "DisplayName: literal rejected by len, chars: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
+                });
+                value.typekin_lit_ac86493abc635733();
+                value
+            }
+        };
+        ($value: expr) => {
+            {
+                const _: () = {
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
+                        };
+                        proof
+                    };
                 };
-            };
-            let value = DisplayName::typekin_literal_proven(
-                const {
-                    match DisplayName::typekin_literal($value) {
-                        ::core::option::Option::Some(proof @ _) => proof,
-                        ::core::option::Option::None => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "DisplayName: literal rejected by len, chars: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
+                let value = DisplayName::typekin_literal_proven(const {
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
-                },
-            );
-            value.typekin_lit_ac86493abc635733();
-            value
-        }};
+                });
+                value.typekin_lit_ac86493abc635733();
+                value
+            }
+        };
     }
     #[doc = " A compile-time checked [`DisplayName`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_display_name_ac86493abc635733 as display_name;
+    #[allow(clippy::multiple_bound_locations)]
     impl DisplayName {
         #[doc(hidden)]
         #[inline(always)]
@@ -124,6 +117,10 @@ mod display_name {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl DisplayName {
             #[inline]
@@ -620,6 +617,10 @@ mod tool_id {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     pub struct ToolIdLiteral(&'static str);
 
     #[doc(hidden)]
@@ -628,8 +629,11 @@ mod tool_id {
         (const $value: expr) => {
             {
                 let value = ToolId::typekin_literal_proven(const {
-                    match ToolId::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
                 });
                 value.typekin_lit_681d021f854a390f();
@@ -639,13 +643,19 @@ mod tool_id {
         ($value: expr) => {
             {
                 const _: () = {
-                    match ToolId::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     };
                 };
                 let value = ToolId::typekin_literal_proven(const {
-                    match ToolId::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
                 });
                 value.typekin_lit_681d021f854a390f();
@@ -657,6 +667,7 @@ mod tool_id {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_tool_id_681d021f854a390f as tool_id;
+    #[allow(clippy::multiple_bound_locations)]
     impl ToolId {
         #[doc(hidden)]
         #[inline(always)]
@@ -664,6 +675,10 @@ mod tool_id {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl ToolId {
             #[inline]
@@ -1153,6 +1168,10 @@ mod field_value {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     pub struct FieldValueLiteral(&'static str);
 
     #[doc(hidden)]
@@ -1161,8 +1180,11 @@ mod field_value {
         (const $value: expr) => {
             {
                 let value = FieldValue::typekin_literal_proven(const {
-                    match FieldValue::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
                 });
                 value.typekin_lit_224bdce887bda329();
@@ -1172,13 +1194,19 @@ mod field_value {
         ($value: expr) => {
             {
                 const _: () = {
-                    match FieldValue::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     };
                 };
                 let value = FieldValue::typekin_literal_proven(const {
-                    match FieldValue::typekin_literal($value){
-                        ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                    {
+                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::typekin_literal($value){
+                            ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
+                        };
+                        proof
                     }
                 });
                 value.typekin_lit_224bdce887bda329();
@@ -1190,6 +1218,7 @@ mod field_value {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_field_value_224bdce887bda329 as field_value;
+    #[allow(clippy::multiple_bound_locations)]
     impl FieldValue {
         #[doc(hidden)]
         #[inline(always)]
@@ -1197,6 +1226,10 @@ mod field_value {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl FieldValue {
             #[inline]
@@ -1667,6 +1700,10 @@ mod label {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     pub struct LabelLiteral(&'static str);
 
     #[doc(hidden)]
@@ -1675,15 +1712,19 @@ mod label {
         (const $value: expr) => {{
             let value = Label::typekin_literal_proven(
                 const {
-                    match Label::typekin_literal($value) {
-                        ::core::option::Option::Some(proof @ _) => proof,
-                        ::core::option::Option::None => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Label: literal rejected by len, chars: ",
-                                ::core::stringify!($value)
+                    {
+                        #[allow(clippy::redundant_pattern)]
+                        let proof = match Label::typekin_literal($value) {
+                            ::core::option::Option::Some(proof @ _) => proof,
+                            ::core::option::Option::None => ::core::panic!(
+                                "{}",
+                                ::core::concat!(
+                                    "Label: literal rejected by len, chars: ",
+                                    ::core::stringify!($value)
+                                ),
                             ),
-                        ),
+                        };
+                        proof
                     }
                 },
             );
@@ -1692,20 +1733,9 @@ mod label {
         }};
         ($value: expr) => {{
             const _: () = {
-                match Label::typekin_literal($value) {
-                    ::core::option::Option::Some(proof @ _) => proof,
-                    ::core::option::Option::None => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Label: literal rejected by len, chars: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-            };
-            let value = Label::typekin_literal_proven(
-                const {
-                    match Label::typekin_literal($value) {
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let proof = match Label::typekin_literal($value) {
                         ::core::option::Option::Some(proof @ _) => proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
@@ -1714,6 +1744,25 @@ mod label {
                                 ::core::stringify!($value)
                             ),
                         ),
+                    };
+                    proof
+                };
+            };
+            let value = Label::typekin_literal_proven(
+                const {
+                    {
+                        #[allow(clippy::redundant_pattern)]
+                        let proof = match Label::typekin_literal($value) {
+                            ::core::option::Option::Some(proof @ _) => proof,
+                            ::core::option::Option::None => ::core::panic!(
+                                "{}",
+                                ::core::concat!(
+                                    "Label: literal rejected by len, chars: ",
+                                    ::core::stringify!($value)
+                                ),
+                            ),
+                        };
+                        proof
                     }
                 },
             );
@@ -1725,6 +1774,7 @@ mod label {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_label_510ae418f352e24e as label;
+    #[allow(clippy::multiple_bound_locations)]
     impl Label {
         #[doc(hidden)]
         #[inline(always)]
@@ -1732,6 +1782,10 @@ mod label {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl Label {
             #[inline]
@@ -2200,6 +2254,10 @@ mod label {
     };
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         #[allow(unused_imports)]
         use super::*;

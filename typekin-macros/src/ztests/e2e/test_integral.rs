@@ -2350,6 +2350,10 @@ mod pointer_width_64 {
     }
 
     #[test]
+    #[allow(
+        clippy::unnecessary_fallible_conversions,
+        reason = "`try_into` and its `Infallible` error are under test"
+    )]
     fn blanket_try_into_isize_is_infallible_when_u32_fits() {
         let raw = u32::MAX;
         let value = My32::make(raw);

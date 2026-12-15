@@ -7,6 +7,10 @@
 //! change the code at opt-levels 1 and s. `raw_text_scan_mask` tests each
 //! byte against a `u128` mask of the accepted ASCII characters, the scan's
 //! shape before the table: it must differ.
+#![allow(
+    clippy::len_zero,
+    reason = "raw probes are written as the generated code they are compared with"
+)]
 
 #[typekin::text(
     len = 1..=63,

@@ -14,6 +14,12 @@ mod port {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Port>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -177,6 +183,12 @@ mod echo_id {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<EchoId>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -364,24 +376,29 @@ mod header_words {
     macro_rules! header_words {
         (const $value: expr) => {
             const {
-                match HeaderWords::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_1155c682096456e2();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "HeaderWords: literal not in 5..=15: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match HeaderWords::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_1155c682096456e2();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "HeaderWords: literal not in 5..=15: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_1155C682096456E2: HeaderWords =
-                match HeaderWords::try_make($value) {
+            const TYPEKIN_LIT_1155C682096456E2: HeaderWords = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match HeaderWords::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_1155c682096456e2();
                         value
@@ -394,11 +411,14 @@ mod header_words {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_1155C682096456E2
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use header_words;
+    #[allow(clippy::multiple_bound_locations)]
     impl HeaderWords {
         #[doc(hidden)]
         #[inline(always)]
@@ -409,6 +429,12 @@ mod header_words {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<HeaderWords>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");

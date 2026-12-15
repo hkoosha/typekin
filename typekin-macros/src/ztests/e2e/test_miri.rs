@@ -22,6 +22,7 @@ mod tests {
                 &MIRI_PROVEN_OPERATIONS,
                 &MIRI_ENUMERATED_OPERATIONS,
                 &MIRI_VISIBLE_FIELD,
+                &MIRI_LYING_SOURCES,
             ]),
         );
 

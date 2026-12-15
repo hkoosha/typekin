@@ -18,6 +18,7 @@ use crate::integral::cfg::{
 use crate::integral::compute::{
     Body,
     OpRef,
+    Placement,
 };
 use crate::integral::conv::Produce;
 use crate::integral::flags::{
@@ -32,14 +33,16 @@ use crate::integral::impls::{
     RhsForms,
     SlotForm,
 };
-use crate::integral::maker::Maker;
+use crate::integral::maker::{
+    Constructor,
+    Maker,
+};
 use crate::integral::profile::{
     Arithmetic,
     RhsKind,
     RuntimeArith,
     Slot,
 };
-use crate::integral::proof::Proving;
 use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::rt::rows::MathOps;
 use crate::zmachinery::zz_friend::{
@@ -672,7 +675,10 @@ impl Maker {
         form: &SlotForm,
     ) -> bool {
         let unproven = slot.produce.is_self()
-            && self.constructor(body.fails, form.translation).is_none();
+            && matches!(
+                self.constructor(body.fails, form.translation),
+                Constructor::Direct
+            );
         return form.panics || (unproven && self.validation_panics());
     }
 
@@ -689,8 +695,9 @@ impl Maker {
         out: &mut CheckedItems<'_>,
     ) {
         // A default body is selected with its siblings in `rt_slot_group`.
-        if self.rt_plain(operator, slot) {
-            return;
+        match self.slot_plan(operator, slot).placement {
+            Placement::RuntimeDefault => return,
+            Placement::Inline | Placement::RuntimeOverride => {}
         }
         let translation = form.translation;
         let is_konst = self.rhs_konst(operator);
@@ -707,9 +714,16 @@ impl Maker {
         let operation = &body.tokens;
         let result = match slot.produce.is_self() {
             true => {
-                let constructor = self
-                    .constructor(body.fails, translation)
-                    .unwrap_or_else(|| self.ctx.fp_or_panic.clone());
+                // The impl is not one of the target, which alone can build
+                // `Self` directly: a direct build validates instead.
+                let constructor =
+                    match self.constructor(body.fails, translation) {
+                        Constructor::Panicking(path)
+                        | Constructor::Reporting(path)
+                        | Constructor::Unvalidated(path)
+                        | Constructor::Proven(path) => path,
+                        Constructor::Direct => self.ctx.fp_or_panic.clone(),
+                    };
                 let constructor = self.target.qualify_path(&constructor);
                 quote! {
                     let __value = #constructor(__value);
@@ -824,27 +838,6 @@ impl Maker {
             == Arithmetic::Saturating
             && cfg.wide.panic_at.fallible();
         return self.ctx.friends.runtime().is_some() && !saturating_reports;
-    }
-
-    /// Whether `slot` of `operator` computes as the runtime does: its body
-    /// depends on nothing but the wrapper's aspects. A proof (`_proven`,
-    /// `check_free`, ADR 0005) makes it the domain's; saturation clamps
-    /// into the hull either way, and the runtime's validation of a clamped
-    /// value folds away.
-    pub(crate) fn rt_plain(
-        &self,
-        operator: &OpSpec,
-        slot: &Slot,
-    ) -> bool {
-        if !self.rt_operators() {
-            return false;
-        }
-        if slot.arithmetic == Arithmetic::Saturating {
-            return true;
-        }
-        return !self.slot_proven(operator, slot, Proving::Accepted)
-            && !self.checked_slot_proven(operator, slot, Proving::Accepted)
-            && !self.has_check_free(operator, slot);
     }
 
     /// `slot`'s `{Op}Rhs` method of the operator's checked form: the raw
@@ -1062,14 +1055,17 @@ impl Maker {
                 .of(row.op)
                 .iter()
                 .find(|it| it.rhs == group.rhs);
-            let choice = match slot {
+            let choice = match slot.map(|it| self.slot_plan(row, it).placement)
+            {
                 None => "Disabled",
-                Some(slot) if self.rt_plain(row, slot) => {
+                Some(Placement::RuntimeDefault) => {
                     enabled = true;
                     is_konst |= self.rhs_konst(row);
                     "DefaultBody"
                 }
-                Some(_) => "Override",
+                Some(Placement::RuntimeOverride | Placement::Inline) => {
+                    "Override"
+                }
             };
             let choice = runtime.rt.item(choice);
             let name = format_ident!("{}", row.trait_name);

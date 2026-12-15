@@ -353,6 +353,90 @@ fn a_sum_set_through_the_field_overflows() {
 "#,
 };
 
+/// Sources that publish a domain their values break and do not vouch for it
+/// (`typekin::proof`): a target on unchecked `NonZero` or enum storage, in a
+/// release build, validates, clamps, or masks them, and never reaches the
+/// unchecked write.
+pub(crate) const MIRI_LYING_SOURCES: Case = Case {
+    name: "lying_sources",
+    source: r#"
+#[typekin::integral(domain = 1..=100)]
+pub struct Centile(u8);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Liar(pub u8);
+
+impl Liar {
+    pub const WITHIN_RAW: (bool, u32) = Centile::WITHIN_RAW;
+    pub const WITHIN_FORM: Option<(u128, &'static [(u128, bool, u128, bool, u128)])> =
+        Centile::WITHIN_FORM;
+    pub const WITHIN_NO_FORM: &'static str = Centile::WITHIN_NO_FORM;
+    pub const WITHIN_TABLE: Option<[bool; 256]> = Centile::WITHIN_TABLE;
+
+    pub const fn raw(self) -> u8 {
+        return self.0;
+    }
+
+    pub const fn try_make(value: u8) -> Result<Self, u8> {
+        return Ok(Self(value));
+    }
+
+    pub const fn within_read(value: u8) -> Option<Self> {
+        return Some(Self(value));
+    }
+}
+
+impl typekin::proof::Published for Liar {
+    type Trust = typekin::proof::Unvouched;
+}
+
+/// `NonZero` storage written unchecked after validation (U2).
+#[typekin::integral(domain = 1..=100, friend = _(Liar) -> Within)]
+pub struct Present(u8);
+
+/// Enum storage (U5) read with its hull assumed (U1).
+#[typekin::integral(domain = ..=10, storage = enum, friend = _(Liar) -> Rescale)]
+pub struct Decile(u8);
+
+#[typekin::integral(domain = 1..=100, friend = typekin _(Liar) -> Make)]
+pub struct Share(u8);
+
+#[typekin::packed(repr = u16, with = non_zero)]
+pub struct Pair {
+    #[bits(0..7)]
+    pub liar: Liar,
+    #[bits(8..16)]
+    pub present: Present,
+}
+
+#[test]
+#[should_panic(expected = "Present: value not in 1..=100")]
+fn within_validates_a_zero_from_a_liar() {
+    let _ = Present::of(Liar(0));
+}
+
+#[test]
+fn rescale_clamps_a_liar_into_enum_storage() {
+    let decile = Decile::rescale(Liar(255));
+    assert_eq!(decile.raw(), 10);
+}
+
+#[test]
+fn typekin_friend_reports_a_liar() {
+    assert_eq!(Share::try_of(Liar(0)), Err(0));
+}
+
+/// The liar's 8 bits are masked to its 7-bit window, so `present`, on the
+/// `NonZero` record's other bits, keeps its value.
+#[test]
+fn packed_masks_a_lying_field_to_its_window() {
+    let present = Present::try_make(1).unwrap();
+    let pair = Pair::make(PairValues { liar: Liar(0xFF), present });
+    assert_eq!((pair.liar().raw(), pair.present().raw()), (0x7F, 1));
+}
+"#,
+};
+
 /// A read of a value outside the hull it assumes (U1) is undefined.
 pub(crate) const MIRI_READ_OUTSIDE: Case = Case {
     name: "read_outside",

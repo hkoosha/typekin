@@ -14,6 +14,7 @@ use crate::integral::cfg::{
 use crate::integral::compute::{
     Body,
     OpRef,
+    Placement,
     arithmetic_panics,
 };
 use crate::integral::flags::{
@@ -28,7 +29,6 @@ use crate::integral::forward::{
 use crate::integral::items::Miss;
 use crate::integral::maker::Maker;
 use crate::integral::profile::Slot;
-use crate::integral::proof::Proving;
 use crate::zmachinery::rt::base::{
     BaseParts,
     Conversions,
@@ -795,12 +795,12 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        if !self.ctx.cfg.rt_counter() {
-            return TokenStream::new();
-        }
-        let proven = self.ctx.cfg.validation.has_validation()
-            && self.next_proven(Proving::Accepted);
-        let overrides = proven.then(|| {
+        let overrides = match self.counter_placement() {
+            Placement::Inline => return TokenStream::new(),
+            Placement::RuntimeDefault => None,
+            Placement::RuntimeOverride => Some(()),
+        };
+        let overrides = overrides.map(|()| {
             let name =
                 |it: &str| Ident::new(it, proc_macro2::Span::call_site());
             let next = self.next_tokens(&name("next"), Site::Trait);
@@ -1015,8 +1015,12 @@ impl Maker {
             };
             let per_wrapper = (!operator.kind.has_operand()).then_some(first);
             let checked = self.has_checked_form(operator);
+            let default_body = per_wrapper.is_none_or(|slot| {
+                return self.slot_plan(operator, slot).placement
+                    == Placement::RuntimeDefault;
+            });
             if let Some(runtime) = runtime
-                && per_wrapper.is_none_or(|slot| self.rt_plain(operator, slot))
+                && default_body
             {
                 // Binary slots need Aspects for their output even when
                 // every body is overridden and no checked form is enabled.
@@ -1098,8 +1102,9 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
     ) -> Option<TokenStream> {
-        if !self.rt_plain(operator, slot) {
-            return None;
+        match self.slot_plan(operator, slot).placement {
+            Placement::RuntimeDefault => {}
+            Placement::Inline | Placement::RuntimeOverride => return None,
         }
         let runtime = self.ctx.friends.runtime()?;
         let name = runtime.rt.item(match operator.kind {

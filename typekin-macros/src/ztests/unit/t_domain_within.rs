@@ -75,11 +75,11 @@ mod forms {
             let form = domain.values(width);
             assert!(form.is_ok(), "{source}: {:?}", form.err());
             let form = form.unwrap();
-            assert_invariants(source, &form);
+            assert_invariants(source, form);
             for value in min.to_i128()..=max.to_i128() {
                 let it = Int::from_i128(value);
                 assert_eq!(
-                    contains(&form, it),
+                    contains(form, it),
                     domain.contains(it, width),
                     "{source}: {value} at {width} bits"
                 );
@@ -221,13 +221,10 @@ mod forms {
         assert!(form.is_ok(), "{source}: {:?}", form.err());
 
         let form = form.unwrap();
-        assert!(!contains(&form, Int::NonNegative(0)), "{source}: {form:?}");
-        assert!(contains(&form, Int::NonNegative(1)), "{source}: {form:?}");
-        assert!(contains(&form, Int::NonNegative(100)), "{source}: {form:?}");
-        assert!(
-            !contains(&form, Int::NonNegative(101)),
-            "{source}: {form:?}"
-        );
+        assert!(!contains(form, Int::NonNegative(0)), "{source}: {form:?}");
+        assert!(contains(form, Int::NonNegative(1)), "{source}: {form:?}");
+        assert!(contains(form, Int::NonNegative(100)), "{source}: {form:?}");
+        assert!(!contains(form, Int::NonNegative(101)), "{source}: {form:?}");
     }
 
     #[test]
@@ -241,7 +238,7 @@ mod forms {
         for value in 0..=u16::MAX {
             let it = Int::NonNegative(u128::from(value));
             assert_eq!(
-                contains(&form, it),
+                contains(form, it),
                 domain.contains(it, Width::W16),
                 "{source}: {value}"
             );
@@ -359,7 +356,7 @@ mod wide_forms {
             let form = domain.values(width);
             assert!(form.is_ok(), "{source}: {:?}", form.err());
             let form = form.unwrap();
-            assert_invariants(source, &form);
+            assert_invariants(source, form);
 
             let modulus = Int::NonNegative(modulus);
             let one = Int::NonNegative(1);
@@ -385,7 +382,7 @@ mod wide_forms {
                 points.into_iter().filter(|it| min <= *it && *it <= max)
             {
                 assert_eq!(
-                    contains(&form, point),
+                    contains(form, point),
                     domain.contains(point, width),
                     "{source}: {point} at {width} bits"
                 );

@@ -306,10 +306,12 @@ impl Maker {
         };
         return match self.passed_failure(body.fails, translation) {
             Some(failure) => {
-                let constructor = self
-                    .result_constructor(body.fails, translation)
+                let construction =
+                    self.result_constructor(body.fails, translation);
+                let constructor = construction
+                    .path()
                     .expect("a failure is passed on by its constructor");
-                self.fold_passing(fold, failure, &constructor)
+                self.fold_passing(fold, failure, constructor)
             }
             None => self.fold_panicking(fold, &body, translation),
         };

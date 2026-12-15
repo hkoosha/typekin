@@ -1541,7 +1541,8 @@ pub(crate) struct Cfg {
     /// `value_name = Ident`: the values struct's name.
     value_name: Option<Ident>,
     /// `konst`, `error` (the error enum of `try_make`), `noun`, `message`,
-    /// and `rt_path` (where `with = rt` finds the runtime).
+    /// `rt_path` (where `with = rt` finds the runtime), and `unsafe_code`
+    /// (whether the record vouches for its published domain).
     wide: WrapperWide,
     settings: FlagSettings<PackedFlag>,
     flags: PackedFlags,
@@ -1622,7 +1623,11 @@ impl Cfg {
                 }
             }
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::Error | Key::Noun | Key::Message | Key::RtPath => {
+            Key::Error
+            | Key::Noun
+            | Key::Message
+            | Key::RtPath
+            | Key::UnsafeCode => {
                 return self.wide.parse_attr(key, rest);
             }
             Key::With | Key::Without => {

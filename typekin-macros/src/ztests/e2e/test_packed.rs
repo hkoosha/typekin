@@ -225,6 +225,26 @@ mod unvouched {
     use crate::fx_within::LookAlike;
 
     #[test]
+    fn a_record_vouches_by_default() {
+        assert!(typekin::proof::vouched::<Gapped>());
+    }
+
+    #[test]
+    fn a_record_under_deny_does_not_vouch() {
+        assert!(!typekin::proof::vouched::<DeniedRecord>());
+    }
+
+    #[test]
+    fn a_denied_record_converts_through_within() {
+        let low = Low::try_make(9).unwrap();
+        let record = DeniedRecord::make(DeniedRecordValues { low });
+
+        let nibble = Nibble::of(record);
+
+        assert_eq!(nibble.raw(), 9, "{record:?}");
+    }
+
+    #[test]
     fn make_keeps_a_lying_field_out_of_the_next_window() {
         let (share, count) = (LookAlike(0xC8), 5);
 
@@ -651,6 +671,10 @@ mod constness {
     use super::*;
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "the constants are what const code computed"
+    )]
     fn accessors_evaluate_in_const_items() {
         const LEVEL: Level = match Level::try_make(4) {
             Ok(level) => level,
@@ -680,6 +704,10 @@ mod constness {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "the constants are what const code computed"
+    )]
     fn nightly_konst_compares_in_const_items() {
         const LEVEL: NightlyLevel = match NightlyLevel::try_make(2) {
             Ok(level) => level,

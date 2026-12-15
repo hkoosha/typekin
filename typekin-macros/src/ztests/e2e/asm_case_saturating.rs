@@ -5,6 +5,10 @@
 //! reads tell LLVM the domain, which the hand-written code assumes
 //! (identical from opt-level 2; below, LLVM keeps the storage's write test
 //! of the clamped result).
+#![allow(
+    clippy::manual_range_contains,
+    reason = "raw probes are written as the generated code they are compared with"
+)]
 
 use core::hint::assert_unchecked;
 

@@ -517,6 +517,17 @@ pub enum Flag {
     B,
     C,
 }
+
+#[typekin::packed(repr = u16, unsafe_code = deny)]
+pub struct Header {
+    #[bits(0..8)]
+    pub count: Count8,
+    #[bits(8..16)]
+    pub data: u8,
+}
+
+#[typekin::integral(domain = 1.., unsafe_code = deny)]
+pub struct Count8(u8);
 "#,
 };
 pub(crate) const WITHIN_OTHER_CRATE_SOURCE: Case = Case {

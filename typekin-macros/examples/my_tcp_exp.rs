@@ -7,7 +7,29 @@ mod seq_point {
 
     #[allow(unused_imports)]
     use super::*;
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     impl<D: Direction> Copy for SeqPoint<D> {}
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl<D: Direction> Clone for SeqPoint<D> {
         #[inline(always)]
@@ -23,6 +45,12 @@ mod seq_point {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl<D: Direction> SeqPoint<D> {
             const TYPEKIN_LAYOUT_ASSERT: () = {
@@ -666,7 +694,29 @@ mod seq_offset {
 
     #[allow(unused_imports)]
     use super::*;
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     impl<D: Direction> Copy for SeqOffset<D> {}
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl<D: Direction> Clone for SeqOffset<D> {
         #[inline(always)]
@@ -682,6 +732,12 @@ mod seq_offset {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl<D: Direction> SeqOffset<D> {
             const TYPEKIN_LAYOUT_ASSERT: () = {

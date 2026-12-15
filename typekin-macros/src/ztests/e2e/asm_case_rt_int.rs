@@ -12,6 +12,11 @@
 //! map without clamping; and `GaugeEnum`, an enum-storage `Rescale` target,
 //! whose map equals `GaugeHalf`'s with the steps clamped, which
 //! `GaugeHalf`'s lacks.
+#![allow(
+    clippy::manual_range_contains,
+    clippy::unnecessary_literal_unwrap,
+    reason = "raw probes are written as the generated code they are compared with"
+)]
 
 use typekin::rt::prelude::*;
 

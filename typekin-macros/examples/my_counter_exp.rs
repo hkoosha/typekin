@@ -15,24 +15,29 @@ mod control_revision {
     macro_rules! control_revision {
         (const $value: expr) => {
             const {
-                match ControlRevision::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_57cb986a9ad1e298();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "ControlRevision: literal not in 1..: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match ControlRevision::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_57cb986a9ad1e298();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "ControlRevision: literal not in 1..: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision =
-                match ControlRevision::try_make($value) {
+            const TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match ControlRevision::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_57cb986a9ad1e298();
                         value
@@ -45,11 +50,14 @@ mod control_revision {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_57CB986A9AD1E298
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use control_revision;
+    #[allow(clippy::multiple_bound_locations)]
     impl ControlRevision {
         #[doc(hidden)]
         #[inline(always)]
@@ -60,6 +68,12 @@ mod control_revision {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<ControlRevision>() == size_of::<u64>()) {
             core::panic!("invalid integral storage size");
@@ -866,24 +880,29 @@ mod retry {
     macro_rules! retry {
         (const $value: expr) => {
             const {
-                match Retry::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_84e8c9d4a68dda02();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Retry: literal not in ..=3: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Retry::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_84e8c9d4a68dda02();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Retry: literal not in ..=3: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_84E8C9D4A68DDA02: Retry =
-                match Retry::try_make($value) {
+            const TYPEKIN_LIT_84E8C9D4A68DDA02: Retry = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Retry::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_84e8c9d4a68dda02();
                         value
@@ -896,11 +915,14 @@ mod retry {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_84E8C9D4A68DDA02
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use retry;
+    #[allow(clippy::multiple_bound_locations)]
     impl Retry {
         #[doc(hidden)]
         #[inline(always)]
@@ -911,6 +933,12 @@ mod retry {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Retry>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");

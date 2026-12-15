@@ -1,7 +1,8 @@
 # ADR 0029: Packed records
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: unvouched wrapper fields masked and validated)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: unvouched wrapper fields masked and validated; 2026-12-15:
+  `unsafe_code` accepted)
 - Related: `typekin-macros/src/packed.rs` (`Cfg`, `Maker`, `PackedFlag`, `PackedName`, `fit_proof`, `non_zero_proof`,
   `integral_cfg`, `reject_integral_flags`), `typekin-macros/src/integral/maker.rs` (`ekran_with`),
   `typekin-macros/examples/my_packed.rs`, `typekin-macros/src/ztests/e2e/test_packed.rs`,
@@ -87,8 +88,8 @@ pub struct PageHeader {
   fields are written without a mask, since their fit is proven; signed ones mask off their sign extension. `make` then
   compiles to the code of the hand-written version.
 - **Unvouched wrapper fields** (`unsafe_code = deny`, or a look-alike; ADR 0026) are not trusted to fit: their value is
-  masked to its window on encode, and `make` and the setters then validate the record in release builds, panicking
-  with the record's ingress message. Only vouched fields count for `with = non_zero` (below).
+  masked to its window on encode, and `make` and the setters then validate the record in release builds, panicking with
+  the record's ingress message. Only vouched fields count for `with = non_zero` (below).
 - **Raw ingress validates** (`try_make`, Serde) through one generated callback, `__typekin_packed_valid`: unclaimed bits
   first, then each wrapper field's `try_make`.
 - **Getters re-check.** A wrapper field is read through its type's `within_read` (ADR 0026), which validates as
@@ -127,9 +128,10 @@ pub struct PageHeader {
   `fields`); `non_zero`, `ord` (needs `eq`; orders by the raw value), `rt`, and `serde` (the raw integer) off. The item
   may derive `Debug`, `PartialEq`/`Eq`, `Hash`, or `PartialOrd`/`Ord` itself only where typekin's flag is off;
   `#[repr]`, `Clone`, and `Copy` are always typekin's.
-- Every other key, and every integral flag `with` can name, is an error: "`packed` does not support `KEY`"; `profile`
-  (so no `checked` or `step`; ADR 0014) and `unsafe_code` included, since a record has no operations and no `unsafe` of
-  its own (ADR 0011).
+- `unsafe_code = allow | deny` (default `allow`) decides only whether the record vouches for its published domain (U8,
+  ADR 0011, ADR 0026), the one `unsafe` a record writes; under `deny` it is `Unvouched` and usable under
+  `#![forbid(unsafe_code)]`. A key a record does not use is an error, "`packed` does not support `KEY`", `profile`
+  included (so no `checked` or `step`; ADR 0014), as is every integral flag `with` can name.
 - **Constness.** `konst = none | stable | nightly`; `read` is an error (ADR 0010). Under `stable` the accessors are
   `const`, so each wrapper field type needs a const `try_make`; a field type declared with `konst = none` needs
   `konst = none` on the record.

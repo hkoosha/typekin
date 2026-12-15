@@ -92,6 +92,115 @@ pub(crate) enum OpRef<'a> {
     Next { saturating: bool },
 }
 
+/// Where an operator slot's body lives (ADR 0038).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Placement {
+    /// In the wrapper's own impls: the operators do not go through the
+    /// runtime (`Maker::rt_operators`).
+    Inline,
+    /// The runtime's default body (`{Op}Rhs`, `Unary`, `Shift`), selected
+    /// by an empty marker: the body depends on nothing but the wrapper's
+    /// aspects. Saturating slots always are: they clamp into the hull
+    /// either way, and the runtime's validation of a clamped value folds.
+    RuntimeDefault,
+    /// Under the runtime, an override with the inline body, per declared
+    /// right-hand type: a proof (`_proven`) or a removed check
+    /// (`check_free`) makes the regular or the checked body the domain's.
+    RuntimeOverride,
+}
+
+/// What proofs over the accepted domain decided for one slot: the evidence
+/// behind every check its forms skip.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SlotProofs {
+    /// The regular form's `Self` result is valid (`slot_proven`): it builds
+    /// through `_proven`.
+    pub(crate) regular: bool,
+    /// The checked form's `Self` result is valid (`checked_slot_proven`).
+    pub(crate) checked: bool,
+    /// `sequential`'s overflow check is impossible on valid operands
+    /// (`has_check_free`): the body computes without it.
+    pub(crate) check_free: bool,
+}
+
+/// The decisions about one operator slot, made once (`Maker::slot_plan`):
+/// which proofs hold and where the body lives. `compute` writes the body
+/// from it, and every emitter (the inline impls, the runtime's overrides
+/// and markers, the checked forms) reads it instead of asking again.
+#[derive(Clone, Copy)]
+pub(crate) struct SlotPlan {
+    pub(crate) proofs: SlotProofs,
+    pub(crate) placement: Placement,
+}
+
+/// The slot plans a `Maker` already made, each with its slot: a slot
+/// belongs to one operator, so it identifies the plan.
+pub(crate) type PlanMemo = std::cell::RefCell<Vec<(*const Slot, SlotPlan)>>;
+
+impl Maker {
+    /// The plan of `slot` of `operator`, made once.
+    pub(crate) fn slot_plan(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> SlotPlan {
+        let key: *const Slot = slot;
+        let known = self.plans.borrow().iter().find(|it| it.0 == key).copied();
+        if let Some((_, plan)) = known {
+            return plan;
+        }
+        let plan = self.plan_slot(operator, slot);
+        self.plans.borrow_mut().push((key, plan));
+        return plan;
+    }
+
+    /// Where `next`, `saturating_next`, and `checked_next` live: inline
+    /// unless the runtime's `Counter` provides them (`Cfg::rt_counter`),
+    /// where a successor the domain proves valid (`next_proven`) overrides
+    /// the runtime's defaults with the inline bodies.
+    pub(crate) fn counter_placement(&self) -> Placement {
+        if !self.ctx.cfg.rt_counter() {
+            return Placement::Inline;
+        }
+        if self.ctx.cfg.validation.has_validation()
+            && self.next_proven(Proving::Accepted)
+        {
+            return Placement::RuntimeOverride;
+        }
+        return Placement::RuntimeDefault;
+    }
+
+    /// `slot_plan`'s decisions.
+    fn plan_slot(
+        &self,
+        operator: &OpSpec,
+        slot: &Slot,
+    ) -> SlotPlan {
+        let proofs = SlotProofs {
+            regular: self.slot_proven(operator, slot, Proving::Accepted),
+            checked: self.checked_slot_proven(
+                operator,
+                slot,
+                Proving::Accepted,
+            ),
+            check_free: self.has_check_free(operator, slot),
+        };
+        let placement = if !self.rt_operators() {
+            Placement::Inline
+        }
+        else if slot.arithmetic == Arithmetic::Saturating {
+            Placement::RuntimeDefault
+        }
+        else if proofs.regular || proofs.checked || proofs.check_free {
+            Placement::RuntimeOverride
+        }
+        else {
+            Placement::RuntimeDefault
+        };
+        return SlotPlan { proofs, placement };
+    }
+}
+
 /// An operation on the raw values.
 pub(crate) struct Body {
     /// The raw result, an expression of the raw operands (`lhs` and `rhs`;
@@ -134,7 +243,7 @@ impl Maker {
                 if slot.arithmetic == Arithmetic::Saturating {
                     return self.saturated(spec, Self::slot_rhs(spec, slot));
                 }
-                let proven = self.slot_proven(spec, slot, Proving::Accepted);
+                let proven = self.slot_plan(spec, slot).proofs.regular;
                 let validates = validated && slot.produce.is_self();
                 let (tokens, panics) = self.operator(
                     spec,
@@ -154,8 +263,7 @@ impl Maker {
                 panics: row.panics != Panics::Never,
             },
             OpRef::Checked { spec, slot } => {
-                let proven =
-                    self.checked_slot_proven(spec, slot, Proving::Accepted);
+                let proven = self.slot_plan(spec, slot).proofs.checked;
                 let validates = validated && slot.produce.is_self();
                 let (tokens, _) = self.operator(
                     spec,

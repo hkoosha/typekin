@@ -17,24 +17,29 @@ mod unit {
     macro_rules! typekin_unit_ac7349ebbed4d348 {
         (const $value: expr) => {
             const {
-                match Unit::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_ac7349ebbed4d348();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Unit: literal not in 0.0..=1.0: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Unit::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_ac7349ebbed4d348();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Unit: literal not in 0.0..=1.0: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_AC7349EBBED4D348: Unit =
-                match Unit::try_make($value) {
+            const TYPEKIN_LIT_AC7349EBBED4D348: Unit = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Unit::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_ac7349ebbed4d348();
                         value
@@ -47,6 +52,8 @@ mod unit {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_AC7349EBBED4D348
         }};
     }
@@ -54,6 +61,7 @@ mod unit {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_unit_ac7349ebbed4d348 as unit;
+    #[allow(clippy::multiple_bound_locations)]
     impl Unit {
         #[doc(hidden)]
         #[inline(always)]
@@ -64,6 +72,12 @@ mod unit {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Unit>() == size_of::<f64>()) {
             core::panic!("invalid integral storage size");

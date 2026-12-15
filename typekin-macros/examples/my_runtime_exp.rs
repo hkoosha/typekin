@@ -27,24 +27,29 @@ mod port {
     macro_rules! port {
         (const $value: expr) => {
             const {
-                match Port::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3b9cf883dc2108c3();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Port: literal not in 1..=1023: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Port::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_3b9cf883dc2108c3();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Port: literal not in 1..=1023: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_3B9CF883DC2108C3: Port =
-                match Port::try_make($value) {
+            const TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Port::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_3b9cf883dc2108c3();
                         value
@@ -57,11 +62,14 @@ mod port {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_3B9CF883DC2108C3
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use port;
+    #[allow(clippy::multiple_bound_locations)]
     impl Port {
         #[doc(hidden)]
         #[inline(always)]
@@ -72,6 +80,12 @@ mod port {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         typekin::rt::assert_layout::<Port, u16>();
         pub struct Token;
@@ -301,6 +315,12 @@ mod count {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         typekin::rt::assert_layout::<Count, u32>();
         pub struct Token;
@@ -1060,24 +1080,29 @@ mod retries {
     macro_rules! retries {
         (const $value: expr) => {
             const {
-                match Retries::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_e6f08a1c17d686c6();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Retries: literal not in 1..=10: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Retries::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_e6f08a1c17d686c6();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Retries: literal not in 1..=10: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_E6F08A1C17D686C6: Retries =
-                match Retries::try_make($value) {
+            const TYPEKIN_LIT_E6F08A1C17D686C6: Retries = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Retries::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_e6f08a1c17d686c6();
                         value
@@ -1090,11 +1115,14 @@ mod retries {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_E6F08A1C17D686C6
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use retries;
+    #[allow(clippy::multiple_bound_locations)]
     impl Retries {
         #[doc(hidden)]
         #[inline(always)]
@@ -1105,6 +1133,12 @@ mod retries {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         typekin::rt::assert_layout::<Retries, u8>();
         pub struct Token;
@@ -1658,24 +1692,29 @@ mod ticket {
     macro_rules! ticket {
         (const $value: expr) => {
             const {
-                match Ticket::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3e296b39d6aaf4d6();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Ticket: literal not in 1..=3: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Ticket::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_3e296b39d6aaf4d6();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Ticket: literal not in 1..=3: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_3E296B39D6AAF4D6: Ticket =
-                match Ticket::try_make($value) {
+            const TYPEKIN_LIT_3E296B39D6AAF4D6: Ticket = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Ticket::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_3e296b39d6aaf4d6();
                         value
@@ -1688,11 +1727,14 @@ mod ticket {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_3E296B39D6AAF4D6
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use ticket;
+    #[allow(clippy::multiple_bound_locations)]
     impl Ticket {
         #[doc(hidden)]
         #[inline(always)]
@@ -1703,6 +1745,12 @@ mod ticket {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         typekin::rt::assert_layout::<Ticket, u8>();
         pub struct Token;
@@ -2167,24 +2215,29 @@ mod share {
     macro_rules! share {
         (const $value: expr) => {
             const {
-                match Share::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_1be46a9ad2ec4e1d();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Share: literal not in 0.0..=1.0: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Share::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_1be46a9ad2ec4e1d();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Share: literal not in 0.0..=1.0: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_1BE46A9AD2EC4E1D: Share =
-                match Share::try_make($value) {
+            const TYPEKIN_LIT_1BE46A9AD2EC4E1D: Share = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Share::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_1be46a9ad2ec4e1d();
                         value
@@ -2197,11 +2250,14 @@ mod share {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_1BE46A9AD2EC4E1D
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use share;
+    #[allow(clippy::multiple_bound_locations)]
     impl Share {
         #[doc(hidden)]
         #[inline(always)]
@@ -2212,6 +2268,12 @@ mod share {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         typekin::rt::assert_layout::<Share, f64>();
         pub struct Token;
@@ -2898,6 +2960,10 @@ mod tag {
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     pub(super) struct TagLiteral(&'static str);
 
     #[doc = " A compile-time checked [`Tag`] literal."]
@@ -2906,15 +2972,19 @@ mod tag {
         (const $value: expr) => {{
             let value = Tag::typekin_literal_proven(
                 const {
-                    match Tag::typekin_literal($value) {
-                        ::core::option::Option::Some(proof @ _) => proof,
-                        ::core::option::Option::None => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "Tag: literal rejected by len: ",
-                                ::core::stringify!($value)
+                    {
+                        #[allow(clippy::redundant_pattern)]
+                        let proof = match Tag::typekin_literal($value) {
+                            ::core::option::Option::Some(proof @ _) => proof,
+                            ::core::option::Option::None => ::core::panic!(
+                                "{}",
+                                ::core::concat!(
+                                    "Tag: literal rejected by len: ",
+                                    ::core::stringify!($value)
+                                ),
                             ),
-                        ),
+                        };
+                        proof
                     }
                 },
             );
@@ -2923,20 +2993,9 @@ mod tag {
         }};
         ($value: expr) => {{
             const _: () = {
-                match Tag::typekin_literal($value) {
-                    ::core::option::Option::Some(proof @ _) => proof,
-                    ::core::option::Option::None => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Tag: literal rejected by len: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
-                };
-            };
-            let value = Tag::typekin_literal_proven(
-                const {
-                    match Tag::typekin_literal($value) {
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let proof = match Tag::typekin_literal($value) {
                         ::core::option::Option::Some(proof @ _) => proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
@@ -2945,6 +3004,25 @@ mod tag {
                                 ::core::stringify!($value)
                             ),
                         ),
+                    };
+                    proof
+                };
+            };
+            let value = Tag::typekin_literal_proven(
+                const {
+                    {
+                        #[allow(clippy::redundant_pattern)]
+                        let proof = match Tag::typekin_literal($value) {
+                            ::core::option::Option::Some(proof @ _) => proof,
+                            ::core::option::Option::None => ::core::panic!(
+                                "{}",
+                                ::core::concat!(
+                                    "Tag: literal rejected by len: ",
+                                    ::core::stringify!($value)
+                                ),
+                            ),
+                        };
+                        proof
                     }
                 },
             );
@@ -2954,6 +3032,7 @@ mod tag {
     }
     #[allow(unused_imports)]
     pub(crate) use tag;
+    #[allow(clippy::multiple_bound_locations)]
     impl Tag {
         #[doc(hidden)]
         #[inline(always)]
@@ -2961,6 +3040,10 @@ mod tag {
     }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         impl Tag {
             #[inline]
@@ -3329,6 +3412,12 @@ mod perm {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         use typekin::rt::{
             FlagEnum as _,
@@ -4168,6 +4257,12 @@ mod frame {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         typekin::rt::assert_layout::<Frame, u8>();
         pub struct Token;

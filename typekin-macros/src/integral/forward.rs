@@ -14,6 +14,7 @@ use crate::integral::cfg::{
 use crate::integral::compute::{
     Body,
     OpRef,
+    Placement,
 };
 use crate::integral::flags::{
     IntegralFlag,
@@ -609,7 +610,11 @@ impl Maker {
                     }
                     let mut overrides = helpers.section();
                     for row in it.rows_of(wrapper.table, false) {
-                        self.rt_overrides(row, flag, &mut overrides);
+                        let placement =
+                            self.forward_placement(wrapper.table, row);
+                        if placement == Placement::RuntimeOverride {
+                            self.rt_overrides(row, flag, &mut overrides);
+                        }
                     }
                     (is_konst && it.konst, overrides.tokens)
                 }
@@ -644,20 +649,45 @@ impl Maker {
         return stream;
     }
 
-    /// The overrides of `row`'s method and its checked form: where
-    /// validation exists and the row is closed over the domain, and a float
-    /// query the domain decides (`decided_query`), which returns its answer.
+    /// Where `row` of `table` lives: inline where the runtime does not
+    /// provide its group (`Cfg::rt_forwards`); else an override with the
+    /// inline body where the domain decides it (validation exists and the
+    /// row is closed over the domain, or a float query the domain answers,
+    /// `decided_query`), and the runtime's default body otherwise.
+    pub(crate) fn forward_placement(
+        &self,
+        table: Table,
+        row: &CoreFwd,
+    ) -> Placement {
+        if self.ctx.cfg.rt_forwards(table).is_none() {
+            return Placement::Inline;
+        }
+        if self.forward_closed(row) || self.decided_query(row).is_some() {
+            return Placement::RuntimeOverride;
+        }
+        return Placement::RuntimeDefault;
+    }
+
+    /// Whether validation exists and `row` is closed over the accepted
+    /// domain, so its result skips validation.
+    fn forward_closed(
+        &self,
+        row: &CoreFwd,
+    ) -> bool {
+        return self.ctx.cfg.validation.has_validation()
+            && self.core_fwd_closed(row, Proving::Accepted);
+    }
+
+    /// The overrides of `row`'s method, a `RuntimeOverride`
+    /// (`forward_placement`), and of its checked form where the row is
+    /// closed.
     fn rt_overrides(
         &self,
         row: &CoreFwd,
         flag: IntegralFlag,
         out: &mut CheckedItems<'_>,
     ) {
-        let closed = self.ctx.cfg.validation.has_validation()
-            && self.core_fwd_closed(row, Proving::Accepted);
-        if !closed && self.decided_query(row).is_none() {
-            return;
-        }
+        let closed = self.forward_closed(row);
         let body = self.compute(OpRef::Forward { row, flag });
         let Some(translation) = self.core_fwd_form(row, body.fails)
         else {

@@ -24,24 +24,29 @@ mod reading {
     macro_rules! typekin_reading_357230987c50cc04 {
         (const $value: expr) => {
             const {
-                match Reading::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_357230987c50cc04();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Reading: literal not in ..=4_000_000_000: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Reading::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_357230987c50cc04();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Reading: literal not in ..=4_000_000_000: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_357230987C50CC04: Reading =
-                match Reading::try_make($value) {
+            const TYPEKIN_LIT_357230987C50CC04: Reading = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Reading::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_357230987c50cc04();
                         value
@@ -54,6 +59,8 @@ mod reading {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_357230987C50CC04
         }};
     }
@@ -61,6 +68,7 @@ mod reading {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_reading_357230987c50cc04 as reading;
+    #[allow(clippy::multiple_bound_locations)]
     impl Reading {
         #[doc(hidden)]
         #[inline(always)]
@@ -71,6 +79,12 @@ mod reading {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Reading>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -2731,24 +2745,29 @@ mod sample {
     macro_rules! typekin_sample_2e08014ffea26be8 {
         (const $value: expr) => {
             const {
-                match Sample::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_2e08014ffea26be8();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Sample: literal not in ..=4_000_000_000: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Sample::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_2e08014ffea26be8();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Sample: literal not in ..=4_000_000_000: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_2E08014FFEA26BE8: Sample =
-                match Sample::try_make($value) {
+            const TYPEKIN_LIT_2E08014FFEA26BE8: Sample = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Sample::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_2e08014ffea26be8();
                         value
@@ -2761,6 +2780,8 @@ mod sample {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_2E08014FFEA26BE8
         }};
     }
@@ -2768,7 +2789,29 @@ mod sample {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_sample_2e08014ffea26be8 as sample;
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     impl Copy for Sample {}
+    #[allow(dead_code)]
+    #[allow(unused_qualifications)]
+    #[allow(private_bounds)]
+    #[allow(clippy::unnecessary_cast)]
+    #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl Clone for Sample {
         #[inline(always)]
@@ -2776,6 +2819,7 @@ mod sample {
             return Self(self.0);
         }
     }
+    #[allow(clippy::multiple_bound_locations)]
     impl Sample {
         #[doc(hidden)]
         #[inline(always)]
@@ -2786,6 +2830,12 @@ mod sample {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Sample>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");

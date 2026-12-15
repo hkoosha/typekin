@@ -27,6 +27,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FORBIDDEN_PROVEN_UNSAFE,
             &FORBIDDEN_BITFLAG_UNSAFE,
             &FORBIDDEN_TEXT_UNSAFE,
+            &FORBIDDEN_PACKED_UNSAFE,
             &BITFLAG_VARIANT_OUTSIDE_DOMAIN,
             &BITFLAG_PRIVATE_VALUE,
             &FRIEND_DIRECTION,
@@ -246,6 +247,21 @@ pub(crate) const FORBIDDEN_TEXT_UNSAFE: Rejection = Rejection {
 
 #[typekin::text(len = 1..=8)]
 pub struct Name(String);
+"#,
+};
+
+/// A packed record vouching for its published domain by an `unsafe impl`.
+pub(crate) const FORBIDDEN_PACKED_UNSAFE: Rejection = Rejection {
+    name: "forbidden_unsafe_code_rejects_packed_vouching",
+    expected: "implementation of an `unsafe` trait",
+    source: r#"
+#![forbid(unsafe_code)]
+
+#[typekin::packed(repr = u16)]
+pub struct Header {
+    #[bits(0..8)]
+    pub data: u8,
+}
 "#,
 };
 

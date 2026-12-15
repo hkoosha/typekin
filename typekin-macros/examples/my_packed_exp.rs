@@ -294,24 +294,29 @@ mod page_id {
     macro_rules! typekin_page_id_31064660153b11b4 {
         (const $value: expr) => {
             const {
-                match PageId::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_31064660153b11b4();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "PageId: literal not in 1..: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match PageId::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_31064660153b11b4();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "PageId: literal not in 1..: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_31064660153B11B4: PageId =
-                match PageId::try_make($value) {
+            const TYPEKIN_LIT_31064660153B11B4: PageId = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match PageId::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_31064660153b11b4();
                         value
@@ -324,6 +329,8 @@ mod page_id {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_31064660153B11B4
         }};
     }
@@ -331,6 +338,7 @@ mod page_id {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_page_id_31064660153b11b4 as page_id;
+    #[allow(clippy::multiple_bound_locations)]
     impl PageId {
         #[doc(hidden)]
         #[inline(always)]
@@ -341,6 +349,12 @@ mod page_id {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<PageId>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -2830,24 +2844,29 @@ mod version {
     macro_rules! typekin_version_aaf8c3070a588f18 {
         (const $value: expr) => {
             const {
-                match Version::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_aaf8c3070a588f18();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Version: literal not in ..64: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Version::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_aaf8c3070a588f18();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Version: literal not in ..64: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_AAF8C3070A588F18: Version =
-                match Version::try_make($value) {
+            const TYPEKIN_LIT_AAF8C3070A588F18: Version = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Version::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_aaf8c3070a588f18();
                         value
@@ -2860,6 +2879,8 @@ mod version {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_AAF8C3070A588F18
         }};
     }
@@ -2867,6 +2888,7 @@ mod version {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_version_aaf8c3070a588f18 as version;
+    #[allow(clippy::multiple_bound_locations)]
     impl Version {
         #[doc(hidden)]
         #[inline(always)]
@@ -2877,6 +2899,12 @@ mod version {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Version>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -5332,6 +5360,12 @@ mod page_state {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         const KNOWN: u8 =
             0 as u8 | PageState::Dirty as u8 | PageState::Pinned as u8;
@@ -7045,6 +7079,12 @@ mod page_header {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<PageHeader>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");

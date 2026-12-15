@@ -252,6 +252,9 @@ a workload the existing ones cannot express; a preference or a hedge is not enou
 Unsupported combinations should fail during macro expansion with a diagnostic at the relevant configuration span. They
 must not be ignored or silently downgraded.
 
+A typekin type should not accept a key it doesn't use or doesn't allow changing its value. Where it does use a key, it
+accepts it, whatever other families do with the same key.
+
 ## Totality Only When the Invariant Guarantees It
 
 A float newtype is `Eq`, `Ord`, and `Hash` only when its validation rejects every NaN and its value field is private, so

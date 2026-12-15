@@ -1,12 +1,12 @@
 # ADR 0006: The accepted domain (`refine`)
 
 - Status: Accepted (implemented)
-- Date: 2026-11-29 (revised 2026-12-10)
+- Date: 2026-11-29 (revised 2026-12-10; 2026-12-15: the proof view is an argument, `Maker::on_api` removed)
 - Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg`: `refine`, `callbacks`, `resolve`, `api_view`,
   `api_resolved`, `api_emit`, `api_domain_text`, `refine_callbacks`, `escapes`; `Refine`, `Site::Refine`),
   `typekin-macros/src/domain/within.rs` (`subset`, `check_refines`, `refine_escapes`, `MAX_ESCAPES`, `api_form`),
   `typekin-macros/src/integral/within.rs` (`source_form`, `within_table`, `make_refine_proof`, `refine_force`,
-  `ekran_within`), `typekin-macros/src/integral/proof.rs` (`Proving`, `Maker::on_api`, `proof_doc`, `check_prove`),
+  `ekran_within`), `typekin-macros/src/integral/proof.rs` (`Proving`, `proof_doc`, `check_prove`),
   `typekin-macros/src/integral/maker.rs` (`Maker::held`, `Maker::construction_by`), `typekin-macros/src/integral/cfg.rs`
   (float rejection), `typekin-macros/src/integral/flags.rs` (`IntegralName::RefineProof`),
   `typekin-macros/examples/my_refine.rs`, `typekin-macros/src/ztests/unit/t_refine.rs`,
@@ -112,8 +112,8 @@ domain.
   it checks the API domain and fails with its counterexample, then requires what the emitters decide for the slot or
   forward it names (`slot_proven`, `core_fwd_closed`, over the accepted domain) and fails with the accepted domain's
   counterexample where they still validate (`` `Pct / Pct` is not closed: 1 / 2 = 0 is outside `1..=100` `` under
-  `refine = 1..=100`). The proof machinery asks the API domain through `Maker::on_api`, which selects
-  `ValidationCfg::api_view` for the proofs it runs (memoized per domain).
+  `refine = 1..=100`). Every proof query takes the view it proves over (`Proving::Accepted` or `Proving::Api`, which
+  reads `ValidationCfg::api_view`) as an argument, and the proof memo keys on it.
 
 What `refine`'s callbacks change, beside the table above:
 

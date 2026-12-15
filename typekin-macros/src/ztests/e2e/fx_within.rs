@@ -327,12 +327,12 @@ pub(crate) struct Centile(u8);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct LookAlike(pub(crate) u8);
 
+/// The type of a published `WITHIN_FORM`.
+type WithinForm = Option<(u128, &'static [(u128, bool, u128, bool, u128)])>;
+
 impl LookAlike {
     pub(crate) const WITHIN_RAW: (bool, u32) = Centile::WITHIN_RAW;
-    pub(crate) const WITHIN_FORM: Option<(
-        u128,
-        &'static [(u128, bool, u128, bool, u128)],
-    )> = Centile::WITHIN_FORM;
+    pub(crate) const WITHIN_FORM: WithinForm = Centile::WITHIN_FORM;
     pub(crate) const WITHIN_NO_FORM: &'static str = Centile::WITHIN_NO_FORM;
     pub(crate) const WITHIN_TABLE: Option<[bool; 256]> = Centile::WITHIN_TABLE;
 

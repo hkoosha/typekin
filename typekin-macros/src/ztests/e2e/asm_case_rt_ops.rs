@@ -7,6 +7,12 @@
 //! that panic take their caller's location (`#[track_caller]`). Primitive
 //! storage in safe code (`unsafe_code = deny`, domains admitting zero), so
 //! the probes compare the operators alone.
+#![allow(
+    clippy::manual_range_contains,
+    clippy::manual_clamp,
+    clippy::unnecessary_literal_unwrap,
+    reason = "raw probes are written as the generated code they are compared with"
+)]
 
 use typekin::rt::prelude::*;
 

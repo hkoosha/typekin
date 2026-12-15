@@ -12,7 +12,10 @@ use crate::integral::cfg::{
     Translation,
     translate,
 };
-use crate::integral::compute::OpRef;
+use crate::integral::compute::{
+    OpRef,
+    Placement,
+};
 use crate::integral::flags::{
     IntegralFlag,
     IntegralName,
@@ -688,8 +691,11 @@ impl Maker {
     /// except where the runtime's `Counter` provides them (`rt_counter`).
     pub(crate) fn make_counter(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if cfg.rt_counter() {
-            return TokenStream::new();
+        match self.counter_placement() {
+            Placement::Inline => {}
+            Placement::RuntimeDefault | Placement::RuntimeOverride => {
+                return TokenStream::new();
+            }
         }
         let names = &self.ctx.names;
         let next = cfg.flags.has(IntegralFlag::FnNext).then(|| {

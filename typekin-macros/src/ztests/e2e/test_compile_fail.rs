@@ -59,6 +59,11 @@ mod generated_unsafe {
     fn forbidden_unsafe_code_rejects_text_vouching() {
         assert_rejected(&CHECKED, &FORBIDDEN_TEXT_UNSAFE);
     }
+
+    #[test]
+    fn forbidden_unsafe_code_rejects_packed_vouching() {
+        assert_rejected(&CHECKED, &FORBIDDEN_PACKED_UNSAFE);
+    }
 }
 
 #[cfg(test)]

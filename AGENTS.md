@@ -28,7 +28,8 @@ implementations, ownership, layout, constness, and runtime cost as API behavior.
 The repository is a Cargo workspace of three crates:
 
 - `typekin/`: the crate users depend on. It re-exports every macro of `typekin-macros`, always `typekin-rt`'s
-  feature-free `proof` module as `typekin::proof`, and, with its `rt` feature, the rest of `typekin-rt` as `typekin::rt`.
+  feature-free `proof` module as `typekin::proof`, and, with its `rt` feature, the rest of `typekin-rt` as
+  `typekin::rt`.
 - `typekin-macros/`: the proc-macro crate, with its tests and examples. Every `src/`, `examples/`, and `Cargo.toml` path
   below is relative to it.
 - `typekin-rt/`: the runtime traits that code generated with `rt` implements (`no_std`; behind its default feature
@@ -131,7 +132,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `arena/`: investigations and reference material, not the public API contract. It is gitignored.
 - `xscript/`: scripts that ADRs rely on, such as `rt_bench/bench.py` (the measurement gate of ADR 0038) and
   `asm_layout/check.py` (ADR 0040's batched-against-per-case assembly check), and the lanes `rt_gen.sh`, `msrv/check.sh`
-  (downstream consumers on exactly the `rust-version`), and `compat/mixed.sh` (a graph mixing `rt` with `rt_nightly`).
+  (downstream consumers on exactly the `rust-version`), `compat/mixed.sh` (a graph mixing `rt` with `rt_nightly`), and
+  `compat/latest_deps.sh` (the newest compatible dependencies, in a copy). `DISABLED_gitlab-ci.yml_DISABLED` holds a
+  pipeline for these lanes, disabled.
 - `justfile`: check, test, lane, and maintenance recipes; only the maintenance ones (`fmt`, `fmt-rust`, `markdown`,
   `fix`, `fix-all`, `expand`, `rt-gen`) rewrite files.
 
@@ -185,18 +188,17 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with members in `str`
   `Debug` form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress (`Value`) message and `{Type}` in
   the others; `message = "..."` replaces the whole ingress message. Both are wrapper-wide (integral and its entry
-  points, float, text, packed, and the bitflag root, which forwards them) and rejected in `integral = [..]`. Every
-  runtime panic is the static part alone, never formatted and never carrying the value; code typekin emits writes it
-  with `zz_lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting
-  argument in the code. Code in `typekin-rt` panics with `rt::fail(Self::FAILURE_VALUE)` (and the other `FAILURE_*`
-  constants), an `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the call site holds
-  no `Display` (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a text callback's
-  reason. The error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's
-  tokens (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a backtick
-  (text set members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at const
-  evaluation (`Within`, packed fit and `non_zero`) follow the same format
-  (`Byte not within Positive: value not in 1..: 0`). Typekin's internal invariant messages (`typekin … violated`) stay
-  as they are.
+  points, float, text, packed, and the bitflag root, which forwards them to its value type). Every runtime panic is the
+  static part alone, never formatted and never carrying the value; code typekin emits writes it with
+  `zz_lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting argument in
+  the code. Code in `typekin-rt` panics with `rt::fail(Self::FAILURE_VALUE)` (and the other `FAILURE_*` constants), an
+  `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the call site holds no `Display`
+  (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a text callback's reason. The
+  error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's tokens
+  (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
+  members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at const evaluation
+  (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in 1..: 0`).
+  Typekin's internal invariant messages (`typekin … violated`) stay as they are.
 - `error = ()` is the default. `error = Name` (integral, float, the fixed-profile entry points, `text`, `packed`,
   bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is validation and
   `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in `try_make`, `try_map`, `try_of`
@@ -220,17 +222,18 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   reaches the zero test of `NonZeroX::new` (or the debug-build zero test before `new_unchecked`); keep that membership
   and the emitter on the same resolved tree. The `ilog2` lens folds into ranges of the value at typing (ADR 0002), so no
   resolved node carries it.
-- `refine = SET` (integral, fixed-profile entry points, bitflag's `integral = [..]`; floats, `text`, and `packed` reject
-  it; it needs a `domain`) is the accepted domain, and `domain` is then the API domain (ADR 0006). Expansion checks that
-  `refine` lies in `domain` at every pointer width with the shared `Form` subset check (`check_refines`) and fails with
-  a counterexample. `refine = [domain = SET, valid = CALLBACKS]` adds callbacks only the accepted domain runs, after the
-  root's (`SET` defaults to `domain`): its set may then reach outside `domain`, and a hidden constant rustc evaluates
-  (non-generic: `cargo check`; generic: in each constructor) calls the accepted validation's callbacks on each such
-  value (`refine_escapes`, at most 65536 per width), the root's first where validation is const and then `refine`'s, and
-  fails with the first they all accept. `ValidationCfg`'s accessors (`callbacks` included) describe the accepted domain:
+- `refine = SET` (integral, fixed-profile entry points, bitflag's `integral = [..]`; it needs a `domain`) is the
+  accepted domain, and `domain` is then the API domain (ADR 0006). Expansion checks that `refine` lies in `domain` at
+  every pointer width with the shared `Form` subset check (`check_refines`) and fails with a counterexample.
+  `refine = [domain = SET, valid = CALLBACKS]` adds callbacks only the accepted domain runs, after the root's (`SET`
+  defaults to `domain`): its set may then reach outside `domain`, and a hidden constant rustc evaluates (non-generic:
+  `cargo check`; generic: in each constructor) calls the accepted validation's callbacks on each such value
+  (`refine_escapes`, at most 65536 per width), the root's first where validation is const and then `refine`'s, and fails
+  with the first they all accept. `ValidationCfg`'s accessors (`callbacks` included) describe the accepted domain:
   validation, failure messages, closure proofs and `check_free`, storage, `FIRST`, `next`, `MIN`, and `MAX` follow it.
   `api_view` and the `api_*` accessors describe the API domain: the published `Within` constants, `Maker::held`,
-  `prove`'s first check, and the "Cannot fail validation" doc lines follow it (`Maker::on_api`).
+  `prove`'s first check, and the "Cannot fail validation" doc lines follow it. Every proof query takes the view it
+  proves over as an argument (`Proving::Accepted` or `Proving::Api`); there is no ambient selection.
 - Closure proofs (`domain::closure`) decide at expansion time that an operation on valid operands always yields a valid
   result, at every pointer width. Only integer domains with an exact form at every width (`closure_form`: plain
   intervals, holes, lenses, and periodic atoms such as `mul`), without `valid` callbacks, qualify; results carry a
@@ -392,6 +395,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   serializers and raw bits otherwise.
 - Unsupported attributes and combinations must produce a targeted macro diagnostic, not be ignored or silently
   downgraded.
+- A typekin type accepts a key exactly where it uses it and lets its value change something; a key it does not use, or
+  whose value it does not let the caller choose there, is an error at the key. This is the one rule for which family or
+  site takes which key: do not record per-family lists of rejected keys elsewhere, and when a family starts using a key
+  (as `text` and `packed` did with `unsafe_code`, which decides whether they vouch), it accepts it.
 - An annotated item takes only the attributes typekin handles (integral and its entry points, float, text, bitflag,
   packed; `tree` and `friends` items are not checked). rustc hands typekin every attribute below its own, and inert ones
   above it, as the item's attributes, so one shared check (`zz_lib::check_attributes`, after `take_derive`) sees them
@@ -413,8 +420,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (`try_make`, Serde) validates through one generated callback: unclaimed bits, then each wrapper field's `try_make`.
   Getters re-check through the field's `try_make` with an unreachable `Err`, which LLVM folds when the window implies
   validity. `with = non_zero` is opt-in: validation also rejects zero, and a constant proves some vouched field excludes
-  zero, so `make` cannot panic. Encodings are typekin built-ins (v1: natural only); no user codecs. Integral keys and
-  flags are rejected with "`packed` does not support `KEY`".
+  zero, so `make` cannot panic. Encodings are typekin built-ins (v1: natural only); no user codecs. `unsafe_code`
+  decides only whether the record vouches for its published domain (U8): packed writes no other `unsafe`.
 
 ### Make ownership and capability explicit
 
@@ -567,10 +574,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Floats accept only the `int`, `point`, and `checked` profiles and reject integer-only flags (`bit_access`, `core_bits`
   … `core_strict`, `core_ascii`, bitwise operators, binary/octal/hex formatting, `non_zero`, `proven`,
   `max_proof_budget`; `storage` other than `default`). `point` dispatches on its field's type. Float-only flags
-  (`core_float`, `float_math`, `sum`, `product`, and the key `math`) are rejected on integers;
-  `fmt_exp_lower`/`fmt_exp_upper` are opt-in for integers. Float `Sum`/`Product` fold from the first item, as `core`
-  computes them, and yield `+0.0`/`1.0` for no items (`core`'s empty sum is `-0.0`, which a domain admitting `+0.0` but
-  not `-0.0` would reject).
+  (`core_float`, `float_math`, `sum`, `product`) are rejected on integers; `fmt_exp_lower`/`fmt_exp_upper` are opt-in
+  for integers. Float `Sum`/`Product` fold from the first item, as `core` computes them, and yield `+0.0`/`1.0` for no
+  items (`core`'s empty sum is `-0.0`, which a domain admitting `+0.0` but not `-0.0` would reject).
 - Float-to-integer `try_into_*` use the `as` round trip alone when the target's `MAX` is exact in the float and add
   `r < 2^bits` otherwise (per pointer width for `usize`/`isize`); `as` alone would saturate or round. Integer-to-float
   conversions are `into_*` where every value is exact and otherwise `try_into_*` with the round trip plus `t < 2^bits`,
@@ -600,9 +606,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `Copy`, and the value type always has its integral impls; the value type, its errors, and its parse error take the
   enum's visibility. A variant named like a constant the value type gets (the published `Within` constants, `BITS` with
   an inline `core_bits`, `MIN`/`MAX`/`DOMAIN` with `domain_consts`) is an error.
-- Bitflag's nested integral configuration uses only the default profile and rejects non-`Self` output, nested trees, and
-  nonzero storage. Its declared domain must include zero. Masks, queries, and iterators read raw bits (`KNOWN`, the
-  variants' union) and never build `all()`; `from_bits` rejects unknown bits and `from_bits_truncate` clears them before
+- Bitflag's nested integral configuration uses only the default profile and rejects non-`Self` output and nonzero
+  storage. Its declared domain must include zero. Masks, queries, and iterators read raw bits (`KNOWN`, the variants'
+  union) and never build `all()`; `from_bits` rejects unknown bits and `from_bits_truncate` clears them before
   validating. With validation, a `const _` per variant evaluates its constant, so `cargo check` rejects a flag the
   nested validation excludes.
 - A bitflag value type is a set, not a number: its nested configuration clears `+`, `-`, `*`, `/`, `%` (their
@@ -628,29 +634,34 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   U3 `unchecked_add/sub/mul` for proven operations (U4 is a rejected form, ADR 0011), U5 enum storage built by a range
   test and `transmute` (narrow storage's enum by a cast and `transmute` after validation), U6 pattern-type storage
   written and read by `transmute` after validation (`storage = pattern`), U7 `AsRef<raw>` on `NonZero` storage by a
-  pointer cast (to be replaced by `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101), U8 `unsafe impl
-  Vouched` so targets trust the type's published domain (ADR 0026). Each form keeps a `debug_assert!` of its assumption
-  (U8: the verified forms). U1, rewritten storage, U3, and `_proven` with every check a proof removes need a value field
-  the wrapper owns (`Cfg::owns_value`: private, hidden, declared by typekin, so not a user-declared bitflag value type):
-  a visible field can hold any raw value, so there every operation validates its result. `allow` is the default
-  (`Cfg::generates_unsafe`; `StoragePlan::unchecked`); floats reject the key, as do packed and bitflag's nested
-  `integral = [..]`; the bitflag root forwards it, and on `text` it decides only U8. `deny` emits `Unvouched` instead of
-  U8 and restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic, no read assumption, enum storage
-  by a `match`, narrow storage as the plain narrow primitive without its enum, no pattern storage (an error), no
-  `AsRef<raw>` on `NonZero` storage); validated construction rejects `NonZeroX::new`'s `None` with the invalid values.
-  Every generated `unsafe` block and impl goes through `zz_lib::unsafe_block` or `zz_lib::unsafe_impl`, which write the
-  keyword and braces at the annotated type's name, so rustc's `unsafe_code` lint reports it there and a
-  `#![forbid(unsafe_code)]` consumer sets `unsafe_code = deny` on that type; never emit `unsafe` another way, and never
-  `allow(unsafe_code)`. An unsound proof or a wrong storage hull is undefined behavior under `allow`: the prover and the
-  facts the forms assume are verified once in `src/ztests/unit/t_domain_prover.rs` (ADR 0005); keep those sweeps, their
-  reference evaluator, the Miri tests, and the operator sweep (`test_proof_sweep.rs`) passing. The `STORAGE` assembly
-  case pins why U5 exists (`STORAGE_MATCH_OPERATIONS`).
+  pointer cast (to be replaced by `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101), U8
+  `unsafe impl Vouched` so targets trust the type's published domain (ADR 0026). Each form keeps a `debug_assert!` of
+  its assumption (U8: the verified forms). U1, rewritten storage, U3, and `_proven` with every check a proof removes
+  need a value field the wrapper owns (`Cfg::owns_value`: private, hidden, declared by typekin, so not a user-declared
+  bitflag value type): a visible field can hold any raw value, so there every operation validates its result. `allow` is
+  the default (`Cfg::generates_unsafe`; `StoragePlan::unchecked`); the bitflag root forwards it to its value type, and
+  on `text` and `packed` it decides only U8. Floats write no `unsafe`, so they have no use for it. `deny` emits
+  `Unvouched` instead of U8 and restores fully safe output (`NonZeroX::new`/`get()`, no unchecked arithmetic, no read
+  assumption, enum storage by a `match`, narrow storage as the plain narrow primitive without its enum, no pattern
+  storage (an error), no `AsRef<raw>` on `NonZero` storage); validated construction rejects `NonZeroX::new`'s `None`
+  with the invalid values. Every generated `unsafe` block and impl goes through `zz_lib::unsafe_block` or
+  `zz_lib::unsafe_impl`, which write the keyword and braces at the annotated type's name, so rustc's `unsafe_code` lint
+  reports it there and a `#![forbid(unsafe_code)]` consumer sets `unsafe_code = deny` on that type; never emit `unsafe`
+  another way, and never `allow(unsafe_code)`. An unsound proof or a wrong storage hull is undefined behavior under
+  `allow`: the prover and the facts the forms assume are verified once in `src/ztests/unit/t_domain_prover.rs` (ADR
+  0005); keep those sweeps, their reference evaluator, the Miri tests, and the operator sweep (`test_proof_sweep.rs`)
+  passing. The `STORAGE` assembly case pins why U5 exists (`STORAGE_MATCH_OPERATIONS`).
 - Continue using `#[inline(always)]` on small generated forwarding and conversion paths where the existing generators
   do. `#[track_caller]` and `#[must_use]` follow one rule (`zz_lib::FnAttrs`), never a per-function choice:
   `#[track_caller]` on every generated function and trait method whose body can panic (validation that panics, rustc's
   own checks, the `NonZero` zero test; transitively over generated callers, a proof's `debug_assert!` excluded), except
   `Sum`/`Product`, which only `core` calls, so the location would name `core`; and `#[must_use]` on every inherent
   function that returns a value whose type is not itself `#[must_use]` (`Result`, `impl Iterator`).
+- Generated code is clippy-clean in the consumer's crate. A lint that a deliberate generated shape triggers
+  (`__name @ _` bindings, explicit bound comparisons, `let ... else` in `const fn`, the caller's generics repeated as
+  written) is a `zz_lib::ScopeLint` allowed on the type's lint scope; a generated item outside that scope (manual
+  `Copy`/`Clone`, the literal macro's arms and anchor) carries the allows it needs itself. `cargo clippy --lib --tests`
+  over the `e2e` fixtures is the check.
 - Use `::core` in generated code where possible, also for prelude names and `derive` (`zz_lib::derive_attr`), which
   callers can shadow (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc` with `std = false`; the
   latter must remain usable in a `no_std` consumer with `extern crate alloc` and an unqualified `String` in scope.
@@ -677,7 +688,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   implementations and nightly-only integer operations. Text `stable` enables read-only accessors (and a `&'static str`
   text's `try_make` by `konst_try_make`), while `nightly` enables supported owned operations; an owner turns off what it
   cannot make `const` (`TextOwner::allows`).
-- Bitflag forwards its `konst` to its generated integral value; nested `integral = [konst = ...]` is rejected.
+- Bitflag forwards its `konst` to its generated integral value.
 - `math = core | std` selects float domain functions and the `float_math` API: `std` calls inherent methods;
   `with = nightly` selects `::core::fNN::math` instead (no_std, `core_float_math`; `MathProvider::Nightly`, which no
   `math` names) and turns `float_math` on, and `math` beside it is an error. `rust-version` is 1.97, the oldest stable
@@ -707,8 +718,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   value type); `rt_path` without `with = rt` is an error. Without the flag the expansion stays self-sufficient. The
   runtime traits are never a required dependency: no design may make generated code, a proof, or a consumer need them
   without `with = rt`. The one exception is `typekin-rt`'s feature-free `proof` module, which `typekin` always depends
-  on (default features off; its `rt` feature enables `typekin-rt/traits`) and re-exports as `typekin::proof`:
-  generated code names `::typekin::proof` (`{rt_path}::proof` with `rt`), so rt and inline types prove each other.
+  on (default features off; its `rt` feature enables `typekin-rt/traits`) and re-exports as `typekin::proof`: generated
+  code names `::typekin::proof` (`{rt_path}::proof` with `rt`), so rt and inline types prove each other.
 - The base trait `Typekin` (`Raw`, `Error`, the `FAILURE_*` message constants, `try_construct`, `raw`) mirrors
   `try_make` and `raw`; `Construct` exists only where `make` does. Impls write their bodies from the storage (the shared
   `try_make_body` and `make_body`), never by calling the public functions. `make`, `of`, `try_make`, and `raw` stay
@@ -819,7 +830,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
     to (`RESTRICTED_OPERATORS`, `INT_ONLY_FLAGS`, …);
   - a constness group: a `Konsts` variant and its `KonstRow`;
   - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
-    site that must reject it (a rejection is reported at the key);
+    site that does not use it or does not let it be chosen there (a rejection is reported at the key);
   - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and its flag and `Konsts` variants;
   - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
   - a profile: a `ProfileKind` variant with its name and `ProfileSpec` rows;
@@ -854,9 +865,14 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (`OpSpec`, `CoreFwd`) or an ingress constructor; its right-hand side is a `Slot` of the wrapper's `Slots` (`RhsKind`,
   arithmetic, `produce`), built once from the root; `Maker::compute(row)` alone writes the computation (profile
   arithmetic, `checked`, `Step`, a forward's call, a fold) and says whether it can fail or panic (`Body`); construction
-  goes through `Maker::construction`; and `integral::cfg::translate(fails, panic_at, fixed_output)` alone decides
-  whether a form exists and whether a failure is passed on or panics. Do not branch on `checked` (`panic_at`) or a proof
-  in an emitter; read the slot, the `Body`, and the `Translation`.
+  goes through `Maker::construction`, and a computed result through `Maker::constructor`, whose `Constructor` names why
+  the value is valid (validated and panicking, reporting, unvalidated, proven, or built directly); and
+  `integral::cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
+  passed on or panics. Where a body lives is a `Placement` (`Inline`, `RuntimeDefault`, `RuntimeOverride`), decided once
+  per operator slot by `Maker::slot_plan` (a `SlotPlan` with its `SlotProofs`, memoized per `Maker`), per forward row by
+  `Maker::forward_placement`, and for the counter by `Maker::counter_placement`; the inline impls, the runtime's markers
+  and overrides, and the checked forms read it. Do not branch on `checked` (`panic_at`) or a proof in an emitter; read
+  the slot plan, the `Body`, the `Constructor`, and the `Translation`.
 - Match local style. Explicit `return` is intentional (`needless_return = "allow"`). rustfmt uses an 80-column limit,
   vertical imports and parameters, and `ClosingNextLine` braces.
 - Share genuinely common grammar and emission rules. Do not force integral ranges and text literal membership through
@@ -969,7 +985,7 @@ Use these commands from the repository root:
 
 ```sh
 cargo +nightly fmt -- --check
-cargo +nightly clippy --locked --lib -- -D warnings
+cargo +nightly clippy --locked --lib --tests -- -D warnings
 cargo +nightly test --locked --no-default-features
 cargo +nightly test --locked
 cargo +stable run --locked --example my_text
@@ -979,13 +995,13 @@ The `e2e` target requires nightly. `--no-default-features` runs the unit tests a
 `cargo test` adds the fixture crates, the host assembly comparisons (opt-level z included), and the other targets. A
 fixture crate holds many cases, one module each, and is checked once (`check`), or built once (`compile`) for errors
 only monomorphization reports, such as a generic target's `Within` proof of a friend that names its parameters; a
-rejection must report its expected error inside its own case module, and every error there must match it; errors are read
-from Cargo's JSON diagnostics by primary span, and an error outside every case (another file, a dependency) fails every
-rejection of the fixture. Fixture crates and their target directories live in `target/typekin-fixtures/`, or under
+rejection must report its expected error inside its own case module, and every error there must match it; errors are
+read from Cargo's JSON diagnostics by primary span, and an error outside every case (another file, a dependency) fails
+every rejection of the fixture. Fixture crates and their target directories live in `target/typekin-fixtures/`, or under
 `TYPEKIN_FIXTURE_ROOT` to isolate an independent run; each starts from the workspace's `Cargo.lock`, uses offline Cargo,
 and requires cached dependencies, and some use stable. Nested nightly commands use `TYPEKIN_NIGHTLY` (default
-`nightly`). The 32-bit pointer-width fixtures require the nightly `wasm32-unknown-unknown` target; they fail
-rather than skip when the target is missing. The Miri fixture (`src/ztests/e2e/test_miri.rs`, `fixture::miri`) runs
+`nightly`). The 32-bit pointer-width fixtures require the nightly `wasm32-unknown-unknown` target; they fail rather than
+skip when the target is missing. The Miri fixture (`src/ztests/e2e/test_miri.rs`, `fixture::miri`) runs
 `cargo miri test --release` over the `unsafe` forms and requires the nightly `miri` component. Assembly cases
 (`asm_case_*.rs`) are the modules of one fixture crate per target and opt-level (AArch64 at opt-level z: one per case),
 built once per test run; each test compares its own case's probes symbol by symbol. Host checks run that crate and
@@ -993,23 +1009,22 @@ require `nm` and `objdump`; the cross checks compile it as an object for `aarch6
 `armv7-unknown-linux-gnueabihf`, and `i686-unknown-linux-gnu` (nightly targets) and read it with
 `llvm-nm`/`llvm-objdump`. `just init` installs `expandem`, the `rust-version` toolchain, and the latest and the pinned
 nightly (`baseline` in the `justfile`) with the four targets, `llvm-tools`, and `miri`, and fails when `nm` or `objdump`
-is missing. Opt-levels 1, 2, 3, and s
-must match the raw code and level 0 must differ; below level 2 checked float conversions compare against the same check
-behind one `#[inline(always)]` layer, which changes instruction selection by itself, and a packed record's `make`, whose
-values-struct argument schedules the same instructions differently from plain arguments, compares instruction counts
-(`assert_not_longer`). Opt-level z has its own `opt_level_z` modules: size optimizations such as the AArch64 machine
-outliner move sequences repeated anywhere in a crate, hand-written code included, into shared functions, which typekin's
-erasure promise does not cover.
+is missing. Opt-levels 1, 2, 3, and s must match the raw code and level 0 must differ; below level 2 checked float
+conversions compare against the same check behind one `#[inline(always)]` layer, which changes instruction selection by
+itself, and a packed record's `make`, whose values-struct argument schedules the same instructions differently from
+plain arguments, compares instruction counts (`assert_not_longer`). Opt-level z has its own `opt_level_z` modules: size
+optimizations such as the AArch64 machine outliner move sequences repeated anywhere in a crate, hand-written code
+included, into shared functions, which typekin's erasure promise does not cover.
 
 Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `konst = none`,
 while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, and `my_packed`
 exercise stable defaults. Nightly const settings and other unstable features require the corresponding feature gates.
 
 `just test`, `just test-fast`, `just test-nextest`, `just test-baseline` (every command on the pinned nightly),
-`just check-fmt`, `just build`, `just clippy`, `just msrv`, and `just compat-mixed` rewrite nothing. `just fmt` and
-`just markdown` format the root, `adr/`, and `arena/` `*.md` files, including README: do not run them unless that README
-change is explicitly requested. `just fmt-rust`, `just fix`, and `just expand` format Rust sources only. The root `justfile` exports `RUSTFLAGS = -Zmacro-backtrace`, requiring nightly for
-its Cargo commands.
+`just check-fmt`, `just build`, `just clippy`, `just msrv`, `just compat-mixed`, and `just compat-latest-deps` rewrite
+nothing. `just fmt` and `just markdown` format the root, `adr/`, and `arena/` `*.md` files, including README: do not run
+them unless that README change is explicitly requested. `just fmt-rust`, `just fix`, and `just expand` format Rust
+sources only. The root `justfile` exports `RUSTFLAGS = -Zmacro-backtrace`, requiring nightly for its Cargo commands.
 
 ## Documentation and change discipline
 

@@ -138,24 +138,29 @@ mod percent {
     macro_rules! typekin_percent_6fb2e49ce6302edf {
         (const $value: expr) => {
             const {
-                match Percent::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_6fb2e49ce6302edf();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Percent: literal not in ..=100: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Percent::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_6fb2e49ce6302edf();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Percent: literal not in ..=100: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_6FB2E49CE6302EDF: Percent =
-                match Percent::try_make($value) {
+            const TYPEKIN_LIT_6FB2E49CE6302EDF: Percent = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Percent::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_6fb2e49ce6302edf();
                         value
@@ -168,6 +173,8 @@ mod percent {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_6FB2E49CE6302EDF
         }};
     }
@@ -175,6 +182,7 @@ mod percent {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_percent_6fb2e49ce6302edf as percent;
+    #[allow(clippy::multiple_bound_locations)]
     impl Percent {
         #[doc(hidden)]
         #[inline(always)]
@@ -185,6 +193,12 @@ mod percent {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Percent>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -2620,43 +2634,37 @@ mod port {
     macro_rules! typekin_port_3b9cf883dc2108c3 {
         (const $value: expr) => {
             const {
-                match Port::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3b9cf883dc2108c3();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Port: literal not in 1..=1023 | 49_152..=65_535: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
+                {
+                    #[allow(clippy::redundant_pattern)]let value = match Port::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            value.typekin_lit_3b9cf883dc2108c3();
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
+                    };
+                    value
                 }
             }
         };
-        ($value: expr) => {{
-            const TYPEKIN_LIT_3B9CF883DC2108C3: Port =
-                match Port::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3b9cf883dc2108c3();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Port: literal not in 1..=1023 | 49_152..=65_535: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
+        ($value: expr) => {
+            {
+                const TYPEKIN_LIT_3B9CF883DC2108C3: Port = {
+                    #[allow(clippy::redundant_pattern)]let value = match Port::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            value.typekin_lit_3b9cf883dc2108c3();
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("Port: literal not in 1..=1023 | 49_152..=65_535: ", ::core::stringify!($value)),),
+                    };
+                    value
                 };
-            TYPEKIN_LIT_3B9CF883DC2108C3
-        }};
+                TYPEKIN_LIT_3B9CF883DC2108C3
+            }
+        };
     }
     #[doc = " A compile-time checked [`Port`] literal."]
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_port_3b9cf883dc2108c3 as port;
+    #[allow(clippy::multiple_bound_locations)]
     impl Port {
         #[doc(hidden)]
         #[inline(always)]
@@ -2667,6 +2675,12 @@ mod port {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Port>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -5167,24 +5181,29 @@ mod spread {
     macro_rules! typekin_spread_bdb81eed4ad839cb {
         (const $value: expr) => {
             const {
-                match Spread::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_bdb81eed4ad839cb();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Spread: literal not in abs in ..=1000: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Spread::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_bdb81eed4ad839cb();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Spread: literal not in abs in ..=1000: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_BDB81EED4AD839CB: Spread =
-                match Spread::try_make($value) {
+            const TYPEKIN_LIT_BDB81EED4AD839CB: Spread = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Spread::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_bdb81eed4ad839cb();
                         value
@@ -5197,6 +5216,8 @@ mod spread {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_BDB81EED4AD839CB
         }};
     }
@@ -5204,6 +5225,7 @@ mod spread {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_spread_bdb81eed4ad839cb as spread;
+    #[allow(clippy::multiple_bound_locations)]
     impl Spread {
         #[doc(hidden)]
         #[inline(always)]
@@ -5214,6 +5236,12 @@ mod spread {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Spread>() == size_of::<i32>()) {
             core::panic!("invalid integral storage size");
@@ -7547,24 +7575,29 @@ mod even {
     macro_rules! typekin_even_62d464b482bdab1a {
         (const $value: expr) => {
             const {
-                match Even::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_62d464b482bdab1a();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "Even: literal rejected by is_even: ",
-                            ::core::stringify!($value)
+                {
+                    #[allow(clippy::redundant_pattern)]
+                    let value = match Even::try_make($value) {
+                        ::core::result::Result::Ok(value @ _) => {
+                            value.typekin_lit_62d464b482bdab1a();
+                            value
+                        }
+                        ::core::result::Result::Err(_) => ::core::panic!(
+                            "{}",
+                            ::core::concat!(
+                                "Even: literal rejected by is_even: ",
+                                ::core::stringify!($value)
+                            ),
                         ),
-                    ),
+                    };
+                    value
                 }
             }
         };
         ($value: expr) => {{
-            const TYPEKIN_LIT_62D464B482BDAB1A: Even =
-                match Even::try_make($value) {
+            const TYPEKIN_LIT_62D464B482BDAB1A: Even = {
+                #[allow(clippy::redundant_pattern)]
+                let value = match Even::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
                         value.typekin_lit_62d464b482bdab1a();
                         value
@@ -7577,6 +7610,8 @@ mod even {
                         ),
                     ),
                 };
+                value
+            };
             TYPEKIN_LIT_62D464B482BDAB1A
         }};
     }
@@ -7584,6 +7619,7 @@ mod even {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_even_62d464b482bdab1a as even;
+    #[allow(clippy::multiple_bound_locations)]
     impl Even {
         #[doc(hidden)]
         #[inline(always)]
@@ -7594,6 +7630,12 @@ mod even {
     #[allow(private_bounds)]
     #[allow(clippy::unnecessary_cast)]
     #[allow(clippy::manual_range_contains)]
+    #[allow(clippy::redundant_pattern)]
+    #[allow(clippy::question_mark)]
+    #[allow(clippy::self_named_constructors)]
+    #[allow(clippy::incompatible_msrv)]
+    #[allow(clippy::diverging_sub_expression)]
+    #[allow(clippy::multiple_bound_locations)]
     const _: () = {
         if !(size_of::<Even>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");

@@ -80,6 +80,7 @@ use crate::zmachinery::zz_lib::{
     check_attributes,
     derive_attr,
     inlines_validation,
+    lint_allows,
     repr_transparent,
     take_derive,
 };
@@ -369,9 +370,12 @@ fn manual_copy_clone(
     let (impl_generics, where_clause) = target.impl_header(&[], &[]);
     let target_ty = target.ty();
     let manual = !cfg.derives_copy_clone(target.has_generics());
+    // Outside the lint scope, so they carry its lints themselves.
+    let allows = lint_allows(NUMERIC_LINTS);
     let manual_copy =
         (cfg.flags.has(IntegralFlag::Copy) && manual).then(|| {
             quote! {
+                #allows
                 impl #impl_generics ::core::marker::Copy for #target_ty
                 #where_clause
                 {}
@@ -384,6 +388,7 @@ fn manual_copy_clone(
             // A derive would bound the generic parameters by `Clone`; clippy
             // still asks for one whenever they are `Copy`.
             quote! {
+                #allows
                 #[allow(clippy::expl_impl_clone_on_copy)]
                 #konst impl #impl_generics ::core::clone::Clone for #target_ty
                 #where_clause
@@ -417,6 +422,39 @@ pub(crate) fn ekran_with(
         cfg,
         storage,
     );
+}
+
+/// How a computed raw result becomes `Self` (`Maker::constructor`), and
+/// why the value is valid.
+pub(crate) enum Constructor {
+    /// Validated; an invalid value panics there (`_or_panic`,
+    /// `_result_or_panic`).
+    Panicking(Path),
+    /// Validated; an invalid value or a missing result is passed on
+    /// (`_or_err`).
+    Reporting(Path),
+    /// Nothing to validate: the type has no validation, and the panicking
+    /// constructor just builds.
+    Unvalidated(Path),
+    /// A proof shows the result valid: built through `_proven`, which keeps
+    /// a `debug_assert!`.
+    Proven(Path),
+    /// A proof shows the result valid, and the type has no `_proven`:
+    /// `Self` is built directly.
+    Direct,
+}
+
+impl Constructor {
+    /// The constructor called, `None` where `Self` is built directly.
+    pub(crate) fn path(&self) -> Option<&Path> {
+        return match self {
+            Self::Panicking(path)
+            | Self::Reporting(path)
+            | Self::Unvalidated(path)
+            | Self::Proven(path) => Some(path),
+            Self::Direct => None,
+        };
+    }
 }
 
 pub(crate) struct IntegralTarget {
@@ -1041,6 +1079,8 @@ pub(crate) struct Maker {
     pub(crate) step_hulls: Option<[(Int, Int); Width::COUNT]>,
     /// The closure proofs already run.
     pub(crate) proofs: ProofMemo,
+    /// The slot plans already made, by slot (`Maker::slot_plan`).
+    pub(crate) plans: crate::integral::compute::PlanMemo,
     /// The `prove` entries rustc proves by enumeration.
     pub(crate) enumerations: Vec<Enumeration>,
 }
@@ -1067,6 +1107,7 @@ impl Maker {
             saturation: None,
             step_hulls: None,
             proofs: ProofMemo::default(),
+            plans: Default::default(),
             enumerations: Vec::new(),
         };
 
@@ -1167,17 +1208,17 @@ impl Maker {
         );
     }
 
-    /// The constructor a computed raw result goes through. A failure that
-    /// panics does so in `_or_panic`; one that is passed on comes from
-    /// `_or_err`. A result that cannot fail skips validation through
-    /// `_proven` where the type has it; `None` then says to build `Self`
-    /// directly (the shape of a float's domain proves it). An unvalidated
-    /// type has only `_or_panic`, which just constructs.
+    /// How a computed raw result becomes `Self`. A failure that panics
+    /// does so in `_or_panic`; one that is passed on comes from `_or_err`.
+    /// A result that cannot fail skips validation through `_proven` where
+    /// the type has it, and is built directly otherwise (the shape of a
+    /// float's domain proves it). An unvalidated type has only
+    /// `_or_panic`, which just constructs.
     pub(crate) fn constructor(
         &self,
         fails: bool,
         translation: Translation,
-    ) -> Option<Path> {
+    ) -> Constructor {
         let or_panic = self.ctx.fp_or_panic.clone();
         return self.constructor_through(or_panic, fails, translation);
     }
@@ -1189,7 +1230,7 @@ impl Maker {
         &self,
         fails: bool,
         translation: Translation,
-    ) -> Option<Path> {
+    ) -> Constructor {
         let result_or_panic = parse_quote! { Self::_result_or_panic };
         return self.constructor_through(result_or_panic, fails, translation);
     }
@@ -1201,23 +1242,23 @@ impl Maker {
         panicking: Path,
         fails: bool,
         translation: Translation,
-    ) -> Option<Path> {
+    ) -> Constructor {
         return match (translation, fails) {
-            (Translation::Unwrap, _) => Some(panicking),
+            (Translation::Unwrap, _) => Constructor::Panicking(panicking),
             (Translation::Pass, true) => {
                 let or_err = self.ctx.names.get(IntegralName::OrErr);
-                Some(parse_quote! { Self::#or_err })
+                Constructor::Reporting(parse_quote! { Self::#or_err })
             }
             (Translation::Pass, false) => {
                 if !self.ctx.cfg.validation.has_validation() {
-                    Some(panicking)
+                    Constructor::Unvalidated(panicking)
                 }
                 else if self.has_proven() {
                     let proven = self.ctx.names.get(IntegralName::ProvenFn);
-                    Some(parse_quote! { Self::#proven })
+                    Constructor::Proven(parse_quote! { Self::#proven })
                 }
                 else {
-                    None
+                    Constructor::Direct
                 }
             }
         };
@@ -1244,15 +1285,18 @@ impl Maker {
         return self.built(self.result_constructor(fails, translation), value);
     }
 
-    /// `value` through `constructor`; without one, `Self` built directly.
+    /// `value` built as `construction` says.
     fn built(
         &self,
-        constructor: Option<Path>,
+        construction: Constructor,
         value: TokenStream,
     ) -> TokenStream {
-        return match constructor {
-            Some(constructor) => quote! { #constructor(#value) },
-            None => self.construct_self(value),
+        return match construction {
+            Constructor::Panicking(path)
+            | Constructor::Reporting(path)
+            | Constructor::Unvalidated(path)
+            | Constructor::Proven(path) => quote! { #path(#value) },
+            Constructor::Direct => self.construct_self(value),
         };
     }
 

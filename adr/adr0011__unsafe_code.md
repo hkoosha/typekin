@@ -1,7 +1,8 @@
 # ADR 0011: Generated `unsafe` code (`unsafe_code`), and where UB can arise
 
 - Status: Accepted (implemented)
-- Date: 2026-11-28 (revised 2026-12-12; 2026-12-14: U8 `unsafe impl Vouched`, `text` takes the key)
+- Date: 2026-11-28 (revised 2026-12-12; 2026-12-14: U8 `unsafe impl Vouched`, `text` takes the key; 2026-12-15: `packed`
+  takes it)
 - Related: `typekin-macros/src/integral/cfg.rs` (`UnsafeCode`, `WrapperWide::unsafe_code`),
   `typekin-macros/src/integral/storage.rs` (`Cfg::generates_unsafe`, `Cfg::assumed_hull`, `Cfg::settle_as_ref`,
   `Cfg::settle_pattern_storage`, `StoragePlan`), `typekin-macros/src/integral/compute.rs` (`Maker::unproven`),
@@ -40,15 +41,14 @@ The places where an invalid value becomes undefined behavior must be known and d
 - **`allow` is the default** (`WrapperWide::unsafe_code`): as written, else `allow`.
 
 - **Where the key is taken.** Integral and its fixed-profile entry points, the bitflag root, which forwards it to its
-  value type (`WrapperWide::embed`), and `text`, where it decides only U8 (text output has no other `unsafe`). Every
-  other site rejects it at the key with a targeted diagnostic: floats (`Cfg::check_kind_settings`; a float form waits
-  for a measured gain, so float output never contains generated `unsafe`), and `packed` and bitflag's nested
-  `integral = [..]` (`REJECTIONS`; a packed record's integral core vouches as an integer under the default).
-  `Cfg::generates_unsafe` decides: integers under `allow`.
+  value type (`WrapperWide::embed`), and `text` and `packed`, where it decides only U8 (their output has no other
+  `unsafe`). A type takes a key exactly where it uses it and lets its value be chosen there, so the key is an error at
+  floats (`Cfg::check_kind_settings`; a float form waits for a measured gain, so float output never contains generated
+  `unsafe`) and in bitflag's nested `integral = [..]` (`REJECTIONS`; the root decides). `Cfg::generates_unsafe` decides:
+  integers under `allow`.
 
   ``` text
   float types generate no `unsafe` code; remove `unsafe_code`
-  a packed record generates no `unsafe` code; remove `unsafe_code`
   unsafe_code belongs on the bitflag root, not in integral = [..]
   ```
 
@@ -200,12 +200,11 @@ the assembly suite compares every form against hand-written code and requires th
 
 rustc's `unsafe_code` lint skips what an external macro's own spans cover, so `unsafe` written at the macro's spans
 passes `#![forbid(unsafe_code)]` unseen. Typekin writes every generated `unsafe` block's keyword and braces at the
-annotated type's name (`zz_lib::unsafe_block`, and `zz_lib::unsafe_impl` for U8; a bitflag's at the enum's name), so
-the lint reports it there ("implementation of an `unsafe` trait" for U8), once per type, and a consumer that forbids or
-denies `unsafe` code sets `unsafe_code = deny` on that type. Typekin emits no
-`allow(unsafe_code)`, which `forbid` would itself reject. There is no key or feature for it. Fixture cases:
-`FORBIDDEN_DEFAULT_UNSAFE`, `FORBIDDEN_PROVEN_UNSAFE`, `FORBIDDEN_BITFLAG_UNSAFE` (rejected), and
-`FORBIDDEN_UNSAFE_CONSUMER` (compiles with `unsafe_code = deny`).
+annotated type's name (`zz_lib::unsafe_block`, and `zz_lib::unsafe_impl` for U8; a bitflag's at the enum's name), so the
+lint reports it there ("implementation of an `unsafe` trait" for U8), once per type, and a consumer that forbids or
+denies `unsafe` code sets `unsafe_code = deny` on that type. Typekin emits no `allow(unsafe_code)`, which `forbid` would
+itself reject. There is no key or feature for it. Fixture cases: `FORBIDDEN_DEFAULT_UNSAFE`, `FORBIDDEN_PROVEN_UNSAFE`,
+`FORBIDDEN_BITFLAG_UNSAFE` (rejected), and `FORBIDDEN_UNSAFE_CONSUMER` (compiles with `unsafe_code = deny`).
 
 ## Evidence
 
