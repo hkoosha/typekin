@@ -143,8 +143,13 @@ pub const TEXT_SCAN: AsmCase = AsmCase {
     source: include_str!("../asm_case_text_scan.rs"),
 };
 
+pub const PARTIAL_ORD: AsmCase = AsmCase {
+    name: "partial_ord",
+    source: include_str!("../asm_case_partial_ord.rs"),
+};
+
 /// Every case; each build holds all of them.
-const CASES: [&AsmCase; 20] = [
+const CASES: [&AsmCase; 21] = [
     &MY_U32,
     &MY_U64_CONST,
     &MY_SEQUENCE,
@@ -165,6 +170,7 @@ const CASES: [&AsmCase; 20] = [
     &SATURATING,
     &FLAG_OPS,
     &TEXT_SCAN,
+    &PARTIAL_ORD,
 ];
 /// Crate attributes; `my_u64_const` needs the const-trait features, `step`
 /// the `Step` trait, `storage` pattern types.

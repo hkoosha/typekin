@@ -18,6 +18,9 @@ variables:
   BASELINE: nightly-2026-12-14
   CARGO_HOME: $CI_PROJECT_DIR/.cargo
   TARGETS: wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu
+  # As the `justfile` exports them, so a job builds what `just` builds.
+  RUST_BACKTRACE: full
+  RUSTFLAGS: -Zmacro-backtrace
 
 default:
   image: rust:latest
@@ -44,7 +47,7 @@ fast:
   script:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" fmt -- --check
-    - cargo "+$TYPEKIN_NIGHTLY" clippy --locked --lib --tests -- -D warnings
+    - cargo "+$TYPEKIN_NIGHTLY" clippy --locked --workspace --all-targets -- -D warnings
     - cargo "+$TYPEKIN_NIGHTLY" test --locked -p typekin-macros --no-default-features
 
 msrv:

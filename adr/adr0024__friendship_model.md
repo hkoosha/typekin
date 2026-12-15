@@ -122,9 +122,9 @@ The target owns relation-to-target construction; each friend only supplies the t
 - **There is no arithmetic-only capability**: `Math` brings `Bit`. `Rel` is the one comparison capability; `Ord` is not
   separable from `Eq` because `PartialOrd<Rhs>` requires `PartialEq<Rhs>`.
 - **`Rel` friends are `Copy`.** `PartialEq`/`PartialOrd` take the right-hand side by reference and cannot call a
-  consuming conversion, so a `Rel` friend is copied; its comparison impls are bounded on `Copy` (ADR 0020), and the
-  friend's `Copy` is also asserted where it is declared (`assert_copy`), so one without it fails there even on a generic
-  wrapper whose comparisons nothing uses.
+  consuming conversion, so a `Rel` friend is copied. The friend's `Copy` is asserted where it is declared
+  (`assert_copy`), so one without it fails there even on a generic wrapper whose comparisons nothing uses; only the
+  comparison impls of a friend type naming the wrapper's generic parameters are also bounded on `Copy` (ADR 0020).
 - **The primitive compares on the left on request.** `W == P` is the `Rel` friend impl. With `with = primitive_left`
   (off by default; integral and float), typekin also emits `PartialEq<W> for P` and `PartialOrd<W> for P` under the same
   comparison flags and constness, so `len > cap` reads as written rather than reversed to `cap < len`. The orphan rule

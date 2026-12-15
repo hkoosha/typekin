@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #![feature(const_cmp)]
 #![feature(const_trait_impl)]
 #![feature(const_ops)]
@@ -2138,10 +2141,7 @@ mod my_u32 {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        const impl PartialEq<u32> for MyU32
-        where
-            u32: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialEq<u32> for MyU32 {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2152,10 +2152,7 @@ mod my_u32 {
                 return lhs == rhs;
             }
         }
-        const impl PartialOrd<u32> for MyU32
-        where
-            u32: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialOrd<u32> for MyU32 {
             #[inline(always)]
             fn partial_cmp(
                 &self,

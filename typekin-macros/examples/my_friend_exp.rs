@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #![feature(const_clone)]
 #![feature(const_cmp)]
 #![feature(const_convert)]
@@ -2664,10 +2667,7 @@ mod page_header {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        const impl PartialEq<PageData> for PageHeader
-        where
-            PageData: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialEq<PageData> for PageHeader {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2678,10 +2678,7 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialEq<PageId> for PageHeader
-        where
-            PageId: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialEq<PageId> for PageHeader {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2692,10 +2689,7 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialEq<PageState> for PageHeader
-        where
-            PageState: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialEq<PageState> for PageHeader {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2706,10 +2700,7 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialEq<u32> for PageHeader
-        where
-            u32: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialEq<u32> for PageHeader {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2720,10 +2711,7 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialOrd<PageData> for PageHeader
-        where
-            PageData: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialOrd<PageData> for PageHeader {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2766,10 +2754,7 @@ mod page_header {
                     >= <PageData as Seal>::conv_page_header(*rhs);
             }
         }
-        const impl PartialOrd<PageId> for PageHeader
-        where
-            PageId: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialOrd<PageId> for PageHeader {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2812,10 +2797,7 @@ mod page_header {
                     >= <PageId as Seal>::conv_page_header(*rhs);
             }
         }
-        const impl PartialOrd<PageState> for PageHeader
-        where
-            PageState: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialOrd<PageState> for PageHeader {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2858,10 +2840,7 @@ mod page_header {
                     >= <PageState as Seal>::conv_page_header(*rhs);
             }
         }
-        const impl PartialOrd<u32> for PageHeader
-        where
-            u32: [const] Seal + [const] core::marker::Destruct + Copy,
-        {
+        const impl PartialOrd<u32> for PageHeader {
             #[inline(always)]
             fn partial_cmp(
                 &self,

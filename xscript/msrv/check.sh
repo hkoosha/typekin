@@ -10,6 +10,9 @@
 # Needs the toolchain installed (`rustup toolchain install 1.97`) and the
 # registry cache filled (it runs offline); it fails, never skips, otherwise.
 set -euo pipefail
+# The `justfile` exports nightly-only flags (`-Zmacro-backtrace`); this lane is
+# stable.
+unset RUSTFLAGS
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"

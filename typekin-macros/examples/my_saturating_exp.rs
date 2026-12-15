@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Saturating arithmetic stops at the ends of the domain, not of the
 //! primitive: no result is ever rejected, so no operator panics on one.
 

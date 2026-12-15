@@ -133,8 +133,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `xscript/`: scripts that ADRs rely on, such as `rt_bench/bench.py` (the measurement gate of ADR 0038) and
   `asm_layout/check.py` (ADR 0040's batched-against-per-case assembly check), and the lanes `rt_gen.sh`, `msrv/check.sh`
   (downstream consumers on exactly the `rust-version`), `compat/mixed.sh` (a graph mixing `rt` with `rt_nightly`), and
-  `compat/latest_deps.sh` (the newest compatible dependencies, in a copy). `DISABLED_gitlab-ci.yml_DISABLED` holds a
-  pipeline for these lanes, disabled.
+  `compat/latest_deps.sh` (the newest compatible dependencies, in a copy).
+  `KEEP_UP_TO_DATE_BUT_ALSO_DISABLED.gitlab-ci.DISABLED.yml` holds a pipeline for these lanes, disabled: keep it
+  current, do not enable it.
 - `justfile`: check, test, lane, and maintenance recipes; only the maintenance ones (`fmt`, `fmt-rust`, `markdown`,
   `fix`, `fix-all`, `expand`, `rt-gen`) rewrite files.
 
@@ -444,10 +445,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   the wrapper is its own `Make` friend for `of`. A declared friend only adds capabilities; no flag removes them. The
   friend protocol emits each capability trait where something uses it (a friend holding it, an operator slot dispatching
   on it, `of`), the seal where a trait or the wrapper's own friendship needs it.
-- Each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`, bounded on `R: Copy`, never one impl over a
-  parameter, so a caller's own comparison with another type compiles beside them (ADR 0020); a declared friend's `Copy`
-  is also asserted where it is declared (`zz_friend::assert_copy`), so a `Rel` friend without `Copy` fails there, even
-  where nothing compares with it.
+- Each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`, never one impl over a parameter, so a caller's
+  own comparison with another type compiles beside them (ADR 0020). Only a friend type naming the wrapper's generic
+  parameters bounds them on `R: Seal + Copy`; a concrete friend's carry no `where` clause. A declared friend's `Copy` is
+  asserted where it is declared (`zz_friend::assert_copy`), so a `Rel` friend without `Copy` fails there, even where
+  nothing compares with it.
 - `W == P` is the wrapper's own primitive's `Rel` friend impl. The primitive compares on the left only with
   `with = primitive_left` (off by default; ADR 0024): typekin then emits `PartialEq<W> for P` and `PartialOrd<W> for P`
   beside the friend impls, under the same comparison flags and constness (the orphan rule allows them because `W` is
@@ -660,8 +662,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Generated code is clippy-clean in the consumer's crate. A lint that a deliberate generated shape triggers
   (`__name @ _` bindings, explicit bound comparisons, `let ... else` in `const fn`, the caller's generics repeated as
   written) is a `zz_lib::ScopeLint` allowed on the type's lint scope; a generated item outside that scope (manual
-  `Copy`/`Clone`, the literal macro's arms and anchor) carries the allows it needs itself. `cargo clippy --lib --tests`
-  over the `e2e` fixtures is the check.
+  `Copy`/`Clone`, the literal macro's arms and anchor) carries the allows it needs itself. `cargo clippy --all-targets`
+  over the `e2e` fixtures is the check; each `_exp.rs` expansion carries a header from `just expand` allowing the lints
+  clippy exempts macro output from.
 - Use `::core` in generated code where possible, also for prelude names and `derive` (`zz_lib::derive_attr`), which
   callers can shadow (`fx_shadowed_prelude.rs`). Text chooses `::std` by default and `::alloc` with `std = false`; the
   latter must remain usable in a `no_std` consumer with `extern crate alloc` and an unqualified `String` in scope.
@@ -985,7 +988,7 @@ Use these commands from the repository root:
 
 ```sh
 cargo +nightly fmt -- --check
-cargo +nightly clippy --locked --lib --tests -- -D warnings
+cargo +nightly clippy --locked --workspace --all-targets -- -D warnings
 cargo +nightly test --locked --no-default-features
 cargo +nightly test --locked
 cargo +stable run --locked --example my_text

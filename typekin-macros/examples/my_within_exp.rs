@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Proven friendship: `_(Source) -> Within` builds the target without
 //! validation, because rustc proves at compile time that every value of the
 //! source lies in the target's domain. `of` compiles to a plain cast.
@@ -2517,10 +2520,7 @@ mod percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Percent {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2531,10 +2531,7 @@ mod percent {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Percent {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5074,10 +5071,7 @@ mod port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Port
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialEq<u16> for Port {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5088,10 +5082,7 @@ mod port {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Port
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialOrd<u16> for Port {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -8441,10 +8432,7 @@ mod byte {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Byte
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialEq<u16> for Byte {
             #[inline(always)]
             fn eq(
                 &self,
@@ -8455,10 +8443,7 @@ mod byte {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Byte
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialOrd<u16> for Byte {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -11556,10 +11541,7 @@ mod positive {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Positive
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialEq<u16> for Positive {
             #[inline(always)]
             fn eq(
                 &self,
@@ -11570,10 +11552,7 @@ mod positive {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Positive
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialOrd<u16> for Positive {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -14662,10 +14641,7 @@ mod score {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Score
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Score {
             #[inline(always)]
             fn eq(
                 &self,
@@ -14676,10 +14652,7 @@ mod score {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Score
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Score {
             #[inline(always)]
             fn partial_cmp(
                 &self,

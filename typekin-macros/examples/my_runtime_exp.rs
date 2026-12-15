@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! `with = rt`: the type implements the runtime traits of `typekin::rt`
 //! (`typekin`'s `rt` feature; `rt_std` and `rt_alloc` for float math and
 //! text), so generic code can build and read any typekin wrapper. `make`,
@@ -879,10 +882,7 @@ mod count {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for Count
-        where
-            u32: typekin::rt::Seal<Count, Token> + Copy,
-        {
+        impl PartialEq<u32> for Count {
             #[inline(always)]
             fn eq(
                 &self,
@@ -894,10 +894,7 @@ mod count {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for Count
-        where
-            u32: typekin::rt::Seal<Count, Token> + Copy,
-        {
+        impl PartialOrd<u32> for Count {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -1488,10 +1485,7 @@ mod retries {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Retries
-        where
-            u8: typekin::rt::Seal<Retries, Token> + Copy,
-        {
+        impl PartialEq<u8> for Retries {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1503,10 +1497,7 @@ mod retries {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Retries
-        where
-            u8: typekin::rt::Seal<Retries, Token> + Copy,
-        {
+        impl PartialOrd<u8> for Retries {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2671,10 +2662,7 @@ mod share {
                 return typekin::rt::Unary::<Token>::neg(self);
             }
         }
-        impl PartialEq<f64> for Share
-        where
-            f64: typekin::rt::Seal<Share, Token> + Copy,
-        {
+        impl PartialEq<f64> for Share {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2686,10 +2674,7 @@ mod share {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<f64> for Share
-        where
-            f64: typekin::rt::Seal<Share, Token> + Copy,
-        {
+        impl PartialOrd<f64> for Share {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -3823,10 +3808,7 @@ mod perm {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for PermValue
-        where
-            u8: typekin::rt::Seal<PermValue, Token> + Copy,
-        {
+        impl PartialEq<u8> for PermValue {
             #[inline(always)]
             fn eq(
                 &self,
@@ -3840,10 +3822,7 @@ mod perm {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for PermValue
-        where
-            u8: typekin::rt::Seal<PermValue, Token> + Copy,
-        {
+        impl PartialOrd<u8> for PermValue {
             #[inline(always)]
             fn partial_cmp(
                 &self,

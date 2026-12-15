@@ -232,6 +232,11 @@ touching `lib.rs` with dependencies built, and the average `#[typekin::text]` ex
 - Since ingress validates before it allocates (ADR 0030, Evidence), the appends call `__typekin_check_from` on the
   `&str` and build the value after; the two push probes then took 7.31 and 7.21 ns with 130 and 143 instructions, the
   same calls in a different register and block layout, and `many`'s expansion 35 044 B per type.
+- With the runtime's `try_construct_appended` hook removed (2026-12-14; the appends override `try_push` and
+  `try_push_str` instead), `bench.py` against `c5d6e9c` (`before`) and the change (`after`), rustc 1.102.0-nightly
+  (995a63205 2026-12-14): `rt_field_push` went from 143 to 130 instructions, the inline `field_push`'s count, at 7.28
+  and 7.30 ns; every ingress kept its allocation counts (one accepted, none rejected); `many`'s expansion grew from 31
+  343 to 32 445 B per type, the `typekin::proof` impls of ADR 0026.
 - Across four runs of each label the instruction counts and expansions were identical; `slug_ok`, `slugn_err`, and the
   pushes varied by under 8%, `acc_ok` after by 15.4 to 24.3 ns (code placement of its decoding loop), against 24.8 to
   27.0 ns before.

@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Two domains: `domain` is what other types see, `refine` what this type
 //! accepts. Validation, proofs, and storage follow `refine`; `Within`
 //! targets, `into_*` conversions, `prove`, and the "Cannot fail validation"
@@ -2475,10 +2478,7 @@ mod volume {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Volume
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Volume {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2489,10 +2489,7 @@ mod volume {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Volume
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Volume {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5071,10 +5068,7 @@ mod level {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Level
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialEq<u16> for Level {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5085,10 +5079,7 @@ mod level {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Level
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialOrd<u16> for Level {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -7610,10 +7601,7 @@ mod prime {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Prime
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Prime {
             #[inline(always)]
             fn eq(
                 &self,
@@ -7624,10 +7612,7 @@ mod prime {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Prime
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Prime {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -10265,10 +10250,7 @@ mod small_prime {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for SmallPrime
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for SmallPrime {
             #[inline(always)]
             fn eq(
                 &self,
@@ -10279,10 +10261,7 @@ mod small_prime {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for SmallPrime
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for SmallPrime {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -13464,10 +13443,7 @@ mod percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Percent {
             #[inline(always)]
             fn eq(
                 &self,
@@ -13478,10 +13454,7 @@ mod percent {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Percent {
             #[inline(always)]
             fn partial_cmp(
                 &self,

@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #[doc(hidden)]
 mod percent {
     #[repr(transparent)]
@@ -1879,10 +1882,7 @@ mod percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Percent {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1893,10 +1893,7 @@ mod percent {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Percent {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -3515,10 +3512,7 @@ mod count {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Count
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Count {
             #[inline(always)]
             fn eq(
                 &self,
@@ -3529,10 +3523,7 @@ mod count {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Count
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Count {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5831,10 +5822,7 @@ mod permille {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Permille
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialEq<u16> for Permille {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5845,10 +5833,7 @@ mod permille {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Permille
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialOrd<u16> for Permille {
             #[inline(always)]
             fn partial_cmp(
                 &self,

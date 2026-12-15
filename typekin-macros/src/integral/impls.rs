@@ -110,7 +110,11 @@ impl Maker {
     /// `raw` being the friend's raw value of `rhs`. Each impl names its
     /// friend, never a parameter: a caller's own comparison with another
     /// type overlaps none of them (ADR 0020). The friend's seal impl is
-    /// `[const]` under `is_konst`, as its conversion must be.
+    /// `[const]` under `is_konst`, as its conversion must be. Only a friend
+    /// that names the target's parameters (the generic wrapper itself) is
+    /// bounded on its seal and `Copy`, so its impls exist where those hold;
+    /// a concrete friend's bound would name no parameter, and its seal impl
+    /// and `assert_copy` already decide it.
     fn impl_rel_friends(
         &self,
         is_konst: bool,
@@ -129,14 +133,20 @@ impl Maker {
             let rhs_ty =
                 self.target.external_type(&parse_quote! { #friend_ty });
             let raw = quote! { <#rhs_ty as #seal>::#conversion(*__rhs) };
-            self.append_trait_with(
-                is_konst,
-                &[],
-                &[
+            let generic = self.target.has_generics()
+                && self.target.uses_generic_names(rhs_ty.clone());
+            let predicates: Vec<syn::WherePredicate> = match generic {
+                true => vec![
                     parse_quote! {
                         #rhs_ty: #bound + ::core::marker::Copy
                     },
                 ],
+                false => Vec::new(),
+            };
+            self.append_trait_with(
+                is_konst,
+                &[],
+                &predicates,
                 path(&rhs_ty),
                 body(&rhs_ty, &raw),
                 &mut stream,

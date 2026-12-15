@@ -39,6 +39,7 @@ mod asm_case_my_u32;
 mod asm_case_my_u64_const;
 mod asm_case_my_unit;
 mod asm_case_packed;
+mod asm_case_partial_ord;
 mod asm_case_rt_int;
 mod asm_case_rt_kinds;
 mod asm_case_rt_ops;
@@ -89,6 +90,7 @@ mod fx_rt_int;
 mod fx_rt_num;
 mod fx_rt_ops;
 mod fx_rt_packed;
+mod fx_rt_paired;
 mod fx_rt_profiles;
 mod fx_rt_serde;
 mod fx_rt_text;
@@ -134,6 +136,7 @@ mod test_rt_int;
 mod test_rt_num;
 mod test_rt_ops;
 mod test_rt_packed;
+mod test_rt_paired;
 mod test_rt_profiles;
 mod test_rt_serde;
 mod test_rt_text;
@@ -171,6 +174,8 @@ mod test_miri;
 mod test_no_std;
 #[cfg(feature = "default")]
 mod test_packed_asm;
+#[cfg(feature = "default")]
+mod test_partial_ord_asm;
 #[cfg(feature = "default")]
 mod test_pointer_width_compile;
 #[cfg(feature = "default")]

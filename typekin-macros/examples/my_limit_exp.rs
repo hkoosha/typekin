@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Limits are compared and converted, never computed: no operator can leave
 //! the domain at run time.
 
@@ -793,10 +796,7 @@ mod reply_payload_limit {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<usize> for ReplyPayloadLimit
-        where
-            usize: Seal + Copy,
-        {
+        impl PartialEq<usize> for ReplyPayloadLimit {
             #[inline(always)]
             fn eq(
                 &self,
@@ -807,10 +807,7 @@ mod reply_payload_limit {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<usize> for ReplyPayloadLimit
-        where
-            usize: Seal + Copy,
-        {
+        impl PartialOrd<usize> for ReplyPayloadLimit {
             #[inline(always)]
             fn partial_cmp(
                 &self,

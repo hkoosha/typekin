@@ -206,9 +206,12 @@ Every generated operation passes through five stages, each with one owner:
   where the runtime supplies the body.
 
 - **Comparisons stay concrete**: each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`
-  (`impl_rel_friends`, bounded on `R: Seal + Copy`, `[const] Seal` where they are `const`, the runtime's seal under
-  `rt`). Their bodies are short and need no shared dispatch, and a blanket would restrict caller impls. What `Rel`
-  means, its `Copy` requirement, and the primitive comparing on the left are ADR 0024; same-type comparison is ADR 0019.
+  (`impl_rel_friends`). Their bodies are short and need no shared dispatch, and a blanket would restrict caller impls.
+  Only a friend type that names the wrapper's generic parameters (a generic wrapper comparing with itself) bounds its
+  impls on `R: Seal + Copy` (`[const] Seal` where they are `const`, the runtime's seal under `rt`), so they exist where
+  those hold. A concrete friend's impls carry no `where` clause: its bound would name no parameter, so rustc would only
+  check it once, which the seal impl and `assert_copy` (ADR 0024) already decide. What `Rel` means, its `Copy`
+  requirement, and the primitive comparing on the left are ADR 0024; same-type comparison is ADR 0019.
 
 - A bitflag enum's own bit operators with its root `Bit` friends (`impl<T: FlagBit + FlagSeal> BitAnd<T> for MyFlag`;
   under `rt`, `T: rt::Bit<V, Token>` with the root's own token) keep their separate blanket impl (ADR 0028).
@@ -245,6 +248,29 @@ Every generated operation passes through five stages, each with one owner:
 - Bitflag value types take the flag through `integral = [without = assign]`.
 
 ## Evidence
+
+### Addition on each backend
+
+The record of `+`, `+=`, and `checked_add` the slot plan was cut over against (2026-12-15), read from rustc's expansion
+of these declarations and pinned by `typekin-macros/src/ztests/e2e/test_rt_paired.rs`, which compares the results and
+errors of the inline and `rt` twins. `Bonus` is `domain = ..=10`; the `rt` twin of each type adds `with = rt`.
+
+- `domain = ..=100, friend = _(Bonus) -> Math`. Inline: `Add<Total>`, `Add<Bonus>`, and `Add<u8>`, output `Total`, a
+  validated body that panics with `Total: value not in ..=100`, `AddAssign` for each right-hand type, and an inherent
+  `checked_add` returning `Option<Total>`. `rt`: one covered `Add<__T>` over `rt::AddRhs<__T, Token>` and
+  `AddAssign<__T>`, the runtime's default body (`Placement::RuntimeDefault`) with the same panic, and `checked_add` as
+  the runtime's trait method, returning the same `Option`.
+- `profile = checked, domain = 1..=100`. Inline: `Add<Score>` and `Add<u8>`, output `Result<Score, Option<u8>>`
+  (`Err(Some(v))` for an invalid result, `Err(None)` for none), no `AddAssign` (it would have to panic), and
+  `checked_add` returning `Option<Score>`. `rt`: the covered `Add<__T>` with the same `Result`, the level `Reports`, no
+  `AddAssign`.
+- `domain = 1..=100, produce = u8`. Both: output `u8`, the raw result, never validated as `Self`; no `AddAssign` (the
+  output is not `Self`); `checked_add` returning `Option<u8>`.
+- `domain = ..=127, prove = [add]`. Inline: output `Self`, built through `_proven` (`Constructor::Proven`). `rt`: the
+  covered `Add<__T>` with an override per declared right-hand type (`Placement::RuntimeOverride`).
+
+The intentionally different surfaces: an `rt` type has one covered operator impl (ADR 0038, Consequences) and its
+`checked_add` is the runtime's trait method, which the prelude brings into scope; results, errors, and panics agree.
 
 ### Limits of covered impls
 

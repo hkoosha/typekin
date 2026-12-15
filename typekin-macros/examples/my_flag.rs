@@ -27,7 +27,7 @@ fn main() {
         "A | 0x1".parse::<MyFlags>().unwrap().bits(),
         MyFlag::B.raw(),
     );
-    println!("{:?}", (lhs & rhs) == (lhs & rhs));
+    println!("{:?}", (lhs & rhs) == (rhs & lhs));
     println!("{}", rhs & lhs);
     println!("{}", lhs & rhs);
     println!("{}", lhs);

@@ -12,6 +12,12 @@
 //! default checked methods. It does not grant binary operators on a
 //! numeric wrapper: the expansion selects their operands separately.
 //!
+//! The token decides which types a wrapper's protocol accepts, never
+//! whether their published domain may be trusted: a proof over another
+//! type's values (`Within`, `Rescale`, `typekin` friends, packed fields)
+//! skips a check only where that type implements
+//! [`proof::Vouched`], an `unsafe` promise; anything else is validated.
+//!
 //! [`num`] holds the primitives as traits, for runtime code generic over a
 //! wrapper's raw type. [`within`] and [`rescale`] are the `const fn` engines
 //! of `Within` and `Rescale` friends.

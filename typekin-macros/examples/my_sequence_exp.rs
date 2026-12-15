@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 trait MakerSeal {}
 #[allow(private_bounds)]
 trait Direction:
@@ -3147,10 +3150,7 @@ mod wrapping_counter {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for WrappingCounter
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialEq<u32> for WrappingCounter {
             #[inline(always)]
             fn eq(
                 &self,
@@ -3161,10 +3161,7 @@ mod wrapping_counter {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for WrappingCounter
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialOrd<u32> for WrappingCounter {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5762,10 +5759,7 @@ mod non_zero_serial {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for NonZeroSerial
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialEq<u32> for NonZeroSerial {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5776,10 +5770,7 @@ mod non_zero_serial {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for NonZeroSerial
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialOrd<u32> for NonZeroSerial {
             #[inline(always)]
             fn partial_cmp(
                 &self,

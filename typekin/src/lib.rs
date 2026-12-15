@@ -1,7 +1,10 @@
 //! Newtypes, capability protocols, and marker hierarchies.
 //!
 //! The attribute macros come from `typekin-macros`; with the `rt` feature,
-//! [`rt`] re-exports `typekin-rt`, the traits that code generated with `rt`
+// `rt` exists only with the feature, so only then is it a link.
+#![cfg_attr(feature = "rt", doc = "[`rt`]")]
+#![cfg_attr(not(feature = "rt"), doc = "`rt`")]
+//! re-exports `typekin-rt`, the traits that code generated with `rt`
 //! implements. [`proof`], `typekin-rt`'s one feature-free module, is always
 //! here: generated code names it to tell a type typekin vouches for from
 //! one that only looks like it.
@@ -22,7 +25,6 @@
 //! wrappers with a lens union in the domain); the first build after a clean
 //! takes longer, since the proc macro and its dependencies are optimized
 //! once.
-
 #![no_std]
 
 pub use typekin_macros::*;

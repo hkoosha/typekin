@@ -44,12 +44,12 @@ check-fmt:
 # once per run (ADR 0039). `test-nextest` runs the same under nextest.
 test *what:
   time cargo +{{ nightly }} fmt -- --check
-  time cargo +{{ nightly }} clippy --locked --lib --tests -- -D warnings
+  time cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
   time TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked {{ what }}
 
 test-nextest *what:
   time cargo +{{ nightly }} fmt -- --check
-  time cargo +{{ nightly }} clippy --locked --lib --tests -- -D warnings
+  time cargo +{{ nightly }} clippy --locked --workspace --all-targets -- -D warnings
   time TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} nextest run --locked {{ what }}
 
 # The full suite on the pinned nightly, outer and nested commands alike.
@@ -131,12 +131,20 @@ expand it='': (z-expand it) fmt-rust
 z-expand it:
   just z-expand-files "$(mktemp -d)" "$(just z-expand-get-paths '{{ it }}')"
 
+# Each expansion is the generated code as source, outside the macro, so the
+# lints the macro's output is exempt from would apply to it: a header allows
+# them (the `e2e` fixtures are where clippy checks generated code).
 [group("z")]
 z-expand-files out sources:
   expandem --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
   for file in '{{ out }}/{{ macros }}/examples/'*'.rs'; do \
     name="$(basename "$file")"; \
-    mv "$file" "{{ macros }}/examples/${name%.rs}_exp.rs"; done
+    { printf '%s\n' \
+        '// Expanded by `just expand`: generated code as source, which lints' \
+        '// typekin'"'"'s macro output is exempt from would otherwise reach.' \
+        '#![allow(clippy::all, unused, non_shorthand_field_patterns)]'; \
+      cat "$file"; } > "{{ macros }}/examples/${name%.rs}_exp.rs"; \
+    rm "$file"; done
 
 [group("z")]
 z-expand-get-paths it:

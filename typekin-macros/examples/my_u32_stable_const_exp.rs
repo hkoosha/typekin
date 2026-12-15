@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #[doc(hidden)]
 mod my_u32 {
     #[repr(transparent)]
@@ -1943,10 +1946,7 @@ mod my_u32 {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for MyU32
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialEq<u32> for MyU32 {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1957,10 +1957,7 @@ mod my_u32 {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for MyU32
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialOrd<u32> for MyU32 {
             #[inline(always)]
             fn partial_cmp(
                 &self,

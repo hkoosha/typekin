@@ -1097,3 +1097,19 @@ pub const TEXT_SCAN_CONTROL_OPERATIONS: &[Operation] = &[
         "wrapped_text_scan_make",
     ),
 ];
+
+/// Core's default `PartialOrd::ge` of a hand-written float wrapper against
+/// the raw comparison (`asm_case_partial_ord.rs`), which typekin's explicit
+/// `ge` matches.
+pub const CORE_DEFAULT_GE_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "core default ge f32",
+        "raw_core_default_ge_f32",
+        "wrapped_core_default_ge_f32",
+    ),
+    Operation::new(
+        "core default ge f64",
+        "raw_core_default_ge_f64",
+        "wrapped_core_default_ge_f64",
+    ),
+];

@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 use std::collections::BTreeSet;
 
 #[doc(hidden)]
@@ -1481,10 +1484,7 @@ mod unit {
                 return core::fmt::Display::fmt(&raw, f);
             }
         }
-        impl PartialEq<f64> for Unit
-        where
-            f64: Seal + Copy,
-        {
+        impl PartialEq<f64> for Unit {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1495,10 +1495,7 @@ mod unit {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<f64> for Unit
-        where
-            f64: Seal + Copy,
-        {
+        impl PartialOrd<f64> for Unit {
             #[inline(always)]
             fn partial_cmp(
                 &self,

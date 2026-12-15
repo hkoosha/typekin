@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Literal macros: every validated wrapper gets a macro named after its
 //! snake-cased type, which checks a constant at compile time.
 
@@ -2442,10 +2445,7 @@ mod port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Port
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialEq<u16> for Port {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2456,10 +2456,7 @@ mod port {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Port
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialOrd<u16> for Port {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5041,10 +5038,7 @@ mod packet {
                 return lhs == rhs;
             }
         }
-        impl<D: Direction> PartialEq<u32> for Packet<D>
-        where
-            u32: Seal<D> + Copy,
-        {
+        impl<D: Direction> PartialEq<u32> for Packet<D> {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5101,10 +5095,7 @@ mod packet {
                     >= <Packet<D> as Seal<D>>::conv_packet(*rhs);
             }
         }
-        impl<D: Direction> PartialOrd<u32> for Packet<D>
-        where
-            u32: Seal<D> + Copy,
-        {
+        impl<D: Direction> PartialOrd<u32> for Packet<D> {
             #[inline(always)]
             fn partial_cmp(
                 &self,

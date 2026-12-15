@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Rescaling and clamping: `_(Source) -> Rescale` maps the hull of the
 //! source's domain linearly onto the target's, rounding half away from zero
 //! (or as `round` says). Both domains must be single intervals.
@@ -2684,10 +2687,7 @@ mod channel {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Channel
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialEq<u16> for Channel {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2698,10 +2698,7 @@ mod channel {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Channel
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialOrd<u16> for Channel {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5776,10 +5773,7 @@ mod percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Percent {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5790,10 +5784,7 @@ mod percent {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Percent {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -8479,10 +8470,7 @@ mod digit {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Digit
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Digit {
             #[inline(always)]
             fn eq(
                 &self,
@@ -8493,10 +8481,7 @@ mod digit {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Digit
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Digit {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -10053,10 +10038,7 @@ mod unit {
                 return Self::_or_panic(value);
             }
         }
-        impl PartialEq<f64> for Unit
-        where
-            f64: Seal + Copy,
-        {
+        impl PartialEq<f64> for Unit {
             #[inline(always)]
             fn eq(
                 &self,
@@ -10067,10 +10049,7 @@ mod unit {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<f64> for Unit
-        where
-            f64: Seal + Copy,
-        {
+        impl PartialOrd<f64> for Unit {
             #[inline(always)]
             fn partial_cmp(
                 &self,

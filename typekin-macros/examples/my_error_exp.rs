@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! `error = Name`: generated error types instead of the raw value and `()`,
 //! each with a fixed message that names the type and its validation. The
 //! message is static; `Display` appends the rejected value, or a callback's
@@ -2638,10 +2641,7 @@ mod interval_ms {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for IntervalMs
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialEq<u32> for IntervalMs {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2652,10 +2652,7 @@ mod interval_ms {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for IntervalMs
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialOrd<u32> for IntervalMs {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5248,10 +5245,7 @@ mod retry_limit {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for RetryLimit
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for RetryLimit {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5262,10 +5256,7 @@ mod retry_limit {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for RetryLimit
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for RetryLimit {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -7160,10 +7151,7 @@ mod gauge {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for Gauge
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialEq<u32> for Gauge {
             #[inline(always)]
             fn eq(
                 &self,
@@ -7174,10 +7162,7 @@ mod gauge {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for Gauge
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialOrd<u32> for Gauge {
             #[inline(always)]
             fn partial_cmp(
                 &self,

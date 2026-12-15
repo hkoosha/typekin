@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Packed records: a named-field struct becomes a transparent `u32` whose
 //! fields are typed bit windows. `make` and the `with_*` setters never
 //! validate: each field value is already valid, and rustc proves that every
@@ -2639,10 +2642,7 @@ mod page_id {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for PageId
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for PageId {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2653,10 +2653,7 @@ mod page_id {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for PageId
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for PageId {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5226,10 +5223,7 @@ mod version {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Version
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Version {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5240,10 +5234,7 @@ mod version {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Version
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Version {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -6292,10 +6283,7 @@ mod page_state {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for PageStateValue
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for PageStateValue {
             #[inline(always)]
             fn eq(
                 &self,
@@ -6306,10 +6294,7 @@ mod page_state {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for PageStateValue
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for PageStateValue {
             #[inline(always)]
             fn partial_cmp(
                 &self,

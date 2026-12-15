@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Closure proofs: operations that cannot leave the domain skip their check.
 //! They are on by default for every integer. `prove = [...]` lists operations
 //! that must be proven: expansion fails with a counterexample otherwise.
@@ -2514,10 +2517,7 @@ mod percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Percent {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2528,10 +2528,7 @@ mod percent {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Percent
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Percent {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5061,10 +5058,7 @@ mod port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Port
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialEq<u16> for Port {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5075,10 +5069,7 @@ mod port {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Port
-        where
-            u16: Seal + Copy,
-        {
+        impl PartialOrd<u16> for Port {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -7449,10 +7440,7 @@ mod spread {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<i32> for Spread
-        where
-            i32: Seal + Copy,
-        {
+        impl PartialEq<i32> for Spread {
             #[inline(always)]
             fn eq(
                 &self,
@@ -7463,10 +7451,7 @@ mod spread {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<i32> for Spread
-        where
-            i32: Seal + Copy,
-        {
+        impl PartialOrd<i32> for Spread {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -10264,10 +10249,7 @@ mod even {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Even
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialEq<u8> for Even {
             #[inline(always)]
             fn eq(
                 &self,
@@ -10278,10 +10260,7 @@ mod even {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Even
-        where
-            u8: Seal + Copy,
-        {
+        impl PartialOrd<u8> for Even {
             #[inline(always)]
             fn partial_cmp(
                 &self,

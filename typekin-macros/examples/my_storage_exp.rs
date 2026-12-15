@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 //! Storage that gives `Option` a niche where the domain leaves one.
 //! `storage = niche` stores the value in `NonZero` with an excluded value
 //! moved onto 0 (here `!raw`, since `u32::MAX` is excluded): stable, one
@@ -2628,10 +2631,7 @@ mod reading {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for Reading
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialEq<u32> for Reading {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2642,10 +2642,7 @@ mod reading {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for Reading
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialOrd<u32> for Reading {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5469,10 +5466,7 @@ mod sample {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<Sample> for Sample
-        where
-            Sample: Seal + Copy,
-        {
+        impl PartialEq<Sample> for Sample {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5483,10 +5477,7 @@ mod sample {
                 return lhs == rhs;
             }
         }
-        impl PartialEq<u32> for Sample
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialEq<u32> for Sample {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5497,10 +5488,7 @@ mod sample {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<Sample> for Sample
-        where
-            Sample: Seal + Copy,
-        {
+        impl PartialOrd<Sample> for Sample {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5539,10 +5527,7 @@ mod sample {
                 return Self::raw(*self) >= <Sample as Seal>::conv_sample(*rhs);
             }
         }
-        impl PartialOrd<u32> for Sample
-        where
-            u32: Seal + Copy,
-        {
+        impl PartialOrd<u32> for Sample {
             #[inline(always)]
             fn partial_cmp(
                 &self,

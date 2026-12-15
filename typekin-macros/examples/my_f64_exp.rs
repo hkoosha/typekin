@@ -1,3 +1,6 @@
+// Expanded by `just expand`: generated code as source, which lints
+// typekin's macro output is exempt from would otherwise reach.
+#![allow(clippy::all, unused, non_shorthand_field_patterns)]
 #[doc(hidden)]
 mod meters {
     #[repr(transparent)]
@@ -873,10 +876,7 @@ mod meters {
                 return Self::_or_panic(value);
             }
         }
-        impl PartialEq<f64> for Meters
-        where
-            f64: Seal + Copy,
-        {
+        impl PartialEq<f64> for Meters {
             #[inline(always)]
             fn eq(
                 &self,
@@ -887,10 +887,7 @@ mod meters {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<f64> for Meters
-        where
-            f64: Seal + Copy,
-        {
+        impl PartialOrd<f64> for Meters {
             #[inline(always)]
             fn partial_cmp(
                 &self,

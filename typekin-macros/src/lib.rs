@@ -239,7 +239,10 @@ mod ztests;
 /// A forward group the runtime provides has every `checked_*` twin of its
 /// rows, so an `rt` wrapper can have a `checked_*` method that the same
 /// wrapper without `rt` omits: inline, a twin exists only where the
-/// forward can fail or `with = checked_all` asks.
+/// forward can fail or `with = checked_all` asks. The runtime's friend
+/// protocols take a token private to the expansion; it limits which types
+/// the wrapper's protocol accepts, not whether their published domains are
+/// trusted, which only `typekin::proof::Vouched` decides.
 ///
 /// A wrapper with a `domain` publishes it as constants: `DOMAIN`, the
 /// domain as written, and `MIN` and `MAX`, the smallest and the largest
