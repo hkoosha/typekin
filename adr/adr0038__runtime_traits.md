@@ -130,8 +130,16 @@ pub trait Construct: Typekin {
 
 - Stays generated: the `core` trait impls on each local wrapper (orphan rule; ADR 0020). A body longer than a call
   forwards to the runtime (`FromStr` to `rt::parse`, an operator to its runtime dispatch trait, below); a one-line body
-  (`Debug`, `Hash`, formatting, a comparison) stays as it is. Also validation, storage, proofs and the published
+  (`Debug`, `Hash`, formatting, `PartialEq`) stays as it is. Also validation, storage, proofs and the published
   `Within` and text constants, `FIRST`/`MIN`/`MAX`/`DOMAIN`, the literal macro, and the error types.
+
+- **`PartialOrd` forwards as the operators do.** Same-type comparisons are core's derives wherever typekin can derive
+  them (ADR 0019); every other `PartialOrd` impl of an `rt` wrapper (each `Rel` friend's, the primitive's on the left
+  under `primitive_left`, a same type that does not derive) keeps only `partial_cmp`, which forwards in one call to
+  the runtime's `Compare<Token>` (`compare_friend`, `compare_raw_left`, `compare`; a blanket impl on every `Copy`
+  `Typekin`), and leaves `lt`, `le`, `gt`, and `ge` to core's defaults. A float's impls write all five methods on
+  AArch64 and ARM instead, where core's default `ge` costs instructions (`explicit_float_order`, ADR 0019), and forward
+  everywhere else. The `asm_case_rt_ops.rs` probes `rt ops friend ge` and `rt ops float friend ge` pin the forward.
 
 ### Lossless numeric conversions
 

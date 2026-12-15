@@ -11,7 +11,12 @@
 mod page_id {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..`, storage = `#[repr(u8)]` enum"]
     pub struct PageId(PageIdStorage);
@@ -23,6 +28,8 @@ mod page_id {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(u8)]
     enum PageIdStorage {
@@ -358,6 +365,7 @@ mod page_id {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<PageId>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -1703,16 +1711,6 @@ mod page_id {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for PageId {}
-        impl Ord for PageId {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for PageId {
             type Output = PageId;
             #[inline(always)]
@@ -2642,7 +2640,10 @@ mod page_id {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for PageId {
+        impl PartialEq<u8> for PageId
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2653,7 +2654,10 @@ mod page_id {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for PageId {
+        impl PartialOrd<u8> for PageId
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2692,45 +2696,6 @@ mod page_id {
                 return Self::raw(*self) >= <u8 as Seal>::conv_page_id(*rhs);
             }
         }
-        impl PartialOrd for PageId {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for PageId {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -2746,7 +2711,12 @@ pub use page_id::page_id;
 mod version {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `..64`, storage = `#[repr(u8)]` enum"]
     pub struct Version(VersionStorage);
@@ -2758,6 +2728,8 @@ mod version {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(u8)]
     enum VersionStorage {
@@ -2902,6 +2874,7 @@ mod version {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Version>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -4259,16 +4232,6 @@ mod version {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for Version {}
-        impl Ord for Version {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Version {
             type Output = Version;
             #[inline(always)]
@@ -5223,7 +5186,10 @@ mod version {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Version {
+        impl PartialEq<u8> for Version
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5234,7 +5200,10 @@ mod version {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Version {
+        impl PartialOrd<u8> for Version
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5273,45 +5242,6 @@ mod version {
                 return Self::raw(*self) >= <u8 as Seal>::conv_version(*rhs);
             }
         }
-        impl PartialOrd for Version {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for Version {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -5341,7 +5271,12 @@ mod page_state {
         Pinned = 0b10,
     }
     #[derive(
-        ::core::clone::Clone, ::core::cmp::PartialEq, ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+        ::core::marker::Copy,
     )]
     #[repr(transparent)]
     pub struct PageStateValue(u8);
@@ -5357,6 +5292,7 @@ mod page_state {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         const KNOWN: u8 =
             0 as u8 | PageState::Dirty as u8 | PageState::Pinned as u8;
@@ -5923,16 +5859,6 @@ mod page_state {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for PageStateValue {}
-        impl Ord for PageStateValue {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl BitAndRhs for PageStateValue {
             type Output = PageStateValue;
             #[inline(always)]
@@ -6283,7 +6209,10 @@ mod page_state {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for PageStateValue {
+        impl PartialEq<u8> for PageStateValue
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -6294,7 +6223,10 @@ mod page_state {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for PageStateValue {
+        impl PartialOrd<u8> for PageStateValue
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -6335,45 +6267,6 @@ mod page_state {
             ) -> bool {
                 return Self::raw(*self)
                     >= <u8 as Seal>::conv_page_state_value(*rhs);
-            }
-        }
-        impl PartialOrd for PageStateValue {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for PageStateValue {
@@ -7035,7 +6928,10 @@ pub use page_state::PageStateValue;
 mod page_header {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
     )]
     pub struct PageHeader(core::num::NonZeroU32);
 
@@ -7070,6 +6966,7 @@ mod page_header {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<PageHeader>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -7140,7 +7037,6 @@ mod page_header {
                 return core::hash::Hash::hash(&self.0.get(), _state);
             }
         }
-        impl Eq for PageHeader {}
         impl typekin::proof::Published for PageHeader {
             type Trust = typekin::proof::VouchedBy<Self>;
         }

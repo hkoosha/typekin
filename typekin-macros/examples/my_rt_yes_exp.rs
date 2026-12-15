@@ -5,7 +5,12 @@
 mod my_u32_with_rt {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     pub struct MyU32WithRt(u32);
 
@@ -20,6 +25,7 @@ mod my_u32_with_rt {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         #[allow(unused_imports)]
         use super::*;
@@ -327,16 +333,6 @@ mod my_u32_with_rt {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for MyU32WithRt {}
-        impl Ord for MyU32WithRt {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl<T: MathRhs<Self>> core::ops::Add<T> for MyU32WithRt {
             type Output = Self;
             #[inline(always)]
@@ -588,7 +584,10 @@ mod my_u32_with_rt {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for MyU32WithRt {
+        impl PartialEq<u32> for MyU32WithRt
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -602,85 +601,19 @@ mod my_u32_with_rt {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for MyU32WithRt {
+        impl PartialOrd<u32> for MyU32WithRt
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs =
-                    <u32 as typekin::rt::Seal<MyU32WithRt, Token>>::conversion(
-                        *rhs,
-                    );
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)< < u32 as typekin::rt::Seal<MyU32WithRt, Token> > ::conversion(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)<= < u32 as typekin::rt::Seal<MyU32WithRt, Token> > ::conversion(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)> < u32 as typekin::rt::Seal<MyU32WithRt, Token> > ::conversion(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)>= < u32 as typekin::rt::Seal<MyU32WithRt, Token> > ::conversion(*rhs);
-            }
-        }
-        impl PartialOrd for MyU32WithRt {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
         impl typekin::rt::Typekin for MyU32WithRt {

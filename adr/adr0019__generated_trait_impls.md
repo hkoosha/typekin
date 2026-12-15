@@ -1,14 +1,16 @@
 # ADR 0019: Generated trait impls and function attributes
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
-- Related: `typekin-macros/src/integral/impls.rs` (`make_partial_ord`, `partial_ord_body`, `make_eq`, `make_debug`,
-  `make_as_ref`, `Maker::plan_step`, `make_range`, `step_direction`), `typekin-macros/src/integral/cfg.rs`
-  (`Cfg::structural_eq`, `derives_copy_clone`, `Cfg::settle_step`), `typekin-macros/src/integral/compute.rs`
+- Date: 2026-11-04 (revised 2026-12-15)
+- Related: `typekin-macros/src/integral/impls.rs` (`make_partial_ord`, `partial_ord_forms`, `partial_ord_body`,
+  `explicit_float_order`, `make_eq`, `make_ord`, `make_debug`, `make_as_ref`, `Maker::plan_step`, `make_range`,
+  `step_direction`), `typekin-macros/src/integral/cfg.rs` (`Cfg::structural_eq`, `structural_ord`,
+  `derived_comparison`, `derives_copy_clone`, `Cfg::settle_step`), `typekin-macros/src/integral/compute.rs`
   (`step_or_panic`), `typekin-macros/src/zmachinery/zz_lib.rs` (`FnAttrs`, `repr_transparent`, `check_attributes`),
   `typekin-macros/src/text/maker.rs`, `typekin-macros/src/bitflag.rs` (`flag_format_body`),
-  `typekin-macros/src/ztests/e2e/test_integral.rs` (`structural_eq`, the `step_*` tests); ADR 0004, ADR 0008, ADR 0009,
-  ADR 0010, ADR 0012, ADR 0014, ADR 0016, ADR 0020, ADR 0022, ADR 0024, ADR 0028, ADR 0040
+  `typekin-macros/src/ztests/e2e/test_integral.rs` (`structural_eq`, the `step_*` tests),
+  `typekin-macros/src/ztests/e2e/test_partial_ord_asm.rs`; ADR 0004, ADR 0008, ADR 0009, ADR 0010, ADR 0012, ADR 0014,
+  ADR 0016, ADR 0020, ADR 0022, ADR 0024, ADR 0028, ADR 0038, ADR 0040
 
 ## Context
 
@@ -21,15 +23,19 @@ choices look like simplifiable boilerplate; this records why they are not. The i
 
 ### Comparison and hashing
 
-- **`PartialOrd` writes `lt`/`le`/`gt`/`ge` explicitly** beside `partial_cmp`, each forwarding to the raw operator, for
-  every kind (integer, float, friend, primitive on the left), not only floats (`partial_ord_body`).
+- **Same-type comparisons are core's derives** wherever typekin can derive them (`Cfg::derived_comparison`), each
+  `derive_const` where the trait is const, so they get core's `const` support and the compiler's own handling of
+  derived comparisons:
+  - `PartialEq`, and on integers `Eq`, where `==` is structural (`Cfg::structural_eq`): a non-generic wrapper typekin
+    declares, whose field has a `PartialEq`;
+  - `PartialOrd`, and on integers `Ord`, where ordering is structural as well (`Cfg::structural_ord`): the stored field
+    orders as the raw value does. Plain, `NonZero`, and narrow storage do; enum storage does too, since its enum
+    derives the same comparisons and its variants are the values in order; niche storage encodes the value, so it
+    does not.
+  - Text derives all four on every owner: each compares as its `str`.
 
-- **`Eq` is a hand-written empty impl**, not `#[derive(Eq)]`: a derive cannot emit `const impl` under `konst`, and it
-  would bound the generic parameters (`make_eq`).
-
-- **Same-type `PartialEq` is derived** (`Cfg::structural_eq`), `derive_const` where `==` is const, so that the type's
-  constants match as patterns: Rust accepts a constant pattern only for a type whose `PartialEq` is derived
-  (`StructuralPartialEq`).
+  A derived `PartialEq` also lets the type's constants match as patterns: Rust accepts a constant pattern only for a
+  type whose `PartialEq` is derived (`StructuralPartialEq`).
 
   ``` rust
   match status {
@@ -40,19 +46,28 @@ choices look like simplifiable boilerplate; this records why they are not. The i
   ```
 
   The wrapper is then not its own `Rel` friend, not even when declared (`_(Self) -> Rel`): coherence accepts the derive
-  beside the friend impls because the private `Rel` is known not to hold for it (ADR 0024). Same-type `PartialOrd` is a
-  separate hand-written impl with the explicit methods above. The derived `eq` compares the stored field, which is the
-  raw value for every storage.
+  beside the friend impls because the private `Rel` is known not to hold for it (ADR 0024).
 
-- **Where typekin cannot derive it**, the wrapper compares with itself as one of its own `Rel` friends: a generic
-  wrapper (the derive would bound the parameters), a bitflag value type the user declares, and pattern storage, whose
-  field has no `PartialEq` (ADR 0012).
+- **Where typekin cannot derive them**, they are written by hand: `Eq` as an empty impl, `Ord` through `partial_cmp`.
+  A generic wrapper (a derive would bound the parameters), a bitflag value type the user declares, and pattern storage,
+  whose field has no `PartialEq` (ADR 0012), compare with themselves as one of their own `Rel` friends; niche storage
+  derives `==` and writes its ordering. A float has no derivable `Eq` or `Ord`: a NaN-free float writes both, its `Ord`
+  without a panic path (ADR 0004), beside its derived `PartialOrd` (the scope allows
+  `clippy::derive_ord_xor_partial_ord`).
 
-- **`Copy` and `Clone`** are derived except on a generic wrapper (a derive would bound the parameters) and on pattern
-  storage (ADR 0012); there typekin writes them by hand.
+- **Written `PartialOrd` methods only where core's defaults cost instructions.** Core's default `lt`/`le`/`gt`/`ge`
+  go through `partial_cmp`. For integers LLVM folds them into one comparison on every assembly target and opt-level;
+  for floats it does not fold `ge` on AArch64 and ARM at opt-levels 1, s, and z (Evidence). `explicit_float_order`
+  names those targets (`any(target_arch = "aarch64", target_arch = "arm")`), and `partial_ord_body` writes
+  `partial_cmp`, `lt`, `le`, `gt`, and `ge` out:
+  - same type, derived: an integer keeps the derive alone; a float derives under `cfg_attr(not(..))` and writes its
+    impl under `cfg(..)` of those targets;
+  - under `rt`, the other `PartialOrd` impls (each `Rel` friend, the primitive on the left, a same type that does not
+    derive) forward `partial_cmp` to the runtime's `Compare` (ADR 0038) with core's other defaults; a float's are
+    written under `cfg(..)` of those targets and forward under `cfg(not(..))`;
+  - without `rt` those impls write all five methods on every target.
 
-- **`Ord`** compares through `partial_cmp`; a float's is generated only where it is NaN-free and compares without a
-  panic path (ADR 0004). **`Hash`** hashes the raw value (a float's per ADR 0004).
+- **`Hash`** hashes the raw value (a float's per ADR 0004).
 
 ### Formatting
 
@@ -124,17 +139,26 @@ choices look like simplifiable boilerplate; this records why they are not. The i
 
 ## Evidence
 
-- `PartialOrd` with core's default `ge` (through `partial_cmp`) costs 3→8 instructions on aarch64 and 8→15 on armv7 at
-  O1/Os/Oz, the embedded and `no_std` levels; the explicit methods are identical to the raw comparison on all four
-  assembly targets (ADR 0040). For floats LLVM does not fold `partial_cmp` back into one comparison.
+- On 2026-12-15, with `rustc 1.102.0-nightly (995a63205 2026-12-14)`, a wrapper that implements only `partial_cmp`
+  (core's default `lt`/`le`/`gt`/`ge`) against the raw comparison, on x86_64, aarch64, armv7, and i686 at opt-levels 1,
+  2, 3, s, and z: every integer shape (`u8` to `u128`, signed and unsigned, `NonZero`, a hull assumed by
+  `assert_unchecked`) and float `lt`, `le`, and `gt` compile alike; float `ge` costs 3→8 instructions on aarch64 at 1
+  and s, 3→6 at z, and 5→11 on armv7 at 1, s, and z. A derived `PartialOrd` (only `partial_cmp`) measures the same,
+  and a derived `Ord`'s `cmp` matches the raw `cmp`. The explicit methods are identical to the raw comparison on all
+  four assembly targets (ADR 0040). The decision's first measurement (3→8 on aarch64, 8→15 on armv7) did not record
+  the kind. `test_partial_ord_asm.rs` (case `partial_ord`) fails once LLVM folds the float `ge` on those targets.
 - Marking `Result`-returning functions `#[must_use]` as well, measured on expanded examples, raises
   `clippy::double_must_use`.
 
 ## Rejected alternatives
 
-- **Default `PartialOrd` methods through `partial_cmp`.** Costs instructions at the small opt-levels (Evidence).
-- **Explicit methods for floats only.** "One shape; protects ints from future LLVM changes."
-- **`#[derive(Eq)]`.** Not const-capable; adds generic bounds.
+- **Default `PartialOrd` methods through `partial_cmp` for floats on AArch64 and ARM.** Costs instructions at the small
+  opt-levels (Evidence).
+- **Explicit methods for every kind and target** ("one shape; protects ints from future LLVM changes"). Implemented
+  first; the explicit methods kept typekin from core's derives, which bring `derive_const` and the compiler's own
+  handling of derived comparisons, and integers no longer need them (Evidence).
+- **A hand-written `Eq` everywhere.** Recorded first because a derive could not emit `const impl` and would bound the
+  generic parameters; `derive_const` emits the former, and generic wrappers keep the hand-written impl.
 - **Same-type comparison only as the wrapper's own `Rel` friend** (one generic `impl<T: Rel> PartialEq<T>` covering
   `Self`). Implemented first and replaced for non-generic wrappers: a downstream crate had to guard `HUB_STATUS_TIMEOUT`
   instead of matching it, since only a derived `PartialEq` makes a constant a pattern.
@@ -160,8 +184,9 @@ choices look like simplifiable boilerplate; this records why they are not. The i
 
 ## Consequences
 
-- Removing the four `PartialOrd` methods or switching `Eq` to a derive is a regression, not a cleanup; the assembly
-  fixtures catch the former.
+- Writing out the float `PartialOrd` methods on AArch64 and ARM is kept only while `test_partial_ord_asm.rs` passes;
+  when it fails, drop them (`explicit_float_order`). Deriving where typekin can is the default; replacing a derive with
+  a hand-written impl is a regression, not a cleanup.
 - The inline deviations above (text `Debug`, bitflag value `Display`) are inconsistent with the stated policy;
   unresolved.
 - A bitflag value's `Display` is not interchangeable with its integer's.

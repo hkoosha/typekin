@@ -21,6 +21,7 @@ mod seq_point {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     impl<D: Direction> Copy for SeqPoint<D> {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -33,6 +34,7 @@ mod seq_point {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl<D: Direction> Clone for SeqPoint<D> {
         #[inline(always)]
@@ -54,6 +56,7 @@ mod seq_point {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         impl<D: Direction> SeqPoint<D> {
             const TYPEKIN_LAYOUT_ASSERT: () = {
@@ -708,6 +711,7 @@ mod seq_offset {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     impl<D: Direction> Copy for SeqOffset<D> {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -720,6 +724,7 @@ mod seq_offset {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl<D: Direction> Clone for SeqOffset<D> {
         #[inline(always)]
@@ -741,6 +746,7 @@ mod seq_offset {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         impl<D: Direction> SeqOffset<D> {
             const TYPEKIN_LAYOUT_ASSERT: () = {

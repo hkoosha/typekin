@@ -100,26 +100,46 @@ const FMT_TRAITS: [(IntegralFlag, &str); 5] = [
     (IntegralFlag::FmtHexUpper, "UpperHex"),
 ];
 
+/// One impl's `cfg` attribute (empty where the impl holds everywhere) and
+/// its methods.
+type Gated = (TokenStream, TokenStream);
+
+/// The targets where a float's `PartialOrd` methods stay written out
+/// rather than derived or forwarded to the runtime (ADR 0019). Core's
+/// default `ge` goes through `partial_cmp`, which LLVM does not fold back
+/// into one comparison for floats on AArch64 and ARM at opt-levels 1, s,
+/// and z (3 against 8 instructions on AArch64, 5 against 11 on ARMv7).
+/// Integers, and floats on every other target, compile alike either way.
+/// `test_partial_ord_asm.rs` fails once LLVM folds it; then this can go.
+pub(crate) fn explicit_float_order() -> TokenStream {
+    return quote! { any(target_arch = "aarch64", target_arch = "arm") };
+}
+
 impl Maker {
     /// The integral `core::fmt` traits.
     pub(crate) fn make_fmt(&self) -> TokenStream {
         return self.make_fmt_traits(&FMT_TRAITS);
     }
 
-    /// One impl of `path(R)` for each `Rel` friend `R`, with `body(R, raw)`,
-    /// `raw` being the friend's raw value of `rhs`. Each impl names its
-    /// friend, never a parameter: a caller's own comparison with another
-    /// type overlaps none of them (ADR 0020). The friend's seal impl is
-    /// `[const]` under `is_konst`, as its conversion must be. Only a friend
-    /// that names the target's parameters (the generic wrapper itself) is
-    /// bounded on its seal and `Copy`, so its impls exist where those hold;
-    /// a concrete friend's bound would name no parameter, and its seal impl
-    /// and `assert_copy` already decide it.
+    /// One impl of `path(R)` for each `Rel` friend `R`, once per form of
+    /// `forms(R, raw)` (a `cfg` attribute and the impl's methods), `raw`
+    /// being the friend's raw value of `rhs`. Each impl names its friend,
+    /// never a parameter: a caller's own comparison with another type
+    /// overlaps none of them (ADR 0020). The friend's seal impl is
+    /// `[const]` under `is_konst`, as its conversion must be. A friend that
+    /// names the target's parameters (the generic wrapper itself) is
+    /// bounded on its seal and `Copy`, so its impls exist where those hold.
+    /// A concrete friend is bounded on `Copy` alone: the bound names no
+    /// parameter, and without `Copy` it is false, which makes the impl
+    /// ill-formed, so rustc reports the missing `Copy` (as `assert_copy`
+    /// does at the declaration) and skips borrow-checking the body, whose
+    /// `*__rhs` would add a "cannot move out of a shared reference". Its
+    /// seal bound would hold or fail with the seal impl, so it is left out.
     fn impl_rel_friends(
         &self,
         is_konst: bool,
         path: impl Fn(&TokenStream) -> TokenStream,
-        body: impl Fn(&TokenStream, &TokenStream) -> TokenStream,
+        forms: impl Fn(&TokenStream, &TokenStream) -> Vec<Gated>,
     ) -> TokenStream {
         let seal = self.ctx.friends.seal_with_arguments();
         let conversion = self.ctx.friends.conversion();
@@ -135,22 +155,23 @@ impl Maker {
             let raw = quote! { <#rhs_ty as #seal>::#conversion(*__rhs) };
             let generic = self.target.has_generics()
                 && self.target.uses_generic_names(rhs_ty.clone());
-            let predicates: Vec<syn::WherePredicate> = match generic {
-                true => vec![
-                    parse_quote! {
-                        #rhs_ty: #bound + ::core::marker::Copy
-                    },
-                ],
-                false => Vec::new(),
+            let predicate: syn::WherePredicate = match generic {
+                true => parse_quote! {
+                    #rhs_ty: #bound + ::core::marker::Copy
+                },
+                false => parse_quote! { #rhs_ty: ::core::marker::Copy },
             };
-            self.append_trait_with(
-                is_konst,
-                &[],
-                &predicates,
-                path(&rhs_ty),
-                body(&rhs_ty, &raw),
-                &mut stream,
-            );
+            for (cfg, body) in forms(&rhs_ty, &raw) {
+                stream.extend(cfg);
+                self.append_trait_with(
+                    is_konst,
+                    &[],
+                    std::slice::from_ref(&predicate),
+                    path(&rhs_ty),
+                    body,
+                    &mut stream,
+                );
+            }
         }
         return stream;
     }
@@ -877,8 +898,25 @@ impl Maker {
         );
     }
 
+    /// Whether the declaration derives the same-type comparison `flag`
+    /// (`Cfg::derived_comparison`), so no impl of it is written.
+    fn derived(
+        &self,
+        flag: IntegralFlag,
+    ) -> bool {
+        return self
+            .ctx
+            .cfg
+            .derived_comparison(self.target.has_generics(), flag)
+            .is_some();
+    }
+
+    /// `Eq` where the declaration does not derive it: a float, and a
+    /// wrapper that compares with itself as a `Rel` friend.
     pub(crate) fn make_eq(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Eq) {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Eq)
+            || self.derived(IntegralFlag::Eq)
+        {
             return TokenStream::new();
         }
 
@@ -886,8 +924,6 @@ impl Maker {
             Konsts::Eq,
             Konsts::Comparison,
         ]);
-        // Not a derive: a derive cannot emit `const impl` under `konst`,
-        // and it would bound the generic parameters.
         return self.impl_trait(
             is_konst,
             quote! { ::core::cmp::Eq },
@@ -895,8 +931,12 @@ impl Maker {
         );
     }
 
+    /// `Ord` where the declaration does not derive it: a float, and a
+    /// wrapper whose ordering is not structural (`Cfg::structural_ord`).
     pub(crate) fn make_ord(&self) -> TokenStream {
-        if !self.ctx.cfg.flags.has(IntegralFlag::Ord) {
+        if !self.ctx.cfg.flags.has(IntegralFlag::Ord)
+            || self.derived(IntegralFlag::Ord)
+        {
             return TokenStream::new();
         }
 
@@ -1451,7 +1491,7 @@ impl Maker {
             is_konst,
             |rhs_ty| quote! { ::core::cmp::PartialEq<#rhs_ty> },
             |rhs_ty, raw| {
-                return quote! {
+                let body = quote! {
                     #[inline(always)]
                     fn eq(
                         &self,
@@ -1462,12 +1502,15 @@ impl Maker {
                         return __lhs == __rhs;
                     }
                 };
+                return vec![(TokenStream::new(), body)];
             },
         );
     }
 
-    /// `PartialOrd<R>` for every `Rel` friend `R`, and for the wrapper itself
-    /// where its `==` is structural, and it is no `Rel` friend.
+    /// `PartialOrd<R>` for every `Rel` friend `R`, and same-type
+    /// `PartialOrd` where `==` is structural (the wrapper is then no `Rel`
+    /// friend) and the declaration does not derive it: ordering is not
+    /// structural, or a float on the targets of `explicit_float_order`.
     pub(crate) fn make_partial_ord(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::PartialOrd) {
             return TokenStream::new();
@@ -1482,33 +1525,94 @@ impl Maker {
         let friends = self.impl_rel_friends(
             is_konst,
             |rhs_ty| quote! { ::core::cmp::PartialOrd<#rhs_ty> },
-            |rhs_ty, raw| Self::partial_ord_body(rhs_ty, &lhs, raw),
+            |rhs_ty, raw| {
+                return self.partial_ord_forms(
+                    rhs_ty,
+                    Self::partial_ord_body(rhs_ty, &lhs, raw),
+                    |compare| {
+                        quote! { <Self as #compare>::compare_friend(self, __rhs) }
+                    },
+                );
+            },
         );
-        let same =
-            self.ctx
-                .cfg
-                .structural_eq(self.target.has_generics())
-                .then(|| {
-                    return self.impl_trait(
-                        is_konst,
-                        quote! { ::core::cmp::PartialOrd },
-                        Self::partial_ord_body(
-                            &quote! { Self },
-                            &lhs,
-                            &quote! { #raw_fn(*__rhs) },
-                        ),
-                    );
-                });
+        let explicit = Self::partial_ord_body(
+            &quote! { Self },
+            &lhs,
+            &quote! { #raw_fn(*__rhs) },
+        );
+        let structural = self.ctx.cfg.structural_eq(self.target.has_generics());
+        let same = match (structural, self.derived(IntegralFlag::PartialOrd)) {
+            (false, _) => Vec::new(),
+            (true, true) => match self.num {
+                Num::Int(_) => Vec::new(),
+                Num::Float(_) => {
+                    let targets = explicit_float_order();
+                    vec![(quote! { #[cfg(#targets)] }, explicit)]
+                }
+            },
+            (true, false) => {
+                self.partial_ord_forms(&quote! { Self }, explicit, |compare| {
+                    quote! { <Self as #compare>::compare(self, __rhs) }
+                })
+            }
+        };
+        let same = same.into_iter().map(|(cfg, body)| {
+            let it = self.impl_trait(
+                is_konst,
+                quote! { ::core::cmp::PartialOrd },
+                body,
+            );
+            return quote! { #cfg #it };
+        });
         return quote! {
             #friends
-            #same
+            #(#same)*
+        };
+    }
+
+    /// The forms of one `PartialOrd` impl with `rhs` on the right, each a
+    /// `cfg` attribute and the impl's methods: `explicit`, written out
+    /// (`partial_ord_body`); or under `rt`, `partial_cmp` returning
+    /// `forward(compare)`, a call of the runtime's `Compare<Token>`, beside
+    /// core's default `lt`, `le`, `gt`, and `ge`, as the operators forward
+    /// to the runtime. A float keeps `explicit` on the targets of
+    /// `explicit_float_order` and forwards elsewhere.
+    fn partial_ord_forms(
+        &self,
+        rhs: &TokenStream,
+        explicit: TokenStream,
+        forward: impl FnOnce(&TokenStream) -> TokenStream,
+    ) -> Vec<Gated> {
+        let Some(runtime) = self.ctx.friends.runtime()
+        else {
+            return vec![(TokenStream::new(), explicit)];
+        };
+        let call = forward(&runtime.tokened("Compare"));
+        let forwarded = quote! {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                __rhs: &#rhs,
+            ) -> ::core::option::Option<::core::cmp::Ordering> {
+                return #call;
+            }
+        };
+        return match self.num {
+            Num::Int(_) => vec![(TokenStream::new(), forwarded)],
+            Num::Float(_) => {
+                let targets = explicit_float_order();
+                vec![
+                    (quote! { #[cfg(#targets)] }, explicit),
+                    (quote! { #[cfg(not(#targets))] }, forwarded),
+                ]
+            }
         };
     }
 
     /// `PartialOrd<#rhs>`'s methods, `#lhs` against `#rhs_raw` as raw
-    /// values: `partial_cmp`, and `lt`, `le`, `gt`, and `ge` written out.
-    /// The defaults go through `partial_cmp`; for floats LLVM does not fold
-    /// that back into one comparison.
+    /// values: `partial_cmp`, and `lt`, `le`, `gt`, and `ge` written out,
+    /// where core's defaults would cost instructions
+    /// (`explicit_float_order`).
     fn partial_ord_body(
         rhs: &TokenStream,
         lhs: &TokenStream,
@@ -1587,15 +1691,25 @@ impl Maker {
                 Konsts::PartialOrd,
                 Konsts::Comparison,
             ]);
-            return self.impl_on_primitive(
-                is_konst,
-                quote! { ::core::cmp::PartialOrd<#ty> },
-                Self::partial_ord_body(
-                    ty,
-                    &quote! { *self },
-                    &quote! { #raw_fn(*__rhs) },
-                ),
+            let explicit = Self::partial_ord_body(
+                ty,
+                &quote! { *self },
+                &quote! { #raw_fn(*__rhs) },
             );
+            let forms = self.partial_ord_forms(ty, explicit, |compare| {
+                quote! { <#ty as #compare>::compare_raw_left(self, __rhs) }
+            });
+            return forms
+                .into_iter()
+                .map(|(cfg, body)| {
+                    let it = self.impl_on_primitive(
+                        is_konst,
+                        quote! { ::core::cmp::PartialOrd<#ty> },
+                        body,
+                    );
+                    return quote! { #cfg #it };
+                })
+                .collect::<TokenStream>();
         });
         return quote! {
             #eq

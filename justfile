@@ -10,7 +10,7 @@ macros := "typekin-macros"
 baseline := "nightly-2026-12-14"
 nightly := env("TYPEKIN_NIGHTLY", "nightly")
 export RUST_BACKTRACE := 'full'
-export RUSTFLAGS := '-Zmacro-backtrace'
+# export RUSTFLAGS := '-Zmacro-backtrace'
 
 [group("z")]
 [private]

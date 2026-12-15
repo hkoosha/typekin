@@ -16,6 +16,9 @@ mod my_u32 {
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
     #[derive_const(::core::cmp::PartialEq)]
+    #[derive_const(::core::cmp::Eq)]
+    #[derive_const(::core::cmp::PartialOrd)]
+    #[derive_const(::core::cmp::Ord)]
     pub struct MyU32(u32);
 
     #[allow(dead_code)]
@@ -29,6 +32,7 @@ mod my_u32 {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         #[allow(unused_imports)]
         use super::*;
@@ -1276,16 +1280,6 @@ mod my_u32 {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        const impl Eq for MyU32 {}
-        const impl Ord for MyU32 {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         const impl AddRhs for MyU32 {
             type Output = MyU32;
             #[inline(always)]
@@ -2141,7 +2135,10 @@ mod my_u32 {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        const impl PartialEq<u32> for MyU32 {
+        const impl PartialEq<u32> for MyU32
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2152,7 +2149,10 @@ mod my_u32 {
                 return lhs == rhs;
             }
         }
-        const impl PartialOrd<u32> for MyU32 {
+        const impl PartialOrd<u32> for MyU32
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2189,45 +2189,6 @@ mod my_u32 {
                 rhs: &u32,
             ) -> bool {
                 return Self::raw(*self) >= <u32 as Seal>::conv_my_u32(*rhs);
-            }
-        }
-        const impl PartialOrd for MyU32 {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for MyU32 {

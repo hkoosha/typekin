@@ -6,7 +6,13 @@ use std::sync::Arc;
 #[doc(hidden)]
 mod my_tag {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     pub struct MyTag(String);
 
     #[doc(hidden)]
@@ -380,15 +386,6 @@ mod my_tag {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for MyTag {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for MyTag {
             #[inline(always)]
             fn eq(
@@ -405,25 +402,6 @@ mod my_tag {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for MyTag {}
-        impl PartialOrd for MyTag {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for MyTag {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<MyTag> for String {
@@ -611,7 +589,14 @@ const _: fn(MyTag) -> String = MyTag::into_inner;
 #[doc(hidden)]
 mod my_stage {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone, ::core::marker::Copy)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     #[doc = " Text borrowed for `\'static`: `Copy`, and `try_make` and the literal"]
     #[doc = " macro work in constants."]
     pub struct MyStage(&'static str);
@@ -844,15 +829,6 @@ mod my_stage {
                 return core::hash::Hash::hash(self.0, state);
             }
         }
-        impl PartialEq for MyStage {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0 == that.0;
-            }
-        }
         impl PartialEq<str> for MyStage {
             #[inline(always)]
             fn eq(
@@ -869,25 +845,6 @@ mod my_stage {
                 that: &&str,
             ) -> bool {
                 return self.0 == *that;
-            }
-        }
-        impl Eq for MyStage {}
-        impl PartialOrd for MyStage {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for MyStage {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.cmp(that.0);
             }
         }
         impl From<MyStage> for &'static str {
@@ -933,7 +890,13 @@ pub const DRAFT: MyStage = my_stage!("draft");
 #[doc(hidden)]
 mod my_label {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     #[doc = " Text in a shared allocation: a clone does not copy it."]
     pub struct MyLabel(std::sync::Arc<str>);
 
@@ -1168,15 +1131,6 @@ mod my_label {
                 return core::hash::Hash::hash(&*self.0, state);
             }
         }
-        impl PartialEq for MyLabel {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return &*self.0 == &*that.0;
-            }
-        }
         impl PartialEq<str> for MyLabel {
             #[inline(always)]
             fn eq(
@@ -1193,25 +1147,6 @@ mod my_label {
                 that: &&str,
             ) -> bool {
                 return &*self.0 == *that;
-            }
-        }
-        impl Eq for MyLabel {}
-        impl PartialOrd for MyLabel {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for MyLabel {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return (&*self.0).cmp(&*that.0);
             }
         }
         impl From<MyLabel> for std::sync::Arc<str> {

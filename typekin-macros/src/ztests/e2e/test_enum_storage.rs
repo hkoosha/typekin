@@ -168,6 +168,32 @@ mod construction {
     }
 }
 
+/// The derived comparisons compare the storage enum in variant order, the
+/// order of the raw values, also across zero on a signed type.
+#[cfg(test)]
+mod ordering {
+    use super::*;
+
+    #[test]
+    fn signed_enum_storage_orders_by_value() {
+        let negative = Around::try_make(-2).unwrap();
+        let positive = Around::try_make(1).unwrap();
+
+        assert!(negative < positive, "{negative:?} < {positive:?}");
+        assert_eq!(negative.cmp(&positive), core::cmp::Ordering::Less);
+        assert_eq!(negative.max(positive), positive);
+    }
+
+    #[test]
+    fn signed_narrow_storage_orders_by_value() {
+        let negative = Tilt::try_make(-100).unwrap();
+        let positive = Tilt::try_make(50).unwrap();
+
+        assert!(negative < positive, "{negative:?} < {positive:?}");
+        assert_eq!(negative.cmp(&positive), core::cmp::Ordering::Less);
+    }
+}
+
 /// A value outside the hull never reaches enum storage: validating paths
 /// reject it, and paths that skip validation fail at the storage.
 #[cfg(test)]

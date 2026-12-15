@@ -38,7 +38,12 @@ fn check_user_name(value: &str) -> Result<(), NameReason> {
 mod interval_ms {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `200..=60000`, storage = `NonZeroU32`"]
     pub struct IntervalMs(core::num::NonZeroU32);
@@ -174,6 +179,7 @@ mod interval_ms {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<IntervalMs>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -1699,16 +1705,6 @@ mod interval_ms {
                 );
             }
         }
-        impl Eq for IntervalMs {}
-        impl Ord for IntervalMs {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for IntervalMs {
             type Output = IntervalMs;
             #[inline(always)]
@@ -2641,7 +2637,10 @@ mod interval_ms {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for IntervalMs {
+        impl PartialEq<u32> for IntervalMs
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2652,7 +2651,10 @@ mod interval_ms {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for IntervalMs {
+        impl PartialOrd<u32> for IntervalMs
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2695,45 +2697,6 @@ mod interval_ms {
                     >= <u32 as Seal>::conv_interval_ms(*rhs);
             }
         }
-        impl PartialOrd for IntervalMs {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for IntervalMs {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -2753,7 +2716,12 @@ pub use interval_ms::interval_ms;
 mod retry_limit {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..=10`, storage = `#[repr(u8)]` enum"]
     pub struct RetryLimit(RetryLimitStorage);
@@ -2765,6 +2733,8 @@ mod retry_limit {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(u8)]
     enum RetryLimitStorage {
@@ -2919,6 +2889,7 @@ mod retry_limit {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<RetryLimit>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -4303,16 +4274,6 @@ mod retry_limit {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for RetryLimit {}
-        impl Ord for RetryLimit {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for RetryLimit {
             type Output = RetryLimit;
             #[inline(always)]
@@ -5245,7 +5206,10 @@ mod retry_limit {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for RetryLimit {
+        impl PartialEq<u8> for RetryLimit
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5256,7 +5220,10 @@ mod retry_limit {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for RetryLimit {
+        impl PartialOrd<u8> for RetryLimit
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5297,45 +5264,6 @@ mod retry_limit {
                     >= <u8 as Seal>::conv_retry_limit(*rhs);
             }
         }
-        impl PartialOrd for RetryLimit {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for RetryLimit {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -5355,7 +5283,12 @@ pub use retry_limit::retry_limit;
 mod gauge {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `..=1000`, storage = `u32`"]
     pub struct Gauge(u32);
@@ -5439,6 +5372,7 @@ mod gauge {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Gauge>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -6452,16 +6386,6 @@ mod gauge {
                 );
             }
         }
-        impl Eq for Gauge {}
-        impl Ord for Gauge {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
@@ -7151,7 +7075,10 @@ mod gauge {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for Gauge {
+        impl PartialEq<u32> for Gauge
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -7162,7 +7089,10 @@ mod gauge {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for Gauge {
+        impl PartialOrd<u32> for Gauge
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -7201,45 +7131,6 @@ mod gauge {
                 return Self::raw(*self) >= <u32 as Seal>::conv_gauge(*rhs);
             }
         }
-        impl PartialOrd for Gauge {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for Gauge {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -7256,7 +7147,13 @@ pub use gauge::GaugeParseError;
 #[doc(hidden)]
 mod slug {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     pub struct Slug(String);
 
     #[doc = " Why a [`Slug`] could not be built."]
@@ -7551,15 +7448,6 @@ mod slug {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for Slug {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for Slug {
             #[inline(always)]
             fn eq(
@@ -7576,25 +7464,6 @@ mod slug {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for Slug {}
-        impl PartialOrd for Slug {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for Slug {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<Slug> for String {
@@ -7663,7 +7532,13 @@ const _: fn(Slug) -> String = Slug::into_inner;
 #[doc(hidden)]
 mod username {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     pub struct Username(String);
 
     #[allow(unused_imports)]
@@ -7975,15 +7850,6 @@ mod username {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for Username {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for Username {
             #[inline(always)]
             fn eq(
@@ -8000,25 +7866,6 @@ mod username {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for Username {}
-        impl PartialOrd for Username {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for Username {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<Username> for String {

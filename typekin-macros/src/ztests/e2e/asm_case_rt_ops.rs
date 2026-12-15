@@ -290,6 +290,51 @@ pub fn wrapped_rt_ops_produced_mul(
     return lhs * rhs;
 }
 
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn raw_rt_ops_friend_ge(
+    lhs: u16,
+    rhs: u16,
+) -> bool {
+    return lhs >= rhs;
+}
+
+/// `PartialOrd<u16>` forwards `partial_cmp` to the runtime's `Compare`;
+/// `>=` is core's default.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn wrapped_rt_ops_friend_ge(
+    lhs: OpsLevel,
+    rhs: u16,
+) -> bool {
+    return lhs >= rhs;
+}
+
+/// Negated, so its body differs from `my_f64`'s `>=`.
+#[allow(
+    clippy::neg_cmp_op_on_partial_ord,
+    reason = "the wrapped probe it is compared with negates the same way"
+)]
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn raw_rt_ops_float_friend_ge(
+    lhs: f64,
+    rhs: f64,
+) -> bool {
+    return !(lhs >= rhs);
+}
+
+/// Forwarded as above, except on AArch64 and ARM, where the float's
+/// `PartialOrd` writes `ge` out.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub fn wrapped_rt_ops_float_friend_ge(
+    lhs: OpsShare,
+    rhs: f64,
+) -> bool {
+    return !(lhs >= rhs);
+}
+
 pub fn main() {
     let (low, high) = (
         OpsLevel::try_make(300).unwrap(),
@@ -326,4 +371,10 @@ pub fn main() {
     assert_eq!(wrapped_rt_ops_reported_add(gauge, gauge), Err(Some(120)));
     assert_eq!(raw_rt_ops_produced_mul(10, 3), 30);
     assert_eq!(wrapped_rt_ops_produced_mul(mark, mark), 100);
+    assert!(raw_rt_ops_friend_ge(900, 300));
+    assert!(wrapped_rt_ops_friend_ge(high, 300));
+    assert!(!wrapped_rt_ops_friend_ge(low, 900));
+    assert!(raw_rt_ops_float_friend_ge(0.25, 0.5));
+    assert!(wrapped_rt_ops_float_friend_ge(share, 0.5));
+    assert!(!wrapped_rt_ops_float_friend_ge(share, 0.25));
 }

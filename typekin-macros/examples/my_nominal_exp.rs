@@ -8,7 +8,10 @@
 mod port {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
     )]
     pub(super) struct Port(u16);
 
@@ -23,6 +26,7 @@ mod port {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Port>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -153,7 +157,6 @@ mod port {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for Port {}
         impl core::fmt::Display for Port {
             #[inline(always)]
             fn fmt(
@@ -177,7 +180,10 @@ use port::Port;
 mod echo_id {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
     )]
     pub(super) struct EchoId(u16);
 
@@ -192,6 +198,7 @@ mod echo_id {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<EchoId>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -322,7 +329,6 @@ mod echo_id {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for EchoId {}
         impl typekin::proof::Published for EchoId {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -336,7 +342,10 @@ use echo_id::EchoId;
 mod header_words {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
     )]
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
     #[doc = "\n\ndomain = `5..=15`, storage = `#[repr(u8)]` enum"]
@@ -438,6 +447,7 @@ mod header_words {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<HeaderWords>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -601,7 +611,6 @@ mod header_words {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for HeaderWords {}
         impl typekin::proof::Published for HeaderWords {
             type Trust = typekin::proof::VouchedBy<Self>;
         }

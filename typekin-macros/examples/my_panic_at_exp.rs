@@ -5,7 +5,12 @@
 mod percent {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Percent(PercentStorage);
@@ -17,6 +22,8 @@ mod percent {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(u8)]
     enum PercentStorage {
@@ -142,6 +149,7 @@ mod percent {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Percent>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -1167,16 +1175,6 @@ mod percent {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for Percent {}
-        impl Ord for Percent {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Percent {
             type Output = Result<Percent, Option<u8>>;
             #[inline(always)]
@@ -1882,7 +1880,10 @@ mod percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Percent {
+        impl PartialEq<u8> for Percent
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1893,7 +1894,10 @@ mod percent {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Percent {
+        impl PartialOrd<u8> for Percent
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -1932,45 +1936,6 @@ mod percent {
                 return Self::raw(*self) >= <u8 as Seal>::conv_percent(*rhs);
             }
         }
-        impl PartialOrd for Percent {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for Percent {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -1984,7 +1949,12 @@ use percent::Percent;
 mod count {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     pub(super) struct Count(u8);
 
@@ -1999,6 +1969,7 @@ mod count {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Count>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -2891,16 +2862,6 @@ mod count {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for Count {}
-        impl Ord for Count {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Count {
             type Output = Result<Count, Option<u8>>;
             #[inline(always)]
@@ -3512,7 +3473,10 @@ mod count {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Count {
+        impl PartialEq<u8> for Count
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -3523,7 +3487,10 @@ mod count {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Count {
+        impl PartialOrd<u8> for Count
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -3562,45 +3529,6 @@ mod count {
                 return Self::raw(*self) >= <u8 as Seal>::conv_count(*rhs);
             }
         }
-        impl PartialOrd for Count {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for Count {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -3614,7 +3542,12 @@ use count::Count;
 mod permille {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `..=1000`, storage = `u16`"]
     pub(super) struct Permille(u16);
@@ -3630,6 +3563,7 @@ mod permille {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         #[allow(unused_imports)]
         use super::*;
@@ -5123,16 +5057,6 @@ mod permille {
                 );
             }
         }
-        impl Eq for Permille {}
-        impl Ord for Permille {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Permille {
             type Output = Result<Permille, Option<u16>>;
             #[inline(always)]
@@ -5822,7 +5746,10 @@ mod permille {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Permille {
+        impl PartialEq<u16> for Permille
+        where
+            u16: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5833,7 +5760,10 @@ mod permille {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Permille {
+        impl PartialOrd<u16> for Permille
+        where
+            u16: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5870,45 +5800,6 @@ mod permille {
                 rhs: &u16,
             ) -> bool {
                 return Self::raw(*self) >= <u16 as Seal>::conv_permille(*rhs);
-            }
-        }
-        impl PartialOrd for Permille {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for Permille {

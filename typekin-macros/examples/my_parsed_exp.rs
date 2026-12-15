@@ -10,7 +10,13 @@ fn nonzero_port(value: &str) -> bool {
 #[doc(hidden)]
 mod bind_address {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     pub struct BindAddress(String);
 
     #[allow(unused_imports)]
@@ -331,15 +337,6 @@ mod bind_address {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for BindAddress {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for BindAddress {
             #[inline(always)]
             fn eq(
@@ -356,25 +353,6 @@ mod bind_address {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for BindAddress {}
-        impl PartialOrd for BindAddress {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for BindAddress {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<BindAddress> for String {

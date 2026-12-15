@@ -21,6 +21,7 @@ use crate::integral::flags::{
     IntegralFlag,
     IntegralFlags,
 };
+use crate::integral::impls::explicit_float_order;
 use crate::integral::profile::{
     Arithmetic,
     Profile,
@@ -64,6 +65,7 @@ use crate::zmachinery::zz_lib::{
     Named,
     Site,
     ValidationCfg,
+    derive_attr,
 };
 use crate::zmachinery::zz_lit::LitCfg;
 use crate::zmachinery::zz_quote::quote;
@@ -91,6 +93,14 @@ pub(crate) enum Kind {
     Int,
     Float,
 }
+
+/// The same-type comparison traits, in derive order.
+const COMPARISONS: [IntegralFlag; 4] = [
+    IntegralFlag::PartialEq,
+    IntegralFlag::Eq,
+    IntegralFlag::PartialOrd,
+    IntegralFlag::Ord,
+];
 
 /// What generated code may still panic on: `Nothing` under the `checked`
 /// profile, else `Anything`.
@@ -586,23 +596,101 @@ impl Cfg {
         return !generic && self.storage_span(Storage::Pattern).is_none();
     }
 
-    /// `#[derive(PartialEq)]` (`derive_const` where `==` is const) when
-    /// same-type `==` is structural.
-    pub(crate) fn derive_partial_eq(
+    /// Whether same-type ordering is structural too, so that `PartialOrd`
+    /// (and on integers `Ord`) derives: `==` is, and the stored field
+    /// orders as the raw value does. Niche storage encodes the value, so
+    /// its order is not the raw order.
+    pub(crate) fn structural_ord(
         &self,
         generic: bool,
+    ) -> bool {
+        return self.structural_eq(generic)
+            && self.storage_span(Storage::Niche).is_none();
+    }
+
+    /// The `derive` (`derive_const` where the trait is const) of the
+    /// same-type comparison `flag` (`PartialEq`, `Eq`, `PartialOrd`, `Ord`)
+    /// where typekin derives it: `PartialEq` and `Eq` where `==` is
+    /// structural, `PartialOrd` and `Ord` where ordering is
+    /// (`structural_ord`). A float has no `Eq` or `Ord` to derive, and
+    /// derives `PartialOrd` only off the targets of
+    /// `impls::explicit_float_order`, where its methods are written out.
+    pub(crate) fn derived_comparison(
+        &self,
+        generic: bool,
+        flag: IntegralFlag,
     ) -> Option<TokenStream> {
-        if !self.structural_eq(generic) {
+        let float = self.kind == Kind::Float;
+        let (structural, group, path) = match flag {
+            IntegralFlag::PartialEq => (
+                self.structural_eq(generic),
+                Konsts::PartialEq,
+                quote! { ::core::cmp::PartialEq },
+            ),
+            IntegralFlag::Eq => (
+                self.structural_eq(generic) && !float,
+                Konsts::Eq,
+                quote! { ::core::cmp::Eq },
+            ),
+            IntegralFlag::PartialOrd => (
+                self.structural_ord(generic),
+                Konsts::PartialOrd,
+                quote! { ::core::cmp::PartialOrd },
+            ),
+            IntegralFlag::Ord => (
+                self.structural_ord(generic) && !float,
+                Konsts::Ord,
+                quote! { ::core::cmp::Ord },
+            ),
+            _ => unreachable!("`{}` is no comparison", flag.name()),
+        };
+        if !structural || !self.flags.has(flag) {
             return None;
         }
         let is_konst = self.konst_for(&[
-            Konsts::PartialEq,
+            group,
             Konsts::Comparison,
         ]);
-        return Some(Konst::derive_when(
-            is_konst,
-            quote! { ::core::cmp::PartialEq },
-        ));
+        let meta = Konst::derive_meta(is_konst, path);
+        if float && flag == IntegralFlag::PartialOrd {
+            let targets = explicit_float_order();
+            return Some(quote! { #[cfg_attr(not(#targets), #meta)] });
+        }
+        return Some(quote! { #[#meta] });
+    }
+
+    /// Every same-type comparison typekin derives on the declaration
+    /// (`derived_comparison`).
+    pub(crate) fn derive_comparisons(
+        &self,
+        generic: bool,
+    ) -> TokenStream {
+        return COMPARISONS
+            .iter()
+            .filter_map(|it| self.derived_comparison(generic, *it))
+            .collect();
+    }
+
+    /// The comparisons enum storage's enum derives: the wrapper's own,
+    /// whose derives compare the enum, and `PartialEq` and `Eq` always,
+    /// for the wrapper's other traits, which compare it as well.
+    pub(crate) fn storage_comparisons(&self) -> TokenStream {
+        return COMPARISONS
+            .iter()
+            .filter_map(|it| {
+                return self.derived_comparison(false, *it).or_else(|| {
+                    return match it {
+                        IntegralFlag::PartialEq => {
+                            Some(derive_attr(quote! { ::core::cmp::PartialEq }))
+                        }
+                        IntegralFlag::Eq => {
+                            Some(derive_attr(quote! { ::core::cmp::Eq }))
+                        }
+                        _ => None,
+                    };
+                });
+            })
+            .collect();
     }
 
     /// Build slots only for actual operands, after `fix_friendship` has

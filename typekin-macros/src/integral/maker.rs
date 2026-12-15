@@ -134,7 +134,6 @@ pub(crate) fn ekran(
     attr.derived_default = take_derive(&mut item.attrs, StdTrait::Default)?;
     let mut envelope = Envelope::new(&*attr, &item, &item.vis);
     let target = IntegralTarget::new(item.ident.clone(), item.generics.clone());
-    let attributes = declaration_attributes(&attr, &target);
     let field = value_field(&item)?;
     let raw = value_type(attr.kind, field)?;
     let field_visibility = field.vis.clone();
@@ -149,6 +148,7 @@ pub(crate) fn ekran(
     let storage = storage_plan(&mut attr, &target, raw)?;
     value_privacy(&mut attr, &target, &storage, &field_visibility)?;
     check_attributes(&item, &LINT_ATTRIBUTES, &ITEM_ATTRS, attr.flags)?;
+    let attributes = declaration_attributes(&attr, &target);
 
     envelope.prepare(&mut item, attr.tree.as_ref())?;
     envelope.callers(attr.callers());
@@ -172,9 +172,7 @@ pub(crate) fn ekran(
     let _emission = envelope.emission();
     let storage_enum = storage.declaration(
         &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
-        &attr
-            .derive_partial_eq(false)
-            .unwrap_or_else(|| derive_attr(quote! { ::core::cmp::PartialEq })),
+        &attr.storage_comparisons(),
     );
     let (impl_generics, where_clause) = target.impl_header(&[], &[]);
     let target_ty = target.ty();
@@ -214,7 +212,8 @@ pub(crate) fn ekran(
 
 /// `repr(transparent)`, `derive(Copy)`, the (possibly const) `Clone`
 /// derive of a declaration typekin can derive them on
-/// (`Cfg::derives_copy_clone`), and its structural `PartialEq`.
+/// (`Cfg::derives_copy_clone`), and its structural comparisons
+/// (`Cfg::derive_comparisons`).
 fn declaration_attributes(
     cfg: &Cfg,
     target: &IntegralTarget,
@@ -227,8 +226,8 @@ fn declaration_attributes(
     let derive_clone: Option<TokenStream> =
         (cfg.flags.has(IntegralFlag::Clone) && derived)
             .then(|| cfg.wide.konst.derive(quote! { ::core::clone::Clone }));
-    let derive_eq = cfg.derive_partial_eq(target.has_generics());
-    return quote! { #repr #derive_copy #derive_clone #derive_eq };
+    let comparisons = cfg.derive_comparisons(target.has_generics());
+    return quote! { #repr #derive_copy #derive_clone #comparisons };
 }
 
 /// The single unnamed value field of an integral declaration.

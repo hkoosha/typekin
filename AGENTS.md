@@ -446,8 +446,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   friend protocol emits each capability trait where something uses it (a friend holding it, an operator slot dispatching
   on it, `of`), the seal where a trait or the wrapper's own friendship needs it.
 - Each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`, never one impl over a parameter, so a caller's
-  own comparison with another type compiles beside them (ADR 0020). Only a friend type naming the wrapper's generic
-  parameters bounds them on `R: Seal + Copy`; a concrete friend's carry no `where` clause. A declared friend's `Copy` is
+  own comparison with another type compiles beside them (ADR 0020). A friend type naming the wrapper's generic
+  parameters bounds them on `R: Seal + Copy`; a concrete friend's on `R: Copy` alone, which a friend without `Copy`
+  makes false, so rustc reports only that and skips borrow-checking the body. A declared friend's `Copy` is also
   asserted where it is declared (`zz_friend::assert_copy`), so a `Rel` friend without `Copy` fails there, even where
   nothing compares with it.
 - `W == P` is the wrapper's own primitive's `Rel` friend impl. The primitive compares on the left only with
@@ -456,12 +457,17 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   local); without the primitive's `Rel` the flag is an error. By default they are absent because an impl on a primitive
   breaks inference (`byte == "5".parse().unwrap()`, E0283) in every crate that links the wrapper's. Only the raw
   primitive gets them; another `Rel` friend may be a typekin wrapper whose own friend impls could overlap.
-- Same-type `==` of a non-generic wrapper is a derived `PartialEq` (`Cfg::structural_eq`, `derive_const` where `==` is
-  const), so its constants match as patterns; the wrapper is then not its own `Rel` friend, not even when declared
-  (`_(Self) -> Rel`), since those impls would overlap the derive, and same-type `PartialOrd` is its own hand-written
-  impl. Generic wrappers (a derive would bound the parameters), a bitflag value type the user declares, and pattern
-  storage (a pattern type has no `PartialEq`) keep comparing with themselves as a `Rel` friend.
-- Text recognizes `Make` and `typekin` `Make` friends; it compares with itself and, by `PartialEq<str>` and
+- Same-type comparisons are core's derives wherever typekin can derive them (`Cfg::derived_comparison`, ADR 0019),
+  `derive_const` where each is const: `PartialEq`, and on integers `Eq`, where `==` is structural
+  (`Cfg::structural_eq`), so constants match as patterns; `PartialOrd`, and on integers `Ord`, where ordering is too
+  (`Cfg::structural_ord`: not niche storage, which encodes the value; enum storage's enum derives the same
+  comparisons). The wrapper is then not its own `Rel` friend, not even when declared (`_(Self) -> Rel`), since those
+  impls would overlap the derive. Generic wrappers (a derive would bound the parameters), a bitflag value type the user
+  declares, and pattern storage (a pattern type has no `PartialEq`) keep comparing with themselves as a `Rel` friend;
+  what is not derived is written by hand. A float has no derivable `Eq` or `Ord`, and derives `PartialOrd` only off
+  AArch64 and ARM: there core's default `ge` costs instructions, so every float `PartialOrd` impl writes `lt`, `le`,
+  `gt`, and `ge` out (`impls::explicit_float_order`, guarded by `test_partial_ord_asm.rs`). Text derives all four.
+- Text recognizes `Make` and `typekin` `Make` friends; it compares with itself (derived) and, by `PartialEq<str>` and
   `PartialEq<&str>`, with a string slice on its right (never mirrored: an impl on `str` reaches every `str` comparison
   in the consumer's crate), so a `Rel` friend is an error, and so is a friend without capabilities. Its `TextMake` trait
   (under `rt`, the runtime's `Make` and `TryMake`) has `make_text` (for `of`, panicking) and `try_make_text` (for
@@ -753,6 +759,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   domain-decided unary or shift keeps its inline impl. Saturating slots are always markers, and a `saturating` type
   under `checked` keeps its operators inline. The `core::ops` impls, their assignments, and the inherent `checked_{op}`
   stay generated and forward in one call; the `asm_case_rt_ops.rs` assembly case pins their cost.
+- Under `rt`, every `PartialOrd` impl that is not derived (each `Rel` friend's, the primitive's on the left, a same
+  type that does not derive) keeps only `partial_cmp`, which forwards in one call to the runtime's `Compare<Token>`
+  (ADR 0038), with core's default `lt`, `le`, `gt`, and `ge`; a float's write all five on AArch64 and ARM
+  (`impls::explicit_float_order`). Without `rt` those impls write all five everywhere.
 - The `Within` check and the `Rescale` map exist once in the runtime (`rt::within`, `rt::rescale`, rendered from the
   same files typekin compiles and emits inline); an `rt` target imports them under the emitted names, so keep those
   files the single source of both.

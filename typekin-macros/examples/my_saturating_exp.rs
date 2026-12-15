@@ -8,7 +8,12 @@
 mod volume {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Volume(VolumeStorage);
@@ -20,6 +25,8 @@ mod volume {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(u8)]
     enum VolumeStorage {
@@ -198,6 +205,7 @@ mod volume {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Volume>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -818,16 +826,6 @@ mod volume {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for Volume {}
-        impl Ord for Volume {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
@@ -1124,45 +1122,6 @@ mod volume {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialOrd for Volume {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for Volume {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -1178,7 +1137,12 @@ use volume::volume;
 mod balance {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `-50..=50`, storage = `#[repr(i16)]` enum"]
     pub(super) struct Balance(BalanceStorage);
@@ -1190,6 +1154,8 @@ mod balance {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(i16)]
     enum BalanceStorage {
@@ -1369,6 +1335,7 @@ mod balance {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Balance>() == size_of::<i16>()) {
             core::panic!("invalid integral storage size");
@@ -1996,16 +1963,6 @@ mod balance {
                 return core::hash::Hash::hash(&(self.0 as i16), state);
             }
         }
-        impl Eq for Balance {}
-        impl Ord for Balance {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
@@ -2324,45 +2281,6 @@ mod balance {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
-            }
-        }
-        impl PartialOrd for Balance {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for Balance {

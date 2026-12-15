@@ -5,7 +5,12 @@
 mod my_u16 {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     pub struct MyU16(u16);
 
@@ -20,6 +25,7 @@ mod my_u16 {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<MyU16>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -1069,16 +1075,6 @@ mod my_u16 {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for MyU16 {}
-        impl Ord for MyU16 {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for MyU16 {
             type Output = MyU16;
             #[inline(always)]
@@ -1886,7 +1882,10 @@ mod my_u16 {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for MyU16 {
+        impl PartialEq<u16> for MyU16
+        where
+            u16: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1897,7 +1896,10 @@ mod my_u16 {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for MyU16 {
+        impl PartialOrd<u16> for MyU16
+        where
+            u16: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -1934,45 +1936,6 @@ mod my_u16 {
                 rhs: &u16,
             ) -> bool {
                 return Self::raw(*self) >= <u16 as Seal>::conv_my_u16(*rhs);
-            }
-        }
-        impl PartialOrd for MyU16 {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for MyU16 {

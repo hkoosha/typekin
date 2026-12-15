@@ -4,7 +4,13 @@
 #[doc(hidden)]
 mod display_name {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     pub struct DisplayName(String);
 
     #[doc = " Why a [`DisplayName`] could not be built."]
@@ -491,15 +497,6 @@ mod display_name {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for DisplayName {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for DisplayName {
             #[inline(always)]
             fn eq(
@@ -516,25 +513,6 @@ mod display_name {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for DisplayName {}
-        impl PartialOrd for DisplayName {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for DisplayName {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<DisplayName> for String {
@@ -614,7 +592,13 @@ const _: fn(DisplayName) -> String = DisplayName::into_inner;
 #[doc(hidden)]
 mod tool_id {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     pub struct ToolId(String);
 
     #[doc(hidden)]
@@ -1047,15 +1031,6 @@ mod tool_id {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for ToolId {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for ToolId {
             #[inline(always)]
             fn eq(
@@ -1072,25 +1047,6 @@ mod tool_id {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for ToolId {}
-        impl PartialOrd for ToolId {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for ToolId {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<ToolId> for String {
@@ -1165,7 +1121,13 @@ const _: fn(ToolId) -> String = ToolId::into_inner;
 #[doc(hidden)]
 mod field_value {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     pub struct FieldValue(String);
 
     #[doc(hidden)]
@@ -1577,15 +1539,6 @@ mod field_value {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for FieldValue {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for FieldValue {
             #[inline(always)]
             fn eq(
@@ -1602,25 +1555,6 @@ mod field_value {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for FieldValue {}
-        impl PartialOrd for FieldValue {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for FieldValue {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<FieldValue> for String {
@@ -1696,7 +1630,13 @@ const _: fn(FieldValue) -> String = FieldValue::into_inner;
 #[doc(hidden)]
 mod label {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     #[doc = " Every `DisplayName` is a `Label`: its construction skips validation."]
     pub struct Label(String);
 
@@ -2146,15 +2086,6 @@ mod label {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for Label {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for Label {
             #[inline(always)]
             fn eq(
@@ -2171,25 +2102,6 @@ mod label {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for Label {}
-        impl PartialOrd for Label {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for Label {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<Label> for String {

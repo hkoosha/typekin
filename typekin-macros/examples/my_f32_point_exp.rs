@@ -7,6 +7,10 @@ mod position {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[cfg_attr(
+        not(any(target_arch = "aarch64", target_arch = "arm")),
+        derive(::core::cmp::PartialOrd)
+    )]
     #[doc = " A position: differences are plain `f32`, and positions cannot be added."]
     pub struct Position(f32);
 
@@ -21,6 +25,7 @@ mod position {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Position>() == size_of::<f32>()) {
             core::panic!("invalid integral storage size");
@@ -503,6 +508,7 @@ mod position {
                 return <Position as SubRhs>::sub(self, rhs);
             }
         }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
         impl PartialOrd for Position {
             #[inline(always)]
             fn partial_cmp(

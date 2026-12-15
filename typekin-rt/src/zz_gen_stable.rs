@@ -12443,6 +12443,50 @@ where
         >,
 {
 }
+/// The comparisons of a wrapper, under its expansion's `Token`: the
+/// bodies its `PartialOrd` impls forward to.
+pub trait Compare<Token>: Typekin + ::core::marker::Copy {
+    /// `partial_cmp` with another value of the wrapper.
+    #[inline(always)]
+    fn compare(
+        &self,
+        __rhs: &Self,
+    ) -> ::core::option::Option<::core::cmp::Ordering>
+    where
+        Self::Raw: ::core::cmp::PartialOrd,
+    {
+        let __lhs = <Self as Typekin>::raw(*self);
+        let __rhs = <Self as Typekin>::raw(*__rhs);
+        return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
+    }
+    /// `partial_cmp` with the friend `__R` on the right.
+    #[inline(always)]
+    fn compare_friend<__R>(
+        &self,
+        __rhs: &__R,
+    ) -> ::core::option::Option<::core::cmp::Ordering>
+    where
+        __R: Seal<Self, Token> + ::core::marker::Copy,
+        Self::Raw: ::core::cmp::PartialOrd,
+    {
+        let __lhs = <Self as Typekin>::raw(*self);
+        let __rhs = <__R as Seal<Self, Token>>::conversion(*__rhs);
+        return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
+    }
+    /// `partial_cmp` with the raw value `__lhs` on the left.
+    #[inline(always)]
+    fn compare_raw_left(
+        __lhs: &Self::Raw,
+        __rhs: &Self,
+    ) -> ::core::option::Option<::core::cmp::Ordering>
+    where
+        Self::Raw: ::core::cmp::PartialOrd,
+    {
+        let __rhs = <Self as Typekin>::raw(*__rhs);
+        return ::core::cmp::PartialOrd::partial_cmp(__lhs, &__rhs);
+    }
+}
+impl<W: Typekin + Copy, Token> Compare<Token> for W {}
 /// Asserts that `W` has the size and alignment of its storage
 /// primitive, which can differ from its raw type under `storage = narrow`.
 ///

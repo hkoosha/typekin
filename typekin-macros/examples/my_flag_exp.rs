@@ -21,7 +21,12 @@ mod my_flag {
         C = 40,
     }
     #[derive(
-        ::core::clone::Clone, ::core::cmp::PartialEq, ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+        ::core::marker::Copy,
     )]
     #[repr(transparent)]
     pub struct MyFlags(u128);
@@ -37,6 +42,7 @@ mod my_flag {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         const KNOWN: u128 = 0 as u128
             | MyFlag::Z as u128
@@ -803,16 +809,6 @@ mod my_flag {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for MyFlags {}
-        impl Ord for MyFlags {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl BitAndRhs for MyFlags {
             type Output = MyFlags;
             #[inline(always)]
@@ -1163,7 +1159,10 @@ mod my_flag {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u128> for MyFlags {
+        impl PartialEq<u128> for MyFlags
+        where
+            u128: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1174,7 +1173,10 @@ mod my_flag {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u128> for MyFlags {
+        impl PartialOrd<u128> for MyFlags
+        where
+            u128: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -1211,45 +1213,6 @@ mod my_flag {
                 rhs: &u128,
             ) -> bool {
                 return Self::raw(*self) >= <u128 as Seal>::conv_my_flags(*rhs);
-            }
-        }
-        impl PartialOrd for MyFlags {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for MyFlags {

@@ -20,7 +20,10 @@ use typekin::rt::{
 mod port {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
     )]
     #[doc = "\n\ndomain = `1..=1023`, storage = `NonZeroU16`"]
     pub(super) struct Port(core::num::NonZeroU16);
@@ -89,6 +92,7 @@ mod port {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::rt::assert_layout::<Port, u16>();
         pub struct Token;
@@ -252,7 +256,6 @@ mod port {
                 );
             }
         }
-        impl Eq for Port {}
         impl typekin::rt::Typekin for Port {
             type Raw = u16;
             type Error = u16;
@@ -309,7 +312,12 @@ use port::port;
 mod count {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     pub(super) struct Count(u32);
 
@@ -324,6 +332,7 @@ mod count {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::rt::assert_layout::<Count, u32>();
         pub struct Token;
@@ -621,16 +630,6 @@ mod count {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for Count {}
-        impl Ord for Count {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Count {
             type Output = Self;
             #[inline(always)]
@@ -882,7 +881,10 @@ mod count {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for Count {
+        impl PartialEq<u32> for Count
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -894,95 +896,19 @@ mod count {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for Count {
+        impl PartialOrd<u32> for Count
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs =
-                    <u32 as typekin::rt::Seal<Count, Token>>::conversion(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <u32 as typekin::rt::Seal<Count, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <u32 as typekin::rt::Seal<Count, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <u32 as typekin::rt::Seal<Count, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <u32 as typekin::rt::Seal<Count, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-        }
-        impl PartialOrd for Count {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
         impl typekin::rt::Typekin for Count {
@@ -1036,7 +962,12 @@ use count::Count;
 mod retries {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..=10`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Retries(RetriesStorage);
@@ -1048,6 +979,8 @@ mod retries {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(u8)]
     enum RetriesStorage {
@@ -1136,6 +1069,7 @@ mod retries {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::rt::assert_layout::<Retries, u8>();
         pub struct Token;
@@ -1435,16 +1369,6 @@ mod retries {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for Retries {}
-        impl Ord for Retries {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl core::fmt::Binary for Retries {
             #[inline(always)]
             fn fmt(
@@ -1485,7 +1409,10 @@ mod retries {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Retries {
+        impl PartialEq<u8> for Retries
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1497,95 +1424,19 @@ mod retries {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Retries {
+        impl PartialOrd<u8> for Retries
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs =
-                    <u8 as typekin::rt::Seal<Retries, Token>>::conversion(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <u8 as typekin::rt::Seal<Retries, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <u8 as typekin::rt::Seal<Retries, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <u8 as typekin::rt::Seal<Retries, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <u8 as typekin::rt::Seal<Retries, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-        }
-        impl PartialOrd for Retries {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
         impl typekin::rt::Typekin for Retries {
@@ -1649,7 +1500,12 @@ use retries::retries;
 mod ticket {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..=3`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Ticket(TicketStorage);
@@ -1661,6 +1517,8 @@ mod ticket {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(u8)]
     enum TicketStorage {
@@ -1742,6 +1600,7 @@ mod ticket {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::rt::assert_layout::<Ticket, u8>();
         pub struct Token;
@@ -2040,16 +1899,6 @@ mod ticket {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for Ticket {}
-        impl Ord for Ticket {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl core::fmt::Binary for Ticket {
             #[inline(always)]
             fn fmt(
@@ -2088,45 +1937,6 @@ mod ticket {
             ) -> core::fmt::Result {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperHex::fmt(&raw, f);
-            }
-        }
-        impl PartialOrd for Ticket {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::rt::Typekin for Ticket {
@@ -2198,6 +2008,10 @@ mod share {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[cfg_attr(
+        not(any(target_arch = "aarch64", target_arch = "arm")),
+        derive(::core::cmp::PartialOrd)
+    )]
     #[doc = "\n\ndomain = `0.0..=1.0`, storage = `f64`"]
     pub(super) struct Share(f64);
 
@@ -2265,6 +2079,7 @@ mod share {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::rt::assert_layout::<Share, f64>();
         pub struct Token;
@@ -2662,7 +2477,10 @@ mod share {
                 return typekin::rt::Unary::<Token>::neg(self);
             }
         }
-        impl PartialEq<f64> for Share {
+        impl PartialEq<f64> for Share
+        where
+            f64: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2674,7 +2492,11 @@ mod share {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<f64> for Share {
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
+        impl PartialOrd<f64> for Share
+        where
+            f64: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2726,6 +2548,23 @@ mod share {
                     );
             }
         }
+        #[cfg(not(any(target_arch = "aarch64", target_arch = "arm")))]
+        impl PartialOrd<f64> for Share
+        where
+            f64: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &f64,
+            ) -> Option<core::cmp::Ordering> {
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
+            }
+        }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
         impl PartialOrd for Share {
             #[inline(always)]
             fn partial_cmp(
@@ -2939,7 +2778,13 @@ use share::share;
 #[doc(hidden)]
 mod tag {
     #[repr(transparent)]
-    #[derive(::core::clone::Clone)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
     pub(super) struct Tag(String);
 
     #[doc(hidden)]
@@ -3257,15 +3102,6 @@ mod tag {
                 return core::hash::Hash::hash(self.0.as_str(), state);
             }
         }
-        impl PartialEq for Tag {
-            #[inline(always)]
-            fn eq(
-                &self,
-                that: &Self,
-            ) -> bool {
-                return self.0.as_str() == that.0.as_str();
-            }
-        }
         impl PartialEq<str> for Tag {
             #[inline(always)]
             fn eq(
@@ -3282,25 +3118,6 @@ mod tag {
                 that: &&str,
             ) -> bool {
                 return self.0.as_str() == *that;
-            }
-        }
-        impl Eq for Tag {}
-        impl PartialOrd for Tag {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                that: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                return Some(self.cmp(that));
-            }
-        }
-        impl Ord for Tag {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.0.as_str().cmp(that.0.as_str());
             }
         }
         impl From<Tag> for String {
@@ -3387,7 +3204,12 @@ mod perm {
         Exec = 0b100,
     }
     #[derive(
-        ::core::clone::Clone, ::core::cmp::PartialEq, ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+        ::core::marker::Copy,
     )]
     #[repr(transparent)]
     pub(super) struct PermValue(u8);
@@ -3403,6 +3225,7 @@ mod perm {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         use typekin::rt::{
             FlagEnum as _,
@@ -3659,16 +3482,6 @@ mod perm {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for PermValue {}
-        impl Ord for PermValue {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl<T: BitRhs<Self>> core::ops::BitAnd<T> for PermValue {
             type Output = Self;
             #[inline(always)]
@@ -3808,7 +3621,10 @@ mod perm {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for PermValue {
+        impl PartialEq<u8> for PermValue
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -3822,97 +3638,19 @@ mod perm {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for PermValue {
+        impl PartialOrd<u8> for PermValue
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs =
-                    <u8 as typekin::rt::Seal<PermValue, Token>>::conversion(
-                        *rhs,
-                    );
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <u8 as typekin::rt::Seal<PermValue, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <u8 as typekin::rt::Seal<PermValue, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <u8 as typekin::rt::Seal<PermValue, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <u8 as typekin::rt::Seal<PermValue, Token>>::conversion(
-                        *rhs,
-                    );
-            }
-        }
-        impl PartialOrd for PermValue {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
         impl typekin::rt::Typekin for PermValue {
@@ -4215,7 +3953,10 @@ use perm::PermValue;
 mod frame {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
     )]
     pub(super) struct Frame(u8);
 
@@ -4242,6 +3983,7 @@ mod frame {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         typekin::rt::assert_layout::<Frame, u8>();
         pub struct Token;
@@ -4317,7 +4059,6 @@ mod frame {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for Frame {}
         impl typekin::rt::Typekin for Frame {
             type Raw = u8;
             type Error = u8;

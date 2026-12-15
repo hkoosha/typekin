@@ -27,6 +27,9 @@ pub const U32_OPERATIONS: &[Operation] = &[
     Operation::new("not", "raw_not_u32", "wrapped_not_u32"),
     Operation::new("shl", "raw_shl_u32", "wrapped_shl_u32"),
     Operation::new("shr", "raw_shr_u32", "wrapped_shr_u32"),
+    Operation::new("lt", "raw_lt_u32", "wrapped_lt_u32"),
+    Operation::new("ge", "raw_ge_u32", "wrapped_ge_u32"),
+    Operation::new("cmp", "raw_cmp_u32", "wrapped_cmp_u32"),
 ];
 
 pub const U32_MAP_OPERATIONS: &[Operation] = &[
@@ -1024,6 +1027,16 @@ pub const RT_OPS_OPERATIONS: &[Operation] = &[
         "rt ops produced mul",
         "raw_rt_ops_produced_mul",
         "wrapped_rt_ops_produced_mul",
+    ),
+    Operation::new(
+        "rt ops friend ge",
+        "raw_rt_ops_friend_ge",
+        "wrapped_rt_ops_friend_ge",
+    ),
+    Operation::new(
+        "rt ops float friend ge",
+        "raw_rt_ops_float_friend_ge",
+        "wrapped_rt_ops_float_friend_ge",
     ),
 ];
 

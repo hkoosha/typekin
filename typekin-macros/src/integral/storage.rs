@@ -845,16 +845,17 @@ impl StoragePlan {
     /// The enum of enum storage, or of narrow storage's enum, declared
     /// beside the item: one variant per value of the hull, `#[repr]` of the
     /// raw type (narrow storage: of its primitive). It derives `Copy`,
-    /// `clone` and `partial_eq` (the wrapper's own derives, const where
-    /// those are) and `Eq`: the wrapper's traits go through `raw()`. Enum
-    /// storage's has a `const` constructor, which tests the hull and builds
-    /// the variant with a `match`, or under `unsafe_code = allow` with
-    /// `transmute` (U5), which LLVM folds where the `match` became a jump
-    /// table; narrow storage writes by `transmute` (`storage_expression`).
+    /// `clone`, and `comparisons` (`Cfg::storage_comparisons`: the
+    /// wrapper's own derives, const where those are, which compare it in
+    /// variant order, the order of the values). Enum storage's has a
+    /// `const` constructor, which tests the hull and builds the variant
+    /// with a `match`, or under `unsafe_code = allow` with `transmute`
+    /// (U5), which LLVM folds where the `match` became a jump table; narrow
+    /// storage writes by `transmute` (`storage_expression`).
     pub(crate) fn declaration(
         &self,
         clone: &TokenStream,
-        partial_eq: &TokenStream,
+        comparisons: &TokenStream,
     ) -> TokenStream {
         let Some((lo, hi, name, repr)) = self.enum_parts()
         else {
@@ -876,7 +877,6 @@ impl StoragePlan {
         // Built by `transmute`, the variants are never named.
         let dead_code = self.unchecked.then(|| quote! { #[allow(dead_code)] });
         let copy = derive_attr(quote! { ::core::marker::Copy });
-        let eq = derive_attr(quote! { ::core::cmp::Eq });
         // `repr` takes the primitive's name, never a path.
         let repr = format_ident!("{}", repr.name());
         return quote! {
@@ -884,8 +884,7 @@ impl StoragePlan {
             #dead_code
             #copy
             #clone
-            #partial_eq
-            #eq
+            #comparisons
             #[repr(#repr)]
             enum #name {
                 #(#variants = #values,)*

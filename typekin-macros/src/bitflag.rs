@@ -736,18 +736,17 @@ impl Maker {
             .wide
             .konst
             .derive(quote! { ::core::clone::Clone });
-        let derive_eq = self.cfg.int.derive_partial_eq(false);
+        let derive_comparisons = self.cfg.int.derive_comparisons(false);
         let repr = repr_transparent();
         let field = self.storage.field_type();
         let derive_copy = derive_attr(quote! { ::core::marker::Copy });
-        let storage_eq = derive_eq.clone().unwrap_or_else(|| {
-            return derive_attr(quote! { ::core::cmp::PartialEq });
-        });
-        let storage_enum = self.storage.declaration(&derive_clone, &storage_eq);
+        let storage_enum = self
+            .storage
+            .declaration(&derive_clone, &self.cfg.int.storage_comparisons());
 
         return quote! {
             #derive_clone
-            #derive_eq
+            #derive_comparisons
             #derive_copy
             #repr
             #value_vis struct #ty_value(#field);

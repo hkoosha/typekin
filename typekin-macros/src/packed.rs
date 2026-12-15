@@ -733,17 +733,18 @@ impl Maker {
     }
 
     /// `repr(transparent)`, `Copy`, the (possibly const) `Clone` derive, and
-    /// the structural `PartialEq` of the `eq` flag.
+    /// the structural comparisons of the record's flags
+    /// (`Cfg::derive_comparisons`).
     fn attributes(&self) -> TokenStream {
         let derive_clone =
             self.cfg.wide.konst.derive(quote! { ::core::clone::Clone });
-        let derive_eq = self.int.derive_partial_eq(false);
+        let derive_comparisons = self.int.derive_comparisons(false);
         let derive_copy = derive_attr(quote! { ::core::marker::Copy });
         return quote! {
             #[repr(transparent)]
             #derive_copy
             #derive_clone
-            #derive_eq
+            #derive_comparisons
         };
     }
 

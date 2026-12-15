@@ -8,7 +8,12 @@
 mod port {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..=1023 | 49152..`, storage = `NonZeroU16`"]
     pub struct Port(core::num::NonZeroU16);
@@ -65,6 +70,7 @@ mod port {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Port>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -1512,16 +1518,6 @@ mod port {
                 );
             }
         }
-        impl Eq for Port {}
-        impl Ord for Port {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Port {
             type Output = Port;
             #[inline(always)]
@@ -2445,7 +2441,10 @@ mod port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Port {
+        impl PartialEq<u16> for Port
+        where
+            u16: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2456,7 +2455,10 @@ mod port {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Port {
+        impl PartialOrd<u16> for Port
+        where
+            u16: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2493,45 +2495,6 @@ mod port {
                 rhs: &u16,
             ) -> bool {
                 return Self::raw(*self) >= <u16 as Seal>::conv_port(*rhs);
-            }
-        }
-        impl PartialOrd for Port {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for Port {
@@ -2618,6 +2581,7 @@ mod packet {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     impl<D: Direction> Copy for Packet<D> {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -2630,6 +2594,7 @@ mod packet {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl<D: Direction> Clone for Packet<D> {
         #[inline(always)]
@@ -2657,6 +2622,7 @@ mod packet {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         impl<D: Direction> Packet<D> {
             const TYPEKIN_LAYOUT_ASSERT: () = {
@@ -5038,7 +5004,10 @@ mod packet {
                 return lhs == rhs;
             }
         }
-        impl<D: Direction> PartialEq<u32> for Packet<D> {
+        impl<D: Direction> PartialEq<u32> for Packet<D>
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5095,7 +5064,10 @@ mod packet {
                     >= <Packet<D> as Seal<D>>::conv_packet(*rhs);
             }
         }
-        impl<D: Direction> PartialOrd<u32> for Packet<D> {
+        impl<D: Direction> PartialOrd<u32> for Packet<D>
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,

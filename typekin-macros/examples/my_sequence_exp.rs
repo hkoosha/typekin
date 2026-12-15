@@ -72,6 +72,7 @@ mod seq_point {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     impl<D: Direction> Copy for SeqPoint<D> {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -84,6 +85,7 @@ mod seq_point {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl<D: Direction> Clone for SeqPoint<D> {
         #[inline(always)]
@@ -105,6 +107,7 @@ mod seq_point {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         impl<D: Direction> SeqPoint<D> {
             const TYPEKIN_LAYOUT_ASSERT: () = {
@@ -703,6 +706,7 @@ mod seq_offset {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     impl<D: Direction> Copy for SeqOffset<D> {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -715,6 +719,7 @@ mod seq_offset {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl<D: Direction> Clone for SeqOffset<D> {
         #[inline(always)]
@@ -736,6 +741,7 @@ mod seq_offset {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         impl<D: Direction> SeqOffset<D> {
             const TYPEKIN_LAYOUT_ASSERT: () = {
@@ -1370,7 +1376,12 @@ use seq_offset::SeqOffset;
 mod wrapping_counter {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     pub(super) struct WrappingCounter(u32);
 
@@ -1385,6 +1396,7 @@ mod wrapping_counter {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<WrappingCounter>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -2413,16 +2425,6 @@ mod wrapping_counter {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for WrappingCounter {}
-        impl Ord for WrappingCounter {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for WrappingCounter {
             type Output = WrappingCounter;
             #[inline(always)]
@@ -3150,7 +3152,10 @@ mod wrapping_counter {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for WrappingCounter {
+        impl PartialEq<u32> for WrappingCounter
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -3161,7 +3166,10 @@ mod wrapping_counter {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for WrappingCounter {
+        impl PartialOrd<u32> for WrappingCounter
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -3204,45 +3212,6 @@ mod wrapping_counter {
                     >= <u32 as Seal>::conv_wrapping_counter(*rhs);
             }
         }
-        impl PartialOrd for WrappingCounter {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for WrappingCounter {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -3256,7 +3225,12 @@ use wrapping_counter::WrappingCounter;
 mod non_zero_serial {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..`, storage = `NonZeroU32`"]
     pub(super) struct NonZeroSerial(core::num::NonZeroU32);
@@ -3272,6 +3246,7 @@ mod non_zero_serial {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<NonZeroSerial>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -4803,16 +4778,6 @@ mod non_zero_serial {
                 );
             }
         }
-        impl Eq for NonZeroSerial {}
-        impl Ord for NonZeroSerial {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for NonZeroSerial {
             type Output = NonZeroSerial;
             #[inline(always)]
@@ -5759,7 +5724,10 @@ mod non_zero_serial {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for NonZeroSerial {
+        impl PartialEq<u32> for NonZeroSerial
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5770,7 +5738,10 @@ mod non_zero_serial {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for NonZeroSerial {
+        impl PartialOrd<u32> for NonZeroSerial
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5811,45 +5782,6 @@ mod non_zero_serial {
             ) -> bool {
                 return Self::raw(*self)
                     >= <u32 as Seal>::conv_non_zero_serial(*rhs);
-            }
-        }
-        impl PartialOrd for NonZeroSerial {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for NonZeroSerial {

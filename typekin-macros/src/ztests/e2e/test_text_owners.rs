@@ -279,6 +279,13 @@ mod constness {
     }
 
     #[test]
+    fn static_str_constant_matches_as_a_pattern() {
+        let tag = StaticTag::try_make("http").unwrap();
+
+        assert!(matches!(tag, HTTP), "{tag:?}");
+    }
+
+    #[test]
     #[allow(
         clippy::assertions_on_constants,
         reason = "the constant is what const code computed"

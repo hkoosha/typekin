@@ -15,6 +15,9 @@ mod page_header {
     #[derive(::core::marker::Copy)]
     #[derive_const(::core::clone::Clone)]
     #[derive_const(::core::cmp::PartialEq)]
+    #[derive_const(::core::cmp::Eq)]
+    #[derive_const(::core::cmp::PartialOrd)]
+    #[derive_const(::core::cmp::Ord)]
     pub(super) struct PageHeader(u32);
 
     #[allow(dead_code)]
@@ -28,6 +31,7 @@ mod page_header {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         #[allow(unused_imports)]
         use super::*;
@@ -1170,16 +1174,6 @@ mod page_header {
                 H: core::hash::Hasher,
             {
                 return core::hash::Hash::hash(&self.0, state);
-            }
-        }
-        const impl Eq for PageHeader {}
-        const impl Ord for PageHeader {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
             }
         }
         const impl AddRhs for PageHeader {
@@ -2667,7 +2661,10 @@ mod page_header {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        const impl PartialEq<PageData> for PageHeader {
+        const impl PartialEq<PageData> for PageHeader
+        where
+            PageData: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2678,7 +2675,10 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialEq<PageId> for PageHeader {
+        const impl PartialEq<PageId> for PageHeader
+        where
+            PageId: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2689,7 +2689,10 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialEq<PageState> for PageHeader {
+        const impl PartialEq<PageState> for PageHeader
+        where
+            PageState: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2700,7 +2703,10 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialEq<u32> for PageHeader {
+        const impl PartialEq<u32> for PageHeader
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2711,7 +2717,10 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialOrd<PageData> for PageHeader {
+        const impl PartialOrd<PageData> for PageHeader
+        where
+            PageData: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2754,7 +2763,10 @@ mod page_header {
                     >= <PageData as Seal>::conv_page_header(*rhs);
             }
         }
-        const impl PartialOrd<PageId> for PageHeader {
+        const impl PartialOrd<PageId> for PageHeader
+        where
+            PageId: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2797,7 +2809,10 @@ mod page_header {
                     >= <PageId as Seal>::conv_page_header(*rhs);
             }
         }
-        const impl PartialOrd<PageState> for PageHeader {
+        const impl PartialOrd<PageState> for PageHeader
+        where
+            PageState: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2840,7 +2855,10 @@ mod page_header {
                     >= <PageState as Seal>::conv_page_header(*rhs);
             }
         }
-        const impl PartialOrd<u32> for PageHeader {
+        const impl PartialOrd<u32> for PageHeader
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2881,45 +2899,6 @@ mod page_header {
             ) -> bool {
                 return Self::raw(*self)
                     >= <u32 as Seal>::conv_page_header(*rhs);
-            }
-        }
-        const impl PartialOrd for PageHeader {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for PageHeader {

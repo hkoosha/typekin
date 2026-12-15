@@ -421,9 +421,18 @@ impl Konst {
         is_konst: bool,
         traits: TokenStream,
     ) -> TokenStream {
+        let meta = Self::derive_meta(is_konst, traits);
+        return quote! { #[#meta] };
+    }
+
+    /// `derive_when`'s attribute without its brackets, for a `cfg_attr`.
+    pub(crate) fn derive_meta(
+        is_konst: bool,
+        traits: TokenStream,
+    ) -> TokenStream {
         return match is_konst {
-            true => quote! { #[::core::prelude::v1::derive_const(#traits)] },
-            false => derive_attr(traits),
+            true => quote! { ::core::prelude::v1::derive_const(#traits) },
+            false => quote! { ::core::prelude::v1::derive(#traits) },
         };
     }
 }
@@ -552,6 +561,9 @@ pub(crate) enum ScopeLint {
     /// Generated impls repeat the caller's generics as written, a bound
     /// both inline and in the `where` clause included.
     MultipleBoundLocations,
+    /// A NaN-free float derives `PartialOrd` and writes `Ord` (no float
+    /// has a derivable `Ord`); both order as its domain's raw values do.
+    DeriveOrdXorPartialOrd,
 }
 
 impl ScopeLint {
@@ -576,6 +588,9 @@ impl ScopeLint {
             Self::MultipleBoundLocations => {
                 quote! { clippy::multiple_bound_locations }
             }
+            Self::DeriveOrdXorPartialOrd => {
+                quote! { clippy::derive_ord_xor_partial_ord }
+            }
         };
     }
 }
@@ -593,6 +608,7 @@ pub(crate) const NUMERIC_LINTS: &[ScopeLint] = &[
     ScopeLint::IncompatibleMsrv,
     ScopeLint::DivergingSubExpression,
     ScopeLint::MultipleBoundLocations,
+    ScopeLint::DeriveOrdXorPartialOrd,
 ];
 
 /// The scope lints of text.

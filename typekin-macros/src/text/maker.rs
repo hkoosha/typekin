@@ -1391,27 +1391,15 @@ impl TextMaker {
         };
     }
 
-    /// `PartialEq`, `Eq`, `PartialOrd` and `Ord`, by `as_str`, and
     /// `PartialEq` with `str` and `&str` (not mirrored: an impl on `str`
     /// would reach every comparison of a `str` in the consumer's crate).
+    /// Same-type `PartialEq`, `Eq`, `PartialOrd`, and `Ord` are derived
+    /// (`ekran`): every owner compares as its `str`.
     fn make_comparison(&self) -> TokenStream {
         let ty = &self.ty;
-        let (this, that) = (
-            self.owner.as_str(&quote! { self.0 }),
-            self.owner.as_str(&quote! { __that.0 }),
-        );
+        let this = self.owner.as_str(&quote! { self.0 });
 
         return quote! {
-            impl ::core::cmp::PartialEq for #ty {
-                #[inline(always)]
-                fn eq(
-                    &self,
-                    __that: &Self,
-                ) -> ::core::primitive::bool {
-                    return #this == #that;
-                }
-            }
-
             impl ::core::cmp::PartialEq<::core::primitive::str> for #ty {
                 #[inline(always)]
                 fn eq(
@@ -1429,28 +1417,6 @@ impl TextMaker {
                     __that: &&::core::primitive::str,
                 ) -> ::core::primitive::bool {
                     return #this == *__that;
-                }
-            }
-
-            impl ::core::cmp::Eq for #ty {}
-
-            impl ::core::cmp::PartialOrd for #ty {
-                #[inline(always)]
-                fn partial_cmp(
-                    &self,
-                    __that: &Self,
-                ) -> ::core::option::Option<::core::cmp::Ordering> {
-                    return ::core::option::Option::Some(self.cmp(__that));
-                }
-            }
-
-            impl ::core::cmp::Ord for #ty {
-                #[inline(always)]
-                fn cmp(
-                    &self,
-                    __that: &Self,
-                ) -> ::core::cmp::Ordering {
-                    return (#this).cmp(#that);
                 }
             }
         };
@@ -2643,6 +2609,12 @@ impl TextMaker {
                 false => derive_attr(quote! { ::core::clone::Clone }),
             };
         });
+        let derive_comparisons = derive_attr(quote! {
+            ::core::cmp::PartialEq,
+            ::core::cmp::Eq,
+            ::core::cmp::PartialOrd,
+            ::core::cmp::Ord
+        });
         let error = self
             .ekran_error(&envelope.beside())
             .map(|(error, name)| {
@@ -2674,7 +2646,7 @@ impl TextMaker {
             return quote! { const _: fn(#ty) -> #written = #ty::into_inner; };
         });
         let mut tokens = envelope.finish(
-            quote! { #repr #derive_clone },
+            quote! { #repr #derive_clone #derive_comparisons },
             self.item,
             quote! {
                 #error

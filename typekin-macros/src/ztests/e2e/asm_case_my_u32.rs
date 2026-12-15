@@ -239,6 +239,62 @@ pub extern "C" fn wrapped_shr_u32(
     return lhs >> rhs;
 }
 
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_lt_u32(
+    lhs: u32,
+    rhs: u32,
+) -> bool {
+    return lhs < rhs;
+}
+
+/// The derived `PartialOrd`: `<` is core's default through `partial_cmp`.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_lt_u32(
+    lhs: MyU32,
+    rhs: MyU32,
+) -> bool {
+    return lhs < rhs;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_ge_u32(
+    lhs: u32,
+    rhs: u32,
+) -> bool {
+    return lhs >= rhs;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_ge_u32(
+    lhs: MyU32,
+    rhs: MyU32,
+) -> bool {
+    return lhs >= rhs;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_cmp_u32(
+    lhs: u32,
+    rhs: u32,
+) -> core::cmp::Ordering {
+    return lhs.cmp(&rhs);
+}
+
+/// The derived `Ord`.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_cmp_u32(
+    lhs: MyU32,
+    rhs: MyU32,
+) -> core::cmp::Ordering {
+    return lhs.cmp(&rhs);
+}
+
 pub fn main() {
     let lhs = 0b1101_0110u32;
     let rhs = 0b0011_1011u32;
@@ -297,5 +353,17 @@ pub fn main() {
     assert_eq!(
         wrapped_shr_u32(lhs_wrapped, shift).raw(),
         raw_shr_u32(lhs, shift)
+    );
+    assert_eq!(
+        wrapped_lt_u32(lhs_wrapped, rhs_wrapped),
+        raw_lt_u32(lhs, rhs)
+    );
+    assert_eq!(
+        wrapped_ge_u32(lhs_wrapped, rhs_wrapped),
+        raw_ge_u32(lhs, rhs)
+    );
+    assert_eq!(
+        wrapped_cmp_u32(lhs_wrapped, rhs_wrapped),
+        raw_cmp_u32(lhs, rhs)
     );
 }

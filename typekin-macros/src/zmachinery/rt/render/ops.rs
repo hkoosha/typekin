@@ -85,6 +85,7 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
     let unary = per_wrapper(variant, OpKind::Unary, &mut extensions);
     let shift = per_wrapper(variant, OpKind::Shift, &mut extensions);
     let math = math_ops(variant);
+    let compare = compare(variant);
     let checked = extensions.tokens;
     let tokens = quote! {
         // The arithmetic bodies call the primitive layer's methods on the
@@ -120,6 +121,7 @@ pub(crate) fn ops(variant: Variant) -> (TokenStream, Vec<Ident>) {
         #shift
         #checked
         #math
+        #compare
     };
     return (tokens, extensions.names);
 }
@@ -129,6 +131,61 @@ fn destruct(variant: Variant) -> Option<TokenStream> {
     return variant
         .nightly()
         .then(|| quote! { [const] ::core::marker::Destruct });
+}
+
+/// `Compare`: the bodies a wrapper's `PartialOrd` impls forward to under
+/// `rt`, as its operators forward to `{Op}Rhs` (ADR 0038). Only
+/// `partial_cmp` forwards; `lt`, `le`, `gt`, and `ge` are core's defaults.
+/// Every `Copy` wrapper has it.
+fn compare(variant: Variant) -> TokenStream {
+    let konst = variant.konst();
+    let typekin = variant.bound(quote! { Typekin });
+    let seal = variant.bound(quote! { Seal<Self, Token> });
+    let partial_ord = variant.bound(quote! { ::core::cmp::PartialOrd });
+    let destruct = destruct(variant).map(|it| quote! { + #it });
+    let raw = quote! { Self::Raw: #partial_ord #destruct };
+    let ordering = quote! { ::core::option::Option<::core::cmp::Ordering> };
+    return quote! {
+        /// The comparisons of a wrapper, under its expansion's `Token`: the
+        /// bodies its `PartialOrd` impls forward to.
+        pub #konst trait Compare<Token>: #typekin + ::core::marker::Copy {
+            /// `partial_cmp` with another value of the wrapper.
+            #[inline(always)]
+            fn compare(&self, __rhs: &Self) -> #ordering
+            where
+                #raw,
+            {
+                let __lhs = <Self as Typekin>::raw(*self);
+                let __rhs = <Self as Typekin>::raw(*__rhs);
+                return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
+            }
+
+            /// `partial_cmp` with the friend `__R` on the right.
+            #[inline(always)]
+            fn compare_friend<__R>(&self, __rhs: &__R) -> #ordering
+            where
+                __R: #seal + ::core::marker::Copy,
+                #raw,
+            {
+                let __lhs = <Self as Typekin>::raw(*self);
+                let __rhs = <__R as Seal<Self, Token>>::conversion(*__rhs);
+                return ::core::cmp::PartialOrd::partial_cmp(&__lhs, &__rhs);
+            }
+
+            /// `partial_cmp` with the raw value `__lhs` on the left.
+            #[inline(always)]
+            fn compare_raw_left(__lhs: &Self::Raw, __rhs: &Self) -> #ordering
+            where
+                #raw,
+            {
+                let __rhs = <Self as Typekin>::raw(*__rhs);
+                return ::core::cmp::PartialOrd::partial_cmp(__lhs, &__rhs);
+            }
+        }
+
+        // Short enough that rustfmt keeps it on one line in both modules.
+        #konst impl<W: #typekin + Copy, Token> Compare<Token> for W {}
+    };
 }
 
 /// `Seal`, `TryMake`, `Make`, the capability markers, `Within`, and

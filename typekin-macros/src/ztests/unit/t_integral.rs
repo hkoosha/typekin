@@ -630,7 +630,8 @@ mod tests {
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
-        assert!(!expansion.contains("derive"), "{expansion}");
+        assert!(!expansion.contains(":: derive ("), "{expansion}");
+        assert!(!expansion.contains(":: derive_const ("), "{expansion}");
         assert!(
             expansion.contains("impl :: core :: clone :: Clone for Code"),
             "{expansion}",

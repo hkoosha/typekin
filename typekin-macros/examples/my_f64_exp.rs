@@ -7,6 +7,10 @@ mod meters {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[cfg_attr(
+        not(any(target_arch = "aarch64", target_arch = "arm")),
+        derive(::core::cmp::PartialOrd)
+    )]
     pub struct Meters(f64);
 
     #[allow(dead_code)]
@@ -20,6 +24,7 @@ mod meters {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Meters>() == size_of::<f64>()) {
             core::panic!("invalid integral storage size");
@@ -876,7 +881,10 @@ mod meters {
                 return Self::_or_panic(value);
             }
         }
-        impl PartialEq<f64> for Meters {
+        impl PartialEq<f64> for Meters
+        where
+            f64: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -887,7 +895,10 @@ mod meters {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<f64> for Meters {
+        impl PartialOrd<f64> for Meters
+        where
+            f64: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -926,6 +937,7 @@ mod meters {
                 return Self::raw(*self) >= <f64 as Seal>::conv_meters(*rhs);
             }
         }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
         impl PartialOrd for Meters {
             #[inline(always)]
             fn partial_cmp(

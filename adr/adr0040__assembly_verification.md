@@ -1,14 +1,14 @@
 # ADR 0040: Assembly verification of zero cost
 
 - Status: Accepted
-- Date: 2026-11-04 (revised 2026-12-14)
+- Date: 2026-11-04 (revised 2026-12-15)
 - Related: `typekin-macros/src/ztests/e2e/machinery/asm.rs` (`build`, `outlines`, `Build::assert_isolated`),
   `typekin-macros/src/ztests/e2e/machinery/asserts.rs` (`Expect`, `assert_ok`, `assert_not_longer`),
   `typekin-macros/src/ztests/e2e/machinery/ops.rs` (the probe pairs, `CLOSURE_CONTROL_OPERATIONS`),
   `typekin-macros/src/ztests/e2e/machinery/fixture.rs` (`fixture_cargo`), `typekin-macros/src/ztests/e2e/asm_case_*.rs`,
-  `typekin-macros/src/ztests/e2e/test_*_asm.rs`, `typekin-macros/src/ztests/e2e/main.rs`, `PHILOSOPHY.md`, `AGENTS.md`
-  (assembly rules); ADR 0002, ADR 0004, ADR 0005, ADR 0007, ADR 0010, ADR 0011, ADR 0012, ADR 0014, ADR 0016, ADR 0019,
-  ADR 0026, ADR 0029, ADR 0034, ADR 0038, ADR 0039
+  `typekin-macros/src/ztests/e2e/test_*_asm.rs` (`test_partial_ord_asm.rs`), `typekin-macros/src/ztests/e2e/main.rs`,
+  `PHILOSOPHY.md`, `AGENTS.md` (assembly rules); ADR 0002, ADR 0004, ADR 0005, ADR 0007, ADR 0010, ADR 0011, ADR 0012,
+  ADR 0014, ADR 0016, ADR 0019, ADR 0026, ADR 0029, ADR 0034, ADR 0038, ADR 0039
 
 ## Context
 
@@ -46,12 +46,19 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   tells LLVM the domain have their own case and controls (`asm_case_storage.rs`; ADR 0011, ADR 0012).
 - **What each case compares belongs to its feature:** closure proofs and literal macros (`compile_time`, ADR 0005, ADR
   0034), integer domains (`domain_int`, ADR 0002), error types (`error`, ADR 0007), floats (`my_f32`, `my_f64`,
-  `my_unit`, ADR 0004), integers and their profiles (`my_u32`, `my_i32`, `my_sequence`, ADR 0014), `konst = nightly`
-  arithmetic (`my_u64_const`, ADR 0010), packed (`packed`, ADR 0029), the runtime (`rt_int`, `rt_kinds`, and its
-  operators and friend protocols, `rt_ops`; ADR 0038) and `Rescale` maps (`rt_int`, ADR 0027), saturation (`saturating`,
+  `my_unit`, ADR 0004), integers and their profiles (`my_u32`, `my_i32`, `my_sequence`, ADR 0014), the derived
+  same-type comparisons (`my_u32`: `<`, `>=`, `cmp`; ADR 0019), `konst = nightly` arithmetic (`my_u64_const`, ADR 0010),
+  packed (`packed`, ADR 0029), the runtime (`rt_int`, `rt_kinds`, and its operators, friend protocols, and `PartialOrd`
+  forwarded to `rt::Compare`, `rt_ops`; ADR 0038) and `Rescale` maps (`rt_int`, ADR 0027), saturation (`saturating`,
   ADR 0016), `Step` under the `step` profile (`step`, ADR 0014, ADR 0019), storage (`storage`, ADR 0012), bitflag
-  operators under a `valid` callback (`flag_ops`, ADR 0028), the text character scan (`text_scan`, ADR 0032), and
-  `Within` (`within`, ADR 0026).
+  operators under a `valid` callback (`flag_ops`, ADR 0028), the text character scan (`text_scan`, ADR 0032),
+  `Within` (`within`, ADR 0026), and core's default float `ge` (`partial_ord`, ADR 0019).
+- **A canary case pins a toolchain fact a decision rests on.** `partial_ord` holds no typekin type: it compares core's
+  default `PartialOrd::ge` of a hand-written float wrapper (only `partial_cmp`) against the raw comparison and expects
+  `Expect::DiffEach` on AArch64 and armv7 at opt-levels 1, s, and z (`test_partial_ord_asm.rs`). It fails when a
+  toolchain folds that `ge`, which removes the reason ADR 0019 writes float `PartialOrd` methods out on those targets.
+  Unlike an erasure case, its failure asks for a simplification, not a fix; its probes take `rhs` first so their bodies
+  differ from `my_f32`'s and `my_f64`'s.
 
 ### Targets and opt-levels
 
@@ -113,6 +120,16 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   outliner at AArch64 z, the rest `rt_flags_retain`'s shared callee as above).
 - The runtime's operators against the inline expansion, per arithmetic and level at every opt-level: ADR 0038 (Evidence,
   "Operators and protocols"), including why the MIR inliner treats them differently.
+- On 2026-12-15, with `rustc 1.102.0-nightly (995a63205 2026-12-14)`, a probe pair for a comparison with the primitive
+  as a `Rel` friend without `rt` (`MyU32 >= u32`, whose `PartialOrd<u32>` writes `ge` out as `Self::raw(*self) >= rhs`)
+  was tried in `my_u32` and dropped. At opt-levels 2 and 3 on the host the wrapped probe compiled to `cmp %edi,%esi;
+  setbe %al` where the raw `lhs >= rhs` compiled to `cmp %esi,%edi; setae %al`: the same instructions with the operands
+  commuted, so not byte-equal. The pair also failed at 2 and 3 on AArch64 and at 3 on armv7 and i686, the levels the
+  cross suites compare there (those diffs were not inspected), and matched at 1 and s. In the same builds the derived
+  same-type `>=` (core's default through `partial_cmp`) and a friend `>=` forwarded to `rt::Compare` (`rt ops friend
+  ge`, `rt_ops`) matched byte for byte at every level they are compared at. Writing a method out is therefore no
+  guarantee of byte equality. The pair was dropped because it covered code the change that added the probes left
+  alone; a probe of that shape would compare with `assert_not_longer`.
 
 ## Rejected alternatives
 

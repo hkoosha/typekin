@@ -9,7 +9,12 @@
 mod percent {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `..=100`, storage = `#[repr(u8)]` enum"]
     pub struct Percent(PercentStorage);
@@ -21,6 +26,8 @@ mod percent {
         ::core::clone::Clone,
         ::core::cmp::PartialEq,
         ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[repr(u8)]
     enum PercentStorage {
@@ -202,6 +209,7 @@ mod percent {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Percent>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -1559,16 +1567,6 @@ mod percent {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl Eq for Percent {}
-        impl Ord for Percent {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Percent {
             type Output = Percent;
             #[inline(always)]
@@ -2517,7 +2515,10 @@ mod percent {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Percent {
+        impl PartialEq<u8> for Percent
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2528,7 +2529,10 @@ mod percent {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Percent {
+        impl PartialOrd<u8> for Percent
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2567,45 +2571,6 @@ mod percent {
                 return Self::raw(*self) >= <u8 as Seal>::conv_percent(*rhs);
             }
         }
-        impl PartialOrd for Percent {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for Percent {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -2621,7 +2586,12 @@ pub use percent::percent;
 mod port {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..=1023 | 49152..`, storage = `NonZeroU16`"]
     pub struct Port(core::num::NonZeroU16);
@@ -2678,6 +2648,7 @@ mod port {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Port>() == size_of::<u16>()) {
             core::panic!("invalid integral storage size");
@@ -4125,16 +4096,6 @@ mod port {
                 );
             }
         }
-        impl Eq for Port {}
-        impl Ord for Port {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Port {
             type Output = Port;
             #[inline(always)]
@@ -5058,7 +5019,10 @@ mod port {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u16> for Port {
+        impl PartialEq<u16> for Port
+        where
+            u16: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5069,7 +5033,10 @@ mod port {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u16> for Port {
+        impl PartialOrd<u16> for Port
+        where
+            u16: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5108,45 +5075,6 @@ mod port {
                 return Self::raw(*self) >= <u16 as Seal>::conv_port(*rhs);
             }
         }
-        impl PartialOrd for Port {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for Port {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -5162,7 +5090,12 @@ pub use port::port;
 mod spread {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `-1000..=1000`, storage = `i32`"]
     pub struct Spread(i32);
@@ -5233,6 +5166,7 @@ mod spread {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Spread>() == size_of::<i32>()) {
             core::panic!("invalid integral storage size");
@@ -6483,16 +6417,6 @@ mod spread {
                 );
             }
         }
-        impl Eq for Spread {}
-        impl Ord for Spread {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Spread {
             type Output = Spread;
             #[inline(always)]
@@ -7440,7 +7364,10 @@ mod spread {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<i32> for Spread {
+        impl PartialEq<i32> for Spread
+        where
+            i32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -7451,7 +7378,10 @@ mod spread {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<i32> for Spread {
+        impl PartialOrd<i32> for Spread
+        where
+            i32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -7490,45 +7420,6 @@ mod spread {
                 return Self::raw(*self) >= <i32 as Seal>::conv_spread(*rhs);
             }
         }
-        impl PartialOrd for Spread {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
-            }
-        }
         impl typekin::proof::Published for Spread {
             type Trust = typekin::proof::VouchedBy<Self>;
         }
@@ -7550,7 +7441,12 @@ const fn is_even(value: u8) -> bool {
 mod even {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `is_even`, storage = `u8`"]
     pub struct Even(u8);
@@ -7621,6 +7517,7 @@ mod even {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Even>() == size_of::<u8>()) {
             core::panic!("invalid integral storage size");
@@ -9332,16 +9229,6 @@ mod even {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl Eq for Even {}
-        impl Ord for Even {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl AddRhs for Even {
             type Output = Even;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
@@ -10249,7 +10136,10 @@ mod even {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u8> for Even {
+        impl PartialEq<u8> for Even
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -10260,7 +10150,10 @@ mod even {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u8> for Even {
+        impl PartialOrd<u8> for Even
+        where
+            u8: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -10297,45 +10190,6 @@ mod even {
                 rhs: &u8,
             ) -> bool {
                 return Self::raw(*self) >= <u8 as Seal>::conv_even(*rhs);
-            }
-        }
-        impl PartialOrd for Even {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl typekin::proof::Published for Even {

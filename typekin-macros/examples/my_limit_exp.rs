@@ -8,7 +8,12 @@
 mod reply_payload_limit {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
     )]
     #[doc = "\n\ndomain = `1..=65535`, storage = `NonZeroUsize`"]
     pub(super) struct ReplyPayloadLimit(core::num::NonZeroUsize);
@@ -77,6 +82,7 @@ mod reply_payload_limit {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<ReplyPayloadLimit>() == size_of::<usize>()) {
             core::panic!("invalid integral storage size");
@@ -746,16 +752,6 @@ mod reply_payload_limit {
                 );
             }
         }
-        impl Eq for ReplyPayloadLimit {}
-        impl Ord for ReplyPayloadLimit {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return self.partial_cmp(that).unwrap();
-            }
-        }
         impl core::fmt::Binary for ReplyPayloadLimit {
             #[inline(always)]
             fn fmt(
@@ -796,7 +792,10 @@ mod reply_payload_limit {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<usize> for ReplyPayloadLimit {
+        impl PartialEq<usize> for ReplyPayloadLimit
+        where
+            usize: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -807,7 +806,10 @@ mod reply_payload_limit {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<usize> for ReplyPayloadLimit {
+        impl PartialOrd<usize> for ReplyPayloadLimit
+        where
+            usize: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -848,45 +850,6 @@ mod reply_payload_limit {
             ) -> bool {
                 return Self::raw(*self)
                     >= <usize as Seal>::conv_reply_payload_limit(*rhs);
-            }
-        }
-        impl PartialOrd for ReplyPayloadLimit {
-            #[inline(always)]
-            fn partial_cmp(
-                &self,
-                rhs: &Self,
-            ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) < Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) <= Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) > Self::raw(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &Self,
-            ) -> bool {
-                return Self::raw(*self) >= Self::raw(*rhs);
             }
         }
         impl PartialEq<ReplyPayloadLimit> for usize {

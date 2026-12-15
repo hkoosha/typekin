@@ -9,6 +9,10 @@ mod unit {
     #[derive(
         ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
     )]
+    #[cfg_attr(
+        not(any(target_arch = "aarch64", target_arch = "arm")),
+        derive(::core::cmp::PartialOrd)
+    )]
     #[doc = " Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and"]
     #[doc = " `Hash` are generated. Queries the domain decides, such as `is_nan` and"]
     #[doc = " `is_finite`, return constants."]
@@ -81,6 +85,7 @@ mod unit {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Unit>() == size_of::<f64>()) {
             core::panic!("invalid integral storage size");
@@ -1484,7 +1489,10 @@ mod unit {
                 return core::fmt::Display::fmt(&raw, f);
             }
         }
-        impl PartialEq<f64> for Unit {
+        impl PartialEq<f64> for Unit
+        where
+            f64: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -1495,7 +1503,10 @@ mod unit {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<f64> for Unit {
+        impl PartialOrd<f64> for Unit
+        where
+            f64: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -1534,6 +1545,7 @@ mod unit {
                 return Self::raw(*self) >= <f64 as Seal>::conv_unit(*rhs);
             }
         }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
         impl PartialOrd for Unit {
             #[inline(always)]
             fn partial_cmp(

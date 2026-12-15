@@ -17,7 +17,10 @@ use core::mem::size_of;
 mod reading {
     #[repr(transparent)]
     #[derive(
-        ::core::marker::Copy, ::core::clone::Clone, ::core::cmp::PartialEq,
+        ::core::marker::Copy,
+        ::core::clone::Clone,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
     )]
     #[doc = "\n\ndomain = `..=4000000000`, storage = `NonZeroU32` (`!raw`)"]
     pub struct Reading(core::num::NonZeroU32);
@@ -88,6 +91,7 @@ mod reading {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Reading>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -1679,7 +1683,6 @@ mod reading {
                 );
             }
         }
-        impl Eq for Reading {}
         impl Ord for Reading {
             #[inline(always)]
             fn cmp(
@@ -2631,7 +2634,10 @@ mod reading {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for Reading {
+        impl PartialEq<u32> for Reading
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -2642,7 +2648,10 @@ mod reading {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for Reading {
+        impl PartialOrd<u32> for Reading
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -2797,6 +2806,7 @@ mod sample {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     impl Copy for Sample {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -2809,6 +2819,7 @@ mod sample {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     #[allow(clippy::expl_impl_clone_on_copy)]
     impl Clone for Sample {
         #[inline(always)]
@@ -2833,6 +2844,7 @@ mod sample {
     #[allow(clippy::incompatible_msrv)]
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
+    #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
         if !(size_of::<Sample>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
@@ -5466,7 +5478,10 @@ mod sample {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<Sample> for Sample {
+        impl PartialEq<Sample> for Sample
+        where
+            Sample: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5477,7 +5492,10 @@ mod sample {
                 return lhs == rhs;
             }
         }
-        impl PartialEq<u32> for Sample {
+        impl PartialEq<u32> for Sample
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn eq(
                 &self,
@@ -5488,7 +5506,10 @@ mod sample {
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<Sample> for Sample {
+        impl PartialOrd<Sample> for Sample
+        where
+            Sample: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
@@ -5527,7 +5548,10 @@ mod sample {
                 return Self::raw(*self) >= <Sample as Seal>::conv_sample(*rhs);
             }
         }
-        impl PartialOrd<u32> for Sample {
+        impl PartialOrd<u32> for Sample
+        where
+            u32: Copy,
+        {
             #[inline(always)]
             fn partial_cmp(
                 &self,
