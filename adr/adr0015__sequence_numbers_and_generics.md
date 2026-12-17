@@ -2,8 +2,8 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10)
-- Related: `typekin-macros/src/integral/items.rs` (`make_precedes`), `typekin-macros/src/integral/profile.rs`
-  (`circular`, `delta`, `point` rows of `PROFILES`), `typekin-macros/src/integral/maker.rs` (`phantom_for`,
+- Related: `typekin-macros/src/integral/items.rs` (`make_precedes`), `typekin-macros/src/integral/overlay.rs`
+  (`circular`, `delta`, `point` rows of `OVERLAYS`), `typekin-macros/src/integral/maker.rs` (`phantom_for`,
   `const_marker`), `typekin-macros/examples/my_tcp.rs`, `typekin-macros/examples/my_sequence.rs`,
   `typekin-macros/src/ztests/e2e/test_integral_generic.rs`; ADR 0010, ADR 0012, ADR 0014, ADR 0019, ADR 0020, ADR 0024,
   ADR 0038
@@ -50,7 +50,7 @@ It is `const` by the `Value` constness group (ADR 0010), and it stays generated 
 
 ``` rust
 #[typekin::integral(
-    profile = [circular, point],
+    overlay = [circular, point],
     tree = Direction { In, Out },
     produce = Self::into_offset(_) -> SeqOffset<D>,
 )]
@@ -62,7 +62,7 @@ struct SeqOffset<D: Direction>(i32);
 // `impl Add<SeqOffset<D>> for SeqPoint<D>` and `Sub` are written by hand, through `make` (ADR 0020).
 ```
 
-- `examples/my_tcp.rs` and `examples/my_sequence.rs` both declare their sequence point `profile = [circular, point]`:
+- `examples/my_tcp.rs` and `examples/my_sequence.rs` both declare their sequence point `overlay = [circular, point]`:
   `circular` gives the wrapping arithmetic and `precedes`, `point` removes `point + point` and `Neg` (ADR 0014).
 
 ### Generic markers
@@ -87,13 +87,13 @@ struct SeqOffset<D: Direction>(i32);
   directional."
 - **`Wrapping<u32>` as the model or as the field.** `Wrapping<u32>` is just as much a round-robin counter. It defines
   `<`, and sequence numbers must not have that. A `Seq(Wrapping<u32>)` field is still rejected (one primitive field);
-  the `wrapping` profile gives its arithmetic instead (ADR 0014).
+  the `wrapping` overlay gives its arithmetic instead (ADR 0014).
 - **Offsets always signed (like a signed `Duration`).** Window sizes and payload lengths are naturally unsigned, so both
   are allowed.
 - **Names for `delta`:** `offset` (picked first on the claim that an offset is signed-only, which was wrong: "My
   distinction was wrong"), `unordered` (describes an omission, not the role), `no_precedes` (exposes a generator
   switch), `circular_offset` (repeats inherited behavior). `point` is a position, `delta` a relative change.
-- **A generic `minimal`/`restricted` profile instead of `point`**, to shorten the TCP `without` lists. Most entries were
+- **A generic `minimal`/`restricted` overlay instead of `point`**, to shorten the TCP `without` lists. Most entries were
   redundant with `circular`: "Remove the redundant settings; use `point` if we want to name the remaining semantic
   distinction."
 - **Four concrete wrappers (`InSeqPoint`, …).** Friendship would be enough for them, but it duplicates declarations.
@@ -102,11 +102,11 @@ struct SeqOffset<D: Direction>(i32);
 - **One `PhantomData<(...)>` for all parameters.** Rejected so that field order mirrors declaration order.
 - **`PhantomData<fn() -> T>`.** "`PhantomData<T>` is intentional: it gives … normal ownership, variance, drop-check,
   `Send`, and `Sync`. Do not substitute `PhantomData<fn() -> T>`."
-- **Generic numeric field (`struct Value<T>(T)`).** The primitive, storage plan, profiles, and domains must be
+- **Generic numeric field (`struct Value<T>(T)`).** The primitive, storage plan, overlays, and domains must be
   "statically resolved."
 - **Public value field in generic declarations.** The appended phantom fields change the tuple constructor's arity, so
   the field is private and construction goes through `make`/`try_make`/`of`.
-- **`circular` without `+` for the point** (`#[typekin::circular(without = math_add, ..)]`). Operators are the profiles'
+- **`circular` without `+` for the point** (`#[typekin::circular(without = math_add, ..)]`). Operators are the overlays'
   alone (ADR 0014), so `math_add` is no flag a caller names; `point` says what the removal meant.
 
 ## Consequences

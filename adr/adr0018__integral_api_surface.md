@@ -35,8 +35,8 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 - **Constructors have no switches.** `try_make` and the `_or_panic` helper exist on every wrapper, and `of` and `try_of`
   (ADR 0024) on every one but a packed record's integral core (ADR 0029); no flag removes one (ADR 0022).
 - **`map(f)` and `try_map(f)`** apply a closure to the raw value and validate the result once: `map` returns `Self` and
-  panics on an invalid result, `try_map` returns the `Result` of `try_make`. They exist where the profile keeps them
-  (`nominal` has neither; ADR 0014). `map` has a fixed `Self` output, so the `checked` profile leaves it out (ADR 0008);
+  panics on an invalid result, `try_map` returns the `Result` of `try_make`. They exist where the overlay keeps them
+  (`nominal` has neither; ADR 0014). `map` has a fixed `Self` output, so the `checked` overlay leaves it out (ADR 0008);
   `try_map` stays.
 - **Every operator validates its own result** (ADR 0020): `Foo(0) + 1 + 2` panics when `1` is forbidden, even if `3` is
   valid, because each `Add` call must immediately produce its declared `Output`. A chain that may pass through invalid
@@ -92,7 +92,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 - **The other targets are fallible**: `try_into_*` and `TryFrom`, with `Error = ()` (ADR 0007), their bodies in
   `cast.rs` (round trip, sign, `2^bits` bounds per pointer width), shared with the runtime's `TryIntoPrim` (ADR 0038).
   Float↔integer exactness is ADR 0004.
-- `From<Self> for u8` makes core's blanket `TryFrom` and `TryInto` apply, so profiles without fallible conversions
+- `From<Self> for u8` makes core's blanket `TryFrom` and `TryInto` apply, so overlays without fallible conversions
   (`limit`, ADR 0014) still have them for their lossless targets.
 - **`FromStr`** (flag `from_str`) parses the primitive and validates through `Maker::construction` (ADR 0020), the one
   path every constructor builds through, rather than calling the public `try_make` (ADR 0022). `Err` is `()`, or the
@@ -113,7 +113,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   - `core_wrapping`, `core_saturating`, `core_overflowing`, `core_strict` (opt-in): the `wrapping_*`, `saturating_*`,
     `overflowing_*`, and `strict_*` methods.
 
-  The restricted profiles turn every group off (ADR 0014). Methods returning `Self` validate: they panic on an invalid
+  The restricted overlays turn every group off (ADR 0014). Methods returning `Self` validate: they panic on an invalid
   result, and their checked forms return `None` (ADR 0021); the operators' own checked forms (`checked_add`, …) belong
   to the operators and `checked_all`, not to a group. A forward is `const` only where core's method is stable `const`,
   "matching core's stability exactly"; `funnel_shl`/`funnel_shr`, newer than `rust-version`, exist only under
@@ -141,9 +141,9 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 
 ### `Neg`
 
-- Signed integers and floats get `Neg` by default, except where the profile removes it (`point`, `counter`, `limit`,
-  `nominal`; ADR 0014); integer `Neg` follows the profile's arithmetic (primitive, wrapping, or checked). Unsigned
-  integers have none, whatever the profile. Bitflag value types have none whatever their sign: the complement of a set
+- Signed integers and floats get `Neg` by default, except where the overlay removes it (`point`, `counter`, `limit`,
+  `nominal`; ADR 0014); integer `Neg` follows the overlay's arithmetic (primitive, wrapping, or checked). Unsigned
+  integers have none, whatever the overlay. Bitflag value types have none whatever their sign: the complement of a set
   of flags is `Not` (ADR 0028). When `Neg` (and `abs`) skip validation is ADR 0005.
 
 ### `Default`
@@ -153,7 +153,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   parameters. It is allowed when the domain admits zero at every pointer width and there are no callbacks, and an error
   at `Default` otherwise.
 - With callbacks, the opt-in `with = default_or_panic` (instead of the derive) validates zero at run time and panics on
-  rejection. Beside the derive, without callbacks, with a domain rejecting zero, or under the `checked` profile it is an
+  rejection. Beside the derive, without callbacks, with a domain rejecting zero, or under the `checked` overlay it is an
   error. A bitflag value type takes the flag through its nested `integral = [..]`.
 - Neither family gets a zero constant. The generated `Default` is a `const impl` under `konst = nightly` (ADR 0010).
 
@@ -164,7 +164,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 - **Names `map_raw`/`try_map_raw`.** Renamed to `map`/`try_map` by the user; no reason recorded.
 - **Fallible operators by default, or no operators so that callers cast raw values by hand.** "It will be an unpleasant
   API." Panic and fallibility are separate contracts (PHILOSOPHY.md); a type that must not panic takes the `checked`
-  profile (ADR 0008), and every type has `checked_*` (ADR 0021).
+  overlay (ADR 0008), and every type has `checked_*` (ADR 0021).
 - **A generic error parameter.** "Adds generics to the API, making everything more painful": it would spread parameters
   and bounds through construction, friendship, operations and const code. "An associated type would've been ok, but
   since structs cannot currently have one, it's a no go." `error = Name` generates a concrete type instead (ADR 0007).

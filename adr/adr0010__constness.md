@@ -1,20 +1,20 @@
 # ADR 0010: Constness (`konst`) and the `nightly` flag
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Status: Accepted (implemented); the 2026-12-17 revision (constness per expansion mode): Accepted (not yet implemented)
+- Date: 2026-11-04 (revised 2026-12-10; 2026-12-17: constness per expansion mode, ADR 0041)
 - Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`Konst`, `Konst::enables`, `Konst::read_skips`, `Konsts`,
   `KonstRow`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Gate::Nightly`), `typekin-macros/src/integral/cfg.rs`
   (`Cfg::konst_for`, `konst_validating`, `konst_friendship`, `helper_konst`, `lit_macro`, `WrapperWide::embed`,
   `settle_nightly`, `settle_step`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Nightly`),
-  `typekin-macros/src/integral/storage.rs` (`settle_pattern_storage`), `typekin-macros/src/integral/profile.rs`
-  (`ProfileKind::Step`), `typekin-macros/src/integral/impls.rs` (`make_range`), `typekin-macros/src/domain/float.rs`
+  `typekin-macros/src/integral/storage.rs` (`settle_pattern_storage`), `typekin-macros/src/integral/overlay.rs`
+  (`OverlayKind::Step`), `typekin-macros/src/integral/impls.rs` (`make_range`), `typekin-macros/src/domain/float.rs`
   (`MathProvider`), `typekin-macros/src/integral/forward.rs`, `typekin-macros/src/text/cfg.rs` (`read_skips`),
   `typekin-macros/src/text/maker.rs` (`validating_konst`), `typekin-macros/src/text/owner.rs` (`TextOwner::allows`),
   `typekin-macros/src/packed.rs`, `typekin-macros/src/bitflag.rs`, `Cargo.toml` (`rust-version`), `PHILOSOPHY.md`
   ("Constness Is Public API"), `typekin-macros/examples/my_u32_non_const.rs`,
   `typekin-macros/examples/my_u32_stable_const.rs`, `typekin-macros/src/ztests/e2e/test_konst_read.rs`; ADR 0004, ADR
   0006, ADR 0012, ADR 0014, ADR 0018, ADR 0019, ADR 0020, ADR 0021, ADR 0026, ADR 0028, ADR 0029, ADR 0030, ADR 0031,
-  ADR 0033, ADR 0034, ADR 0038
+  ADR 0033, ADR 0034, ADR 0038, ADR 0041
 
 ## Context
 
@@ -34,7 +34,7 @@ nightly constness, or nightly constness without them.
 
 - `konst = none | read | stable | nightly` is the only constness setting. Omitted, it is `stable`, on every toolchain;
   no Cargo feature changes it. `with`/`without` take no `konst_*` names: such a name is an unknown flag in every family.
-- Integral, float, the fixed-profile entry points, `text`, `bitflag`, and `packed` take it.
+- Integral, float, the fixed-overlay entry points, `text`, `bitflag`, and `packed` take it.
 - Internally each generated item belongs to a constness group (`zz_lib::Konsts`; comments name a group `konst_{name}`,
   which is not syntax). Its `KonstRow` says whether `stable` enables it, and `Konst::enables` decides:
   - `none` makes no group `const`;
@@ -78,9 +78,23 @@ nightly constness, or nightly constness without them.
   `const_default` (ADR 0018, ADR 0030).
 - Forms follow what they compute: a checked form is `const` exactly when its operator is (ADR 0021), an assignment
   exactly when its operator is (ADR 0020).
-- The literal macro needs a `const` `try_make` (ADR 0034); the `step` profile emits the unstable `Step` whatever `konst`
+- The literal macro needs a `const` `try_make` (ADR 0034); the `step` overlay emits the unstable `Step` whatever `konst`
   says, a `const impl` only under `nightly` (ADR 0019); and bitflag forwards its `konst` to its value type, rejecting a
   nested `integral = [konst = …]` (ADR 0028).
+
+### Constness per expansion mode
+
+Revised 2026-12-17, not yet implemented (ADR 0041). The runtime becomes the default, and the three expansion modes
+differ in where groups live, not in what `konst` means:
+
+- **No runtime** (`without = rt`): today's inline expansion; every group follows `konst` as above.
+- **Default** (runtime, `konst = stable` or below): every function that `konst = stable` makes `const` in the inline
+  expansion stays inherent and inline, so a default type has exactly the stable-const set of a `without = rt` one. Only
+  rows that are non-const anyway move into runtime traits; `konst_rt` stays off.
+- **Nightly** (runtime and `konst = nightly`, needing `rt_nightly`): every row goes through a `const` runtime trait
+  (`konst_rt`), with the gates below.
+- Proofs and domains are `const` in every mode: they are associated constants and `const fn`s of `typekin-proof` (ADR
+  0026), whatever `konst` says.
 
 ### Nightly gates
 
@@ -90,10 +104,10 @@ takes `konst = nightly` and the gates every nightly group needs: `const_trait_im
 
 ### The `nightly` flag
 
-- `with = nightly` (integral, its fixed-profile entry points, float; off by default) permits every nightly-only item
+- `with = nightly` (integral, its fixed-overlay entry points, float; off by default) permits every nightly-only item
   that is no constness. A type states in one place that its output needs nightly, checked at expansion, and the
   declaring crate adds each item's feature gate:
-  - `Step`, which only the `step` profile asks for (ADR 0014, ADR 0019): "the `step` profile implements the nightly
+  - `Step`, which only the `step` overlay asks for (ADR 0014, ADR 0019): "the `step` overlay implements the nightly
     `Step`; add `with = nightly`". The flag alone adds no `Step`;
   - `storage = pattern` (ADR 0012): "pattern storage is a nightly feature; add `with = nightly`";
   - `funnel_shl` and `funnel_shr` (`core_bits`, unsigned), newer than `rust-version` (`Gate::Nightly`); `const` with
@@ -111,10 +125,13 @@ family and `mul_add` `const`, `sqrt` and its relatives not) follows it (ADR 0004
 ## Rejected alternatives
 
 - **`konst = true | false`.** `true` meant nightly-only, so there was no way to ask for stable const.
+- **The runtime default moving stable-const functions into non-const traits** (what `with = rt` under `konst = stable`
+  does, ADR 0038): with the runtime as the default it would silently drop stable constness for every user. The default
+  mode keeps them inline (ADR 0041).
 - **Per-group `konst_*` flags** (about 35: `konst_add`, `konst_math`, `konst_try_make`, `konst_rt`, …, in families under
   the master, each defaulting to the level above, e.g. `konst = none, with = [konst_math], without = [konst_add]`).
   Implemented first and removed (`4e43d51`). Their only use was mixed constness, one nightly group `const` on an
-  otherwise stable type or one stable group off, and each had to be resolved, layered through profiles, kept in
+  otherwise stable type or one stable group off, and each had to be resolved, layered through overlays, kept in
   agreement with the runtime (an explicit `konst_*` that disagreed with `konst_rt` was an error), checked against a text
   owner (a `konst_*` the owner could not make `const` was an error), forwarded into a bitflag's nested integral (a
   conflicting nested setting was an error), and named in `packed`'s rejections. Removing them removed those diagnostics
@@ -153,7 +170,7 @@ family and `mul_add` `const`, `sqrt` and its relatives not) follows it (ADR 0004
   first and replaced by the flag (`e6dc8ea`): each was opted into on its own and failed in rustc, not at the key, when
   the crate lacked the feature gate, and nothing showed in one place what unstable output a type used.
 - **Folding nightly items into `konst = nightly`.** Constness and unstable items are separate choices.
-- **`with = nightly` alone adding `Step` wherever a type can step.** Tried first and replaced by the `step` profile
+- **`with = nightly` alone adding `Step` wherever a type can step.** Tried first and replaced by the `step` overlay
   (`5fc84df`): a type that could not step got none silently, and every nightly type gained a `Step` impl whose feature
   gate its crate then needed.
 - **Cutting the nightly items.** `Step` and pattern storage give what nothing on stable can, and `::core::fNN::math` is

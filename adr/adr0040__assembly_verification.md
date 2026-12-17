@@ -1,14 +1,15 @@
 # ADR 0040: Assembly verification of zero cost
 
-- Status: Accepted
-- Date: 2026-11-04 (revised 2026-12-15)
+- Status: Accepted; the 2026-12-17 revision (coverage per expansion mode, float proof cases): Accepted (not yet
+  implemented)
+- Date: 2026-11-04 (revised 2026-12-15; 2026-12-17: the assembly matrix per expansion mode, float `Within` cases)
 - Related: `typekin-macros/src/ztests/e2e/machinery/asm.rs` (`build`, `outlines`, `Build::assert_isolated`),
   `typekin-macros/src/ztests/e2e/machinery/asserts.rs` (`Expect`, `assert_ok`, `assert_not_longer`),
   `typekin-macros/src/ztests/e2e/machinery/ops.rs` (the probe pairs, `CLOSURE_CONTROL_OPERATIONS`),
   `typekin-macros/src/ztests/e2e/machinery/fixture.rs` (`fixture_cargo`), `typekin-macros/src/ztests/e2e/asm_case_*.rs`,
   `typekin-macros/src/ztests/e2e/test_*_asm.rs` (`test_partial_ord_asm.rs`), `typekin-macros/src/ztests/e2e/main.rs`,
   `PHILOSOPHY.md`, `AGENTS.md` (assembly rules); ADR 0002, ADR 0004, ADR 0005, ADR 0007, ADR 0010, ADR 0011, ADR 0012,
-  ADR 0014, ADR 0016, ADR 0019, ADR 0026, ADR 0029, ADR 0034, ADR 0038, ADR 0039
+  ADR 0014, ADR 0016, ADR 0019, ADR 0026, ADR 0027, ADR 0029, ADR 0034, ADR 0038, ADR 0039, ADR 0041
 
 ## Context
 
@@ -35,22 +36,22 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   check behind one `#[inline(always)]` layer, which changes instruction selection by itself (ADR 0004); a packed
   record's `make`, whose values-struct argument schedules the same instructions differently from plain arguments,
   compares instruction counts (`assert_not_longer`: typekin's output is never longer; ADR 0029); and a runtime operator
-  (`with = rt`, ADR 0038) compares instruction counts where rustc's MIR inliner, which runs at opt-levels 2 and 3 only,
-  leaves the runtime's generic bodies to LLVM and the instruction selection differs from the raw code. Two more compare
-  against hand-written code beside a byte-equal level: the text scan's `try_make` (ADR 0032) matches the hand-written
-  check at 2 and 3, the same check behind `try_make`'s layers at 1 and s, and is not longer at z; the inline `Rescale`
-  map (ADR 0027) matches hand-written arithmetic at 1, 2, and 3 and is not longer at s and z, where LLVM orders the same
-  instructions differently. A runtime case writes its raw probes in the runtime's shape (`fail` with the message, a
-  `match` on the validation), so every other pair stays byte-equal.
+  (the runtime modes, ADR 0038, ADR 0041) compares instruction counts where rustc's MIR inliner, which runs at
+  opt-levels 2 and 3 only, leaves the runtime's generic bodies to LLVM and the instruction selection differs from the
+  raw code. Two more compare against hand-written code beside a byte-equal level: the text scan's `try_make` (ADR 0032)
+  matches the hand-written check at 2 and 3, the same check behind `try_make`'s layers at 1 and s, and is not longer at
+  z; the inline `Rescale` map (ADR 0027) matches hand-written arithmetic at 1, 2, and 3 and is not longer at s and z,
+  where LLVM orders the same instructions differently. A runtime case writes its raw probes in the runtime's shape
+  (`fail` with the message, a `match` on the validation), so every other pair stays byte-equal.
 - **The erasure cases pin `unsafe_code = deny`,** as their probes are safe code; the `unsafe` forms and the storage that
   tells LLVM the domain have their own case and controls (`asm_case_storage.rs`; ADR 0011, ADR 0012).
 - **What each case compares belongs to its feature:** closure proofs and literal macros (`compile_time`, ADR 0005, ADR
   0034), integer domains (`domain_int`, ADR 0002), error types (`error`, ADR 0007), floats (`my_f32`, `my_f64`,
-  `my_unit`, ADR 0004), integers and their profiles (`my_u32`, `my_i32`, `my_sequence`, ADR 0014), the derived same-type
+  `my_unit`, ADR 0004), integers and their overlays (`my_u32`, `my_i32`, `my_sequence`, ADR 0014), the derived same-type
   comparisons (`my_u32`: `<`, `>=`, `cmp`; ADR 0019), `konst = nightly` arithmetic (`my_u64_const`, ADR 0010), packed
   (`packed`, ADR 0029), the runtime (`rt_int`, `rt_kinds`, and its operators, friend protocols, and `PartialOrd`
   forwarded to `rt::Compare`, `rt_ops`; ADR 0038) and `Rescale` maps (`rt_int`, ADR 0027), saturation (`saturating`, ADR
-  0016), `Step` under the `step` profile (`step`, ADR 0014, ADR 0019), storage (`storage`, ADR 0012), bitflag operators
+  0016), `Step` under the `step` overlay (`step`, ADR 0014, ADR 0019), storage (`storage`, ADR 0012), bitflag operators
   under a `valid` callback (`flag_ops`, ADR 0028), the text character scan (`text_scan`, ADR 0032), `Within` (`within`,
   ADR 0026), and core's default float `ge` (`partial_ord`, ADR 0019).
 - **A canary case pins a toolchain fact a decision rests on.** `partial_ord` holds no typekin type: it compares core's
@@ -59,6 +60,24 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   toolchain folds that `ge`, which removes the reason ADR 0019 writes float `PartialOrd` methods out on those targets.
   Unlike an erasure case, its failure asks for a simplification, not a fix; its probes take `rhs` first so their bodies
   differ from `my_f32`'s and `my_f64`'s.
+
+### Coverage per expansion mode (2026-12-17)
+
+The runtime becomes the default expansion (ADR 0041), so the matrix follows the modes:
+
+- **Default mode** (runtime, stable const): the full matrix. Every case above that does not pin a mode runs in it, and
+  the runtime cases (`asm_case_rt_*`) become the primary ones; opt-levels 1, 2, 3, and s must match, as before. ADR
+  0038's recorded "not longer" comparisons stay where they are.
+- **No runtime** (`without = rt`): today's inline cases, each pinning `without = rt`, so the inline expansion keeps its
+  erasure evidence.
+- **Nightly mode** (`konst = nightly` with the runtime): the existing `konst = nightly` case (`my_u64_const`) and the
+  `rt_ops` cases under `konst = nightly`.
+- **Float proofs** (ADR 0004): float `Within` cases from a source of the same primitive kind compare `of` against the
+  bare raw value, and exact widenings (`f32 → f64`, integer → float) against the bare `as` cast, at opt-levels 1, 2, 3,
+  and s, with opt-level 0 differing. Floats have no `Rescale`.
+
+Moving the domain checks and the `Within`/`Rescale` engines into `typekin-proof` changes only constants evaluated at
+compile time; the code under comparison is unchanged, which these cases confirm after the move.
 
 ### Targets and opt-levels
 

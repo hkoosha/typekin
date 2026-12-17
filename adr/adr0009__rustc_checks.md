@@ -60,10 +60,10 @@ Typekin emits the operation plain Rust would and leaves rustc's checks where rus
 | a character                              |                                                                      |
 +------------------------------------------+----------------------------------------------------------------------+
 
-For `+` and `/`, by profile (ADR 0014):
+For `+` and `/`, by overlay (ADR 0014):
 
 +----------------------------------------+------------------------------------------------------------------------+
-| Profile                                | Emitted                                                                |
+| Overlay                                | Emitted                                                                |
 +========================================+========================================================================+
 | `int` (and `point`, `limit`)           | `lhs + rhs`, `lhs / rhs`; validation                                   |
 +----------------------------------------+------------------------------------------------------------------------+
@@ -86,7 +86,7 @@ None is a key; each is a choice the caller already has:
 
 - `overflow-checks = true` in the release profile, crate- or package-wide: generated code compiles in the user's crate
   and follows it;
-- the `checked` profile (ADR 0008): every failure, overflow and `/ 0` included, is reported as `Err`, checked by typekin
+- the `checked` overlay (ADR 0008): every failure, overflow and `/ 0` included, is reported as `Err`, checked by typekin
   in every build;
 - `sequential` (checked `+` and `-`, failing with typekin's `Overflow` literal);
 - the `checked_*` form of every operation that can fail, on every type (ADR 0021).
@@ -119,14 +119,14 @@ does, and every value is valid.
     with typekin's messages: `checked_*` per operation, `rhs == 0` before a wrapping division, `n < BITS` before the
     funnel shifts, text index prechecks with a message of their own, and the runtime's `TextEdit::STRICT` and
     `Messages::text_index`. Its only effect beyond rustc's checks was a per-type panic on release-build overflow with
-    typekin's message, which `overflow-checks`, the `checked` profile, and `sequential` cover; the precheck machinery
+    typekin's message, which `overflow-checks`, the `checked` overlay, and `sequential` cover; the precheck machinery
     and its messages stayed only for that. Keeping `strict` alone was rejected for the same reason. It also kept the
     unsafe form U4 alive (ADR 0011): nothing else divides under checked arithmetic.
 - **One setting for who checks and what reports** (four values, `total` among them). Reporting omits forms rather than
-  changing signatures, a choice about the API the `checked` profile makes (ADR 0008); `total` is that profile.
-- **Levels `typekin | core | none`.** `none` (wrapping everywhere) is what a profile means, not a check level.
-- **Profiles as presets of a check level, an error when contradicted.** Profiles describe numbers; who checks is rustc's
-  per the build, or typekin's where the profile's arithmetic is typekin's (`sequential`).
+  changing signatures, a choice about the API the `checked` overlay makes (ADR 0008); `total` is that overlay.
+- **Levels `typekin | core | none`.** `none` (wrapping everywhere) is what an overlay means, not a check level.
+- **Overlays as presets of a check level, an error when contradicted.** Overlays describe numbers; who checks is rustc's
+  per the build, or typekin's where the overlay's arithmetic is typekin's (`sequential`).
 - **Following `overflow-checks` in typekin's own checks.** `cfg(overflow_checks)` is unstable, and `debug_assertions` is
   a different setting; typekin follows `overflow-checks` only by emitting the plain operators rustc checks.
 

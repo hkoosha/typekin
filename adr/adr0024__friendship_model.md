@@ -1,12 +1,12 @@
 # ADR 0024: Friendship model
 
 - Status: Accepted
-- Date: 2026-11-04 (revised 2026-12-12)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: overlays set the primitive's capabilities as layers)
 - Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend`, `Capability`, `CapabilityPolicy`, `Protocol`,
   `Protocol::provides`, `Construction`, `Reporting`, `TryMakeWith`, `custom_make`, `custom_try_make`, `emit_protocol`,
   `assert_copy`), `xscript/shared_bench/bench.py`, `typekin-macros/src/integral/friend.rs` (`BUILTIN_RULES`,
   `fix_friendship`, `add_safe_cast_make_friends`, `protocol_capabilities`, `protocol_trait_used`, `own_friendship`,
-  `protocol_friend`, `friend_constructors`), `typekin-macros/src/integral/profile.rs` (`ProfileSpec::primitive`),
+  `protocol_friend`, `friend_constructors`), `typekin-macros/src/integral/overlay.rs` (`OverlaySpec::primitive`),
   `typekin-macros/src/integral/cfg.rs` (`Cfg::primitive`, `Cfg::without_of`), `typekin-macros/src/integral/items.rs`
   (`make_fn_conv_of`, `fn_conv_try_of`, `make_try_make_friend`), `typekin-macros/src/packed.rs` (`integral_cfg`),
   `typekin-macros/src/friendship.rs` (`FriendsName`, `Scope`, `emit_constructor`, `emit_friendship`),
@@ -130,7 +130,7 @@ The target owns relation-to-target construction; each friend only supplies the t
   comparison flags and constness, so `len > cap` reads as written rather than reversed to `cap < len`. The orphan rule
   allows them because `W` is local. They are opt-in because an impl on a primitive is seen by every crate that links the
   wrapper's: beside `PartialEq<u8> for u8` it makes `byte == "5".parse().unwrap()` ambiguous (E0283) in a crate that
-  never names the wrapper. The flag needs the primitive to hold `Rel` (by its profile, or a declared friend); without it
+  never names the wrapper. The flag needs the primitive to hold `Rel` (by its overlay, or a declared friend); without it
   the flag is an error. Only the raw primitive gets them: another `Rel` friend may be a typekin wrapper whose own friend
   impls could overlap.
 - **Per family**, a capability a site does not accept is an error at the capability. Integral targets and a bitflag's
@@ -141,16 +141,17 @@ The target owns relation-to-target construction; each friend only supplies the t
 ### Built-in friends and same-type operations
 
 - **Automatic raw friendship.** The wrapper's own primitive is a friend without being declared: an integer's holds
-  `Math`, `Bit`, and `Rel` by default, a float's `Math` and `Rel`. Each profile row says what it leaves
-  (`ProfileSpec::primitive`, ADR 0014): `None` keeps the earlier grant (`int`, `wrapping`, `checked`, `step`),
-  `Some(&[Rel])` is `limit`'s, and `Some(&[])` the other restricted profiles' (`sequential`, `circular`, `delta`,
-  `point`, `nominal`, `counter`, `saturating`), layered in profile order into `Cfg::primitive`. A packed record's
-  integral core sets it empty: its raw integer is no field value (`integral_cfg`, ADR 0029).
+  `Math`, `Bit`, and `Rel` by default, a float's `Math` and `Rel`. Each overlay row says what it grants or has no say
+  (`OverlaySpec::primitive`, ADR 0014): `int` and `wrapping` set `Math`, `Bit`, and `Rel`, `limit` sets `Rel`, the other
+  restricted overlays (`sequential`, `circular`, `delta`, `point`, `nominal`, `counter`, `saturating`) set none, and
+  `checked` and `step` have no say, so the layer below shows through. Layered in overlay order into `Cfg::primitive`,
+  the last overlay with a say decides. A packed record's integral core sets it empty: its raw integer is no field value
+  (`integral_cfg`, ADR 0029).
 - **Raw `Make`.** An unvalidated wrapper's primitive also gets `Make`, and so does every other primitive that converts
   into it without loss (`can_safe_cast_to`, an `as` cast, gated by `cfg` where only some pointer widths allow it, ADR
   0003). A validated wrapper has no automatic `Make`; its raw entry point is `try_make` (ADR 0018).
 - **A declared friend only adds.** `friend = _(u8) -> Math` gives a `sequential` or `saturating` type `+ u8` again.
-  Nothing removes a built-in capability: a type that must not compare with its primitive uses a restricted profile,
+  Nothing removes a built-in capability: a type that must not compare with its primitive uses a restricted overlay,
   which grants nothing, and declares what it wants.
 - **The wrapper is its own friend** for `Make` (its `raw()` value) wherever `of` exists, and for `Rel`, unless its
   same-type `==` is a derived `PartialEq` (ADR 0019), whose impls a `Rel` friendship would overlap; a declared
@@ -170,7 +171,7 @@ The target owns relation-to-target construction; each friend only supplies the t
 ### `of` and `try_of`
 
 - **`of<T: Make>(it: T) -> Self`** builds the target through the friend's `Make::make`, which panics on a value the
-  target rejects. Under the `checked` profile a function may not panic, so `of` takes only `Within` friends, whose
+  target rejects. Under the `checked` overlay a function may not panic, so `of` takes only `Within` friends, whose
   `make` cannot fail, through a `Within` protocol trait declared only there (ADR 0008, ADR 0026).
 
 - **`try_of<T: Make>(it: T) -> Result<Self, Rejection>` exists with and without `checked`**, beside `of`. A downstream
@@ -199,7 +200,7 @@ The target owns relation-to-target construction; each friend only supplies the t
   `rt::Make: rt::TryMake`, whose defaults validate through `try_construct`: friends implement `TryMake` alone under
   `checked`, both otherwise, and only a `typekin` friend overrides them.
 
-- **Per family.** Integral (with every fixed-profile entry point, float, and bitflag value types) builds `try_make`
+- **Per family.** Integral (with every fixed-overlay entry point, float, and bitflag value types) builds `try_make`
   without `checked` through private helpers: `_try_make(Raw) -> Result<Self, Rejection>`, emitted only where a friend
   holds `Make`, and a `typekin` friend's `_typekin_try_{n}`; both are `const` as `_or_err` is. Text has its own
   `TextMake` trait with `make_text` and `try_make_text` (ADR 0030).
@@ -273,7 +274,7 @@ impl Document {
 - **Provided `Make` methods.** `xscript/shared_bench/bench.py --shape make --runs 5`: 100 `u32` wrappers with
   `domain = 1..=1000` and five primitive `Make` friends (`u8`, `u16`, `i8`, `i16`, `i32`); method as in ADR 0001's
   Evidence (rustc 1.102.0-nightly cb1dc3302 2026-12-11, x86_64-unknown-linux-gnu, consumer `cargo check` in the dev
-  profile, least and median of 5 alternated runs, `#[typekin::integral]` expansion from `-Zmacro-stats`). Before
+  overlay, least and median of 5 alternated runs, `#[typekin::integral]` expansion from `-Zmacro-stats`). Before
   (`0ed1fc3`) 2.31 s / 2.35 s, 264,720 lines, 12,092,150 bytes; after (`799291e`) 2.30 s / 2.34 s, 261,520 lines,
   11,971,190 bytes: 1% of the expansion, the check time within noise. Against base `3a7f03d` in a second run, the final
   tree (`4622236`) checks in 2.28 s / 2.29 s against 2.29 s / 2.31 s, 11,983,790 against 12,081,350 bytes.
@@ -303,7 +304,7 @@ impl Document {
   code without `checked` and the erasure the assembly tests check (ADR 0040).
 - **Calling the public `try_make` from integral friends.** It is a public function, and generated code does not call
   public functions a user may take away.
-- **A flag removing `of` and `try_of` (`fn_conv_of`), or one for `try_of` alone.** A profile and the trait and group
+- **A flag removing `of` and `try_of` (`fn_conv_of`), or one for `try_of` alone.** An overlay and the trait and group
   flags decide the API's shape, not one flag per item (ADR 0022).
 - **Borrowed conversion with `&T`/`&mut T` forwarding.** The original protocol. Text friends produce a non-`Copy`
   `String`; friendship "consumes. This pushes allocation outside of this crate's level".
@@ -346,11 +347,11 @@ impl Document {
 - **Reverse comparisons for every `Rel` friend.** A friend that is itself a typekin wrapper has its own `PartialEq<T>`
   impls, which could overlap.
 - **Flags for the built-in friendship and the protocol.** `self_friend_make`, `self_friend_math_ops`,
-  `self_friend_math_bit`, and `self_friend_rel` granted the primitive its capabilities, and the profiles used them as
+  `self_friend_math_bit`, and `self_friend_rel` granted the primitive its capabilities, and the overlays used them as
   presets; `friend_seal`, `friendzone_seal`, and `friendzone_friend_{make,math_ops,math_bit,rel}` declared the parts of
   the protocol. They configured plumbing, not API: a protocol part could be turned off only while nothing used it
   (turned off while used, rustc failed inside the expansion), so those flags could remove only what was unused anyway.
-  The profile rows decide the primitive's capabilities, and the protocol declares what is used.
+  The overlay rows decide the primitive's capabilities, and the protocol declares what is used.
 - **A declared primitive replaces the default** (`_(u8) -> []` for none). It would keep an escape from the reversed
   comparisons, at the price of `friend` meaning "add" for every type but one.
 - **`#[typekin::constructor]`, a separate attribute composed with `friendship`.** It took `relationship = PATH`,
@@ -378,7 +379,7 @@ impl Document {
   rejection as a value with and without `checked`, so every type with a `Make` friend has `try_of`, and its `Make` trait
   `try_make`.
 - `Percent == u8` is part of every `int` type, `u8 == Percent` only of one with `with = primitive_left`; a type that
-  must not compare with its primitive uses a restricted profile and declares the friends it wants.
+  must not compare with its primitive uses a restricted overlay and declares the friends it wants.
 - A type whose friends and operators never use a capability carries no public trait for it, and under `rt` no impl of
   the runtime's.
 - The integral/bitflag/float protocol, standalone `friends`, and text differ in where the conversion lives; a change to

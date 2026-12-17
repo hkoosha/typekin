@@ -1,9 +1,9 @@
 # ADR 0016: `saturating`, arithmetic that stops at the domain's bounds
 
 - Status: Accepted (implemented)
-- Date: 2026-12-02 (revised 2026-12-10)
-- Related: `typekin-macros/src/lib.rs` (`saturating`), `typekin-macros/src/integral/profile.rs`
-  (`ProfileKind::Saturating`, `Arithmetic::Saturating`), `typekin-macros/src/integral/flags.rs`
+- Date: 2026-12-02 (revised 2026-12-10; 2026-12-17: a later overlay with a say about the operators brings them back)
+- Related: `typekin-macros/src/lib.rs` (`saturating`), `typekin-macros/src/integral/overlay.rs`
+  (`OverlayKind::Saturating`, `Arithmetic::Saturating`), `typekin-macros/src/integral/flags.rs`
   (`IntegralFlag::UNSATURATED`, `SATURATING_OFF`), `typekin-macros/src/integral/cfg.rs` (`Cfg::settle_flags`,
   `Cfg::settle_step`), `typekin-macros/src/integral/compute.rs` (`Maker::saturated`, `Maker::plan_saturation`),
   `typekin-macros/src/integral/items.rs` (`Maker::clamped_to_domain`), `typekin-macros/src/integral/proof.rs`
@@ -22,10 +22,10 @@ reaches; `Saturating<T>` storage stops there too and adds nothing over the primi
 
 ## Decision
 
-- **A profile**, `saturating`: a `ProfileKind::Saturating` row of `PROFILES` with its own arithmetic,
-  `Arithmetic::Saturating` (ADR 0014). It is selected by `profile = saturating` and by the fixed-profile entry point
-  `#[typekin::saturating(..)]`. It is linear: `counter` and `step` may stand beside it in a profile list, and `point` or
-  `nominal` after it keep its arithmetic. Floats reject it, as they reject every profile but `int`, `point`, and
+- **An overlay**, `saturating`: a `OverlayKind::Saturating` row of `OVERLAYS` with its own arithmetic,
+  `Arithmetic::Saturating` (ADR 0014). It is selected by `overlay = saturating` and by the fixed-overlay entry point
+  `#[typekin::saturating(..)]`. It is linear: `counter` and `step` may stand beside it in an overlay list, and `point`
+  or `nominal` after it keep its arithmetic. Floats reject it, as they reject every overlay but `int`, `point`, and
   `checked`.
 - **What it computes** (`Maker::saturated`, inside the one writer `Maker::compute`, ADR 0020): the primitive's
   `saturating_add`/`sub`/`mul`/`div` (`saturating_neg` for `Neg`), then a clamp to the hull `lo..=hi` of the accepted
@@ -39,7 +39,7 @@ reaches; `Saturating<T>` storage stops there too and adds nothing over the primi
   `a <= lo <= hi <= b`: the result is the exact result clamped into the domain, also where the primitive overflowed.
   `saturating_div` also covers signed `MIN / -1`.
 - **No result fails validation.** The body says it cannot fail, so `translate` gives the plain form (`Self`, never a
-  `Result`) with and without the `checked` profile (ADR 0008), and the result builds through `_proven`, which keeps its
+  `Result`) with and without the `checked` overlay (ADR 0008), and the result builds through `_proven`, which keeps its
   `debug_assert!`; a type with a saturating slot has `_proven` under `checked` too (`Maker::has_proven`, ADR 0005). The
   operator forms carry the "Cannot fail validation" doc line.
 - **Division by zero** is the only failure, and it fails as division does: a panic with rustc's message by default (ADR
@@ -57,9 +57,9 @@ reaches; `Saturating<T>` storage stops there too and adds nothing over the primi
   besides operators (`SATURATING_OFF`: `self_bit`, `bit_access`, `core_*`), which `with` re-enables, and leaves the own
   primitive no built-in capability: `friend = _(u8) -> Math` brings back `+ u8` (ADR 0024). Every right-hand side of a
   slot, `Math` friends and the own primitive included, saturates the same way (ADR 0020).
-- **`checked_*` forms** keep `core`'s meaning, as for every profile: checked arithmetic, `None` on overflow, then
+- **`checked_*` forms** keep `core`'s meaning, as for every overlay: checked arithmetic, `None` on overflow, then
   validation (ADR 0021).
-- **`Step`** (the `step` profile beside `with = nightly`, ADR 0014) stops at the domain's ends: a saturating step never
+- **`Step`** (the `step` overlay beside `with = nightly`, ADR 0014) stops at the domain's ends: a saturating step never
   fails, so `[saturating, step]` is accepted under `checked` too (ADR 0019).
 - `Within` (ADR 0026), `Rescale` (ADR 0027), storage (enum, narrow, niche; ADR 0012), and `rt` (ADR 0038) are unchanged:
   under `with = rt` the operators stay generated, as under `sequential`.
@@ -79,12 +79,12 @@ assert_eq!(loud.checked_add(step), None);
 
 ### Limits
 
-- No configuration gives a saturating type `%` or a bitwise operator, a later profile in a list included: presets only
-  turn operators off (ADR 0014).
-- Under `checked`, assignment operators stay off (and an explicit `with = assign` is an error), as for every profile,
+- `saturating` never has `%` or a bitwise operator, and no `with` names them. A later overlay that has a say about them
+  (`int`, `wrapping`) brings them back, but with its own arithmetic: the type is then no longer saturating (ADR 0014).
+- Under `checked`, assignment operators stay off (and an explicit `with = assign` is an error), as for every overlay,
   although a saturating `+=` cannot fail: `settle_panic_at` decides for the wrapper before the slots exist.
 - `abs` is a `core_math` forward (off by default under this preset); re-enabled, it calls `abs` and validates as on
-  every profile rather than saturating.
+  every overlay rather than saturating.
 - A `/` that reports no result (under `checked`) builds through `_or_err`, which validates the clamped result again; the
   check is redundant, not wrong.
 
@@ -106,7 +106,7 @@ saturating `+` or `*` is exactly the hand-written `saturating_*` and clamp (`asm
 - **A clamped `%` and bitwise operators**: a remainder or bit pattern outside the domain has no nearer valid value that
   means anything.
 - **`%` and the bitwise operators as flags `with` turns on, an error under `saturating`** (`with = math_rem`), while
-  other profiles let `with` re-enable the operators they turn off. Operators are preset flags no `with` names (ADR
+  other overlays let `with` re-enable the operators they turn off. Operators are preset flags no `with` names (ADR
   0014), so there is no request to deny.
 
 ## Consequences

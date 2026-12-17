@@ -47,7 +47,8 @@ mod ztests;
 ///   callback (`try_make`, `next`, forwards that validate their
 ///   result), so a callback need not be a `const fn`; `nightly` also the
 ///   trait impls, operators, and friendship (`const_trait_impl` and related
-///   gates); `none` nothing
+///   gates), and with the runtime selects its nightly mode (below); `none`
+///   nothing
 /// - `valid = PATH | [PATH, ...]`, `domain = SET`, and `error = () | Name`.
 ///   `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
@@ -61,9 +62,10 @@ mod ztests;
 ///   `[typekin] _(Source) [via Type] -> ...`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`;
 ///   `with = nightly` permits every nightly-only item that is no constness
-///   (`konst = nightly` stays separate): the `step` profile,
+///   (`konst = nightly` stays separate): the `step` overlay,
 ///   `storage = pattern`, `funnel_shl`/`funnel_shr`, and for floats
 ///   `core::fNN::math`
+/// - `without = rt` and `rt_path = PATH`: the expansion mode (below)
 /// - `with = human_readable`: omit the reserved `__` prefix where generated
 ///   names keep it: the private module, and names the declaration's own
 ///   identifiers take (`__T` beside `struct W<T>`).
@@ -75,7 +77,7 @@ mod ztests;
 ///   `Self` (a point's difference need not be a position); the target
 ///   validates. `produce = P`, the wrapper's primitive (`produce = f64`),
 ///   outputs the raw result itself
-/// - `profile = PROFILE | [PROFILE, ...]`
+/// - `overlay = OVERLAY | [OVERLAY, ...]`
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
 /// - `unsafe_code = allow | deny`
 /// - `storage = default | enum | narrow | niche | pattern`: what the private
@@ -90,21 +92,28 @@ mod ztests;
 /// - `noun = "words"` and `message = "words"`: failure messages in your own
 ///   words (below)
 ///
-/// `PROFILE` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
-/// `nominal`, `counter`, `limit`, `saturating`, `checked`, or `step`. A
-/// profile body accepts `with` and `without`. The profiles alone decide which
-/// operators, `map`, the counter API
-/// (`FIRST`, `next`, …), and the clamping constructors exist; no flag names
-/// them. A binary operator with a `Self` output gets its assignment (`^=`
+/// `OVERLAY` is `int`, `circular`, `delta`, `sequential`, `wrapping`, `point`,
+/// `nominal`, `counter`, `limit`, `saturating`, `checked`, or `step`. An
+/// overlay body accepts `with` and `without`. Overlays are layers over
+/// typekin's defaults, applied in order: for each setting an overlay either
+/// has a say (sets it on, off, or to a value) or has none (the layer below
+/// shows through), and its body is part of its layer, on top of its own
+/// settings. The root `with`/`without` is the top layer. A later overlay with
+/// a say brings back what an earlier one removed (`[point, circular]` is
+/// circular; `[circular, point]` keeps only `-`), and conflicts are checked
+/// on the resolved result. The overlays alone decide which operators, `map`,
+/// the counter API (`FIRST`, `next`, …), and the clamping constructors
+/// exist, and whether `range` applies; no flag names them. A binary operator with a `Self` output gets its assignment (`^=`
 /// beside `^`) while `assign` is on (the default); `without = assign` removes
-/// them all, and `produce` other than `Self` and the `checked` profile leave
+/// them all, and `produce` other than `Self` and the `checked` overlay leave
 /// them out (an explicit `with = assign` is then an error). `produce` and the
-/// profile's arithmetic apply to every right-hand side; a right-hand type with
+/// overlay's arithmetic apply to every right-hand side; a right-hand type with
 /// an output or arithmetic of its own (`Current * Voltage` giving `Power`) is
 /// written by hand as `impl Mul<Voltage> for Current`, which compiles beside
-/// the generated operators. With `rt`, binary operators share a generic impl
-/// over eligible operands: a concrete `Voltage<D>` still works, but a
-/// caller's open-ended `impl<E: Extra> Mul<E>` can overlap it (E0119).
+/// the generated operators. With the runtime (the default), binary operators
+/// share a generic impl over eligible operands: a concrete `Voltage<D>` still
+/// works, but a caller's open-ended `impl<E: Extra> Mul<E>` can overlap it
+/// (E0119).
 /// `TREE` uses the [`tree`] node grammar, and a bracketed list also takes
 /// the tree's `without`. Its
 /// private `MarkerTreeRoot` seal stays generated, while its nodes are
@@ -119,10 +128,10 @@ mod ztests;
 ///
 /// Every wrapper has `raw()`, under that name: its value as the primitive.
 ///
-/// The `checked` profile makes generated code report every failure instead
+/// The `checked` overlay makes generated code report every failure instead
 /// of panicking. It selects no arithmetic, so it stands beside any other
-/// profile, in either order (`profile = [sequential, checked]`); a
-/// fixed-profile macro takes no `profile`, so such a type is written with
+/// overlay, in either order (`overlay = [sequential, checked]`); a
+/// fixed-overlay macro takes no `overlay`, so such a type is written with
 /// [`integral`] or [`float`]. Under it, every operator returns
 /// `Result<Output, Option<Raw>>`: `Err(Some(raw))` for a result that fails
 /// validation, `Err(None)` when there is no result (overflow, division by
@@ -139,24 +148,24 @@ mod ztests;
 /// for `Within` friends (`via` friends included), whose values are proven
 /// valid at compile time, and still constructs without a runtime check.
 /// `Sum` and `Product` collect into the operators' `Result`.
-/// `default_or_panic` is an error, and so is the `step` profile where a
+/// `default_or_panic` is an error, and so is the `step` overlay where a
 /// step can fail.
 ///
-/// The `step` profile implements the nightly `core::iter::Step`, so ranges
+/// The `step` overlay implements the nightly `core::iter::Step`, so ranges
 /// of the wrapper iterate (the crate needs `#![feature(step_trait)]` and the
 /// type `with = nightly`). Like `checked` it selects no arithmetic and
-/// stands beside any other profile. A domain must be one interval at every
+/// stands beside any other overlay. A domain must be one interval at every
 /// pointer width: a step past it is `None` from `forward_checked`, the end
 /// with the overflow flag from `forward_overflowing`, and from `forward`
-/// what the profile's arithmetic gives (a panic, or the end when
-/// saturating). Holes, `valid` callbacks, circular profiles, and floats are
+/// what the overlay's arithmetic gives (a panic, or the end when
+/// saturating). Holes, `valid` callbacks, circular overlays, and floats are
 /// errors.
 ///
 /// Validation always runs, in every build. Arithmetic overflow and shifts
 /// past the bit width follow Cargo's `overflow-checks`, as in plain Rust:
 /// they panic in debug builds and wrap in release builds, unless the release
 /// profile sets `overflow-checks = true`; `/ 0` and `MIN / -1` panic in every
-/// build. The `checked` profile reports every failure as `Err` instead, in
+/// build. The `checked` overlay reports every failure as `Err` instead, in
 /// every build.
 ///
 /// Every operation that can fail has a checked form, named and typed as in
@@ -233,40 +242,54 @@ mod ztests;
 /// methods: `is_ascii_digit`, `eq_ignore_ascii_case`, `escape_ascii`, and
 /// the validated `to_ascii_uppercase` and `to_ascii_lowercase`.
 ///
-/// With `rt`, import `typekin::rt::prelude::*` for named lossless
-/// conversions and runtime-backed checked operators. These trait methods
-/// are not `const` on stable. `From`, ordinary operators, and inherent
-/// stable-const bit-part reads such as `byte0()` need no runtime import.
-/// A forward group the runtime provides has every `checked_*` twin of its
-/// rows, so an `rt` wrapper can have a `checked_*` method that the same
-/// wrapper without `rt` omits: inline, a twin exists only where the
-/// forward can fail or `with = checked_all` asks. The runtime's friend
-/// protocols take a token private to the expansion; it limits which types
-/// the wrapper's protocol accepts, not whether their published domains are
-/// trusted, which only the source's `typekin::proof::Voucher` decides.
+/// Every declaration expands in one of three modes:
 ///
-/// A wrapper with a `domain` publishes it as constants: `DOMAIN`, the
-/// domain as written, and `MIN` and `MAX`, the smallest and the largest
-/// valid value (per pointer width for `usize` and `isize`), built without a
-/// runtime check. A wrapper without a domain publishes `MIN` and `MAX`
-/// alone, the raw type's extremes; `nominal` and bitflag value types publish
-/// none of the three unless `with = domain_consts` asks. Typekin finds `MIN`
-/// and `MAX` at
-/// expansion; beside `valid` callbacks, or for a domain it cannot bound
-/// (`count_ones in {3}`, a float domain admitting only NaN), the wrapper
-/// publishes none of the three, and an explicit `with = domain_consts` is
-/// an error. `without = domain_consts` removes all three. Under
-/// `with = rt` the same constants also implement `typekin::rt::Bounded`,
-/// for code generic over wrappers, where there is a domain (the trait has
-/// `DOMAIN`).
+/// - **The runtime, stable const** (the default): the type implements the
+///   traits of `typekin-rt` at `::typekin::rt` (or at `rt_path = PATH`) and
+///   forwards to them wherever that costs no constness on stable: every
+///   function that is `const` on stable without the runtime stays an
+///   inherent `const fn`. It needs `typekin`'s `rt` feature, on by default.
+/// - **The runtime, nightly** (`konst = nightly`): everything goes through
+///   `const` runtime traits (`typekin`'s `rt_nightly` feature).
+/// - **No runtime** (`without = rt`): the inline expansion, which names no
+///   `typekin-rt` item; `rt_path` beside it is an error.
+///
+/// Every mode publishes the type's domain and supports every proof
+/// (`Within`, `Rescale`, `typekin` friends, packed fields, closure proofs),
+/// so types of different modes prove each other. Import
+/// `typekin::prelude::*` for the runtime traits' methods (named lossless
+/// conversions, runtime-backed checked operators), not `const` on stable,
+/// and for the domain traits `IntKin`, `FloatKin`, and `TextKin`. `From`,
+/// ordinary operators, and inherent `const fn`s such as `byte0()` need no
+/// import. A forward group the runtime provides has every `checked_*` twin
+/// of its rows, so a runtime wrapper can have a `checked_*` method that the
+/// same wrapper under `without = rt` omits: inline, a twin exists only
+/// where the forward can fail or `with = checked_all` asks. The runtime's
+/// friend protocols take a token private to the expansion; it limits which
+/// types the wrapper's protocol accepts, not whether their published
+/// domains are trusted, which only the source's domain decides.
+///
+/// Every integer wrapper publishes its domain as the constant of
+/// `typekin::proof::IntKin`, `DOMAIN: IntDomain<Self>`, in every mode. Its
+/// extremes `DOMAIN.min()` and `DOMAIN.max()` are the smallest and the
+/// largest valid value (per pointer width for `usize` and `isize`), built
+/// without a runtime check, and `DOMAIN.text()` is the `domain` as written.
+/// A wrapper without a domain has the raw type's extremes and no text.
+/// Typekin finds the extremes at expansion, for every type including
+/// `nominal` and bitflag value types; beside `valid` callbacks, or for a
+/// domain it cannot bound (`count_ones in {3}`, a float domain admitting
+/// only NaN), all three are `None`. `const { T::DOMAIN.min().unwrap() }`
+/// makes their absence a compile error where a value is needed.
 ///
 /// ```
+/// use typekin::prelude::*;
+///
 /// #[typekin::integral(domain = 1..=10 | 20..=30)]
 /// struct Retries(u8);
 ///
-/// assert_eq!(Retries::MIN.raw(), 1);
-/// assert_eq!(Retries::MAX.raw(), 30);
-/// assert_eq!(Retries::DOMAIN, "1..=10 | 20..=30");
+/// assert_eq!(Retries::DOMAIN.min().map(Retries::raw), Some(1));
+/// assert_eq!(Retries::DOMAIN.max().map(Retries::raw), Some(30));
+/// assert_eq!(Retries::DOMAIN.text(), Some("1..=10 | 20..=30"));
 /// ```
 ///
 /// Where the domain (`refine`, if written) is one interval at every pointer
@@ -276,7 +299,7 @@ mod ztests;
 /// zero first and returns `None` only for NaN (the infinities clamp to the
 /// ends). Both build without a runtime check and are const like `next`.
 /// A domain with holes, `valid` callbacks, no domain, the
-/// `nominal` and circular profiles, and bitflag value types get neither.
+/// `nominal` and circular overlays, and bitflag value types get neither.
 ///
 /// ```
 /// #[typekin::integral(domain = -50..=50)]
@@ -295,7 +318,7 @@ mod ztests;
 /// (`Result<Self, Raw>`, or `error = Name`), with or without `checked`.
 /// The wrapper's own primitive is a friend without being declared: `Math`,
 /// `Bit` (integers), and `Rel` under `int` and `wrapping`, `Rel` under
-/// `limit`, nothing under the other profiles, and `Make` for an
+/// `limit`, nothing under the other overlays, and `Make` for an
 /// unvalidated wrapper. Declaring it (`friend = _(u8) -> Math`) adds
 /// capabilities. Where the wrapper compares with its primitive,
 /// `with = primitive_left` also lets the primitive compare with the wrapper
@@ -310,34 +333,41 @@ mod ztests;
 ///
 /// `_(Source) -> Within` constructs without validation once rustc has proven at
 /// compile time that every value of `Source` (an integral wrapper, a bitflag
-/// value type, or a primitive integer) lies in the domain; a failed proof is a
-/// compile error naming a counterexample. `Within` implies `Make`, converts
-/// through the source's raw value, and takes no explicit conversion. A
-/// generic target proves where it is instantiated (`cargo build` reports a
-/// failure) unless its proof names none of its parameters, which
-/// `cargo check` then reports. A wrapper source counts only where it vouches
-/// for its published items (its handle's `voucher()` returns a
-/// `typekin::proof::Voucher` of it, as every typekin type's does under
+/// value type, a packed record, or a primitive integer) lies in the domain;
+/// a failed proof is a compile error naming a counterexample. `Within`
+/// implies `Make`, converts through the source's raw value, and takes no
+/// explicit conversion. A float source is an error. A generic target proves
+/// where it is instantiated (`cargo build` reports a failure) unless its
+/// proof names none of its parameters, which `cargo check` then reports. A
+/// wrapper source counts only where its domain is vouched
+/// (`DOMAIN.is_vouched()`, as every typekin type's is under
 /// `unsafe_code = allow`): an unvouched source's value is validated,
 /// panicking with the target's message, and under `checked` rejected at
-/// compile time ("published domain not vouched for"). A source without a
-/// handle does not compile.
+/// compile time ("published domain not vouched for"). A source that
+/// implements no `IntKin` does not compile.
 ///
-/// Integer wrappers, bitflag values and packed records publish these items
-/// for other typekin expansions as `const fn` methods of their carrier,
-/// reached through the hidden handle as `<Source>::__TYPEKIN.within_raw()`
-/// (an interface between expansions, not API):
+/// Proofs read a source as `<Source as ::typekin::proof::IntKin>::DOMAIN`,
+/// however it was imported, and run engines that `typekin-proof` compiles
+/// once. The domain describes the API domain (`domain`, never `refine`), or
+/// every raw value where the value field is visible or nothing is
+/// validated:
 ///
-/// - `within_raw()` is `(signed, bits)` for the raw integer.
-/// - `within_form()` is `Some((modulus, pieces))` for a representable API
-///   domain. Each piece `(residue, lo_negative, lo, hi_negative, hi)` holds
-///   `lo, lo + modulus, …, hi`, with endpoints in sign and magnitude. Pieces
-///   are sorted by `(residue, lo)`. `within_no_form()` explains `None` and
-///   is empty otherwise.
-/// - `within_table()` gives membership for each 8-bit value (index `i + 128`
-///   for signed values), or `None` for wider types or non-const validation.
-/// - `within_read(raw)` validates like `try_make` but returns `Option`.
-/// - `voucher()` is `Some(Voucher<Self>)` where the type vouches for them.
+/// - `signed()` and `bits()` describe the raw integer.
+/// - `form()` is `Some(Form)` for a representable domain: a modulus and
+///   pieces `(residue, lo_negative, lo, hi_negative, hi)`, each holding
+///   `lo, lo + modulus, …, hi` with endpoints in sign and magnitude, sorted
+///   by `(residue, lo)`. `no_form()` explains `None`.
+/// - `table()` gives membership for each 8-bit value (index `i + 128` for
+///   signed values), or `None` for wider types or non-const validation.
+/// - `min()`, `max()`, and `text()` are the extremes (above).
+/// - `declaration()` identifies the declaration for its literal macro.
+/// - `is_vouched()` says whether the type vouches for all of it.
+///
+/// Only the `unsafe fn` `IntDomain::vouched` builds a vouched domain, and
+/// `Self` in `const DOMAIN: IntDomain<Self>` binds it to its type, so a
+/// type cannot hand out trust in another's name. A hand-written
+/// `impl IntKin for MyType` is allowed; a vouched domain in it is its
+/// author's `unsafe` promise.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100)]
@@ -403,7 +433,7 @@ mod ztests;
 ///
 /// #[typekin::integral(
 ///     domain = ..=255,
-///     profile = checked,
+///     overlay = checked,
 ///     friend = _(Reading) via Percent -> Within,
 /// )]
 /// struct Byte(u16);
@@ -419,20 +449,20 @@ mod ztests;
 /// `((v * 100 + 127) / 255)` and an `expect`. The hull is the least and the
 /// greatest value of a domain that must be one interval at every pointer
 /// width on both sides: a primitive source's whole type (decided at
-/// expansion), a typekin wrapper's API domain from the constants it
-/// publishes for `Within` (proven by rustc, which reports a source with
-/// holes or a single value as a compile error), and the target's
-/// domain, or its raw type without one. The value rounds half away from
-/// zero, or as `round = floor | ceil` says for all `Rescale` friends of the
+/// expansion), a typekin wrapper's API domain from the domain it publishes
+/// (proven by rustc, which reports a source with holes or a single value as
+/// a compile error), and the target's domain, or its raw type without one.
+/// A float source (`f32`, `f64`, or a float wrapper) is an error: a linear
+/// map rounds in floating point. The value rounds half away from zero, or
+/// as `round = floor | ceil` says for all `Rescale` friends of the
 /// type, computed exactly in 128 bits (a 256-bit product where a span
 /// exceeds 64 bits), so `u64` and `u128` sources never overflow. The result
 /// is built without a runtime check, behind a `debug_assert!`; an unvouched
 /// wrapper source's result is clamped to the target's hull. `Rescale`
 /// grants no `Make` (`of` would cast, not scale), converts through the
 /// source's raw value (no explicit conversion), takes `via`, and keeps
-/// `rescale` under `checked`. A target with `refine` (whose
-/// scale would change as `refine` widens), `valid` callbacks, or holes, and
-/// a float source or target reject it.
+/// `rescale` under `checked`. A target with `refine` (whose scale would
+/// change as `refine` widens), `valid` callbacks, or holes rejects it.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=255)]
@@ -526,7 +556,7 @@ mod ztests;
 /// that only the accepted domain runs, after `valid`'s; its `SET` defaults
 /// to `domain`. Other types still see `domain` without them, so `Within`
 /// targets keep proving the type, which a root `valid` would prevent. As a
-/// root `valid` does, they block proofs, `FIRST`, `MIN`, and `MAX`, and
+/// root `valid` does, they block proofs, `FIRST`, and the extremes, and
 /// failure messages name them (`Prime: value not in ..=50 or rejected by
 /// is_prime`). `SET` may reach outside `domain` where the callbacks reject
 /// every value there: `cargo check` evaluates a constant that calls them
@@ -554,7 +584,6 @@ mod ztests;
 /// #[typekin::integral(
 ///     domain = 2..=100,
 ///     refine = [domain = ..=50, valid = is_prime],
-///     without = domain_consts,
 /// )]
 /// struct Prime(u8);
 ///
@@ -641,7 +670,27 @@ mod ztests;
 /// `improper_ctypes` lints do not flag these types; pass the raw primitive
 /// across FFI and build with `try_make`.
 ///
-/// `unsafe_code = allow` is the default for integers: generated code uses
+/// `unsafe_code`'s default comes from the declaring crate's `Cargo.toml`:
+/// typekin reads its `[lints.rust] unsafe_code` (following
+/// `[lints] workspace = true` to the workspace's `[workspace.lints.rust]`).
+/// Any level other than `allow` makes `unsafe_code = deny` the default for
+/// every typekin type in that crate; `allow` or no entry keeps `allow`. The
+/// per-type key overrides it. A `#![forbid(unsafe_code)]` written in the
+/// crate root is invisible to the macro, so such a crate uses the manifest
+/// table or the per-type key.
+///
+/// The environment variable `TYPEKIN_NO_UNSAFE=1`, set by whoever builds
+/// (CI, a certification build, or a workspace's `.cargo/config.toml`
+/// `[env]`), is a kill switch: every typekin type of every crate in that
+/// build, dependencies included, expands as `unsafe_code = deny`, over the
+/// per-type key and the manifest (precedence: the variable, key, manifest,
+/// `allow`). Only unset and `1` are accepted; changing it rebuilds this
+/// crate. A per-type `unsafe_code = allow` is overridden, not an error;
+/// `storage = pattern` and an explicit `with = as_ref` on `NonZero` storage
+/// stay errors, naming `TYPEKIN_NO_UNSAFE`. Narrow storage then loses its enum (`Option` may grow),
+/// types stop vouching, and unchecked reads and arithmetic become checked.
+///
+/// Under `unsafe_code = allow`, integer generated code uses
 /// `unsafe` where it rests on a validation that has run or a proof, telling
 /// LLVM the domain (`assert_unchecked` on reads, `NonZero::new_unchecked`,
 /// `unchecked_add` for proven operations, `transmute` into enum and pattern
@@ -651,20 +700,20 @@ mod ztests;
 /// outside its domain, which only user `unsafe` code (`transmute`, FFI)
 /// can build, is undefined behavior at its first read or construction, not
 /// merely an invalid value. It also vouches for the type's published domain
-/// (its handle's `voucher()` mints a `typekin::proof::Voucher`), so
-/// `Within`, `Rescale`, `typekin`, and packed targets trust it.
+/// (its `IntKin` constant calls the `unsafe` `vouched()`), so `Within`,
+/// `Rescale`, `typekin`, and packed targets trust it.
 /// `unsafe_code = deny` restores fully safe output and leaves the type
-/// unvouched, so those targets validate its values; floats reject the key.
+/// unvouched, so those targets validate its values.
 /// Generated `unsafe` is reported at the type's name, so a crate with
-/// `#![forbid(unsafe_code)]` (or `deny`) rejects it there and sets
-/// `unsafe_code = deny` on that type.
+/// `#![forbid(unsafe_code)]` (or `deny`) rejects it there; the crate sets the
+/// lint in its manifest or `unsafe_code = deny` on that type.
 ///
 /// The functions forwarding to `core` come in groups, each with one flag.
 /// Integers have `core_bits` (bit queries and operations, `BITS`),
 /// `core_bytes` (byte order), and `core_math` (`abs`, `pow`, `div_euclid`,
 /// `midpoint`, …), on by default, and the opt-in `core_wrapping`,
 /// `core_saturating`, `core_overflowing`, and `core_strict` (`wrapping_*`,
-/// …); the restricted profiles turn them all off. Floats have `core_float`
+/// …); the restricted overlays turn them all off. Floats have `core_float`
 /// and `float_math`, and a `u8` the opt-in `core_ascii`. A caller who wants
 /// their own `count_ones` writes `without = core_bits` and defines the
 /// methods they need. The bit-access methods (`bit_access`; unsigned only)
@@ -672,10 +721,11 @@ mod ztests;
 /// `qword{i}`. `funnel_shl` and `funnel_shr` need `with = nightly`.
 ///
 /// The item and its field take doc comments and lint attributes (`allow`,
-/// `expect`, `warn`, `deny`, `forbid`). `#[derive]` of `Clone`, `Copy`,
-/// `Debug`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, or `Hash` replaces
-/// typekin's own, so it needs its flag off (`without = [clone, copy]` beside
-/// `#[derive(Copy, Clone)]`). Every other attribute, a `#[repr]` or another
+/// `expect`, `warn`, `deny`, `forbid`). `#[derive]` of `Debug`, `PartialEq`,
+/// `Eq`, `PartialOrd`, `Ord`, or `Hash` replaces typekin's own, so it needs
+/// its flag off (`without = debug` beside `#[derive(Debug)]`). `Copy` and
+/// `Clone` are always typekin's: generated code copies the value, and no
+/// flag turns them off. Every other attribute, a `#[repr]` or another
 /// macro's included, is an error: typekin
 /// cannot see what it would make of the type, and a derived constructor
 /// (`Deserialize`) would skip validation. rustc hands typekin every
@@ -711,7 +761,7 @@ mod ztests;
 /// }
 /// ```
 ///
-/// Signed integers implement `Neg` following the profile's arithmetic;
+/// Signed integers implement `Neg` following the overlay's arithmetic;
 /// unsigned ones have none. Integers convert to `f32`/`f64` with `into_*`
 /// where every value is exact and with checked `try_into_*` otherwise.
 /// `Neg` and `abs` skip validation when the domain makes their result valid
@@ -790,7 +840,7 @@ pub fn integral(
 ///
 /// Floats share the integral configuration. Differences:
 ///
-/// - `profile` takes only `int`, `point`, and `checked`.
+/// - `overlay` takes only `int`, `point`, and `checked`.
 /// - `prove` is rejected, and so are the integer-only flags (`proven`,
 ///   `non_zero`, the integer `core_*` groups, `core_ascii`, `bit_access`,
 ///   the bitwise operators, binary/octal/hex formatting), and `storage`
@@ -805,23 +855,32 @@ pub fn integral(
 ///   `with = nightly` instead uses `core::fNN::math` (no_std,
 ///   `#![feature(core_float_math)]`) and turns on `float_math`; `math` beside
 ///   it is an error.
-/// - `Math` friends grant `Make` and arithmetic only; `Bit`, `Within`,
-///   `Rescale`, and `typekin` friends are rejected, and so is `unsafe_code`:
-///   float code has no `unsafe` form.
+/// - `Math` friends grant `Make` and arithmetic only; `Bit` is rejected.
+///   `_(Source) -> Within` takes a float source of the same primitive kind,
+///   an `f32` source into an `f64` target, or an integer source whose every
+///   value is exactly representable in the target (|v| ≤ 2^24 for `f32`,
+///   2^53 for `f64`, or larger multiples of a sufficient power of two),
+///   whose every number (NaN and each zero included) the target admits; a
+///   refutation names the first inexact value. `typekin` friends from those
+///   sources skip what the source's `FloatDomain` implies. Typekin computes
+///   a float only where the conversion is exact: an `f64` source into `f32`
+///   is an error, floats take no `Rescale`, and an integer target rejects a
+///   float `Within` source. `unsafe_code` decides only whether the type
+///   vouches for its published domain (and U8), as for `text` and `packed`.
 /// - Floats add `Neg`, `LowerExp`/`UpperExp`, `Sum`/`Product` (one validation
 ///   per call), `core_float` methods, and exact float-to-integer `try_into_*`.
 /// - `without = core_float` and `without = float_math` remove those groups,
 ///   as `without = core_bits` and the other groups do for integers.
 /// - `#[derive(Default)]` and `with = default_or_panic` build `+0.0`, as
 ///   integers build `0`.
-/// - `MIN` and `MAX` are the smallest and the largest valid number: the
+/// - The domain's extremes (`<W as typekin::proof::FloatKin>::DOMAIN`'s
+///   `min()` and `max()`) are the smallest and the largest valid number: the
 ///   value next to an exclusive bound (`0.0..1.0` has
-///   `MAX == 1.0_f64.next_down()`), an infinity at an unbounded end and
-///   without a domain, `+0.0` where both zeros are valid, never NaN.
-///   Domains with a function lens or `mul`, and `is_nan` alone, get none of
-///   the three.
+///   `max() == Some(1.0_f64.next_down())`), an infinity at an unbounded end
+///   and without a domain, `+0.0` where both zeros are valid, never NaN.
+///   Domains with a function lens or `mul`, and `is_nan` alone, have none.
 /// - `make_clamped` clamps into a domain that is one interval of numbers,
-///   NaN excluded (`0.0..1.0` clamps `1.0` to `MAX`), and **panics** on NaN,
+///   NaN excluded (`0.0..1.0` clamps `1.0` to `max()`), and **panics** on NaN,
 ///   which has no nearest value, with the message `of` gives; under
 ///   `checked` it is left out. There is no `from_f64_clamped`.
 ///
@@ -888,10 +947,10 @@ pub fn float(
     });
 }
 
-/// Generates an integral newtype with the fixed `circular` profile.
+/// Generates an integral newtype with the fixed `circular` overlay.
 ///
-/// Equivalent to `#[typekin::integral(profile = circular, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `profile`.
+/// Equivalent to `#[typekin::integral(overlay = circular, ...)]`: it takes the
+/// item and every configuration argument of [`integral`] except `overlay`.
 #[proc_macro_attribute]
 pub fn circular(
     attr: proc_macro::TokenStream,
@@ -900,10 +959,10 @@ pub fn circular(
     return profiled_integral(ProfileKind::Circular, attr, item);
 }
 
-/// Generates an integral newtype with the fixed `delta` profile.
+/// Generates an integral newtype with the fixed `delta` overlay.
 ///
-/// Equivalent to `#[typekin::integral(profile = delta, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `profile`.
+/// Equivalent to `#[typekin::integral(overlay = delta, ...)]`: it takes the
+/// item and every configuration argument of [`integral`] except `overlay`.
 #[proc_macro_attribute]
 pub fn delta(
     attr: proc_macro::TokenStream,
@@ -912,10 +971,10 @@ pub fn delta(
     return profiled_integral(ProfileKind::Delta, attr, item);
 }
 
-/// Generates an integral newtype with the fixed `sequential` profile.
+/// Generates an integral newtype with the fixed `sequential` overlay.
 ///
-/// Equivalent to `#[typekin::integral(profile = sequential, ...)]`: it takes
-/// the item and every configuration argument of [`integral`] except `profile`.
+/// Equivalent to `#[typekin::integral(overlay = sequential, ...)]`: it takes
+/// the item and every configuration argument of [`integral`] except `overlay`.
 #[proc_macro_attribute]
 pub fn sequential(
     attr: proc_macro::TokenStream,
@@ -924,10 +983,10 @@ pub fn sequential(
     return profiled_integral(ProfileKind::Sequential, attr, item);
 }
 
-/// Generates an integral newtype with the fixed `wrapping` profile.
+/// Generates an integral newtype with the fixed `wrapping` overlay.
 ///
-/// Equivalent to `#[typekin::integral(profile = wrapping, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `profile`.
+/// Equivalent to `#[typekin::integral(overlay = wrapping, ...)]`: it takes the
+/// item and every configuration argument of [`integral`] except `overlay`.
 #[proc_macro_attribute]
 pub fn wrapping(
     attr: proc_macro::TokenStream,
@@ -936,12 +995,12 @@ pub fn wrapping(
     return profiled_integral(ProfileKind::Wrapping, attr, item);
 }
 
-/// Generates an integral or float newtype with the fixed `point` profile.
+/// Generates an integral or float newtype with the fixed `point` overlay.
 ///
-/// Equivalent to `#[typekin::integral(profile = point, ...)]`, or on an
-/// `f32`/`f64` field to `#[typekin::float(profile = point, ...)]`: it takes
+/// Equivalent to `#[typekin::integral(overlay = point, ...)]`, or on an
+/// `f32`/`f64` field to `#[typekin::float(overlay = point, ...)]`: it takes
 /// the item and every configuration argument of [`integral`] (of [`float`] for
-/// a float field) except `profile`.
+/// a float field) except `overlay`.
 ///
 /// Float points also omit `Neg`, `Sum`, `Product`, and the
 /// `core_float`/`float_math` methods.
@@ -953,17 +1012,17 @@ pub fn point(
     return profiled_integral(ProfileKind::Point, attr, item);
 }
 
-/// Generates an integral newtype with the fixed `nominal` profile: a value
+/// Generates an integral newtype with the fixed `nominal` overlay: a value
 /// that is only told apart from others, such as an identifier, a port, or a
 /// header field.
 ///
-/// Equivalent to `#[typekin::integral(profile = nominal, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `profile`.
+/// Equivalent to `#[typekin::integral(overlay = nominal, ...)]`: it takes the
+/// item and every configuration argument of [`integral`] except `overlay`.
 ///
 /// A nominal value keeps construction, `raw()`, `Eq`, `Hash`, `Debug`, `Copy`,
 /// and `Clone`, and drops every operator, linear ordering, conversion, radix
 /// formatting, `AsRef`, `FromStr`, `map`, the clamping constructors, and
-/// `MIN`, `MAX`, and `DOMAIN`.
+/// the extremes of its published domain.
 /// Like `point` it selects no arithmetic.
 ///
 /// ```
@@ -983,12 +1042,12 @@ pub fn nominal(
     return profiled_integral(ProfileKind::Nominal, attr, item);
 }
 
-/// Generates an integral newtype with the fixed `counter` profile: a value
+/// Generates an integral newtype with the fixed `counter` overlay: a value
 /// that only ever steps by one, such as an identifier, a generation, or a
 /// revision.
 ///
-/// Equivalent to `#[typekin::integral(profile = counter, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `profile`.
+/// Equivalent to `#[typekin::integral(overlay = counter, ...)]`: it takes the
+/// item and every configuration argument of [`integral`] except `overlay`.
 ///
 /// A counter keeps linear ordering and adds `FIRST`, the lowest valid value,
 /// `next()`, `saturating_next()`, and `checked_next()`. It drops every
@@ -1021,20 +1080,20 @@ pub fn counter(
     return profiled_integral(ProfileKind::Counter, attr, item);
 }
 
-/// Generates an integral newtype with the fixed `limit` profile: a bound that
+/// Generates an integral newtype with the fixed `limit` overlay: a bound that
 /// other values are checked against, such as a capacity, a maximum length, or
 /// a retry budget.
 ///
-/// Equivalent to `#[typekin::integral(profile = limit, ...)]`: it takes the
-/// item and every configuration argument of [`integral`] except `profile`.
+/// Equivalent to `#[typekin::integral(overlay = limit, ...)]`: it takes the
+/// item and every configuration argument of [`integral`] except `overlay`.
 ///
 /// A limit keeps linear ordering, comparison with its primitive on the right
 /// (`limit < len`; `with = primitive_left` adds `len > limit`), and the
 /// lossless conversions (`into_*`, `From`). It drops every operator, so no
 /// `limit * 2` can leave the domain at run time, and `Neg`, the `core_*`
 /// methods, and the fallible conversions (`try_into_*`, `TryFrom`;
-/// `with = try_into` restores them). Like `point` it selects no arithmetic,
-/// so operators that `with` re-enables follow the profile before it.
+/// `with = try_into` restores them). Like `point` it has no say about
+/// arithmetic or ordering.
 ///
 /// ```
 /// #[typekin::limit(domain = 1..=65535)]
@@ -1054,13 +1113,13 @@ pub fn limit(
     return profiled_integral(ProfileKind::Limit, attr, item);
 }
 
-/// Generates an integral newtype with the fixed `saturating` profile: a
+/// Generates an integral newtype with the fixed `saturating` overlay: a
 /// quantity whose arithmetic stops at the ends of its domain, such as a
 /// volume, a brightness, or a health bar.
 ///
-/// Equivalent to `#[typekin::integral(profile = saturating, ...)]`: it takes
+/// Equivalent to `#[typekin::integral(overlay = saturating, ...)]`: it takes
 /// the item and every configuration argument of [`integral`] except
-/// `profile`.
+/// `overlay`.
 ///
 /// `+`, `-`, `*`, `/`, their assignments, and signed `Neg` saturate at the
 /// bounds of the accepted domain (`refine` where given), not the primitive's:
@@ -1073,14 +1132,16 @@ pub fn limit(
 /// forms keep `core`'s meaning: `None` on overflow or an invalid result.
 ///
 /// ```
+/// use typekin::prelude::*;
+///
 /// #[typekin::saturating(domain = 1..=100)]
 /// struct Volume(u8);
 ///
 /// let loud = Volume::try_make(90).unwrap();
 /// let quiet = Volume::try_make(5).unwrap();
 /// let step = Volume::try_make(20).unwrap();
-/// assert_eq!(loud + step, Volume::MAX);
-/// assert_eq!(quiet - Volume::try_make(10).unwrap(), Volume::MIN);
+/// assert_eq!(Some(loud + step), Volume::DOMAIN.max());
+/// assert_eq!(Some(quiet - Volume::try_make(10).unwrap()), Volume::DOMAIN.min());
 /// assert_eq!((quiet + step).raw(), 25);
 /// assert_eq!(loud.checked_add(step), None);
 /// ```
@@ -1188,7 +1249,7 @@ pub fn tree(
 ///   names (`name`), or always the raw value (`value`)
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `hash`,
-///   `debug`, and `make_value` (on by default), `display`, `rt`, and
+///   `debug`, `make_value`, and `rt` (on by default), `display`, and
 ///   `human_readable` (off by default). Set `human_readable` on the root
 ///   for both the enum and the value type.
 /// - `integral = [INTEGRAL_CONFIGURATION]`
@@ -1198,8 +1259,8 @@ pub fn tree(
 ///   word as in [`integral`])
 ///
 /// `SPEC` uses the friend conversion grammar. The bracketed `integral`
-/// configuration accepts default-profile integral validation (`refine`
-/// included), friend, flag, and accessor settings; it rejects `profile`,
+/// configuration accepts default-overlay integral validation (`refine`
+/// included), friend, flag, and accessor settings; it rejects `overlay`,
 /// `produce`, `tree`, and nonzero storage: the value type has no `Neg`,
 /// since the complement of a set of flags is `!`, no `+`, `-`, `*`, `/`, or
 /// `%` (nor their assignments), no conversions to `f32` or `f64`, and of
@@ -1214,10 +1275,9 @@ pub fn tree(
 /// Pointer-sized conversions follow the target width, as with [`integral`].
 /// The value type, its errors, and its parse error take the enum's
 /// visibility. The variants' constants share the value type's namespace:
-/// a variant named like a constant it gets (`BITS` with `core_bits`, and
-/// `MIN`, `MAX`, and `DOMAIN`, which it publishes only with `with =
-/// domain_consts` in `integral = [..]`) is an error, and with validation
-/// `cargo check` rejects a variant the nested validation excludes.
+/// a variant named like a constant it gets (`BITS` with `core_bits`) is an
+/// error, and with validation `cargo check` rejects a variant the nested
+/// validation excludes.
 #[proc_macro_attribute]
 pub fn bitflag(
     attr: proc_macro::TokenStream,
@@ -1256,13 +1316,12 @@ pub fn bitflag(
 ///   with a generated enum, as in [`integral`]
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
-/// - `unsafe_code = allow | deny` (default `allow`): whether the record
-///   vouches for its published domain by minting a
-///   `typekin::proof::Voucher`, its one `unsafe`; `deny` lets a
-///   `#![forbid(unsafe_code)]` crate declare it
+/// - `unsafe_code = allow | deny` (default from the crate's manifest, as in [`integral`]): whether the record
+///   vouches for its published domain, its `IntKin` constant's one
+///   `unsafe`; `deny` lets an `unsafe_code`-forbidding crate declare it
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
-///   `eq`, `hash`, and `values_struct` (on by default), `non_zero`, `ord`,
-///   `rt`, `serde`, and `human_readable` (off by default)
+///   `eq`, `hash`, `values_struct`, and `rt` (on by default), `non_zero`,
+///   `ord`, `serde`, and `human_readable` (off by default)
 ///
 /// A field is `bool` (one bit), a fixed-width primitive integer (exactly its
 /// width), or a typekin integer type (an integral wrapper, a bitflag value
@@ -1274,7 +1333,7 @@ pub fn bitflag(
 /// to it, a getter and a `with_{field}` setter per field, and the integral
 /// core: `raw`, `try_make`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Hash`, and
 /// optionally `Ord` and Serde. `make` and the setters never validate fields
-/// whose type vouches for its domain (`typekin::proof::Voucher`); an
+/// whose type vouches for its domain (`DOMAIN.is_vouched()`); an
 /// unvouched field is masked to its window and the record validated,
 /// panicking on failure. Raw ingress (`try_make`, deserialization) checks
 /// every field and the unclaimed bits. `with = non_zero` selects `NonZero`
@@ -1353,12 +1412,12 @@ pub fn packed(
 /// same owner, else copied or converted by `From`; a `&'static str` target
 /// of an owned source fails to compile.
 ///
-/// For these conversions a text publishes, through its hidden handle,
-/// `text_owner()`: `String` (0), `Box<str>` (1), `Arc<str>` (2) or
-/// `&'static str` (3). `text_values()` gives the literal domain, if any.
-/// `text_length()` gives inclusive byte-length bounds and `text_chars()`
-/// sorted inclusive code-point ranges. A visible field publishes
-/// `None` for literals and permits every length and character in these proofs.
+/// For these conversions a text publishes its domain as
+/// `<T as typekin::proof::TextKin>::DOMAIN`, a `TextDomain<T>`: `owner()`
+/// is `String`, `Box<str>`, `Arc<str>`, or `&'static str`; `values()` gives
+/// the literal domain, if any; `length()` gives inclusive byte-length bounds
+/// and `chars()` sorted inclusive code-point ranges. A visible field
+/// publishes no literals and permits every length and character.
 ///
 /// ```
 /// use std::sync::Arc;
@@ -1397,11 +1456,11 @@ pub fn packed(
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
 /// - `friend = SPEC | [SPEC, ...]`
-/// - `unsafe_code = allow | deny` (default `allow`): only whether the type
-///   vouches for the domain it publishes to `typekin` friends, by minting a
-///   `typekin::proof::Voucher`; text generates no other
-///   `unsafe`. Under `deny` (as a `#![forbid(unsafe_code)]` crate needs)
-///   it does not, and `typekin` friends of it validate its values
+/// - `unsafe_code = allow | deny` (default from the crate's manifest, as in [`integral`]): only whether the type
+///   vouches for the domain it publishes to `typekin` friends, its
+///   `TextKin` constant's one `unsafe`; text generates no other `unsafe`.
+///   Under `deny` (as a `#![forbid(unsafe_code)]` crate needs) it does not,
+///   and `typekin` friends of it validate its values
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
 ///   (`human_readable` as in [`integral`])
 /// - `tree = NODE | [NODE | without = FLAGS, ...]`
@@ -1591,8 +1650,8 @@ pub fn packed(
 /// target's, or when every literal of the source's `domain` passes them;
 /// `parsed` and `valid` callbacks are always checked. It skips only what a
 /// source under `unsafe_code = allow` vouches for: a source under `deny`,
-/// or any type whose handle hands out no `typekin::proof::Voucher`, is
-/// validated in full. `Self`, an explicit conversion, and a friend without
+/// or any type whose published domain is not vouched, is validated in
+/// full. `Self`, an explicit conversion, and a friend without
 /// `Make` are errors.
 ///
 /// The functions forwarding to the owner (`len`, `try_push`) are generated
@@ -1702,7 +1761,7 @@ fn profiled_integral(
     });
 }
 
-/// The value kind a fixed-profile entry point expands `item` as.
+/// The value kind a fixed-overlay entry point expands `item` as.
 ///
 /// The kind decides friend expansion and flag defaults, so it is read from
 /// the value field before the configuration is parsed. Only `point` accepts

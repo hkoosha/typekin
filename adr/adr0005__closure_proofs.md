@@ -1,8 +1,10 @@
 # ADR 0005: Closure proofs
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); the 2026-12-17 revision (the enumeration engine in `typekin-proof`, closure proofs in
+  every expansion mode): Accepted (not yet implemented)
 - Date: 2026-11-04 (revised 2026-12-13: congruences, known bits, `<<`, the work budget and widening; 2026-12-14:
-  enumeration over callbacks, the Phase 11 measurements)
+  enumeration over callbacks, the Phase 11 measurements; 2026-12-17: the enumeration engine compiled once in
+  `typekin-proof`, closure proofs in every expansion mode)
 - Related: `typekin-macros/src/domain/closure.rs` (`ResolvedDomain::closure`, `analyze`, `closure_form`, `fits`,
   `fits_in`, `excludes_in`, `successor_closed`, `EVIDENCE`, `Rule`, `Congruence`, `Part`, `KnownBits`, `widened`,
   `shl_hull`), `typekin-macros/src/domain/within.rs` (`Shape`, `sample`, `ResolvedDomain::values`, `Form::contains`,
@@ -21,8 +23,8 @@
   `typekin-macros/src/ztests/e2e/test_miri.rs`, `typekin-macros/examples/my_proven.rs`, `xscript/select_asm/count.py`,
   `xscript/select_asm/phase11.py`, `xscript/macro_cost_bench/bench.py`, README "The Catch"; ADR 0002 (domain), ADR 0003
   (pointer widths), ADR 0006 (`refine`), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0011 (`unsafe_code`), ADR
-  0014 (profiles, `next`), ADR 0016 (`saturating`), ADR 0020 (slots), ADR 0021 (checked forms), ADR 0026 (`Within`), ADR
-  0029 (packed)
+  0014 (overlays, `next`), ADR 0016 (`saturating`), ADR 0020 (slots), ADR 0021 (checked forms), ADR 0026 (`Within`), ADR
+  0029 (packed), ADR 0041 (expansion modes)
 
 ## Context
 
@@ -61,7 +63,7 @@ Something has to know that the result is in range.
   +====================================================================================+==============+
   | operators with checked arithmetic (`sequential`, `counter`)                        | `Checked`    |
   +------------------------------------------------------------------------------------+--------------+
-  | `int`, the wrapping profiles; bit operators and `!` always                         | `Wrapping`   |
+  | `int`, the wrapping overlays; bit operators and `!` always                         | `Wrapping`   |
   +------------------------------------------------------------------------------------+--------------+
   | checked forms (ADR 0021) of checked, primitive, or saturating operators            | `Checked`    |
   +------------------------------------------------------------------------------------+--------------+
@@ -75,7 +77,7 @@ Something has to know that the result is in range.
   +------------------------------------------------------------------------------------+--------------+
 
   A plain operator panics with overflow checks and wraps without them (Cargo's `overflow-checks`, ADR 0009); the wrapped
-  results cover both. The `saturating` profile's operators clamp into the domain and build through `_proven` by
+  results cover both. The `saturating` overlay's operators clamp into the domain and build through `_proven` by
   construction (ADR 0016).
 
 - Not proven: `pow` and the `ilog*` results. Shift amounts and `pow` exponents are raw: no obligation is ever proven
@@ -88,9 +90,9 @@ Something has to know that the result is in range.
 ### Eligibility
 
 - Integer wrappers only, validated by their domain alone: no `valid` callbacks (opaque to proofs; any callback blocks
-  them, except for the `prove` entries rustc enumerates, below), and not under the `checked` profile. There every result
+  them, except for the `prove` entries rustc enumerates, below), and not under the `checked` overlay. There every result
   is validated (ADR 0008), and `proven`, `max_proof_budget` and `prove` are errors
-  (`` the `checked` profile validates every result and takes no closure proofs ``, and for `prove`
+  (`` the `checked` overlay validates every result and takes no closure proofs ``, and for `prove`
   `` … takes no `prove` ``).
 - The domain's values must have a form at every width (`domain::within`, E10): residue classes modulo one modulus, each
   a union of ranges. `ResolvedDomain::closure_form` reads plain intervals on the value as a form of modulus 1 (any
@@ -128,7 +130,7 @@ Something has to know that the result is in range.
 
 ### Obligations: checks a proof removes
 
-Where typekin itself checks first (the checked arithmetic of `sequential` and `counter`), outside the `checked` profile,
+Where typekin itself checks first (the checked arithmetic of `sequential` and `counter`), outside the `checked` overlay,
 with `proven` on (`Maker::obligation`, at the proof's work), a proof also removes the checks the domain makes impossible
 (`check_free`). rustc's own checks (overflow under `overflow-checks`, `/ 0`, `MIN / -1`, the panics of the forwards)
 stay rustc's (ADR 0009): typekin adds no check of its own there for a proof to remove. Each obligation holds at every
@@ -185,7 +187,7 @@ ineligible domain names its atom (`` `prove` needs an interval domain; `{atom}` 
 errors: an unknown or ungenerated operation, a right-hand side type on a method or one that is neither a primitive
 integer nor a friend, no domain, `valid` callbacks that rustc cannot enumerate (with what enumeration needs:
 `` …; enumeration proves them on `u8` and `i8` types only `` or
-`` …; enumeration needs them in constants, under `konst = stable` or `nightly` ``), the `checked` profile, a float type
+`` …; enumeration needs them in constants, under `konst = stable` or `nightly` ``), the `checked` overlay, a float type
 (`closure proofs support integer wrappers only`).
 
 ### Enumeration over callbacks
@@ -197,24 +199,32 @@ operand (decided 2026-12-14, Phase 11.4).
   build, so enumerating every operation would turn each one that is not closed into a compile error.
 
 - **Eligibility** (`Maker::enumerable`): a `u8` or `i8` wrapper owning its value field (`Cfg::owns_value`), validated
-  with `valid` callbacks that run in constants (`validation_konst`: under `konst = stable` or `nightly`; it then
-  publishes `WITHIN_TABLE`), with or without a `domain`, without `refine` and the `checked` profile, with `proven` on.
-  The entry is checked as above (a generated operation, a right-hand side the operator's friend slot takes); a domain
-  alone stays typekin's to prove.
+  with `valid` callbacks that run in constants (`validation_konst`: under `konst = stable` or `nightly`; its domain then
+  carries a 256-entry table, ADR 0026), with or without a `domain`, without `refine` and the `checked` overlay, with
+  `proven` on. The entry is checked as above (a generated operation, a right-hand side the operator's friend slot
+  takes); a domain alone stays typekin's to prove.
 
 - **Emission** (`make_closure_proofs`): one hidden associated constant per entry (`__TYPEKIN_CLOSURE_PROOF_{n}`; an
-  operation, right-hand side and policy once), which calls the engine's `__typekin_within_closed` on `WITHIN_TABLE` with
-  the operation, the policy of the profile's arithmetic (as the closure question asks it), and the right operands of the
-  entry. It fails with the first valid operand whose result validation rejects, in ADR 0007's format, through the
-  message helper `__typekin_within_refute_pair`:
+  operation, right-hand side and policy once), which calls the engine's `closed` on the type's own table (written from
+  its own expansion, not read back through its trait) with the operation, the policy of the overlay's arithmetic (as the
+  closure question asks it), and the right operands of the entry. It fails with the first valid operand whose result
+  validation rejects, in ADR 0007's format, through the message helper `refute_pair`:
 
   ``` text
   Small + Small not closed: result rejected by is_small: 1 + 100 = 101
   ```
 
   A non-generic type forces each constant during `cargo check` (`ekran_within`), a generic one in every constructor
-  (`forced_proofs`, as `refine`'s proof). The engine lives in `domain/within_const.rs` beside the `Within` subset check,
-  so an `rt` type imports it from `typekin::rt::within` (`closed`, `Op`, `Policy`, `Operand`, `refute_pair`).
+  (`forced_proofs`, as `refine`'s proof).
+
+- **The engine is compiled once** (revised 2026-12-17). It lives beside the `Within` subset check in the crate
+  `typekin-proof` (module `within`: `closed`, `Op`, `Policy`, `Operand`, `refute_pair`), which every expansion mode
+  depends on at compile time only (ADR 0041); emitted code calls it as `::typekin::proof::within::closed` (or through
+  `{rt_path}::proof`) and no expansion carries engine text. `typekin-macros` imports the same functions, so the unit
+  sweeps (`t_domain_closure.rs`, `t_domain_prover.rs`) check the code that runs in the constants. Messages stay
+  byte-identical (ADR 0007). Until 2026-12-17 the engine was emitted privately into each type (`domain/within_const.rs`,
+  `__typekin_within_closed`, `__typekin_within_row`, `__typekin_within_refute_pair`), and an `rt` type imported it from
+  `typekin::rt::within`.
 
 - **Use.** `Maker::proven` answers yes for every question an entry covers (E29), so the operation builds through
   `_proven` (with its `debug_assert!`) through the same `slot_proven`, `core_fwd_closed` and `has_proven` as typekin's
@@ -234,6 +244,12 @@ pub struct Even(u8);
 - Proven items carry the doc line "Cannot fail validation: every result lies in the type's domain." The line sits on the
   wrapper's own items, so it names neither the type nor the domain expression or proof method. The proof must also hold
   over the API domain (ADR 0006). This applies equally to enumerated entries, shifts and shift assignments.
+
+### Every expansion mode
+
+Closure proofs (`proven`, `prove`, `check_free`, structural `Neg`/`abs`, enumeration) need nothing at run time and only
+`typekin-proof` at compile time, so the no-runtime mode (`without = rt`), the default, and `konst = nightly` all have
+them (ADR 0041). The proven value and the `_proven` path are the same in each; only where a forward is placed differs.
 
 ## Evidence
 
@@ -542,7 +558,7 @@ gains nothing; the gain is that the forward exists under `checked`, and its corr
 ### Phase 11 in release code
 
 `+` on a `u32` with `domain = mul(4)`, and `&` and `<<` on a `u32` with `domain = mul(16)`, under the default `int`
-profile, measured as `signum` above (`xscript/select_asm/phase11.py`, which runs `count.py` of each snapshot with these
+overlay, measured as `signum` above (`xscript/select_asm/phase11.py`, which runs `count.py` of each snapshot with these
 probes: x86_64-unknown-linux-gnu, rustc 1.102.0-nightly (a27f10be2 2026-12-13), `--release`, opt-level 3,
 `codegen-units = 1`, function merging off, two deterministic builds each; before `33affcc`, after `2917270`), in
 instructions:
@@ -650,17 +666,20 @@ call per left operand, the right operands collected once) halved it.
   callback type are not closed; only the user can say which ones are.
 - **Enumerating wider types.** A 16-bit type has `2^32` operand pairs, far beyond a constant's reasonable cost (33 ms
   for 2^14 pairs, above).
-- **Float proofs.** Rounding, NaN and signed zeros need directed-rounding interval arithmetic; a separate design.
-  `prove` and `proven` on floats are errors.
+- **Float closure proofs.** Rounding, NaN and signed zeros need directed-rounding interval arithmetic; a separate
+  design. `prove` and `proven` on floats are errors.
 - **Cross-type proofs in the macro.** The macro sees one type. `Within` does them with rustc-evaluated const proofs (ADR
   0026).
-- **`prove` entries named by the operator flags (`math_div`).** The operator flags are preset flags the profiles set
+- **`prove` entries named by the operator flags (`math_div`).** The operator flags are preset flags the overlays set
   (ADR 0014), named nowhere in the configuration; the `core::ops` method names the operator as Rust does, beside the
   integer `core_*` method names.
 - **Proofs that remove typekin's prechecks of rustc's checks.** A configuration in which typekin prechecked what rustc
   checks (division by zero, `MIN / -1`, the panics of `ilog2`, `isqrt` and `next_power_of_two`) in every build let a
   proof remove those prechecks, and under `unsafe_code = allow` assume a proven divisor nonzero. With rustc's checks
   left to rustc (ADR 0009), typekin adds no such precheck, so there is nothing for a proof to remove.
+- **The enumeration engine emitted into every type, or rendered into `typekin-rt`** (`rt::within`, until 2026-12-17;
+  superseded). The same text was compiled per target, its locals needed `__` names to survive caller globs, and the
+  no-runtime output could not share it; `typekin-proof` holds one compiled copy for every mode (ADR 0026, ADR 0041).
 
 ## Consequences
 

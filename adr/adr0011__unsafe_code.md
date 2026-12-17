@@ -1,8 +1,10 @@
 # ADR 0011: Generated `unsafe` code (`unsafe_code`), and where UB can arise
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented; the 2026-12-17 revisions are not yet implemented: U8, floats taking the key, the
+  per-crate default, and the `TYPEKIN_NO_UNSAFE` kill switch)
 - Date: 2026-11-28 (revised 2026-12-12; 2026-12-14: U8 `unsafe impl Vouched`, `text` takes the key; 2026-12-15: `packed`
-  takes it)
+  takes it; 2026-12-17: U8 is `unsafe { …vouched() }` in the `Kin` trait impl's `DOMAIN`, every float type takes it, the
+  default comes from the declaring crate's `[lints.rust] unsafe_code`, and `TYPEKIN_NO_UNSAFE=1` forces `deny`)
 - Related: `typekin-macros/src/integral/cfg.rs` (`UnsafeCode`, `WrapperWide::unsafe_code`),
   `typekin-macros/src/integral/storage.rs` (`Cfg::generates_unsafe`, `Cfg::assumed_hull`, `Cfg::settle_as_ref`,
   `Cfg::settle_pattern_storage`, `StoragePlan`), `typekin-macros/src/integral/compute.rs` (`Maker::unproven`),
@@ -34,23 +36,59 @@ The places where an invalid value becomes undefined behavior must be known and d
 
 ### The key
 
-- **`unsafe_code = allow | deny`**, a wrapper-wide root key. It mirrors rustc's `unsafe_code` lint and is no profile
+- **`unsafe_code = allow | deny`**, a wrapper-wide root key. It mirrors rustc's `unsafe_code` lint and is no overlay
   setting. Under `allow`, typekin emits `unsafe` wherever it buys code that no safe form gives; under `deny` the output
   is fully safe.
 
-- **`allow` is the default** (`WrapperWide::unsafe_code`): as written, else `allow`.
+- **The default is the declaring crate's** (`WrapperWide::unsafe_code`): as written on the type, else the crate's
+  default. Until the 2026-12-17 revision that default is always `allow`. Revised 2026-12-17, not yet implemented:
+  typekin reads `[lints.rust] unsafe_code` of the crate's `Cargo.toml` (at `CARGO_MANIFEST_DIR`), following
+  `[lints] workspace = true` to `[workspace.lints.rust]` of the workspace root. Any level but `allow` (`warn`, `deny`,
+  `forbid`) makes `deny` the default for every typekin type of that crate; `allow`, or no entry, keeps `allow`. The
+  per-type key overrides it either way. Changing `[lints]` changes rustc's arguments, so the crate recompiles and its
+  types expand again.
 
-- **Where the key is taken.** Integral and its fixed-profile entry points, the bitflag root, which forwards it to its
+  ``` toml
+  [lints.rust]
+  unsafe_code = "forbid"   # every typekin type of this crate defaults to `unsafe_code = deny`
+  ```
+
+- **The `TYPEKIN_NO_UNSAFE` kill switch** (2026-12-17, not yet implemented). An environment variable set by whoever
+  builds: CI, a certification build, or the workspace's own `.cargo/config.toml` `[env]`, which Cargo reads only for the
+  build at hand, never for dependents, so a published crate cannot impose it. `typekin-macros/build.rs` prints
+  `cargo:rerun-if-env-changed=TYPEKIN_NO_UNSAFE`, accepts only unset or `1` (any other value fails the build with a
+  clear message), and sets a `cfg` the proc macro reads at its own compile time; changing the variable rebuilds
+  `typekin-macros` and so re-expands every dependent. Set to `1`, every typekin type of every crate in that build,
+  dependencies included, expands as `unsafe_code = deny`, whatever its key or its crate's manifest says. Precedence:
+  `TYPEKIN_NO_UNSAFE`, then the per-type key, then the manifest default, then `allow`. A per-type `unsafe_code = allow`
+  under the switch is overridden, not rejected: a deliberate, documented exception to "unsupported combinations produce
+  a targeted diagnostic", because a switch that failed dependencies' builds would be unusable. Requests that exist only
+  with `unsafe` (`storage = pattern`, an explicit `with = as_ref` on `NonZero` storage) stay errors, as under `deny`,
+  and the message names the variable when it is the cause:
+
+  ``` text
+  storage = pattern needs unsafe_code = allow, but TYPEKIN_NO_UNSAFE=1 is set for this build
+  ```
+
+  Its costs are those of `deny` on every type: narrow storage loses its enum, so `Option<T>` may grow; types stop
+  vouching (U8), so `Within`, `typekin` friend and `packed` targets validate at run time; unchecked reads and arithmetic
+  become checked. Development and certification builds therefore differ, and CI should run the tests with the variable
+  set too. The runtime (`typekin-rt`) contains no `unsafe`, and `typekin-proof` only declares the `unsafe fn vouched`
+  builder, which nothing calls under the switch. It is no Cargo feature and changes no mode (ADR 0041).
+
+- **Where the key is taken.** Integral and its fixed-overlay entry points, the bitflag root, which forwards it to its
   value type (`WrapperWide::embed`), and `text` and `packed`, where it decides only U8 (their output has no other
-  `unsafe`). A type takes a key exactly where it uses it and lets its value be chosen there, so the key is an error at
-  floats (`Cfg::check_kind_settings`; a float form waits for a measured gain, so float output never contains generated
-  `unsafe`) and in bitflag's nested `integral = [..]` (`REJECTIONS`; the root decides). `Cfg::generates_unsafe` decides:
-  integers under `allow`.
+  `unsafe`). A type takes a key exactly where it uses it and lets its value be chosen there, so the key is an error in
+  bitflag's nested `integral = [..]` (`REJECTIONS`; the root decides). `Cfg::generates_unsafe` decides: integers under
+  `allow`. Floats reject it until the 2026-12-17 revision (`Cfg::check_kind_settings`); with float domains published
+  (ADR 0026) they take it, where it decides only U8, as for `text` and `packed`.
 
   ``` text
   float types generate no `unsafe` code; remove `unsafe_code`
   unsafe_code belongs on the bitflag root, not in integral = [..]
   ```
+
+  The first message goes with the revision.
 
 ### The invariant every form rests on
 
@@ -58,7 +96,7 @@ The places where an invalid value becomes undefined behavior must be known and d
   std's layout (U7), or a closure proof with written evidence (ADR 0005). Hence:
   - a `typekin` friend's value outside its published domain (possible only through user `unsafe`, ADR 0025) is undefined
     behavior in the target where the source vouches for that domain (U8); an unvouched source's value is validated;
-  - under the `checked` profile nothing is proven (ADR 0008), so U3 never applies there.
+  - under the `checked` overlay nothing is proven (ADR 0008), so U3 never applies there.
 - **The analyses are verified once.** The closure prover, `fits_in` (U3), the intervals and the hull the reads assume
   (U1), and the zero probe (U2) are checked in typekin's own tests against a reference evaluator written on Rust's own
   arithmetic, on every domain of one and two intervals of narrow types and on sampled domains of wide ones
@@ -109,9 +147,9 @@ The places where an invalid value becomes undefined behavior must be known and d
 |                                                    | (`StoragePlan::extract_ref`)      | `AsRef<raw>` on `NonZero` |
 |                                                    |                                   | storage                   |
 +----------------------------------------------------+-----------------------------------+---------------------------+
-| U8 `unsafe impl Vouched`                           | every integral wrapper (bitflag   | `Unvouched`: targets      |
-| (`zz_lib::unsafe_impl`; ADR 0026)                  | value types, packed cores) and    | validate the source's     |
-|                                                    | every text type                   | values (ADR 0026)         |
+| U8 `unsafe { … .vouched() }` building the          | every integral wrapper (bitflag   | an unvouched domain:      |
+| `DOMAIN` of the type's `IntKin`, `FloatKin`, or    | value types, packed cores), every | targets validate the      |
+| `TextKin` impl (`zz_lib::unsafe_block`; ADR 0026)  | float, and every text type        | source's values (ADR 0026)|
 +----------------------------------------------------+-----------------------------------+---------------------------+
 
 - **U1** reads the field, tests the hull with `debug_assert!`, then `assert_unchecked`s it. Bitflag value types assume
@@ -143,10 +181,13 @@ The places where an invalid value becomes undefined behavior must be known and d
   - **U7 is temporary.** `impl From<&NonZero<T>> for &T` (`more_from_nonzero`) is stable in 1.101 (`since = "1.101.0"`
     in nightly 1.102's `core`). Once `rust-version` (1.97) reaches 1.101, the borrow becomes that conversion, U7 is
     retired, and `deny` gets `AsRef<raw>` too. The emitter records the change beside the cast.
-- **U8** implements `typekin::proof::Vouched` (`type Trust = VouchedBy<Self>`): the promise that every value safe code
-  can obtain lies in the published domain, on which proof-dependent targets skip validation and assume the value (ADR
-  0026). The promise holds because typekin generated both the domain and every constructor; the facts are the ones the
-  forms already verify. Under `deny` the type publishes `type Trust = Unvouched` and implements no `Vouched`.
+- **U8** (2026-12-17, not yet implemented) builds the type's published domain with the `unsafe` builder `vouched()`, in
+  one `unsafe` block holding the `DOMAIN` constant of its `typekin::proof` trait impl (`IntKin`, `FloatKin`, `TextKin`;
+  ADR 0026): the promise that every value safe code can obtain lies in the published domain, on which proof-dependent
+  targets skip validation and assume the value. The promise holds because typekin generated both the domain and every
+  constructor; the facts are the ones the forms already verify. The trait is safe and its signature binds the domain to
+  `Self`, so the block is the one `unsafe` site per type. Under `deny` the domain is built without `vouched()` and
+  published unvouched. Until then U8 is `unsafe impl Vouched` (`type Trust = VouchedBy<Self>`, `zz_lib::unsafe_impl`).
 - **`unsafe` core methods are never forwarded** as API (ADR 0018), even where typekin uses them internally.
 
 ### What `deny` restores
@@ -200,11 +241,17 @@ the assembly suite compares every form against hand-written code and requires th
 
 rustc's `unsafe_code` lint skips what an external macro's own spans cover, so `unsafe` written at the macro's spans
 passes `#![forbid(unsafe_code)]` unseen. Typekin writes every generated `unsafe` block's keyword and braces at the
-annotated type's name (`zz_lib::unsafe_block`, and `zz_lib::unsafe_impl` for U8; a bitflag's at the enum's name), so the
-lint reports it there ("implementation of an `unsafe` trait" for U8), once per type, and a consumer that forbids or
-denies `unsafe` code sets `unsafe_code = deny` on that type. Typekin emits no `allow(unsafe_code)`, which `forbid` would
-itself reject. There is no key or feature for it. Fixture cases: `FORBIDDEN_DEFAULT_UNSAFE`, `FORBIDDEN_PROVEN_UNSAFE`,
-`FORBIDDEN_BITFLAG_UNSAFE` (rejected), and `FORBIDDEN_UNSAFE_CONSUMER` (compiles with `unsafe_code = deny`).
+annotated type's name (`zz_lib::unsafe_block`, and until the 2026-12-17 revision `zz_lib::unsafe_impl` for U8; a
+bitflag's at the enum's name), so the lint reports it there (for U8 "usage of an `unsafe` block", until the revision
+"implementation of an `unsafe` trait"), once per type. A consumer that forbids or denies `unsafe` code in its manifest
+(`[lints.rust] unsafe_code`, also through `[workspace.lints.rust]`) gets `unsafe_code = deny` on every typekin type by
+default (the 2026-12-17 revision; until then it sets the key on each type). `#![forbid(unsafe_code)]` written in the
+crate root is invisible to a proc macro: such a crate sets the manifest table, the per-type key, or builds with
+`TYPEKIN_NO_UNSAFE=1` (which also covers its dependencies), and rustc still reports each generated `unsafe` at the
+type's name otherwise. Typekin emits no `allow(unsafe_code)`, which `forbid` would itself reject. Fixture cases:
+`FORBIDDEN_DEFAULT_UNSAFE`, `FORBIDDEN_PROVEN_UNSAFE`, `FORBIDDEN_BITFLAG_UNSAFE` (rejected),
+`FORBIDDEN_UNSAFE_CONSUMER` (compiles with `unsafe_code = deny`), and, with the switch, a type declaring
+`unsafe_code = allow` that compiles under a crate-root `#![forbid(unsafe_code)]`.
 
 ## Evidence
 
@@ -260,15 +307,33 @@ itself reject. There is no key or feature for it. Fixture cases: `FORBIDDEN_DEFA
   is opaque to typekin's proofs.
 - **Hiding generated `unsafe` from the `unsafe_code` lint** (spans of the macro's own, as before 2026-12-11). A crate
   that forbids `unsafe` code compiled with typekin's `unsafe` inside it, unseen. Also rejected: a key choosing between
-  hidden and exposed spans, and a Cargo feature that forces `deny` across the dependency graph (Cargo unifies features,
-  the reason ADR 0010 removed the ones that changed output).
+  hidden and exposed spans. A Cargo feature that forces `deny` across the dependency graph, rejected because Cargo
+  unifies features (the reason ADR 0010 removed the ones that changed output): any crate in the graph could impose it on
+  the whole build. Briefly accepted on 2026-12-17 as a `no_unsafe` kill switch and reverted the same day for that
+  reason; the switch is the `TYPEKIN_NO_UNSAFE` environment variable, set only by whoever builds.
+- **Reading `TYPEKIN_NO_UNSAFE` during expansion.** A proc macro's `std::env::var` is untracked on stable
+  (`proc_macro::tracked_env` is nightly-only), so changing the variable would leave stale expanded artifacts. The
+  `build.rs` of `typekin-macros` tracks it instead.
+- **`RUSTFLAGS --cfg` as the switch.** Under `--target`, `RUSTFLAGS` does not reach proc macros, which are built for the
+  host.
 - **`packed` accepting the key as a no-op.** Implemented first (a deliberate exception to the targeted-diagnostic rule)
   and replaced by a rejection (`42b03b9`): a packed record generates no `unsafe`, and a key that is silently ignored
   contradicts "unsupported attributes produce a targeted diagnostic".
+- **An `unsafe trait` as U8's promise** (`unsafe impl IntKin`, and `unsafe impl Vouched` before it). Two `unsafe` sites
+  per type (the impl and the data it vouches for), and a `deny` type could publish no unvouched data through the same
+  trait. The safe trait with the `unsafe` builder `vouched()` keeps one site and the unvouched path (ADR 0026).
 - **No `AsRef<raw>` on `NonZero` storage at all.** The borrow needs `unsafe` before 1.101; under `allow` U7 provides it,
   and it becomes safe code once `rust-version` allows.
 - **U6 behind the crate's `nightly` Cargo feature.** The feature is gone (ADR 0010); pattern storage is an explicit
   per-type choice that needs `with = nightly`, and the declaring crate adds `#![feature(pattern_types)]`.
+- **A typekin Cargo feature for the `unsafe_code` default.** Cargo unifies features across the graph, so one crate
+  enabling it would change every other crate's types: narrow storage would lose its enum and with it the `Option` size,
+  `storage = pattern` and `AsRef<raw>` on `NonZero` storage would become errors, and vouching would turn off. The
+  declaring crate's own `[lints]` table decides for its types alone. The `TYPEKIN_NO_UNSAFE` kill switch is a different
+  thing, not a default: it only removes `unsafe`, and only whoever builds sets it, at a cost that project chooses for
+  its whole build.
+- **A global default only per type** (`allow` unless each type says `deny`). Superseded on 2026-12-17: a crate that
+  forbids `unsafe` code had to repeat the key on every type; its manifest now sets the default.
 
 ## Consequences
 
@@ -278,6 +343,9 @@ itself reject. There is no key or feature for it. Fixture cases: `FORBIDDEN_DEFA
 - ADR 0026's rule that a wrong `Within` proof cannot become undefined behavior holds only under `unsafe_code = deny`.
 - User `unsafe` that builds a value outside the domain (FFI, `transmute`, `bytemuck`) is undefined behavior under the
   default, not merely an invalid value. The crate documentation states the default, the catch, and what `deny` restores.
-- A crate that forbids `unsafe` code sees typekin's at each type's name and opts that type out with
-  `unsafe_code = deny`.
+- A crate that forbids `unsafe` code in its manifest gets the safe output by default; one that forbids it only in the
+  crate root sees typekin's `unsafe` at each type's name and opts out with the manifest table or `unsafe_code = deny`.
+- A build with `TYPEKIN_NO_UNSAFE=1` has no generated `unsafe` in any typekin type, at `deny`'s cost for every crate in
+  it; a dependency's `storage = pattern` or `with = as_ref` on `NonZero` storage fails its build there; any other set
+  value fails the build.
 - The forms change no signature: what LLVM folds is never visible in the API.

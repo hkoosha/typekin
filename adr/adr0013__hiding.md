@@ -1,8 +1,8 @@
 # ADR 0013: Hiding
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented; the 2026-12-17 revision of the handle is not yet implemented)
 - Date: 2026-11-04 (revised 2026-12-13; 2026-12-15: caller paths anchored, no glob imports, the embedded tree in the
-  module)
+  module; 2026-12-17: the `__TYPEKIN` handle only for the C1 fallback)
 - Related: `typekin-macros/src/zmachinery/zz_hide.rs` (`HideIn`, `ModuleName`, `HideCfg`, `Anchor`, `anchor_path`,
   `anchor_type`, `Envelope::emission`, `rewrite_child_paths`, `inner_visibility`, `Envelope`, `reparse`),
   `typekin-macros/src/lib.rs` (`expand_hideable`), `typekin-macros/src/marker_tree.rs` (`EmbeddedTree`),
@@ -26,7 +26,7 @@ spreads through proven results and conversions.
 
 ## Decision
 
-- Hiding is always on for `integral` and its fixed-profile entry points, `float`, `text`, `packed`, and the `bitflag`
+- Hiding is always on for `integral` and its fixed-overlay entry points, `float`, `text`, `packed`, and the `bitflag`
   root, and no key configures it. The item and all generated code move into `#[doc(hidden)] mod __snake_name`, which
   holds the item first, then the generated code; `$vis use` re-exports the type at the call site (bitflag: the enum and
   the value type; packed: the record and its values struct; also the generated error types, the literal macro, and the
@@ -91,6 +91,13 @@ spreads through proven results and conversions.
 - `HideIn` keeps two values: `Default`, which every configuration gets, and `Off`, the unhidden expansion, which only
   typekin's own unit tests set on a parsed configuration to read the generated tokens. Its documentation records why no
   configuration selects it: an unhidden private field makes the undefined behavior above reachable.
+
+- **Other expansions never reach into the module.** What another type's expansion reads of a type, it reads through the
+  type path it was given. Since the 2026-12-17 revision (not yet implemented) that is the type's `IntKin`, `FloatKin`,
+  or `TextKin` impl in `typekin::proof` (ADR 0026), a trait item that takes no name in the type's inherent namespace.
+  The handle `__TYPEKIN`, a `#[doc(hidden)] pub const` of the carrier, remains only for the C1 fallback: a text type
+  with a literal macro outside `konst = nightly`, whose per-type literal functions need const trait methods (ADR 0026).
+  Until the revision every typekin type carries the handle and others read its carrier's items through it.
 
 ``` rust
 #[typekin::integral(domain = 1.., valid = is_port)]
@@ -168,6 +175,10 @@ use __port::Port;
   silently resolve one module lower, but once an item takes only doc comments, lint attributes, and standard derives (a
   `#[repr]` or another macro's attribute such as `#[serde(with = "super::codec")]` is an error), no attribute it takes
   holds a path in a string.
+- **Finding a type's hidden module from its path** (`__bar` beside `Bar`, a `pub` `__foo`, a `{Type}Proof` module), so
+  that other expansions could read items placed there. A proc macro cannot resolve names: a renamed import, an alias, a
+  re-export, or `Self` leads to the type but not to its module (ADR 0026). Other expansions go through the type's trait
+  impl instead.
 
 ## Consequences
 

@@ -1,13 +1,14 @@
 # ADR 0039: Test architecture
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); the 2026-12-17 revision (tests for published domains, expansion modes, and float
+  proofs): Accepted (not yet implemented)
 - Date: 2026-11-04 (revised 2026-12-10; 2026-12-14: JSON diagnostic attribution, fixture root, lock seeding, nightly
-  toolchain)
+  toolchain; 2026-12-17: domain, mode, and cross-mode tests, engines tested from `typekin-proof`)
 - Related: `typekin-macros/src/ztests/e2e/main.rs`, `typekin-macros/src/ztests/e2e/` (`test_*.rs`, `fx_*.rs`),
   `typekin-macros/src/ztests/e2e/machinery/` (`absent.rs`, `fixture.rs`, `alloc.rs`, `asserts.rs`, `asm.rs`, `ops.rs`,
   `proc.rs`), `typekin-macros/src/ztests/unit/`, `typekin-macros/src/ztests/e2e/test_miri.rs`,
   `typekin-macros/Cargo.toml` (`[features] default`, `[[test]] e2e`), `.config/nextest.toml`, `justfile` (`test`,
-  `test-fast`, `init`), `AGENTS.md` (Tests and verification); ADR 0011, ADR 0013, ADR 0040
+  `test-fast`, `init`), `AGENTS.md` (Tests and verification); ADR 0011, ADR 0013, ADR 0026, ADR 0040, ADR 0041
 
 ## Context
 
@@ -49,22 +50,22 @@ rustc's rejections, other targets and `unsafe` soundness each need a different l
 - **Batched, one module per case.** A fixture crate holds many cases, each its own module, and is checked once
   (`check`), or built once (`build`) for errors only monomorphization reports, such as a generic target's `Within`
   proof. Compile-pass and rejection cases never share a crate.
-- **A rejection matches its own message.** Fixture builds run with `--message-format=json`, and each error is
-  attributed by its primary span (a span inside another crate's macro counts at the macro's outermost call site, as in
-  rustc's human-readable output). A rejection passes only if rustc reports an error on a line of that case's module in
-  the fixture package's `src/lib.rs` and every error there contains the expected text: the error's message followed by
-  the labels of its primary spans, as rustc's short format shows them. Any other error, outside every case, in another
-  file of the fixture, in a dependency, or without a span, fails every rejection of the fixture; only rustc's closing
+- **A rejection matches its own message.** Fixture builds run with `--message-format=json`, and each error is attributed
+  by its primary span (a span inside another crate's macro counts at the macro's outermost call site, as in rustc's
+  human-readable output). A rejection passes only if rustc reports an error on a line of that case's module in the
+  fixture package's `src/lib.rs` and every error there contains the expected text: the error's message followed by the
+  labels of its primary spans, as rustc's short format shows them. Any other error, outside every case, in another file
+  of the fixture, in a dependency, or without a span, fails every rejection of the fixture; only rustc's closing
   "aborting due to" summary is ignored. Reports list every error with its crate and position, and rustc's rendered
-  diagnostics. Harness negative controls (`test_compile_fail.rs`, `mod harness`) show a case rejected as expected
-  still failing next to an error outside every case or in another file.
+  diagnostics. Harness negative controls (`test_compile_fail.rs`, `mod harness`) show a case rejected as expected still
+  failing next to an error outside every case or in another file.
 - **Isolated builds.** Each fixture crate has its own directory and target directory under the fixture root,
   `target/typekin-fixtures/` unless `TYPEKIN_FIXTURE_ROOT` names another (so independent invocations need not share
   one), depends on `typekin/`, carries an empty `[workspace]` table to stay outside the workspace, builds with offline
   Cargo from cached dependencies, and some use stable. A fixture crate without a `Cargo.lock` starts from a copy of the
   workspace's, so it resolves the versions the workspace pins. Nightly builds use the toolchain `TYPEKIN_NIGHTLY`
-  (`nightly` when unset; `nightly_toolchain`). Files are written only when changed, atomically through a temporary
-  file renamed into place, and a crate shared by several fixtures (`literal_provider`) is written once per run. Fixture
+  (`nightly` when unset; `nightly_toolchain`). Files are written only when changed, atomically through a temporary file
+  renamed into place, and a crate shared by several fixtures (`literal_provider`) is written once per run. Fixture
   builds strip the caller's `RUSTFLAGS` (`fixture_cargo`; ADR 0040).
 - **Miri** runs `cargo miri test --release` over the generated `unsafe` forms as its own fixture (`test_miri.rs`,
   `fixture::miri`) under the default `unsafe_code = allow`: U1, U2, U3, U5, U6 and U7. It needs the nightly `miri`
@@ -90,6 +91,35 @@ rustc's rejections, other targets and `unsafe` soundness each need a different l
   fixture-crate tests in a `fixture-crates` group with `max-threads = 1`: nextest runs each test in its own process, so
   the `LazyLock`s that build a fixture crate once per `cargo test` run build it again per process, in shared
   directories.
+
+### Published domains and expansion modes (2026-12-17)
+
+The layer rules above decide where each of these lives; each is an individually named test:
+
+- **Domain contents** (fast `e2e`, read through `<T as IntKin>::DOMAIN` and its kind's twins, ADR 0026), per kind and
+  shape: hull, holes, `mul`, table, callbacks with their reason, a visible field, `refine`, a packed record's hull, a
+  bitflag value, the extremes (ADR 0023); floats: intervals, NaN, zeros; text: values, length, chars, owner.
+  `is_vouched()` under `unsafe_code = allow` and `deny`. Each in the default mode and under `without = rt` where the
+  output differs (ADR 0041).
+- **Forgery shapes** (rejection fixtures): a hand-written type minting a vouched domain under `forbid(unsafe_code)`;
+  `impl IntKin for Bar` whose `DOMAIN` is an `IntDomain<Foo>` (E0308); a float named as an integer source (`IntKin` not
+  implemented).
+- **Across modes**: a `without = rt` target proving from a default-mode source and the reverse, in one crate.
+- **Float proofs**: `Within` float → float within one primitive kind, the exact widenings (`f32 → f64`, integer → float,
+  with the first inexact value as refutation), `typekin` float friends, and the targeted errors for float → integer and
+  `f64 → f32` `Within`, `f64 → f32` friends, and float `Rescale`; refutations with their counterexamples (ADR 0004, ADR
+  0027).
+- **No runtime**: a `no_std` fixture crate with `typekin = { default-features = false }` declaring every family under
+  `without = rt` with every proof capability compiles, and its expansion names no `typekin-rt` path; `rt_path` beside
+  `without = rt` is a unit-tested rejection.
+- **Engines once**: the unit sweeps (`t_domain_prover.rs`, `t_domain_closure.rs`, `t_domain_within.rs`) and their
+  reference evaluators call the engines from `typekin-proof`, the code the generated constants call; float engines get
+  exhaustive `f32` sweeps where feasible and sampled `f64` against a reference evaluator. The rendered-engines freshness
+  test goes with the rendered copy.
+- **Cross-version**: an `xscript/compat` lane with two typekin versions sharing one `typekin-proof`, where it can run
+  offline; `just compat-mixed` mixes the three modes in one graph.
+- **Constness per mode**: fast-module expectations follow the default mode's stable-const set and the nightly mode's
+  const traits (ADR 0010, ADR 0041); fixtures that relied on the runtime being opt-in name their mode explicitly.
 
 ### Layout and style
 

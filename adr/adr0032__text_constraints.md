@@ -1,13 +1,15 @@
 # ADR 0032: Declarative text constraints (`len`, `chars`, `forbid`, `allow`, `case`)
 
-- Status: Accepted (implemented)
-- Date: 2026-11-29 (revised 2026-12-12)
+- Status: Accepted (implemented); the 2026-12-17 revision (facts published in the `TextDomain`): Accepted (not yet
+  implemented)
+- Date: 2026-11-29 (revised 2026-12-12; 2026-12-17: length and character facts published in the `TextDomain` through
+  `TextKin`)
 - Related: `typekin-macros/src/text/constraints.rs` (`Constraints`, `CharSet`, `CharClass`, `Case`, `LenRange`,
   `CharList`, `scan_fns`), `typekin-macros/src/text/maker.rs` (`parts_error`, `make_typekin_source`, `check_from_fn`),
   `typekin-macros/src/text/methods.rs` (`TextSite`), `typekin-macros/examples/my_text_constraints.rs`,
   `typekin-macros/src/ztests/e2e/test_text_constraints.rs`, `typekin-macros/src/ztests/unit/t_text_constraints.rs`,
   `typekin-macros/src/ztests/e2e/fx_no_std.rs`, `xscript/text_bench/bench.py` (see Evidence); ADR 0002, ADR 0007, ADR
-  0010, ADR 0025, ADR 0030, ADR 0033, ADR 0034, ADR 0038
+  0010, ADR 0025, ADR 0030, ADR 0033, ADR 0034, ADR 0038, ADR 0041
 
 ## Context
 
@@ -137,11 +139,13 @@ Each error is at the member or key value:
 
 ### Published facts
 
-Every text type publishes, beside ADR 0030's `TEXT_VALUES`, two documented constants:
+Every text type publishes, beside ADR 0030's literal values, two facts in its `TextDomain` (`TextKin`, ADR 0026; until
+2026-12-17 the public constants `TEXT_LENGTH` and `TEXT_CHARS`):
 
-- `TEXT_LENGTH: (u64, u64)`: the inclusive byte-length bounds of its values, `(0, usize::MAX as u64)` without `len`;
-- `TEXT_CHARS: &'static [(u32, u32)]`: its accepted set as sorted inclusive code-point ranges, every code point without
-  a character constraint.
+- `length()` (`with_length(lo, hi)`): the inclusive byte-length bounds of its values as `u64`, `(0, usize::MAX as u64)`
+  without `len`;
+- `chars()` (`with_chars`): its accepted set as sorted inclusive code-point ranges (`(u32, u32)`), every code point
+  without a character constraint.
 
 A type with a visible field publishes every length and every code point, whatever its constraints: code outside it can
 store any text.
@@ -176,6 +180,8 @@ value. A target with declarative constraints compares a `typekin` source's facts
 - **The message as a `&'static str` in the error.** It grows the payload; `message()` matches on the variant (ADR 0007).
 - **Listing the characters in the message.** They would need quotes, which typekin's words never contain (ADR 0007).
 - **Writing the rejected character verbatim.** A control character would be invisible or break a log line.
+- **Public constants `TEXT_LENGTH` and `TEXT_CHARS`** (until 2026-12-17; superseded). Names on every text type colliding
+  with the user's items; the `TextDomain` holds the same facts with their trust (ADR 0026, ADR 0030).
 - **`domain` combined with constraints.** Decided at expansion per literal, so it adds nothing a correct `domain` does
   not already say.
 
@@ -183,7 +189,8 @@ value. A target with declarative constraints compares a `typekin` source's facts
 
 - Most text types need no callback: their errors name the part, their messages the key, and `typekin` friends can prove
   containment between them.
-- Every text type has `TEXT_LENGTH` and `TEXT_CHARS`; a user item of the same name on it collides.
+- Every text type publishes its length and character facts through `TextKin`, in every expansion mode (ADR 0041); no
+  generated item on the type can collide with the user's.
 - `test_text_constraints.rs`, `t_text_constraints.rs`, and the `no_std` alloc case `TEXT_CONSTRAINTS` cover the keys.
 
 ## Evidence

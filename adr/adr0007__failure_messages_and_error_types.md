@@ -15,7 +15,7 @@
 
 A generated panic has to say which wrapper failed and why: a crate with many wrappers otherwise reports `invalid value`
 with no type, and `operation overflowed` with no validation. The fallible results returned the bare raw value
-(`try_make`, `try_map`, `try_of`), an `Option` of it (operators under the `checked` profile, ADR 0008), or `()`
+(`try_make`, `try_map`, `try_of`), an `Option` of it (operators under the `checked` overlay, ADR 0008), or `()`
 (`FromStr`, text), so callers had nothing to put behind `?` into `Box<dyn Error>`. Consumers also restated every type's
 range in their own words (`retry limit not in 1..=10: 50`, not `RetryLimit: value not in 1..=10`), hand-wrote Serde
 impls only to say why a text was rejected, and escaped backticks and quotes wherever a message landed in a quoted log or
@@ -138,7 +138,7 @@ the same wording. The individual messages are their owners' (ADR 0025, ADR 0026,
 
 ### `noun = "..."` and `message = "..."`
 
-Wrapper-wide keys of integral, its fixed-profile entry points, float, text, packed, and the bitflag root, which forwards
+Wrapper-wide keys of integral, its fixed-overlay entry points, float, text, packed, and the bitflag root, which forwards
 them to its value type; bitflag's `integral = [..]` rejects them at the key ("noun belongs on the bitflag root").
 
 ``` rust
@@ -161,8 +161,8 @@ assert_eq!(RetryLimit::try_make(50).unwrap_err().to_string(), "retry limit not i
 
 - `error = ()` is the default. `error = Name` names the error type typekin generates; a path ("one identifier, not a
   path") or another type is an error at the value, and so is a configuration that rejects nothing
-  (`reject_needless_error`: no validation and, for numbers, no `checked` profile). Accepted at the integral and float
-  roots, the fixed-profile entry points, `text`, `packed`, and bitflag's `integral = [..]`.
+  (`reject_needless_error`: no validation and, for numbers, no `checked` overlay). Accepted at the integral and float
+  roots, the fixed-overlay entry points, `text`, `packed`, and bitflag's `integral = [..]`.
 
 - **No `Result` grows.** Where the default error carries a value, the enum carries it in the same size; where it is
   `()`, a zero-sized error with one message takes its place:
@@ -183,7 +183,7 @@ assert_eq!(RetryLimit::try_make(50).unwrap_err().to_string(), "retry limit not i
   | `try_into_*`, `TryInto`                                | `Result<_, ()>`          | unchanged                     |
   +--------------------------------------------------------+--------------------------+-------------------------------+
 
-- The integral and float enum has `Invalid(Raw)` where there is validation and `Arithmetic` under the `checked` profile
+- The integral and float enum has `Invalid(Raw)` where there is validation and `Arithmetic` under the `checked` overlay
   (`Some(raw)` becomes `Invalid(raw)`, `None` becomes `Arithmetic`, in the same size and with the same branches). Which
   variants exist follows the configuration, not a reachability analysis. Payloads are raw types; no error is generic.
 
@@ -234,7 +234,7 @@ error and captures a backtrace on `?`).
   an enum with the parse error kind grows `NonZero` storage from 4 to 8 bytes (`u32`); text as `Invalid(String)` from 24
   to 32; `try_into_*` as the enum `u32 → u8` from 2 to 8.
 
-- **Assembly**: `asm_case_error.rs` compares `try_make`, `FromStr` and an operator under the `checked` profile with
+- **Assembly**: `asm_case_error.rs` compares `try_make`, `FromStr` and an operator under the `checked` overlay with
   `error = Name` against hand-written code returning the same layouts: identical at opt-levels 1, 2, 3, s and z,
   different at 0.
 

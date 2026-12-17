@@ -17,7 +17,7 @@
 An operation that can fail (an invalid result, overflow, division by zero) has two audiences: code that treats the
 failure as a bug and wants `a + b`, and code that expects the failure and wants to branch on it without changing the
 whole type's API. Core integers answer with `+` beside `checked_add`. Typekin's operations add failures core does not
-have (validation), and the `checked` profile (ADR 0008) changes what the regular form returns, so the rule for which
+have (validation), and the `checked` overlay (ADR 0008) changes what the regular form returns, so the rule for which
 forms exist, and what each returns, must hold for every operation, operator or named method alike.
 
 ## Decision
@@ -30,7 +30,7 @@ or a failure:
 +----------------+--------------------------------------------+-------------------------------------------------------+
 | Form           | Returns                                    | Behavior                                              |
 +================+============================================+=======================================================+
-| Regular form   | `T`; under the `checked` profile,          | The trait impl (`impl Add`) where a trait exists, the |
+| Regular form   | `T`; under the `checked` overlay,          | The trait impl (`impl Add`) where a trait exists, the |
 |                | `Result<T, E>` for operators, or omitted   | named method (`pow()`) otherwise: the computation,    |
 |                |                                            | then the translation (ADR 0020).                      |
 +----------------+--------------------------------------------+-------------------------------------------------------+
@@ -45,7 +45,7 @@ or a failure:
 - **Can fail** means the computation still contains a typekin check that reports failure (`Body::fails`). Checks left to
   rustc (ADR 0009) do not count.
 - Whether a regular form panics or returns an error never depends on what `checked_op` returns, and no form's signature
-  depends on a proof. There is no free-form output-type setting; only the `checked` profile changes what a regular form
+  depends on a proof. There is no free-form output-type setting; only the `checked` overlay changes what a regular form
   returns.
 
 ### One regular form
@@ -140,7 +140,7 @@ or a failure:
 ## Rejected alternatives
 
 - **`Result` in place** (the first design): a fallible regular form whose signature changes with a proof, or with a
-  setting between panicking and the `checked` profile (ADR 0008). Checked forms are the fallible alternative with and
+  setting between panicking and the `checked` overlay (ADR 0008). Checked forms are the fallible alternative with and
   without `checked`, and no signature depends on a proof.
 - **`try_op` beside `checked_op`.** Core's naming wins.
 - **Inherent duplicates of operators** (`add()` beside `impl Add`). `a.add(b)` and `a + b` would behave differently, and
@@ -150,7 +150,7 @@ or a failure:
 - **A helper function per operation.** Implemented first and removed: deduplication only; it hides the body from the
   form and costs a call at opt-level 0. The helpers validated every call since the first commit (`ce1d57a`), so chaining
   them never deferred validation. Their removal flags (`fn_math_*`) could remove a helper an operator still called.
-- **Checked forms on `Self` only** (forwards `checked_add` … `checked_shr`, off by default under most profiles).
+- **Checked forms on `Self` only** (forwards `checked_add` … `checked_shr`, off by default under most overlays).
   `checked_op<R>` follows its operator's right-hand sides and exists with the operator.
 - **No checked form for `next`.** By default `next()` panics at the end of the domain, and `saturating_next()` does not
   say that it stopped; consumers would make the whole wrapper `checked` to get a non-panicking increment, changing the

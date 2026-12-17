@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-04 (revised 2026-12-14; 2026-12-15: slot plans, placement, `Constructor`)
-- Related: `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`, `OPS`), `typekin-macros/src/integral/profile.rs`
+- Related: `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`, `OPS`), `typekin-macros/src/integral/overlay.rs`
   (`RhsKind`, `Slot`), `typekin-macros/src/integral/cfg.rs` (`settle_slots`, `Level::slot`, `translate`,
   `settle_panic_at`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Assign`, `IntegralFlag::of_op`),
   `typekin-macros/src/integral/compute.rs` (`Maker::compute`, `Body`), `typekin-macros/src/integral/maker.rs`
@@ -41,8 +41,8 @@ Every generated operation passes through five stages, each with one owner:
 | side          | `assign`)                                                            | friend, none; arithmetic;    |
 |               |                                                                      | `produce`                    |
 +---------------+----------------------------------------------------------------------+------------------------------+
-| Computation   | `Maker::compute(OpRef) -> Body { tokens, fails, panics }`            | profile arithmetic, the      |
-|               |                                                                      | `checked` profile, proofs    |
+| Computation   | `Maker::compute(OpRef) -> Body { tokens, fails, panics }`            | overlay arithmetic, the      |
+|               |                                                                      | `checked` overlay, proofs    |
 +---------------+----------------------------------------------------------------------+------------------------------+
 | Construction  | `Maker::construction` (`Validation`, `Check`, `OnInvalid`),          | validate, proven, `Within`;  |
 |               | `StoragePlan`                                                        | the storage                  |
@@ -54,7 +54,7 @@ Every generated operation passes through five stages, each with one owner:
 - **Computation.** `Maker::compute` alone writes an operation's computation (an operator with its slot, a forward row, a
   checked form, a `Step` method, `next`, a fold) and says in its `Body` whether the result can fail (an invalid `Self`,
   or no result) and whether the computation itself can panic (rustc's overflow, division and shift checks,
-  `sequential`'s panic, a forward row's `panics` column). Proofs (ADR 0005) and the `checked` profile (ADR 0008) enter
+  `sequential`'s panic, a forward row's `panics` column). Proofs (ADR 0005) and the `checked` overlay (ADR 0008) enter
   here; rustc's own checks stay as rustc emits them (ADR 0009).
 
 - **Construction.** Every constructor is a call of `Maker::construction` with its `Check` (validate, a test guarded by
@@ -69,7 +69,7 @@ Every generated operation passes through five stages, each with one owner:
 - **Form.** `translate` alone decides whether a form exists and what a failure becomes:
 
   +---------------------------------------------------------+-------------------------------+------------------------+
-  | Body                                                    | without `checked`             | `checked` profile      |
+  | Body                                                    | without `checked`             | `checked` overlay      |
   +=========================================================+===============================+========================+
   | cannot fail                                             | `T` (`Pass`)                  | `T` (`Pass`)           |
   +---------------------------------------------------------+-------------------------------+------------------------+
@@ -80,7 +80,7 @@ Every generated operation passes through five stages, each with one owner:
   | `map`, `of`)                                            | (`Unwrap`)                    |                        |
   +---------------------------------------------------------+-------------------------------+------------------------+
 
-  A function never changes its signature with the `checked` profile (ADR 0008). Emitters do not branch on it (the
+  A function never changes its signature with the `checked` overlay (ADR 0008). Emitters do not branch on it (the
   internal `PanicAt`) or on a proof; they read the slot, the `Body`, and the `Translation`, and derive the function
   attributes from them (ADR 0019).
 
@@ -104,7 +104,7 @@ Every generated operation passes through five stages, each with one owner:
 ### One root configuration builds every slot
 
 - `settle_slots` builds every operator's slots once from the root configuration (`Level::slot`). A slot exists only
-  where the profiles keep the operator (its preset flag `math_*`, which no `with` names; ADR 0014). Per operator:
+  where the overlays keep the operator (its preset flag `math_*`, which no `with` names; ADR 0014). Per operator:
 
   - arithmetic operators: the same type (`self_math`), then `RhsKind::Friend(Math)`;
   - bitwise operators: the same type (`self_bit`), then `RhsKind::Friend(Bit)`;
@@ -115,7 +115,7 @@ Every generated operation passes through five stages, each with one owner:
   A generic wrapper has no same-type slot: a separate `Self` impl would overlap its friend impl, so it is its own `Math`
   or `Bit` friend instead.
 
-- The root's `produce` and its profile's arithmetic (ADR 0014) apply to every right-hand side: the wrapper, its own
+- The root's `produce` and its overlay's arithmetic (ADR 0014) apply to every right-hand side: the wrapper, its own
   primitive, and every friend holding the slot's capability. There is no per-right-hand-side configuration.
 
 - A right-hand type with an output or an arithmetic of its own is the caller's hand-written impl, which builds through
@@ -227,8 +227,8 @@ Every generated operation passes through five stages, each with one owner:
   storage reject it; only the target validates. A point's difference is not a position.
 - **`produce = P`**, the wrapper's own primitive (`produce = f64` on `struct SensorValue(f64)`), outputs that raw result
   without a callback: the slot's arithmetic, `const` wherever the operator is. A different primitive is an error (a
-  callback converts), as is any other bare path. No profile defaults to it.
-- Under the `checked` profile a non-`Self` output is still `Result<T, _>`, failing only where the operation has no
+  callback converts), as is any other bare path. No overlay defaults to it.
+- Under the `checked` overlay a non-`Self` output is still `Result<T, _>`, failing only where the operation has no
   result (the `Arithmetic` variant, or `None`); such slots have no validating helper, closure proof, or "Cannot fail
   validation" doc line.
 - Bitflag's nested `integral = [..]` rejects `produce`, the primitive form included (ADR 0028).
@@ -236,15 +236,15 @@ Every generated operation passes through five stages, each with one owner:
 ### Assignments follow their operator
 
 - One flag, `assign`, on by default. A slot's assignment exists beside its operator when the operator is binary, the
-  output is `Self`, and `assign` is on. An assignment cannot report a failure, so the `checked` profile turns `assign`
+  output is `Self`, and `assign` is on. An assignment cannot report a failure, so the `checked` overlay turns `assign`
   off (`settle_panic_at`).
 - Assignments use the same operand bound and constness as their operator: one impl per right-hand type inline, one per
   enabled assignment for covered operators. Their bodies use the operator (`*self = *self + rhs`), including for shifts.
   The slot's assignment decision is still required; a caller's `Add<Other, Output = Self>` does not grant
   `AddAssign<Other>`.
 - `without = assign` removes every assignment. An explicit `with = assign` is an error beside a non-`Self` `produce`
-  ("produce cannot generate assignment operators"), under the `checked` profile ("assign cannot report failure; the
-  `checked` profile removes assignment operators"), and where no operator would carry one (`nominal`, `limit`).
+  ("produce cannot generate assignment operators"), under the `checked` overlay ("assign cannot report failure; the
+  `checked` overlay removes assignment operators"), and where no operator would carry one (`nominal`, `limit`).
 - The flag category lists (`RESTRICTED_OPERATORS`, `UNSATURATED`, `ADDITIVE_MATH`, …) name operators only.
   `IntegralFlag::of_op` returns the operator flag.
 - Bitflag value types take the flag through `integral = [without = assign]`.
@@ -262,7 +262,7 @@ errors of the inline and `rt` twins. `Bonus` is `domain = ..=10`; the `rt` twin 
   `checked_add` returning `Option<Total>`. `rt`: one covered `Add<__T>` over `rt::AddRhs<__T, Token>` and
   `AddAssign<__T>`, the runtime's default body (`Placement::RuntimeDefault`) with the same panic, and `checked_add` as
   the runtime's trait method, returning the same `Option`.
-- `profile = checked, domain = 1..=100`. Inline: `Add<Score>` and `Add<u8>`, output `Result<Score, Option<u8>>`
+- `overlay = checked, domain = 1..=100`. Inline: `Add<Score>` and `Add<u8>`, output `Result<Score, Option<u8>>`
   (`Err(Some(v))` for an invalid result, `Err(None)` for none), no `AddAssign` (it would have to panic), and
   `checked_add` returning `Option<Score>`. `rt`: the covered `Add<__T>` with the same `Result`, the level `Reports`, no
   `AddAssign`.
@@ -375,15 +375,15 @@ lines) 107,801 → 94,201. A default integer or bitflag, whose primitive holds `
   of body, not operator impls. Rust has no trait whose impl provides other trait impls: a supertrait only requires them
   (E0277 "cannot add `F` to `W`"), and a trait alias cannot be implemented (E0404). Neither would reduce the impls rustc
   checks.
-- **Facets** (`facet = FACET | [FACET, ...]`): per-right-hand-side identities, each with its own profile, `Math`/`Bit`
+- **Facets** (`facet = FACET | [FACET, ...]`): per-right-hand-side identities, each with its own overlay, `Math`/`Bit`
   friends, operation surface and `produce`, the root being the implicit default facet that fills unclaimed slots.
   Implemented first and removed (commit `7eabadc`). Once the operator impls are concrete, a hand-written impl beside
   them compiles (`test_integral_generic::caller_operators`), and facets only added convenience (a generated
   `checked_op`, `+=`, `const` operators, `Result` forms and closure proofs for that type) at the price of a second
   configuration layer: the `facet` key and its site rejections, slot claims and their overlap error, the default facet,
-  a capability policy, and a per-profile facet column. Their one compelling new case, dimensional products, they compute
+  a capability policy, and a per-overlay facet column. Their one compelling new case, dimensional products, they compute
   wrongly: a facet slot converts the friend into the left-hand primitive and combines the raw values with the left-hand
-  profile's arithmetic. With `Current(u16)` and `Voltage(u16)` in mA and mV, `300 * 300` panicked in debug
+  overlay's arithmetic. With `Current(u16)` and `Voltage(u16)` in mA and mV, `300 * 300` panicked in debug
   (`attempt to multiply with overflow`) and gave `24464` in release (`90000 mod 65536`); `produce` receives the
   overflowed `u16` and cannot widen it, and the same declaration lost the root's `Current * u16`. A hand-written
   `impl Mul<Voltage> for Current { type Output = Power; … Power::make(self.raw() as u32 * rhs.raw() as u32) }` gave
@@ -392,8 +392,8 @@ lines) 107,801 → 94,201. A default integer or bitflag, whose primitive holds `
   same configuration layer and the same left-hand-primitive computation.
 - **A TCP-specific `affine = point` mode** (generic phantom fields plus generated point/offset algebra). It encoded one
   application instead of solving per-right-hand-side outputs in general; the user: "Nope. I don't like this." `point` is
-  a composable profile (ADR 0014, ADR 0015).
-- **Stacking several `#[integral]` attributes** (core, self and binary profiles on one type). Mixed right-hand sides do
+  a composable overlay (ADR 0014, ADR 0015).
+- **Stacking several `#[integral]` attributes** (core, self and binary overlays on one type). Mixed right-hand sides do
   not need several attributes or a special-purpose macro.
 - **Validating the result as `Self`, then converting it with `produce`.** Implemented first and replaced: a point's
   difference is not a position. `Row(i32)` with `domain = 0..144` rejected `10 - 50`, and a finite `f64` point rejected
@@ -403,7 +403,7 @@ lines) 107,801 → 94,201. A default integer or bitflag, whose primitive holds `
   design document); `produce = raw` (a new keyword in a position that otherwise holds types) and `produce = _` (`_`
   already means "the argument" in `conv(_)`) lost to the primitive's name, which mirrors `produce = Self` and states the
   output in the declaration.
-- **A profile defaulting to `produce = P`.** An unsigned point (`Row(u32)`, domain `0..144`) would underflow on
+- **An overlay defaulting to `produce = P`.** An unsigned point (`Row(u32)`, domain `0..144`) would underflow on
   `10 - 50`.
 - **One assignment flag per operator** (`assign_add` … `assign_xor`), on by default and independent of whether the
   operator exists. Implemented first and replaced: they only expressed `+=` without `+` or the reverse, which no test or
@@ -427,6 +427,6 @@ lines) 107,801 → 94,201. A default integer or bitflag, whose primitive holds `
   the local eligibility and runtime dispatch bounds; users neither import nor implement the local traits.
 - Two declared friend types that can unify (`Foo<D>` and `Foo<u8>`) overlap in the concrete impls or the local
   eligibility impls; their seal impls already do.
-- A generated assignment requires its operator: the profile that removes `^` removes `^=`, and `+=` without `+` is not
+- A generated assignment requires its operator: the overlay that removes `^` removes `^=`, and `+=` without `+` is not
   expressible; a type that wants it writes the `AddAssign` impl by hand.
 - One generic declaration produces one configuration; behavior that differs per marker needs concrete types (ADR 0015).

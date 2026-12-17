@@ -133,8 +133,9 @@ What `refine`'s callbacks change, beside the table above:
 | storage (`NonZero`, enum,  | the `refine` set alone; callbacks are opaque to it                                     |
 | narrow, U1 hull)           |                                                                                        |
 +----------------------------+----------------------------------------------------------------------------------------+
-| `FIRST`, `MIN`, `MAX`,     | an error as for root callbacks (ADR 0023): the `counter` profile cannot find `FIRST`,  |
-| `DOMAIN`                   | and `MIN`/`MAX` need `without = domain_consts`                                         |
+| `FIRST`, the domain's      | an error as for root callbacks (ADR 0023): the `counter` overlay cannot find `FIRST`;  |
+| extremes and text          | the domain's `min()`, `max()`, `text()` are `None` (2026-12-17, not yet implemented;   |
+|                            | until then inherent `MIN`/`MAX` needed `without = domain_consts`)                      |
 +----------------------------+----------------------------------------------------------------------------------------+
 | published `Within` items,  | the API validation: the form stays published, and the 8-bit table runs the root's      |
 | `held`                     | callbacks only, so it is published even where `refine`'s are not const-callable        |
@@ -150,7 +151,7 @@ What `refine`'s callbacks change, beside the table above:
 
 ### Sites
 
-- `refine` is accepted wherever an integral `domain` is: the integral macro, every fixed-profile entry point, and
+- `refine` is accepted wherever an integral `domain` is: the integral macro, every fixed-overlay entry point, and
   bitflag's `integral = [..]` (whose value type validates, stores, and publishes as an integral does; its named values
   are `const` items, so a flag outside `refine` fails to compile).
 - `refine` without `domain` is an error at `refine`

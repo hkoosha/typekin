@@ -1,20 +1,21 @@
 # ADR 0001: Code-generation architecture
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented; the 2026-12-17 revision (four crates, engines compiled once, the handle only for the C1
+  fallback) is not yet implemented)
 - Date: 2026-11-04 (revised 2026-12-13; 2026-12-15: names inside the hidden module unprefixed, private helpers on the
-  carrier)
-- Related: `typekin/`, `typekin-macros/`, `typekin-rt/`; `typekin-macros/src/lib.rs` (`expand`, `expand_hideable`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`, `KonstRow`, `derive_attr`,
-  `inlines_validation`), `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `FlagRow::preset_on`,
-  `FlagRow::preset_off`, `Flag::of`, `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`,
-  `typekin-macros/src/integral/maker.rs` (`ekran`, `validate`, `validate_call`), `typekin-macros/src/integral/items.rs`
-  (`make_is_valid`), `typekin-macros/src/zmachinery/zz_hide.rs` (`Anchor`, `Envelope::emission`),
-  `typekin-macros/src/zmachinery/zz_carrier.rs`, `typekin-macros/src/zmachinery/zz_quote.rs`,
-  `typekin-macros/src/ztests/unit/t_quote.rs`, `typekin-macros/src/ztests/unit/t_order.rs`,
-  `typekin-macros/src/ztests/unit/t_hide.rs`, `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`,
-  `xscript/shared_bench/bench.py`, `AGENTS.md` (Implementation conventions), `typekin/src/lib.rs` (compile-time tip),
-  `xscript/macro_cost_bench/bench.py`; ADR 0010, ADR 0012, ADR 0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024,
-  ADR 0026, ADR 0030, ADR 0037, ADR 0038, ADR 0039, ADR 0040
+  carrier; 2026-12-17: `typekin-proof`, engines compiled once, the carrier for typekin's own helpers only; overlays'
+  settings instead of preset flags)
+- Related: `typekin/`, `typekin-macros/`, `typekin-rt/`, `typekin-proof/`; `typekin-macros/src/lib.rs` (`expand`,
+  `expand_hideable`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`,
+  `KonstRow`, `derive_attr`, `inlines_validation`), `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `Flag::of`,
+  `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`, `typekin-macros/src/integral/maker.rs` (`ekran`, `validate`,
+  `validate_call`), `typekin-macros/src/integral/items.rs` (`make_is_valid`), `typekin-macros/src/zmachinery/zz_hide.rs`
+  (`Anchor`, `Envelope::emission`), `typekin-macros/src/zmachinery/zz_carrier.rs`,
+  `typekin-macros/src/zmachinery/zz_quote.rs`, `typekin-macros/src/ztests/unit/t_quote.rs`,
+  `typekin-macros/src/ztests/unit/t_order.rs`, `typekin-macros/src/ztests/unit/t_hide.rs`,
+  `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `xscript/shared_bench/bench.py`, `AGENTS.md` (Implementation
+  conventions), `typekin/src/lib.rs` (compile-time tip), `xscript/macro_cost_bench/bench.py`; ADR 0010, ADR 0012, ADR
+  0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR 0026, ADR 0030, ADR 0037, ADR 0038, ADR 0039, ADR 0040
 
 ## Context
 
@@ -30,9 +31,18 @@ order differed from site to site while being treated as public output.
 
 ### Crates and modules
 
-- **Three crates.** `typekin` is the crate users depend on: it re-exports every macro of `typekin-macros` and, with its
-  `rt` feature, `typekin-rt` as `typekin::rt` (ADR 0038). `typekin-macros` is the proc-macro crate with its tests and
-  examples. `typekin-rt` holds the runtime traits generated code implements under `with = rt`.
+- **Four crates** (2026-12-17, not yet implemented; until then three, without `typekin-proof`). `typekin` is the crate
+  users depend on: it re-exports every macro of `typekin-macros`, `typekin-proof` as `typekin::proof`, and, with its
+  `rt` feature (default on), `typekin-rt` as `typekin::rt`; `typekin::prelude` holds the runtime prelude and the three
+  `Kin` traits (ADR 0041). `typekin-macros` is the proc-macro crate with its tests and examples. `typekin-rt` holds the
+  runtime traits generated code implements (ADR 0038). `typekin-proof` (`no_std`, no features, versioned apart and
+  slowly) holds the domain types, the `IntKin`/`FloatKin`/`TextKin` traits, and the proof engines; every expansion mode
+  depends on it, at compile time only (ADR 0026).
+- **Engines compiled once.** The proof engines (the subset check, table walk, message builders, closure enumeration,
+  rescale hull and map) are `const fn`s of `typekin-proof`: generated code calls them, and `typekin-macros` calls the
+  same functions for its expansion-time decisions and unit sweeps. No engine text is emitted into an expansion or
+  rendered into the runtime (ADR 0026, ADR 0038). Until the revision they live in `domain/within_const.rs` and
+  `integral/rescale_const.rs`, compiled into `typekin-macros` and emitted verbatim.
 - **Entry points are thin.** `src/lib.rs` holds the `#[proc_macro_attribute]` entry points and their rustdoc, nothing
   else. Each one follows the family-local shape: parse the configuration and the item, validate them, and emit the item
   and the generated code through the shared machinery (integral may rewrite storage and append marker fields).
@@ -61,7 +71,7 @@ iterate the tables; no per-site list or order array is kept beside one.
 
 - **Names are types.** A family of names that logic compares, matches, stores or looks up is an enum whose text lives in
   one row table: `Named::TABLE` rows of `(variant, text)` with the default `name()`, `of()` and `items()`
-  (`zz_lib::Named`): `FnName`, `Key`, `N`, `F`, `Capability`, `ProfileKind`, `PanicAt`, `MathProvider`, operators, and
+  (`zz_lib::Named`): `FnName`, `Key`, `N`, `F`, `Capability`, `OverlayKind`, `PanicAt`, `MathProvider`, operators, and
   the other single-word choices. `parse_choice::<T: Named>` parses a single-word value (keywords included:
   `storage = enum`) and builds "expected `a`, `b`, or `c`" from the table. User input is converted with `of()` once at
   the parse boundary; logic never compares an `Ident`'s `to_string()` or a `&str` against a literal.
@@ -73,11 +83,12 @@ iterate the tables; no per-site list or order array is kept beside one.
 
 - **Flags are hand-written enums over a bitset.** Each family's flag enum (`IntegralFlag`, `TextFlag`, `BitFlag`, …)
   implements `Flag` with one `FlagRow { flag, name, on, user }` table: its name, whether a configuration starts with it,
-  and whether `with`/`without` may name it. A preset flag (`FlagRow::preset_on`, `preset_off`) belongs to the profiles
-  alone (ADR 0014): `Flag::of`, the parse boundary, never returns it, so `with`/`without` report its name as an unknown
-  flag, and the name shows only in `Debug` output. `Flags<F>` is a `u128` (at most 128 flags per family), and
-  `FlagSettings<F>::parse` is the one parser of a level's `with`/`without` lists (duplicates and `with`/`without`
-  conflicts are errors). What the flags control is each family's ADR; which flags exist at all is ADR 0022.
+  and whether `with`/`without` may name it. A setting only overlays have a say about (operators, `map`, the counter API,
+  the clamping constructors) belongs to the overlays alone (ADR 0014): `Flag::of`, the parse boundary, never returns it,
+  so `with`/`without` report its name as an unknown flag, and the name shows only in `Debug` output. `Flags<F>` is a
+  `u128` (at most 128 flags per family), and `FlagSettings<F>::parse` is the one parser of a level's `with`/`without`
+  lists (duplicates and `with`/`without` conflicts are errors). What the flags control is each family's ADR; which flags
+  exist at all is ADR 0022.
 
 - **Constness groups are rows.** `Konsts` has one `KonstRow { konst, stable }` per group: whether `konst = stable` makes
   the group `const` (ADR 0010 owns what the groups mean).
@@ -100,9 +111,11 @@ iterate the tables; no per-site list or order array is kept beside one.
     iterators, Serde visitors;
   - module-level helpers beside the item: storage enums (`{Type}Storage`), text's owner trait, the carrier
     (`{Type}Items`), an embedded tree's seal;
-  - the carrier's items: every private helper (below) and every published item (ADR 0026);
-  - the proof engines' items (`within_subset`, `rescale`; their parameters and locals keep the `__` they are written
-    with in `domain/within_const.rs` and `integral/rescale_const.rs`, which typekin also compiles).
+  - the carrier's items: every private helper (below), and until the 2026-12-17 revision every published item (ADR
+    0026);
+  - the proof engines' items (`within_subset`, `rescale`) while they are emitted; their parameters and locals keep the
+    `__` they are written with in `domain/within_const.rs` and `integral/rescale_const.rs`, which typekin also compiles.
+    In `typekin-proof` they are called, not emitted, and need no prefix.
 
   The only names a caller's code can meet inside the module are those spelled like an identifier the caller wrote: a
   tree node, a generic parameter, a chosen name (`error = Name`). A generated name equal to an identifier of the
@@ -112,11 +125,12 @@ iterate the tables; no per-site list or order array is kept beside one.
   keep their binding reserved (`zz_quote::NEVER_RELEASED`; `t_quote` checks the list).
 
   Names keep the reserved `__` where they are not inside the module, or a caller's code can meet them: the hidden module
-  itself (`__port`, ADR 0013), the one associated item typekin adds to a type beyond its API (`__TYPEKIN`, ADR 0026),
-  the text literal proof re-exported beside the type (`__{Type}Literal`), and the literal macro's export and arms, which
-  expand among the caller's names (`__typekin_{name}_<hash>`, `__TYPEKIN_LIT_<HASH>`, `__value @ _`; ADR 0034). Names
-  starting with `__` are typekin's; a caller's own `__` names may collide (`src/ztests/e2e/fx_hygiene.rs`), at worst as
-  a compile error, and a key may not choose one. Primitives are written `::core::primitive::u8` (`N`, `F`, and `Num` are
+  itself (`__port`, ADR 0013), the one associated item typekin adds to a type beyond its API (`__TYPEKIN`, ADR 0026;
+  after the 2026-12-17 revision only on a text type with a literal macro in the stable modes, the C1 fallback), the text
+  literal proof re-exported beside the type (`__{Type}Literal`), and the literal macro's export and arms, which expand
+  among the caller's names (`__typekin_{name}_<hash>`, `__TYPEKIN_LIT_<HASH>`, `__value @ _`; ADR 0034). Names starting
+  with `__` are typekin's; a caller's own `__` names may collide (`src/ztests/e2e/fx_hygiene.rs`), at worst as a compile
+  error, and a key may not choose one. Primitives are written `::core::primitive::u8` (`N`, `F`, and `Num` are
   `ToTokens`), which a caller's `type u8 = u16;` cannot shadow; `#[repr(..)]` keeps the bare name.
 
 - **Private helpers live on the carrier, never on the type.** A type's inherent namespace is crate-wide: a caller's own
@@ -131,16 +145,21 @@ iterate the tables; no per-site list or order array is kept beside one.
   generic parameters, so generic proof constants stay associated constants. Its bodies name the type `Type::<Args>`
   (turbofish, valid in type and expression position) where the type's own impls write `Self`.
 
+  Since the 2026-12-17 revision (not yet implemented) the carrier holds typekin's own helpers only, and the type's own
+  expansion names it directly: what other expansions read is the type's `IntKin`, `FloatKin`, or `TextKin` impl (ADR
+  0026), and the handle remains only for the C1 fallback, a text type with a literal macro outside `konst = nightly`,
+  whose `literal` and `literal_proven` other expansions reach through it. The literal guard becomes the domain's
+  declaration hash (ADR 0034).
+
 - **`with = human_readable`** opts a declaration into readable expansions. The spelling of typekin's own identifiers
   drops the reserved prefix where one remains (the hidden module, the names a taken name kept reserved), except the
-  handle `__TYPEKIN`, which other expansions name and which therefore never changes spelling. A
-  keyword or a name taken in the declaration can use a single leading underscore. The setting covers the entire
-  declaration, including embedded generators, but never rewrites interpolated caller tokens. Names in the surrounding
-  module are not all knowable at expansion, so this mode trades collision resistance for readability. Leave it off by
-  default.
+  handle `__TYPEKIN`, which other expansions name and which therefore never changes spelling. A keyword or a name taken
+  in the declaration can use a single leading underscore. The setting covers the entire declaration, including embedded
+  generators, but never rewrites interpolated caller tokens. Names in the surrounding module are not all knowable at
+  expansion, so this mode trades collision resistance for readability. Leave it off by default.
 
 - **Rejected keys are a table, reported at the key.** `parse_inner` reads every `key = value` list at a `Site` (`Root`,
-  `FixedProfile`, `Nested`, `Packed`, `Text`, `Refine`). `REJECTIONS` holds `(Site, Key, message)` rows, and
+  `FixedOverlay`, `Nested`, `Packed`, `Text`, `Refine`). `REJECTIONS` holds `(Site, Key, message)` rows, and
   `rejection(site, key)` is asked before the family sees the key, so a key a site rules out is reported at the key, not
   at the call site or the value:
 
@@ -151,10 +170,10 @@ iterate the tables; no per-site list or order array is kept beside one.
   A key the family does not take is named by the site where that is clearer (`` `packed` does not support `KEY` ``,
   `` `refine = [..]` takes `domain` and `valid`, not `KEY` ``) and is an unknown attribute elsewhere.
 
-- **Operations, forwards and profiles are rows.** `OpSpec` rows in `OPS` (the operators), `CoreFwd` rows in the integer
+- **Operations, forwards and overlays are rows.** `OpSpec` rows in `OPS` (the operators), `CoreFwd` rows in the integer
   group tables (`CORE_BITS`, …, `CORE_STRICT`), `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII` (every generated function that
   calls the primitive function of its own name, shared by the integral and float forwards, the runtime's primitive
-  layer, and `domain` typing), and one `ProfileSpec` per profile in `PROFILES`. How a row becomes generated code (slots,
+  layer, and `domain` typing), and one `OverlaySpec` per overlay in `OVERLAYS`. How a row becomes generated code (slots,
   `Maker::compute`, construction, `translate`) is ADR 0020.
 
 - **Each table asserts its order.** Every table keeps one compile-time assertion that row `i` holds variant `i`, so a
@@ -173,14 +192,14 @@ iterate the tables; no per-site list or order array is kept beside one.
 
 - **Where a change lands:**
 
-  - a flag: a variant and its `FlagRow` (a user flag, or a preset flag the profiles set), plus the category lists it
+  - a flag: a variant and its `FlagRow` (a user flag, or a preset flag the overlays set), plus the category lists it
     belongs to (`RESTRICTED_OPERATORS`, `INT_ONLY_FLAGS`, …);
   - a constness group: a `Konsts` variant and its `KonstRow`;
   - a wrapper-wide key: a `Key` row, a `WrapperWide` field with its `parse_attr` arm, and a `REJECTIONS` row for each
     site that must reject it;
   - an operator: an `OpSpec` row in `OPS`, its `IntegralFlag::of_op` arm, and its preset flag and `Konsts` variants;
   - an integral or float forward: a `CoreFwd` row, not a new `quote!` block;
-  - a profile: a `ProfileKind` variant with its name and its `ProfileSpec` row;
+  - an overlay: a `OverlayKind` variant with its name and its `OverlaySpec` row;
   - a storage kind: a `Base` arm of `StoragePlan`, the only path that reads or writes the value field (ADR 0012);
   - a constructor: a call of `Maker::construction` with its `Check` and `OnInvalid`, not a hand-written check (ADR
     0020).
@@ -214,8 +233,8 @@ iterate the tables; no per-site list or order array is kept beside one.
   be shadowed and stay bare. `test_shadowed_prelude.rs` (fixture `fx_shadowed_prelude.rs`) declares every family's items
   under such shadows, in the defining module and in the hidden module that glob-imports it, including a `std = false`
   text through the `e2e` target's `extern crate alloc`.
-- **Rustdoc of the fixed-profile macros and `float`** refers to `integral`'s configuration and names only the
-  differences ("it takes the item and every configuration argument of \[`integral`\] except `profile`").
+- **Rustdoc of the fixed-overlay macros and `float`** refers to `integral`'s configuration and names only the
+  differences ("it takes the item and every configuration argument of \[`integral`\] except `overlay`").
 - **Parameter naming:** generated and internal method parameters are named `that`, not `other` (the user's request; no
   reason recorded).
 - **Refactors leave the output alone.** A refactor keeps the set of generated items and the tokens inside each item
@@ -411,6 +430,10 @@ unoptimized and 10.4 s optimized (`CARGO_BUILD_JOBS=6`).
 - **Rewriting the release rule to tell helpers from bindings by role** (once helpers would have been `__or_panic`, the
   `__lowercase` spelling could no longer mark a binding). Not needed: helpers on the carrier carry no prefix, so a
   `__lowercase` template identifier still means a binding.
+- **Carrier methods behind a `__TYPEKIN` handle on every type as the cross-expansion interface** (2026-12-15 until
+  2026-12-17). One hidden item on every type, colliding with a caller item of that name, untyped per-method data, and
+  trust needing a reader-side annotation (ADR 0026). The `Kin` traits of `typekin-proof` replace it; the handle stays
+  only for the C1 fallback.
 
 ## Consequences
 

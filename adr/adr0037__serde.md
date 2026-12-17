@@ -15,7 +15,7 @@ invariant.
 
 ## Decision
 
-- **Per-type opt-in.** `with = serde` on `integral` (and its fixed-profile entry points), `float`, `text`, and `packed`;
+- **Per-type opt-in.** `with = serde` on `integral` (and its fixed-overlay entry points), `float`, `text`, and `packed`;
   the bitflag root takes `serde = auto | name | value`. Standalone `friends` and `tree` generate no Serde: a capability
   protocol or a marker has no canonical representation.
 - **No typekin Cargo feature and no Serde dependency.** Generated code names `::serde`; the consuming crate adds `serde`

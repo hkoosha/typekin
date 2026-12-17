@@ -1,11 +1,12 @@
 # ADR 0031: Text owners
 
-- Status: Accepted (implemented)
-- Date: 2026-12-02 (revised 2026-12-12)
+- Status: Accepted (implemented); the 2026-12-17 revision (the owner published in the `TextDomain`): Accepted (not yet
+  implemented)
+- Date: 2026-12-02 (revised 2026-12-12; 2026-12-17: the owner tag published in the `TextDomain` through `TextKin`)
 - Related: `typekin-macros/src/text/owner.rs` (`TextOwner`, `OwnerRow`, `allows`), `typekin-macros/src/text/maker.rs`
   (`TextMaker::check_owner`, `make_owner_into`, `typekin_owner_checks`), `typekin-macros/examples/my_text.rs`,
   `typekin-macros/src/ztests/e2e/test_text_owners.rs`, `typekin-macros/src/ztests/e2e/fx_text_owners.rs`; ADR 0010, ADR
-  0018, ADR 0022, ADR 0024, ADR 0025, ADR 0030, ADR 0033, ADR 0034, ADR 0037, ADR 0038
+  0018, ADR 0022, ADR 0024, ADR 0025, ADR 0030, ADR 0033, ADR 0034, ADR 0037, ADR 0038, ADR 0041
 
 ## Context
 
@@ -115,14 +116,16 @@ nightly, and a `String` has only on nightly (`const_destruct`). A `&'static str`
   (`const` with the friendship), owned to owned and `&'static str` to owned convert with `From`, and `Arc<str>` copies
   through `&str`.
 - An owned source cannot become a `&'static str`. The source's owner is unknown at expansion, so every text publishes
-  `TEXT_OWNER: u8` (the `text` macro documents the owner indices once), and a `&'static str` target checks it in a
-  `const _` item that `cargo check` evaluates: `` Label: cannot borrow a `String` source for `'static`: Draft ``. The
-  `TextOwnerInto` impl for an owned source panics (`typekin text owner invariant violated`), which the check makes
-  unreachable.
+  its owner tag in its domain (`<Source as ::typekin::proof::TextKin>::DOMAIN.owner()`, a `TextOwner` tag defined in
+  `typekin-proof`; until 2026-12-17 the constant `TEXT_OWNER: u8`, whose indices the `text` macro documented), and a
+  `&'static str` target checks it in a `const _` item that `cargo check` evaluates:
+  `` Label: cannot borrow a `String` source for `'static`: Draft ``. The `TextOwnerInto` impl for an owned source panics
+  (`typekin text owner invariant violated`), which the check makes unreachable.
 
 ### Runtime
 
-Every owner implements the runtime's `Typekin` and `Text`; a `String` text also `TextString` and `TextEdit` (ADR 0038).
+In the runtime modes (the default and `konst = nightly`, ADR 0041) every owner implements the runtime's `Typekin` and
+`Text`; a `String` text also `TextString` and `TextEdit` (ADR 0038). Under `without = rt` they are inherent.
 `const impl` of them follows the table's friendship row.
 
 ## Rejected alternatives
@@ -137,11 +140,14 @@ Every owner implements the runtime's `Typekin` and `Text`; a `String` text also 
   asking the consumer for a feature.
 - **Per-group `konst_*` flags, with an error where the owner cannot make a group `const`.** `konst` is the only
   constness setting (ADR 0010), and it makes `const` exactly what the owner can.
+- **A public `TEXT_OWNER: u8` with documented indices** (until 2026-12-17; superseded). A name on every text type and a
+  number whose meaning lived in docs; the `TextOwner` tag in the `TextDomain` is typed and shared through
+  `typekin-proof` (ADR 0026).
 
 ## Consequences
 
-- Every text type publishes `TEXT_OWNER`, and every owner but `&'static str` has `FromStr` (`without = from_str` removes
-  it); a consumer's own `FromStr` for a text type conflicts with it.
+- Every text type publishes its owner in its `TextDomain`, and every owner but `&'static str` has `FromStr`
+  (`without = from_str` removes it); a consumer's own `FromStr` for a text type conflicts with it.
 - A text with `typekin` friends names all four owners in its private `TextOwnerInto` impls, `Arc` included.
 - A read-only text chooses `Box<str>` (no capacity), a shared one `Arc<str>` (clones share), a constant one
   `&'static str`; only a `String` text can be edited.

@@ -1,7 +1,8 @@
 # ADR 0019: Generated trait impls and function attributes
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-15)
+- Status: Accepted (implemented); the 2026-12-17 revision (integral and float always `Copy` and `Clone`, `PartialOrd`
+  needing `PartialEq`): Accepted (not yet implemented)
+- Date: 2026-11-04 (revised 2026-12-15; 2026-12-17: the `copy` and `clone` flags removed)
 - Related: `typekin-macros/src/integral/impls.rs` (`make_partial_ord`, `partial_ord_forms`, `partial_ord_body`,
   `explicit_float_order`, `make_eq`, `make_ord`, `make_debug`, `make_as_ref`, `Maker::plan_step`, `make_range`,
   `step_direction`), `typekin-macros/src/integral/cfg.rs` (`Cfg::structural_eq`, `structural_ord`, `derived_comparison`,
@@ -80,26 +81,34 @@ choices look like simplifiable boilerplate; this records why they are not. The i
 
 ### Defaults and layout
 
-- Each impl is a trait flag (ADR 0022 owns how flags opt out): integral and float have `clone`, `copy`, `debug`, `hash`,
-  `partial_eq`, `eq`, `partial_ord`, `ord`, and `as_ref` (`AsRef` of the raw value where the storage lends one, ADR
-  0012) on; text has `clone`, `debug` and `hash`, and no `copy` flag; bitflag has `debug` and `hash`, and its enum
-  always derives `Clone` and `Copy` (ADR 0028). `Eq` needs `PartialEq`, and `Ord` needs `PartialOrd` and `Eq`: one
-  whose required trait is off drops, and is an error where a `with` asks for it (ADR 0022).
+- Each impl is a trait flag (ADR 0022 owns how flags opt out): integral and float have `debug`, `hash`, `partial_eq`,
+  `eq`, `partial_ord`, `ord`, and `as_ref` (`AsRef` of the raw value where the storage lends one, ADR 0012) on; text has
+  `clone`, `debug` and `hash`, and no `copy` flag; bitflag has `debug` and `hash`, and its enum always derives `Clone`
+  and `Copy` (ADR 0028). `PartialOrd` needs `PartialEq`, `Eq` needs `PartialEq`, and `Ord` needs `PartialOrd` and `Eq`:
+  one whose required trait is off drops, and is an error where a `with` asks for it (ADR 0022).
+- **Integral and float wrappers are always `Copy` and `Clone`, typekin's** (revised 2026-12-17, not yet implemented).
+  Generated code reads the value as `Self::raw(*self)` (the formatting impls, comparisons with the primitive, the
+  assignment operators, Serde, the runtime's `Compare`), another type asserts the `Copy` of a `Rel` friend (ADR 0024),
+  and a packed record's values struct derives `Copy` over its field types (ADR 0029); `Clone` is there as `Copy`'s
+  supertrait. The item and its field live in the hidden module (ADR 0013), so no supported shape lets a caller supply
+  them instead. `with`/`without = copy` and `clone` are unknown flags there, and an item's own `#[derive(Copy)]` or
+  `#[derive(Clone)]` is the generic unsupported-attribute error (ADR 0022). Bitflag (ADR 0028) and packed (ADR 0029)
+  already work this way.
 - **Every wrapper is `#[repr(transparent)]`**, and no flag turns it off; a bitflag enum's `#[repr]` is the required
   `repr = Type` (ADR 0028). An item's own `#[repr]` is an error ("typekin writes the item's `#[repr]`"; ADR 0022).
 
 ### `Step`
 
-- **The `step` profile** (ADR 0014) emits the unstable `core::iter::Step`, even with `konst = none` (ADR 0010); nothing
-  else does. It is a modifier like `checked`: it selects no arithmetic and stands beside any profile in a list. A
-  fixed-profile macro takes no `profile`, so a counter that steps is written with `integral`:
+- **The `step` overlay** (ADR 0014) emits the unstable `core::iter::Step`, even with `konst = none` (ADR 0010); nothing
+  else does. It is a modifier like `checked`: it selects no arithmetic and stands beside any overlay in a list. A
+  fixed-overlay macro takes no `overlay`, so a counter that steps is written with `integral`:
 
   ``` rust
-  #[typekin::integral(profile = [counter, step], with = nightly)]
+  #[typekin::integral(overlay = [counter, step], with = nightly)]
   pub struct Index(u32);
   ```
 
-- It is an error at its name without `with = nightly` (ADR 0010), beside a circular profile (wraparound breaks `Step`'s
+- It is an error at its name without `with = nightly` (ADR 0010), beside a circular overlay (wraparound breaks `Step`'s
   successor laws), on a float, and beside `checked` where a step can fail (`Cfg::settle_step`, below); at the first
   callback beside `valid` callbacks; and at the domain where the accepted domain is not one interval at every pointer
   width (`Maker::plan_step`).
@@ -110,15 +119,15 @@ choices look like simplifiable boilerplate; this records why they are not. The i
   step and, on a validated type, clamps it to the domain's hull with the flag set where it overflowed or left the
   domain: it saturates, which keeps `Step`'s fold invariant.
 
-- **`forward` and `backward` are overridden** too (`OpRef::StepOrPanic`), stepping as the profile's arithmetic does:
+- **`forward` and `backward` are overridden** too (`OpRef::StepOrPanic`), stepping as the overlay's arithmetic does:
   `int` follows the primitive's `Step` (a panic under `overflow-checks`, a wrap otherwise; ADR 0009), the wrapping
-  profiles wrap, `sequential` panics with typekin's `Overflow` message in every build, and `saturating` stops at the
+  overlays wrap, `sequential` panics with typekin's `Overflow` message in every build, and `saturating` stops at the
   domain's ends (ADR 0016). A result outside the domain then fails validation as an operator's does. This replaces
   core's default `forward`/`backward`, which always panic.
 
 - `Step` fixes the outputs of `forward` and `backward` to `Self`, so a step that can fail has no form under the
-  `checked` profile (ADR 0008): `step` beside `checked` is an error for checked and primitive arithmetic, and for the
-  wrapping profiles on a validated type. A `saturating` step and an unvalidated wrapping step cannot fail.
+  `checked` overlay (ADR 0008): `step` beside `checked` is an error for checked and primitive arithmetic, and for the
+  wrapping overlays on a validated type. A `saturating` step and an unvalidated wrapping step cannot fail.
 
 ### Function attributes
 
@@ -163,17 +172,21 @@ choices look like simplifiable boilerplate; this records why they are not. The i
   instead of matching it, since only a derived `PartialEq` makes a constant a pattern.
 - **`Debug` printing only the raw value** (text printed `"abc"`). Rejected by the user rule above.
 - **Unconditional `Clone` and `Copy`.** Implemented first; they became opt-out flags like `Debug` and `Hash` ("same way
-  copy is implemented"), so a caller can supply or drop each one.
+  copy is implemented"), so a caller can supply or drop each one. Reinstated 2026-12-17 for integral and float (see
+  below).
+- **`copy` and `clone` as opt-out flags, so a caller can supply or drop each one** (superseded 2026-12-17). Generated
+  code needs both (`Self::raw(*self)`, `Rel` friends' `Copy`, packed values structs), so turning one off reached rustc
+  unless the item derived it back, and with the item in the hidden module there is no supported way to supply them.
 - **A `repr` flag** letting the item write its own `#[repr]`. Every wrapper has the same layout contract instead (ADR
   0022).
 - **`Display` opt-in for text too.** Text is default-on with an opt-out; no further reason recorded.
 - **Bitflag value `Display` exactly as the underlying integer** (padding, `#x`, `b`, `o`, checked on all 12 reprs; a
   user request). Implemented first and reversed to flag names plus hex leftovers; no reason recorded for the reversal.
   `raw()` with integer formatting gives the integer's form.
-- **Core's default `Step::forward`/`backward`.** They always panic, whatever the profile's arithmetic.
+- **Core's default `Step::forward`/`backward`.** They always panic, whatever the overlay's arithmetic.
 - **A `range` trait flag** (`with = range`) for `Step`, beside the other trait flags. Implemented first: its feature
   gate was a second opt-in that rustc, not typekin, reported missing. The nightly-only output is behind one flag (ADR
-  0010), and `Step` is asked for by profile, which fails at expansion where the type cannot step.
+  0010), and `Step` is asked for by overlay, which fails at expansion where the type cannot step.
 - **`with = nightly` alone adds `Step` wherever a type can step.** Tried first: a type that could not step got none
   silently, and every nightly type gained a `Step` impl whose feature gate its crate then needed.
 - **`Step` on unvalidated types only** ("`Step`'s successor laws cannot be upheld" with validation holes). Implemented

@@ -1,21 +1,25 @@
 # ADR 0004: Float semantics
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
+- Status: Accepted (implemented); the 2026-12-17 revision (published float domains, float proofs): Accepted (not yet
+  implemented)
+- Date: 2026-11-04 (revised 2026-12-10; 2026-12-17: float wrappers publish a `FloatDomain` through `FloatKin`, the
+  extremes move into it, float `Within`/`typekin` friend proofs: same kind, and exact widenings from `f32` and integers;
+  floats accept `unsafe_code`)
 - Related: `typekin-macros/src/domain/float.rs` (`MathProvider`, `admits_nan_untyped`, `check_divisor`, `query`,
   `neg_closed`), `typekin-macros/src/integral/float.rs` (`make_core_float`, `decided_query`, `make_iterator_folds`),
   `typekin-macros/src/integral/impls.rs` (`Ord`, `Hash`), `typekin-macros/src/integral/items.rs` (`float_cmp`),
   `typekin-macros/src/integral/cast.rs` (float conversions), `typekin-macros/src/integral/cfg.rs`
   (`apply_float_defaults`, `apply_float_totality`, `require_private_totality`, `check_kind_settings`, `settle_nightly`),
-  `typekin-macros/src/integral/flags.rs` (`TOTALITY_FLAGS`), `typekin-macros/src/integral/profile.rs`
-  (`ProfileSpec::float`, `Profile::accepts_float`), `typekin-macros/src/integral/friend.rs`
+  `typekin-macros/src/integral/flags.rs` (`TOTALITY_FLAGS`), `typekin-macros/src/integral/overlay.rs`
+  (`OverlaySpec::float`, `Overlay::accepts_float`), `typekin-macros/src/integral/friend.rs`
   (`reject_lossy_float_relations`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_FLOAT`, `FLOAT_MATH`,
   `Gate::Unordered`), `typekin-macros/src/ztests/unit/t_float.rs`, `typekin-macros/src/ztests/e2e/test_float.rs`,
   `typekin-macros/src/ztests/e2e/test_float_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_my_i32.rs`,
   `xscript/select_asm/count.py`, `xscript/macro_cost_bench/bench.py`, PHILOSOPHY.md; ADR 0002 (domain language), ADR
   0005 (proofs), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0010 (constness, `with = nightly`), ADR 0011
-  (unsafe code), ADR 0014 (profiles), ADR 0018 (conversions), ADR 0019 (trait impls), ADR 0023 (`MIN`/`MAX`), ADR 0024
-  (friendship)
+  (unsafe code), ADR 0014 (overlays), ADR 0018 (conversions), ADR 0019 (trait impls), ADR 0023 (extremes), ADR 0024
+  (friendship), ADR 0025 (`typekin` friends), ADR 0026 (published domains, `Within`), ADR 0027 (`Rescale`), ADR 0041
+  (expansion modes)
 
 ## Context
 
@@ -47,6 +51,36 @@ decisions.
   `to_radians`); the rounding family, `fract`, `mul_add`, `sqrt`, `cbrt`, `rem_euclid` and `div_euclid` need a math
   provider. `powi` is rejected (its rounding depends on the optimizer), and so are transcendentals.
 
+### The published float domain and float proofs (2026-12-17)
+
+- Every float wrapper (`float`, `point` over a float), in every expansion mode (ADR 0041), implements
+  `typekin::proof::FloatKin` with `const DOMAIN: FloatDomain<Self>` (ADR 0026), built from `ResolvedFloatDomain`: the
+  kind (`f32`/`f64`); a `FloatForm` of sorted disjoint intervals `(lo, lo_inclusive, hi, hi_inclusive)` as bit patterns
+  of the kind (exact, no rounding), or the reason there is none (a function lens, `mul`, `valid` callbacks); whether
+  NaN, `-0.0`, and `+0.0` are admitted (`admits_nan()`, `admits_neg_zero()`, `admits_pos_zero()`); the extremes and text
+  (ADR 0023: the next representable value at an exclusive bound, infinities at open ends, `+0.0` over `-0.0`, never
+  NaN); the literal macro's declaration hash (ADR 0034); vouched under `unsafe_code = allow` (U8, ADR 0011). The domain
+  is the API domain, as for integers.
+- Float proofs read it (`<Src as ::typekin::proof::FloatKin>::DOMAIN`) through engines in `typekin-proof`, whose float
+  arithmetic and comparison in `const fn` are stable since Rust 1.82, below the `rust-version`:
+  - **F1, float → float `Within`, same primitive kind** (`f32` into `f32`, `f64` into `f64`; the bits move, no
+    conversion): the source's form is a subset of the target's accepted form: every interval contained (exact
+    bit-pattern ends), NaN admitted only if the target admits it, each zero only if admitted. The target's form is
+    decided at expansion; lenses and `mul` without an exact form are opaque, with a reason.
+  - **F2, exact widenings.** `f32 → f64`: every `f32` (±0, ±inf, and NaN included) is exactly an `f64`, so the source's
+    `FloatForm` is widened exactly and checked as in F1. Integer → float where every value the source can hold is
+    exactly representable: |v| ≤ 2^24 (`f32`) or 2^53 (`f64`), or larger values provably multiples of a sufficient power
+    of two from the integer form's residues. Decided at expansion for primitives (`u8`/`i8`/`u16`/ `i16` into `f32`, up
+    to `u32`/`i32` into `f64`), from the published `IntDomain` form for wrappers; a refutation names the first inexact
+    value. Engines `within::float_from_float` (same kind and `f32 → f64`) and `within::float_from_int`.
+  - **F3, float → integer `Within`:** rejected, a targeted error at the capability.
+  - `f64 → f32` `Within` or `typekin` friends and float `Rescale` (ADR 0027) are targeted errors: typekin computes a
+    float only where the conversion is exact, and a narrowing or a linear map rounds.
+  - **F5, `typekin` friends with floats** from the same primitive kind, from `f32` into `f64`, or from an integer source
+    F2 accepts skip implied conjuncts by `FloatDomain` subset, F1's and F2's engines (ADR 0025). Packed float fields
+    stay an error (ADR 0029).
+- Floats keep rejecting `Bit` and the integer-only flags; closure proofs stay integer-only (Non-goals).
+
 ### The math provider
 
 - `math = core | std` (float only; on an integer it is an error:
@@ -58,7 +92,7 @@ decisions.
   `MathProvider::Nightly`, which `math` names no row of) and turns `float_math` on unless `without = float_math`. `math`
   beside it is an error at `math` (`` `with = nightly` reads float math from `::core::fNN::math`; remove `math` ``).
 - The `float_math` forwards follow the provider by default; the transcendentals (`exp`, `ln`, `sin`, `powf`, …) exist
-  under `std` only. The `checked` profile leaves `float_math` out, since its functions return `Self` from results they
+  under `std` only. The `checked` overlay leaves `float_math` out, since its functions return `Self` from results they
   would have to panic on (ADR 0008). Which of them are `const` is ADR 0010's.
 
 ### Totality
@@ -74,8 +108,10 @@ decisions.
   `partial_cmp().unwrap()`. `PartialOrd`'s explicit `lt`/`le`/`gt`/`ge` are ADR 0019's.
 - `Hash` hashes `to_bits()`, of `raw + 0.0` where the domain admits both zeros, so `-0.0` and `+0.0` hash alike (4
   instructions, x86_64/aarch64); the `+ 0.0` is left out when the domain admits at most one zero.
-- `raw()` carries no assume hints (`assert_unchecked` and the like), and floats reject `unsafe_code` with a targeted
-  diagnostic (ADR 0011): float output never contains generated `unsafe`; a float form waits for a measured gain.
+- `raw()` carries no assume hints (`assert_unchecked` and the like). Floats accept `unsafe_code = allow | deny` (default
+  from the crate's manifest, ADR 0011), which decides only whether the type vouches for its published `FloatDomain` (U8,
+  ADR 0026), as for `text` and `packed`: that is the only generated `unsafe` in float output; an assume form waits for a
+  measured gain.
 - `min`, `max` and `clamp` are forwarded only to types without `Ord` (`Gate::Unordered`). Each returns one of its
   operands, except a NaN, whose sign `core` leaves open (`min`/`max` of two NaNs, `clamp` of one), so they validate
   their result only where a NaN passes the domain with one sign only, or passes it beside `valid` callbacks
@@ -90,9 +126,9 @@ decisions.
   subnormal/normal. Only with a private field: `ExposedUnit(f64::NAN).is_nan()` stays `true`. `valid` callbacks do not
   block it, since they only narrow. `classify()` is not folded.
 - No primitive constant is forwarded. `Self`-typed ones (`NAN`, `EPSILON`, `PI`, the primitive's `MAX`) could be
-  invalid; typekin's `MIN`/`MAX` are the domain's extremes (ADR 0023). The format metadata (`RADIX`, `MANTISSA_DIGITS`,
-  `DIGITS`, `MIN_EXP`, `MAX_EXP`, `MIN_10_EXP`, `MAX_10_EXP`) was forwarded until 2026-12-12 and dropped: the
-  primitive's own constant (`f64::MANTISSA_DIGITS`) says the same.
+  invalid; typekin's extremes are the published domain's `min()`/`max()` (ADR 0023). The format metadata (`RADIX`,
+  `MANTISSA_DIGITS`, `DIGITS`, `MIN_EXP`, `MAX_EXP`, `MIN_10_EXP`, `MAX_10_EXP`) was forwarded until 2026-12-12 and
+  dropped: the primitive's own constant (`f64::MANTISSA_DIGITS`) says the same.
 
 ### Arithmetic and folds
 
@@ -100,10 +136,11 @@ decisions.
   validation of the result is its only check. Float `clamp`'s out-of-order bounds panic in `core` with no typekin test
   first.
 - `Neg` and `abs` skip validation where the domain is symmetric or `abs` maps it into itself (structural proofs, ADR
-  0005); there are no float closure proofs.
+  0005); there are no float closure proofs. Proofs over other types' floats are `Within` and `typekin` friends from the
+  same primitive kind or an exact widening (the published float domain above).
 - `Sum`/`Product` (on by default, off under `point`) fold the raw values as `core` does (from `-0.0` and `1.0`) and
   validate the result once. An empty sum is `-0.0`, so it panics when the domain excludes `-0.0`. Under the `checked`
-  profile they are impls on the operators' `Result` (ADR 0008).
+  overlay they are impls on the operators' `Result` (ADR 0008).
 
 ### Conversions
 
@@ -123,8 +160,8 @@ decisions.
 ### Non-goals
 
 - No bit operations, `non_zero` or any `storage` but `default`, closure proofs (`proven`, `prove`, `max_proof_budget`),
-  `refine` (ADR 0006), or profiles other than `int`, `point`, and `checked`
-  (`float types support only the int, point, and checked profiles`), so no `step` profile and no `Step` (ADR 0014); each
+  `refine` (ADR 0006), or overlays other than `int`, `point`, and `checked`
+  (`float types support only the int, point, and checked overlays`), so no `step` overlay and no `Step` (ADR 0014); each
   is a targeted error.
 
 ## Evidence
@@ -214,6 +251,14 @@ added `Structural::Select` and `Structural::Signum`.
 - **Folding queries on `pub`-field types.** Users can store any value, so the answer would lie.
 - **`math = nightly` as a provider value.** The float math of `::core::fNN::math` is one of several nightly-only items;
   `with = nightly` permits them all with one flag (ADR 0010), so `math` keeps only the stable choices.
+- **No published float domain, float `Within` sources rejected** (until 2026-12-17; superseded). A float wrapper
+  published no `Within` form, so friends between floats always validated. The `FloatDomain`'s exact bit-pattern
+  intervals and zero/NaN flags decide containment without rounding (F1, F2, F3, F5; ADR 0026). Float `Rescale` stays
+  rejected (ADR 0027).
+- **Inexact float calculations in proofs (narrowings, float → integer, float `Rescale`).** `f64 → f32` and float →
+  integer `Within`, and `Rescale` with float sources or targets, as considered on 2026-12-17. Correct float arithmetic
+  for every use case at once is too hard to get right; typekin computes a float only where the conversion is exact (F2),
+  and validates the stored value otherwise.
 
 ## Consequences
 

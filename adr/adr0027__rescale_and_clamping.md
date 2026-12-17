@@ -1,18 +1,19 @@
 # ADR 0027: `Rescale` friends and clamping constructors
 
-- Status: Accepted (implemented)
-- Date: 2026-11-29 (revised 2026-12-12; 2026-12-14: unvouched sources clamped)
+- Status: Accepted (implemented); the 2026-12-17 revision (sources read through `IntKin`, the engine in
+  `typekin-proof`): Accepted (not yet implemented)
+- Date: 2026-11-29 (revised 2026-12-12; 2026-12-14: unvouched sources clamped; 2026-12-17: wrapper sources read through
+  the `typekin-proof` traits, the engine compiled once; overlays' settings instead of preset flags)
 - Related: `typekin-macros/src/integral/rescale.rs` (`plan_rescale`, `rescale_make`, `rescale_source_hull`),
   `typekin-macros/src/integral/rescale_const.rs` (`__typekin_rescale`, `__typekin_rescale_muldiv`,
   `__typekin_rescale_divide`, `__typekin_rescale_hull`), `typekin-macros/src/zmachinery/zz_friend.rs`
   (`Capability::Rescale`), `typekin-macros/src/integral/items.rs` (`make_make_clamped`, `make_from_f64_clamped`,
   `clamp_hulls`), `typekin-macros/src/integral/float.rs` (`float_make_clamped`), `typekin-macros/src/domain/float.rs`
   (`ResolvedFloatDomain::interval`), `typekin-macros/src/integral/cfg.rs` (`Round`),
-  `typekin-macros/src/integral/flags.rs` (`CLAMPED`, `NOMINAL_OFF`, the `FlagRow::preset_on` rows),
-  `typekin-macros/src/bitflag.rs` (`override_nested`), `typekin-macros/examples/my_rescale.rs`,
-  `typekin-macros/src/ztests/e2e/asm_case_rt_int.rs`, `xscript/rescale_bench/bench.py`; ADR 0006, ADR 0007, ADR 0008,
-  ADR 0010, ADR 0011, ADR 0012, ADR 0014, ADR 0016, ADR 0019, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR
-  0028, ADR 0029, ADR 0038
+  `typekin-macros/src/integral/flags.rs` (`CLAMPED`, `NOMINAL_OFF`), `typekin-macros/src/bitflag.rs`
+  (`override_nested`), `typekin-macros/examples/my_rescale.rs`, `typekin-macros/src/ztests/e2e/asm_case_rt_int.rs`,
+  `xscript/rescale_bench/bench.py`; ADR 0004, ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR 0011, ADR 0012, ADR 0014, ADR
+  0016, ADR 0019, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0028, ADR 0029, ADR 0038, ADR 0041
 
 ## Context
 
@@ -22,7 +23,7 @@ Consumers convert by hand (`((v * 100 + 127) / 255) as u8`, then `try_make(..).e
 (`try_make(x.clamp(0.0, 100.0) as u8).ok()`), restating the domain.
 
 Typekin already knows both hulls where they matter: a target's domain at expansion, a primitive's range at expansion,
-and a typekin wrapper's API domain through the `Within` form it publishes (ADR 0026).
+and a typekin wrapper's API domain through the domain it publishes (`IntKin`; ADR 0026).
 
 ## Decision
 
@@ -52,12 +53,13 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
     `` `Rescale` maps onto one interval, but the domain is not one interval `` (or the cause: callbacks, no form, an
     empty width);
   - a primitive source's whole type, at expansion (`usize`/`isize` per pointer width);
-  - a wrapper source's published API form (`WITHIN_FORM`, ADR 0026) at the compiled width, in an associated constant
-    `__TYPEKIN_RESCALE_{n}` that also holds the target's hull. It fails to compile, in ADR 0007's format, where the
-    source publishes no form (callbacks, …: its own `WITHIN_NO_FORM` reason), has holes, or holds a single value (no
-    scale): `cannot rescale Sparse onto Percent: the domain of Sparse is not one interval`. Non-generic targets force it
-    during `cargo check` (`const _`). Generic ones do too, with a free `const _` of the same value, where the source
-    names none of their parameters (nor `Self`), and otherwise where `make` is instantiated, as `Within` proofs.
+  - a wrapper source's published API form (`<Source as ::typekin::proof::IntKin>::DOMAIN.form()`, ADR 0026) at the
+    compiled width, in an associated constant `__TYPEKIN_RESCALE_{n}` that also holds the target's hull. It fails to
+    compile, in ADR 0007's format, where the source publishes no form (callbacks, …: its own `no_form()` reason), has
+    holes, or holds a single value (no scale):
+    `cannot rescale Sparse onto Percent: the domain of Sparse is not one interval`. Non-generic targets force it during
+    `cargo check` (`const _`). Generic ones do too, with a free `const _` of the same value, where the source names none
+    of their parameters (nor `Self`), and otherwise where `make` is instantiated, as `Within` proofs.
 - **Arithmetic.** Exact for every integer type up to `u128`/`i128`: values travel as two's-complement bits in a `u128`,
   distances are `wrapping_sub`, and `offset * target_span / source_span` (offset at most the source span, so the
   quotient at most the target span) multiplies in a `u128` where both spans fit 64 bits and otherwise divides the
@@ -72,9 +74,9 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
   and keeps the map alone (see Evidence). `u64 → u8` never overflows, and `u128`/`i128` sources and targets are
   supported.
 - **Unvouched sources.** The map assumes the source's value lies in its published hull, which only a vouched source
-  promises (ADR 0026). An unvouched wrapper source (`unsafe_code = deny`, or a look-alike) has its mapped value clamped
-  to the target's hull, so `rescale` stays valid and never panics; vouched sources keep the bare map unless the storage
-  already clamps (above).
+  promises (`DOMAIN.is_vouched()`, ADR 0026). An unvouched wrapper source (`unsafe_code = deny`, or a hand-written impl
+  without `unsafe`) has its mapped value clamped to the target's hull, so `rescale` stays valid and never panics;
+  vouched sources keep the bare map unless the storage already clamps (above).
 - **Rounding.** `round = half_away | floor | ceil`, default `half_away`, in the target's values: a tie rounds away from
   zero (down below zero), `floor` toward negative infinity, `ceil` toward positive infinity. It is a wrapper-wide key (a
   `Key` row, a `WrapperWide` field) applying to every `Rescale` friend of the type: the friend grammar has no per-friend
@@ -85,9 +87,11 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
   (nothing can fail; ADR 0008), is `#[track_caller]` only where the storage's write test can panic (ADR 0019), and is
   `const` exactly where `of` is (`konst = nightly`: it calls the protocol trait; ADR 0010). It has no `try_make`
   counterpart (ADR 0024).
-- **One engine.** The map and the hull check are `integral/rescale_const.rs`, compiled by typekin and emitted with its
-  items private into each target, the hull only where a source is a wrapper; an `rt` target imports them from
-  `rt::rescale` instead (ADR 0038).
+- **One engine** (revised 2026-12-17). The map and the hull check live in `typekin-proof` (module `rescale`), compiled
+  once and called by every target in every expansion mode (ADR 0041) and by `typekin-macros` at expansion; no expansion
+  carries engine text. Until 2026-12-17 they were `integral/rescale_const.rs`, emitted with their items private into
+  each target (the hull only where a source is a wrapper), and an `rt` target imported them from `rt::rescale` (ADR
+  0038).
 
 ### `Rescale` and the rest of the configuration
 
@@ -95,8 +99,9 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
   the scale `refine` promises to keep (ADR 0006); onto the API hull it would be unsound without validation.
 - A source's hull is its API domain (`domain`, not `refine`), which holds every value it can hold, so a refined source
   is sound.
-- Floats: a float target rejects the capability, and a float primitive source is an error
-  (`` `Rescale` supports integer sources only ``); a float wrapper publishes no `Within` form.
+- Floats: a float target rejects the capability, and a float source, primitive or a wrapper publishing a `FloatDomain`,
+  is an error (`` `Rescale` supports integer sources only ``). A linear map rounds in floating point, and typekin
+  computes a float only where the conversion is exact (ADR 0004).
 - The bitflag root rejects it (`` `Rescale` belongs in the nested `integral = [...]` friend list ``); its value types
   take it there (ADR 0028). Text knows no such capability.
 - An explicit conversion beside `Rescale` is an error
@@ -117,23 +122,23 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 - **Where.** The accepted domain (`refine` where written: clamping into the values the type accepts) is one interval at
   every pointer width (`ValidationCfg::interval_hulls`). Not with holes, `valid` callbacks, no domain, or a width where
   the domain is empty: there they are dropped silently. An absent clamp has a reason in the domain's shape, not a gap in
-  typekin's knowledge, so it is no error. `nominal` turns them off (`NOMINAL_OFF`), and so do circular profiles (no
+  typekin's knowledge, so it is no error. `nominal` turns them off (`NOMINAL_OFF`), and so do circular overlays (no
   linear order); bitflag value types have none (a set of flags has no nearest value; `override_nested` clears them, ADR
   0028); packed records keep only the integral core and have none (ADR 0029).
-- **No flags.** Whether they exist is the profile's and the domain's alone (ADR 0014): `fn_make_clamped` and
-  `fn_from_f64_clamped` are preset flags (`FlagRow::preset_on`), on unless a profile's preset turns them off, and no
-  `with` or `without` names them. So every type that can have them does, like `MIN`/`MAX`. `from_f64_clamped` is
-  integer-only.
+- **No flags.** Whether they exist is the overlay's and the domain's alone (ADR 0014): `fn_make_clamped` and
+  `fn_from_f64_clamped` are settings only overlays have a say about, on unless the last overlay with a say turns them
+  off, and no `with` or `without` names them. So every type that can have them does, like `MIN`/`MAX`.
+  `from_f64_clamped` is integer-only.
 - **Floats.** `make_clamped(raw: fNN) -> Self` where the domain's numbers are one interval and NaN is not a member
   (`ResolvedFloatDomain::interval`: every breakpoint candidate between the extremes is a member, both zeros included),
   clamping to `MIN`/`MAX` (`0.0..1.0` clamps `1.0` to its predecessor; an infinite end clamps nothing). NaN has no
   nearest value: it panics with the ingress message (`Unit: value not in 0.0..=1.0`), checked in every build
-  (`Check::Guarded` with the NaN test), the rest only with debug assertions. Since it can panic, the `checked` profile
+  (`Check::Guarded` with the NaN test), the rest only with debug assertions. Since it can panic, the `checked` overlay
   leaves it out (ADR 0008).
 - **Constness and attributes.** Both are `const` at `konst = stable` (the value group, as `next`) and stay `const` under
   `konst = read`, since they call no user code (ADR 0010). `#[must_use]` and `#[track_caller]` follow the shared rule
   (ADR 0019): the integer forms can panic only in the storage's write test; float `make_clamped` always tracks.
-- **Shared with `saturating`.** The clamp statement and the hull ends are the ones the `saturating` profile uses for its
+- **Shared with `saturating`.** The clamp statement and the hull ends are the ones the `saturating` overlay uses for its
   results (ADR 0016).
 
 ## Evidence
@@ -141,11 +146,11 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 - **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_rt_int.rs`, rows `RESCALE_OPERATIONS` and
   `RESCALE_UNCLAMPED_OPERATIONS`, tests `test_rt_asm.rs` `*_rescale_*asm_*` and `test_cross_asm.rs`
   `optimized_rescale_aarch64_*`):
-  - `Gauge(u8)` (`..=200`, `unsafe_code = allow`, so vouched and unclamped) onto `u8` (`..=100`) and onto a `u128`,
-    the `rt` target against the inline one, match at opt-levels 1, s, and z on x86-64 and at 3 and z on AArch64, and
-    are not longer at 2 and 3 on x86-64 (the same instructions; LLVM schedules the inline copy's quotient one `mov`
-    longer, as it inlines the helpers in another order). Without `#[inline(always)]` on `muldiv` and `wide` both rows
-    differ at 1, s, and z (the `rt` target calls `muldiv`).
+  - `Gauge(u8)` (`..=200`, `unsafe_code = allow`, so vouched and unclamped) onto `u8` (`..=100`) and onto a `u128`, the
+    `rt` target against the inline one, match at opt-levels 1, s, and z on x86-64 and at 3 and z on AArch64, and are not
+    longer at 2 and 3 on x86-64 (the same instructions; LLVM schedules the inline copy's quotient one `mov` longer, as
+    it inlines the helpers in another order). Without `#[inline(always)]` on `muldiv` and `wide` both rows differ at 1,
+    s, and z (the `rt` target calls `muldiv`).
   - The enum-storage target (`unsafe_code = allow`) matches the primitive-storage target's map followed by `.min(100)`
     at the same levels. Without the clamp it keeps `cmp $0x65; jae` and a panic call: 25 instructions against 21 at 2
     and 3.
@@ -159,7 +164,7 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
     z the two have the same instructions in another order and other registers, so those levels compare counts
     (`assert_not_longer`; the map 17 against 18 at s, 17 each at z; counted with `xscript/asm_probe_count/count.py` on
     the fixture crates, rustc 1.102.0-nightly (fb83c26bd 2026-12-12), `x86_64-unknown-linux-gnu`, the fixtures' release
-    profile). Written as the quotient plus the round-up `bool` instead of a `match`, the hand-written code was one `mov`
+    overlay). Written as the quotient plus the round-up `bool` instead of a `match`, the hand-written code was one `mov`
     shorter at 2 and 3 (LLVM schedules the map's inlined layers differently). Negative control: with `#[inline(never)]`
     on `muldiv` and `wide` the row fails at 1, 2, 3, s, and z (the map calls `muldiv`); removing their
     `#[inline(always)]` alone does not, as the inline copy lies in the caller's crate, where LLVM inlines them anyway.
@@ -200,10 +205,16 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 - **Rejecting 128-bit spans.** A 256-bit division costs two digit divisions by constants only where a span exceeds 64
   bits, decided by constants; every other case multiplies in a `u128`.
 - **Float rounding (`f64` arithmetic) for the map.** Inexact beyond 53 bits.
+- **Float calculations in proofs (float `Rescale`).** Integer ↔ float and float → float hull maps computed in `f64`, and
+  float → integer through the target's `round`, as considered on 2026-12-17 once float wrappers publish a `FloatDomain`.
+  Correct float arithmetic for every use case at once is too hard to get right; floats are stored and validated, never
+  computed into another float (ADR 0004).
+- **The engine emitted into every target, or rendered into the runtime as `rt::rescale`** (until 2026-12-17;
+  superseded). Duplicated text and compile cost per target; `typekin-proof` holds one compiled copy (ADR 0026).
 - **A single-value source.** It has no scale to map from; a single-value target is accepted (a constant map).
 - **Clamping opt-in.** Clamping is wanted wherever the domain is one interval.
 - **User flags for the clamping constructors** (`fn_make_clamped`, `fn_from_f64_clamped`; on by default, `without`
-  removing one, an explicit `with` an error where the domain is no interval). Profiles decide which items a type has,
+  removing one, an explicit `with` an error where the domain is no interval). Overlays decide which items a type has,
   not one flag per item (ADR 0022), and the explicit-request errors had nothing left to check.
 - **An error where the domain is no interval.** Every holey domain would then have to opt out.
 - **Float `make_clamped` returning `Option`.** A different signature from the integer form for the one input that is a
@@ -213,7 +224,7 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 ## Consequences
 
 - Every integral and float wrapper whose accepted domain is one interval has `make_clamped` (integers also
-  `from_f64_clamped`), unless its profile is `nominal` or circular (or, on a float, `checked`); bitflag value types and
+  `from_f64_clamped`), unless its overlay is `nominal` or circular (or, on a float, `checked`); bitflag value types and
   packed records have none. A user item of the same name conflicts and is renamed.
 - A wrong hull proof or a wrong map stores an invalid value in release builds (undefined behavior under
   `unsafe_code = allow`, ADR 0011), as for `Within`; the `debug_assert!`s, the exhaustive 8-bit e2e sweeps against an

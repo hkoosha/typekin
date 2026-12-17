@@ -1,14 +1,16 @@
 # ADR 0034: Literal macros
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
+- Status: Accepted (implemented); the 2026-12-17 revision (the guard by declaration hash, text's literal functions per
+  expansion mode): Accepted (not yet implemented)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the guard compares the published domain's declaration hash; text's
+  check and constructor through the handle in the stable modes, through `TextKin` under `konst = nightly`)
 - Related: `typekin-macros/src/zmachinery/zz_lit.rs` (`LitMacro`, `LitCfg::resolve`, `path_export`, `hash_of`),
   `typekin-macros/src/integral/cfg.rs` (`Cfg::lit_macro`), `typekin-macros/src/bitflag.rs` (`lit_macro`),
   `typekin-macros/src/text/cfg.rs` (`Cfg::lit_macro`), `typekin-macros/src/text/maker.rs` (`make_literal`),
   `typekin-macros/examples/my_lit.rs`, `typekin-macros/examples/my_text.rs`,
   `typekin-macros/src/ztests/e2e/test_lit.rs`, `typekin-macros/src/ztests/e2e/fx_lit.rs`,
   `typekin-macros/src/ztests/e2e/fx_compile_fail.rs`, `typekin-macros/src/ztests/unit/t_lit.rs`; ADR 0007, ADR 0010, ADR
-  0013, ADR 0026, ADR 0030, ADR 0031, ADR 0032, ADR 0033
+  0013, ADR 0026, ADR 0030, ADR 0031, ADR 0032, ADR 0033, ADR 0041
 
 ## Context
 
@@ -63,7 +65,7 @@ let outbound = packet!([Out]: 7); // explicit generic arguments, `const` item
 
 ### Which types get one
 
-- **Integral and float** (including the fixed-profile entry points): by default exactly when the type validates and
+- **Integral and float** (including the fixed-overlay entry points): by default exactly when the type validates and
   `try_make` is a `const fn` (flag `lit_macro`; `without = lit_macro` removes it). An unvalidated wrapper already has an
   infallible const `make`, so it gets the macro only on request (`with = lit_macro`). Where `try_make` is not `const`
   (`konst = none`, `konst = read` beside `valid` callbacks; ADR 0010), the default omits the macro, and an explicit
@@ -87,13 +89,16 @@ let outbound = packet!([Out]: 7); // explicit generic arguments, `const` item
   hidden module, ADR 0013, `pub(crate)`, narrowed by the re-export beside the type). A `pub` type's macro is a
   `#[doc(hidden)] #[macro_export]` macro under a unique name, re-exported beside the type as `pub use … as name`,
   because rustc rejects absolute paths to macro-expanded exports.
-- Without `lit_path`, the expansion names the type as written, resolved at the call site, and calls a hidden guard
-  method only this type has (`__typekin_lit_{hash}(&self)`, a `const fn` that does nothing) on the built value, so a
-  different type of the same name in the caller's scope fails to compile. It is a method rather than a constant so it
-  also works where generic arguments are inferred. The export is `__typekin_{name}_{hash}`; the hash is FNV-1a over the
-  type's name, its file relative to `CARGO_MANIFEST_DIR` (rustc names a file relative to its working directory or
-  absolute, which differs between checkouts), line, and column, so same-named `pub` types in different modules do not
-  collide at the crate root, and a checkout's location does not change the names.
+- Without `lit_path`, the expansion names the type as written, resolved at the call site, and guards it by its
+  declaration hash (revised 2026-12-17, in every expansion mode): the type publishes the hash in its domain
+  (`with_declaration(HASH)`, ADR 0026), and the expansion asserts
+  `<T as ::typekin::proof::IntKin>::DOMAIN.declaration() == HASH` in a constant (`FloatKin`, `TextKin` alike), so a
+  different type of the same name in the caller's scope fails to compile: it publishes another hash or no domain of that
+  kind. The hash does not depend on generic arguments, so the comparison also holds where they are inferred; the exact
+  spelling for inferred arguments is settled when implemented. The export is `__typekin_{name}_{hash}`; the hash is
+  FNV-1a over the type's name, its file relative to `CARGO_MANIFEST_DIR` (rustc names a file relative to its working
+  directory or absolute, which differs between checkouts), line, and column, so same-named `pub` types in different
+  modules do not collide at the crate root, and a checkout's location does not change the names.
 - A `macro_rules!` that declares a `pub` type with its name written in the macro declares it at one location in every
   expansion, so the exports collide. Typekin reports that at the second declaration and recommends `lit_path`, where
   rustc would only report a duplicate macro. It remembers the hashed exports of the compilation in a process-wide set,
@@ -113,9 +118,9 @@ let outbound = packet!([Out]: 7); // explicit generic arguments, `const` item
     path names one type, so the name is unique in the crate, and it changes only when the path does. Modules are joined
     by `__`, not `_`: snake_case identifiers hold no `__`, which keeps the name injective (`crate::a_b::Port` and
     `crate::a::b::Port` do not meet).
-- The macro's plumbing (the exported `macro_rules!`, the guard, and text's hidden items below) keeps `__` names by
-  default. `with = human_readable` removes the leading prefix, not the hash or `lit_path` separators. These names exist
-  only for expansion, unlike the documented published items other types read (`WITHIN_*`, ADR 0026; `TEXT_*`, ADR 0030).
+- The macro's plumbing (the exported `macro_rules!` and text's hidden items below) keeps `__` names by default.
+  `with = human_readable` removes the leading prefix, not the hash or `lit_path` separators. These names exist only for
+  expansion, unlike the published domain other types read (`IntKin`, `FloatKin`, `TextKin`; ADR 0026).
 
 ### Text
 
@@ -140,26 +145,40 @@ pub const DRAFT: MyStage = my_stage!("draft");   // a `&'static str` text: a con
   callback; under `konst = read` with callbacks, or `konst = none`, it is an error ("`lit_macro` needs a const literal
   check, …"). Beside `parsed` (`FromStr` is not `const`; ADR 0033) the explicit flag is an error at the flag. An
   unvalidated text gets it on request, as an unvalidated integral does.
-- **A hidden check and a proof.** `__typekin_literal(value: &'static str) -> Option<__{Type}Literal>` is a `const fn`
-  validating as `try_make` does: a literal `domain` by byte comparison (`same`, since `str`'s `==` is not `const` on
-  stable; shared with the `typekin` friend check), then the declarative constraints through their `const` scan, then the
-  callbacks. A `-> Reason` callback's result is tested with `Result::is_ok` and then `core::mem::forget`, so the
-  `const fn` never drops a reason that needs a destructor; this holds on stable 1.97 for any reason type.
-  `__{Type}Literal(&'static str)` is a `#[doc(hidden)]` tuple struct with a private field, declared beside the type
-  (inside the hidden module, outside the lint scope) and re-exported like the error types: only the check builds one, so
-  calling the check at runtime is sound too.
-- **A hidden constructor.** `__typekin_literal_proven(proof) -> Self` builds the owner from the proof's `&'static str`
-  (ADR 0031: moved for a `&'static str`, else converted) behind `debug_assert!(Self::is_valid(..))`: no validation in
-  release. The warning word is `_proven`. It is a `const fn` exactly for a `&'static str` text whose `try_make` is
-  `const`, so that text's macro yields a constant.
+
+- **A hidden check and a proof.** `literal(value: &'static str) -> Option<__{Type}Literal>` is a `const fn` validating
+  as `try_make` does: a literal `domain` by byte comparison (`same`, since `str`'s `==` is not `const` on stable; shared
+  with the `typekin` friend check), then the declarative constraints through their `const` scan, then the callbacks. A
+  `-> Reason` callback's result is tested with `Result::is_ok` and then `core::mem::forget`, so the `const fn` never
+  drops a reason that needs a destructor; this holds on stable 1.97 for any reason type. `__{Type}Literal(&'static str)`
+  is a `#[doc(hidden)]` tuple struct with a private field, declared beside the type (inside the hidden module, outside
+  the lint scope) and re-exported like the error types: only the check builds one, so calling the check at runtime is
+  sound too.
+
+- **A hidden constructor.** `literal_proven(proof) -> Self` builds the owner from the proof's `&'static str` (ADR 0031:
+  moved for a `&'static str`, else converted) behind `debug_assert!(Self::is_valid(..))`: no validation in release. The
+  warning word is `_proven`. It is a `const fn` exactly for a `&'static str` text whose `try_make` is `const`, so that
+  text's macro yields a constant.
+
+- **Where they live** (revised 2026-12-17, ADR 0041). A macro needs per-type `const` functions reachable from a type
+  path, and calling a trait's method in a constant needs const trait methods, which are nightly-only:
+  - in the stable modes (the default and `without = rt`) they are methods of the type's carrier, reached through the
+    hidden handle `Type::__TYPEKIN` (ADR 0013), which only text types with a literal macro keep;
+  - under `konst = nightly` they are `TextKin`'s const methods `literal(&str) -> Option<Self::Proof>` and
+    `literal_proven(Self::Proof) -> Self`, the proof type an associated type, and the handle is gone.
+
+  When const trait methods are stable, the stable modes take the trait route too and the handle goes, raising the
+  `rust-version`.
+
 - **The expansion** (`LitMacro::building_with`): `name!("lit")` is a block holding `const _: () = { check };`, which
-  `cargo check` evaluates, then `Type::__typekin_literal_proven(const { check })` and the guard. The check is
-  `match Type::__typekin_literal(v) { Some(proof) => proof, None => panic }` with the literal message, whose verdict is
-  the type's ingress verdict: `ChipName: literal rejected by len, chars: "SMC"`,
+  `cargo check` evaluates, then the constructor applied to `const { check }`, and the guard. The check is
+  `match literal(v) { Some(proof) => proof, None => panic }` (each call through the route above) with the literal
+  message, whose verdict is the type's ingress verdict: `ChipName: literal rejected by len, chars: "SMC"`,
   `Proto: literal not in {"tcp", "udp"}: "icmp"`, `EvenText: literal rejected by even_len: "abc"`. `name!(const "lit")`
   keeps only the inline `const` block. The expansion never names the proof type, so a caller needs no import beyond the
   macro. The type is never generic (ADR 0030), so there are no argument forms.
-- With `with = rt` the check, the constructor, and the macro stay generated.
+
+- In the runtime modes the check, the constructor, and the macro stay generated; only their route differs (above).
 
 ## Evidence
 
@@ -223,6 +242,10 @@ A prototype `Port::lit::<443>()` (`const fn lit<const RAW: u16>()` with an inlin
   only repeat the hash `lit_path` removes.
 - **A counter that tells colliding exports apart.** Its value depends on the order and number of expansions, which
   incremental builds and rust-analyzer change, so the export name would not be deterministic.
+- **A guard method on the type, then a carrier guard behind the handle** (`__typekin_lit_{hash}(&self)`, then
+  `lit_{hash}` on the carrier reached through `__TYPEKIN`, 2026-12-15; superseded 2026-12-17). An item on every type
+  with a macro only to tell same-named types apart; the published domain's declaration hash checks the same without an
+  item, and the handle stays only for text's literal functions in the stable modes.
 - **`name!([Args] v)` without the `:`.** `name!(const [5, 6, 7][0])` read `5, 6, 7` as generic arguments and `[0]` as
   the value. Trying the expression arm first instead fails hard on arguments that are no expression
   (`['static, str, 3]`, `[Vec<u8>]`): `macro_rules!` does not backtrack out of a fragment parser's error.

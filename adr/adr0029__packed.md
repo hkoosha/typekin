@@ -1,14 +1,16 @@
 # ADR 0029: Packed records
 
-- Status: Accepted (implemented)
+- Status: Accepted (implemented); the 2026-12-17 revision (fields read through `IntKin`, engines in `typekin-proof`, the
+  runtime by default): Accepted (not yet implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: unvouched wrapper fields masked and validated; 2026-12-15:
-  `unsafe_code` accepted)
+  `unsafe_code` accepted; 2026-12-17: field domains read through `IntKin`, field reads per expansion mode, `rt` on, the
+  `unsafe_code` default per crate)
 - Related: `typekin-macros/src/packed.rs` (`Cfg`, `Maker`, `PackedFlag`, `PackedName`, `fit_proof`, `non_zero_proof`,
   `integral_cfg`, `reject_integral_flags`), `typekin-macros/src/integral/maker.rs` (`ekran_with`),
   `typekin-macros/examples/my_packed.rs`, `typekin-macros/src/ztests/e2e/test_packed.rs`,
   `typekin-macros/src/ztests/e2e/test_packed_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_packed.rs`,
   `typekin-macros/src/ztests/unit/t_packed.rs`; ADR 0007, ADR 0010, ADR 0011, ADR 0013, ADR 0014, ADR 0023, ADR 0024,
-  ADR 0026, ADR 0028, ADR 0037, ADR 0038, ADR 0040
+  ADR 0026, ADR 0028, ADR 0037, ADR 0038, ADR 0040, ADR 0041
 
 ## Context
 
@@ -71,7 +73,8 @@ pub struct PageHeader {
   an error, since the struct is rewritten and it would not apply.
 - A field is `bool` (exactly one bit, `#[bit(N)]` or a one-bit `#[bits(..)]`), a fixed-width primitive integer (exactly
   its own width; `usize`/`isize` are errors), or a typekin integer type: an integral wrapper, a bitflag value type, or
-  another packed record, in any window that provably holds it. Floats and text are errors.
+  another packed record, in any window that provably holds it. Floats and text are errors (float fields stay out of
+  scope although float types publish domains since 2026-12-17; ADR 0004).
 - **Unclaimed bits are always zero.** The representation is canonical, so `PartialEq`, `Eq`, and `Hash` compare the raw
   value, and raw equality is field equality.
 - Encodings are a closed set of typekin built-ins; the only one is the natural encoding: a window holds the low bits of
@@ -81,40 +84,46 @@ pub struct PageHeader {
 
 - `make` takes the generated `{Type}Values` struct (named arguments; `value_name = Name` renames it), `fields()` returns
   it, and every field gets a getter and a `with_{field}` setter. A field whose name collides with a generated function
-  (`raw`, `try_make`, `within_read`, `make`, `fields`, a setter) is an error.
+  (`raw`, `try_make`, `make`, `fields`, a setter) is an error.
 - **`make` and `with_*` never validate vouched fields.** Every field value is already valid for its type, and each
   wrapper type's values are proven to fit their window, so they build behind a `debug_assert!` of the record's
   validation (`Check::DebugOnly`), through the same safe storage path as every other constructor. Unsigned wrapper
   fields are written without a mask, since their fit is proven; signed ones mask off their sign extension. `make` then
   compiles to the code of the hand-written version.
-- **Unvouched wrapper fields** (`unsafe_code = deny`, or a look-alike; ADR 0026) are not trusted to fit: their value is
-  masked to its window on encode, and `make` and the setters then validate the record in release builds, panicking with
-  the record's ingress message. Only vouched fields count for `with = non_zero` (below).
+- **Unvouched wrapper fields** (`unsafe_code = deny`, or a hand-written `IntKin` impl without `unsafe`; the field
+  domain's `is_vouched()` is false, ADR 0026) are not trusted to fit: their value is masked to its window on encode, and
+  `make` and the setters then validate the record in release builds, panicking with the record's ingress message. Only
+  vouched fields count for `with = non_zero` (below).
 - **Raw ingress validates** (`try_make`, Serde) through one generated callback, `__typekin_packed_valid`: unclaimed bits
   first, then each wrapper field's `try_make`.
-- **Getters re-check.** A wrapper field is read through its type's `within_read` (ADR 0026), which validates as
-  `try_make` does, and the getter panics on `None` with "typekin packed field invariant violated". Where the window
-  implies the domain (`Version`), optimization removes the check; otherwise (`PageId`'s `1..` in 8 bits) one compare and
-  a cold, unreachable panic remain.
+- **Getters re-check.** A wrapper field is read through a `const`-callable check that validates as `try_make` does, and
+  the getter panics on `None` with "typekin packed field invariant violated". Where the window implies the domain
+  (`Version`), optimization removes the check; otherwise (`PageId`'s `1..` in 8 bits) one compare and a cold,
+  unreachable panic remain. The read (revised 2026-12-17, ADR 0041) is, in the stable modes (the default and
+  `without = rt`), the field type's public API: `match Field::try_make(raw as _) { Ok(it) => Some(it), Err(_) => None }`
+  (integer errors are `Copy`, so dropping one in a `const fn` is accepted; checked when implemented); under
+  `konst = nightly` the const trait method `IntKin::read(raw) -> Option<Self>`. Until 2026-12-17 it was the field type's
+  `within_read`, inherent and then a carrier method behind `__TYPEKIN`.
 
 ### Proofs
 
 - Every wrapper field gets a fit proof: a constant that rustc evaluates during `cargo check`. Only rustc knows the
-  field's raw type and domain, so the proof reads the field type's published `Within` items (`WITHIN_RAW`,
-  `WITHIN_FORM`, `WITHIN_TABLE`, `WITHIN_NO_FORM`; ADR 0026) and reuses the shared check's first step, the least member
-  outside a range (`__typekin_within_outside`), which is all a window needs; only the `non_zero` proof below emits the
-  whole subset check:
+  field's raw type and domain, so the proof reads the field type's published domain
+  (`<Field as ::typekin::proof::IntKin>::DOMAIN`: `signed()`, `bits()`, `form()`, `table()`, `no_form()`; ADR 0026) and
+  calls `typekin-proof`'s window check, which reuses the shared subset check's first step, the least member outside a
+  range, all a window needs; only the `non_zero` proof below calls the whole subset check. The engines are compiled once
+  in `typekin-proof` and called in every expansion mode (ADR 0041):
   - a raw type narrower than the window is an error (`window wider than the bits of F`): the representation would stop
     being canonical;
   - a raw type exactly as wide as the window needs no check;
-  - a wider raw type's 8-bit table (below 8 bits, where it publishes one; it is exact), else its form, must lie in the
-    window's range as the raw type reads it (signed or unsigned). A value that does not fit fails with the least
+  - a wider raw type's 8-bit table (below 8 bits, where its domain carries one; it is exact), else its form, must lie in
+    the window's range as the raw type reads it (signed or unsigned). A value that does not fit fails with the least
     counterexample, never a mask: `Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: 64`
     (ADR 0007).
   - A field type with neither a form nor a usable table (`valid` callbacks, for one; ADR 0026) fails with its
-    `WITHIN_NO_FORM` reason, so such a field's window must be exactly as wide as its raw type.
+    `no_form()` reason, so such a field's window must be exactly as wide as its raw type.
 - **`with = non_zero`** is opt-in. The record is then stored as `NonZero`, validation also rejects zero, and a constant
-  proves that some vouched wrapper field excludes zero, by its table where it publishes one, else by its form
+  proves that some vouched wrapper field excludes zero, by its table where its domain carries one, else by its form
   (`cannot prove non_zero for Flags: no field vouched for excludes zero`). A record with only `bool` and primitive
   fields is an error at the flag. `try_make`'s unchecked `NonZero` construction never depends on the proof, since
   validation rejects zero; the proof only guarantees that `make` cannot panic.
@@ -125,22 +134,25 @@ pub struct PageHeader {
   `with`/`without`, and `rt_path`. The record is hidden like every typekin item, and the re-exports cover the record and
   its values struct (ADR 0013).
 - Flags: `debug`, `eq`, `hash`, `values_struct` on (`without = values_struct` removes the struct with `make` and
-  `fields`); `non_zero`, `ord` (needs `eq`; orders by the raw value), `rt`, and `serde` (the raw integer) off. The item
+  `fields`); `rt` on (the expansion mode, embedded in the integral core; `without = rt` for no runtime, ADR 0041; until
+  2026-12-17 off); `non_zero`, `ord` (needs `eq`; orders by the raw value), and `serde` (the raw integer) off. The item
   may derive `Debug`, `PartialEq`/`Eq`, `Hash`, or `PartialOrd`/`Ord` itself only where typekin's flag is off;
   `#[repr]`, `Clone`, and `Copy` are always typekin's.
-- `unsafe_code = allow | deny` (default `allow`) decides only whether the record vouches for its published domain (U8,
-  ADR 0011, ADR 0026), the one `unsafe` a record writes; under `deny` it is `Unvouched` and usable under
-  `#![forbid(unsafe_code)]`. A key a record does not use is an error, "`packed` does not support `KEY`", `profile`
-  included (so no `checked` or `step`; ADR 0014), as is every integral flag `with` can name.
+- `unsafe_code = allow | deny` (default from the crate's manifest, ADR 0011) decides only whether the record vouches for
+  its published domain (U8, ADR 0011, ADR 0026), the one `unsafe` a record writes (`vouched()` in its `IntKin` impl);
+  under `deny` its domain is unvouched and it is usable under `#![forbid(unsafe_code)]`. A key a record does not use is
+  an error, "`packed` does not support `KEY`", `overlay` included (so no `checked` or `step`; ADR 0014), as is every
+  integral flag `with` can name.
 - **Constness.** `konst = none | stable | nightly`; `read` is an error (ADR 0010). Under `stable` the accessors are
   `const`, so each wrapper field type needs a const `try_make`; a field type declared with `konst = none` needs
   `konst = none` on the record.
 - The record's integral core comes from `integral::maker::ekran_with`: `try_make`, `raw()`, the comparisons, `Hash`,
-  Serde, and the `Within` source items, which let a packed record be a field of another. Its form is the hull of its
-  claimed bits, `0..=` their mask, since unclaimed bits are zero, so it fits any window that holds its highest claimed
-  bit. It has no `of`, and its raw integer gets no built-in friend capability (`Cfg::primitive` is empty; ADR 0024): the
-  raw integer is no field value. It publishes no `MIN`, `MAX`, or `DOMAIN` (ADR 0023). Under `with = rt` the core
-  implements `Typekin`; everything packed-specific stays generated (ADR 0038).
+  Serde, and the `IntKin` impl with its published domain, which lets a packed record be a field of another. Its form is
+  the hull of its claimed bits, `0..=` their mask, since unclaimed bits are zero, so it fits any window that holds its
+  highest claimed bit. It has no `of`, and its raw integer gets no built-in friend capability (`Cfg::primitive` is
+  empty; ADR 0024): the raw integer is no field value. Its domain carries no extremes (`min()`, `max()`, `text()`; ADR
+  0023). In the runtime modes the core implements `Typekin`; everything packed-specific stays generated (ADR 0038, ADR
+  0041).
 
 ## Evidence
 
@@ -262,6 +274,10 @@ does not imply its domain keeps its check (`checked_getter_keeps_check_*`).
   values, and nested packed records would make no sense: they are "bit patterns, not numbers".
 - **A `scale` encoding.** Deferred. If added, offset applies before scale. Open issues: wrap collisions, folding the
   `%s` re-check, the signed definition.
+- **Reading fields through published `WITHIN_*` items and a `within_read` method, inherent and then on the carrier
+  behind `__TYPEKIN`** (until 2026-12-17; superseded). An item on every field type, untyped per-item data, and trust
+  from a separate annotation; the field type's domain through `IntKin` carries data and trust in one typed value, and
+  the read uses the public `try_make` (stable modes) or a const trait method (`konst = nightly`).
 
 ## Consequences
 

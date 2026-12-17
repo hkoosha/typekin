@@ -1,7 +1,7 @@
 # ADR 0012: Storage
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `unsafe_code` default per crate)
 - Related: `typekin-macros/src/integral/storage.rs` (`storage_plan`, `StoragePlan`, `Base`, `Niche`,
   `settle_enum_storage`, `settle_narrow_storage`, `narrow_enum_hull`, `settle_niche_storage`, `niche_code`,
   `settle_pattern_storage`, `owns_field`, `settle_as_ref`, `deny_storage_as_ref`), `typekin-macros/src/integral/cfg.rs`
@@ -39,8 +39,8 @@ without changing the API.
   (`storage_plan`). Every read of the field goes through `extract` (`extract_ref` for a borrow), every write through
   `storage_expression` or `refusable`: validated, proven, `Within`, `typekin`-friend, built-result and bitflag
   value-type construction alike. A new storage kind is a `Base` arm (ADR 0001). `unchecked` and `assumed` carry
-  `unsafe_code = allow`, the default; `unsafe_span` is the annotated type's name, where the `unsafe` blocks are reported
-  (ADR 0011).
+  `unsafe_code = allow`, the default unless the crate's manifest lints `unsafe_code`; `unsafe_span` is the annotated
+  type's name, where the `unsafe` blocks are reported (ADR 0011).
 
   +-------------------------+-------------------------------------------------------+---------------------------------+
   | `Base`                  | Field                                                 | Chosen by                       |
@@ -71,11 +71,11 @@ without changing the API.
 
 ### The `storage` key
 
-`storage = default | enum | narrow | niche | pattern`, wrapper-wide, on integral, its fixed-profile entry points, and
+`storage = default | enum | narrow | niche | pattern`, wrapper-wide, on integral, its fixed-overlay entry points, and
 bitflag's nested `integral = [..]`. Floats take only `default` (`storage = enum requires an integer type`).
 
 - **Omitted**, typekin chooses: enum storage where its default applies (below), else `NonZero` for a domain without
-  zero, else the primitive. The profile plays no part: `wrapping` stores its value as `int` does.
+  zero, else the primitive. The overlay plays no part: `wrapping` stores its value as `int` does.
 - **`default`**: the primitive, or `NonZero` for a domain without zero; never enum storage.
 - **`enum`, `narrow`, `niche`, `pattern`**: that storage, or an error at the key naming what it lacks
   (`enum storage needs a hull of at most 256 values`, `narrow storage needs a private value field`, …).
@@ -97,12 +97,12 @@ Their hulls and encodings are the accepted domain's (`refine`, ADR 0006); `valid
   domain silently keeps primitive storage.
 
 - **`non_zero` has two user states** (`NonZeroPolicy`): unset infers; `without = non_zero` suppresses the storage only
-  and leaves the domain unchanged. `with = non_zero`, at the root or in a profile, is an error
+  and leaves the domain unchanged. `with = non_zero`, at the root or in an overlay, is an error
   (`` `with = non_zero` is not supported; exclude zero in the `domain` instead ``). `NonZeroPolicy::Require` is set only
   by packed's own `with = non_zero` (ADR 0029).
 
-- **`AsRef<raw>`** exists under `unsafe_code = allow`, the default (U7, ADR 0011). Under `deny` it is off, and an
-  explicit `with = as_ref` is an error:
+- **`AsRef<raw>`** exists under `unsafe_code = allow` (U7, ADR 0011), the default unless the crate's manifest lints
+  `unsafe_code`. Under `deny` it is off, and an explicit `with = as_ref` is an error:
 
   ``` text
   as_ref cannot borrow the raw value of NonZero storage under `unsafe_code = deny`; use `unsafe_code = allow` to
@@ -139,7 +139,8 @@ narrow primitive instead, `#[repr(narrow)]`, with one variant per value of the h
 (`Base::Narrow { enumerated }`), so `Option<W>` keeps the size of `W` (`domain = ..=200` on `u32`: 1 byte, not 2).
 Writes are validation or a proof, then a cast and `transmute` (U5, ADR 0011) behind a debug-build hull test; reads are
 `as` and assume nothing, as the enum states the hull. Under `deny` it keeps the primitive: the safe `match` would
-compile to a table, as for enum storage.
+compile to a table, as for enum storage. Under the `TYPEKIN_NO_UNSAFE=1` kill switch (ADR 0011), which forces `deny` on
+every type of the build, narrow storage is always the primitive, so `Option<W>` may grow.
 
 ### Niche storage
 
@@ -193,10 +194,11 @@ parameter with no decoding, and every value past the hull is a niche (`Option<Op
 
 - **Requirements:** `with = nightly` (ADR 0010), checked first
   (`` pattern storage is a nightly feature; add `with = nightly` ``); `unsafe_code = allow` (U6, ADR 0011;
-  `` pattern storage needs `unsafe_code = allow` ``); and the field owned as for enum storage. The flag puts the
-  nightly-only output on the type's declaration; the crate that declares the type still enables
-  `#![feature(pattern_types)]` itself, which typekin cannot do, and needs nothing else (rustc 1.102.0-nightly 2026-11-28
-  has no separate `pattern_type_macro` feature).
+  `` pattern storage needs `unsafe_code = allow` ``; under `TYPEKIN_NO_UNSAFE=1`, which forces `deny`, it stays an error
+  and the message names the variable); and the field owned as for enum storage. The flag puts the nightly-only output on
+  the type's declaration; the crate that declares the type still enables `#![feature(pattern_types)]` itself, which
+  typekin cannot do, and needs nothing else (rustc 1.102.0-nightly 2026-11-28 has no separate `pattern_type_macro`
+  feature).
 - **Writes and reads** are U6 (ADR 0011): validation or a proof, then `transmute` behind a debug-build hull test that
   panics with `Failure::Unstorable`; there is no refusable write. Reads assume nothing.
 - **What a pattern type lacks** (rustc 1.102.0-nightly 2026-11-28): no `PartialEq`, `Eq`, `Hash` or `Debug`, and its
@@ -307,7 +309,7 @@ lookup-table load instead of one range test; a guarded `match`, reversed arms an
 range test and `transmute` (U5) fold. `STORAGE_MATCH_OPERATIONS` pins it (rustc 1.102.0-nightly 2026-12-10, x86-64,
 opt-levels 1, 2, 3, s and z): enum storage over `1..=200` on a `u32` built from a `u8` by the safe `match` under `deny`
 keeps a lookup-table load where the default's U5 equals a hand-written range test. This is why automatic enum storage
-needs `unsafe_code = allow`, the default.
+needs `unsafe_code = allow`, the default unless the crate's manifest lints `unsafe_code` (ADR 0011).
 
 ### Compile cost of enum storage
 
@@ -515,7 +517,7 @@ These measurements chose the niche encoding and kept niche storage opt-in.
 - **Hazard in register-only fallible chains.** In `accum`, sign flip ran at 0.60 (`i32`) and 0.33 (`i64`), and swap at
   0.25-0.48; complement ran at 1.00. In the `i64` flip loop LLVM materializes the niche-encoded `Option` result (0
   meaning `None`) and tests it again instead of reusing the validation's comparison, with branches on the dependency
-  chain. Plain storage carries a separate flag. The operators' `Result` outputs under the `checked` profile (ADR 0008)
+  chain. Plain storage carries a separate flag. The operators' `Result` outputs under the `checked` overlay (ADR 0008)
   use the same niche, so the assembly suite covers a register-only chain per encoding (above).
 - **The pattern type has the gains without the costs**: `sum_vals` 0.99-1.12, `count_lt` 1.00-1.03, `sort` 0.98-1.00,
   `chase` 0.98-1.15, `accum` 0.99.
@@ -1024,11 +1026,11 @@ Speed relative to plain storage (plain in ns per operation); above 1 is faster.
 - **`non_zero` as a plain boolean, or `without = non_zero` weakening the domain.** Storage and semantics are separate
   concerns.
 - **Rewriting public fields.** Silently changes a public type and lets consumers depend on storage internals.
-- **`Wrapping<P>` storage for the `wrapping` profile** (removed 2026-12-12). The field was `Wrapping<P>` (or
-  `Wrapping<NonZeroP>`) under an effective `wrapping` profile. It kept enum, narrow, niche and pattern storage away from
+- **`Wrapping<P>` storage for the `wrapping` overlay** (removed 2026-12-12). The field was `Wrapping<P>` (or
+  `Wrapping<NonZeroP>`) under an effective `wrapping` overlay. It kept enum, narrow, niche and pattern storage away from
   `wrapping` types, needed a structural-`==` exception (`Wrapping`'s `PartialEq` is not `const`), and lowered to the
   primitive's `wrapping_*` in `const` code anyway. `wrapping` now computes with the primitive's `wrapping_*` on the
-  storage any profile gets, as `circular` and `delta` do (ADR 0014).
+  storage any overlay gets, as `circular` and `delta` do (ADR 0014).
 - **Storage per operation slot.** One Rust type has one field representation.
 - **`with = non_zero` on integral wrappers** (removed 2026-12-12). It added `value != 0` to validation and required
   `NonZero` storage, which a domain without zero (`1..`, `!{0}`) states and selects itself. Packed records keep their

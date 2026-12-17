@@ -1,14 +1,16 @@
 # ADR 0030: Text model
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: `unsafe_code` decides whether a text type vouches)
+- Status: Accepted (implemented); the 2026-12-17 revision (facts published as a `TextDomain` through `TextKin`):
+  Accepted (not yet implemented)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: `unsafe_code` decides whether a text type vouches; 2026-12-17: the
+  published facts are one `TextDomain` through `TextKin`, in every expansion mode; the `unsafe_code` default per crate)
 - Related: `typekin-macros/src/text/maker.rs` (`TextMaker`, `make_default`, `make_default_or_panic`,
   `make_typekin_source`), `typekin-macros/src/text/cfg.rs` (`TextValidation`, `TextFlag`, `check_default`),
   `typekin-macros/src/text/methods.rs` (`TextSite`), `typekin-macros/src/zmachinery/zz_lib.rs` (`take_derive`),
   `typekin-macros/src/lib.rs` (`text` docs), `typekin-macros/examples/my_text.rs`,
   `typekin-macros/src/ztests/e2e/test_text.rs`, `typekin-macros/src/ztests/e2e/test_panic_location.rs`, PHILOSOPHY.md
   ("Ownership Is Part of the Capability Model"); ADR 0002, ADR 0007, ADR 0009, ADR 0010, ADR 0011, ADR 0018, ADR 0019,
-  ADR 0022, ADR 0024, ADR 0025, ADR 0031, ADR 0032, ADR 0033, ADR 0034, ADR 0038;
+  ADR 0022, ADR 0024, ADR 0025, ADR 0031, ADR 0032, ADR 0033, ADR 0034, ADR 0038, ADR 0041;
   `typekin-macros/src/ztests/e2e/test_text_owners.rs` (`allocation`), `xscript/text_bench/bench.py` (see Evidence)
 
 ## Context
@@ -68,8 +70,8 @@ type shares, and the mutation model of a `String` text.
   rejected result: `{Type}: text addition result {verdict}` (`Name: text addition result rejected by is_name`).
 - `String`'s own operations still panic on an index out of bounds or inside a character, with `String`'s message:
   typekin checks its validation and leaves `String`'s own checks to `String` (ADR 0009).
-- The edits and reads exist exactly as far as the owner has them (ADR 0031); there is no flag per method (ADR 0022).
-  Under `with = rt` the runtime's traits provide them (ADR 0038).
+- The edits and reads exist exactly as far as the owner has them (ADR 0031); there is no flag per method (ADR 0022). In
+  the runtime modes the runtime's traits provide them (ADR 0038, ADR 0041).
 
 ### Construction and conversions
 
@@ -123,17 +125,27 @@ type shares, and the mutation model of a `String` text.
   type and skips the validation its published facts imply (ADR 0025).
 - Panicking ingress (`+`, friend `of`, `with = default_or_panic`) validates in every build, as `try_make` does (ADR
   0009), so every text value is valid and its published facts hold.
-- `unsafe_code = allow | deny` (default `allow`) decides only whether the text type vouches for its published facts
-  (`unsafe impl Vouched`, U8, ADR 0011; ADR 0026): text output has no other `unsafe`. Under `deny` it is unvouched, so
-  `typekin` friends of other text types validate it fully (ADR 0025).
+- `unsafe_code = allow | deny` (default from the crate's manifest, ADR 0011) decides only whether the text type vouches
+  for its published facts (`vouched()` on its `TextDomain`, U8, ADR 0011; ADR 0026): text output has no other `unsafe`.
+  Under `deny` it is unvouched, so `typekin` friends of other text types validate it fully (ADR 0025).
 
 ### Published facts
 
-Every text type publishes documented public constants that `typekin` friends of other text types read (ADR 0025):
+Every text type, in every expansion mode (ADR 0041), implements `typekin::proof::TextKin` with
+`const DOMAIN: TextDomain<Self>` (ADR 0026), which `typekin` friends of other text types read fully qualified
+(`<Source as ::typekin::proof::TextKin>::DOMAIN`, ADR 0025). Revised 2026-12-17; the domain holds:
 
-- `TEXT_VALUES: Option<&'static [&'static str]>`: its literal domain; `None` without one, and with a visible field,
-  which code outside the type can set to any text.
-- `TEXT_LENGTH` and `TEXT_CHARS` (ADR 0032), and `TEXT_OWNER` (ADR 0031).
+- `owner()`: the owner tag (ADR 0031), given to `TextDomain::new`;
+- `values() -> Option<&'static [&'static str]>`: its literal domain (`with_values`); `None` without one, and with a
+  visible field, which code outside the type can set to any text;
+- `length()` and `chars()` (`with_length`, `with_chars`; ADR 0032);
+- `declaration()`: the literal macro's guard (ADR 0034);
+- `is_vouched()`: set only by the `unsafe` builder `vouched()` (above).
+
+A text type with a literal macro also keeps, in the stable modes, the hidden handle `__TYPEKIN` and its carrier for the
+literal check and constructor; under `konst = nightly` those are `TextKin`'s const methods (ADR 0034). Until 2026-12-17
+the facts were the public constants `TEXT_VALUES`, `TEXT_LENGTH`, `TEXT_CHARS`, and `TEXT_OWNER`, then carrier methods
+behind `__TYPEKIN`.
 
 ## Rejected alternatives
 
@@ -162,6 +174,9 @@ Every text type publishes documented public constants that `typekin` friends of 
   `typekin` friends refuse; `strict`: edit indices prechecked with typekin's messages). Rejected with the levels
   themselves (ADR 0009): `lax` would let a text hold a value its facts do not describe, and `String`'s own index panic
   already names the caller's line.
+- **Public constants `TEXT_VALUES`, `TEXT_LENGTH`, `TEXT_CHARS`, `TEXT_OWNER`, then carrier methods behind `__TYPEKIN`**
+  (until 2026-12-17; superseded). Names on every text type colliding with the user's items, a frozen public format, and
+  trust from a separate trait; one `TextDomain` through `TextKin` holds the same facts with their trust (ADR 0026).
 
 ## Consequences
 

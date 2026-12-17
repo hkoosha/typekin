@@ -1,7 +1,8 @@
 # ADR 0028: Bitflag
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
+- Status: Accepted (implemented); the 2026-12-17 revision (extremes in the published domain, ADR 0023): Accepted (not
+  yet implemented)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: `MIN`, `MAX`, `DOMAIN` leave the value type)
 - Related: `typekin-macros/src/bitflag.rs` (`Cfg`, `parse_integral`, `Maker::override_nested`, `BitFlag`,
   `BitflagName`), `typekin-macros/src/zmachinery/zz_methods_bitflag.rs` (`FlagSite`, `EnumSite`, the text grammar),
   `typekin-macros/src/zmachinery/zz_friend.rs` (`BITFLAG_ROOT`), `typekin-macros/src/zmachinery/zz_lib.rs`
@@ -40,7 +41,8 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   combined or unknown bits. The value type gets one named `const` per variant, built through `_or_panic`; with
   validation, a `const _` per variant evaluates it, so `cargo check` rejects a flag the nested validation excludes. A
   variant named like a constant the value type gets is an error at the variant: the published `Within` constants (ADR
-  0026), `BITS` with an inline `core_bits`, and `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
+  0026) and `BITS` with an inline `core_bits`. (`MIN`, `MAX`, and `DOMAIN` collided under `domain_consts` until
+  2026-12-17; they now live in the published domain, ADR 0023.)
 - **`repr = T` is required**, with no default. Typekin writes the enum's `#[repr(T)]`; a `#[repr(..)]` on the enum is an
   error at that attribute ("typekin writes the item's `#[repr]`"), as on every typekin item (ADR 0022).
 - The enum always derives `Clone`, `Copy`, and the comparisons (`Clone` and the comparisons by `derive_const` where
@@ -70,13 +72,14 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 
 - The value type is an integral wrapper configured by `integral = [..]`. Omitting it resolves exactly like
   `integral = []`: one path, so the value type and `packed` (which embeds integral the same way) see one meaning.
-- The nested configuration uses the default profile only, so neither `checked` nor `step` (ADR 0008, ADR 0014), and
+- The nested configuration uses the default overlay only, so neither `checked` nor `step` (ADR 0008, ADR 0014), and
   rejects `produce`, nested trees, `non_zero`, NonZero storage, and any domain that excludes zero: the empty set is 0.
   Wrapper-wide keys (`konst`, `unsafe_code`, `noun`, `message`, `rt`, `rt_path`) are set on the root, which forwards
   them, and are errors in `integral = [..]`; `error = Name` belongs there, since it configures the value type.
 - **No `Neg`**, whatever the sign of `repr`: two's-complement negation has no meaning for a set of flags, whose
-  complement is `!`. The nested configuration clears the `Neg` preset of a signed `repr`; operators are profile presets
-  that `with` cannot name (ADR 0014), so nothing turns it back on.
+  complement is `!`. The nested configuration clears the `Neg` setting of a signed `repr`; operators are settings only
+  overlays have a say about, which `with` cannot name (ADR 0014), and the nested configuration takes no overlay, so
+  nothing turns it back on.
 - **No `+`, `-`, `*`, `/`, or `%`** (nor their assignments) and **no conversions to `f32` or `f64`** (`into_f*`,
   `try_into_f*`, and their `From`/`TryFrom` impls): a set of flags is no number. The nested configuration clears those
   presets beside `Neg`, so a `Math` friend in `integral = [..]` grants only `Make`, and under `with = rt` the value type
@@ -86,9 +89,9 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 - **`Not` is bitflag's own:** `!value` is `complemented()`, masked to the declared flags, instead of integral's bitwise
   `Not`, so `!flags` stays within the declared flags.
 - The value type keeps primitive storage unless `integral = [..]` asks for `storage = enum` or `storage = niche` (ADR
-  0012). It publishes `MIN`, `MAX`, and `DOMAIN` only on request (`with = domain_consts`; ADR 0023), since they share
-  the namespace of the variants' constants, and has no clamping constructors: a set of flags has no nearest value (ADR
-  0027).
+  0012). Its published domain carries the extremes as every integral type's does (ADR 0023; until 2026-12-17 inherent
+  `MIN`, `MAX`, and `DOMAIN` came only with `with = domain_consts`), and it has no clamping constructors: a set of flags
+  has no nearest value (ADR 0027).
 
 ### Friends
 

@@ -1,39 +1,46 @@
 # ADR 0022: Function groups and opt-outs
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12)
-- Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagRow::preset_on`,
-  `FlagRow::preset_off`, `FlagSettings::parse`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Form`, `check_attributes`,
-  `ItemAttr`, `take_derive`, `derive_attr`, `repr_transparent`), `typekin-macros/src/integral/flags.rs`
-  (`IntegralFlag::ROWS`, `INT_ONLY_FLAGS`, `FALLIBLE_CONVERSIONS`, `NOMINAL_OFF`),
-  `typekin-macros/src/integral/maker.rs` (`ITEM_ATTRS`), `typekin-macros/src/integral/forward.rs` (`make_forwards`),
-  `typekin-macros/src/integral/impls.rs` (`operator_checked_forms`, `make_cast_impls`),
-  `typekin-macros/src/integral/items.rs` (`makes_raw`), `typekin-macros/src/integral/friend.rs` (`protocol_trait_used`),
-  `typekin-macros/src/integral/cfg.rs` (`Cfg::deny_flags`, `Cfg::check_denied`), `typekin-macros/src/text/maker.rs`
-  (`make_forwards`, `ITEM_ATTRS`), `typekin-macros/src/bitflag.rs` (`ITEM_ATTRS`),
-  `typekin-macros/src/zmachinery/zz_forward.rs` (the `CORE_*` tables, `FLOAT_MATH`); ADR 0001, ADR 0004, ADR 0005, ADR
-  0013, ADR 0014, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0026, ADR 0028, ADR 0030, ADR 0031, ADR 0034, ADR 0038
+- Status: Accepted (implemented); the 2026-12-17 revisions (the `rt` flag on by default; integral and float `Copy` and
+  `Clone` always typekin's): Accepted (not yet implemented)
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `rt` flag on by default, ADR 0041; overlays' settings instead of
+  preset flags; the integral and float `copy` and `clone` flags removed, ADR 0019)
+- Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagSettings::parse`),
+  `typekin-macros/src/zmachinery/zz_lib.rs` (`Form`, `check_attributes`, `ItemAttr`, `take_derive`, `derive_attr`,
+  `repr_transparent`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::ROWS`, `INT_ONLY_FLAGS`,
+  `FALLIBLE_CONVERSIONS`, `NOMINAL_OFF`), `typekin-macros/src/integral/maker.rs` (`ITEM_ATTRS`),
+  `typekin-macros/src/integral/forward.rs` (`make_forwards`), `typekin-macros/src/integral/impls.rs`
+  (`operator_checked_forms`, `make_cast_impls`), `typekin-macros/src/integral/items.rs` (`makes_raw`),
+  `typekin-macros/src/integral/friend.rs` (`protocol_trait_used`), `typekin-macros/src/integral/cfg.rs`
+  (`Cfg::deny_flags`, `Cfg::check_denied`), `typekin-macros/src/text/maker.rs` (`make_forwards`, `ITEM_ATTRS`),
+  `typekin-macros/src/bitflag.rs` (`ITEM_ATTRS`), `typekin-macros/src/zmachinery/zz_forward.rs` (the `CORE_*` tables,
+  `FLOAT_MATH`); ADR 0001, ADR 0004, ADR 0005, ADR 0013, ADR 0014, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0026, ADR
+  0028, ADR 0030, ADR 0031, ADR 0034, ADR 0038, ADR 0041
 
 ## Context
 
 Callers need to leave parts of the generated API out: a derive they implement by hand, a group of `core` forwards whose
 methods they want to write themselves, a conversion trait. Every opt-out has to stay sound, so turning something off
 cannot break code typekin itself generates. And each opt-out is configuration surface: it has to be parsed, layered
-through profiles, checked against what the configuration generates, and kept consistent with the runtime (ADR 0038).
-Which items exist at all is already the profiles' to say (ADR 0014); a flag beside them is only worth having where it
-expresses something a profile does not.
+through overlays, checked against what the configuration generates, and kept consistent with the runtime (ADR 0038).
+Which items exist at all is already the overlays' to say (ADR 0014); a flag beside them is only worth having where it
+expresses something an overlay does not.
 
 ## Decision
 
 ### One macro per family, generating by default
 
-- Each family has one macro (`integral` and its fixed-profile entry points, `float`, `bitflag`, `text`, `packed`; ADR
+- Each family has one macro (`integral` and its fixed-overlay entry points, `float`, `bitflag`, `text`, `packed`; ADR
   0001). It generates the usual derives by default, each a trait flag in the family's `FlagRow` table that `without`
   turns off (the list and what each impl does: ADR 0019). A trait flag holds the trait's inherent functions: `into` is
   `From<Self> for P` and every `into_*`, `try_into` is `TryFrom<Self> for P` and every `try_into_*` (ADR 0018).
 
+- **The `rt` flag is on by default** (revised 2026-12-17, not yet implemented; ADR 0041). Like the derives, it is a flag
+  `without` turns off: `without = rt` selects the self-sufficient expansion, and `with = rt` states the default. It
+  moves groups, never removes them: a group the runtime provides keeps its flag, and a runtime trait brings all its
+  methods (ADR 0038). Before the revision `rt` was off by default and `with = rt` opted in.
+
 - **Single items have no switch.** `of`, `try_of`, `make`, `try_make`, `_or_panic`, `raw` and the layout assertions
-  exist wherever the type has them (ADR 0018); no flag names one. A caller trims the API by profile (`nominal`, `limit`,
+  exist wherever the type has them (ADR 0018); no flag names one. A caller trims the API by overlay (`nominal`, `limit`,
   `counter`, …) or by trait and group flag, not item by item.
 
 - **Every wrapper is `#[repr(transparent)]`.** The generated code makes no layout assumption (safe construction and
@@ -46,13 +53,13 @@ expresses something a profile does not.
   validation.
 
   ``` rust
-  #[typekin::integral(without = clone)]
-  #[derive(Clone)] // accepted: typekin generates no `Clone`
+  #[typekin::integral(without = debug)]
+  #[derive(Debug)] // accepted: typekin generates no `Debug`
   pub struct Port(u16);
   ```
 
   ``` text
-  error: typekin generates `Clone`; `without = clone` lets the item derive it
+  error: typekin generates `Debug`; `without = debug` lets the item derive it
   error: typekin writes the item's `#[repr]`
   ```
 
@@ -69,7 +76,7 @@ expresses something a profile does not.
   where, and which are on by default, is ADR 0018). A caller who wants their own `count_ones` writes
   `without = core_bits` and defines the methods they keep. Constants (`BITS`) stay with their group's flag.
 
-- An operator's `checked_*` form follows its operator, which the profile decides, and `checked_all` (ADR 0021); a
+- An operator's `checked_*` form follows its operator, which the overlay decides, and `checked_all` (ADR 0021); a
   forward's `checked_*` form follows its group.
 
 - Text generates the `String`/`str` methods its owner has (`TextOwner`, ADR 0031), and none under `rt` (ADR 0038),
@@ -83,11 +90,11 @@ expresses something a profile does not.
   pub struct Count(u32);
   ```
 
-- **Profiles alone decide operators and item groups.** The operators (`math_add` … `math_xor`, `math_not`, `math_neg`),
+- **Overlays alone decide operators and item groups.** The operators (`math_add` … `math_xor`, `math_not`, `math_neg`),
   `map`, the counter API (`first`, `fn_next`, `fn_saturating_next`, `fn_checked_next`) and the clamping constructors
-  (`fn_make_clamped`, `fn_from_f64_clamped`) are preset flags: rows built with `FlagRow::preset_on` or
-  `FlagRow::preset_off`, which `Flag::of` never returns, so `with`/`without` report them as unknown flags. Their names
-  stay in the rows for `Debug` output. What each profile sets is ADR 0014.
+  (`fn_make_clamped`, `fn_from_f64_clamped`) are settings only overlays have a say about: `Flag::of` never returns them,
+  so `with`/`without` report them as unknown flags. Their names stay in the rows for `Debug` output. What each overlay
+  sets, and how a later overlay with a say overrides an earlier one, is ADR 0014.
 
 - **Generated code never calls a public function a flag can remove.** `Deref`, `AsRef`, `Debug`, `Hash`, `Eq`/`Ord`,
   `FromStr`, Serde, the operators and the runtime impls read the raw value or the field (the runtime's bodies are
@@ -97,9 +104,9 @@ expresses something a profile does not.
 ### No friend flags
 
 - `without = friend` is an "unknown flag", and no flag configures the friend protocol: the primitive's built-in
-  capabilities are the profiles' (`ProfileSpec::primitive`, ADR 0014), a declared friend only adds, and a capability
+  capabilities are the overlays' (`OverlaySpec::primitive`, ADR 0014), a declared friend only adds, and a capability
   trait is declared exactly where something uses it (`protocol_trait_used`; ADR 0024). A type with fewer friends takes a
-  profile that grants its primitive less and declares none. `make` exists only on an unvalidated wrapper, whose
+  overlay that grants its primitive less and declares none. `make` exists only on an unvalidated wrapper, whose
   primitive is a `Make` friend (`makes_raw`, ADR 0018).
 - **A friend grants something.** A friend declared without capabilities (`-> []`) would generate nothing, so it is an
   error at the friend in every family but standalone `friends` (`CapabilityPolicy::empty`), and so is a friend declared
@@ -182,7 +189,7 @@ current.
 - **Per-function removal, `without = fn_<name>`.** Implemented first and removed: every row of the forward tables, its
   `checked_` form, each operator's checked form, and every text method could be removed one by one, a few hundred names
   in all. Each removal had to be keyed by form and name (`Forward`, `Removals`, `FlagGrammar`; `fn_try_push` was the
-  `Try` form of `push`), layered through profile bodies, checked against what the configuration generates ("`fn_floor`
+  `Try` form of `push`), layered through overlay bodies, checked against what the configuration generates ("`fn_floor`
   removes nothing: no generated function `floor`"), refused with `with` (opt-out only), and refused under `rt`, where a
   runtime trait brings all its methods. The owner's review kept the group flags and dropped the per-function names: a
   group flag gives the same escape (turn the group off, write what you keep), which the runtime already imposed, and the
@@ -194,18 +201,18 @@ current.
   written beside `without = into` or `without = try_into`; `without = fn_or_panic` failed under hiding (ADR 0013) and
   otherwise asked the user to write `_or_panic` by hand, giving up `NonZero` storage, closure proofs, enum storage and
   `prove` (ADR 0005); `without = fn_try_make` turned off the literal macro (ADR 0034) and the `Within` table check (ADR
-  0026), and `packed` had to force it on. The owner's review: individual items are not configurable; profiles and trait
+  0026), and `packed` had to force it on. The owner's review: individual items are not configurable; overlays and trait
   flags decide what is generated. Custom validation is a `valid` callback.
-- **Keeping `fn_make` and `fn_conv_of` for trimming the API.** A profile already owns the API's shape, and one flag per
+- **Keeping `fn_make` and `fn_conv_of` for trimming the API.** An overlay already owns the API's shape, and one flag per
   item is the per-function surface above under other names.
 - **User flags for operators and item groups** (`math_add` … `math_xor`, `math_not`, `math_neg`, `first`, `fn_next`,
   `fn_saturating_next`, `fn_checked_next`, `fn_make_clamped`, `fn_from_f64_clamped`, and `map`). Implemented first: the
-  profiles used them as presets, and each needed denials that guarded an explicit `with` (`saturating`'s `%` and bitwise
-  operators, a circular counter or clamping constructor, unsigned `Neg`). The owner's decision: a profile may turn these
-  on or off as it wishes, and the configuration surface exposes nothing about them; the clamping constructors exist
-  wherever the domain allows (ADR 0027).
+  overlays used them as presets, and each needed denials that guarded an explicit `with` (`saturating`'s `%` and bitwise
+  operators, a circular counter or clamping constructor, unsigned `Neg`). The owner's decision: an overlay may turn
+  these on or off as it wishes, and the configuration surface exposes nothing about them; the clamping constructors
+  exist wherever the domain allows (ADR 0027).
 - **Group flags `arith`, `bitwise` and `neg`, or one `next` flag for the counter API.** They would let a caller restore
-  operators or items a profile removed; profiles are the only source.
+  operators or items an overlay removed; overlays are the only source.
 - **Flags for the friend protocol** (`self_friend_make`, `self_friend_math_ops`, `self_friend_math_bit`,
   `self_friend_rel`, `friend_seal`, `friendzone_seal`, the `friendzone_friend_*` flags, `within_source`). A protocol
   part could be turned off only where nothing used it, so those flags could only remove what was unused anyway (ADR
@@ -224,11 +231,16 @@ current.
   through those traits, so every use failed to compile (missing `PartialEq`/`PartialOrd`, "`u16: Make` is not
   satisfied"). "No program using it could have compiled", so removing it broke nobody.
 - **Separate full and manual macros** (`ty_integral`, `ty_bitflag`, `ty_text` beside manual versions, injecting `repr`
-  and derives). Flags compose with profiles, `konst` and hiding, keep the macro list small, and avoid duplicate
+  and derives). Flags compose with overlays, `konst` and hiding, keep the macro list small, and avoid duplicate
   expansion paths; an all-or-nothing entry point does not. Plain derives also impose bounds on generics, so generic
   integrals get hand-written `Copy`/`Clone` (ADR 0019), and a bitflag enum's `repr` still had to come from the caller.
 - **Requiring a caller-written `#[repr(transparent)]`.** It enforced a property the macros do not need and rejected
   valid wrappers.
+- **`copy` and `clone` as opt-out flags on integral and float, so a caller can supply or drop each one** (the item
+  deriving them beside `without = [clone, copy]`; superseded 2026-12-17). Generated code needs `Copy` (it reads
+  `Self::raw(*self)`, a `Rel` friend's `Copy` is asserted, a packed values struct derives it), so turning it off broke
+  code typekin generates, and with the item in the hidden module there is no supported way to supply it. Both are
+  always typekin's (ADR 0019), as on bitflag and packed.
 - **Never generating `#[repr(transparent)]`.** It breaks the default layout contract.
 - **Parsing and reconciling a caller `repr` beside typekin's.** Extra policy, conflicts and edge cases; typekin writes
   the `repr`.
@@ -243,5 +255,5 @@ current.
 - An unused friend callback must still have the type the protocol expects.
 - A caller derive beside typekin's own is an error that names the flag to turn off, never a silent duplicate; a caller
   `#[repr]` is always an error.
-- An operator set is chosen by profile: `profile = [circular, point]` leaves out `+` (`examples/my_tcp.rs`), and a
+- An operator set is chosen by overlay: `overlay = [circular, point]` leaves out `+` (`examples/my_tcp.rs`), and a
   circular type with bitwise operators is not expressible.
