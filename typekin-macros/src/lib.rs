@@ -64,8 +64,9 @@ mod ztests;
 ///   (`konst = nightly` stays separate): the `step` profile,
 ///   `storage = pattern`, `funnel_shl`/`funnel_shr`, and for floats
 ///   `core::fNN::math`
-/// - `with = human_readable`: omit the reserved `__` prefix from generated
-///   names, including the private module, helper items and parameters.
+/// - `with = human_readable`: omit the reserved `__` prefix where generated
+///   names keep it: the private module, and names the declaration's own
+///   identifiers take (`__T` beside `struct W<T>`).
 ///   Use it to read expansions. This makes collisions with surrounding
 ///   names more likely; leave it off for normal use. Caller-supplied names
 ///   and strings are not rewritten.
@@ -242,7 +243,7 @@ mod ztests;
 /// forward can fail or `with = checked_all` asks. The runtime's friend
 /// protocols take a token private to the expansion; it limits which types
 /// the wrapper's protocol accepts, not whether their published domains are
-/// trusted, which only `typekin::proof::Vouched` decides.
+/// trusted, which only the source's `typekin::proof::Voucher` decides.
 ///
 /// A wrapper with a `domain` publishes it as constants: `DOMAIN`, the
 /// domain as written, and `MIN` and `MAX`, the smallest and the largest
@@ -315,24 +316,28 @@ mod ztests;
 /// generic target proves where it is instantiated (`cargo build` reports a
 /// failure) unless its proof names none of its parameters, which
 /// `cargo check` then reports. A wrapper source counts only where it vouches
-/// for its published items (`typekin::proof::Vouched`, which every typekin
-/// type implements under `unsafe_code = allow`): an unvouched source's value
-/// is validated, panicking with the target's message, and under `checked`
-/// rejected at compile time ("published domain not vouched for"). A source
-/// that does not implement `typekin::proof::Published` does not compile.
+/// for its published items (its handle's `voucher()` returns a
+/// `typekin::proof::Voucher` of it, as every typekin type's does under
+/// `unsafe_code = allow`): an unvouched source's value is validated,
+/// panicking with the target's message, and under `checked` rejected at
+/// compile time ("published domain not vouched for"). A source without a
+/// handle does not compile.
 ///
-/// Integer wrappers, bitflag values and packed records publish these items,
-/// and implement `typekin::proof::Published`:
+/// Integer wrappers, bitflag values and packed records publish these items
+/// for other typekin expansions as `const fn` methods of their carrier,
+/// reached through the hidden handle as `<Source>::__TYPEKIN.within_raw()`
+/// (an interface between expansions, not API):
 ///
-/// - `WITHIN_RAW` is `(signed, bits)` for the raw integer.
-/// - `WITHIN_FORM` is `Some((modulus, pieces))` for a representable API
+/// - `within_raw()` is `(signed, bits)` for the raw integer.
+/// - `within_form()` is `Some((modulus, pieces))` for a representable API
 ///   domain. Each piece `(residue, lo_negative, lo, hi_negative, hi)` holds
 ///   `lo, lo + modulus, …, hi`, with endpoints in sign and magnitude. Pieces
-///   are sorted by `(residue, lo)`. `WITHIN_NO_FORM` explains `None` and
+///   are sorted by `(residue, lo)`. `within_no_form()` explains `None` and
 ///   is empty otherwise.
-/// - `WITHIN_TABLE` gives membership for each 8-bit value (index `i + 128`
+/// - `within_table()` gives membership for each 8-bit value (index `i + 128`
 ///   for signed values), or `None` for wider types or non-const validation.
-/// - `within_read(raw)` validates like `try_make` but returns `Option<Self>`.
+/// - `within_read(raw)` validates like `try_make` but returns `Option`.
+/// - `voucher()` is `Some(Voucher<Self>)` where the type vouches for them.
 ///
 /// ```
 /// #[typekin::integral(domain = ..=100)]
@@ -568,7 +573,7 @@ mod ztests;
 /// (`without = non_zero` keeps the primitive). Without a `storage` key, a
 /// private validated field whose domain hull holds at most 256 values at every
 /// pointer width, narrower than the raw type, is stored as a generated
-/// `__{Type}Storage` enum, so rustc knows the range; `size_of` is unchanged.
+/// `{Type}Storage` enum, so rustc knows the range; `size_of` is unchanged.
 /// Under `unsafe_code = deny` that default is off. `storage` chooses instead:
 ///
 /// - `storage = default`: the primitive, or `NonZero` for a domain without
@@ -646,12 +651,13 @@ mod ztests;
 /// outside its domain, which only user `unsafe` code (`transmute`, FFI)
 /// can build, is undefined behavior at its first read or construction, not
 /// merely an invalid value. It also vouches for the type's published domain
-/// (`unsafe impl typekin::proof::Vouched`), so `Within`, `Rescale`,
-/// `typekin`, and packed targets trust it. `unsafe_code = deny` restores
-/// fully safe output and leaves the type unvouched, so those targets
-/// validate its values; floats reject the key. Generated `unsafe` is reported
-/// at the type's name, so a crate with `#![forbid(unsafe_code)]` (or
-/// `deny`) rejects it there and sets `unsafe_code = deny` on that type.
+/// (its handle's `voucher()` mints a `typekin::proof::Voucher`), so
+/// `Within`, `Rescale`, `typekin`, and packed targets trust it.
+/// `unsafe_code = deny` restores fully safe output and leaves the type
+/// unvouched, so those targets validate its values; floats reject the key.
+/// Generated `unsafe` is reported at the type's name, so a crate with
+/// `#![forbid(unsafe_code)]` (or `deny`) rejects it there and sets
+/// `unsafe_code = deny` on that type.
 ///
 /// The functions forwarding to `core` come in groups, each with one flag.
 /// Integers have `core_bits` (bit queries and operations, `BITS`),
@@ -1208,11 +1214,10 @@ pub fn tree(
 /// Pointer-sized conversions follow the target width, as with [`integral`].
 /// The value type, its errors, and its parse error take the enum's
 /// visibility. The variants' constants share the value type's namespace:
-/// a variant named like a constant it gets (`WITHIN_RAW` and the other
-/// published `Within` constants, `BITS` with `core_bits`, and `MIN`, `MAX`,
-/// and `DOMAIN`, which it publishes only with `with = domain_consts` in
-/// `integral = [..]`) is an error, and with validation `cargo check`
-/// rejects a variant the nested validation excludes.
+/// a variant named like a constant it gets (`BITS` with `core_bits`, and
+/// `MIN`, `MAX`, and `DOMAIN`, which it publishes only with `with =
+/// domain_consts` in `integral = [..]`) is an error, and with validation
+/// `cargo check` rejects a variant the nested validation excludes.
 #[proc_macro_attribute]
 pub fn bitflag(
     attr: proc_macro::TokenStream,
@@ -1252,8 +1257,8 @@ pub fn bitflag(
 /// - `noun = "words"` and `message = "words"`: the failure messages' words,
 ///   as in [`integral`]
 /// - `unsafe_code = allow | deny` (default `allow`): whether the record
-///   vouches for its published domain with an `unsafe impl` of
-///   `typekin::proof::Vouched`, its one `unsafe`; `deny` lets a
+///   vouches for its published domain by minting a
+///   `typekin::proof::Voucher`, its one `unsafe`; `deny` lets a
 ///   `#![forbid(unsafe_code)]` crate declare it
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
 ///   `eq`, `hash`, and `values_struct` (on by default), `non_zero`, `ord`,
@@ -1269,7 +1274,7 @@ pub fn bitflag(
 /// to it, a getter and a `with_{field}` setter per field, and the integral
 /// core: `raw`, `try_make`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Hash`, and
 /// optionally `Ord` and Serde. `make` and the setters never validate fields
-/// whose type vouches for its domain (`typekin::proof::Vouched`); an
+/// whose type vouches for its domain (`typekin::proof::Voucher`); an
 /// unvouched field is masked to its window and the record validated,
 /// panicking on failure. Raw ingress (`try_make`, deserialization) checks
 /// every field and the unclaimed bits. `with = non_zero` selects `NonZero`
@@ -1348,10 +1353,11 @@ pub fn packed(
 /// same owner, else copied or converted by `From`; a `&'static str` target
 /// of an owned source fails to compile.
 ///
-/// For these conversions `TEXT_OWNER` identifies `String` (0), `Box<str>`
-/// (1), `Arc<str>` (2) or `&'static str` (3). `TEXT_VALUES` gives the literal
-/// domain, if any. `TEXT_LENGTH` gives inclusive byte-length bounds and
-/// `TEXT_CHARS` sorted inclusive code-point ranges. A visible field publishes
+/// For these conversions a text publishes, through its hidden handle,
+/// `text_owner()`: `String` (0), `Box<str>` (1), `Arc<str>` (2) or
+/// `&'static str` (3). `text_values()` gives the literal domain, if any.
+/// `text_length()` gives inclusive byte-length bounds and `text_chars()`
+/// sorted inclusive code-point ranges. A visible field publishes
 /// `None` for literals and permits every length and character in these proofs.
 ///
 /// ```
@@ -1392,8 +1398,8 @@ pub fn packed(
 ///   as in [`integral`]
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `unsafe_code = allow | deny` (default `allow`): only whether the type
-///   vouches for the domain it publishes to `typekin` friends, by an
-///   `unsafe impl` of `typekin::proof::Vouched`; text generates no other
+///   vouches for the domain it publishes to `typekin` friends, by minting a
+///   `typekin::proof::Voucher`; text generates no other
 ///   `unsafe`. Under `deny` (as a `#![forbid(unsafe_code)]` crate needs)
 ///   it does not, and `typekin` friends of it validate its values
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`
@@ -1585,7 +1591,7 @@ pub fn packed(
 /// target's, or when every literal of the source's `domain` passes them;
 /// `parsed` and `valid` callbacks are always checked. It skips only what a
 /// source under `unsafe_code = allow` vouches for: a source under `deny`,
-/// or any type implementing `typekin::proof::Published` as `Unvouched`, is
+/// or any type whose handle hands out no `typekin::proof::Voucher`, is
 /// validated in full. `Self`, an explicit conversion, and a friend without
 /// `Make` are errors.
 ///

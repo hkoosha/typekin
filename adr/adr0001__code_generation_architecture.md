@@ -1,18 +1,20 @@
 # ADR 0001: Code-generation architecture
 
 - Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-13)
+- Date: 2026-11-04 (revised 2026-12-13; 2026-12-15: names inside the hidden module unprefixed, private helpers on the
+  carrier)
 - Related: `typekin/`, `typekin-macros/`, `typekin-rt/`; `typekin-macros/src/lib.rs` (`expand`, `expand_hideable`),
   `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`, `KonstRow`, `derive_attr`,
   `inlines_validation`), `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `FlagRow::preset_on`,
   `FlagRow::preset_off`, `Flag::of`, `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`,
   `typekin-macros/src/integral/maker.rs` (`ekran`, `validate`, `validate_call`), `typekin-macros/src/integral/items.rs`
-  (`make_is_valid`), `typekin-macros/src/zmachinery/zz_hide.rs` (`Imports`, `callback`, `Envelope::emission`),
-  `typekin-macros/src/zmachinery/zz_quote.rs`, `typekin-macros/src/ztests/unit/t_quote.rs`,
-  `typekin-macros/src/ztests/unit/t_order.rs`, `typekin-macros/src/ztests/unit/t_hide.rs`,
-  `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `xscript/shared_bench/bench.py`, `AGENTS.md` (Implementation
-  conventions), `typekin/src/lib.rs` (compile-time tip), `xscript/macro_cost_bench/bench.py`; ADR 0010, ADR 0012, ADR
-  0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR 0026, ADR 0030, ADR 0037, ADR 0038, ADR 0039, ADR 0040
+  (`make_is_valid`), `typekin-macros/src/zmachinery/zz_hide.rs` (`Anchor`, `Envelope::emission`),
+  `typekin-macros/src/zmachinery/zz_carrier.rs`, `typekin-macros/src/zmachinery/zz_quote.rs`,
+  `typekin-macros/src/ztests/unit/t_quote.rs`, `typekin-macros/src/ztests/unit/t_order.rs`,
+  `typekin-macros/src/ztests/unit/t_hide.rs`, `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`,
+  `xscript/shared_bench/bench.py`, `AGENTS.md` (Implementation conventions), `typekin/src/lib.rs` (compile-time tip),
+  `xscript/macro_cost_bench/bench.py`; ADR 0010, ADR 0012, ADR 0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024,
+  ADR 0026, ADR 0030, ADR 0037, ADR 0038, ADR 0039, ADR 0040
 
 ## Context
 
@@ -90,41 +92,52 @@ iterate the tables; no per-site list or order array is kept beside one.
   (`zz_names::check_beside`, run as `Envelope::export` adds each re-export). rustc would otherwise report `E0428` at the
   attribute.
 
-- **Generated names cannot capture the caller's.** Isolation comes first, reserved names second. The hidden module sees
-  the caller's names only where the expansion names them (`zz_hide::Imports`, ADR 0013): a callback through an
-  expression-local glob import, impls naming a caller type through a glob in their `const _` scope, and the module only
-  for a declaration that needs it. Every name generated code introduces is written reserved: a type-namespace name that
-  can meet a user's (a protocol trait such as `__Make`, `__Seal`, `__AddRhs`, a runtime token, a private helper item
-  such as `__{Type}Storage`, a Serde visitor) takes a `__` prefix, as do generic parameters (`__T`, `__F`, `'__de`) and
-  every generated binding (`__value`, `__raw`, `__rhs`); `Self` names the type wherever the scope allows. A binding in a
-  refutable pattern (a `match` arm, `if let`, `while let`) is also written `__value @ _`: Rust reads a bare identifier
-  that names a constant, a static, or a unit struct or variant as a constant pattern, which in a refutable position
-  compiles and silently matches only that value, while `@ _` forces a binding, so such a name in scope (a caller's
-  `const __value`, or another macro's) is error E0530. An irrefutable binding needs no guard: a constant there is
-  already an error (a refutable pattern, or mismatched types). Where no caller name reaches, the bindings are released
-  as the module's code is written (`zz_quote`, typekin's copy of `quote!`, under the setting
-  `zz_hide::Envelope::emission` installs): `__value` is written `value` without its `@ _`, unless `value` is a keyword,
-  is an identifier of the attribute or item, names an item beside the type, or is one of the names typekin's own code
-  writes bare (`zz_quote::NEVER_RELEASED`: fields of the types it generates, such as the bitflag iterators' `index`).
-  `t_quote` checks every fixture against the former release pass (`unreserve`, kept there as the oracle) given the same
-  list, so a name missing from it fails the test. Blocks holding the glob import (a whole `const _` scope at `Block`)
-  and the literal macro's `macro_rules!` arms, which expand among the caller's names, keep theirs, and so does
-  everything where the module holds the glob. `Span::mixed_site()` alone is not enough: it keeps a caller's callback
-  from resolving to a local, but a caller's lowercase `const`, `static`, or unit struct of the local's name still turns
-  the binding into a pattern. Primitives are written `::core::primitive::u8` (`N`, `F`, and `Num` are `ToTokens`), which
-  a caller's `type u8 = u16;` cannot shadow; `#[repr(..)]` keeps the bare name. The same holds for the source typekin
-  emits verbatim, the proof engines `domain/within_const.rs` and `integral/rescale_const.rs`: their parameters and
-  locals are `__`-prefixed, guarded in refutable patterns (their compiled copies and the runtime's allow
-  `clippy::redundant_pattern`), and their primitives `::core::primitive::u128`. Names starting with `__` are typekin's;
-  a caller's own `__` names may collide (`src/ztests/e2e/fx_hygiene.rs`), at worst as a compile error, and a key may not
-  choose one.
+- **Generated names cannot capture the caller's.** Isolation comes first: no caller name reaches the hidden module by
+  import, since typekin anchors every caller path it writes there (ADR 0013). So a name typekin declares or binds inside
+  the module needs no prefix, and none has one:
+  - bindings (`value`, `raw`, `rhs`; `@ _` guards gone), generic parameters and lifetimes (`T`, `F`, `H`, `'de`);
+  - items of the `const _` scopes: protocol traits (`Seal`, `Make`, `AddRhs`), tokens (`Token`), producers, the bitflag
+    iterators, Serde visitors;
+  - module-level helpers beside the item: storage enums (`{Type}Storage`), text's owner trait, the carrier
+    (`{Type}Items`), an embedded tree's seal;
+  - the carrier's items: every private helper (below) and every published item (ADR 0026);
+  - the proof engines' items (`within_subset`, `rescale`; their parameters and locals keep the `__` they are written
+    with in `domain/within_const.rs` and `integral/rescale_const.rs`, which typekin also compiles).
+
+  The only names a caller's code can meet inside the module are those spelled like an identifier the caller wrote: a
+  tree node, a generic parameter, a chosen name (`error = Name`). A generated name equal to an identifier of the
+  attribute or the item as written is taken (`zz_hide::Written`, as before) and keeps the `__` spelling instead (`__T`
+  beside `struct W<T>`, `__Seal` beside a tree node `Seal`); `zz_quote` decides it as each name is written (`Emission`),
+  for template identifiers and names-table names alike. Fields of types typekin generates that its own code writes bare
+  keep their binding reserved (`zz_quote::NEVER_RELEASED`; `t_quote` checks the list).
+
+  Names keep the reserved `__` where they are not inside the module, or a caller's code can meet them: the hidden module
+  itself (`__port`, ADR 0013), the one associated item typekin adds to a type beyond its API (`__TYPEKIN`, ADR 0026),
+  the text literal proof re-exported beside the type (`__{Type}Literal`), and the literal macro's export and arms, which
+  expand among the caller's names (`__typekin_{name}_<hash>`, `__TYPEKIN_LIT_<HASH>`, `__value @ _`; ADR 0034). Names
+  starting with `__` are typekin's; a caller's own `__` names may collide (`src/ztests/e2e/fx_hygiene.rs`), at worst as
+  a compile error, and a key may not choose one. Primitives are written `::core::primitive::u8` (`N`, `F`, and `Num` are
+  `ToTokens`), which a caller's `type u8 = u16;` cannot shadow; `#[repr(..)]` keeps the bare name.
+
+- **Private helpers live on the carrier, never on the type.** A type's inherent namespace is crate-wide: a caller's own
+  `impl Port { … }` anywhere in the crate collides with an inherent item typekin adds (E0592). So the type holds its API
+  (ADR 0018) and the handle, and every item only typekin's code calls is an associated item of the carrier `{Type}Items`
+  (ADR 0026), unprefixed and without `typekin` in its name: the validating constructors (`or_panic`, `or_err`, `make`,
+  `result_or_panic`), the skipping ones (`proven`, `make_proven`, `within`, `rescaled`), `is_valid`, `within_check`,
+  `typekin` friends' constructors (`friend_{n}`, `friend_try_{n}`), text's checks (`check`, `check_from`, `check_serde`,
+  `rejected_character`, `reported_character`, `literal`, `literal_proven`), packed's field validation, the literal
+  macro's guard (`lit_<hash>`, reached through the handle), and the proof constants a type computes for itself
+  (`WITHIN_PROOF_{n}`, `IMPLIED_{n}`, `REFINE_PROOF`, `CLOSURE_PROOF_{n}`, `LAYOUT_ASSERT`). The carrier has the item's
+  generic parameters, so generic proof constants stay associated constants. Its bodies name the type `Type::<Args>`
+  (turbofish, valid in type and expression position) where the type's own impls write `Self`.
 
 - **`with = human_readable`** opts a declaration into readable expansions. The spelling of typekin's own identifiers
-  drops the reserved prefix, including helper items, generic parameters, lifetimes, and the names in the proof engines.
-  A keyword or a name taken in the declaration can use a single leading underscore. The setting covers the entire
-  declaration, including embedded generators, but never rewrites interpolated caller tokens. It does not relax hiding or
-  remove the guards on refutable bindings in imported scopes. Names in the surrounding module are not all knowable at
-  expansion, so this mode trades collision resistance for readability. Leave it off by default.
+  drops the reserved prefix where one remains (the hidden module, the names a taken name kept reserved), except the
+  handle `__TYPEKIN`, which other expansions name and which therefore never changes spelling. A
+  keyword or a name taken in the declaration can use a single leading underscore. The setting covers the entire
+  declaration, including embedded generators, but never rewrites interpolated caller tokens. Names in the surrounding
+  module are not all knowable at expansion, so this mode trades collision resistance for readability. Leave it off by
+  default.
 
 - **Rejected keys are a table, reported at the key.** `parse_inner` reads every `key = value` list at a `Site` (`Root`,
   `FixedProfile`, `Nested`, `Packed`, `Text`, `Refine`). `REJECTIONS` holds `(Site, Key, message)` rows, and
@@ -208,13 +221,13 @@ iterate the tables; no per-site list or order array is kept beside one.
 - **Refactors leave the output alone.** A refactor keeps the set of generated items and the tokens inside each item
   unchanged, compared with `expandem` over every `src/ztests/e2e` file with a typekin attribute, order-insensitively and
   ignoring trailing commas and spacing. An intended output change is its own decision.
-- **Validation is written once where its copies cost.** A validated integral or float wrapper emits one private
-  `#[inline(always)]` `__is_valid(raw) -> bool` (names table, reserved `__`), `const` wherever a const item may run
-  validation. Checks that never run in release builds (the `debug_assert!`s of `_proven`, `_within`, `_rescaled`, and
-  the clamping constructors) and checks that run only in constant evaluation (`WITHIN_TABLE`, the `Within` proofs' table
-  tier, ADR 0026) call it. Checks that run in release builds (`try_make`, the `_or_panic` family, `FromStr`, `map`,
-  `within_read`, the bitflag root's nested validation) repeat the condition while it has at most 128 tokens
-  (`zz_lib::inlines_validation`, decided once per wrapper) and call `__is_valid` above that: a bool-returning call
+- **Validation is written once where its copies cost.** A validated integral or float wrapper's carrier has one private
+  `#[inline(always)]` `is_valid(raw) -> bool` (names table; until 2026-12-15 `__is_valid` on the type), `const` wherever
+  a const item may run validation. Checks that never run in release builds (the `debug_assert!`s of `proven`, `within`,
+  `rescaled`, and the clamping constructors) and checks that run only in constant evaluation (`within_table()`, the
+  `Within` proofs' table tier, ADR 0026) call it. Checks that run in release builds (`try_make`, the `or_panic` family,
+  `FromStr`, `map`, `within_read`, the bitflag root's nested validation) repeat the condition while it has at most 128
+  tokens (`zz_lib::inlines_validation`, decided once per wrapper) and call `is_valid` above that: a bool-returning call
   changes optimized code, and a small condition's copies cost nothing measurable (Evidence). `typekin` friends'
   constructors keep their own checks, which skip what the friend implies (ADR 0025).
 - **No compatibility or migration code.** Typekin assumes no users before 1.0.0: a breaking syntax change ships without
@@ -375,6 +388,29 @@ unoptimized and 10.4 s optimized (`CARGO_BUILD_JOBS=6`).
 - **Migration/compat framing.** User: "There is 'no current user'. Hence no migration."
 - **Trailing impl block on the struct** (`#[integral] struct Foo(u32) { fn bar(){} }` → `struct` + `impl`). Implemented,
   then reverted at the user's request; no reason recorded.
+- **Every generated name reserved with `__`, released only where no glob reached** (the rule until 2026-12-15: `__Make`,
+  `__Seal`, `__AddRhs`, `__Token`, `__{Type}Storage`, `__T`, `'__de`, and bindings released per scope as
+  `zz_hide::Imports` allowed). The prefix guarded names against the glob imports that let caller names into the module
+  (ADR 0013). With those gone it guarded nothing inside the module, and it was what users read in every diagnostic about
+  generated code (`the trait bound u64: __Make is not satisfied`).
+- **Private helpers as inherent items of the type, in three spellings** (`_or_panic`, `_or_err`, `_try_make`, `_make`,
+  `_make_proven`, `_result_or_panic`, `_proven`, `_within`, `_rescaled`, `_typekin_{n}`; `__is_valid`, `__within_check`;
+  `__typekin_check`, `__typekin_literal`, `__typekin_packed_valid`, `__typekin_lit_<hash>`;
+  `__TYPEKIN_WITHIN_PROOF_{n}`, `__TYPEKIN_IMPLIED_{n}`, `__TYPEKIN_LAYOUT_ASSERT`, …). The design until 2026-12-15.
+  Private visibility does not keep an inherent item out of the caller's way: the caller's own inherent item of the name
+  anywhere in the crate is E0592 (`impl Plain { fn _or_panic(..) }` failed), and three spellings for one role said
+  nothing a reader could rely on.
+- **One `__`-prefixed spelling for helpers on the type** (`__or_panic`, `__proven`, `__check`, …). Considered first in
+  the change above; it unifies the spelling but keeps every helper in the type's crate-wide namespace.
+- **Private helpers as free items of the hidden module** (`const fn or_panic(raw) -> Port`). Free constants cannot be
+  generic, and generic targets need generic proof constants (`WITHIN_PROOF_{n}` forced where a conversion is
+  instantiated); helpers would then live in two places.
+- **A private trait per expansion carrying the helpers** (`impl PortHelpers for Port`), so that `Self` keeps meaning the
+  type in their bodies. Trait methods are not `const` on stable, and a call through `Self::name` would resolve to a
+  caller's inherent item of the name first.
+- **Rewriting the release rule to tell helpers from bindings by role** (once helpers would have been `__or_panic`, the
+  `__lowercase` spelling could no longer mark a binding). Not needed: helpers on the carrier carry no prefix, so a
+  `__lowercase` template identifier still means a binding.
 
 ## Consequences
 

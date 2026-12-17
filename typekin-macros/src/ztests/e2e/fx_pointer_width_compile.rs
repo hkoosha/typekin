@@ -416,9 +416,9 @@ pub struct Long(&'static str);
 
 const _: () = assert!(Short::try_make("text").is_ok());
 const _: () = assert!(Long::try_make("text").is_err());
-const _: () = assert!(Short::TEXT_LENGTH.1 == 4_294_967_297);
-const _: () = assert!(Long::TEXT_LENGTH.0 == 4_294_967_296);
-const _: () = assert!(Plain::TEXT_LENGTH.1 == u32::MAX as u64);
+const _: () = assert!(Short::__TYPEKIN.text_length().1 == 4_294_967_297);
+const _: () = assert!(Long::__TYPEKIN.text_length().0 == 4_294_967_296);
+const _: () = assert!(Plain::__TYPEKIN.text_length().1 == u32::MAX as u64);
 
 pub fn short(plain: Plain) -> Short {
     return Short::of(plain);
@@ -452,7 +452,7 @@ pub(crate) static REJECTED_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 
 pub(crate) const U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_u64_is_not_an_automatic_usize_make_friend",
-    expected: "the trait `__pointer::_::__Make` is not implemented for `u64`",
+    expected: "the trait `__pointer::_::Make` is not implemented for `u64`",
     source: r#"
 #[typekin::integral(konst = none)]
 struct Pointer(usize);
@@ -465,7 +465,7 @@ fn invalid() {
 
 pub(crate) const BITFLAG_U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_bitflag_nested_usize_has_no_automatic_u64_friend",
-    expected: "the trait `__flag::_::__Make` is not implemented for `u64`",
+    expected: "the trait `__flag::_::Make` is not implemented for `u64`",
     source: r#"
 #[typekin::bitflag(repr = usize, konst = none)]
 enum Flag {

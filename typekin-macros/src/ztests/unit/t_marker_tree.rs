@@ -1,6 +1,5 @@
 #[cfg(test)]
 mod tests {
-    use quote::format_ident;
     use syn::{
         ItemTrait,
         parse_quote,
@@ -10,6 +9,7 @@ mod tests {
         Cfg,
         expand,
     };
+    use crate::zmachinery::zz_runner::ToCollection as _;
 
     fn expand_tree(
         configuration: &str,
@@ -22,24 +22,55 @@ mod tests {
     }
 
     #[test]
-    fn embedded_tree_uses_a_private_seal() {
+    fn embedded_tree_uses_a_private_seal_in_the_owners_module() {
         let configuration = "Direction { Transport { In, }, Out, }";
         let this = syn::parse_str::<Cfg>(configuration);
         assert!(this.is_ok(), "{configuration}");
         let configuration = this.unwrap();
-        let owner = format_ident!("Packet");
         let visibility = parse_quote!(pub);
-        let this = configuration.expand_embedded(&owner, &visibility, false);
-        assert!(this.is_ok(), "{configuration:?}");
-        let output = this.unwrap().to_string();
+        let this = configuration.expand_embedded(&visibility, true);
+        let Ok(embedded) = this
+        else {
+            panic!("{configuration:?}");
+        };
+        let output = embedded.items.to_string();
+        let nodes = embedded.nodes.iter().map(|(_, it)| it.to_string()).vec();
 
-        assert!(output.contains("mod __typekin_marker_tree_for_Packet"));
-        assert!(output.contains("trait MarkerTreeRoot"));
+        assert!(!output.contains("mod "), "{output}");
+        assert!(output.contains("trait MarkerTreeRoot"), "{output}");
         assert!(output.contains("pub trait Direction : MarkerTreeRoot"));
         assert!(
             output
                 .contains("pub trait Transport : Direction + MarkerTreeRoot",),
         );
+        assert_eq!(
+            nodes,
+            [
+                "Direction",
+                "Transport",
+                "In",
+                "Out"
+            ]
+        );
+    }
+
+    #[test]
+    fn hidden_leaf_binding_anchors_caller_types_and_keeps_nodes_bare() {
+        let configuration = "Unit { type Base: Copy, Meters { type Base = \
+            Length; }, Feet { type Base = Meters; } }";
+        let this = syn::parse_str::<Cfg>(configuration);
+        assert!(this.is_ok(), "{configuration}");
+        let configuration = this.unwrap();
+        let visibility = parse_quote!(pub);
+        let Ok(embedded) = configuration.expand_embedded(&visibility, true)
+        else {
+            panic!("{configuration:?}");
+        };
+        let output = embedded.items.to_string();
+
+        assert!(output.contains("type Base = super :: Length ;"), "{output}");
+        assert!(output.contains("type Base = Meters ;"), "{output}");
+        assert!(output.contains("type Base : Copy ;"), "{output}");
     }
 
     #[test]
@@ -48,10 +79,12 @@ mod tests {
         let this = syn::parse_str::<Cfg>(configuration);
         assert!(this.is_ok(), "{configuration}");
         let configuration = this.unwrap();
-        let owner = format_ident!("Packet");
         let visibility = parse_quote!(pub);
-        let this = configuration.expand_embedded(&owner, &visibility, false);
-        let error = this.unwrap_err();
+        let this = configuration.expand_embedded(&visibility, false);
+        let Err(error) = this
+        else {
+            panic!("a node named like the seal is rejected");
+        };
 
         assert!(error.to_string().contains("duplicated marker tree node"));
     }

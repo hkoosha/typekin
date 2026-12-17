@@ -201,24 +201,44 @@ pub(crate) fn hue_outside(text: &str) -> Hue {
     };
 }
 
-/// A hand-written look-alike of `Word`: the same published items and
-/// `into_inner`, but no `unsafe impl` vouches for them, so its value can
-/// be anything.
+/// A hand-written look-alike of `Word`: the same published items, through
+/// a handle of its own, and `into_inner`, but its `voucher()` is `None`, so
+/// its value can be anything.
 pub(crate) struct WordLookalike(pub(crate) String);
 
+/// `WordLookalike`'s carrier, which forwards `Word`'s published items.
+pub(crate) struct WordLookalikeItems;
+
 impl WordLookalike {
-    pub const TEXT_VALUES: Option<&'static [&'static str]> = Word::TEXT_VALUES;
-    pub const TEXT_LENGTH: (u64, u64) = Word::TEXT_LENGTH;
-    pub const TEXT_CHARS: &'static [(u32, u32)] = Word::TEXT_CHARS;
-    pub const TEXT_OWNER: u8 = Word::TEXT_OWNER;
+    pub const __TYPEKIN: WordLookalikeItems = WordLookalikeItems;
 
     pub const fn into_inner(self) -> String {
         return self.0;
     }
 }
 
-impl typekin::proof::Published for WordLookalike {
-    type Trust = typekin::proof::Unvouched;
+impl WordLookalikeItems {
+    pub const fn text_values(&self) -> Option<&'static [&'static str]> {
+        return Word::__TYPEKIN.text_values();
+    }
+
+    pub const fn text_length(&self) -> (u64, u64) {
+        return Word::__TYPEKIN.text_length();
+    }
+
+    pub const fn text_chars(&self) -> &'static [(u32, u32)] {
+        return Word::__TYPEKIN.text_chars();
+    }
+
+    pub const fn text_owner(&self) -> u8 {
+        return Word::__TYPEKIN.text_owner();
+    }
+
+    pub const fn voucher(
+        &self
+    ) -> Option<typekin::proof::Voucher<WordLookalike>> {
+        return None;
+    }
 }
 
 /// `Word` under `unsafe_code = deny`: it does not vouch for its domain.

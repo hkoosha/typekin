@@ -38,11 +38,11 @@ use crate::domain::int::{
     test_holds,
 };
 use crate::domain::within_const::{
-    __TYPEKIN_WITHIN_BUDGET,
-    __TypekinWithin,
-    __TypekinWithinPiece,
-    __typekin_within_gcd,
-    __typekin_within_subset,
+    WITHIN_BUDGET,
+    WithinPiece,
+    WithinVerdict,
+    within_gcd,
+    within_subset,
 };
 use crate::zmachinery::zz_lib::{
     Named as _,
@@ -218,7 +218,7 @@ impl Form {
     }
 
     /// The pieces as the shared check takes them.
-    pub(crate) fn data(&self) -> Vec<__TypekinWithinPiece> {
+    pub(crate) fn data(&self) -> Vec<WithinPiece> {
         return self
             .pieces
             .iter()
@@ -314,9 +314,9 @@ pub(crate) fn subset(
     source: &Form,
     target: &Form,
     (min, max): (Int, Int),
-) -> __TypekinWithin {
+) -> WithinVerdict {
     let value = |it: Int| (it.is_negative(), it.magnitude());
-    return __typekin_within_subset(
+    return within_subset(
         (source.modulus, &source.data()),
         (target.modulus, &target.data()),
         value(min),
@@ -344,18 +344,18 @@ pub(crate) fn check_refines(
         };
         let bounds = api.subject.bounds_for_pointer_width(width);
         return match subset(refine, domain, bounds) {
-            __TypekinWithin::Proven => None,
-            __TypekinWithin::Range(negative, magnitude)
-            | __TypekinWithin::Domain(negative, magnitude) => {
+            WithinVerdict::Proven => None,
+            WithinVerdict::Range(negative, magnitude)
+            | WithinVerdict::Domain(negative, magnitude) => {
                 let value = Int::from_sign_magnitude(negative, magnitude);
                 Some(format!(
                     "`refine` is not within `domain`: {value} is outside \
                     `{domain_text}`"
                 ))
             }
-            __TypekinWithin::Budget(steps) => Some(format!(
+            WithinVerdict::Budget(steps) => Some(format!(
                 "{CANNOT_REFINE}the check needs {steps} steps, above the \
-                subdomain proof budget of {__TYPEKIN_WITHIN_BUDGET}"
+                subdomain proof budget of {WITHIN_BUDGET}"
             )),
         };
     });
@@ -430,17 +430,17 @@ fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
 /// after a head (ADR 0007's `{static}: {context}`).
 pub(crate) fn emit_messages() -> TokenStream {
     return quote! {
-        const fn __typekin_within_refute(
+        const fn within_refute(
             __head: &::core::primitive::str,
-            __value: __TypekinWithinValue,
+            __value: WithinValue,
         ) -> ! {
-            let mut __text = __TypekinWithinText::new();
+            let mut __text = WithinText::new();
             __text.push(__head);
             __text.push_value(__value);
             ::core::panic!("{}", __text.as_str());
         }
 
-        const fn __typekin_within_refute_pair(
+        const fn within_refute_pair(
             __head: &::core::primitive::str,
             __shape: (
                 &::core::primitive::str,
@@ -448,14 +448,14 @@ pub(crate) fn emit_messages() -> TokenStream {
                 &::core::primitive::str,
             ),
             __pair: (
-                __TypekinWithinValue,
-                ::core::option::Option<__TypekinWithinValue>,
-                __TypekinWithinValue,
+                WithinValue,
+                ::core::option::Option<WithinValue>,
+                WithinValue,
             ),
         ) -> ! {
             let (__before, __between, __after) = __shape;
             let (__lhs, __rhs, __result) = __pair;
-            let mut __text = __TypekinWithinText::new();
+            let mut __text = WithinText::new();
             __text.push(__head);
             __text.push(__before);
             __text.push_value(__lhs);
@@ -469,11 +469,11 @@ pub(crate) fn emit_messages() -> TokenStream {
             ::core::panic!("{}", __text.as_str());
         }
 
-        const fn __typekin_within_explain(
+        const fn within_explain(
             __head: &::core::primitive::str,
             __reason: &::core::primitive::str,
         ) -> ! {
-            let mut __text = __TypekinWithinText::new();
+            let mut __text = WithinText::new();
             __text.push(__head);
             __text.push(__reason);
             ::core::panic!("{}", __text.as_str());
@@ -716,7 +716,7 @@ impl Shape {
         if period > MAX_MODULUS {
             return Err(Opaque::Modulus(period));
         }
-        let divisor = __typekin_within_gcd(self.period, period);
+        let divisor = within_gcd(self.period, period);
         self.period = self.period / divisor * period;
         if self.period > MAX_MODULUS {
             return Err(Opaque::Modulus(self.period));

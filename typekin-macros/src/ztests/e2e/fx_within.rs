@@ -321,20 +321,20 @@ pub(crate) struct Indexed(u8);
 #[typekin::integral(domain = 1..=100)]
 pub(crate) struct Centile(u8);
 
-/// A hand-written type that publishes `Centile`'s domain (`1..=100`) but
-/// whose `raw` returns whatever it holds: `typekin::proof::Published`
-/// without an `unsafe impl` of `Vouched`, so targets validate it.
+/// A hand-written type that publishes `Centile`'s domain (`1..=100`)
+/// through a handle of its own, but whose `raw` returns whatever it holds:
+/// its `voucher()` is `None`, so targets validate it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct LookAlike(pub(crate) u8);
 
-/// The type of a published `WITHIN_FORM`.
+/// `LookAlike`'s carrier, which forwards `Centile`'s published items.
+pub(crate) struct LookAlikeItems;
+
+/// The type of a published `within_form()`.
 type WithinForm = Option<(u128, &'static [(u128, bool, u128, bool, u128)])>;
 
 impl LookAlike {
-    pub(crate) const WITHIN_RAW: (bool, u32) = Centile::WITHIN_RAW;
-    pub(crate) const WITHIN_FORM: WithinForm = Centile::WITHIN_FORM;
-    pub(crate) const WITHIN_NO_FORM: &'static str = Centile::WITHIN_NO_FORM;
-    pub(crate) const WITHIN_TABLE: Option<[bool; 256]> = Centile::WITHIN_TABLE;
+    pub(crate) const __TYPEKIN: LookAlikeItems = LookAlikeItems;
 
     pub(crate) const fn raw(self) -> u8 {
         return self.0;
@@ -346,17 +346,40 @@ impl LookAlike {
             false => Err(value),
         };
     }
+}
 
-    pub(crate) const fn within_read(value: u8) -> Option<Self> {
-        return match Self::try_make(value) {
+impl LookAlikeItems {
+    pub(crate) const fn within_raw(&self) -> (bool, u32) {
+        return Centile::__TYPEKIN.within_raw();
+    }
+
+    pub(crate) const fn within_form(&self) -> WithinForm {
+        return Centile::__TYPEKIN.within_form();
+    }
+
+    pub(crate) const fn within_no_form(&self) -> &'static str {
+        return Centile::__TYPEKIN.within_no_form();
+    }
+
+    pub(crate) const fn within_table(&self) -> Option<[bool; 256]> {
+        return Centile::__TYPEKIN.within_table();
+    }
+
+    pub(crate) const fn within_read(
+        &self,
+        value: u8,
+    ) -> Option<LookAlike> {
+        return match LookAlike::try_make(value) {
             Ok(it) => Some(it),
             Err(_) => None,
         };
     }
-}
 
-impl typekin::proof::Published for LookAlike {
-    type Trust = typekin::proof::Unvouched;
+    pub(crate) const fn voucher(
+        &self
+    ) -> Option<typekin::proof::Voucher<LookAlike>> {
+        return None;
+    }
 }
 
 /// `NonZero` storage: an unchecked write of the look-alike's `0` would be

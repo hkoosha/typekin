@@ -15,8 +15,9 @@
 //! The token decides which types a wrapper's protocol accepts, never
 //! whether their published domain may be trusted: a proof over another
 //! type's values (`Within`, `Rescale`, `typekin` friends, packed fields)
-//! skips a check only where that type implements
-//! [`proof::Vouched`], an `unsafe` promise; anything else is validated.
+//! skips a check only where that type's handle hands out a
+//! [`proof::Voucher`] of it, which only `unsafe` code can mint; anything
+//! else is validated.
 //!
 //! [`num`] holds the primitives as traits, for runtime code generic over a
 //! wrapper's raw type. [`within`] and [`rescale`] are the `const fn` engines

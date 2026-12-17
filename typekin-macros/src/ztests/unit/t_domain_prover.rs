@@ -2317,8 +2317,8 @@ mod full_wide {
 
 /// The enumeration engine that proves `prove` entries over `valid`
 /// callbacks (`within_const`'s closure part): one operation of
-/// `__typekin_within_row` against the reference on every operand of `u8`
-/// and `i8`, and `__typekin_within_closed` against a search of every
+/// `within_row` against the reference on every operand of `u8`
+/// and `i8`, and `within_closed` against a search of every
 /// operand pair over fixed and sampled validation tables.
 #[cfg(test)]
 mod enumeration {
@@ -2328,11 +2328,11 @@ mod enumeration {
         Policy,
     };
     use crate::domain::within_const::{
-        __TypekinWithinOp,
-        __TypekinWithinOperand,
-        __TypekinWithinPolicy,
-        __typekin_within_closed,
-        __typekin_within_row,
+        WithinOp,
+        WithinOperand,
+        WithinPolicy,
+        within_closed,
+        within_row,
     };
     use crate::zmachinery::zz_values::{
         Int,
@@ -2340,35 +2340,35 @@ mod enumeration {
     };
 
     /// The engine's name of `op`.
-    fn engine_op(op: ClosureOp) -> __TypekinWithinOp {
+    fn engine_op(op: ClosureOp) -> WithinOp {
         return match op {
-            ClosureOp::Add => __TypekinWithinOp::Add,
-            ClosureOp::Sub => __TypekinWithinOp::Sub,
-            ClosureOp::Mul => __TypekinWithinOp::Mul,
-            ClosureOp::Div => __TypekinWithinOp::Div,
-            ClosureOp::Rem => __TypekinWithinOp::Rem,
-            ClosureOp::DivEuclid => __TypekinWithinOp::DivEuclid,
-            ClosureOp::RemEuclid => __TypekinWithinOp::RemEuclid,
-            ClosureOp::BitAnd => __TypekinWithinOp::BitAnd,
-            ClosureOp::BitOr => __TypekinWithinOp::BitOr,
-            ClosureOp::BitXor => __TypekinWithinOp::BitXor,
-            ClosureOp::Shr => __TypekinWithinOp::Shr,
-            ClosureOp::UnboundedShr => __TypekinWithinOp::UnboundedShr,
-            ClosureOp::Shl => __TypekinWithinOp::Shl,
-            ClosureOp::UnboundedShl => __TypekinWithinOp::UnboundedShl,
-            ClosureOp::Neg => __TypekinWithinOp::Neg,
-            ClosureOp::Not => __TypekinWithinOp::Not,
-            ClosureOp::Abs => __TypekinWithinOp::Abs,
-            ClosureOp::Midpoint => __TypekinWithinOp::Midpoint,
-            ClosureOp::Isqrt => __TypekinWithinOp::Isqrt,
+            ClosureOp::Add => WithinOp::Add,
+            ClosureOp::Sub => WithinOp::Sub,
+            ClosureOp::Mul => WithinOp::Mul,
+            ClosureOp::Div => WithinOp::Div,
+            ClosureOp::Rem => WithinOp::Rem,
+            ClosureOp::DivEuclid => WithinOp::DivEuclid,
+            ClosureOp::RemEuclid => WithinOp::RemEuclid,
+            ClosureOp::BitAnd => WithinOp::BitAnd,
+            ClosureOp::BitOr => WithinOp::BitOr,
+            ClosureOp::BitXor => WithinOp::BitXor,
+            ClosureOp::Shr => WithinOp::Shr,
+            ClosureOp::UnboundedShr => WithinOp::UnboundedShr,
+            ClosureOp::Shl => WithinOp::Shl,
+            ClosureOp::UnboundedShl => WithinOp::UnboundedShl,
+            ClosureOp::Neg => WithinOp::Neg,
+            ClosureOp::Not => WithinOp::Not,
+            ClosureOp::Abs => WithinOp::Abs,
+            ClosureOp::Midpoint => WithinOp::Midpoint,
+            ClosureOp::Isqrt => WithinOp::Isqrt,
         };
     }
 
-    fn engine_policy(policy: Policy) -> __TypekinWithinPolicy {
+    fn engine_policy(policy: Policy) -> WithinPolicy {
         return match policy {
-            Policy::Checked => __TypekinWithinPolicy::Checked,
-            Policy::Wrapping => __TypekinWithinPolicy::Wrapping,
-            Policy::Saturating => __TypekinWithinPolicy::Saturating,
+            Policy::Checked => WithinPolicy::Checked,
+            Policy::Wrapping => WithinPolicy::Wrapping,
+            Policy::Saturating => WithinPolicy::Saturating,
         };
     }
 
@@ -2383,7 +2383,7 @@ mod enumeration {
         rhs: i32,
     ) -> Option<i32> {
         let rejected = [false; 256];
-        return __typekin_within_row(
+        return within_row(
             &engine_op(op),
             &engine_policy(policy),
             signed,
@@ -2416,12 +2416,12 @@ mod enumeration {
     }
 
     impl Operand {
-        fn engine(self) -> __TypekinWithinOperand {
+        fn engine(self) -> WithinOperand {
             return match self {
-                Self::Valid => __TypekinWithinOperand::Valid,
-                Self::Every => __TypekinWithinOperand::Every,
-                Self::Amount => __TypekinWithinOperand::Amount,
-                Self::Unary => __TypekinWithinOperand::Unary,
+                Self::Valid => WithinOperand::Valid,
+                Self::Every => WithinOperand::Every,
+                Self::Amount => WithinOperand::Amount,
+                Self::Unary => WithinOperand::Unary,
             };
         }
     }
@@ -2546,7 +2546,7 @@ mod enumeration {
             for policy in POLICIES {
                 let (op, operand) = operation;
                 let expected = searched(table, signed, operation, policy);
-                let actual = __typekin_within_closed(
+                let actual = within_closed(
                     table,
                     signed,
                     engine_op(op),

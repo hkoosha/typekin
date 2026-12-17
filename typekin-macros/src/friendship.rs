@@ -33,6 +33,7 @@ use crate::zmachinery::zz_friend::{
     VIA_TARGET,
 };
 use crate::zmachinery::zz_hide::{
+    Anchor,
     inner_visibility,
     rewrite_child_paths,
 };
@@ -171,8 +172,8 @@ impl Parse for ModuleCfg {
 }
 
 /// Where the protocol's items go: `self` (beside the item), `_` (an
-/// anonymous `const` scope) or a module, which sees the item's module
-/// through `use super::*`.
+/// anonymous `const` scope) or a module, which names the item's module's
+/// items through anchored paths ([`anchored`]).
 enum Scope {
     Self_,
     Const,
@@ -200,9 +201,6 @@ impl Scope {
 
                 quote! {
                     #visibility mod #name {
-                        #[allow(unused_imports)]
-                        use super::*;
-
                         #items
                     }
                 }
@@ -384,10 +382,11 @@ impl FriendshipTypes {
         let relation = anchored(
             cfg.relation.as_ref().expect("friendship relation is empty"),
             in_module,
+            Anchor::ty,
         );
         let (value, relation_value) = match &cfg.value {
             Some(written) => {
-                let value = anchored(written, in_module);
+                let value = anchored(written, in_module, Anchor::ty);
                 let relation_value = quote_spanned! {written.span()=>
                     ::core::convert::Into::<#value>::into(self)
                 };
@@ -589,12 +588,13 @@ fn emit_friend(
 ) {
     let ty = match friend.ty.path().is_ident("Self") {
         true => types.target.clone(),
-        false => anchored(friend.ty.path(), types.in_module),
+        false => anchored(friend.ty.path(), types.in_module, Anchor::path),
     };
     let value = &types.value;
     let callback = anchored(
         friend.conv.as_ref().expect("friend conversion missing"),
         types.in_module,
+        Anchor::path,
     );
 
     quote_into! { out => impl #seal for #ty {} };
@@ -611,17 +611,19 @@ fn emit_friend(
     }
 }
 
-/// `tokens`, a type or path written in the item's module, as the protocol's
-/// items see it: inside a module, a leading `self::` or `super::` gains one
-/// level ([`rewrite_child_paths`]), and every other path resolves through
-/// the module's `use super::*`.
-fn anchored(
-    tokens: &impl ToTokens,
+/// `written`, a type or path written in the item's module, as the
+/// protocol's items name it: inside a module, a leading `self::` or
+/// `super::` gains one level ([`rewrite_child_paths`]), and every other path
+/// is anchored ([`Anchor`]).
+fn anchored<T: Parse + ToTokens>(
+    written: &T,
     in_module: bool,
+    anchor: impl FnOnce(&Anchor, &T) -> T,
 ) -> TokenStream {
-    let tokens = tokens.to_token_stream();
-    return match in_module {
-        true => rewrite_child_paths(tokens),
-        false => tokens,
-    };
+    if !in_module {
+        return written.to_token_stream();
+    }
+    let rewritten = syn::parse2(rewrite_child_paths(written.to_token_stream()))
+        .expect("re-anchored paths parse again");
+    return anchor(&Anchor::default(), &rewritten).to_token_stream();
 }

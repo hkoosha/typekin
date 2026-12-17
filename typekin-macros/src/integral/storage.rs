@@ -666,9 +666,7 @@ impl StoragePlan {
                 let coded = self.niche_coded(raw.clone(), false);
                 Some(quote! { ::core::num::#non_zero::new(#coded) })
             }
-            Base::Enum { name, .. } => {
-                Some(quote! { #name::__typekin_store(#raw) })
-            }
+            Base::Enum { name, .. } => Some(quote! { #name::store(#raw) }),
             _ => None,
         };
     }
@@ -930,7 +928,7 @@ impl StoragePlan {
             impl #name {
                 #[inline(always)]
                 #[allow(unused_comparisons)]
-                const fn __typekin_store(
+                const fn store(
                     __raw: #raw,
                 ) -> ::core::option::Option<Self> {
                     #store

@@ -310,7 +310,7 @@ fn int_operations_match_the_primitive() {
 };
 
 /// Operations rustc proves by enumeration over a callback build through
-/// `_proven`, here into `NonZero` storage (U2), which the domain infers.
+/// `proven`, here into `NonZero` storage (U2), which the domain infers.
 pub(crate) const MIRI_ENUMERATED_OPERATIONS: Case = Case {
     name: "enumerated_operations",
     source: r#"
@@ -366,12 +366,10 @@ pub struct Centile(u8);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Liar(pub u8);
 
+pub struct LiarItems;
+
 impl Liar {
-    pub const WITHIN_RAW: (bool, u32) = Centile::WITHIN_RAW;
-    pub const WITHIN_FORM: Option<(u128, &'static [(u128, bool, u128, bool, u128)])> =
-        Centile::WITHIN_FORM;
-    pub const WITHIN_NO_FORM: &'static str = Centile::WITHIN_NO_FORM;
-    pub const WITHIN_TABLE: Option<[bool; 256]> = Centile::WITHIN_TABLE;
+    pub const __TYPEKIN: LiarItems = LiarItems;
 
     pub const fn raw(self) -> u8 {
         return self.0;
@@ -380,14 +378,34 @@ impl Liar {
     pub const fn try_make(value: u8) -> Result<Self, u8> {
         return Ok(Self(value));
     }
-
-    pub const fn within_read(value: u8) -> Option<Self> {
-        return Some(Self(value));
-    }
 }
 
-impl typekin::proof::Published for Liar {
-    type Trust = typekin::proof::Unvouched;
+impl LiarItems {
+    pub const fn within_raw(&self) -> (bool, u32) {
+        return Centile::__TYPEKIN.within_raw();
+    }
+
+    pub const fn within_form(
+        &self,
+    ) -> Option<(u128, &'static [(u128, bool, u128, bool, u128)])> {
+        return Centile::__TYPEKIN.within_form();
+    }
+
+    pub const fn within_no_form(&self) -> &'static str {
+        return Centile::__TYPEKIN.within_no_form();
+    }
+
+    pub const fn within_table(&self) -> Option<[bool; 256]> {
+        return Centile::__TYPEKIN.within_table();
+    }
+
+    pub const fn within_read(&self, value: u8) -> Option<Liar> {
+        return Some(Liar(value));
+    }
+
+    pub const fn voucher(&self) -> Option<typekin::proof::Voucher<Liar>> {
+        return None;
+    }
 }
 
 /// `NonZero` storage written unchecked after validation (U2).

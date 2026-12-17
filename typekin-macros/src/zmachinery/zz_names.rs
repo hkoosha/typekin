@@ -1,10 +1,14 @@
 //! Generated names: each family's name keys, the names a user chose, and
-//! the defaults with their spans. A generated name in the type namespace
-//! that can meet a user's (a protocol trait, a private helper item) defaults
-//! to a reserved `__` prefix (ADR 0001).
-//! Emitters read every generated name they spell through a family table
-//! (`names.get(IntegralName::SealTrait)`); no logic compares one, except the
-//! check that a chosen name is free beside its type (`check_beside`).
+//! the defaults with their spans. A default is written `__Name` where it
+//! is released inside the hidden module (`Seal`, `Token`, `{Type}Storage`)
+//! and keeps that spelling where taken; one code outside the module names
+//! (the handle, the hidden module, the text literal proof) keeps it
+//! everywhere (`NameKey::kept`); private helpers live on the carrier,
+//! unprefixed (ADR 0001). The spelling is decided as the name is read
+//! (`zz_quote::released`). Emitters read every generated name they spell
+//! through a family table (`names.get(IntegralName::SealTrait)`); no logic
+//! compares one, except the check that a chosen name is free beside its
+//! type (`check_beside`).
 
 use std::collections::BTreeMap;
 
@@ -14,7 +18,10 @@ use proc_macro2::{
 };
 use syn::ext::IdentExt as _;
 
-use crate::zmachinery::zz_quote::generated_spanned;
+use crate::zmachinery::zz_quote::{
+    generated_spanned,
+    kept_spanned,
+};
 use crate::zmachinery::zz_runner::MkErr as _;
 
 /// One family's name keys: `IntegralName`, `BitflagName`, `TextName`,
@@ -37,6 +44,12 @@ pub(crate) trait NameKey: Copy + Ord {
         _owner: &Self::Owner,
     ) -> Span {
         return Span::call_site();
+    }
+
+    /// Whether the default keeps its `__` wherever it stands, since code
+    /// outside the hidden module names it.
+    fn kept(self) -> bool {
+        return false;
     }
 }
 
@@ -101,11 +114,12 @@ impl<K: NameKey> ResolvedNames<K> {
         if let Some(name) = self.chosen.get(&key) {
             return name.clone();
         }
-
-        return generated_spanned(
-            &key.default_name(&self.owner),
-            key.default_span(&self.owner),
-        );
+        let (name, span) =
+            (key.default_name(&self.owner), key.default_span(&self.owner));
+        return match key.kept() {
+            true => kept_spanned(&name, span),
+            false => generated_spanned(&name, span),
+        };
     }
 }
 

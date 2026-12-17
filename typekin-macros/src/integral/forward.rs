@@ -389,7 +389,7 @@ impl Maker {
 
     /// A row's result needs no validation: by its closure proof, or by
     /// the domain's shape where validation that it may skip is configured
-    /// (a domain and the generated `_or_panic`) over a value field the
+    /// (a domain and the generated `or_panic`) over a value field the
     /// wrapper owns (`Cfg::owns_value`).
     pub(crate) fn core_fwd_closed(
         &self,
@@ -408,22 +408,23 @@ impl Maker {
             });
     }
 
-    /// The constructor of an `Option` result: `_make`, whose `None`
-    /// reports an invalid value. A result that cannot fail skips validation
-    /// through `_make_proven` where the type has `_proven`.
+    /// The constructor of an `Option` result: the carrier's `make`, whose
+    /// `None` reports an invalid value. A result that cannot fail skips
+    /// validation through `make_proven` where the type has `proven`.
     pub(crate) fn option_constructor(
         &self,
         fails: bool,
         helpers: &mut OptionHelpers,
     ) -> Path {
+        let items = &self.ctx.items;
         return match !fails && self.closure_proofs() {
             true => {
                 helpers.proven = true;
-                parse_quote! { Self::_make_proven }
+                parse_quote! { #items::make_proven }
             }
             false => {
                 helpers.make = true;
-                parse_quote! { Self::_make }
+                parse_quote! { #items::make }
             }
         };
     }
@@ -770,7 +771,7 @@ impl Maker {
         };
     }
 
-    /// `_result_or_panic` validates an operation's raw result for the
+    /// `result_or_panic` validates an operation's raw result for the
     /// forwards, `Sum` and `Product`. Its output is fixed, so it only
     /// exists where an invalid value may panic, or where it cannot panic:
     /// an unvalidated type's forwards build through it under `checked` too.
@@ -804,15 +805,15 @@ impl Maker {
             #must_use
             #[inline(always)]
             #track_caller
-            pub(self) #konst fn _result_or_panic(__value: #el) -> Self {
+            pub(self) #konst fn result_or_panic(__value: #el) -> Self {
                 #body
             }
         };
     }
 
     /// The forwards' result helper, then the `Option` constructors their
-    /// bodies and the checked operators call. `_make` validates; it is
-    /// `const` where its callers are. `_make_proven` skips validation.
+    /// bodies and the checked operators call. `make` validates; it is
+    /// `const` where its callers are. `make_proven` skips validation.
     pub(crate) fn forward_items(
         &self,
         helpers: OptionHelpers,
@@ -840,7 +841,7 @@ impl Maker {
                 #must_use
                 #[inline(always)]
                 #track_caller
-                pub(self) #konst fn _make(
+                pub(self) #konst fn make(
                     __value: #el,
                 ) -> ::core::option::Option<Self> {
                     #body
@@ -848,16 +849,17 @@ impl Maker {
             };
         }
         if helpers.proven {
-            let proven = self.ctx.names.get(IntegralName::ProvenFn);
+            let (items, proven) =
+                (&self.ctx.items, self.ctx.names.get(IntegralName::ProvenFn));
             quote_into! { &mut stream =>
                 #must_use
                 #[inline(always)]
                 #track_caller
-                pub(self) const fn _make_proven(
+                pub(self) const fn make_proven(
                     __value: #el,
                 ) -> ::core::option::Option<Self> {
                     return ::core::option::Option::Some(
-                        Self::#proven(__value),
+                        #items::#proven(__value),
                     );
                 }
             };

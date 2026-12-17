@@ -984,24 +984,21 @@ impl Maker {
                 && primitive(path).is_none()
                 && !self.target.is_target(path)
             {
+                let friend_ty = friend.ty_tokens();
                 let friend_ty =
-                    self.target.external_type(&parse_quote! { #path });
+                    self.target.external_type(&parse_quote! { #friend_ty });
                 assertions.extend(assert_copy(&friend_ty, path.span()));
             }
         }
         if !self.target.has_generics() {
             return assertions;
         }
-        let impl_generics = &self.ctx.impl_generics;
-        let where_clause = &self.ctx.where_clause;
         let name = self.target.layout_assertion();
-        return quote! {
-            impl #impl_generics #ty #where_clause {
-                const #name: () = {
-                    #assertions
-                };
-            }
-        };
+        return self.carrier.items(quote! {
+            const #name: () = {
+                #assertions
+            };
+        });
     }
 
     /// The operator impls: rows in `OPS` order, each row's slots in slot
@@ -1166,8 +1163,8 @@ impl Maker {
     }
 
     /// The end of a checked form's body: its computation's `Option` of the
-    /// raw result validated into an `Option` of the form's value (`_make`,
-    /// or `_make_proven` where proven), or handed to the slot's `produce`
+    /// raw result validated into an `Option` of the form's value (`make`,
+    /// or `make_proven` where proven), or handed to the slot's `produce`
     /// callback. `external`: named outside an impl of the target.
     pub(crate) fn checked_result(
         &self,

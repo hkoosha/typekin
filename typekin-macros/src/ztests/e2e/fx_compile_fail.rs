@@ -22,7 +22,6 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &HIDDEN_TUPLE_CONSTRUCTION,
             &HIDDEN_FIELD_ACCESS,
             &HIDDEN_FN_LOCAL_VALIDATOR,
-            &GENERATED_BINDING_SHADOWED,
             &FORBIDDEN_DEFAULT_UNSAFE,
             &FORBIDDEN_PROVEN_UNSAFE,
             &FORBIDDEN_BITFLAG_UNSAFE,
@@ -62,11 +61,13 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &TYPEKIN_FRIEND_LOSSY,
             &TYPEKIN_TEXT_FRIEND_OWNED_SOURCE,
             &WITHIN_OTHER_CRATE,
+            &BARE_DEPENDENCY_PATH,
             &WITHIN_POINTER_WIDTH,
             &WITHIN_OF_UNDER_CHECKED,
             &WITHIN_GENERIC_TARGET_CHECKED,
             &WITHIN_UNVOUCHED_UNDER_CHECKED,
-            &WITHIN_UNPUBLISHED_SOURCE,
+            &WITHIN_SOURCE_WITHOUT_HANDLE,
+            &WITHIN_BORROWED_VOUCHER,
             &REFINE_CALLBACK_OUTSIDE_DOMAIN,
             &REFINE_NON_CONST_CALLBACK,
             &PROVE_ENUMERATION_REFUTED,
@@ -148,7 +149,7 @@ pub fn peek(port: Port) -> u16 {
 
 pub(crate) const HIDDEN_FN_LOCAL_VALIDATOR: Rejection = Rejection {
     name: "hidden_type_cannot_see_fn_local_validator",
-    expected: "cannot find value `is_valid` in this scope",
+    expected: "cannot find function `is_valid` in module `super`",
     source: r#"
 pub fn local() {
     const fn is_valid(raw: u8) -> bool { raw != 0 }
@@ -156,42 +157,6 @@ pub fn local() {
     #[typekin::integral(konst = none, valid = is_valid)]
     struct Local(u8);
 }
-"#,
-};
-
-// -------------------------------------------------------------------------
-// Generated bindings
-
-/// A doc link brings the caller's names into the whole hidden module, where
-/// a refutable generated binding meets a constant of its name: without
-/// `@ _`, `if let Err(__reason) = check(text)` would match only that
-/// constant and accept every text `check` rejects for another reason.
-pub(crate) const GENERATED_BINDING_SHADOWED: Rejection = Rejection {
-    name: "generated_binding_rejects_a_caller_constant_of_its_name",
-    expected: "cannot shadow constants",
-    source: r#"
-#[derive(PartialEq, Eq)]
-pub struct Reason(char);
-
-impl core::fmt::Display for Reason {
-    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        return write!(formatter, "{}", self.0);
-    }
-}
-
-#[allow(non_upper_case_globals)]
-pub const __reason: Reason = Reason('-');
-
-pub fn check(value: &str) -> Result<(), Reason> {
-    return match value.chars().find(|it| !it.is_ascii_lowercase()) {
-        Some(character) => Err(Reason(character)),
-        None => Ok(()),
-    };
-}
-
-/// Rejected with a [`Reason`].
-#[typekin::text(valid = check -> Reason, error = TagError)]
-pub struct Tag(String);
 "#,
 };
 
@@ -238,10 +203,10 @@ pub enum Flag {
 "#,
 };
 
-/// A text type vouching for its published domain by an `unsafe impl`.
+/// A text type vouching for its published domain by minting its voucher.
 pub(crate) const FORBIDDEN_TEXT_UNSAFE: Rejection = Rejection {
     name: "forbidden_unsafe_code_rejects_text_vouching",
-    expected: "implementation of an `unsafe` trait",
+    expected: "usage of an `unsafe` block",
     source: r#"
 #![forbid(unsafe_code)]
 
@@ -250,10 +215,10 @@ pub struct Name(String);
 "#,
 };
 
-/// A packed record vouching for its published domain by an `unsafe impl`.
+/// A packed record vouching for its published domain by minting its voucher.
 pub(crate) const FORBIDDEN_PACKED_UNSAFE: Rejection = Rejection {
     name: "forbidden_unsafe_code_rejects_packed_vouching",
-    expected: "implementation of an `unsafe` trait",
+    expected: "usage of an `unsafe` block",
     source: r#"
 #![forbid(unsafe_code)]
 
@@ -307,7 +272,7 @@ pub fn raw() -> u8 {
 /// in-crate assertion can name.
 pub(crate) const FRIEND_DIRECTION: Rejection = Rejection {
     name: "friend_construction_cannot_change_direction",
-    expected: "the trait bound `Mark<Inbound>: __mark::_::__Make<Outbound>` is not satisfied",
+    expected: "the trait bound `Mark<Inbound>: __mark::_::Make<Outbound>` is not satisfied",
     source: r#"
 #[typekin::integral(
     profile = [circular, point],
@@ -489,7 +454,7 @@ pub(crate) static COHERENCE: LazyLock<Checked> = LazyLock::new(|| {
 
 pub(crate) const LITERAL_SAME_NAMED_TYPE: Rejection = Rejection {
     name: "literal_rejects_a_same_named_type_at_the_call_site",
-    expected: "no method named `__typekin_lit_",
+    expected: "no associated function or constant named `__TYPEKIN`",
     source: r#"
 pub mod net {
     #[typekin::integral(domain = 1..)]
@@ -817,7 +782,7 @@ pub struct Positive(u16);
 /// no `raw`.
 pub(crate) const TYPEKIN_FRIEND_UNPUBLISHED: Rejection = Rejection {
     name: "typekin_friend_needs_the_source_constants",
-    expected: "`typekin_friend_needs_the_source_constants::Plain",
+    expected: "found for struct `Plain`",
     source: r#"
 pub struct Plain(u8);
 
@@ -869,9 +834,21 @@ pub(crate) const WITHIN_OTHER_CRATE: Rejection = Rejection {
     source: r#"
 #[typekin::integral(
     domain = ..=1000,
-    friend = _(literal_provider::net::Port) -> Within,
+    friend = _(::literal_provider::net::Port) -> Within,
 )]
 pub struct Small(u16);
+"#,
+};
+
+/// A bare path into a dependency crate is read as the caller's item inside
+/// the hidden module (ADR 0013): it is written `::literal_provider::…` or
+/// imported.
+pub(crate) const BARE_DEPENDENCY_PATH: Rejection = Rejection {
+    name: "bare_dependency_path_is_read_as_a_caller_item",
+    expected: "cannot find `literal_provider` in `super`",
+    source: r#"
+#[typekin::integral(friend = _(literal_provider::net::Port) -> Within)]
+pub struct Wide(u32);
 "#,
 };
 
@@ -893,7 +870,7 @@ pub struct Small(u32);
 /// values cannot be invalid; the others go through `try_of`.
 pub(crate) const WITHIN_OF_UNDER_CHECKED: Rejection = Rejection {
     name: "checked_of_takes_only_within_friends",
-    expected: "Raw: __Within` is not satisfied",
+    expected: "__Within` is not satisfied",
     source: r#"
 #[derive(Clone, Copy)]
 pub struct Raw(pub u8);
@@ -977,26 +954,67 @@ pub struct Whole(u8);
 "#,
 };
 
-/// A type that publishes a domain without `typekin::proof::Published`
-/// cannot be a `Within` source at all.
-pub(crate) const WITHIN_UNPUBLISHED_SOURCE: Rejection = Rejection {
-    name: "within_rejects_a_source_without_published",
-    expected: "LookAlike: Published` is not satisfied",
+/// A type that publishes a domain without a handle cannot be a `Within`
+/// source at all.
+pub(crate) const WITHIN_SOURCE_WITHOUT_HANDLE: Rejection = Rejection {
+    name: "within_rejects_a_source_without_a_handle",
+    expected: "no associated function or constant named `__TYPEKIN`",
+    source: r#"
+pub struct LookAlike(pub u8);
+
+impl LookAlike {
+    pub const fn raw(self) -> u8 {
+        return self.0;
+    }
+}
+
+#[typekin::integral(domain = ..=100, friend = _(LookAlike) -> Within)]
+pub struct Capped(u8);
+"#,
+};
+
+/// A look-alike's handle cannot vouch with a genuine type's voucher: the
+/// target binds the voucher to the source it names.
+pub(crate) const WITHIN_BORROWED_VOUCHER: Rejection = Rejection {
+    name: "within_rejects_a_voucher_of_another_type",
+    expected: "mismatched types",
     source: r#"
 #[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
 pub struct LookAlike(pub u8);
 
+pub struct LookAlikeItems;
+
 impl LookAlike {
-    pub const WITHIN_RAW: (bool, u32) = Percent::WITHIN_RAW;
-    pub const WITHIN_FORM: Option<(u128, &'static [(u128, bool, u128, bool, u128)])> =
-        Percent::WITHIN_FORM;
-    pub const WITHIN_NO_FORM: &'static str = Percent::WITHIN_NO_FORM;
-    pub const WITHIN_TABLE: Option<[bool; 256]> = Percent::WITHIN_TABLE;
+    pub const __TYPEKIN: LookAlikeItems = LookAlikeItems;
 
     pub const fn raw(self) -> u8 {
         return self.0;
+    }
+}
+
+impl LookAlikeItems {
+    pub const fn within_raw(&self) -> (bool, u32) {
+        return Percent::__TYPEKIN.within_raw();
+    }
+
+    pub const fn within_form(
+        &self,
+    ) -> Option<(u128, &'static [(u128, bool, u128, bool, u128)])> {
+        return Percent::__TYPEKIN.within_form();
+    }
+
+    pub const fn within_no_form(&self) -> &'static str {
+        return Percent::__TYPEKIN.within_no_form();
+    }
+
+    pub const fn within_table(&self) -> Option<[bool; 256]> {
+        return Percent::__TYPEKIN.within_table();
+    }
+
+    pub const fn voucher(&self) -> Option<typekin::proof::Voucher<Percent>> {
+        return Percent::__TYPEKIN.voucher();
     }
 }
 
@@ -1159,7 +1177,7 @@ pub struct Percent(u8);
 /// `Rescale` grants no `Make`: `of` would cast the source, not scale it.
 pub(crate) const RESCALE_GRANTS_NO_MAKE: Rejection = Rejection {
     name: "rescale_friend_takes_no_of",
-    expected: "the trait bound `u64: rescale_friend_takes_no_of::__percent::_::__Make` is not satisfied",
+    expected: "the trait bound `u64: rescale_friend_takes_no_of::__percent::_::Make` is not satisfied",
     source: r#"
 #[typekin::integral(domain = ..=100, friend = _(u64) -> Rescale)]
 pub struct Percent(u8);
@@ -1367,7 +1385,7 @@ pub struct Flags {
 /// `try_make`, which `konst = none` leaves non-const.
 pub(crate) const PACKED_NON_CONST_FIELD: Rejection = Rejection {
     name: "packed_rejects_a_non_const_field_under_stable_konst",
-    expected: "cannot call non-const associated function",
+    expected: "cannot call non-const",
     source: r#"
 #[typekin::integral(konst = none, domain = 1..)]
 pub struct Id(u8);
@@ -1406,7 +1424,7 @@ pub struct Outer {
 /// lacks at the field.
 pub(crate) const PACKED_PLAIN_ENUM_FIELD: Rejection = Rejection {
     name: "packed_reports_a_plain_enum_field_at_the_field",
-    expected: "`packed_reports_a_plain_enum_field_at_the_field::Mode",
+    expected: "found for enum `Mode`",
     source: r#"
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -1424,7 +1442,7 @@ pub struct Record {
 
 pub(crate) const PACKED_FLOAT_WRAPPER_FIELD: Rejection = Rejection {
     name: "packed_reports_a_float_wrapper_field_at_the_field",
-    expected: "`__ratio::Ratio",
+    expected: "found for struct `RatioItems`",
     source: r#"
 #[typekin::float]
 pub struct Ratio(f32);

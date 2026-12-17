@@ -1,9 +1,10 @@
-//! Generated bindings written with their final names (`zz_quote`, ADR
+//! Generated names written with their final spelling (`zz_quote`, ADR
 //! 0001): every expansion agrees with the one typekin made when it wrote
-//! every binding reserved and released them afterwards, in a pass over the
-//! finished implementation (the oracle, `unreserve`, kept here as it ran,
-//! but given `zz_quote::NEVER_RELEASED` and reading `!=` as no macro's
-//! `!`), so the list holds every name typekin's own code writes bare.
+//! every generated name reserved and released them afterwards, in a pass
+//! over the finished hidden module (the oracle, `unreserve`, kept here as it
+//! ran for bindings, but given `zz_quote::NEVER_RELEASED` and reading `!=`
+//! as no macro's `!`, and extended to items, generic parameters, and
+//! lifetimes), so the list holds every name typekin's own code writes bare.
 
 #[cfg(test)]
 mod oracle {
@@ -20,15 +21,20 @@ mod oracle {
 
     use crate::zmachinery::zz_quote::{
         NEVER_RELEASED,
+        generated_name,
         reserved,
     };
 
-    /// The released form of `output`, an expansion written with every
-    /// binding reserved: its implementation, between the annotated item and
-    /// the end of the hidden module, released by [`unreserve`] with the
-    /// names re-exported beside it taken, unless the module imports the
-    /// caller's names.
-    pub(crate) fn released(output: TokenStream) -> TokenStream {
+    /// The released form of `output`, an expansion of `attr` and `item`
+    /// written with every generated name reserved: the hidden module's
+    /// body released by [`unreserve`] with the names re-exported beside it
+    /// and the identifiers of `item` as written taken, and for the names
+    /// but bindings, those of `attr` too.
+    pub(crate) fn released(
+        output: TokenStream,
+        attr: &TokenStream,
+        item: &TokenStream,
+    ) -> TokenStream {
         let tokens = output.into_iter().collect::<Vec<_>>();
         let Some(at) = tokens.windows(3).position(|it| {
             return is_ident(it.first(), "mod")
@@ -45,18 +51,17 @@ mod oracle {
         else {
             unreachable!("matched above");
         };
-        let body = group.stream().into_iter().collect::<Vec<_>>();
-        let end = item_end(&body);
-        let rest = body[end..].iter().cloned().collect::<TokenStream>();
-        let imports_module = is_punct(body.get(end), '#')
-            && is_ident(body.get(end + 2), "use")
-            && is_ident(body.get(end + 3), "super");
-        let rest = match imports_module {
-            true => rest,
-            false => unreserve(rest, &exports(&tokens[at + 3..], module)),
-        };
-        let mut released = body[..end].iter().cloned().collect::<TokenStream>();
-        released.extend(rest);
+        let exports = exports(&tokens[at + 3..], module);
+        let mut taken = exports
+            .iter()
+            .filter(|it| !it.starts_with(|it: char| it.is_ascii_lowercase()))
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        identifiers(item.clone(), &mut taken);
+        let mut written = BTreeSet::new();
+        identifiers(attr.clone(), &mut written);
+        identifiers(item.clone(), &mut written);
+        let released = unreserve(group.stream(), &taken, &written, &exports);
         let mut copy = Group::new(Delimiter::Brace, released);
         copy.set_span(group.span());
         let mut result = tokens[..at + 2].to_vec();
@@ -65,27 +70,20 @@ mod oracle {
         return result.into_iter().collect();
     }
 
-    /// The end of the annotated item at the start of the module's body:
-    /// the `;` of a struct, the body of an enum.
-    fn item_end(body: &[TokenTree]) -> usize {
-        let keyword = body
-            .iter()
-            .position(|it| {
-                is_ident(Some(it), "struct") || is_ident(Some(it), "enum")
-            })
-            .expect("the module starts with the annotated item");
-        let enumeration = is_ident(body.get(keyword), "enum");
-        return keyword
-            + body[keyword..]
-                .iter()
-                .position(|it| {
-                    return match enumeration {
-                        true => matches!(it, TokenTree::Group(group) if group.delimiter() == Delimiter::Brace),
-                        false => is_punct(Some(it), ';'),
-                    };
-                })
-                .expect("the annotated item ends")
-            + 1;
+    /// Every identifier of `tokens`, at every depth.
+    fn identifiers(
+        tokens: TokenStream,
+        found: &mut BTreeSet<String>,
+    ) {
+        for token in tokens {
+            match token {
+                TokenTree::Group(group) => identifiers(group.stream(), found),
+                TokenTree::Ident(ident) => {
+                    found.insert(ident.to_string());
+                }
+                TokenTree::Punct(_) | TokenTree::Literal(_) => {}
+            }
+        }
     }
 
     /// The names `use #module::#name;` re-exports in `tokens`.
@@ -94,51 +92,98 @@ mod oracle {
         module: &Ident,
     ) -> BTreeSet<String> {
         return tokens
-            .windows(5)
+            .windows(6)
             .filter(|it| {
                 return is_ident(it.first(), "use")
                     && matches!(&it[1], TokenTree::Ident(it) if it == module)
-                    && is_punct(it.get(4), ';');
+                    && is_path_separator(it, 2)
+                    && is_punct(it.get(5), ';');
             })
-            .filter_map(|it| match &it[3] {
+            .filter_map(|it| match &it[4] {
                 TokenTree::Ident(name) => Some(name.to_string()),
                 _ => None,
             })
             .collect();
     }
 
+    /// The literal macro's names in the module's `tokens`: its
+    /// `macro_rules!`, and the alias it is re-exported as.
+    fn macros(tokens: &[TokenTree]) -> BTreeSet<String> {
+        let named = |it: &[TokenTree]| {
+            let alias = matches!(&it[0], TokenTree::Ident(it) if it.to_string().starts_with("__typekin"))
+                && is_ident(it.get(1), "as");
+            let definition =
+                is_ident(it.first(), "macro_rules") && is_punct(it.get(1), '!');
+            return match (&it[2], alias || definition) {
+                (TokenTree::Ident(name), true) => Some(name.to_string()),
+                _ => None,
+            };
+        };
+        return tokens.windows(3).filter_map(named).collect();
+    }
+
     // -------------------------------------------------------------------------
     // The release pass as typekin ran it after emission.
 
     /// Generated code that meets no caller name with its reserved names
-    /// released: each binding `__name` becomes `name` and drops the `@ _`
+    /// released. Each binding `__name` becomes `name` and drops the `@ _`
     /// that forces it to bind, where `name` is a keyword-free identifier no
     /// other token names (`taken`, the items beside the generated code,
-    /// included) and that `NEVER_RELEASED` does not list. Blocks holding
-    /// the glob import and `macro_rules!` bodies, which expand where the
-    /// caller's names are, keep theirs. A `__name` that also stands after
-    /// `.`, `::`, `'`, or an item keyword, or before `::` or a macro's `!`,
-    /// names an item and stays.
+    /// included; the literal macro's names, a lower-case export, its
+    /// `macro_rules!` and its alias, live in the macro namespace, which no
+    /// binding meets) and that `NEVER_RELEASED` does not list.
+    /// `macro_rules!` bodies, which expand where the caller's names are,
+    /// keep theirs. A `__name` that also stands after `.`, `::`, `'`,
+    /// or an item keyword, or before `::` or a macro's `!`, names an item
+    /// and stays. A caller's path anchored at the module's parent
+    /// (`super::name`) takes `name`: the expansion takes every identifier
+    /// the caller wrote.
+    ///
+    /// Every other generated name (`__Seal`, `__T`, `'__de`) becomes `name`
+    /// wherever it stands, unless the caller wrote it, it is exported beside
+    /// the type, or `name` is a keyword or is written in the attribute or the
+    /// item, or stands in the module anywhere but after `.` or `::` (the
+    /// head of a path anchored at the parent included).
     fn unreserve(
         tokens: TokenStream,
         taken: &BTreeSet<String>,
+        written: &BTreeSet<String>,
+        exports: &BTreeSet<String>,
     ) -> TokenStream {
         let mut taken = taken.clone();
         taken.extend(NEVER_RELEASED.map(str::to_owned));
+        let mut names = written.clone();
+        names.extend(written.iter().filter_map(|it| {
+            return generated_name(it).map(str::to_owned);
+        }));
+        let mut kept = exports.clone();
+        kept.extend(written.iter().cloned());
         let mut bindings = Bindings {
             taken,
             pinned: BTreeSet::new(),
+            names,
+            kept,
         };
         bindings.scan(tokens.clone());
+        let tokens = tokens.into_iter().collect::<Vec<_>>();
+        for name in macros(&tokens) {
+            if !written.contains(&name) {
+                bindings.taken.remove(&name);
+            }
+        }
+        let tokens = tokens.into_iter().collect::<TokenStream>();
         return bindings.release(tokens);
     }
 
     /// What [`unreserve`] learns from the tokens: the identifiers that
-    /// stand where a binding would meet them, and the reserved ones that
-    /// name items.
+    /// stand where a binding would meet them, the reserved ones that name
+    /// items, and the identifiers that stand where an item, a generic
+    /// parameter, or a lifetime would meet them.
     struct Bindings {
         taken: BTreeSet<String>,
         pinned: BTreeSet<String>,
+        names: BTreeSet<String>,
+        kept: BTreeSet<String>,
     }
 
     /// Keywords after which an identifier names an item.
@@ -166,9 +211,19 @@ mod oracle {
                     TokenTree::Group(group) => self.scan(group.stream()),
                     TokenTree::Ident(ident) => {
                         let text = ident.to_string();
+                        let member = is_member(&tokens, index);
+                        let anchored = is_anchored(&tokens, index);
+                        if generated_name(&text).is_none()
+                            && (!member || anchored)
+                        {
+                            self.names.insert(text.clone());
+                        }
                         if !is_bare(&tokens, index) {
                             if reserved(&text).is_some() {
                                 self.pinned.insert(text);
+                            }
+                            else if anchored {
+                                self.taken.insert(text);
                             }
                             continue;
                         }
@@ -179,13 +234,21 @@ mod oracle {
             }
         }
 
-        /// The name `text` is released as, if any.
+        /// The name `text` is released as, if any: as a binding unless it
+        /// is a `lifetime`, else as any other generated name.
         fn released(
             &self,
             text: &str,
+            lifetime: bool,
         ) -> Option<Ident> {
-            let name = reserved(text)?;
-            if self.pinned.contains(text) || self.taken.contains(name) {
+            if !lifetime && let Some(name) = reserved(text) {
+                if self.pinned.contains(text) || self.taken.contains(name) {
+                    return None;
+                }
+                return syn::parse_str::<Ident>(name).ok();
+            }
+            let name = generated_name(text)?;
+            if self.kept.contains(text) || self.names.contains(name) {
                 return None;
             }
             return syn::parse_str::<Ident>(name).ok();
@@ -203,8 +266,7 @@ mod oracle {
                 index += 1;
                 match token {
                     TokenTree::Group(group)
-                        if !is_macro_body(&tokens, index - 1)
-                            && !holds_glob(group) =>
+                        if !is_macro_body(&tokens, index - 1) =>
                     {
                         let mut released = Group::new(
                             group.delimiter(),
@@ -214,7 +276,10 @@ mod oracle {
                         result.push(TokenTree::Group(released));
                     }
                     TokenTree::Ident(ident) => {
-                        let Some(mut name) = self.released(&ident.to_string())
+                        let lifetime =
+                            index >= 2 && is_punct(tokens.get(index - 2), '\'');
+                        let text = ident.to_string();
+                        let Some(mut name) = self.released(&text, lifetime)
                         else {
                             result.push(token.clone());
                             continue;
@@ -244,6 +309,19 @@ mod oracle {
         text: &str,
     ) -> bool {
         return matches!(token, Some(TokenTree::Ident(it)) if it == text);
+    }
+
+    /// `tokens[index]` follows `.` or `::`: a member, which no generated
+    /// name meets.
+    fn is_member(
+        tokens: &[TokenTree],
+        index: usize,
+    ) -> bool {
+        let before = index.checked_sub(1).and_then(|it| tokens.get(it));
+        return is_punct(before, '.')
+            || index
+                .checked_sub(2)
+                .is_some_and(|it| is_path_separator(tokens, it));
     }
 
     /// `tokens[index]` and the one after it are `::`.
@@ -303,18 +381,15 @@ mod oracle {
             && is_punct(tokens.get(index - 2), '!');
     }
 
-    /// A block holding the glob import.
-    fn holds_glob(group: &Group) -> bool {
-        if group.delimiter() != Delimiter::Brace {
-            return false;
-        }
-        let tokens = group.stream().into_iter().collect::<Vec<_>>();
-        return tokens.windows(5).any(|it| {
-            return is_ident(it.first(), "use")
-                && is_ident(it.get(1), "super")
-                && is_punct(it.get(2), ':')
-                && is_punct(it.get(3), ':')
-                && is_punct(it.get(4), '*');
+    /// `tokens[index]` follows `super ::`: the head of a caller's anchored
+    /// path.
+    fn is_anchored(
+        tokens: &[TokenTree],
+        index: usize,
+    ) -> bool {
+        return index.checked_sub(3).is_some_and(|it| {
+            return is_ident(tokens.get(it), "super")
+                && is_path_separator(tokens, it + 1);
         });
     }
 }
@@ -458,7 +533,7 @@ mod expand {
             with_mode(Mode::Reserve, || {
                 return expansion(family, attr.clone(), item.clone());
             })
-            .map(oracle::released),
+            .map(|it| oracle::released(it, attr, item)),
         );
         return (written, oracle);
     }
@@ -712,7 +787,7 @@ mod tests {
     }
 
     #[test]
-    fn block_friend_type_keeps_the_whole_scope_reserved() {
+    fn friend_type_releases_beside_its_anchored_path() {
         assert_agrees(
             "integral",
             "domain = 1..=100, friend = [_(Source) -> Make, _(u8) -> Math]",
@@ -725,9 +800,58 @@ mod tests {
         assert_agrees("integral", "domain = 1..=100", "pub struct Level(u8);");
     }
 
+    /// The literal macro lives in the macro namespace, so a binding of its
+    /// name is released beside it.
     #[test]
-    fn type_named_like_a_binding_keeps_it_reserved() {
+    fn binding_named_like_the_literal_macro_is_released() {
         assert_agrees("integral", "domain = 1..=100", "struct Value(u32);");
+        let attr = "domain = 1..=100".parse::<TokenStream>().unwrap();
+        let item = "struct Value(u32);".parse::<TokenStream>().unwrap();
+        let expansion = expansion("integral", attr, item).unwrap().to_string();
+
+        assert!(expansion.contains("macro_rules ! value"), "{expansion}");
+        assert!(expansion.contains("make (value)"), "{expansion}");
+        assert!(!expansion.contains("make (__value)"), "{expansion}");
+    }
+
+    /// `__Make` stays where the attribute names a caller's `Make`, which
+    /// the module's code meets anchored, as `__Math` does beside the
+    /// capability `Math`; traits the attribute does not name drop their
+    /// `__`.
+    #[test]
+    fn caller_item_named_like_a_generated_trait_keeps_it_reserved() {
+        let attr = "domain = 1..=100, friend = _(Make) -> Math";
+        let item = "struct Level(u8);";
+        assert_agrees("integral", attr, item);
+        let expansion =
+            expansion("integral", attr.parse().unwrap(), item.parse().unwrap());
+        let expansion = expansion.unwrap().to_string();
+
+        assert!(expansion.contains("trait __Make : Seal"), "{expansion}");
+        assert!(
+            expansion.contains("impl __Make for super :: Make"),
+            "{expansion}",
+        );
+        assert!(!expansion.contains("trait Make"), "{expansion}");
+        assert!(expansion.contains("trait Rel : Seal"), "{expansion}");
+    }
+
+    /// `__T` stays beside `struct W<T>`, and only there.
+    #[test]
+    fn generic_parameter_named_like_a_generated_one_keeps_it_reserved() {
+        let attr = "domain = 1..=100".parse::<TokenStream>().unwrap();
+        let expand = |item: &str| {
+            let item = item.parse::<TokenStream>().unwrap();
+            let expansion = expansion("integral", attr.clone(), item);
+            return expansion.unwrap().to_string();
+        };
+        let generic = expand("struct W<T>(u32);");
+        let plain = expand("struct W(u32);");
+
+        assert!(generic.contains("fn checked_add < __T >"), "{generic}");
+        assert!(!generic.contains("fn checked_add < T >"), "{generic}");
+        assert!(plain.contains("fn checked_add < T >"), "{plain}");
+        assert!(!plain.contains("< __T >"), "{plain}");
     }
 
     #[test]
@@ -740,7 +864,7 @@ mod tests {
     }
 
     #[test]
-    fn bitflag_friend_keeps_the_whole_scope_reserved() {
+    fn bitflag_friend_releases_beside_its_anchored_path() {
         assert_agrees(
             "bitflag",
             "repr = u8, friend = _(Source) -> Make",
@@ -758,7 +882,7 @@ mod tests {
     }
 
     #[test]
-    fn module_import_keeps_every_binding_reserved() {
+    fn doc_link_releases_beside_the_doc_only_import() {
         assert_agrees(
             "integral",
             "domain = 1..=100",
@@ -766,12 +890,14 @@ mod tests {
         );
     }
 
+    /// Every identifier typekin writes drops its `__`, but the handle,
+    /// which other expansions name.
     fn assert_readable(tokens: TokenStream) {
         for token in tokens {
             match token {
                 TokenTree::Group(group) => assert_readable(group.stream()),
                 TokenTree::Ident(name) => assert!(
-                    !name.to_string().starts_with("__"),
+                    name == "__TYPEKIN" || !name.to_string().starts_with("__"),
                     "reserved identifier {name}",
                 ),
                 _ => {}
@@ -865,12 +991,18 @@ mod tests {
     }
 
     #[test]
-    fn binding_named_like_a_keyword_stays_reserved() {
-        let taken = std::collections::BTreeSet::new();
+    fn taken_keyword_and_literal_macro_names_stay_reserved() {
+        let taken = std::collections::BTreeSet::from(["Make".to_owned()]);
         let _release = Emission::release(taken);
 
         assert_eq!(released("__match"), None);
+        assert_eq!(released("__Self"), None);
         assert_eq!(released("__value"), Some("value"));
+        assert_eq!(released("__Seal"), Some("Seal"));
+        assert_eq!(released("__Make"), None);
+        assert_eq!(released("__TYPEKIN"), None);
+        assert_eq!(released("__TYPEKIN_LIT_0A"), None);
+        assert_eq!(released("__typekin_level_0a"), None);
     }
 
     #[test]

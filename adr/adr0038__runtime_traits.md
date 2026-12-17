@@ -2,8 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-11-30 (revised 2026-12-12; 2026-12-14: `rt::within` enumeration, operators and conversions, runtime
-  selections; the always-present `proof` module and the `traits` feature; 2026-12-15: small and mixed
-  benchmark workloads)
+  selections; the always-present `proof` module and the `traits` feature; 2026-12-15: small and mixed benchmark
+  workloads)
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade and its `rt*` features), `typekin-rt/src/lib.rs`
   (`fail`), `typekin-rt/src/zz_gen_*.rs` (generated), `typekin-macros/src/zmachinery/rt/` (`base.rs`: `Rt`,
   `RUNTIME_FAILURES`, `BaseParts`; `rows.rs`: `ROW_TRAITS`; `engines.rs`; `render/`, its `ops.rs` the protocol and
@@ -130,13 +130,13 @@ pub trait Construct: Typekin {
 
 - Stays generated: the `core` trait impls on each local wrapper (orphan rule; ADR 0020). A body longer than a call
   forwards to the runtime (`FromStr` to `rt::parse`, an operator to its runtime dispatch trait, below); a one-line body
-  (`Debug`, `Hash`, formatting, `PartialEq`) stays as it is. Also validation, storage, proofs and the published
-  `Within` and text constants, `FIRST`/`MIN`/`MAX`/`DOMAIN`, the literal macro, and the error types.
+  (`Debug`, `Hash`, formatting, `PartialEq`) stays as it is. Also validation, storage, proofs and the published `Within`
+  and text constants, `FIRST`/`MIN`/`MAX`/`DOMAIN`, the literal macro, and the error types.
 
 - **`PartialOrd` forwards as the operators do.** Same-type comparisons are core's derives wherever typekin can derive
   them (ADR 0019); every other `PartialOrd` impl of an `rt` wrapper (each `Rel` friend's, the primitive's on the left
-  under `primitive_left`, a same type that does not derive) keeps only `partial_cmp`, which forwards in one call to
-  the runtime's `Compare<Token>` (`compare_friend`, `compare_raw_left`, `compare`; a blanket impl on every `Copy`
+  under `primitive_left`, a same type that does not derive) keeps only `partial_cmp`, which forwards in one call to the
+  runtime's `Compare<Token>` (`compare_friend`, `compare_raw_left`, `compare`; a blanket impl on every `Copy`
   `Typekin`), and leaves `lt`, `le`, `gt`, and `ge` to core's defaults. A float's impls write all five methods on
   AArch64 and ARM instead, where core's default `ge` costs instructions (`explicit_float_order`, ADR 0019), and forward
   everywhere else. The `asm_case_rt_ops.rs` probes `rt ops friend ge` and `rt ops float friend ge` pin the forward.

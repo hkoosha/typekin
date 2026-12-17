@@ -27,16 +27,6 @@ mod hiding {
 }
 
 #[cfg(test)]
-mod generated_bindings {
-    use super::*;
-
-    #[test]
-    fn generated_binding_rejects_a_caller_constant_of_its_name() {
-        assert_rejected(&CHECKED, &GENERATED_BINDING_SHADOWED);
-    }
-}
-
-#[cfg(test)]
 mod generated_unsafe {
     use super::*;
 
@@ -275,6 +265,11 @@ mod within {
     }
 
     #[test]
+    fn bare_dependency_path_is_read_as_a_caller_item() {
+        assert_rejected(&CHECKED, &BARE_DEPENDENCY_PATH);
+    }
+
+    #[test]
     fn within_refutes_a_usize_source_on_64_bit_targets() {
         assert_rejected(&CHECKED, &WITHIN_POINTER_WIDTH);
     }
@@ -300,8 +295,13 @@ mod within {
     }
 
     #[test]
-    fn within_rejects_a_source_without_published() {
-        assert_rejected(&CHECKED, &WITHIN_UNPUBLISHED_SOURCE);
+    fn within_rejects_a_source_without_a_handle() {
+        assert_rejected(&CHECKED, &WITHIN_SOURCE_WITHOUT_HANDLE);
+    }
+
+    #[test]
+    fn within_rejects_a_voucher_of_another_type() {
+        assert_rejected(&CHECKED, &WITHIN_BORROWED_VOUCHER);
     }
 }
 

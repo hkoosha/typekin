@@ -29,6 +29,7 @@ use syn::{
 };
 
 use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::zz_hide::anchor_path;
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
     FnAttrs,
@@ -430,12 +431,19 @@ impl Friend {
 
     /// The friend's type as generated code names it: a primitive by its full
     /// path (`::core::primitive::u8`), which a caller's item of the same
-    /// name cannot shadow, any other type as written.
+    /// name cannot shadow, any other type as written, anchored where the
+    /// code is hidden ([`anchor_path`]).
     pub(crate) fn ty_tokens(&self) -> TokenStream {
         return match primitive(self.ty.path()) {
             Some(num) => quote! { #num },
-            None => self.ty.path().to_token_stream(),
+            None => anchor_path(self.ty.path()).to_token_stream(),
         };
+    }
+
+    /// [`Self::domain_source`] as generated code names it, anchored where
+    /// the code is hidden ([`anchor_path`]).
+    pub(crate) fn domain_source_path(&self) -> Path {
+        return anchor_path(self.domain_source());
     }
 
     /// The type whose published domain stands for the friend's: the `via`
@@ -768,8 +776,9 @@ impl From<Num> for Friend {
 #[derive(Clone)]
 pub(crate) struct ProtocolFriend {
     pub(crate) ty: Type,
-    /// Keyed by trait name: today's impl order.
-    pub(crate) capabilities: BTreeMap<Ident, Capability>,
+    /// Each capability with its trait, in the order of the capabilities'
+    /// names, whatever the traits are spelled.
+    pub(crate) capabilities: Vec<(Ident, Capability)>,
     pub(crate) conversion: Option<TokenStream>,
     /// Whether the seal conversion can panic: a `Within` friend's that
     /// validates a source that does not vouch for its domain.
@@ -777,9 +786,9 @@ pub(crate) struct ProtocolFriend {
     pub(crate) seal_cfg: TokenStream,
     pub(crate) capability_cfgs: BTreeMap<Capability, TokenStream>,
     /// The `make` doc of a friend that does not construct through
-    /// `_or_panic`: a `Within` or a `typekin` friend.
+    /// `or_panic`: a `Within` or a `typekin` friend.
     pub(crate) doc: Option<TokenStream>,
-    /// The constructor `make` calls in place of `_or_panic`: `_within` for
+    /// The constructor `make` calls in place of `or_panic`: `within` for
     /// a `Within` friend, its own for a `typekin` friend.
     pub(crate) make_with: Option<TokenStream>,
     /// What `Make`'s `try_make` builds through.
@@ -880,10 +889,10 @@ pub(crate) struct Construction {
 /// How `Make`'s `try_make` reports failure: every protocol that constructs
 /// has it.
 pub(crate) enum Reporting {
-    /// Path of the target's `_or_err` (`Option<Raw>` to `Result<Target,
+    /// Path of the target's `or_err` (`Option<Raw>` to `Result<Target,
     /// Failure>`), where an invalid value may not panic: `Make` has
     /// `try_make` instead of `make`, and without `error = Name` it maps
-    /// `_or_err`'s error back to the rejected value.
+    /// `or_err`'s error back to the rejected value.
     Instead(TokenStream),
     /// Path of a constructor from the relation to `Result<Target, Error>`:
     /// `Make` has `try_make` beside `make`.
@@ -1070,8 +1079,8 @@ impl Protocol {
     /// `custom_try_make`), so that its impl leaves them out.
     fn provides(&self) -> bool {
         return self.friends.iter().any(|friend| {
-            let mut capabilities = friend.capabilities.values();
-            return capabilities.any(|it| *it == Capability::Make)
+            let mut capabilities = friend.capabilities.iter();
+            return capabilities.any(|(_, it)| *it == Capability::Make)
                 && !(custom_make(friend) && custom_try_make(friend));
         });
     }
@@ -1403,7 +1412,7 @@ fn emit_runtime_capability(
 }
 
 /// Whether `friend`'s `Make::make` is its own: it constructs through its
-/// own constructor (`_within`, a `typekin` friend's) or reads its raw value
+/// own constructor (`within`, a `typekin` friend's) or reads its raw value
 /// with a range test (`narrow`). Otherwise the provided one (the trait's,
 /// or under `rt` the runtime's default) constructs.
 fn custom_make(friend: &ProtocolFriend) -> bool {
@@ -1436,7 +1445,7 @@ fn friend_raw(
     };
 }
 
-/// A friend's `make`: through its own constructor (`_within`, a `typekin`
+/// A friend's `make`: through its own constructor (`within`, a `typekin`
 /// friend's) or the validating one; a `Rescale` friend's rescales `self`.
 /// `None`: the `Make` trait's provided `make`, which validates.
 fn emit_friend_make(
@@ -1488,7 +1497,7 @@ fn emit_friend_make(
 
 /// A friend's `try_make`: the target's reporting constructor or the
 /// friend's own over its raw value, or `Ok` of what `make` builds where
-/// that cannot fail. Through `_or_err` (`Reporting::Instead`) without
+/// that cannot fail. Through `or_err` (`Reporting::Instead`) without
 /// `error = Name`, the error is the rejected raw value. `None`: the `Make`
 /// trait's provided `try_make`, through the reporting constructor.
 fn emit_friend_try_make(

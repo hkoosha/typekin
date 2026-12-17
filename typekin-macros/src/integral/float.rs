@@ -262,7 +262,11 @@ impl Maker {
 
     /// `Sum` and `Product` over values and references.
     pub(crate) fn make_iterator_folds(&self) -> TokenStream {
-        let lifetime = lifetime("__typekin_item");
+        // `'item`, unless the type has a lifetime of that name.
+        let lifetime = match self.target.uses_generic_names(quote! { item }) {
+            true => lifetime("__item"),
+            false => lifetime("item"),
+        };
         let mut stream = TokenStream::new();
         for (flag, op, name, method) in FOLDS {
             if !self.ctx.cfg.flags.has(flag) {
@@ -371,9 +375,8 @@ impl Maker {
         let borrow = fold.borrow();
         let (impl_generics, where_clause) =
             self.target.impl_header(&fold.parameters(), &[]);
-        // `Self` is the `Result` here: the constructor is the target's.
-        let constructor = constructor.segments.iter().skip(1);
-        let constructor = quote! { <#ty>::#(#constructor)::* };
+        // `Self` is the `Result` here: the constructor is the carrier's,
+        // which names the target without it.
         let item = fold.item();
         let empty = self.compute(OpRef::Fold {
             spec: fold.spec,

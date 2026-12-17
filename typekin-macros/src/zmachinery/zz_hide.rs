@@ -4,15 +4,17 @@
 //! defining module. Every family hides; no configuration turns it off or
 //! names the module (ADR 0013).
 //!
-//! The module sees the caller's names only where the expansion names them
-//! ([`Imports`]): a callback through an expression-local import, items that
-//! name caller types through a glob in their `const _` scope, and the whole
-//! module only where a declaration beside the item needs it. Generated
-//! bindings are written `__name`, with `@ _` in refutable patterns, and
-//! lose both where no caller name reaches them: the expansion decides that
-//! before it emits ([`Envelope::emission`]), and `zz_quote` writes each
-//! binding with its final name (ADR 0001).
+//! No caller name reaches into the module by import: every path the caller
+//! wrote that typekin emits there is anchored where it is emitted
+//! ([`Anchor`], [`anchor_path`], [`anchor_type`]). The one glob import,
+//! under `cfg(doc)`, serves rustdoc's intra-doc links. Generated names are
+//! written `__name`, bindings with `@ _` in refutable patterns, and lose
+//! both inside the module unless an identifier written in the attribute or
+//! the item takes them: the expansion decides that before it emits
+//! ([`Envelope::emission`]), and `zz_quote` writes each name with its final
+//! spelling (ADR 0001).
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use proc_macro2::{
@@ -20,35 +22,40 @@ use proc_macro2::{
     Group,
     Ident,
     Spacing,
+    Span,
     TokenStream,
     TokenTree,
 };
 use quote::ToTokens;
+use syn::ext::IdentExt as _;
 use syn::parse::{
     Parse,
     ParseStream,
 };
+use syn::spanned::Spanned as _;
 use syn::visit_mut::VisitMut;
 use syn::{
     Attribute,
     Expr,
+    ExprPath,
     Fields,
+    GenericParam,
+    Generics,
+    Macro,
     Path,
+    PathSegment,
+    QSelf,
     Type,
-    TypeMacro,
+    TypeParamBound,
+    TypePath,
     Visibility,
     parse_quote,
 };
 
-use crate::zmachinery::zz_friend::{
-    Friend,
-    primitive,
-};
+use crate::zmachinery::zz_carrier::items_name;
 use crate::zmachinery::zz_lib::{
     Key,
     Named as _,
-    ScopeLint,
-    lint_scope,
 };
 use crate::zmachinery::zz_lit::LitMacro;
 use crate::zmachinery::zz_names::{
@@ -60,15 +67,16 @@ use crate::zmachinery::zz_names::{
 use crate::zmachinery::zz_quote::{
     Emission,
     Readable,
+    generated_name,
     quote,
     quote_spanned,
-    releasing,
-    reserved,
 };
 use crate::zmachinery::zz_runner::{
+    MkErr,
     ToCollection,
     snake_case_of,
 };
+use crate::zmachinery::zz_values::Num;
 
 /// Whether a family's expansion is hidden.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -98,6 +106,10 @@ impl NameKey for ModuleName {
         owner: &Ident,
     ) -> String {
         return format!("__{}", snake_case_of(&owner.to_string()));
+    }
+
+    fn kept(self) -> bool {
+        return true;
     }
 }
 
@@ -239,222 +251,369 @@ impl Written {
     }
 }
 
-/// How far the caller's names reach into the hidden module, ordered: an
-/// expansion takes the greatest any of its parts needs. `None`: only
-/// expression-local imports ([`callback`]), so generated bindings meet no
-/// caller name. `Block`: the `const _` scope of the generated impls holds a
-/// glob import ([`Imports::scope`]). `Module`: the module itself does, for a
-/// declaration beside the item that names a caller type, a generic item's
-/// bounds, or documentation that may link to the caller's items.
-#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) enum Imports {
-    #[default]
-    None,
-    Block,
-    Module,
-}
+/// The names of the standard prelude (`std::prelude::rust_2024`), the one
+/// table of them: a caller path starting with one stays bare inside the
+/// module, where it resolves as at the call site, while `super::String`
+/// does not resolve (E0425).
+const PRELUDE: &[&str] = &[
+    // `core::marker`
+    "Copy",
+    "Send",
+    "Sized",
+    "Sync",
+    "Unpin",
+    // `core::ops`
+    "Drop",
+    "Fn",
+    "FnMut",
+    "FnOnce",
+    "AsyncFn",
+    "AsyncFnMut",
+    "AsyncFnOnce",
+    // `core::mem`
+    "drop",
+    "align_of",
+    "align_of_val",
+    "size_of",
+    "size_of_val",
+    // `alloc`
+    "Box",
+    "String",
+    "ToString",
+    "Vec",
+    "ToOwned",
+    // `core::clone`, `core::cmp`, `core::convert`, `core::default`
+    "Clone",
+    "PartialEq",
+    "PartialOrd",
+    "Eq",
+    "Ord",
+    "AsRef",
+    "AsMut",
+    "Into",
+    "From",
+    "Default",
+    // `core::iter`
+    "Iterator",
+    "Extend",
+    "IntoIterator",
+    "DoubleEndedIterator",
+    "ExactSizeIterator",
+    // `core::option`, `core::result`
+    "Option",
+    "Some",
+    "None",
+    "Result",
+    "Ok",
+    "Err",
+    // `rust_2021`
+    "TryFrom",
+    "TryInto",
+    "FromIterator",
+    // `rust_2024`
+    "Future",
+    "IntoFuture",
+];
 
-impl Imports {
-    /// What `path`, emitted as written, needs ([`Callers::path`]).
-    pub(crate) fn path(path: &Path) -> Self {
-        return Callers::path(path).imports;
-    }
+/// The crates every crate names bare: `super::core::…` does not resolve
+/// (E0433).
+const CRATES: [&str; 3] = [
+    "core",
+    "alloc",
+    "std",
+];
 
-    /// What `ty`, emitted as written, needs ([`Callers::ty`]).
-    pub(crate) fn ty(ty: &Type) -> Self {
-        return Callers::ty(ty).imports;
-    }
+/// First segments of a path that is anchored already.
+const ANCHORS: [&str; 5] = [
+    "crate",
+    "self",
+    "super",
+    "Self",
+    "$crate",
+];
 
-    /// What a friend's source, `via` type, and conversion need
-    /// ([`Callers::friend`]).
-    pub(crate) fn friend(friend: &Friend) -> Self {
-        return Callers::friend(friend).imports;
-    }
+/// The primitive types besides the numbers (`Num`).
+const PRIMITIVES: [&str; 3] = [
+    "bool",
+    "char",
+    "str",
+];
 
-    /// rustdoc resolves an item's intra-doc links in the module that
-    /// declares it: `Module` where a doc comment may hold one (a `[`, or a
-    /// `#[doc]` that is no string literal).
-    fn docs<'a>(attrs: impl IntoIterator<Item = &'a Attribute>) -> Self {
-        let links = attrs.into_iter().any(|attr| {
-            if !attr.path().is_ident("doc") {
-                return false;
-            }
-            return match &attr.meta {
-                syn::Meta::NameValue(it) => match &it.value {
-                    Expr::Lit(syn::ExprLit {
-                        lit: syn::Lit::Str(text),
-                        ..
-                    }) => text.value().contains('['),
-                    _ => true,
-                },
-                _ => false,
-            };
-        });
-        return match links {
-            true => Self::Module,
-            false => Self::None,
-        };
-    }
-
-    /// `items`, written by `emit`, in a `const _` scope under `lints`, with
-    /// a glob import of the caller's names at `Block`, beside which `emit`
-    /// writes every binding reserved.
-    pub(crate) fn scope<E>(
-        self,
-        lints: &[ScopeLint],
-        emit: impl FnOnce() -> Result<TokenStream, E>,
-    ) -> Result<TokenStream, E> {
-        if self != Self::Block {
-            return Ok(lint_scope(lints, emit()?));
-        }
-        let items = {
-            let _reserve = Emission::reserve();
-            emit()?
-        };
-        return Ok(lint_scope(lints, quote! { #GLOB #items }));
-    }
-}
-
-/// The glob import of the caller's names, as typekin writes it in a block.
-/// The code beside it keeps its bindings reserved.
-const GLOB: Glob = Glob;
-
-struct Glob;
-
-impl ToTokens for Glob {
-    fn to_tokens(
-        &self,
-        tokens: &mut TokenStream,
-    ) {
-        tokens.extend(quote! {
-            #[allow(unused_imports)]
-            use super::*;
-        });
-    }
-}
-
-/// How far the caller's names a configuration's paths and types need reach
-/// ([`Imports`]).
+/// Rewrites a path the caller wrote for emission inside the hidden module
+/// (ADR 0013). A path stays as written where it is anchored (`::`,
+/// `crate`, `self`, `super`, `Self`, `$crate`) or names a primitive; it
+/// stays bare where its first segment is a name of the standard prelude
+/// ([`PRELUDE`]), `core`, `alloc`, or `std`, or one of `bare`, declared in
+/// the module: a generic parameter of the item, a node of its embedded
+/// tree, the item, or an item exported beside it. Every other path gains
+/// `super::`, which reaches the caller's items, its `use` imports, and its
+/// glob imports. Generic arguments, qualified selves, bounds, and `where`
+/// clauses are rewritten alike; attributes are not. Diagnostics and
+/// messages read the path as written.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Callers {
-    imports: Imports,
+pub(crate) struct Anchor {
+    bare: BTreeSet<String>,
 }
 
-impl Callers {
-    /// What `path`, emitted as written, needs: nothing where it is
-    /// anchored (`::`, `crate`, `self`, `super`, `Self`, `$crate`) or names
-    /// a primitive, and neither do its generic arguments; else `Block`.
-    pub(crate) fn path(path: &Path) -> Self {
-        let mut callers = Self::default();
-        callers.visit_path_mut(&mut path.clone());
-        return callers;
-    }
+thread_local! {
+    /// The anchor of the hidden expansion being emitted; `None` where
+    /// nothing is hidden.
+    static ANCHOR: RefCell<Option<Anchor>> = const { RefCell::new(None) };
+}
 
-    /// What `ty`, emitted as written, needs: its paths ([`Self::path`]);
-    /// a macro or a non-literal length needs `Block`.
-    pub(crate) fn ty(ty: &Type) -> Self {
-        let mut callers = Self::default();
-        callers.visit_type_mut(&mut ty.clone());
-        return callers;
-    }
+/// Installs an [`Anchor`] while it lives ([`Envelope`]), restored on drop.
+#[must_use]
+pub(crate) struct Anchored {
+    previous: Option<Anchor>,
+}
 
-    /// What a friend's source, `via` type, and conversion need. `Self`
-    /// and primitives need nothing.
-    pub(crate) fn friend(friend: &Friend) -> Self {
-        let mut callers = match primitive(friend.ty.path()) {
-            Some(_) => Self::default(),
-            None => Self::path(friend.ty.path()),
-        };
-        if let Some(via) = &friend.via {
-            callers.add(Self::path(via));
-        }
-        if let Some(conversion) = &friend.conv {
-            callers.add(Self::path(conversion));
-        }
-        return callers;
-    }
-
-    /// How far the names reach.
-    pub(crate) fn imports(&self) -> Imports {
-        return self.imports;
-    }
-
-    /// What `self` or `other` needs.
-    pub(crate) fn add(
-        &mut self,
-        other: Self,
+impl Anchored {
+    /// Keeps `name`, an item the module declares, bare from here on.
+    fn declare(
+        &self,
+        name: &Ident,
     ) {
-        self.imports = self.imports.max(other.imports);
-    }
-
-    fn opaque(&mut self) {
-        self.imports = Imports::Block;
+        ANCHOR.with_borrow_mut(|anchor| {
+            if let Some(anchor) = anchor {
+                anchor.bare.insert(name.to_string());
+            }
+        });
     }
 }
 
-impl VisitMut for Callers {
+impl Drop for Anchored {
+    fn drop(&mut self) {
+        ANCHOR.set(self.previous.take());
+    }
+}
+
+impl Anchor {
+    /// Keeps the paths starting with one of `bare` bare.
+    pub(crate) fn new(bare: impl IntoIterator<Item = String>) -> Self {
+        return Self {
+            bare: bare.into_iter().collect(),
+        };
+    }
+
+    /// `path` as the module names it.
+    pub(crate) fn path(
+        &self,
+        path: &Path,
+    ) -> Path {
+        let mut path = path.clone();
+        Anchoring::new(self).visit_path_mut(&mut path);
+        return path;
+    }
+
+    /// `ty` as the module names it.
+    pub(crate) fn ty(
+        &self,
+        ty: &Type,
+    ) -> Type {
+        let mut ty = ty.clone();
+        Anchoring::new(self).visit_type_mut(&mut ty);
+        return ty;
+    }
+
+    /// `bound` as the module names it.
+    pub(crate) fn bound(
+        &self,
+        bound: &TypeParamBound,
+    ) -> TypeParamBound {
+        let mut bound = bound.clone();
+        Anchoring::new(self).visit_type_param_bound_mut(&mut bound);
+        return bound;
+    }
+
+    /// Rewrites `generics`' bounds, defaults, and `where` clause in place.
+    pub(crate) fn generics(
+        &self,
+        generics: &mut Generics,
+    ) {
+        Anchoring::new(self).visit_generics_mut(generics);
+    }
+
+    /// `expr` as the module names it. A macro call cannot be rewritten: it
+    /// is an error at the call.
+    pub(crate) fn expr(
+        &self,
+        expr: &Expr,
+    ) -> syn::Result<Expr> {
+        let mut expr = expr.clone();
+        let mut anchoring = Anchoring::new(self);
+        anchoring.visit_expr_mut(&mut expr);
+        if let Some(call) = anchoring.call {
+            return call.fail(
+                "typekin writes this expression in the type's hidden module \
+                and cannot anchor the paths inside a macro call; write a \
+                constant or an anchored path (`crate::…`, `::…`)",
+            );
+        }
+        return Ok(expr);
+    }
+
+    /// Installs the anchor for [`anchor_path`] and [`anchor_type`].
+    pub(crate) fn enter(self) -> Anchored {
+        return Anchored {
+            previous: ANCHOR.replace(Some(self)),
+        };
+    }
+
+    /// Whether `path` needs `super::` to resolve from the module.
+    fn needs_super(
+        &self,
+        path: &Path,
+    ) -> bool {
+        if path.leading_colon.is_some() {
+            return false;
+        }
+        let Some(first) = path.segments.first()
+        else {
+            return false;
+        };
+        let name = first.ident.to_string();
+        let kept = ANCHORS.contains(&name.as_str())
+            || PRIMITIVES.contains(&name.as_str())
+            || Num::of(&name).is_some()
+            || PRELUDE.contains(&name.as_str())
+            || CRATES.contains(&name.as_str())
+            || self.bare.contains(&name);
+        return !kept;
+    }
+}
+
+/// `path` as the installed anchor writes it ([`Anchor::path`]); as written
+/// where none is installed (nothing is hidden).
+pub(crate) fn anchor_path(path: &Path) -> Path {
+    return ANCHOR.with_borrow(|anchor| {
+        return match anchor {
+            Some(anchor) => anchor.path(path),
+            None => path.clone(),
+        };
+    });
+}
+
+/// `ty` as the installed anchor writes it ([`Anchor::ty`]); as written
+/// where none is installed (nothing is hidden).
+pub(crate) fn anchor_type(ty: &Type) -> Type {
+    return ANCHOR.with_borrow(|anchor| {
+        return match anchor {
+            Some(anchor) => anchor.ty(ty),
+            None => ty.clone(),
+        };
+    });
+}
+
+/// `expr` as the installed anchor writes it ([`Anchor::expr`]), failing at
+/// a macro call; as written where none is installed (nothing is hidden).
+pub(crate) fn anchor_expr(expr: &Expr) -> syn::Result<Expr> {
+    return ANCHOR.with_borrow(|anchor| {
+        return match anchor {
+            Some(anchor) => anchor.expr(expr),
+            None => Ok(expr.clone()),
+        };
+    });
+}
+
+/// The type and const parameters of `generics`, by name: bare in the module.
+fn parameter_names(generics: &Generics) -> impl Iterator<Item = String> {
+    return generics.params.iter().filter_map(|it| {
+        return match it {
+            GenericParam::Type(it) => Some(it.ident.to_string()),
+            GenericParam::Const(it) => Some(it.ident.to_string()),
+            GenericParam::Lifetime(_) => None,
+        };
+    });
+}
+
+/// The visitor [`Anchor`] rewrites with; `call` is the first macro call met.
+struct Anchoring<'a> {
+    anchor: &'a Anchor,
+    call: Option<Span>,
+}
+
+impl<'a> Anchoring<'a> {
+    fn new(anchor: &'a Anchor) -> Self {
+        return Self { anchor, call: None };
+    }
+
+    /// Prefixes `super::` where `path` needs it; whether it did.
+    fn prefix(
+        &self,
+        path: &mut Path,
+    ) -> bool {
+        if !self.anchor.needs_super(path) {
+            return false;
+        }
+        let span = path.segments.first().map_or_else(Span::call_site, |it| {
+            return it.ident.span();
+        });
+        path.segments
+            .insert(0, PathSegment::from(Ident::new("super", span)));
+        return true;
+    }
+
+    /// A path behind an optional qualified self: `<T>::X` names an
+    /// associated item, which stays; `<T as Trait>::X` anchors `Trait`.
+    fn qualified(
+        &mut self,
+        qself: Option<&mut QSelf>,
+        path: &mut Path,
+    ) {
+        match qself {
+            None => self.visit_path_mut(path),
+            Some(qself) => {
+                self.visit_type_mut(&mut qself.ty);
+                if qself.position > 0 && self.prefix(path) {
+                    qself.position += 1;
+                }
+                syn::visit_mut::visit_path_mut(self, path);
+            }
+        }
+    }
+}
+
+impl VisitMut for Anchoring<'_> {
     fn visit_path_mut(
         &mut self,
         path: &mut Path,
     ) {
-        let anchored = path.leading_colon.is_some()
-            || path.segments.first().is_some_and(|it| {
-                return [
-                    "crate",
-                    "self",
-                    "super",
-                    "Self",
-                    "$crate",
-                ]
-                .iter()
-                .any(|anchor| it.ident == anchor);
-            })
-            || primitive(path).is_some()
-            || path.get_ident().is_some_and(|it| {
-                return [
-                    "bool",
-                    "char",
-                    "str",
-                ]
-                .iter()
-                .any(|ty| it == ty);
-            });
-        if !anchored {
-            self.imports = self.imports.max(Imports::Block);
-        }
+        self.prefix(path);
         syn::visit_mut::visit_path_mut(self, path);
     }
 
-    fn visit_expr_mut(
+    fn visit_type_path_mut(
         &mut self,
-        expr: &mut Expr,
+        it: &mut TypePath,
     ) {
-        if !matches!(expr, Expr::Lit(_)) {
-            self.opaque();
-        }
+        self.qualified(it.qself.as_mut(), &mut it.path);
     }
 
-    fn visit_type_macro_mut(
+    fn visit_expr_path_mut(
         &mut self,
-        _: &mut TypeMacro,
+        it: &mut ExprPath,
     ) {
-        self.opaque();
+        self.qualified(it.qself.as_mut(), &mut it.path);
     }
-}
 
-/// A caller's callback, resolved where its configuration was written: an
-/// expression-local glob import (`{ use super::*; check }`) wins over every
-/// generated name around the call, so the call's arguments keep their own.
-/// An anchored path, and a typekin item (`__`), stand as written.
-pub(crate) fn callback(path: &Path) -> TokenStream {
-    let generated = path
-        .segments
-        .first()
-        .is_some_and(|it| it.ident.to_string().starts_with("__"));
-    if generated || Imports::path(path) == Imports::None {
-        return quote! { #path };
+    fn visit_macro_mut(
+        &mut self,
+        it: &mut Macro,
+    ) {
+        self.call.get_or_insert_with(|| it.span());
     }
-    return quote! { ({ #GLOB #path }) };
+
+    fn visit_attribute_mut(
+        &mut self,
+        _: &mut Attribute,
+    ) {
+    }
+
+    fn visit_visibility_mut(
+        &mut self,
+        _: &mut Visibility,
+    ) {
+    }
 }
 
 fn is_punct(
@@ -478,10 +637,10 @@ fn is_path_separator(
 }
 
 /// Re-anchors paths for code that moves one module deeper: `self::x` becomes
-/// `super::x` and `super::x` becomes `super::super::x`. Other paths resolve
-/// through the module's `use super::*`. String literals are left alone, and
-/// so are visibilities (`pub(in …)`): each consumer re-anchors those for
-/// where its item lands ([`inner_visibility`]).
+/// `super::x` and `super::x` becomes `super::super::x`. Other paths are
+/// anchored where they are emitted ([`Anchor`]). String literals are left
+/// alone, and so are visibilities (`pub(in …)`): each consumer re-anchors
+/// those for where its item lands ([`inner_visibility`]).
 pub(crate) fn rewrite_child_paths(tokens: TokenStream) -> TokenStream {
     let tokens = tokens.into_iter().collect::<Vec<_>>();
     let mut result = Vec::with_capacity(tokens.len());
@@ -579,26 +738,55 @@ pub(crate) fn reexport(
     };
 }
 
+/// rustdoc resolves an item's intra-doc links in the module that declares
+/// it: whether one of `attrs` may hold one (a `[`, or a `#[doc]` that is
+/// no string literal).
+fn links<'a>(attrs: impl IntoIterator<Item = &'a Attribute>) -> bool {
+    return attrs.into_iter().any(|attr| {
+        if !attr.path().is_ident("doc") {
+            return false;
+        }
+        return match &attr.meta {
+            syn::Meta::NameValue(it) => match &it.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(text),
+                    ..
+                }) => text.value().contains('['),
+                _ => true,
+            },
+            _ => false,
+        };
+    });
+}
+
 /// Wraps `item` and its generated code `rest` in the private module, with
 /// `item` first, and re-exports each `(visibility, name)` at the call site.
+/// `links`: rustdoc reads the caller's names in the module, for the item's
+/// intra-doc links; builds never do.
 fn wrap(
     module: &Ident,
     exports: &[(Visibility, Ident)],
     item: TokenStream,
     rest: TokenStream,
-    imports: Imports,
+    links: bool,
 ) -> TokenStream {
     let exports = exports
         .iter()
         .map(|(visibility, export)| reexport(visibility, module, export));
-    let glob = (imports == Imports::Module).then_some(GLOB);
+    let docs = links.then(|| {
+        return quote! {
+            #[cfg(doc)]
+            #[allow(unused_imports)]
+            use super::*;
+        };
+    });
 
     return quote! {
         #[doc(hidden)]
         mod #module {
             #item
 
-            #glob
+            #docs
 
             #rest
         }
@@ -640,6 +828,7 @@ pub(crate) fn inner_visibility(declared: &Visibility) -> Visibility {
 pub(crate) trait Hideable: Parse + ToTokens {
     fn ident(&self) -> &Ident;
     fn visibility_mut(&mut self) -> &mut Visibility;
+    fn generics_mut(&mut self) -> &mut Generics;
     /// Its own attributes.
     fn attrs(&self) -> &[Attribute];
     /// Its fields' or variants' attributes.
@@ -656,6 +845,10 @@ impl Hideable for syn::ItemStruct {
 
     fn visibility_mut(&mut self) -> &mut Visibility {
         return &mut self.vis;
+    }
+
+    fn generics_mut(&mut self) -> &mut Generics {
+        return &mut self.generics;
     }
 
     fn attrs(&self) -> &[Attribute] {
@@ -680,6 +873,10 @@ impl Hideable for syn::ItemEnum {
         return &mut self.vis;
     }
 
+    fn generics_mut(&mut self) -> &mut Generics {
+        return &mut self.generics;
+    }
+
     fn attrs(&self) -> &[Attribute] {
         return &self.attrs;
     }
@@ -693,136 +890,130 @@ impl Hideable for syn::ItemEnum {
 
 /// A family's embedded marker tree (`tree = ...`).
 pub(crate) trait EmbeddedTree {
-    /// The tree's nodes for `owner`, declared with `visibility`.
-    /// `anchored`: the tree's paths were already re-anchored one module
-    /// deeper, as `hide_in` does.
+    /// The tree's items for an owner declared with `visibility`: `hidden`,
+    /// in the owner's module after the item, its nodes re-anchored one
+    /// module deeper and its caller paths anchored ([`Anchor`]); else beside
+    /// the owner, as written.
     fn embed(
         &self,
-        owner: &Ident,
         visibility: &Visibility,
-        anchored: bool,
-    ) -> syn::Result<TokenStream>;
+        hidden: bool,
+    ) -> syn::Result<Embedded>;
+}
+
+/// An embedded tree's items, and its nodes with their declared visibility,
+/// which a hidden owner re-exports and whose names its caller paths keep
+/// bare.
+pub(crate) struct Embedded {
+    pub(crate) items: TokenStream,
+    pub(crate) nodes: Vec<(Visibility, Ident)>,
 }
 
 /// How an annotated item and its generated code leave the macro: in place,
-/// or moved into the `hide_in` module with re-exports, followed by the
-/// embedded tree.
+/// or moved into the hidden module with re-exports, with the embedded tree
+/// after the item. While it lives, a hidden expansion's anchor is installed
+/// ([`anchor_path`], [`anchor_type`]).
 pub(crate) struct Envelope {
     module: Option<Ident>,
     declared: Visibility,
     /// Re-exported after the item's own name, in order.
     exports: Vec<(Visibility, Ident)>,
-    /// The item's own name, then every type-namespace item exported beside
-    /// it, for `check_beside`.
+    /// The item's own name, its carrier's, then every type-namespace item
+    /// exported beside it or declared beside its carrier, for
+    /// `check_beside`.
     beside: Vec<ItemName>,
-    tree: Option<TokenStream>,
-    /// How far the caller's names reach into the module; `Module` where
-    /// nothing is hidden, since the code then stands among them.
-    imports: Imports,
+    tree: Option<Embedded>,
+    /// The item's, its fields', or its variants' documentation may hold an
+    /// intra-doc link ([`links`]).
+    links: bool,
     /// The identifiers of the attribute and the item as written.
     written: Written,
+    /// The anchor, installed until the module is written; it keeps what
+    /// [`Self::export`] adds bare.
+    anchored: Option<Anchored>,
     /// Keep the naming policy installed until the re-exports are written.
     _readable: Option<Readable>,
 }
 
 impl Envelope {
+    /// Hidden: anchors the item's generic bounds and `where` clause, and
+    /// installs the anchor for everything emitted before [`Self::finish`],
+    /// with the item's generic parameters and the tree's nodes bare.
     pub(crate) fn new(
         cfg: &impl HideCfg,
-        item: &impl Hideable,
-        declared: &Visibility,
-    ) -> Self {
+        item: &mut impl Hideable,
+        tree: Option<&impl EmbeddedTree>,
+    ) -> syn::Result<Self> {
+        let declared = item.visibility_mut().clone();
         let mut written = cfg.written().clone();
         written.add(item.to_token_stream());
         let readable = cfg
             .human_readable()
             .then(|| Readable::enter(written.0.clone()));
         let module = cfg.hide_in().module_for(item.ident());
-        let imports = match module {
-            Some(_) => Imports::docs(
-                item.attrs().iter().chain(item.nested_attributes()),
-            ),
-            None => Imports::Module,
-        };
-        return Self {
+        let tree = tree
+            .map(|tree| tree.embed(&declared, module.is_some()))
+            .transpose()?;
+        let anchored = module.as_ref().map(|_| {
+            let nodes = tree.iter().flat_map(|it| &it.nodes);
+            let own = item.ident().to_string();
+            let anchor = Anchor::new(
+                parameter_names(item.generics_mut())
+                    .chain([own])
+                    .chain(nodes.map(|(_, it)| it.to_string())),
+            );
+            anchor.generics(item.generics_mut());
+            return anchor.enter();
+        });
+        let links = links(item.attrs().iter().chain(item.nested_attributes()));
+        return Ok(Self {
             module,
-            declared: declared.clone(),
+            declared,
             exports: Vec::new(),
-            beside: vec![ItemName::derived(item.ident().clone())],
-            tree: None,
-            imports,
+            beside: vec![
+                ItemName::derived(item.ident().clone()),
+                // Every family's names table names the carrier so.
+                ItemName::derived(Ident::new(
+                    &items_name(&item.ident().unraw().to_string()),
+                    item.ident().span(),
+                )),
+            ],
+            tree,
+            links,
             written,
+            anchored,
             _readable: readable,
-        };
+        });
     }
 
-    /// How the implementation writes generated bindings, installed while it
-    /// is emitted, once the caller's names are settled ([`Self::callers`],
-    /// [`Self::imports`]). Where no caller name reaches the module (`None`,
-    /// `Block`), bindings are released, except where their names are
-    /// taken: by an identifier of the attribute or the item as written (or
-    /// one written `__name`), by the item, or by a name exported beside it
-    /// so far ([`Self::export`], [`Self::lit_definition`]); the names
-    /// exported later are the derived error, parse error, and value names,
-    /// which no binding takes. Where the module imports the caller's names
-    /// (`Module`), and where nothing is hidden, they stay reserved.
+    /// How the implementation writes generated names, installed before any
+    /// is written. Hidden, they are released, since no caller name reaches
+    /// the module, except where their names are taken: by an identifier of
+    /// the attribute or the item as written (or one written `__name`), its
+    /// generic parameters among them, by the item, its carrier, a tree
+    /// node, or a type exported beside it so far ([`Self::export`],
+    /// [`Self::carrier`]). The names exported later are the derived error
+    /// names, which end in `Error` as no generated name does, the text
+    /// literal proof, which keeps its `__`, and the literal macro's
+    /// ([`Self::lit_definition`]), which lives in the macro namespace,
+    /// where no generated name stands. Where nothing is hidden, the code
+    /// stands among the caller's names, and they stay reserved.
     pub(crate) fn emission(&self) -> Emission {
-        if !self.is_hidden() || self.imports == Imports::Module {
+        if !self.is_hidden() {
             return Emission::reserve();
         }
-        let names = self.written.0.iter();
+        let names = self.written.0.iter().cloned();
         let exports = self.exports.iter().map(|(_, it)| it.to_string());
         let beside = self.beside.iter().map(|it| it.name.to_string());
-        let mut taken = names.cloned().chain(exports).chain(beside).set();
+        let nodes = self.tree.iter().flat_map(|it| &it.nodes);
+        let nodes = nodes.map(|(_, it)| it.to_string());
+        let mut taken = names.chain(exports).chain(beside).chain(nodes).set();
         let released = taken
             .iter()
-            .filter_map(|it| reserved(it).map(str::to_owned))
+            .filter_map(|it| generated_name(it).map(str::to_owned))
             .vec();
         taken.extend(released);
         return Emission::release(taken);
-    }
-
-    /// Lets the caller's names reach as far as `imports` says, at least.
-    pub(crate) fn imports(
-        &mut self,
-        imports: Imports,
-    ) {
-        self.imports = self.imports.max(imports);
-    }
-
-    /// Lets the caller's names `callers` reach into the module.
-    pub(crate) fn callers(
-        &mut self,
-        callers: Callers,
-    ) {
-        self.imports = self.imports.max(callers.imports);
-    }
-
-    /// The items `emit` writes in a `const _` scope under `lints`
-    /// ([`Imports::scope`]).
-    pub(crate) fn scope(
-        &self,
-        lints: &[ScopeLint],
-        emit: impl FnOnce() -> syn::Result<TokenStream>,
-    ) -> syn::Result<TokenStream> {
-        return self.imports.scope(lints, emit);
-    }
-
-    /// What `write` writes for a scope ([`Self::scope`]) before the scope
-    /// is written, under each setting the scope is written under: bitflag's
-    /// and packed's own items, written before their integral core takes
-    /// the configuration they read.
-    pub(crate) fn prewrite<T>(
-        &self,
-        write: impl Fn() -> T,
-    ) -> Prewritten<T> {
-        let reserved = (self.imports == Imports::Block).then(|| {
-            let _reserve = Emission::reserve();
-            return write();
-        });
-        return Prewritten {
-            reserved,
-            current: write(),
-        };
     }
 
     pub(crate) fn is_hidden(&self) -> bool {
@@ -843,21 +1034,14 @@ impl Envelope {
         };
     }
 
-    /// Hidden: re-anchors nested visibilities. Always: expands the embedded
-    /// tree.
+    /// Hidden: re-anchors nested visibilities.
     pub(crate) fn prepare(
-        &mut self,
+        &self,
         item: &mut impl Hideable,
-        tree: Option<&impl EmbeddedTree>,
-    ) -> syn::Result<()> {
+    ) {
         if self.is_hidden() {
             item.rewrite_nested_visibility();
         }
-        let anchored = self.is_hidden();
-        self.tree = tree
-            .map(|tree| tree.embed(item.ident(), &self.declared, anchored))
-            .transpose()?;
-        return Ok(());
     }
 
     /// Re-exports `item` with `visibility` after the item, failing at the
@@ -869,7 +1053,23 @@ impl Envelope {
         item: ItemName,
     ) -> syn::Result<()> {
         check_beside(&self.beside[0].name, &self.beside, &item)?;
+        if let Some(anchored) = &self.anchored {
+            anchored.declare(&item.name);
+        }
         self.exports.push((visibility, item.name.clone()));
+        self.beside.push(item);
+        return Ok(());
+    }
+
+    /// Declares `name`, the carrier of another type the declaration
+    /// generates (a bitflag's value type), beside the item, unexported,
+    /// failing as [`Self::export`] fails.
+    pub(crate) fn carrier(
+        &mut self,
+        name: Ident,
+    ) -> syn::Result<()> {
+        let item = ItemName::derived(name);
+        check_beside(&self.beside[0].name, &self.beside, &item)?;
         self.beside.push(item);
         return Ok(());
     }
@@ -891,8 +1091,9 @@ impl Envelope {
     }
 
     /// In place: the attributed item, the tree, then the implementation.
-    /// Hidden: the item, re-anchored one module deeper, and the
-    /// implementation in the module, then the re-exports and the tree.
+    /// Hidden: the item, re-anchored one module deeper, the tree, and the
+    /// implementation in the module, then the re-exports: the item, what
+    /// [`Self::export`] added, and the tree's nodes.
     pub(crate) fn finish(
         self,
         attributes: TokenStream,
@@ -900,7 +1101,7 @@ impl Envelope {
         implementation: TokenStream,
     ) -> TokenStream {
         let _outside = Emission::reserve();
-        let tree = &self.tree;
+        let tree = self.tree.as_ref().map(|it| &it.items);
         let Some(module) = &self.module
         else {
             return quote! {
@@ -915,17 +1116,19 @@ impl Envelope {
         *item.visibility_mut() = inner_visibility(&self.declared);
         let mut exports = vec![(self.declared.clone(), item.ident().clone())];
         exports.extend(self.exports);
-        let wrapped = wrap(
+        exports
+            .extend(self.tree.iter().flat_map(|it| it.nodes.iter().cloned()));
+        return wrap(
             module,
             &exports,
             quote! { #attributes #item },
-            implementation,
-            self.imports,
+            quote! {
+                #tree
+
+                #implementation
+            },
+            self.links,
         );
-        return quote! {
-            #wrapped
-            #tree
-        };
     }
 }
 
@@ -942,22 +1145,4 @@ where
     let attr = parse_attr(rewrite_child_paths(attr))?;
     let item = syn::parse2::<I>(rewrite_child_paths(item))?;
     return Ok((attr, item));
-}
-
-/// Code written ahead for a scope ([`Envelope::prewrite`]): with reserved
-/// bindings where the scope holds the glob import, and under the
-/// expansion's setting.
-pub(crate) struct Prewritten<T> {
-    reserved: Option<T>,
-    current: T,
-}
-
-impl<T> Prewritten<T> {
-    /// The code as the setting in force writes it.
-    pub(crate) fn get(&self) -> &T {
-        return match (&self.reserved, releasing()) {
-            (Some(reserved), false) => reserved,
-            _ => &self.current,
-        };
-    }
 }

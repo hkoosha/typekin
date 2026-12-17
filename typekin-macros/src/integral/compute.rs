@@ -104,7 +104,7 @@ pub(crate) enum Placement {
     /// either way, and the runtime's validation of a clamped value folds.
     RuntimeDefault,
     /// Under the runtime, an override with the inline body, per declared
-    /// right-hand type: a proof (`_proven`) or a removed check
+    /// right-hand type: a proof (`proven`) or a removed check
     /// (`check_free`) makes the regular or the checked body the domain's.
     RuntimeOverride,
 }
@@ -114,7 +114,7 @@ pub(crate) enum Placement {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SlotProofs {
     /// The regular form's `Self` result is valid (`slot_proven`): it builds
-    /// through `_proven`.
+    /// through `proven`.
     pub(crate) regular: bool,
     /// The checked form's `Self` result is valid (`checked_slot_proven`).
     pub(crate) checked: bool,
@@ -222,7 +222,7 @@ impl Maker {
     /// it panics as that arithmetic does, and its result fails unless the
     /// type is unvalidated, a proof shows the result valid, or the slot
     /// produces its output from the raw result, which no `Self` validates.
-    /// Under `checked` every operator reports through `_or_err` (a raw
+    /// Under `checked` every operator reports through `or_err` (a raw
     /// `produce`: its missing result), so each counts as failing. A
     /// forward's failure is `forward_fails`, and it panics
     /// as its row says. A fold is a float's: it never panics and no proof
@@ -356,7 +356,7 @@ impl Maker {
     /// Whether a form can panic that computes a body which `computes` says
     /// can and builds `Self` from the result as `translation` says: in the
     /// computation, on an invalid value (`Unwrap`), or in the storage's
-    /// write test, which `_or_err` (a body that `fails`, passed on) can
+    /// write test, which `or_err` (a body that `fails`, passed on) can
     /// join to its rejection. A proof's `debug_assert!` does not count.
     pub(crate) fn form_panics(
         &self,

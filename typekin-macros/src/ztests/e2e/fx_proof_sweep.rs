@@ -1,7 +1,7 @@
 use crate::*;
 
 /// The generated operators of `u8` and `i8` wrappers over every operand
-/// pair, run by `test_asserted`: with debug assertions on, so `_proven`'s
+/// pair, run by `test_asserted`: with debug assertions on, so `proven`'s
 /// `debug_assert!` sees every result a proof lets through, and overflow
 /// checks off, so `int` wraps as a release build does.
 pub(crate) const PROOF_SWEEP: Fixture = Fixture {
@@ -203,7 +203,7 @@ pub fn every_operator<T, R>(
 };
 
 /// The negative control: an operand outside the domain, which a proof
-/// assumes it never sees, makes `_proven`'s `debug_assert!` fail the sweep,
+/// assumes it never sees, makes `proven`'s `debug_assert!` fail the sweep,
 /// and `+` wraps.
 pub(crate) const SWEEP_CONTROL: Case = Case {
     name: "sweep_control",

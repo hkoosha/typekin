@@ -209,7 +209,7 @@ mod tests {
         let expansion = expansion.unwrap();
 
         assert!(
-            !expansion.contains("__typekin_lit_"),
+            !expansion.contains("const fn lit_"),
             "{config}: {expansion}"
         );
     }

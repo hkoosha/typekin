@@ -105,24 +105,24 @@ pub(crate) const WITHIN: Engine = Engine {
         by `(residue, lo)`.",
     source: include_str!("../../domain/within_const.rs"),
     prefixes: &[
-        "__typekin_within_",
-        "__TypekinWithin",
+        "within_",
+        "Within",
     ],
-    exact: &[("__TypekinWithin", "Verdict")],
+    exact: &[("WithinVerdict", "Verdict")],
     public: &[
-        "__TypekinWithinValue",
-        "__TypekinWithinPiece",
-        "__TypekinWithinForm",
-        "__TypekinWithinPair",
+        "WithinValue",
+        "WithinPiece",
+        "WithinForm",
+        "WithinPair",
     ],
     sections: &[
         Section {
             part: Part::Messages,
             heading: "Messages",
             public: &[
-                "__typekin_within_refute",
-                "__typekin_within_explain",
-                "__typekin_within_refute_pair",
+                "within_refute",
+                "within_explain",
+                "within_refute_pair",
             ],
         },
         Section {
@@ -134,18 +134,18 @@ pub(crate) const WITHIN: Engine = Engine {
             part: Part::Subset,
             heading: "Subset check",
             public: &[
-                "__TypekinWithin",
-                "__typekin_within_subset",
+                "WithinVerdict",
+                "within_subset",
             ],
         },
         Section {
             part: Part::Closure,
             heading: "Closure by enumeration",
             public: &[
-                "__TypekinWithinOp",
-                "__TypekinWithinPolicy",
-                "__TypekinWithinOperand",
-                "__typekin_within_closed",
+                "WithinOp",
+                "WithinPolicy",
+                "WithinOperand",
+                "within_closed",
             ],
         },
     ],
@@ -158,27 +158,27 @@ pub(crate) const RESCALE: Engine = Engine {
         hull. Values are two's-complement bits in a `u128`.",
     source: include_str!("../../integral/rescale_const.rs"),
     prefixes: &[
-        "__typekin_rescale_",
-        "__TypekinRescale",
+        "rescale_",
+        "Rescale",
     ],
-    exact: &[("__typekin_rescale", "map")],
+    exact: &[("rescale", "map")],
     public: &[],
     sections: &[
         Section {
             part: Part::Hull,
             heading: "Hull",
             public: &[
-                "__TypekinRescaleHull",
-                "__TypekinRescalePiece",
-                "__typekin_rescale_hull",
+                "RescaleHull",
+                "RescalePiece",
+                "rescale_hull",
             ],
         },
         Section {
             part: Part::Map,
             heading: "Map",
             public: &[
-                "__TypekinRescaleRound",
-                "__typekin_rescale",
+                "RescaleRound",
+                "rescale",
             ],
         },
     ],
@@ -192,8 +192,8 @@ impl Engine {
     }
 
     /// `name` as the runtime calls it, for a public item; `None` for
-    /// anything else, which keeps its name: a private helper's prefix keeps
-    /// it apart from the locals of the same word.
+    /// anything else, which keeps its name: a private helper's engine prefix
+    /// (`within_less`) keeps it apart from the public items of the word.
     pub(crate) fn runtime(
         &self,
         name: &str,

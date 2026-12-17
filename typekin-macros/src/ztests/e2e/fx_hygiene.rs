@@ -1904,3 +1904,142 @@ pub(crate) mod engine_scope {
         pub(crate) struct Permille(u16);
     }
 }
+
+/// Caller items named like the names typekin writes without `__` inside the
+/// hidden module (`Seal`, `Make`, `Token`, `AddRhs`, `T`, the bindings
+/// `value` and `raw`, a proof engine's `WithinValue`) beside wrappers whose
+/// attribute and item name none of them: no caller name reaches the module,
+/// so the generated names meet none of them.
+pub(crate) mod caller_items {
+    pub(crate) mod integral {
+        pub(crate) trait Seal {}
+        pub(crate) trait Make {}
+        pub(crate) struct Token;
+        pub(crate) trait AddRhs {}
+        pub(crate) struct T;
+        pub(crate) const value: u8 = 3;
+        pub(crate) static raw: u8 = 3;
+
+        #[typekin::integral(
+            domain = 1..=100,
+            with = [serde, rt],
+            friend = _(u8) -> Math,
+        )]
+        pub(crate) struct Level(u8);
+    }
+
+    pub(crate) mod checked {
+        pub(crate) trait Seal {}
+        pub(crate) trait Make {}
+        pub(crate) struct Token;
+        pub(crate) trait AddRhs {}
+        pub(crate) struct T;
+        pub(crate) const value: u8 = 3;
+        pub(crate) static raw: u8 = 3;
+
+        #[typekin::integral(
+            profile = checked,
+            domain = 1..=100,
+            with = serde,
+            friend = _(u8) -> Math,
+        )]
+        pub(crate) struct Level(u8);
+    }
+
+    pub(crate) mod float {
+        pub(crate) trait Seal {}
+        pub(crate) trait Make {}
+        pub(crate) struct Token;
+        pub(crate) trait AddRhs {}
+        pub(crate) struct T;
+        pub(crate) const value: u8 = 3;
+        pub(crate) static raw: u8 = 3;
+
+        #[typekin::float(
+            domain = 0.0..=1.0,
+            with = serde,
+            friend = _(f32) -> Math,
+        )]
+        pub(crate) struct Level(f64);
+    }
+
+    pub(crate) mod within {
+        pub(crate) trait Seal {}
+        pub(crate) trait Make {}
+        pub(crate) struct Token;
+        pub(crate) struct WithinValue;
+        pub(crate) const value: u8 = 3;
+        pub(crate) static raw: u8 = 3;
+
+        #[typekin::integral(
+            domain = 1..=200,
+            friend = _(super::integral::Level) -> Within,
+        )]
+        pub(crate) struct Wide(u16);
+    }
+
+    pub(crate) mod nominal {
+        pub(crate) trait Seal {}
+        pub(crate) trait Make {}
+        pub(crate) struct Token;
+        pub(crate) trait AddRhs {}
+        pub(crate) struct T;
+        pub(crate) const value: u8 = 3;
+        pub(crate) static raw: u8 = 3;
+
+        #[typekin::nominal(with = serde)]
+        pub(crate) struct Level(u16);
+    }
+
+    pub(crate) mod bitflag {
+        pub(crate) trait Seal {}
+        pub(crate) trait Make {}
+        pub(crate) struct Token;
+        pub(crate) trait AddRhs {}
+        pub(crate) struct T;
+        pub(crate) const value: u8 = 3;
+        pub(crate) static raw: u8 = 3;
+
+        #[typekin::bitflag(repr = u8, serde = auto)]
+        pub(crate) enum Level {
+            Read = 1,
+            Write = 2,
+        }
+    }
+
+    pub(crate) mod packed {
+        pub(crate) trait Seal {}
+        pub(crate) trait Make {}
+        pub(crate) struct Token;
+        pub(crate) trait AddRhs {}
+        pub(crate) struct T;
+        pub(crate) const value: u8 = 3;
+        pub(crate) static raw: u8 = 3;
+
+        #[typekin::packed(repr = u16)]
+        pub(crate) struct Rgb {
+            #[bits(0..8)]
+            pub(crate) r: u8,
+            #[bits(8..16)]
+            pub(crate) g: u8,
+        }
+    }
+
+    pub(crate) mod text {
+        pub(crate) trait Seal {}
+        pub(crate) trait Make {}
+        pub(crate) struct Token;
+        pub(crate) trait AddRhs {}
+        pub(crate) struct T;
+        pub(crate) const value: u8 = 3;
+        pub(crate) static raw: u8 = 3;
+
+        pub(crate) fn is_slug(text: &str) -> bool {
+            return !text.is_empty()
+                && text.bytes().all(|byte| byte.is_ascii_lowercase());
+        }
+
+        #[typekin::text(valid = is_slug, with = serde)]
+        pub(crate) struct Level(String);
+    }
+}

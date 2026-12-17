@@ -18,7 +18,6 @@ use quote::{
     format_ident,
 };
 use syn::ext::IdentExt as _;
-use syn::parse_quote;
 
 use crate::integral::cfg::Round;
 use crate::integral::flags::IntegralName;
@@ -189,12 +188,12 @@ impl Maker {
             .filter(|(_, it)| it.domain_primitive().is_none());
         let forced = match self.target.has_generics() {
             false => {
-                let target = self.target.ty();
+                let items = &self.ctx.items;
                 let names = wrappers.map(|(index, _)| {
                     self.ctx.names.get(IntegralName::RescaleHulls(index))
                 });
                 quote! {
-                    #(const _: (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) = <#target>::#names;)*
+                    #(const _: (::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128, ::core::primitive::u128) = #items::#names;)*
                 }
             }
             true => wrappers
@@ -219,7 +218,7 @@ impl Maker {
         };
     }
 
-    /// `__TYPEKIN_RESCALE_{n}`, per `Rescale` friend: its source hull and
+    /// `RESCALE_{n}`, per `Rescale` friend: its source hull and
     /// the target's, `(source least, source span, target least, target
     /// span)` as two's-complement bits, per pointer width.
     pub(crate) fn make_rescale_hulls(&self) -> TokenStream {
@@ -273,25 +272,25 @@ impl Maker {
                 hull_tokens(source.bounds_for_pointer_width(width));
             return quote! { (#lo, #span) };
         }
-        let names = &self.ctx.names;
-        let form = names.get(IntegralName::WithinForm);
-        let why = names.get(IntegralName::WithinNoForm);
+        let source = friend.domain_source_path();
+        let form = self.published(&source, IntegralName::WithinForm);
+        let why = self.published(&source, IntegralName::WithinNoForm);
         let ty = self.target.ident.unraw();
         let domain = spelled(path);
         let cannot = format!("cannot rescale {} onto {ty}: ", friend.spelled());
         let holes = format!("the domain of {domain} is not one interval");
         let point = format!("the domain of {domain} holds a single value");
         return quote! {
-            match __typekin_rescale_hull(<#path>::#form) {
-                __TypekinRescaleHull::Interval(__lo @ _, __span @ _) => (__lo, __span),
-                __TypekinRescaleHull::Opaque => {
-                    __typekin_within_explain(#cannot, <#path>::#why)
+            match rescale_hull(#form) {
+                RescaleHull::Interval(__lo @ _, __span @ _) => (__lo, __span),
+                RescaleHull::Opaque => {
+                    within_explain(#cannot, #why)
                 }
-                __TypekinRescaleHull::Holes => {
-                    __typekin_within_explain(#cannot, #holes)
+                RescaleHull::Holes => {
+                    within_explain(#cannot, #holes)
                 }
-                __TypekinRescaleHull::Point => {
-                    __typekin_within_explain(#cannot, #point)
+                RescaleHull::Point => {
+                    within_explain(#cannot, #point)
                 }
             }
         };
@@ -300,7 +299,7 @@ impl Maker {
     /// How `friend`'s `make` rescales: its domain source's raw value (a
     /// `via` friend converts into its `via` type with `Into` first) as
     /// two's-complement bits, mapped onto the target's hull, then built
-    /// through `_rescaled`. Where the storage tests its hull on release
+    /// through `rescaled`. Where the storage tests its hull on release
     /// writes (`StoragePlan::tests_hull_on_write`), the map's steps are clamped to the
     /// target's span: they never exceed it, and the clamp shows the
     /// optimizer that the value lies in the hull, so the test and its panic
@@ -313,7 +312,7 @@ impl Maker {
         friend: &Friend,
     ) -> RescaleMake {
         let el = &self.el;
-        let target = self.target.ty();
+        let items = &self.ctx.items;
         let index = self.rescale_index(friend);
         let names = &self.ctx.names;
         let hulls = names.get(IntegralName::RescaleHulls(index));
@@ -321,15 +320,14 @@ impl Maker {
             self.domain_source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
         let round = match self.round() {
-            Round::HalfAway => quote! { __TypekinRescaleRound::HalfAway },
-            Round::Floor => quote! { __TypekinRescaleRound::Floor },
-            Round::Ceil => quote! { __TypekinRescaleRound::Ceil },
+            Round::HalfAway => quote! { RescaleRound::HalfAway },
+            Round::Floor => quote! { RescaleRound::Floor },
+            Round::Ceil => quote! { RescaleRound::Ceil },
         };
         let rescaled = names.get(IntegralName::RescaledFn);
-        let constructor =
-            self.target.qualify_path(&parse_quote! { Self::#rescaled });
+        let constructor = quote! { #items::#rescaled };
         let map = quote! {
-            __typekin_rescale(
+            rescale(
                 #value,
                 (__hulls.0, __hulls.1),
                 (__hulls.2, __hulls.3),
@@ -367,7 +365,7 @@ impl Maker {
         return RescaleMake {
             raw: quote! {
                 {
-                    let __hulls = <#target>::#hulls;
+                    let __hulls = #items::#hulls;
                     let __bits: ::core::primitive::u128 = { #bits };
                     __bits as #el
                 }
@@ -426,7 +424,7 @@ impl Maker {
         );
     }
 
-    /// The constructor of rescaled values (`_rescaled`): no validation,
+    /// The constructor of rescaled values (`rescaled`): no validation,
     /// which a `debug_assert!` still checks.
     pub(crate) fn make_rescaled(&self) -> TokenStream {
         if self.rescale.is_empty() {

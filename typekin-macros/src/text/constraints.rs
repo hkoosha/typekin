@@ -41,6 +41,7 @@ use crate::domain::syntax::{
     Node,
     Test,
 };
+use crate::zmachinery::zz_hide::anchor_type;
 use crate::zmachinery::zz_lib::{
     self as zz,
     Key,
@@ -624,14 +625,19 @@ impl Parsed {
         &self,
         text: &TokenStream,
     ) -> TokenStream {
-        let ty = &self.ty;
+        let ty = self.anchored();
         return quote! { <#ty as ::core::str::FromStr>::from_str(#text) };
     }
 
     /// `<T as FromStr>::Err`.
     pub(crate) fn error(&self) -> TokenStream {
-        let ty = &self.ty;
+        let ty = self.anchored();
         return quote! { <#ty as ::core::str::FromStr>::Err };
+    }
+
+    /// `T` as the code names it ([`anchor_type`]).
+    pub(crate) fn anchored(&self) -> Type {
+        return anchor_type(&self.ty);
     }
 }
 
@@ -1128,10 +1134,11 @@ impl Constraints {
 
     /// The declarative conjuncts on `value`, a `&str` whose characters
     /// before the byte offset `from` are known to pass: the length, then
-    /// no rejected character from `from` on.
+    /// no rejected character from `from` on. `scan` is the path of
+    /// `scan_fns`' scan.
     pub(crate) fn declared_conditions(
         &self,
-        scan: &Ident,
+        scan: &TokenStream,
         value: &TokenStream,
         from: &TokenStream,
     ) -> Vec<TokenStream> {
@@ -1141,7 +1148,7 @@ impl Constraints {
             .map(|it| it.condition(&quote! { (#value).len() }));
         let characters = self.accepted().map(|_| {
             return quote! {
-                ::core::option::Option::is_none(&Self::#scan(#value, #from))
+                ::core::option::Option::is_none(&#scan(#value, #from))
             };
         });
         return length.into_iter().chain(characters).collect();
@@ -1160,10 +1167,11 @@ impl Constraints {
     /// Statements that check `value`, a `&str` whose characters before
     /// the byte offset `from` are known to pass, in order (length,
     /// characters from `from` on, `parsed`) and return `fail(rejection)`
-    /// at the first rejection. `scan` and `report` are `scan_fns`'.
+    /// at the first rejection. `scan` and `report` are the paths of
+    /// `scan_fns`'.
     pub(crate) fn rejections(
         &self,
-        (scan, report): (&Ident, &Ident),
+        (scan, report): (&TokenStream, &TokenStream),
         value: &TokenStream,
         from: &TokenStream,
         fail: impl Fn(Rejection) -> TokenStream,
@@ -1206,8 +1214,8 @@ impl Constraints {
                 [] => unreachable!("a character constraint is present"),
             };
             return quote! {
-                if let ::core::option::Option::Some(__offset @ _) = Self::#scan(#value, #from) {
-                    let __found = Self::#report(#value, __offset);
+                if let ::core::option::Option::Some(__offset @ _) = #scan(#value, #from) {
+                    let __found = #report(#value, __offset);
                     return #failed;
                 }
             };
@@ -1236,7 +1244,7 @@ impl Constraints {
     }
 
     /// The inclusive length bounds a text's values have, as published in
-    /// `TEXT_LENGTH: (u64, u64)`: a bound above a 32-bit `usize::MAX`
+    /// `text_length() -> (u64, u64)`: a bound above a 32-bit `usize::MAX`
     /// stays as written.
     pub(crate) fn published_length(&self) -> TokenStream {
         let (lo, hi) = match &self.len {
@@ -1256,7 +1264,7 @@ impl Constraints {
     }
 
     /// The characters a text's values hold, as published in
-    /// `__TYPEKIN_TEXT_V1_CHARS: &[(u32, u32)]`.
+    /// `text_chars() -> &[(u32, u32)]`.
     pub(crate) fn published_chars(&self) -> TokenStream {
         return self
             .accepted()

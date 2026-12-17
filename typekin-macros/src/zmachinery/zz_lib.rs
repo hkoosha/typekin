@@ -549,7 +549,7 @@ pub(crate) enum ScopeLint {
     /// `?` cannot write in a `const fn` on the `rust-version`.
     QuestionMark,
     /// A generated function may share its name with a type the caller
-    /// named (`make`, `_make`); the name is typekin's, the type's is theirs.
+    /// named (`make`, `or_panic`); the name is typekin's, the type's is theirs.
     SelfNamedConstructors,
     /// Code `with = nightly` asks for uses items stable after the
     /// `rust-version`; it compiles on nightly only, and the `rust-version`
@@ -653,21 +653,6 @@ pub(crate) fn unsafe_block(
     return quote_spanned! { span=> unsafe { #body } };
 }
 
-/// `unsafe impl #generics #path for #ty #where_clause {}`, every token
-/// typekin writes at `span`, the annotated type's name, as `unsafe_block`
-/// writes its block: the `unsafe_code` lint reports the impl there.
-pub(crate) fn unsafe_impl(
-    span: Span,
-    generics: &TokenStream,
-    path: TokenStream,
-    ty: &impl ToTokens,
-    where_clause: &TokenStream,
-) -> TokenStream {
-    return quote_spanned! { span=>
-        unsafe impl #generics #path for #ty #where_clause {}
-    };
-}
-
 /// `::core::panic!` with `message`, a literal built at expansion, as a
 /// format string with its braces escaped: the code is the code of a
 /// literal `panic!`, which `"{}"` with an argument is not. The invocation
@@ -717,10 +702,10 @@ pub(crate) fn fail_on_none(
 /// already names the operation's line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Failure {
-    /// Validation rejected a raw value on ingress (`_or_panic`).
+    /// Validation rejected a raw value on ingress (`or_panic`).
     Value,
     /// Validation rejected the result of a named operation
-    /// (`_result_or_panic`).
+    /// (`result_or_panic`).
     Result,
     /// Validation rejected `map`'s value.
     Map,
@@ -1513,10 +1498,6 @@ pub(crate) struct ValidationCfg {
     non_zero: bool,
     /// The value type `resolve` typed the domains for, once it has.
     subject: Option<Num>,
-    /// The callbacks resolve through an expression-local import
-    /// (`zz_hide::callback`): the code is hidden and no generic parameter
-    /// must win over a caller's item.
-    isolated: bool,
 }
 
 /// `refine = SET`, or `refine = [domain = SET, valid = CALLBACKS]`: the
@@ -1571,28 +1552,15 @@ impl Parse for Refine {
 }
 
 impl ValidationCfg {
-    /// Calls each callback through an expression-local import from here
-    /// on ([`crate::zmachinery::zz_hide::callback`]).
-    pub(crate) fn isolate_callbacks(&mut self) {
-        self.isolated = true;
-        if let Some(api) = &mut self.api {
-            api.isolate_callbacks();
-        }
-    }
-
-    /// The call of `callback` on `value`.
+    /// The call of `callback` on `value`, anchored where the code is
+    /// hidden ([`crate::zmachinery::zz_hide::anchor_path`]).
     pub(crate) fn call(
         &self,
         callback: &Path,
         value: &TokenStream,
     ) -> TokenStream {
-        return match self.isolated {
-            true => {
-                let callback = crate::zmachinery::zz_hide::callback(callback);
-                quote! { #callback(#value) }
-            }
-            false => quote! { #callback(#value) },
-        };
+        let callback = crate::zmachinery::zz_hide::anchor_path(callback);
+        return quote! { #callback(#value) };
     }
 
     /// `callbacks` as a validation of `value` without a domain.
@@ -1625,7 +1593,7 @@ impl ValidationCfg {
     }
 
     /// `emit` as one call of `function` on `value`: the owner's function
-    /// holding the validation (integral's `__is_valid`), so that each
+    /// holding the validation (integral's `is_valid`), so that each
     /// constructor does not repeat it. Nothing to check without validation.
     pub(crate) fn emit_call(
         &self,

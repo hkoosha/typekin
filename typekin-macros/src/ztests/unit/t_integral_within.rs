@@ -158,7 +158,7 @@ mod primitives {
         let expansion = expanded(config, "pub struct Byte(u16);");
 
         assert!(
-            !expansion.contains("__TYPEKIN_WITHIN_PROOF_"),
+            !expansion.contains("WITHIN_PROOF_"),
             "{config}: {expansion}"
         );
     }
@@ -209,7 +209,7 @@ mod primitives {
         let expansion = expanded(config, "pub struct Odd(u16);");
 
         assert!(
-            expansion.contains("const __TYPEKIN_WITHIN_PROOF_0 : () ="),
+            expansion.contains("const WITHIN_PROOF_0 : () ="),
             "{config}: {expansion}"
         );
     }
@@ -253,12 +253,15 @@ mod tokens {
     fn make_constructs_through_the_proven_constructor() {
         let config = "domain = ..=255, friend = _(Percent) -> Within";
         let expansion = expanded(config, "pub struct Byte(u16);");
-        let start = expansion.find("impl __Make for Percent").unwrap();
+        let start = expansion.find("impl Make for super :: Percent").unwrap();
         let rest = &expansion[start + 1..];
         let make = &rest[..rest.find(" impl ").unwrap_or(rest.len())];
 
-        assert!(make.contains("return Byte :: _within (__raw) ;"), "{make}");
-        assert!(!make.contains("_or_panic"), "{make}");
+        assert!(
+            make.contains("return self :: ByteItems :: within (raw) ;"),
+            "{make}"
+        );
+        assert!(!make.contains("or_panic"), "{make}");
     }
 
     #[test]
@@ -267,7 +270,7 @@ mod tokens {
         let expansion = expanded(config, "pub struct Byte(u16);");
 
         assert!(
-            expansion.contains("const fn __typekin_within_subset"),
+            expansion.contains("const fn within_subset"),
             "{config}: {expansion}"
         );
     }
@@ -278,11 +281,11 @@ mod tokens {
         let expansion = expanded(config, "pub struct Byte(u16);");
 
         assert!(
-            expansion.contains("const fn __typekin_within_refute"),
+            expansion.contains("const fn within_refute"),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains("__typekin_within_subset"),
+            !expansion.contains("within_subset"),
             "{config}: {expansion}"
         );
     }
@@ -308,11 +311,11 @@ mod tokens {
         let expansion = expanded(config, "pub struct Positive(u16);");
         let body = body_from(
             &expansion,
-            "fn _within (__raw : :: core :: primitive :: u16) -> Self",
+            "fn within (raw : :: core :: primitive :: u16) -> Positive",
         );
 
         assert!(body.contains(":: core :: debug_assert !"), "{body}");
-        assert!(body.contains("NonZeroU16 :: new (__raw)"), "{body}");
+        assert!(body.contains("NonZeroU16 :: new (raw)"), "{body}");
         assert!(!body.contains("unsafe"), "{body}");
     }
 
@@ -323,7 +326,7 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "const _ : () = < Byte > :: __TYPEKIN_WITHIN_PROOF_0 ;"
+                "const _ : () = self :: ByteItems :: WITHIN_PROOF_0 ;"
             ),
             "{config}: {expansion}"
         );
@@ -336,12 +339,12 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "let () = < Byte < D > > :: __TYPEKIN_WITHIN_PROOF_0 ;"
+                "let () = self :: ByteItems :: < D > :: WITHIN_PROOF_0 ;"
             ),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains(":: __TYPEKIN_WITHIN_PROOF_0 ; const"),
+            !expansion.contains(":: WITHIN_PROOF_0 ; const"),
             "{config}: {expansion}"
         );
     }
@@ -353,13 +356,13 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "pub const WITHIN_FORM : :: core :: option :: \
+                "pub const fn within_form (& self) -> :: core :: option :: \
                 Option < (:: core :: primitive :: u128 , & 'static [(:: core \
                 :: primitive :: u128 , :: core :: primitive :: bool , :: core \
                 :: primitive :: u128 , :: core :: primitive :: bool , :: core \
-                :: primitive :: u128)] ,) > = :: core :: option :: Option :: \
-                Some ((1u128 , & [(0u128 , false , 0u128 , false , \
-                100u128)])) ;"
+                :: primitive :: u128)] ,) > { return :: core :: option :: \
+                Option :: Some ((1u128 , & [(0u128 , false , 0u128 , false , \
+                100u128)])) ; }"
             ),
             "{config}: {expansion}"
         );
@@ -371,7 +374,7 @@ mod tokens {
         let expansion = expanded(config, "pub struct Index(usize);");
 
         assert_eq!(
-            expansion.matches("pub const WITHIN_FORM").count(),
+            expansion.matches("pub const fn within_form").count(),
             3,
             "{config}: {expansion}"
         );
@@ -384,10 +387,10 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "pub const WITHIN_NO_FORM : & 'static :: core :: primitive :: \
-                str = \
+                "pub const fn within_no_form (& self) -> & 'static :: core :: \
+                primitive :: str { return \
                 \"the domain of Wide uses count_ones, which is opaque to \
-                subdomain proofs\" ;"
+                subdomain proofs\" ; }"
             ),
             "{config}: {expansion}"
         );
@@ -406,10 +409,10 @@ mod tokens {
         );
         assert!(
             expansion.contains(
-                "WITHIN_TABLE : :: core :: option :: Option < \
+                "within_table (& self) -> :: core :: option :: Option < \
                 [:: core :: primitive :: bool ; \
-                256] > = :: core :: option :: Option :: Some ([true ; \
-                256]) ;"
+                256] > { return :: core :: option :: Option :: Some ([true ; \
+                256]) ; }"
             ),
             "{config}: {expansion}"
         );
@@ -422,9 +425,9 @@ mod tokens {
 
         assert!(
             expansion.contains(
-                "WITHIN_TABLE : :: core :: option :: Option < \
+                "within_table (& self) -> :: core :: option :: Option < \
                 [:: core :: primitive :: bool ; \
-                256] > = :: core :: option :: Option :: None ;"
+                256] > { return :: core :: option :: Option :: None ; }"
             ),
             "{config}: {expansion}"
         );
@@ -679,12 +682,15 @@ mod via {
         let config =
             "domain = ..=255, friend = _(Reading) via Percent -> Within";
         let expansion = expanded(config, SOURCE);
-        let start = expansion.find("impl __Make for Reading").unwrap();
+        let start = expansion.find("impl Make for super :: Reading").unwrap();
         let rest = &expansion[start + 1..];
         let make = &rest[..rest.find(" impl ").unwrap_or(rest.len())];
 
-        assert!(make.contains("return Byte :: _within (__raw) ;"), "{make}");
-        assert!(!make.contains("_or_panic"), "{make}");
+        assert!(
+            make.contains("return self :: ByteItems :: within (raw) ;"),
+            "{make}"
+        );
+        assert!(!make.contains("or_panic"), "{make}");
     }
 
     #[test]
@@ -695,9 +701,9 @@ mod via {
 
         assert!(
             expansion.contains(
-                "< Percent > :: raw (< Self as :: core :: \
-                convert :: Into < Percent >> :: into (self)) as :: core :: \
-                primitive :: u16"
+                "< super :: Percent > :: raw (< Self as :: core :: \
+                convert :: Into < super :: Percent >> :: into (self)) as :: \
+                core :: primitive :: u16"
             ),
             "{config}: {expansion}"
         );
@@ -710,11 +716,12 @@ mod via {
         let expansion = expanded(config, SOURCE);
 
         assert!(
-            expansion.contains("< Percent > :: WITHIN_FORM"),
+            expansion
+                .contains("< super :: Percent > :: __TYPEKIN . within_form ()"),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains("< Reading > :: WITHIN_"),
+            !expansion.contains("Reading > :: __TYPEKIN"),
             "{config}: {expansion}"
         );
     }
@@ -740,7 +747,7 @@ mod via {
         let expansion = expanded(config, SOURCE);
 
         assert!(
-            !expansion.contains("__TYPEKIN_WITHIN_PROOF_"),
+            !expansion.contains("WITHIN_PROOF_"),
             "{config}: {expansion}"
         );
     }

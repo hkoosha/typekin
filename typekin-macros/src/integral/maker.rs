@@ -54,6 +54,10 @@ use crate::zmachinery::rt::base::{
     Conversions,
     DomainConsts,
 };
+use crate::zmachinery::zz_carrier::{
+    Carrier,
+    path_of,
+};
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -61,7 +65,8 @@ use crate::zmachinery::zz_friend::{
 };
 use crate::zmachinery::zz_hide::{
     Envelope,
-    Imports,
+    anchor_path,
+    anchor_type,
 };
 use crate::zmachinery::zz_lib::{
     CLAMP_VIOLATED,
@@ -81,6 +86,7 @@ use crate::zmachinery::zz_lib::{
     derive_attr,
     inlines_validation,
     lint_allows,
+    lint_scope,
     repr_transparent,
     take_derive,
 };
@@ -132,17 +138,15 @@ pub(crate) fn ekran(
     mut item: ItemStruct,
 ) -> syn::Result<TokenStream> {
     attr.derived_default = take_derive(&mut item.attrs, StdTrait::Default)?;
-    let mut envelope = Envelope::new(&*attr, &item, &item.vis);
+    let mut envelope = Envelope::new(&*attr, &mut item, attr.tree.as_ref())?;
+    // Before any generated name is written: the target's markers and the
+    // storage enum are named here.
+    let _emission = envelope.emission();
     let target = IntegralTarget::new(item.ident.clone(), item.generics.clone());
     let field = value_field(&item)?;
     let raw = value_type(attr.kind, field)?;
     let field_visibility = field.vis.clone();
     attr.visible_value = !is_private(&field_visibility);
-    // A generic item keeps the module-wide import: its parameters must win
-    // over the caller's items of their names, also in callbacks.
-    if envelope.is_hidden() && !target.has_generics() {
-        attr.validation.isolate_callbacks();
-    }
     attr.resolve_domain(raw)?;
     attr.settle(raw)?;
     let storage = storage_plan(&mut attr, &target, raw)?;
@@ -150,11 +154,7 @@ pub(crate) fn ekran(
     check_attributes(&item, &LINT_ATTRIBUTES, &ITEM_ATTRS, attr.flags)?;
     let attributes = declaration_attributes(&attr, &target);
 
-    envelope.prepare(&mut item, attr.tree.as_ref())?;
-    envelope.callers(attr.callers());
-    if target.has_generics() {
-        envelope.imports(Imports::Module);
-    }
+    envelope.prepare(&mut item);
     rewrite_value_field(&mut item, &target, &storage);
 
     let lit = match attr.lit_macro()? {
@@ -168,8 +168,6 @@ pub(crate) fn ekran(
         false => None,
     };
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
-
-    let _emission = envelope.emission();
     let storage_enum = storage.declaration(
         &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
         &attr.storage_comparisons(),
@@ -179,21 +177,29 @@ pub(crate) fn ekran(
     let manual_copy_clone = manual_copy_clone(&attr, &target);
     let markers = &target.const_markers;
     let const_markers = quote! { #(#markers)* };
-    let lit_guard = lit
-        .as_ref()
-        .map(|lit| lit.guard(&impl_generics, &target_ty, &where_clause));
 
     let maker = Maker::new_target(target, attr, storage)?;
+    let carrier = maker.ekran_carrier();
+    let lit_guard = lit.as_ref().map(|lit| {
+        return lit.guard(
+            &impl_generics,
+            maker.carrier.ty(),
+            &target_ty,
+            &where_clause,
+        );
+    });
     item.attrs.extend(maker.type_docs());
     let beside = envelope.beside();
     let errors = maker.ekran_errors(&beside);
     for name in maker.error_names() {
         envelope.export(envelope.declared().clone(), name)?;
     }
-    let scope = envelope.scope(NUMERIC_LINTS, || maker.ekran(&beside))?;
+    let scope = lint_scope(NUMERIC_LINTS, maker.ekran(&beside)?);
 
     let implementation = quote! {
         #const_markers
+
+        #carrier
 
         #storage_enum
 
@@ -426,19 +432,19 @@ pub(crate) fn ekran_with(
 /// How a computed raw result becomes `Self` (`Maker::constructor`), and
 /// why the value is valid.
 pub(crate) enum Constructor {
-    /// Validated; an invalid value panics there (`_or_panic`,
-    /// `_result_or_panic`).
+    /// Validated; an invalid value panics there (`or_panic`,
+    /// `result_or_panic`).
     Panicking(Path),
     /// Validated; an invalid value or a missing result is passed on
-    /// (`_or_err`).
+    /// (`or_err`).
     Reporting(Path),
     /// Nothing to validate: the type has no validation, and the panicking
     /// constructor just builds.
     Unvalidated(Path),
-    /// A proof shows the result valid: built through `_proven`, which keeps
+    /// A proof shows the result valid: built through `proven`, which keeps
     /// a `debug_assert!`.
     Proven(Path),
-    /// A proof shows the result valid, and the type has no `_proven`:
+    /// A proof shows the result valid, and the type has no `proven`:
     /// `Self` is built directly.
     Direct,
 }
@@ -669,11 +675,12 @@ impl IntegralTarget {
             Produce::Wrapper(_) => (quote! { Self }, None),
             Produce::Raw { ty, .. } => (quote! { #ty }, None),
             Produce::Callback { conversion, target } => {
+                let target = anchor_type(target);
                 let ty = match external {
-                    true => self.external_type(target),
+                    true => self.external_type(&target),
                     false => quote! { #target },
                 };
-                (ty, Some(self.qualify_path(conversion)))
+                (ty, Some(self.qualify_path(&anchor_path(conversion))))
             }
         };
         return OperatorOutput::of(
@@ -693,7 +700,16 @@ impl IntegralTarget {
     }
 
     pub(crate) fn layout_assertion(&self) -> Ident {
-        return generated("__TYPEKIN_LAYOUT_ASSERT");
+        return generated("LAYOUT_ASSERT");
+    }
+
+    /// The carrier as an expression path, before every private helper
+    /// (`zz_carrier::path_of`).
+    pub(crate) fn items(&self) -> TokenStream {
+        let name = Names::<IntegralName>::default()
+            .resolve(self.ident.clone())
+            .get(IntegralName::Items);
+        return path_of(&name, &self.external_generics());
     }
 
     /// `Self` built from `raw`, which validation accepted or a proof showed
@@ -720,9 +736,9 @@ impl IntegralTarget {
             .phantom_types
             .iter()
             .map(|_| quote! { ::core::marker::PhantomData });
-        let target = self.ty();
+        let items = self.items();
         let name = self.layout_assertion();
-        let assertion = quote! { let () = <#target>::#name; };
+        let assertion = quote! { let () = #items::#name; };
         return quote! {{
             #assertion
             Self(#storage, #(#markers),*)
@@ -967,12 +983,16 @@ pub(crate) struct Ctx {
     pub(crate) where_clause: TokenStream,
     pub(crate) rhs_ty: Ident,
     /// Whether the checks that run in release builds inline the validation
-    /// (`Maker::validation`) rather than call `__is_valid`
+    /// (`Maker::validation`) rather than call `is_valid`
     /// (`Maker::validate`): while it is small, with its bindings reserved
     /// (`zz_lib::inlines_validation`).
     pub(crate) inline_validation: bool,
     /// `Self::raw`, through which generated code reads the value.
     pub(crate) raw_fn: Path,
+    /// The carrier as an expression path, before every private helper
+    /// (`zz_carrier::path_of`).
+    pub(crate) items: TokenStream,
+    /// The carrier's `or_panic`.
     pub(crate) fp_or_panic: Path,
     /// The error a failing operator passes on in its `Result` where it may
     /// not panic (`checked`): `Option<Raw>`, or the enum
@@ -1004,8 +1024,9 @@ impl Ctx {
         let ty = target.ty();
         let (impl_generics, where_clause) = target.impl_header(&[], &[]);
         let arguments = target.arguments();
+        let items = target.items();
         let or_panic = names.get(IntegralName::OrPanic);
-        let fp_or_panic = parse_quote! { Self::#or_panic };
+        let fp_or_panic = parse_quote! { #items::#or_panic };
         let raw = names.get(IntegralName::RawFn);
         let raw_fn = parse_quote! { Self::#raw };
         let rhs_ty = generated("__T");
@@ -1048,6 +1069,7 @@ impl Ctx {
             rhs_ty,
             inline_validation,
             raw_fn,
+            items,
             fp_or_panic,
             failure,
             messages,
@@ -1082,6 +1104,8 @@ pub(crate) struct Maker {
     pub(crate) plans: crate::integral::compute::PlanMemo,
     /// The `prove` entries rustc proves by enumeration.
     pub(crate) enumerations: Vec<Enumeration>,
+    /// The carrier and its handle (ADR 0026).
+    pub(crate) carrier: Carrier,
 }
 
 impl Maker {
@@ -1093,6 +1117,12 @@ impl Maker {
         cfg.check_denied()?;
         let el = storage.raw;
         let ctx = Ctx::new(&target, cfg, &storage, el);
+        let carrier = Carrier::new(
+            ctx.names.get(IntegralName::Items),
+            ctx.names.get(IntegralName::Handle),
+            target.ident.clone(),
+            target.external_generics(),
+        );
         let mut this = Self {
             num: storage.raw,
             storage,
@@ -1108,6 +1138,7 @@ impl Maker {
             proofs: ProofMemo::default(),
             plans: Default::default(),
             enumerations: Vec::new(),
+            carrier,
         };
 
         this.fix_friendship()?;
@@ -1145,7 +1176,7 @@ impl Maker {
     }
 
     /// Whether a constructor that validates a raw value and panics on an
-    /// invalid one can panic (`_or_panic`, `_result_or_panic`, `map`):
+    /// invalid one can panic (`or_panic`, `result_or_panic`, `map`):
     /// there is validation to fail, or the storage tests for zero. Without
     /// either it just constructs.
     pub(crate) fn validation_panics(&self) -> bool {
@@ -1161,7 +1192,7 @@ impl Maker {
     }
 
     /// Whether a constructor that validates a raw value and returns an
-    /// invalid one as `Err` (`try_make`, `try_map`, `_or_err`) can panic:
+    /// invalid one as `Err` (`try_make`, `try_map`, `or_err`) can panic:
     /// only in the storage's write test, and not where the storage refuses
     /// the value into validation's rejection (`StoragePlan::refusable`).
     pub(crate) fn rejecting_write_panics(&self) -> bool {
@@ -1208,11 +1239,11 @@ impl Maker {
     }
 
     /// How a computed raw result becomes `Self`. A failure that panics
-    /// does so in `_or_panic`; one that is passed on comes from `_or_err`.
-    /// A result that cannot fail skips validation through `_proven` where
+    /// does so in `or_panic`; one that is passed on comes from `or_err`.
+    /// A result that cannot fail skips validation through `proven` where
     /// the type has it, and is built directly otherwise (the shape of a
     /// float's domain proves it). An unvalidated type has only
-    /// `_or_panic`, which just constructs.
+    /// `or_panic`, which just constructs.
     pub(crate) fn constructor(
         &self,
         fails: bool,
@@ -1223,14 +1254,15 @@ impl Maker {
     }
 
     /// `constructor` for a named form (a forward, `Sum`, `Product`): its
-    /// failure panics in `_result_or_panic`, which is also what an
+    /// failure panics in `result_or_panic`, which is also what an
     /// unvalidated type constructs through.
     pub(crate) fn result_constructor(
         &self,
         fails: bool,
         translation: Translation,
     ) -> Constructor {
-        let result_or_panic = parse_quote! { Self::_result_or_panic };
+        let items = &self.ctx.items;
+        let result_or_panic = parse_quote! { #items::result_or_panic };
         return self.constructor_through(result_or_panic, fails, translation);
     }
 
@@ -1245,16 +1277,20 @@ impl Maker {
         return match (translation, fails) {
             (Translation::Unwrap, _) => Constructor::Panicking(panicking),
             (Translation::Pass, true) => {
-                let or_err = self.ctx.names.get(IntegralName::OrErr);
-                Constructor::Reporting(parse_quote! { Self::#or_err })
+                let (items, or_err) =
+                    (&self.ctx.items, self.ctx.names.get(IntegralName::OrErr));
+                Constructor::Reporting(parse_quote! { #items::#or_err })
             }
             (Translation::Pass, false) => {
                 if !self.ctx.cfg.validation.has_validation() {
                     Constructor::Unvalidated(panicking)
                 }
                 else if self.has_proven() {
-                    let proven = self.ctx.names.get(IntegralName::ProvenFn);
-                    Constructor::Proven(parse_quote! { Self::#proven })
+                    let (items, proven) = (
+                        &self.ctx.items,
+                        self.ctx.names.get(IntegralName::ProvenFn),
+                    );
+                    Constructor::Proven(parse_quote! { #items::#proven })
                 }
                 else {
                     Constructor::Direct
@@ -1263,7 +1299,7 @@ impl Maker {
         };
     }
 
-    /// `value`, a computed raw result, as `Self` (or as `_or_err`'s
+    /// `value`, a computed raw result, as `Self` (or as `or_err`'s
     /// `Result`): through `constructor`, or built directly.
     pub(crate) fn constructed(
         &self,
@@ -1405,7 +1441,7 @@ impl Maker {
     /// The statements ending a constructor's body: the raw value named
     /// `raw` checked as `check` says, then `Self` built from it, else
     /// `on_invalid`. A check that runs only in debug builds calls
-    /// `__is_valid`; one that runs in every build, `validate`.
+    /// `is_valid`; one that runs in every build, `validate`.
     pub(crate) fn construction(
         &self,
         raw: TokenStream,
@@ -1439,7 +1475,7 @@ impl Maker {
 
     /// The type's validation of `raw` where it runs in release builds: the
     /// condition itself (`ValidationCfg::emit`) while it is small, else a
-    /// call of `__is_valid` (`validate_call`). A bool-returning call costs
+    /// call of `is_valid` (`validate_call`). A bool-returning call costs
     /// optimized code (LLVM folds the condition's short circuits into
     /// selects), so only a condition whose copies cost more is shared.
     pub(crate) fn validate(
@@ -1452,7 +1488,7 @@ impl Maker {
         return self.validate_call(raw);
     }
 
-    /// The type's validation of `raw` as one call of `__is_valid`
+    /// The type's validation of `raw` as one call of `is_valid`
     /// (`make_is_valid`), nothing to check without validation: where it
     /// never runs in release builds (`debug_assert!`s) or only in constant
     /// evaluation, and where `validate` shares it.
@@ -1460,16 +1496,17 @@ impl Maker {
         &self,
         raw: &TokenStream,
     ) -> Validation {
-        let is_valid = self.ctx.names.get(IntegralName::IsValidFn);
+        let (items, is_valid) =
+            (&self.ctx.items, self.ctx.names.get(IntegralName::IsValidFn));
         return self
             .ctx
             .cfg
             .validation
-            .emit_call(&quote! { Self::#is_valid }, raw);
+            .emit_call(&quote! { #items::#is_valid }, raw);
     }
 
     /// A constructor named `name` that a proof spares validation
-    /// (`_proven`, `_within`, `_rescaled`): debug builds still check it and
+    /// (`proven`, `within`, `rescaled`): debug builds still check it and
     /// panic with `violated`, the proof's "typekin … violated" message.
     /// `konst` makes it `const`.
     pub(crate) fn debug_checked_constructor(
@@ -1635,7 +1672,8 @@ impl Maker {
     }
 
     /// The inherent items: the `core` constants and forwards in their impl
-    /// blocks, the block of everything else, and the bit-access block.
+    /// blocks, the block of the rest of the API and the handle, the
+    /// carrier's published and private items, and the bit-access block.
     fn ekran_items(
         &self,
         domain_consts: Option<&DomainConsts>,
@@ -1664,8 +1702,11 @@ impl Maker {
             self.make_counter(),
             make_clamped,
             from_f64_clamped,
-            self.make_is_valid(),
             self.make_fn_make_try(),
+            self.carrier.handle(),
+        ];
+        let private = [
+            self.make_is_valid(),
             self.make_or_panic(),
             self.make_or_err(),
             try_make_friend,
@@ -1678,7 +1719,6 @@ impl Maker {
             self.make_refine_proof(),
             self.make_closure_proofs(),
             self.make_rescale_hulls(),
-            self.make_within_source(),
             self.forward_items(helpers),
         ];
         let bit_access = self.ekran_bit_access_items();
@@ -1686,6 +1726,9 @@ impl Maker {
         let ty = &self.ctx.ty;
         let impl_generics = &self.ctx.impl_generics;
         let where_clause = &self.ctx.where_clause;
+        let published = self.make_within_source();
+        let private = self.carrier.body(quote! { #(#private)* });
+        let carrier = self.carrier.items(quote! { #published #private });
         return Ok(quote! {
             #core_bits
             #forwards
@@ -1694,8 +1737,15 @@ impl Maker {
                 #(#items)*
             }
 
+            #carrier
+
             #bit_access
         });
+    }
+
+    /// The carrier's declaration, beside the item in the hidden module.
+    pub(crate) fn ekran_carrier(&self) -> TokenStream {
+        return self.carrier.declaration();
     }
 
     /// The trait impls. The operators follow `OPS`, each row's slots and
@@ -1728,7 +1778,6 @@ impl Maker {
             self.make_rt_bounded(domain_consts),
             self.make_rt_forwards(helpers),
             self.make_rt_counter(),
-            self.make_published(),
         ]
         .into_iter()
         .collect();
@@ -1754,7 +1803,7 @@ impl Maker {
         let declarations = self.ekran_declarations();
         let (protocol, try_make_friend) = self.ekran_friendship(visibility);
         // Emit the impl bodies first: their proof overrides can call either
-        // Option helper. Keep the helper definitions in the inherent items.
+        // Option helper. Keep the helper definitions on the carrier.
         let mut helpers = OptionHelpers::default();
         let mut impls = self.ekran_impls(domain_consts.as_ref(), &mut helpers);
         let items = self.ekran_items(

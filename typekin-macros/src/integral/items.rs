@@ -131,7 +131,7 @@ impl Miss {
 }
 
 impl Maker {
-    /// A form's `Self` output: in a `Result` with `_or_err`'s error when
+    /// A form's `Self` output: in a `Result` with `or_err`'s error when
     /// its body `fails` and `translation` passes the failure on.
     fn self_output(
         &self,
@@ -314,7 +314,7 @@ impl Maker {
     /// `make(raw)`, which exists only for unvalidated types, where the
     /// primitive is a `Make` friend. It skips the friend protocol: the friend
     /// only casts the primitive to itself and builds through an unvalidated
-    /// constructor, so `make` calls `_or_panic` directly, `const` like
+    /// constructor, so `make` calls `or_panic` directly, `const` like
     /// unvalidated `try_make`.
     pub(crate) fn make_fn_make(&self) -> TokenStream {
         if !self.makes_raw() {
@@ -728,7 +728,7 @@ impl Maker {
 
     /// `next`, named `name`: `self + 1` with checked arithmetic, validated
     /// unless the domain's shape proves the sum valid. Where a failure may
-    /// not panic it returns `_or_err`'s `Result`.
+    /// not panic it returns `or_err`'s `Result`.
     pub(crate) fn next_tokens(
         &self,
         name: &Ident,
@@ -1140,7 +1140,7 @@ impl Maker {
         };
     }
 
-    /// `__is_valid`: the type's validation of a raw value, which every
+    /// `is_valid`: the type's validation of a raw value, which every
     /// constructor that checks it calls (`Maker::validate`) rather than
     /// repeating the condition; none without validation. `const` wherever
     /// a const item may run validation (`is_valid_konst`).
@@ -1162,10 +1162,10 @@ impl Maker {
         };
     }
 
-    /// Whether `__is_valid` is `const`: an integer's where validation runs
+    /// Whether `is_valid` is `const`: an integer's where validation runs
     /// in const items (`validation_konst`); a float domain's functions need
     /// not be const (`math`), so a float's only where a const item runs it:
-    /// a const validating function, or `_proven`.
+    /// a const validating function, or `proven`.
     fn is_valid_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return match self.num {
@@ -1239,10 +1239,10 @@ impl Maker {
         return any_friend_has(&self.ctx.cfg.friends, capability);
     }
 
-    /// The constructor a failure panics in (`_or_panic`): it validates and
+    /// The constructor a failure panics in (`or_panic`): it validates and
     /// panics with the type's `Value` message, or just constructs where
     /// there is nothing to validate. Its output is fixed, so a validated
-    /// type has none where a failure may not panic: `_or_err` validates
+    /// type has none where a failure may not panic: `or_err` validates
     /// instead.
     pub(crate) fn make_or_panic(&self) -> TokenStream {
         let name = self.ctx.names.get(IntegralName::OrPanic);
@@ -1253,7 +1253,7 @@ impl Maker {
         );
     }
 
-    /// `_or_panic`'s form, named `name`, checking `validation`: the type's
+    /// `or_panic`'s form, named `name`, checking `validation`: the type's
     /// own, or a `typekin` friend's, which skips what its domain implies
     /// and is `hidden`.
     pub(crate) fn or_panic_fn(
@@ -1301,10 +1301,10 @@ impl Maker {
         };
     }
 
-    /// `_try_make`: a friend's raw value, validated, its rejection reported
+    /// `try_make_friend`: a friend's raw value, validated, its rejection reported
     /// as `try_make` reports it (the raw value, or `error = Name`), for the
     /// `Make::try_make` beside a `make` that panics on it. Emit it only
-    /// when a protocol body calls this reporting path (not `_or_err`).
+    /// when a protocol body calls this reporting path (not `or_err`).
     pub(crate) fn make_try_make_friend(
         &self,
         needed: bool,
@@ -1320,7 +1320,7 @@ impl Maker {
         );
     }
 
-    /// `_try_make`'s form, named `name`, checking `validation`, `hidden`
+    /// `try_make_friend`'s form, named `name`, checking `validation`, `hidden`
     /// as `or_panic_fn`'s.
     pub(crate) fn try_make_friend_fn(
         &self,
@@ -1345,7 +1345,7 @@ impl Maker {
         };
     }
 
-    /// `_or_err`: an operation's `Option` of a raw result, validated. Its
+    /// `or_err`: an operation's `Option` of a raw result, validated. Its
     /// error is `Some(raw)` for an invalid result and `None` when there is
     /// none (`error = Name`: `Invalid(raw)` and `Arithmetic`). Only emitted
     /// where a failing operator passes its `Result` on.
@@ -1358,7 +1358,7 @@ impl Maker {
         );
     }
 
-    /// `_or_err`'s form, named `name`, checking `validation`, `hidden` as
+    /// `or_err`'s form, named `name`, checking `validation`, `hidden` as
     /// `or_panic_fn`'s; none where failures are not passed on.
     pub(crate) fn or_err_fn(
         &self,
@@ -1402,7 +1402,7 @@ impl Maker {
     }
 
     /// The constructor of results a closure proof, or saturation into the
-    /// domain, shows valid (`_proven`).
+    /// domain, shows valid (`proven`).
     pub(crate) fn make_proven(&self) -> TokenStream {
         if !self.has_proven() {
             return TokenStream::new();

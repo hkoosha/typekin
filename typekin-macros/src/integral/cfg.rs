@@ -52,7 +52,6 @@ use crate::zmachinery::zz_friend::{
     upsert_friend,
 };
 use crate::zmachinery::zz_hide::{
-    Callers,
     HideCfg,
     HideIn,
     Written,
@@ -419,7 +418,7 @@ pub(crate) struct Cfg {
     /// Every operator's slots, built after resolving friendships.
     pub(crate) slots: Slots,
     /// Set by bitflag, whose named values are `const` items built through
-    /// `_or_panic`: its validation must stay const-callable.
+    /// `or_panic`: its validation must stay const-callable.
     pub(crate) const_validation_required: bool,
     /// Set by bitflag when the user declares the value type (`without =
     /// make_value`): typekin cannot add a derive to it.
@@ -469,7 +468,7 @@ impl Cfg {
     /// bitflag value type the user declares is not). Whatever trusts a
     /// stored value reads this: the storage's assumed hull (U1) and
     /// rewritten storage (enum, narrow, niche, pattern), unchecked
-    /// arithmetic (U3), closure and structural proofs (`_proven` and the
+    /// arithmetic (U3), closure and structural proofs (`proven` and the
     /// checks they remove), the bounds `Maker::held` converts within, the
     /// published `Within` form and table, and the float queries a domain
     /// decides.
@@ -1352,7 +1351,7 @@ impl Cfg {
         return self.wide.konst == Konst::Nightly;
     }
 
-    /// Whether the private helpers that run validation (`_or_panic` and the
+    /// Whether the private helpers that run validation (`or_panic` and the
     /// arithmetic and bitwise helpers) are `const fn`.
     ///
     /// Constness follows the configuration only, never what validation
@@ -1400,28 +1399,6 @@ impl Cfg {
         check_within(&friends)?;
         check_typekin(&friends)?;
         return Ok(friends);
-    }
-
-    /// The caller's names the configuration needs ([`Callers`]): its
-    /// declared friends, a `produce` callback and its type, and a relative
-    /// `rt_path`. Validation callbacks resolve on their own
-    /// (`ValidationCfg::isolate_callbacks`).
-    pub(crate) fn callers(&self) -> Callers {
-        let mut callers = Callers::default();
-        for friend in &self.friends {
-            callers.add(Callers::friend(friend));
-        }
-        if let Produce::Callback { conversion, target } = &self.ty_out {
-            callers.add(Callers::path(conversion));
-            callers.add(Callers::ty(target));
-        }
-        if let Some(rt) = &self.rt {
-            callers.add(rt.callers());
-        }
-        if let Some(path) = &self.wide.rt_path {
-            callers.add(Callers::path(path));
-        }
-        return callers;
     }
 
     pub(crate) fn add_friend(

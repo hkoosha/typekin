@@ -240,7 +240,7 @@ mod tokens {
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            !expansion.contains("__typekin_within_explain"),
+            !expansion.contains("within_explain"),
             "{config}: {expansion}"
         );
         assert!(
@@ -255,13 +255,10 @@ mod tokens {
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            expansion.contains("const fn __typekin_rescale ("),
+            expansion.contains("const fn rescale ("),
             "{config}: {expansion}"
         );
-        assert!(
-            !expansion.contains("__typekin_rescale_hull"),
-            "{config}: {expansion}"
-        );
+        assert!(!expansion.contains("rescale_hull"), "{config}: {expansion}");
     }
 
     #[test]
@@ -270,11 +267,11 @@ mod tokens {
         let expansion = expanded(config, "pub struct Percent(u8);");
 
         assert!(
-            expansion.contains("const fn __typekin_within_explain"),
+            expansion.contains("const fn within_explain"),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains("__typekin_within_subset"),
+            !expansion.contains("within_subset"),
             "{config}: {expansion}"
         );
     }
@@ -288,7 +285,7 @@ mod tokens {
             expansion.contains(
                 "const _ : (:: core :: primitive :: u128 , :: core :: \
                 primitive :: u128 , :: core :: primitive :: u128 , :: core :: \
-                primitive :: u128) = < Percent > :: __TYPEKIN_RESCALE_0 ;"
+                primitive :: u128) = self :: PercentItems :: RESCALE_0 ;"
             ),
             "{config}: {expansion}"
         );
@@ -337,9 +334,9 @@ mod tokens {
 #[cfg(test)]
 mod arithmetic {
     use crate::integral::rescale_const::{
-        __TypekinRescaleHull,
-        __typekin_rescale_hull,
-        __typekin_rescale_muldiv,
+        RescaleHull,
+        rescale_hull,
+        rescale_muldiv,
     };
 
     /// `left * right` as four 64-bit limbs, low first, by schoolbook
@@ -401,8 +398,7 @@ mod arithmetic {
             let divisor = (next() >> (next() % 128)) | 1;
             let left = next() % divisor;
             let right = next();
-            let (quotient, remainder) =
-                __typekin_rescale_muldiv(left, right, divisor);
+            let (quotient, remainder) = rescale_muldiv(left, right, divisor);
 
             assert!(remainder < divisor, "{left} {right} {divisor}");
             assert_eq!(
@@ -416,12 +412,12 @@ mod arithmetic {
     #[test]
     fn wide_division_at_the_extremes() {
         let max = u128::MAX;
-        let (quotient, remainder) = __typekin_rescale_muldiv(max, max, max);
+        let (quotient, remainder) = rescale_muldiv(max, max, max);
 
         assert_eq!((quotient, remainder), (max, 0));
-        assert_eq!(__typekin_rescale_muldiv(max - 1, max, max), (max - 1, 0));
-        assert_eq!(__typekin_rescale_muldiv(0, max, max), (0, 0));
-        assert_eq!(__typekin_rescale_muldiv(1, max, max), (1, 0));
+        assert_eq!(rescale_muldiv(max - 1, max, max), (max - 1, 0));
+        assert_eq!(rescale_muldiv(0, max, max), (0, 0));
+        assert_eq!(rescale_muldiv(1, max, max), (1, 0));
     }
 
     /// Divisors at the 64-bit digit boundaries, and with all-ones low
@@ -455,7 +451,7 @@ mod arithmetic {
                     1,
                 ] {
                     let (quotient, remainder) =
-                        __typekin_rescale_muldiv(left, right, divisor);
+                        rescale_muldiv(left, right, divisor);
 
                     assert!(remainder < divisor, "{left} {right} {divisor}");
                     assert_eq!(
@@ -471,11 +467,11 @@ mod arithmetic {
     #[test]
     fn interval_form_has_a_hull() {
         let form = (1u128, &[(0u128, true, 5u128, false, 7u128)][..]);
-        let hull = __typekin_rescale_hull(Some(form));
+        let hull = rescale_hull(Some(form));
 
         assert!(matches!(
             hull,
-            __TypekinRescaleHull::Interval(lo, 12) if lo == (-5i128) as u128
+            RescaleHull::Interval(lo, 12) if lo == (-5i128) as u128
         ));
     }
 
@@ -485,39 +481,39 @@ mod arithmetic {
             (0u128, false, 0u128, false, 10u128),
             (1u128, false, 1u128, false, 9u128),
         ];
-        let hull = __typekin_rescale_hull(Some((2, &pieces[..])));
+        let hull = rescale_hull(Some((2, &pieces[..])));
 
-        assert!(matches!(hull, __TypekinRescaleHull::Interval(0, 10)));
+        assert!(matches!(hull, RescaleHull::Interval(0, 10)));
     }
 
     #[test]
     fn missing_residue_leaves_holes() {
         let pieces = [(0u128, false, 0u128, false, 10u128)];
-        let hull = __typekin_rescale_hull(Some((2, &pieces[..])));
+        let hull = rescale_hull(Some((2, &pieces[..])));
 
-        assert!(matches!(hull, __TypekinRescaleHull::Holes));
+        assert!(matches!(hull, RescaleHull::Holes));
     }
 
     #[test]
     fn single_member_is_a_point() {
         let pieces = [(0u128, false, 7u128, false, 7u128)];
-        let hull = __typekin_rescale_hull(Some((1, &pieces[..])));
+        let hull = rescale_hull(Some((1, &pieces[..])));
 
-        assert!(matches!(hull, __TypekinRescaleHull::Point));
+        assert!(matches!(hull, RescaleHull::Point));
     }
 
     #[test]
     fn missing_form_is_opaque() {
-        let hull = __typekin_rescale_hull(None);
+        let hull = rescale_hull(None);
 
-        assert!(matches!(hull, __TypekinRescaleHull::Opaque));
+        assert!(matches!(hull, RescaleHull::Opaque));
     }
 
     #[test]
     fn full_u128_is_one_interval() {
         let pieces = [(0u128, false, 0u128, false, u128::MAX)];
-        let hull = __typekin_rescale_hull(Some((1, &pieces[..])));
+        let hull = rescale_hull(Some((1, &pieces[..])));
 
-        assert!(matches!(hull, __TypekinRescaleHull::Interval(0, u128::MAX)));
+        assert!(matches!(hull, RescaleHull::Interval(0, u128::MAX)));
     }
 }

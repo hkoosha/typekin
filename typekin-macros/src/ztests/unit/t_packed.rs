@@ -651,56 +651,43 @@ mod tokens {
     #[test]
     fn fit_proofs_emit_no_subset_check() {
         let expansion = expanded("repr = u32", RECORD);
-        assert!(
-            expansion.contains("const fn __typekin_within_outside"),
-            "{expansion}"
-        );
-        assert!(
-            !expansion.contains("__typekin_within_subset"),
-            "{expansion}"
-        );
+        assert!(expansion.contains("const fn within_outside"), "{expansion}");
+        assert!(!expansion.contains("within_subset"), "{expansion}");
     }
 
     #[test]
     fn non_zero_proof_emits_the_subset_check() {
         let expansion = expanded("repr = u32, with = non_zero", RECORD);
-        assert!(
-            expansion.contains("const fn __typekin_within_subset"),
-            "{expansion}"
-        );
+        assert!(expansion.contains("const fn within_subset"), "{expansion}");
     }
 
     #[test]
     fn make_validates_in_release_only_for_unvouched_fields() {
         let expansion = expanded("repr = u32", RECORD);
         let make = body_of(&expansion, "make");
-        assert_eq!(make.matches("__typekin_packed_valid").count(), 2, "{make}",);
+        assert_eq!(make.matches("fields_valid").count(), 2, "{make}",);
         assert!(
             make.contains(
-                ":: core :: debug_assert ! (__typekin_packed_valid (__raw)"
+                ":: core :: debug_assert ! (self :: HeaderItems :: fields_valid (raw)"
             ),
             "{make}",
         );
-        assert!(make.contains(":: typekin :: proof :: vouched ::"), "{make}",);
+        assert!(make.contains(":: typekin :: proof :: Voucher <"), "{make}",);
     }
 
     #[test]
     fn setters_validate_in_release_only_for_unvouched_fields() {
         let expansion = expanded("repr = u32", RECORD);
         let setter = body_of(&expansion, "with_state");
-        assert_eq!(
-            setter.matches("__typekin_packed_valid").count(),
-            2,
-            "{setter}",
-        );
+        assert_eq!(setter.matches("fields_valid").count(), 2, "{setter}",);
         assert!(
             setter.contains(
-                ":: core :: debug_assert ! (__typekin_packed_valid (__raw)"
+                ":: core :: debug_assert ! (self :: HeaderItems :: fields_valid (raw)"
             ),
             "{setter}",
         );
         assert!(
-            setter.contains(":: typekin :: proof :: vouched ::"),
+            setter.contains(":: typekin :: proof :: Voucher <"),
             "{setter}",
         );
     }
@@ -710,13 +697,19 @@ mod tokens {
         let expansion = expanded("repr = u32, with = non_zero", RECORD);
         let make = body_of(&expansion, "make");
         assert!(!make.contains("unsafe"), "{make}");
-        assert!(make.contains("NonZeroU32 :: new (__raw)"), "{make}");
+        assert!(make.contains("NonZeroU32 :: new (raw)"), "{make}");
     }
 
     #[test]
-    fn emits_no_unsafe_block_without_non_zero() {
+    fn emits_only_the_voucher_unsafe_block_without_non_zero() {
         let expansion = expanded("repr = u32", RECORD);
-        assert!(!expansion.contains("unsafe {"), "{expansion}");
+        assert_eq!(expansion.matches("unsafe {").count(), 1, "{expansion}");
+        assert!(
+            expansion.contains(
+                "Some (unsafe { :: typekin :: proof :: Voucher :: new () })"
+            ),
+            "{expansion}",
+        );
     }
 
     #[test]
@@ -725,7 +718,7 @@ mod tokens {
         assert_eq!(
             expansion
                 .matches(
-                    "let (__signed , __bits) : (:: core :: primitive :: bool , \
+                    "let (signed , __bits) : (:: core :: primitive :: bool , \
                     :: core :: primitive :: u32) ="
                 )
                 .count(),
@@ -733,11 +726,14 @@ mod tokens {
             "{expansion}",
         );
         assert!(
-            expansion.contains("< PageId > :: WITHIN_RAW ;"),
+            expansion
+                .contains("< super :: PageId > :: __TYPEKIN . within_raw () ;"),
             "{expansion}",
         );
         assert!(
-            expansion.contains("< StateValue > :: WITHIN_RAW ;"),
+            expansion.contains(
+                "< super :: StateValue > :: __TYPEKIN . within_raw () ;"
+            ),
             "{expansion}",
         );
     }
@@ -751,16 +747,13 @@ mod tokens {
             }
         ";
         let expansion = expanded("repr = u16", source);
-        assert!(
-            !expansion.contains("__typekin_within_subset"),
-            "{expansion}"
-        );
+        assert!(!expansion.contains("within_subset"), "{expansion}");
     }
 
     #[test]
     fn validator_checks_unclaimed_bits() {
         let expansion = expanded("repr = u32", RECORD);
-        let valid = body_of(&expansion, "__typekin_packed_valid");
+        let valid = body_of(&expansion, "fields_valid");
         assert!(valid.contains("raw & 0xfd00 != 0"), "{valid}");
     }
 
@@ -768,7 +761,7 @@ mod tokens {
     fn validator_skips_the_gap_check_when_every_bit_is_claimed() {
         let source = "struct Full { #[bits(0..16)] word: u16 }";
         let expansion = expanded("repr = u16", source);
-        let valid = body_of(&expansion, "__typekin_packed_valid");
+        let valid = body_of(&expansion, "fields_valid");
         assert!(!valid.contains("!= 0"), "{valid}");
     }
 }

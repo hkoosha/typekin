@@ -158,11 +158,16 @@ fn const_markers_use_private_helper_structs() {
     let original = original.unwrap();
     let expanded = expand_file(source);
     let fields = tuple_fields(find_struct(&expanded, &original.ident));
+    let carrier = format!("{}Items", original.ident);
     let markers = expanded
         .items
         .iter()
         .filter_map(|item| match item {
-            Item::Struct(item) if item.ident != original.ident => Some(item),
+            Item::Struct(item)
+                if item.ident != original.ident && item.ident != carrier =>
+            {
+                Some(item)
+            }
             _ => None,
         })
         .collect::<Vec<_>>();
@@ -194,7 +199,9 @@ fn nongeneric_declaration_emits_no_marker_helpers() {
     let structs = expanded
         .items
         .iter()
-        .filter(|item| matches!(item, Item::Struct(_)))
+        .filter(|item| {
+            return matches!(item, Item::Struct(it) if it.ident != "PlainItems");
+        })
         .count();
 
     assert_eq!(structs, 1, "{source}");

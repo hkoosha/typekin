@@ -148,3 +148,67 @@ pub(crate) mod nested {
         return deeper::Shelf::make(deeper::ShelfValues { item: raw }).item();
     }
 }
+
+/// Caller paths the hidden module names through `super::` (ADR 0013):
+/// renamed and glob imports, a caller alias shadowing a prelude name
+/// written `self::`, and a dependency crate written `::core::…`.
+pub(crate) mod anchored {
+    mod renamed {
+        pub(crate) struct Origin(pub(crate) u8);
+
+        impl From<Origin> for u8 {
+            fn from(it: Origin) -> u8 {
+                return it.0;
+            }
+        }
+    }
+
+    mod globbed {
+        pub(crate) struct Globbed(pub(crate) u8);
+
+        impl From<Globbed> for u8 {
+            fn from(it: Globbed) -> u8 {
+                return it.0;
+            }
+        }
+    }
+
+    use globbed::*;
+    use renamed::Origin as Renamed;
+
+    #[typekin::integral(
+        konst = none,
+        friend = [_(Renamed) -> Make, _(Globbed) -> Make],
+    )]
+    pub(crate) struct Imported(u8);
+
+    /// `raw` through the renamed and the glob-imported friend.
+    pub(crate) fn imported_of(raw: u8) -> (u8, u8) {
+        let renamed = Imported::of(Renamed(raw)).raw();
+        let globbed = Imported::of(Globbed(raw)).raw();
+        return (renamed, globbed);
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    pub(crate) struct Overflow;
+
+    /// Shadows the prelude's `Result`: the hidden module reaches it only as
+    /// `self::Result`, written at the call site.
+    pub(crate) type Result<T> = core::result::Result<T, Overflow>;
+
+    fn bounded(raw: u16) -> self::Result<u16> {
+        return match raw <= 100 {
+            true => Ok(raw),
+            false => Err(Overflow),
+        };
+    }
+
+    #[typekin::integral(konst = none, produce = bounded(_) -> self::Result<u16>)]
+    pub(crate) struct Bounded(u16);
+
+    #[typekin::integral(
+        konst = none,
+        friend = ::core::num::NonZeroU8::get(::core::num::NonZeroU8) -> Make,
+    )]
+    pub(crate) struct Nonzero(u8);
+}

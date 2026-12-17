@@ -8,7 +8,7 @@
 //! caller's location (`#[track_caller]`, so the Rust ABI). The code stays safe
 //! (`unsafe_code = deny`) on primitive storage: the domains admit zero. The
 //! exceptions: `Gauge`, the `Rescale` source, keeps `unsafe_code = allow`,
-//! so it vouches for its hull (`typekin::proof::Vouched`) and its targets
+//! so it vouches for its hull (`typekin::proof::Voucher`) and its targets
 //! map without clamping; and `GaugeEnum`, an enum-storage `Rescale` target,
 //! whose map equals `GaugeHalf`'s with the steps clamped, which
 //! `GaugeHalf`'s lacks.

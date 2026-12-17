@@ -544,7 +544,7 @@ mod subset {
         Form,
         subset,
     };
-    use crate::domain::within_const::__TypekinWithin;
+    use crate::domain::within_const::WithinVerdict;
     use crate::zmachinery::zz_values::{
         Int,
         N,
@@ -566,19 +566,19 @@ mod subset {
     }
 
     /// The verdict as text: `proven`, `range -5`, `domain 7`, `budget 9`.
-    fn text(verdict: &__TypekinWithin) -> String {
+    fn text(verdict: &WithinVerdict) -> String {
         let value = |negative: bool, magnitude: u128| {
             return Int::from_sign_magnitude(negative, magnitude).to_string();
         };
         return match verdict {
-            __TypekinWithin::Proven => "proven".to_string(),
-            __TypekinWithin::Range(negative, magnitude) => {
+            WithinVerdict::Proven => "proven".to_string(),
+            WithinVerdict::Range(negative, magnitude) => {
                 format!("range {}", value(*negative, *magnitude))
             }
-            __TypekinWithin::Domain(negative, magnitude) => {
+            WithinVerdict::Domain(negative, magnitude) => {
                 format!("domain {}", value(*negative, *magnitude))
             }
-            __TypekinWithin::Budget(steps) => format!("budget {steps}"),
+            WithinVerdict::Budget(steps) => format!("budget {steps}"),
         };
     }
 

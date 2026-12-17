@@ -105,11 +105,11 @@ mod tests {
         let friend = impl_body(&expansion, "BitOrRhs for __T");
 
         assert!(
-            same.contains("Percent :: _proven (__value)"),
+            same.contains("PercentItems :: proven (__value)"),
             "{input}: {same}"
         );
         assert!(
-            friend.contains("Percent :: _or_panic (__value)"),
+            friend.contains("PercentItems :: or_panic (__value)"),
             "{input}: {friend}"
         );
     }
@@ -123,7 +123,7 @@ mod tests {
     }
 
     /// The checked form's constructor of a proven result.
-    const MAKE_PROVEN: &str = "Percent :: _make_proven (__value)";
+    const MAKE_PROVEN: &str = "PercentItems :: make_proven (__value)";
 
     #[test]
     fn proven_checked_method_skips_validation() {
@@ -141,10 +141,13 @@ mod tests {
         let input = "profile = sequential, domain = ..=100, with = rt";
         let expansion = proven_expansion_of(input, N::U008);
 
-        assert!(expansion.contains("Percent :: _make (__value)"), "{input}");
-        assert!(expansion.contains("fn _make ("), "{input}");
+        assert!(
+            expansion.contains("PercentItems :: make (__value)"),
+            "{input}"
+        );
+        assert!(expansion.contains("fn make (__value"), "{input}");
         assert!(expansion.contains(MAKE_PROVEN), "{input}");
-        assert!(expansion.contains("fn _make_proven ("), "{input}");
+        assert!(expansion.contains("fn make_proven ("), "{input}");
     }
 
     #[test]
@@ -154,8 +157,8 @@ mod tests {
         let expansion = proven_expansion_of(input, N::U008);
 
         assert!(expansion.contains(MAKE_PROVEN), "{input}");
-        assert!(expansion.contains("fn _make_proven ("), "{input}");
-        assert!(!expansion.contains("fn _make ("), "{input}");
+        assert!(expansion.contains("fn make_proven ("), "{input}");
+        assert!(!expansion.contains("fn make (__value"), "{input}");
     }
 
     #[test]
@@ -163,15 +166,15 @@ mod tests {
         let input = "profile = saturating, domain = 10..=90, with = rt";
         let expansion = proven_expansion_of(input, N::U008);
 
-        assert!(!expansion.contains("fn _make ("), "{input}");
-        assert!(!expansion.contains("fn _make_proven ("), "{input}");
+        assert!(!expansion.contains("fn make (__value"), "{input}");
+        assert!(!expansion.contains("fn make_proven ("), "{input}");
     }
 
     #[test]
     fn proven_constructor_rechecks_in_debug_builds() {
         let input = "domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
-        let body = helper_body(&expansion, "_proven");
+        let body = helper_body(&expansion, "proven");
 
         assert!(
             body.contains(":: core :: debug_assert !"),
@@ -260,7 +263,7 @@ mod tests {
     }
 
     /// A same-type result built without validation.
-    const PROVEN: &str = "Percent :: _proven (__value)";
+    const PROVEN: &str = "PercentItems :: proven (__value)";
 
     #[test]
     fn default_work_widens_eleven_points() {
@@ -351,7 +354,7 @@ mod tests {
         let body = impl_body(&expansion, ":: core :: ops :: Neg for Percent");
 
         assert!(
-            body.contains("Self :: _proven (__value)"),
+            body.contains("PercentItems :: proven (__value)"),
             "{input}: {body}"
         );
     }
@@ -559,11 +562,11 @@ mod tests {
         let body = impl_body(&expansion, "DivRhs for Percent");
 
         assert!(
-            body.contains("Percent :: _proven (__value)"),
+            body.contains("PercentItems :: proven (__value)"),
             "{input}: {body}"
         );
         assert!(
-            expansion.contains("const __TYPEKIN_CLOSURE_PROOF_0 : ()"),
+            expansion.contains("const CLOSURE_PROOF_0 : ()"),
             "{input}: {expansion}"
         );
     }
@@ -575,7 +578,7 @@ mod tests {
         let friend = impl_body(&expansion, "DivRhs for __T");
 
         assert!(
-            friend.contains("Percent :: _or_panic (__value)"),
+            friend.contains("PercentItems :: or_panic (__value)"),
             "{input}: {friend}"
         );
     }
@@ -587,7 +590,7 @@ mod tests {
         let same = impl_body(&expansion, "DivRhs for Percent");
 
         assert!(
-            same.contains("Percent :: _proven (__value)"),
+            same.contains("PercentItems :: proven (__value)"),
             "{input}: {same}"
         );
     }
@@ -607,7 +610,7 @@ mod tests {
         let body = impl_body(&expansion, "RemRhs for Percent");
 
         assert!(
-            body.contains("Percent :: _or_panic (__value)"),
+            body.contains("PercentItems :: or_panic (__value)"),
             "{input}: {body}"
         );
     }

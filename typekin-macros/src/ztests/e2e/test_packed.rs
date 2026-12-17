@@ -221,17 +221,24 @@ mod validation {
 /// (`typekin::proof`): `make` keeps it in its window and validates it.
 #[cfg(test)]
 mod unvouched {
+    use typekin::proof::Voucher;
+
     use super::*;
     use crate::fx_within::LookAlike;
 
     #[test]
     fn a_record_vouches_by_default() {
-        assert!(typekin::proof::vouched::<Gapped>());
+        let voucher: Option<Voucher<Gapped>> = Gapped::__TYPEKIN.voucher();
+
+        assert!(voucher.is_some());
     }
 
     #[test]
     fn a_record_under_deny_does_not_vouch() {
-        assert!(!typekin::proof::vouched::<DeniedRecord>());
+        let voucher: Option<Voucher<DeniedRecord>> =
+            DeniedRecord::__TYPEKIN.voucher();
+
+        assert!(voucher.is_none());
     }
 
     #[test]

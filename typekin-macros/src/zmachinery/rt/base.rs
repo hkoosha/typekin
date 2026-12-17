@@ -12,10 +12,7 @@ use proc_macro2::{
 use quote::format_ident;
 use syn::Path;
 
-use crate::zmachinery::zz_hide::{
-    Callers,
-    Imports,
-};
+use crate::zmachinery::zz_hide::anchor_path;
 use crate::zmachinery::zz_lib::{
     Failure,
     Messages,
@@ -88,9 +85,8 @@ pub(crate) const RUNTIME_FAILURES: &[RuntimeFailure] = &[
 /// re-export of `typekin-rt`.
 #[derive(Clone)]
 pub(crate) struct Rt {
-    path: TokenStream,
-    /// What the path needs from the caller's names ([`Callers::path`]).
-    callers: Callers,
+    /// `rt_path` as written; `None` for `::typekin::rt`.
+    path: Option<Path>,
 }
 
 /// Lossless primitive targets in `Num::items()` order at each pointer width.
@@ -265,27 +261,9 @@ impl DomainConsts {
 
 impl Rt {
     fn new(path: Option<&Path>) -> Self {
-        return match path {
-            Some(path) => Self {
-                path: quote! { #path },
-                callers: Callers::path(path),
-            },
-            None => Self {
-                path: quote! { ::typekin::rt },
-                callers: Callers::default(),
-            },
+        return Self {
+            path: path.cloned(),
         };
-    }
-
-    /// What reaching the runtime needs from the caller's names: a relative
-    /// `rt_path` resolves where it was written.
-    pub(crate) fn imports(&self) -> Imports {
-        return self.callers().imports();
-    }
-
-    /// The caller's names a relative `rt_path` needs.
-    pub(crate) fn callers(&self) -> Callers {
-        return self.callers.clone();
     }
 
     /// The runtime of `with = rt` (`enabled`), at `path` (`rt_path`) or
@@ -306,7 +284,7 @@ impl Rt {
     /// expansion reaches (the one exception to an optional runtime, ADR
     /// 0038): through the runtime's path under `rt` (`runtime`), else
     /// through `typekin`'s re-export, `::typekin::proof`. Both name one
-    /// trait, so `rt` and inline types prove each other.
+    /// type, so `rt` and inline types prove each other.
     pub(crate) fn proof(
         runtime: Option<&Self>,
         name: &str,
@@ -321,25 +299,20 @@ impl Rt {
         };
     }
 
-    /// Whether `source`'s published domain is vouched for
-    /// (`typekin::proof::Vouched`), as a `const` boolean rustc decides: a
-    /// proof over its values removes a check only where this holds.
-    pub(crate) fn vouched(
-        runtime: Option<&Self>,
-        source: impl quote::ToTokens,
-    ) -> TokenStream {
-        let vouched = Self::proof(runtime, "vouched");
-        return quote! { #vouched::<#source>() };
-    }
-
-    /// `{path}::{name}`.
+    /// `{path}::{name}`, a relative `rt_path` anchored where the code is
+    /// hidden ([`anchor_path`]).
     pub(crate) fn item(
         &self,
         name: &str,
     ) -> TokenStream {
-        let path = &self.path;
         let name = format_ident!("{name}");
-        return quote! { #path::#name };
+        return match &self.path {
+            Some(path) => {
+                let path = anchor_path(path);
+                quote! { #path::#name }
+            }
+            None => quote! { ::typekin::rt::#name },
+        };
     }
 
     /// The failure constants: one literal per `RUNTIME_FAILURES` row.

@@ -800,3 +800,38 @@ mod proof_engines {
         );
     }
 }
+
+/// Wrappers beside caller items named like the names typekin writes without
+/// `__` inside the hidden module.
+#[cfg(test)]
+mod beside_caller_items {
+    use super::*;
+
+    #[test]
+    fn wrapper_beside_items_named_like_generated_names_compiles() {
+        let raw = 5;
+        let wide = 5;
+        let ratio = 0.25;
+        let bits = 1;
+        let text = "draft";
+        let level = caller_items::integral::Level::try_make(raw).unwrap();
+
+        assert_eq!(level.raw(), raw);
+        assert_eq!(
+            caller_items::checked::Level::try_make(raw)
+                .map(caller_items::checked::Level::raw),
+            Ok(raw)
+        );
+        assert_eq!(
+            caller_items::float::Level::try_make(ratio)
+                .map(caller_items::float::Level::raw),
+            Ok(ratio)
+        );
+        assert_eq!(caller_items::within::Wide::of(level).raw(), 5);
+        assert_eq!(caller_items::nominal::Level::make(wide).raw(), wide);
+        assert_eq!(caller_items::bitflag::Level::Read.into_value().raw(), bits);
+        assert!(caller_items::text::Level::try_from_str(text).is_ok());
+        assert_eq!(caller_items::integral::value, 3);
+        assert_eq!(caller_items::text::raw, 3);
+    }
+}

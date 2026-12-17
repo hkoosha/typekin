@@ -57,9 +57,9 @@ mod tests {
         let expansion = expansion.unwrap().to_string();
         let grant = quote! {
             #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-            impl ::typekin::rt::Grant<(__Token, ::core::primitive::usize)> for Word
+            impl ::typekin::rt::Grant<(Token, ::core::primitive::usize)> for Word
         };
         assert!(expansion.contains(&grant.to_string()), "{expansion}");
-        assert!(!expansion.contains("fn _try_make ("));
+        assert!(!expansion.contains("fn try_make_friend ("));
     }
 }

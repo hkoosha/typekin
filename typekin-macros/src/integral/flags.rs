@@ -4,6 +4,10 @@
 use proc_macro2::Ident;
 use syn::ext::IdentExt as _;
 
+use crate::zmachinery::zz_carrier::{
+    HANDLE,
+    items_name,
+};
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagRow,
@@ -288,11 +292,11 @@ pub(crate) enum IntegralName {
     OfFn,
     /// `try_of`: the friend constructor reporting failure.
     TryOfFn,
-    /// `_or_panic`: the validating, panicking constructor.
+    /// `or_panic`: the validating, panicking constructor.
     OrPanic,
-    /// `_or_err`: validates an operation's `Option` of a raw result.
+    /// `or_err`: validates an operation's `Option` of a raw result.
     OrErr,
-    /// `_try_make`: validates a friend's raw value and reports a
+    /// `try_make_friend`: validates a friend's raw value and reports a
     /// rejection, where `make` panics on it (`Make::try_make`).
     TryMakeFriendFn,
     /// `into_{type}`: a lossless conversion.
@@ -306,45 +310,53 @@ pub(crate) enum IntegralName {
     Fn(FnName),
     /// `checked_{name}`: a forward's checked form where core has none.
     CheckedFn(FnName),
-    /// `_proven`: the constructor of results a closure proof, or saturation
+    /// `proven`: the constructor of results a closure proof, or saturation
     /// into the domain, shows valid.
     ProvenFn,
-    /// `__is_valid`: the type's validation of a raw value, which every
+    /// `is_valid`: the type's validation of a raw value, which every
     /// validating constructor calls.
     IsValidFn,
-    /// `_within`: the constructor for proven `Within` sources.
+    /// `within`: the constructor for proven `Within` sources.
     WithinFn,
-    /// `__TYPEKIN_WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
+    /// `WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
     WithinProof(usize),
-    /// `__within_check`: a `Within` friend's proof against the target,
+    /// `within_check`: a `Within` friend's proof against the target,
     /// which each proof constant calls with its source's published items.
     WithinCheckFn,
     /// `raw`: the value as its primitive, under this name on every
     /// wrapper.
     RawFn,
-    /// `WITHIN_RAW`: a source's signedness and bit width.
+    /// `within_raw`: a source's signedness and bit width.
     WithinRaw,
-    /// `WITHIN_FORM`: a source's form, if it has one.
+    /// `within_form`: a source's form, if it has one.
     WithinForm,
-    /// `WITHIN_NO_FORM`: why a source has no form.
+    /// `within_no_form`: why a source has no form.
     WithinNoForm,
-    /// `WITHIN_TABLE`: an 8-bit source's validation table.
+    /// `within_table`: an 8-bit source's validation table.
     WithinTable,
     /// `within_read`: a source built from a raw value that another typekin
     /// type stored, `None` where validation rejects it.
     WithinReadFn,
-    /// `__TYPEKIN_IMPLIED_{n}`: which checks the `n`th `typekin` friend's
+    /// `voucher`: whether a source vouches for what it publishes
+    /// (`typekin::proof::Voucher`).
+    VoucherFn,
+    /// `{Type}Items`: the carrier, beside the item (ADR 0026).
+    Items,
+    /// `__TYPEKIN`: the handle, the carrier as the type's associated
+    /// constant.
+    Handle,
+    /// `IMPLIED_{n}`: which checks the `n`th `typekin` friend's
     /// domain implies.
     TypekinImplied(usize),
-    /// `_typekin_{n}`: the constructor of the `n`th `typekin` friend.
+    /// `friend_{n}`: the constructor of the `n`th `typekin` friend.
     TypekinFn(usize),
-    /// `_typekin_try_{n}`: its constructor reporting a rejection, where
-    /// `_typekin_{n}` panics on it.
+    /// `friend_try_{n}`: its constructor reporting a rejection, where
+    /// `friend_{n}` panics on it.
     TypekinTryFn(usize),
-    /// `__TYPEKIN_REFINE_PROOF`: the proof that `refine`'s callbacks reject
+    /// `REFINE_PROOF`: the proof that `refine`'s callbacks reject
     /// every value its set admits outside `domain`.
     RefineProof,
-    /// `__TYPEKIN_CLOSURE_PROOF_{n}`: the `n`th enumerated `prove` entry's
+    /// `CLOSURE_PROOF_{n}`: the `n`th enumerated `prove` entry's
     /// proof.
     ClosureProof(usize),
     /// `__{Type}Storage`: the enum of enum storage.
@@ -365,10 +377,10 @@ pub(crate) enum IntegralName {
     CheckedNextFn,
     /// `rescale`: the constructor from a `Rescale` friend.
     RescaleFn,
-    /// `_rescaled`: the constructor of rescaled values, which skips
+    /// `rescaled`: the constructor of rescaled values, which skips
     /// validation.
     RescaledFn,
-    /// `__TYPEKIN_RESCALE_{n}`: the `n`th `Rescale` friend's source and
+    /// `RESCALE_{n}`: the `n`th `Rescale` friend's source and
     /// target hulls.
     RescaleHulls(usize),
     /// `make_clamped`: the raw value clamped into the domain.
@@ -409,9 +421,9 @@ impl NameKey for IntegralName {
             Self::MakeFn => "make".to_string(),
             Self::OfFn => "of".to_string(),
             Self::TryOfFn => "try_of".to_string(),
-            Self::OrPanic => "_or_panic".to_string(),
-            Self::OrErr => "_or_err".to_string(),
-            Self::TryMakeFriendFn => "_try_make".to_string(),
+            Self::OrPanic => "or_panic".to_string(),
+            Self::OrErr => "or_err".to_string(),
+            Self::TryMakeFriendFn => "try_make_friend".to_string(),
             Self::Into(target) => format!("into_{}", target.name()),
             Self::TryInto(target) => format!("try_into_{}", target.name()),
             Self::BitPart(part, index) => {
@@ -426,27 +438,30 @@ impl NameKey for IntegralName {
             }
             Self::Fn(function) => function.name().to_string(),
             Self::CheckedFn(function) => format!("checked_{}", function.name()),
-            Self::ProvenFn => "_proven".to_string(),
-            Self::WithinFn => "_within".to_string(),
-            Self::IsValidFn => "__is_valid".to_string(),
+            Self::ProvenFn => "proven".to_string(),
+            Self::WithinFn => "within".to_string(),
+            Self::IsValidFn => "is_valid".to_string(),
             Self::WithinProof(index) => {
-                format!("__TYPEKIN_WITHIN_PROOF_{index}")
+                format!("WITHIN_PROOF_{index}")
             }
-            Self::WithinCheckFn => "__within_check".to_string(),
+            Self::WithinCheckFn => "within_check".to_string(),
             Self::RawFn => "raw".to_string(),
-            Self::WithinRaw => "WITHIN_RAW".to_string(),
-            Self::WithinForm => "WITHIN_FORM".to_string(),
-            Self::WithinNoForm => "WITHIN_NO_FORM".to_string(),
-            Self::WithinTable => "WITHIN_TABLE".to_string(),
+            Self::WithinRaw => "within_raw".to_string(),
+            Self::WithinForm => "within_form".to_string(),
+            Self::WithinNoForm => "within_no_form".to_string(),
+            Self::WithinTable => "within_table".to_string(),
             Self::WithinReadFn => "within_read".to_string(),
+            Self::VoucherFn => "voucher".to_string(),
+            Self::Items => items_name(&owner.unraw().to_string()),
+            Self::Handle => HANDLE.to_string(),
             Self::TypekinImplied(index) => {
-                format!("__TYPEKIN_IMPLIED_{index}")
+                format!("IMPLIED_{index}")
             }
-            Self::TypekinFn(index) => format!("_typekin_{index}"),
-            Self::TypekinTryFn(index) => format!("_typekin_try_{index}"),
-            Self::RefineProof => "__TYPEKIN_REFINE_PROOF".to_string(),
+            Self::TypekinFn(index) => format!("friend_{index}"),
+            Self::TypekinTryFn(index) => format!("friend_try_{index}"),
+            Self::RefineProof => "REFINE_PROOF".to_string(),
             Self::ClosureProof(index) => {
-                format!("__TYPEKIN_CLOSURE_PROOF_{index}")
+                format!("CLOSURE_PROOF_{index}")
             }
             Self::FirstConst => "FIRST".to_string(),
             Self::MinConst => "MIN".to_string(),
@@ -457,8 +472,8 @@ impl NameKey for IntegralName {
             Self::CheckedNextFn => "checked_next".to_string(),
             Self::RescaleTrait => format!("__{}", Capability::Rescale.name()),
             Self::RescaleFn => "rescale".to_string(),
-            Self::RescaledFn => "_rescaled".to_string(),
-            Self::RescaleHulls(index) => format!("__TYPEKIN_RESCALE_{index}"),
+            Self::RescaledFn => "rescaled".to_string(),
+            Self::RescaleHulls(index) => format!("RESCALE_{index}"),
             Self::MakeClampedFn => "make_clamped".to_string(),
             Self::FromF64ClampedFn => "from_f64_clamped".to_string(),
             Self::Error => format!("{}Error", owner.unraw()),

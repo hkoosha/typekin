@@ -1,7 +1,4 @@
-use std::collections::{
-    BTreeMap,
-    BTreeSet,
-};
+use std::collections::BTreeSet;
 
 use proc_macro2::{
     Ident,
@@ -20,7 +17,6 @@ use syn::parse::{
 };
 use syn::spanned::Spanned;
 use syn::{
-    Expr,
     Fields,
     ItemEnum,
     Visibility,
@@ -37,6 +33,12 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::zz_carrier::{
+    Carrier,
+    HANDLE,
+    items_name,
+    path_of,
+};
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagRow,
@@ -56,12 +58,12 @@ use crate::zmachinery::zz_friend::{
     upsert_friend,
 };
 use crate::zmachinery::zz_hide::{
-    Callers,
     Envelope,
     HideCfg,
     HideIn,
-    Imports,
     Written,
+    anchor_expr,
+    anchor_path,
 };
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
@@ -121,7 +123,7 @@ use crate::{
 };
 
 pub(crate) fn ekran(
-    mut attr: Box<Cfg>,
+    attr: Box<Cfg>,
     mut item: ItemEnum,
 ) -> syn::Result<TokenStream> {
     let attributes = derive_attributes(&attr);
@@ -145,28 +147,12 @@ pub(crate) fn ekran(
     }
 
     let outer = item.vis.clone();
-    let mut envelope = Envelope::new(&*attr, &item, &item.vis);
-    envelope.prepare(&mut item, attr.tree.as_ref())?;
-    if envelope.is_hidden() {
-        attr.int.validation.isolate_callbacks();
-        for variant in &mut item.variants {
-            if let Some((_, expr)) = &mut variant.discriminant
-                && discriminant_imports(expr)
-            {
-                *expr = Expr::Verbatim(quote! {{
-                    #[allow(unused_imports)]
-                    use super::*;
-                    #expr
-                }});
-            }
+    let mut envelope = Envelope::new(&*attr, &mut item, attr.tree.as_ref())?;
+    envelope.prepare(&mut item);
+    for variant in &mut item.variants {
+        if let Some((_, expr)) = &mut variant.discriminant {
+            *expr = anchor_expr(expr)?;
         }
-    }
-
-    // Inspect only the declared friendships, before `Maker::new` adds
-    // the enum and its value type to each other's protocols.
-    envelope.callers(attr.int.callers());
-    for friend in &attr.friends {
-        envelope.callers(Callers::friend(friend));
     }
 
     let makes_value = attr.bit.has(BitFlag::MakeValue);
@@ -179,11 +165,23 @@ pub(crate) fn ekran(
     if makes_value {
         envelope.export(outer.clone(), maker.names.item(BitflagName::Value))?;
     }
-    let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
+    envelope.carrier(
+        Names::<IntegralName>::default()
+            .resolve(value.clone())
+            .get(IntegralName::Items),
+    )?;
     let _emission = envelope.emission();
-    let lit_guard = lit
-        .as_ref()
-        .map(|lit| lit.guard(quote! {}, &value, quote! {}));
+    let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
+    let lit_guard = lit.as_ref().map(|lit| {
+        let names = Names::<IntegralName>::default().resolve(value.clone());
+        let carrier = Carrier::new(
+            names.get(IntegralName::Items),
+            names.get(IntegralName::Handle),
+            value.clone(),
+            syn::Generics::default(),
+        );
+        return lit.guard(quote! {}, carrier.ty(), &value, quote! {});
+    });
     let lit_items = lit_definition.map(|definition| {
         quote! { #definition #lit_guard }
     });
@@ -197,32 +195,6 @@ pub(crate) fn ekran(
         item,
         quote! { #stream #lit_items },
     ));
-}
-
-/// Literal masks and shifts need no caller names. Keep the import for
-/// other expressions (including opaque macro inputs) in the discriminant.
-fn discriminant_imports(expr: &Expr) -> bool {
-    return match expr {
-        Expr::Lit(_) => false,
-        Expr::Group(it) => discriminant_imports(&it.expr),
-        Expr::Paren(it) => discriminant_imports(&it.expr),
-        Expr::Unary(it) => discriminant_imports(&it.expr),
-        Expr::Binary(it) => {
-            discriminant_imports(&it.left) || discriminant_imports(&it.right)
-        }
-        Expr::Path(it) if it.qself.is_none() => {
-            Imports::path(&it.path) != Imports::None
-        }
-        Expr::Cast(it) => {
-            Imports::ty(&it.ty) != Imports::None
-                || discriminant_imports(&it.expr)
-        }
-        Expr::Call(it) => {
-            discriminant_imports(&it.func)
-                || it.args.iter().any(discriminant_imports)
-        }
-        _ => true,
-    };
 }
 
 /// The enum's derives: `Clone` and the comparisons follow `konst`; `Copy`
@@ -349,8 +321,6 @@ pub(crate) struct Maker {
     cfg: Box<Cfg>,
     items: Vec<Ident>,
     names: ResolvedNames<BitflagName>,
-    /// The root friend protocol's seal (`FlagSeal`).
-    seal: Ident,
     /// The seal's conversion (`conv_{snake}`).
     fn_conv: Ident,
     /// The value type's raw accessor, `#vl::raw`.
@@ -404,7 +374,6 @@ impl Maker {
                 .get(IntegralName::ParseError);
         });
         let mut this = Self {
-            seal: names.get(BitflagName::SealTrait),
             fn_conv: names.get(BitflagName::Conversion),
             raw,
             unsigned: repr.unsigned(),
@@ -497,33 +466,17 @@ impl Maker {
     }
 
     /// The value type's own constants share the namespace of the variants'
-    /// constants, so none may be a variant's name: the published `Within`
-    /// constants always (ADR 0026), `BITS` with an inline `core_bits`, and
-    /// `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
+    /// constants, so none may be a variant's name: `BITS` with an inline
+    /// `core_bits`, and `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
     fn check_variant_constants(&self) -> syn::Result<()> {
         let int = &self.cfg.int;
         let names = Names::<IntegralName>::default().resolve(self.vl.clone());
-        let within = [
-            IntegralName::WithinRaw,
-            IntegralName::WithinForm,
-            IntegralName::WithinNoForm,
-            IntegralName::WithinTable,
-        ]
-        .map(|key| {
-            return (
-                names.get(key),
-                "the value type publishes",
-                " for `Within` proofs",
-                "",
-            );
-        });
         let bits = (int.flags.has(IntegralFlag::CoreBits)
             && int.rt_forwards(Table::CoreBits).is_none())
         .then(|| {
             return (
                 format_ident!("{CORE_BITS_BITS}"),
                 "`core_bits` generates",
-                "",
                 " or write `without = core_bits` in integral = [..]",
             );
         });
@@ -536,7 +489,6 @@ impl Maker {
             return (
                 names.get(key),
                 "`with = domain_consts` generates",
-                "",
                 " or remove `with = domain_consts`",
             );
         });
@@ -546,13 +498,11 @@ impl Maker {
             .then_some(domain)
             .into_iter()
             .flatten();
-        for (name, origin, purpose, remedy) in
-            within.into_iter().chain(bits).chain(domain)
-        {
+        for (name, origin, remedy) in bits.into_iter().chain(domain) {
             if let Some(variant) = self.items.iter().find(|it| **it == name) {
                 return variant.fail(format!(
-                    "{origin} `{}::{name}`{purpose}, the name of this \
-                    variant's constant; rename the variant{remedy}",
+                    "{origin} `{}::{name}`, the name of this variant's \
+                    constant; rename the variant{remedy}",
                     self.vl,
                 ));
             }
@@ -598,7 +548,7 @@ impl Maker {
             self.storage = self.storage.clone().unchecked(None, span);
         }
         self.check_variant_constants()?;
-        // The value type's validation, or a call of its `__is_valid` where
+        // The value type's validation, or a call of its `is_valid` where
         // that is large (`zz::inlines_validation`), measured with its
         // bindings reserved.
         let inlined = {
@@ -616,19 +566,19 @@ impl Maker {
         // The value type's own items, written before its integral core
         // takes the configuration: the scope's items before and after the
         // core's, and the parse error beside the type.
-        let own = envelope.prewrite(|| {
+        let (before, after, parse_error) = {
             let bits = quote! { __bits };
             let validation = match inlined {
                 true => self.cfg.int.validation.emit(&bits),
                 false => {
-                    let value_type = &self.vl;
+                    let items = self.vl_items();
                     let is_valid = Names::<IntegralName>::default()
-                        .resolve(value_type.clone())
+                        .resolve(self.vl.clone())
                         .get(IntegralName::IsValidFn);
                     self.cfg
                         .int
                         .validation
-                        .emit_call(&quote! { #value_type::#is_valid }, &bits)
+                        .emit_call(&quote! { #items::#is_valid }, &bits)
                 }
             };
             let vl_impl = self.ekran_vl_impl();
@@ -675,28 +625,32 @@ impl Maker {
 
                 #serde_impls
             };
-            return (before, after, parse_error);
-        });
+            (before, after, parse_error)
+        };
 
+        let root = self.ekran_root_carrier();
         let value_vis = self.value_vis.clone();
         let storage = self.vl_storage();
         let core = integral::maker::ekran_with(self.vl, self.cfg.int, storage)?;
         let errors = core.ekran_errors(&value_vis);
-        let scope = envelope.scope(NUMERIC_LINTS, || {
-            let (before, after, _) = own.get();
-            let impl_int = core.ekran(&value_vis)?;
-            return Ok(quote! {
+        let carrier = core.ekran_carrier();
+        let impl_int = core.ekran(&value_vis)?;
+        let scope = zz::lint_scope(
+            NUMERIC_LINTS,
+            quote! {
                 #before
 
                 #impl_int
 
                 #after
-            });
-        })?;
-        let parse_error = &own.get().2;
+            },
+        );
         let parse_error_type = parse_error.as_ref().map(|(it, _)| it);
         let it = quote! {
             #vl
+
+            #carrier
+            #root
 
             #errors
             #parse_error_type
@@ -711,6 +665,26 @@ impl Maker {
         );
 
         return Ok((it, error_names));
+    }
+
+    /// The enum's carrier beside it, and its handle (ADR 0026).
+    fn ekran_root_carrier(&self) -> TokenStream {
+        let ty = &self.ty;
+        let carrier = Carrier::new(
+            self.names.get(BitflagName::Items),
+            self.names.get(BitflagName::Handle),
+            ty.clone(),
+            syn::Generics::default(),
+        );
+        let declaration = carrier.declaration();
+        let handle = carrier.handle();
+        return quote! {
+            #declaration
+
+            impl #ty {
+                #handle
+            }
+        };
     }
 
     // ---------------------------------
@@ -805,14 +779,34 @@ impl Maker {
     fn vl_named_values(&self) -> TokenStream {
         let ty = &self.ty;
         let el = &self.el;
+        let or_panic = self.vl_or_panic();
         let mut values = TokenStream::new();
         for it in &self.items {
             quote_into! { &mut values =>
                 #[allow(non_upper_case_globals)]
-                pub const #it: Self = Self::_or_panic(#ty::#it as #el);
+                pub const #it: Self = #or_panic(#ty::#it as #el);
             };
         }
         return values;
+    }
+
+    /// The value type's carrier as an expression path: its integral core,
+    /// and so its carrier, is this expansion's, whether or not it declares
+    /// the value type.
+    fn vl_items(&self) -> TokenStream {
+        let name = Names::<IntegralName>::default()
+            .resolve(self.vl.clone())
+            .get(IntegralName::Items);
+        return path_of(&name, &syn::Generics::default());
+    }
+
+    /// The value type's `or_panic`, on its carrier.
+    fn vl_or_panic(&self) -> TokenStream {
+        let items = self.vl_items();
+        let or_panic = Names::<IntegralName>::default()
+            .resolve(self.vl.clone())
+            .get(IntegralName::OrPanic);
+        return quote! { #items::#or_panic };
     }
 
     /// With validation, one `const _` per variant, at the variant, that
@@ -859,10 +853,11 @@ impl Maker {
     }
 
     /// `from_bits_retain`'s body: `try_make`-or-panic with validation,
-    /// `Self::_or_panic(bits)` without.
+    /// the carrier's `or_panic(bits)` without.
     fn vl_from_bits_body(&self) -> TokenStream {
         if !self.cfg.int.validation.has_validation() {
-            return quote! { Self::_or_panic(__bits) };
+            let or_panic = self.vl_or_panic();
+            return quote! { #or_panic(__bits) };
         }
 
         return zz::unwrap_or_panic(
@@ -1617,7 +1612,7 @@ impl Maker {
                 )
             }
             None => {
-                let seal = &self.seal;
+                let seal = self.names.get(BitflagName::SealTrait);
                 let fn_conv = &self.fn_conv;
                 let bit = self.names.get(BitflagName::BitTrait);
                 (
@@ -1887,7 +1882,7 @@ impl Maker {
             target: quote! { #target },
             generics: syn::Generics::default(),
             relation,
-            seal: self.seal.clone(),
+            seal: self.names.get(BitflagName::SealTrait),
             conversion: self.fn_conv.clone(),
             capabilities: vec![
                 ProtocolCapability {
@@ -1934,12 +1929,15 @@ impl Maker {
                 name.set_span(written.span());
                 return (name, capability);
             })
-            .collect::<BTreeMap<_, _>>();
+            .collect::<Vec<_>>();
         let relation = &self.el;
         let conversion = match &friend.conv {
-            Some(conv) => quote! {
-                return #conv(self);
-            },
+            Some(conv) => {
+                let conv = anchor_path(conv);
+                quote! {
+                    return #conv(self);
+                }
+            }
             None => quote! {
                 let __relation: #relation = self.into();
                 return __relation;
@@ -2050,7 +2048,7 @@ impl Parse for Cfg {
         this.reject_nested_serde()?;
 
         this.int.wide.embed(&this.wide);
-        // Named values are `const` items built through `_or_panic`, so the
+        // Named values are `const` items built through `or_panic`, so the
         // callbacks run in constants whatever `konst` says.
         if this.wide.konst == Konst::Read
             && let Some(callback) = this.int.validation.callbacks.first()
@@ -2245,6 +2243,10 @@ pub(crate) enum BitflagName {
     Token,
     /// `{Enum}Value`: the value type; `value_name` chooses it.
     Value,
+    /// `{Enum}Items`: the enum's carrier, beside it (ADR 0026).
+    Items,
+    /// `__TYPEKIN`: the enum's handle.
+    Handle,
 }
 
 impl NameKey for BitflagName {
@@ -2262,6 +2264,8 @@ impl NameKey for BitflagName {
                 format!("conv_{}", zz_runner::snake_case_of(&owner.to_string()))
             }
             Self::Value => format!("{}Value", owner.unraw()),
+            Self::Items => items_name(&owner.unraw().to_string()),
+            Self::Handle => HANDLE.to_string(),
         };
     }
 
@@ -2274,7 +2278,9 @@ impl NameKey for BitflagName {
             Self::SealTrait
             | Self::BitTrait
             | Self::Conversion
-            | Self::Token => Span::call_site(),
+            | Self::Token
+            | Self::Items
+            | Self::Handle => Span::call_site(),
         };
     }
 }

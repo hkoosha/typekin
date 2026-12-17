@@ -2,8 +2,9 @@
 //! names of the Rust 2024 prelude, the standard macros, and the `core`,
 //! `std`, and `alloc` crates: the generated code names each of them by its
 //! full path, so this file compiles only if no expansion resolves a bare
-//! prelude name. The hidden module re-imports the scope with `use super::*`,
-//! so the shadows reach every expansion.
+//! prelude name. No caller name reaches the hidden module by import, but
+//! every caller path is anchored at this module (`super::`), so the caller
+//! paths the expansions write meet the shadows.
 
 use crate::*;
 

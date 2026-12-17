@@ -14,10 +14,11 @@
 //! `macro_rules!` made path-addressable by a `use`; a `pub` type needs
 //! `#[macro_export]`, under a mangled name re-exported beside the type. A
 //! macro body names items unhygienically, so the expansion names the type as
-//! written (`Port`, resolved at the call site), and a hidden guard method
-//! rejects a different type of the same name. With `lit_path` it names
-//! `$crate::…` instead, a check beside the type proves the path names it,
-//! and the export name follows the path (ADR 0034).
+//! written (`Port`, resolved at the call site), and a guard method of its
+//! carrier, reached through its handle, rejects a different type of the
+//! same name. With `lit_path` it names `$crate::…` instead, a check beside
+//! the type proves the path names it, and the export name follows the path
+//! (ADR 0034).
 
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -41,6 +42,7 @@ use syn::{
     Visibility,
 };
 
+use crate::zmachinery::zz_carrier::HANDLE;
 use crate::zmachinery::zz_lib::{
     Failure,
     Key,
@@ -183,9 +185,9 @@ pub(crate) struct LitMacro {
     /// (`port!(VALUE)`), which a fixed name would shadow.
     konst: Ident,
     /// The const constructor the expansion calls: `try_make`, or a text's
-    /// literal check.
+    /// literal check, a method of its handle.
     constructor: Ident,
-    /// The constructor that turns the proof `constructor` returns
+    /// The handle's method that turns the proof `constructor` returns
     /// into the value; `None` where `constructor` returns the value.
     build: Option<Ident>,
 }
@@ -193,7 +195,8 @@ pub(crate) struct LitMacro {
 /// What ties the expansion to the annotated type.
 enum Anchor {
     /// The type as written, resolved at the call site: the expansion calls
-    /// a guard method only this type has, so a same-named type fails.
+    /// a guard method only this type's carrier has, through its handle, so
+    /// a same-named type fails.
     Guard(Ident),
     /// `lit_path`: the expansion names `$crate::…`, and a check beside the
     /// type proves that the path names it.
@@ -313,7 +316,7 @@ impl LitMacro {
         let (anchor, path) = match &lit.path {
             Some(path) => (Anchor::Path(path.clone()), crate_path(path)?),
             None => {
-                let guard = generated(&format!("__typekin_lit_{hash}"));
+                let guard = generated(&format!("lit_{hash}"));
                 (Anchor::Guard(guard), ty.to_token_stream())
             }
         };
@@ -351,8 +354,9 @@ impl LitMacro {
         });
     }
 
-    /// Check a text literal with `check`, a `const fn(&'static str) ->
-    /// Option<Proof>`, then turn the proof into its owner with `build`.
+    /// Check a text literal with the handle's `check`, a `const fn(&self,
+    /// &'static str) -> Option<Proof>`, then turn the proof into its owner
+    /// with the handle's `build`.
     pub(crate) fn building_with(
         mut self,
         check: Ident,
@@ -370,27 +374,34 @@ impl LitMacro {
     }
 
     /// What ties the expansion to this type, beside it: an inherent `impl`
-    /// (`impl_generics`, `ty`, `where_clause` its header) with the guard
-    /// method the expansion calls, or under `lit_path` the check that the
-    /// path names this type, a function in an anonymous constant that
-    /// returns its argument, a value of the path's type, as this type.
+    /// of the type's carrier (`impl_generics`, `carrier`, `where_clause`
+    /// its header) with the guard method the expansion calls through the
+    /// handle, or under `lit_path` the check that the path names this
+    /// type, a function in an anonymous constant that returns its
+    /// argument, a value of the path's type, as this type. A generic
+    /// type's guard takes the built value, a `ty`, from which its
+    /// arguments are inferred.
     pub(crate) fn guard(
         &self,
         impl_generics: impl ToTokens,
+        carrier: impl ToTokens,
         ty: impl ToTokens,
         where_clause: impl ToTokens,
     ) -> TokenStream {
         // Outside the type's lint scope; the caller's generics as written.
         let allow = lint_allows(&[ScopeLint::MultipleBoundLocations]);
         return match &self.anchor {
-            Anchor::Guard(guard) => quote! {
-                #allow
-                impl #impl_generics #ty #where_clause {
-                    #[doc(hidden)]
-                    #[inline(always)]
-                    pub const fn #guard(&self) {}
+            Anchor::Guard(guard) => {
+                let value = self.generic.then(|| quote! { , _: &#ty });
+                quote! {
+                    #allow
+                    impl #impl_generics #carrier #where_clause {
+                        #[doc(hidden)]
+                        #[inline(always)]
+                        pub const fn #guard(&self #value) {}
+                    }
                 }
-            },
+            }
             Anchor::Path(path) => {
                 let own = &self.ty;
                 let (impl_generics, ty_generics, where_clause) =
@@ -410,13 +421,17 @@ impl LitMacro {
         };
     }
 
-    /// The guard call on `__value`, the built value, where there is a guard.
+    /// The guard call through the type's handle, where there is a guard;
+    /// a generic type's passes `__value`, the built value.
     fn guard_call(&self) -> Option<TokenStream> {
         let Anchor::Guard(guard) = &self.anchor
         else {
             return None;
         };
-        return Some(quote! { __value.#guard(); });
+        let ty = &self.path;
+        let handle = generated(HANDLE);
+        let value = self.generic.then(|| quote! { &__value });
+        return Some(quote! { #ty::#handle.#guard(#value); });
     }
 
     /// The macro and the `use` that makes it path-addressable in its module.
@@ -536,6 +551,7 @@ impl LitMacro {
         build: &Ident,
     ) -> TokenStream {
         let ty = &self.path;
+        let handle = generated(HANDLE);
         let constructor = &self.constructor;
         let guard = self.guard_call();
         let failure = self.failure();
@@ -543,7 +559,7 @@ impl LitMacro {
         let proof = quote! {
             {
                 #allow
-                let __proof = match #ty::#constructor($value) {
+                let __proof = match #ty::#handle.#constructor($value) {
                     ::core::option::Option::Some(__proof @ _) => __proof,
                     ::core::option::Option::None => #failure,
                 };
@@ -551,7 +567,7 @@ impl LitMacro {
             }
         };
         let value = quote! {
-            let __value = #ty::#build(const { #proof });
+            let __value = #ty::#handle.#build(const { #proof });
             #guard
             __value
         };

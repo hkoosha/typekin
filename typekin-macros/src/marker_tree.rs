@@ -2,7 +2,6 @@ use std::collections::{
     BTreeMap,
     BTreeSet,
 };
-use std::convert::Infallible;
 use std::fmt::Debug;
 
 use proc_macro2::{
@@ -14,7 +13,6 @@ use quote::{
     ToTokens,
     format_ident,
 };
-use syn::ext::IdentExt;
 use syn::parse::discouraged::Speculative;
 use syn::parse::{
     Parse,
@@ -40,11 +38,10 @@ use crate::zmachinery::zz_flags::{
     Flags,
 };
 use crate::zmachinery::zz_hide::{
+    Anchor,
+    Embedded,
     EmbeddedTree,
-    Imports,
     inner_visibility,
-    reexport,
-    rewrite_child_paths,
 };
 use crate::zmachinery::zz_lib::{
     self as zz,
@@ -52,7 +49,6 @@ use crate::zmachinery::zz_lib::{
 };
 use crate::zmachinery::zz_quote::{
     Readable,
-    generated,
     quote,
 };
 use crate::zmachinery::zz_runner::{
@@ -522,53 +518,37 @@ impl Cfg {
         return Ok(Self { nodes, flags });
     }
 
-    /// The tree in a module below the call site, re-exported there.
-    /// `anchored`: its paths were already re-anchored one module deeper,
-    /// as an owner's `hide_in` does.
+    /// The tree's seal, branches, and leaves for an owning type, declared
+    /// with `visibility`: `hidden`, in the owner's hidden module, one module
+    /// below the call site, which re-exports the nodes; else beside the
+    /// owner.
     pub(crate) fn expand_embedded(
         &self,
-        owner: &Ident,
         visibility: &Visibility,
-        anchored: bool,
-    ) -> syn::Result<TokenStream> {
+        hidden: bool,
+    ) -> syn::Result<Embedded> {
         let seal = format_ident!("MarkerTreeRoot");
-        let (nodes, names) = self.resolve(visibility, &seal)?;
-        // Only a branch bound can need the caller at module scope.
-        // A leaf's bindings live in its impls, not its declaration.
-        let imports = nodes
+        let nodes = self.resolve(visibility, &seal)?;
+        let anchor = Anchor::new(nodes.iter().map(|it| it.ident.to_string()));
+        let placement = match hidden {
+            true => Placement::Hidden(&anchor),
+            false => Placement::InPlace,
+        };
+        let definitions =
+            EmittedNode::emit_definitions(&nodes, placement, self.flags);
+        let exports = nodes
             .iter()
-            .any(|node| node.imports_bounds(&names))
-            .then(|| {
-                quote! {
-                    #[allow(unused_imports)]
-                    use super::*;
-                }
-            });
-        let definitions = EmittedNode::emit_definitions(
-            &nodes,
-            Placement::Embedded {
-                anchored,
-                isolated: imports.is_none().then_some(&names),
-            },
-            self.flags,
-        );
-        let module =
-            generated(&format!("__typekin_marker_tree_for_{}", owner.unraw()));
-        let exports = nodes.iter().map(|node| node.emit_export(&module));
+            .map(|node| (node.visibility.clone(), node.ident.clone()))
+            .vec();
 
-        return Ok(quote! {
-            #[doc(hidden)]
-            #[allow(dead_code)]
-            #[allow(non_snake_case)]
-            mod #module {
-                #imports
-
+        return Ok(Embedded {
+            items: quote! {
+                #[allow(dead_code)]
                 trait #seal {}
 
                 #definitions
-            }
-
-            #(#exports)*
+            },
+            nodes: exports,
         });
     }
 
@@ -579,7 +559,7 @@ impl Cfg {
         &self,
         visibility: &Visibility,
         seal: &Ident,
-    ) -> syn::Result<(Vec<EmittedNode>, BTreeSet<Ident>)> {
+    ) -> syn::Result<Vec<EmittedNode>> {
         let root = vec![seal.clone()];
         let mut names = BTreeSet::from([seal.clone()]);
         let mut chains = BTreeMap::new();
@@ -591,7 +571,7 @@ impl Cfg {
         for node in &self.nodes {
             node.resolve(visibility, &root, &[], &chains, &mut emitted)?;
         }
-        return Ok((emitted, names));
+        return Ok(emitted);
     }
 }
 
@@ -827,56 +807,52 @@ impl Node {
     }
 }
 
-/// Where the marker tree's items live: beside the user's root trait, or in a
-/// hidden module embedded by an owning macro, one module below the call site
-/// and re-exported there. `anchored`: the owner already re-anchored the
-/// tree's paths for that depth.
+/// Where the marker tree's items live: beside the user's root trait
+/// (`Standalone`), or embedded by an owning macro, beside the owner
+/// (`InPlace`) or in its hidden module, one module below the call site,
+/// which re-exports the nodes (`Hidden`, with the anchor of the caller's
+/// paths there).
 #[derive(Clone, Copy)]
 enum Placement<'a> {
     Standalone,
-    Embedded {
-        anchored: bool,
-        /// Names defined in the tree when it has no module-wide glob.
-        isolated: Option<&'a BTreeSet<Ident>>,
-    },
+    InPlace,
+    Hidden(&'a Anchor),
 }
 
 impl Placement<'_> {
-    /// `tokens` re-anchored to resolve from where the items live.
-    fn anchor(
+    /// `ty` as the items name it.
+    fn ty(
         self,
-        tokens: &impl ToTokens,
+        ty: &Type,
     ) -> TokenStream {
-        let tokens = quote! { #tokens };
         return match self {
-            Self::Embedded {
-                anchored: false, ..
-            } => rewrite_child_paths(tokens),
-            Self::Standalone | Self::Embedded { anchored: true, .. } => tokens,
+            Self::Hidden(anchor) => anchor.ty(ty).into_token_stream(),
+            Self::Standalone | Self::InPlace => ty.into_token_stream(),
         };
     }
 
-    fn imports_bindings(
+    /// `bounds` as the items name them.
+    fn bounds(
         self,
-        bindings: &[Binding],
-    ) -> bool {
-        let Self::Embedded {
-            isolated: Some(names),
-            ..
-        } = self
-        else {
-            return false;
-        };
-        return bindings.iter().any(|binding| {
-            let ty = zz::peeled(&binding.value);
-            if let Type::Path(path) = ty
-                && path.qself.is_none()
-                && path.path.get_ident().is_some_and(|it| names.contains(it))
-            {
-                return false;
+        bounds: &Punctuated<TypeParamBound, Token![+]>,
+    ) -> TokenStream {
+        return match self {
+            Self::Hidden(anchor) => {
+                let bounds = bounds.iter().map(|it| anchor.bound(it));
+                quote! { #(#bounds)+* }
             }
-            return Imports::ty(ty) != Imports::None;
-        });
+            Self::Standalone | Self::InPlace => bounds.into_token_stream(),
+        };
+    }
+
+    /// An embedded tree's nodes need not all be used.
+    fn lints(self) -> Option<TokenStream> {
+        return match self {
+            Self::Standalone => None,
+            Self::InPlace | Self::Hidden(_) => {
+                Some(quote! { #[allow(dead_code)] })
+            }
+        };
     }
 }
 
@@ -893,33 +869,6 @@ struct EmittedNode {
 }
 
 impl EmittedNode {
-    fn imports_bounds(
-        &self,
-        names: &BTreeSet<Ident>,
-    ) -> bool {
-        let Some(declarations) = &self.branch
-        else {
-            return false;
-        };
-        return declarations.iter().any(|declaration| {
-            let Some(bounds) = &declaration.bounds
-            else {
-                return false;
-            };
-            return bounds.iter().any(|bound| match bound {
-                TypeParamBound::Lifetime(_) => false,
-                TypeParamBound::Trait(it) => {
-                    Imports::path(&it.path) != Imports::None
-                        && !it
-                            .path
-                            .get_ident()
-                            .is_some_and(|it| names.contains(it))
-                }
-                _ => true,
-            });
-        });
-    }
-
     fn emit_definitions(
         nodes: &[Self],
         placement: Placement<'_>,
@@ -951,6 +900,7 @@ impl EmittedNode {
     ) -> TokenStream {
         let docs = &self.docs;
         let visibility = self.emit_visibility(placement);
+        let lints = placement.lints();
         let ident = &self.ident;
         let parent = self
             .ancestors
@@ -970,7 +920,7 @@ impl EmittedNode {
             let type_docs = &declaration.docs;
             let name = &declaration.name;
             let type_bounds = match &declaration.bounds {
-                Some(bounds) => placement.anchor(bounds),
+                Some(bounds) => placement.bounds(bounds),
                 None => quote! { #ident<#name = Self> },
             };
             let colon = (!type_bounds.is_empty()).then(|| quote! { : });
@@ -982,6 +932,7 @@ impl EmittedNode {
 
         return quote! {
             #(#docs)*
+            #lints
             #[allow(private_bounds)]
             #visibility trait #ident: #bounds {
                 #(#types)*
@@ -998,54 +949,45 @@ impl EmittedNode {
     ) -> TokenStream {
         let docs = &self.docs;
         let visibility = self.emit_visibility(placement);
+        let lints = placement.lints();
         let ident = &self.ident;
         let derive = (!traits.is_empty())
             .then(|| zz::derive_attr(quote! { #(#traits),* }));
         let impls = self.ancestors.iter().zip(&self.bindings).map(
             |(ancestor, bindings)| {
                 let types = bindings.iter().map(|Binding { name, value }| {
-                    let value = placement.anchor(value);
+                    let value = placement.ty(value);
                     return quote! { type #name = #value; };
                 });
-                let implementation = quote! {
+                return quote! {
                     impl #ancestor for #ident {
                         #(#types)*
                     }
                 };
-                if !placement.imports_bindings(bindings) {
-                    return implementation;
-                }
-                let Ok(scope) = Imports::Block
-                    .scope::<Infallible>(&[], || Ok(implementation));
-                return scope;
             },
         );
 
         return quote! {
             #(#docs)*
+            #lints
             #derive
             #visibility struct #ident;
             #(#impls)*
         };
     }
 
-    /// The declared visibility, re-anchored when embedded so the reach seen
+    /// The declared visibility, re-anchored when hidden so the reach seen
     /// by privacy checks (E0446 on bindings) is the declared one.
     fn emit_visibility(
         &self,
         placement: Placement<'_>,
     ) -> Visibility {
         return match placement {
-            Placement::Embedded { .. } => inner_visibility(&self.visibility),
-            Placement::Standalone => self.visibility.clone(),
+            Placement::Hidden(_) => inner_visibility(&self.visibility),
+            Placement::Standalone | Placement::InPlace => {
+                self.visibility.clone()
+            }
         };
-    }
-
-    fn emit_export(
-        &self,
-        module: &Ident,
-    ) -> TokenStream {
-        return reexport(&self.visibility, module, &self.ident);
     }
 }
 
@@ -1086,7 +1028,7 @@ pub(crate) fn expand(
         .has(TreeFlag::HumanReadable)
         .then(|| Readable::enter(BTreeSet::new()));
 
-    let (nodes, _) = cfg.resolve(&root.vis, &root.ident)?;
+    let nodes = cfg.resolve(&root.vis, &root.ident)?;
     let definitions =
         EmittedNode::emit_definitions(&nodes, Placement::Standalone, cfg.flags);
 
@@ -1099,10 +1041,9 @@ pub(crate) fn expand(
 impl EmbeddedTree for Cfg {
     fn embed(
         &self,
-        owner: &Ident,
         visibility: &Visibility,
-        anchored: bool,
-    ) -> syn::Result<TokenStream> {
-        return self.expand_embedded(owner, visibility, anchored);
+        hidden: bool,
+    ) -> syn::Result<Embedded> {
+        return self.expand_embedded(visibility, hidden);
     }
 }

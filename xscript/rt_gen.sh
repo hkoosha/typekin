@@ -12,6 +12,10 @@
 # into the checkout, under a lock, so one writer publishes at a time. Any
 # failure leaves the checkout's files byte for byte as they were.
 set -euo pipefail
+# The caller's rustc flags would reach the `+stable` builds below (the
+# `justfile` can export `-Zmacro-backtrace`, which stable rejects) and the
+# rendered code; the generator runs without them.
+unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The nightly the tests and rustfmt run on (`just`'s `TYPEKIN_NIGHTLY`).

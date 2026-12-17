@@ -725,24 +725,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_variant_named_like_a_published_within_constant() {
-        let input = "konst = none, repr = u8";
-        let source = "enum Perm { Read = 1, WITHIN_TABLE = 2 }";
-        let error = expansion_error(input, source);
-
-        assert_eq!(
-            error.to_string(),
-            "the value type publishes `PermValue::WITHIN_TABLE` for `Within` \
-            proofs, the name of this variant's constant; rename the variant",
-        );
-        assert_eq!(
-            error.span().start().column,
-            source.find("WITHIN_TABLE").unwrap(),
-            "{source}",
-        );
-    }
-
-    #[test]
     fn value_type_of_the_whole_type_never_takes_enum_storage() {
         let input = "konst = none, repr = u8, integral = [storage = enum]";
         let source = "enum Perm { Read = 1, Write = 2 }";

@@ -211,8 +211,8 @@ Every generated operation passes through five stages, each with one owner:
   with itself) bounds its impls on `R: Seal + Copy` (`[const] Seal` where they are `const`, the runtime's seal under
   `rt`), so they exist where those hold. A concrete friend's impls are bounded on `R: Copy` alone: the bound names no
   parameter, and for a friend without `Copy` it is false, so the impl is ill-formed and rustc reports only the missing
-  `Copy` (beside `assert_copy`'s, ADR 0024) instead of also borrow-checking the body's `*__rhs` ("cannot move out of
-  a shared reference"). Its seal bound would hold or fail with the seal impl, so it is left out. What `Rel` means, its
+  `Copy` (beside `assert_copy`'s, ADR 0024) instead of also borrow-checking the body's `*__rhs` ("cannot move out of a
+  shared reference"). Its seal bound would hold or fail with the seal impl, so it is left out. What `Rel` means, its
   `Copy` requirement, and the primitive comparing on the left are ADR 0024; same-type comparison is ADR 0019.
 
 - A bitflag enum's own bit operators with its root `Bit` friends (`impl<T: FlagBit + FlagSeal> BitAnd<T> for MyFlag`;

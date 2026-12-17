@@ -491,21 +491,31 @@ mod table_tiers {
 /// the published domain.
 #[cfg(test)]
 mod unvouched {
+    use typekin::proof::Voucher;
+
     use super::*;
 
     #[test]
     fn a_generated_type_under_allow_vouches() {
-        assert!(typekin::proof::vouched::<Centile>());
+        let voucher: Option<Voucher<Centile>> = Centile::__TYPEKIN.voucher();
+
+        assert!(voucher.is_some());
     }
 
     #[test]
     fn a_generated_type_under_deny_does_not_vouch() {
-        assert!(!typekin::proof::vouched::<DeniedLevel>());
+        let voucher: Option<Voucher<DeniedLevel>> =
+            DeniedLevel::__TYPEKIN.voucher();
+
+        assert!(voucher.is_none());
     }
 
     #[test]
     fn a_look_alike_does_not_vouch() {
-        assert!(!typekin::proof::vouched::<LookAlike>());
+        let voucher: Option<Voucher<LookAlike>> =
+            LookAlike::__TYPEKIN.voucher();
+
+        assert!(voucher.is_none());
     }
 
     #[test]

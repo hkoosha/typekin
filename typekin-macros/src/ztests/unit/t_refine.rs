@@ -479,7 +479,7 @@ mod proofs {
         return &rest[..end];
     }
 
-    const PROVEN: &str = "Pct :: _proven (__value)";
+    const PROVEN: &str = "PctItems :: proven (__value)";
     const DOC: &str = "Cannot fail validation";
 
     #[test]
@@ -586,7 +586,7 @@ mod proofs {
         );
     }
 
-    const PROOF: &str = "__TYPEKIN_REFINE_PROOF";
+    const PROOF: &str = "REFINE_PROOF";
 
     #[test]
     fn refine_callbacks_block_a_proof_closed_over_both_domains() {

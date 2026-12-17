@@ -137,3 +137,29 @@ mod tests {
         assert_eq!(format!("{:?}", value.unwrap()), "Type(\"typed\")");
     }
 }
+
+#[cfg(test)]
+mod anchored {
+    use crate::fx_hide::anchored::*;
+
+    #[test]
+    fn friends_resolve_through_renamed_and_glob_imports() {
+        assert_eq!(imported_of(7), (7, 7));
+    }
+
+    #[test]
+    fn produce_output_names_a_caller_alias_shadowing_the_prelude() {
+        let sum: Result<u16> = Bounded::make(40) + Bounded::make(50);
+        let over: Result<u16> = Bounded::make(60) + Bounded::make(50);
+
+        assert_eq!(sum, Ok(90));
+        assert_eq!(over, Err(Overflow));
+    }
+
+    #[test]
+    fn absolute_dependency_path_names_the_friend() {
+        let source = ::core::num::NonZeroU8::new(9).unwrap();
+
+        assert_eq!(Nonzero::of(source).raw(), 9);
+    }
+}

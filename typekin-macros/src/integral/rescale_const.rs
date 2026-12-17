@@ -12,10 +12,9 @@
 // source; the runtime all of them. One implementation serves all, which
 // shapes the file: `//` comments only (those above items become the
 // runtime's docs), `::core` paths, no `use`, no edition-specific syntax,
-// `__typekin`-prefixed
-// items (the generated scope is the caller's module when
-// unhidden, `HideIn::Off`), `pub(crate)` for typekin's own use of the module (the
-// emitted copy drops it), and stable `const fn` throughout. The generated
+// unprefixed items (no caller name reaches the generated scope, ADR 0013),
+// `pub(crate)` for typekin's own use of the module (the emitted copy drops
+// it), and stable `const fn` throughout. The generated
 // scope may see the caller's items, so every parameter and local is
 // `__`-prefixed and binds as `__name @ _` in a refutable pattern (a
 // caller's `const __lo` is then an error, not a pattern; `zz_hide` drops
@@ -30,14 +29,14 @@
 // only by its divisor, the source hull's span, a constant the proof shows
 // nonzero, and by that divisor's high half once its top bit is set.
 //
-// `__TypekinRescalePiece` repeats `__TypekinWithinPiece`: each engine file
+// `RescalePiece` repeats `WithinPiece`: each engine file
 // stands alone.
 
 // -----------------------------------------------------------------------------
 // Hull
 
 // What a published form gives a `Rescale` target to scale from.
-pub(crate) enum __TypekinRescaleHull {
+pub(crate) enum RescaleHull {
     // Every value from the least member to the greatest is a member: the
     // least member's bits and the span to the greatest.
     Interval(::core::primitive::u128, ::core::primitive::u128),
@@ -50,7 +49,7 @@ pub(crate) enum __TypekinRescaleHull {
 }
 
 // The two's-complement bits of a sign-magnitude value.
-pub(crate) const fn __typekin_rescale_bits(
+pub(crate) const fn rescale_bits(
     __value: (::core::primitive::bool, ::core::primitive::u128)
 ) -> ::core::primitive::u128 {
     if __value.0 {
@@ -60,7 +59,7 @@ pub(crate) const fn __typekin_rescale_bits(
 }
 
 // `__left < __right` for sign-magnitude values; zero is never negative.
-const fn __typekin_rescale_less(
+const fn rescale_less(
     __left: (::core::primitive::bool, ::core::primitive::u128),
     __right: (::core::primitive::bool, ::core::primitive::u128),
 ) -> ::core::primitive::bool {
@@ -74,7 +73,7 @@ const fn __typekin_rescale_less(
 
 // A piece of a published form: `(residue, lo_negative, lo, hi_negative,
 // hi)`.
-pub(crate) type __TypekinRescalePiece = (
+pub(crate) type RescalePiece = (
     ::core::primitive::u128,
     ::core::primitive::bool,
     ::core::primitive::u128,
@@ -85,20 +84,17 @@ pub(crate) type __TypekinRescalePiece = (
 // The hull of a form (`(modulus, pieces)`, its pieces disjoint and ending
 // in members) when its members are one interval: the pieces then hold
 // exactly `span + 1` members.
-pub(crate) const fn __typekin_rescale_hull(
-    __form: ::core::option::Option<(
-        ::core::primitive::u128,
-        &[__TypekinRescalePiece],
-    )>
-) -> __TypekinRescaleHull {
+pub(crate) const fn rescale_hull(
+    __form: ::core::option::Option<(::core::primitive::u128, &[RescalePiece])>
+) -> RescaleHull {
     let (__modulus, __pieces) = match __form {
         ::core::option::Option::Some(__it @ _) => __it,
         ::core::option::Option::None => {
-            return __TypekinRescaleHull::Opaque;
+            return RescaleHull::Opaque;
         }
     };
     if __pieces.is_empty() {
-        return __TypekinRescaleHull::Point;
+        return RescaleHull::Point;
     }
     let mut __least = (__pieces[0].1, __pieces[0].2);
     let mut __greatest = (__pieces[0].3, __pieces[0].4);
@@ -108,40 +104,39 @@ pub(crate) const fn __typekin_rescale_hull(
     while __index < __pieces.len() {
         let __lo = (__pieces[__index].1, __pieces[__index].2);
         let __hi = (__pieces[__index].3, __pieces[__index].4);
-        if __typekin_rescale_less(__lo, __least) {
+        if rescale_less(__lo, __least) {
             __least = __lo;
         }
-        if __typekin_rescale_less(__greatest, __hi) {
+        if rescale_less(__greatest, __hi) {
             __greatest = __hi;
         }
-        let __gap = __typekin_rescale_bits(__hi)
-            .wrapping_sub(__typekin_rescale_bits(__lo));
+        let __gap = rescale_bits(__hi).wrapping_sub(rescale_bits(__lo));
         let __piece = match __index {
             0 => __gap / __modulus,
             _ => __gap / __modulus + 1,
         };
         __steps = match __steps.checked_add(__piece) {
             ::core::option::Option::Some(__it @ _) => __it,
-            ::core::option::Option::None => return __TypekinRescaleHull::Holes,
+            ::core::option::Option::None => return RescaleHull::Holes,
         };
         __index += 1;
     }
-    let __least = __typekin_rescale_bits(__least);
-    let __span = __typekin_rescale_bits(__greatest).wrapping_sub(__least);
+    let __least = rescale_bits(__least);
+    let __span = rescale_bits(__greatest).wrapping_sub(__least);
     if __span == 0 {
-        return __TypekinRescaleHull::Point;
+        return RescaleHull::Point;
     }
     if __steps != __span {
-        return __TypekinRescaleHull::Holes;
+        return RescaleHull::Holes;
     }
-    return __TypekinRescaleHull::Interval(__least, __span);
+    return RescaleHull::Interval(__least, __span);
 }
 
 // -----------------------------------------------------------------------------
 // Map
 
 // How a rescaled value between two integers rounds.
-pub(crate) enum __TypekinRescaleRound {
+pub(crate) enum RescaleRound {
     // To the nearer integer, a tie away from zero.
     HalfAway,
     // Down, toward negative infinity.
@@ -152,7 +147,7 @@ pub(crate) enum __TypekinRescaleRound {
 
 // `__left * __right` as 256 bits: `(high, low)`.
 #[inline(always)]
-const fn __typekin_rescale_wide(
+const fn rescale_wide(
     __left: ::core::primitive::u128,
     __right: ::core::primitive::u128,
 ) -> (::core::primitive::u128, ::core::primitive::u128) {
@@ -173,13 +168,13 @@ const fn __typekin_rescale_wide(
     return (__high, (__middle << 64) | (__low & __half));
 }
 
-// One digit of `__typekin_rescale_divide`: `(__top * 2^64 + __next) /
+// One digit of `rescale_divide`: `(__top * 2^64 + __next) /
 // __divisor` and its remainder, for `__top < __divisor`, `__next < 2^64`,
 // and the divisor's top bit set. The estimate from the divisor's high half
 // is at most two above the digit, and the test against its low half takes
 // it down to the digit (Knuth's algorithm D, two-digit divisor).
 #[inline(always)]
-const fn __typekin_rescale_digit(
+const fn rescale_digit(
     __top: ::core::primitive::u128,
     __next: ::core::primitive::u128,
     __divisor: ::core::primitive::u128,
@@ -212,7 +207,7 @@ const fn __typekin_rescale_digit(
 // `__high < __divisor`: the quotient fits a `u128`. Long division in two
 // 64-bit digits, the operands shifted so that the divisor's top bit is set.
 #[inline(always)]
-const fn __typekin_rescale_divide(
+const fn rescale_divide(
     __high: ::core::primitive::u128,
     __low: ::core::primitive::u128,
     __divisor: ::core::primitive::u128,
@@ -224,9 +219,8 @@ const fn __typekin_rescale_divide(
         _ => (__high << __shift) | (__low >> (128 - __shift)),
     };
     let __low = __low << __shift;
-    let (__first, __top) =
-        __typekin_rescale_digit(__top, __low >> 64, __divisor);
-    let (__second, __rest) = __typekin_rescale_digit(
+    let (__first, __top) = rescale_digit(__top, __low >> 64, __divisor);
+    let (__second, __rest) = rescale_digit(
         __top,
         __low & (::core::primitive::u64::MAX as ::core::primitive::u128),
         __divisor,
@@ -241,7 +235,7 @@ const fn __typekin_rescale_divide(
 // the runtime's callers too, and they pass `__divisor` and `__right` as
 // constants, so only one branch remains.
 #[inline(always)]
-pub(crate) const fn __typekin_rescale_muldiv(
+pub(crate) const fn rescale_muldiv(
     __left: ::core::primitive::u128,
     __right: ::core::primitive::u128,
     __divisor: ::core::primitive::u128,
@@ -253,8 +247,8 @@ pub(crate) const fn __typekin_rescale_muldiv(
         return (__product / __divisor, __product % __divisor);
     }
     // `__left <= __divisor` puts `__high` below `__divisor`.
-    let (__high, __low) = __typekin_rescale_wide(__left, __right);
-    return __typekin_rescale_divide(__high, __low, __divisor);
+    let (__high, __low) = rescale_wide(__left, __right);
+    return rescale_divide(__high, __low, __divisor);
 }
 
 // `__value`, a member of the source hull `(least bits, span)`, mapped
@@ -262,21 +256,21 @@ pub(crate) const fn __typekin_rescale_muldiv(
 // value's bits. `__signed`: the target type is signed, so a tie below zero
 // rounds down, away from zero.
 #[inline(always)]
-pub(crate) const fn __typekin_rescale(
+pub(crate) const fn rescale(
     __value: ::core::primitive::u128,
     __source: (::core::primitive::u128, ::core::primitive::u128),
     __target: (::core::primitive::u128, ::core::primitive::u128),
     __signed: ::core::primitive::bool,
-    __round: __TypekinRescaleRound,
+    __round: RescaleRound,
 ) -> ::core::primitive::u128 {
     let __offset = __value.wrapping_sub(__source.0);
     let (__quotient, __remainder) =
-        __typekin_rescale_muldiv(__offset, __target.1, __source.1);
+        rescale_muldiv(__offset, __target.1, __source.1);
     let __rest = __source.1.wrapping_sub(__remainder);
     let __up = match __round {
-        __TypekinRescaleRound::Floor => false,
-        __TypekinRescaleRound::Ceil => __remainder != 0,
-        __TypekinRescaleRound::HalfAway => {
+        RescaleRound::Floor => false,
+        RescaleRound::Ceil => __remainder != 0,
+        RescaleRound::HalfAway => {
             if __remainder != __rest {
                 __remainder > __rest
             }

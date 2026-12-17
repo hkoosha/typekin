@@ -33,7 +33,7 @@ The repository is a Cargo workspace of three crates:
 - `typekin-macros/`: the proc-macro crate, with its tests and examples. Every `src/`, `examples/`, and `Cargo.toml` path
   below is relative to it.
 - `typekin-rt/`: the runtime traits that code generated with `rt` implements (`no_std`; behind its default feature
-  `traits`), and the always-present `proof` module (`Published`, `Vouched`).
+  `traits`), and the always-present `proof` module (`Voucher`).
 
 The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), `xscript/`, the
 `justfile`, and `target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/`
@@ -173,6 +173,36 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (`expandem --out-dir DIR --file a.rs --file b.rs … 'typekin::**'`): sources sharing a workspace load it once, so one
   run over many files is much faster than one run per file. Differences in trailing commas and spacing don't count. Use
   `cargo expand` only when another macro's expansion matters.
+- Ask the cheapest tool first when investigating generated code or codegen; each answers in seconds:
+  - **One declaration's expansion:** rust-analyzer's `expandMacro` on the attribute, through the `lsp` tool:
+    `lsp request --file F --query rust-analyzer/expandMacro --payload '{"textDocument":{"uri":"file:///ABS/F"}, "position":{"line":L,"character":C}}'`
+    with `L`/`C` 0-based on the attribute's path. It needs the server indexed (the first call can take 30 s; pass
+    `--timeout`), and it runs the proc macro as last built, so after editing `typekin-macros` run
+    `cargo +nightly check -p typekin-macros` and `lsp reload` before trusting it.
+  - **A snippet that is in no file yet:** `just expand-one snippet.rs`, `just expand-one --source '…'`, or `-` for stdin
+    (`xscript/expand_one/expand.py`). It compiles the snippet in a scratch crate under `target/typekin-scratch/` that
+    depends on the workspace's `typekin` (with `rt_std`; `--serde` adds `serde` and `rt_serde`) under the `e2e` target's
+    crate attributes, and prints rustc's full expansion. `--summary` prints, per generated module, each type's inherent
+    items (the type's API and handle, the carrier's helpers), the `use super::*` imports left, and every `__` identifier
+    with its count, then the call-site items: the quickest check of the naming and hiding rules. The summary reads
+    rustc's pretty print with a small lexer; confirm a surprising line in the full output.
+  - **Does LLVM fold it?** `just asm-probe snippet.rs` (`xscript/asm_probe/probe.py`) builds a snippet of
+    `#[unsafe(no_mangle)] #[inline(never)]` pairs `raw_<name>`/`wrapped_<name>` as objects for the host, AArch64, ARMv7,
+    and i686 at opt-levels 1, 2, 3, s, and z (`--targets`, `--levels`) with the assembly fixtures' profile and prints
+    instruction counts and whether each pair is equal (`--diff` prints differing listings). It is a probe for deciding,
+    not a test: a finding that a decision rests on becomes an `asm_case_*.rs` case (ADR 0040).
+  - **A slow module right after the change that can move it**, instead of the whole suite: `just test-fixtures`
+    (compile-fail and compile-pass cases, `no_std`, pointer widths, vendored `quote`; tens of seconds warm),
+    `just test-asm` (every assembly comparison), `just test-miri` (Miri and the operator sweep). Each takes a further
+    test-name filter. A fixture crate holds all its cases, so one case cannot be built alone; diagnostics changes
+    surface only here, never in the fast set.
+- Before a long implementation or investigation, ask whether a tool or capability would shorten it: a script, a `just`
+  recipe, a narrower test filter, a probe, an `lsp` or editor capability, or a setting only the user can enable. When
+  you expect one to save more than it costs (you would otherwise repeat the same ad-hoc scripts or slow checks, or wait
+  on a loop of minutes for an answer that could take seconds), tell the user before you start: what the tool would do,
+  roughly what it would save, and what it costs to build. Let them decide whether to build it first; do not build it
+  unasked, and do not hold the task back waiting for an answer when the work can proceed without it. Tools that prove
+  useful belong in `xscript/` and the `justfile`, documented above.
 
 ## Design rules
 
@@ -266,10 +296,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   asks `Enumeration::covers`); only listed entries do, since a constant that fails fails the build. Keep the engine's
   verification in `t_domain_prover.rs` (`enumeration`: every 8-bit operand against the reference evaluator).
 - `Within` friends (`_(Source) -> Within`, `domain::within`) construct without validation once a proof shows every
-  source value in the target's domain. Every integral wrapper, bitflag value types included, publishes documented public
-  items for these proofs (ADR 0026: `WITHIN_RAW`, per-width `WITHIN_FORM` or `WITHIN_NO_FORM` why it has none, an 8-bit
-  `WITHIN_TABLE`, and `within_read`; all of the API domain `domain`, never `refine`) and reads the raw value through
-  `raw()`; floats publish none, and no flag withdraws them (ADR 0026). A target proves each wrapper source in a constant
+  source value in the target's domain. Every integral wrapper, bitflag value types included, publishes what proofs read
+  through its handle (ADR 0026: `<Src>::__TYPEKIN.within_raw()`, per-width `within_form()` or `within_no_form()` why it
+  has none, an 8-bit `within_table()`, `within_read(raw)`, and `voucher()`; all of the API domain `domain`, never
+  `refine`), `const fn` methods of its carrier `{Type}Items`, and reads the raw value through `raw()`; floats publish
+  none, and no flag withdraws them (ADR 0026). A target proves each wrapper source in a constant of its own carrier that
   rustc evaluates: the source's table against the target's own validation when both are const-callable, else the two
   forms with the shared subset check. Non-generic targets force it during `cargo check`, and so do generic ones whose
   proof names none of their parameters (a free `const _`; `Rescale` hulls alike); other generic ones force it in the
@@ -278,10 +309,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   reads `Bar`'s raw value; `Bar`'s proof (wrapper or primitive) decides (ADR 0025). Forms must be exact: a source's
   holds every value it can hold (every raw value with a visible field), a target's only valid ones; keep the forms, the
   tables, and `contains` agreeing and the differential tests exhaustive. A wrapper source's published items count only
-  where it vouches for them (`typekin::proof`, ADR 0026): proven values from a vouched source construct through
-  `_within`, which keeps a `debug_assert!`, so a wrong proof can break the domain invariant; an unvouched source's raw
-  value is validated in the seal conversion (panicking with the target's ingress message), or, under `checked`, the
-  proof constant rejects it ("published domain not vouched for"). A source without `Published` does not compile.
+  where it vouches for them: its `voucher()` returns a `typekin::proof::Voucher<Src>`, which only an `unsafe` call can
+  mint, and the target binds the token to the source it names (ADR 0026). Proven values from a vouched source construct
+  through the carrier's `within`, which keeps a `debug_assert!`, so a wrong proof can break the domain invariant; an
+  unvouched source's raw value is validated in the seal conversion (panicking with the target's ingress message), or,
+  under `checked`, the proof constant rejects it ("published domain not vouched for"). A source without the handle does
+  not compile.
 - `Rescale` friends (`_(Source) -> Rescale`, ADR 0027) map the source's hull linearly onto the target's and construct
   through `_rescaled`, which keeps a `debug_assert!`. Both hulls must be one interval at every pointer width: the
   target's and a primitive source's are decided at expansion, a wrapper source's from its published `Within` form in an
@@ -299,13 +332,13 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   block for generic contexts, and a generic type's `name!([Args]: v)` names its arguments. Below `pub` the macro is a
   `macro_rules!` made path-addressable by a `use`; `pub` types export it with `#[macro_export]` and re-export it beside
   the type (absolute paths to macro-expanded exports are rejected by rustc). The expansion names the type as written,
-  and a hidden guard method (`__typekin_lit_<hash>`) rejects a different type of the same name; the export is then
-  `__typekin_{name}_<hash>`, the hash of the type's name and its location (the file relative to `CARGO_MANIFEST_DIR`,
-  line, column), so the same in every checkout. Two `pub` declarations at one location (a `macro_rules!` expanded twice)
-  are a typekin error at the second that recommends `lit_path`. With `lit_path` (a crate-relative path) the expansion
-  names `$crate::…`, a check beside the type proves the path names it (no guard), and the export is `__typekin__{name}`
-  plus `__{module}` per module of the path (ADR 0034). Names, derived or `lit_name`, that are keywords or shadow prelude
-  macros are rejected.
+  and a guard method on its carrier (`<Type>::__TYPEKIN.lit_<hash>()`) rejects a different type of the same name; the
+  export is then `__typekin_{name}_<hash>`, the hash of the type's name and its location (the file relative to
+  `CARGO_MANIFEST_DIR`, line, column), so the same in every checkout. Two `pub` declarations at one location (a
+  `macro_rules!` expanded twice) are a typekin error at the second that recommends `lit_path`. With `lit_path` (a
+  crate-relative path) the expansion names `$crate::…`, a check beside the type proves the path names it (no guard), and
+  the export is `__typekin__{name}` plus `__{module}` per module of the path (ADR 0034). Names, derived or `lit_name`,
+  that are keywords or shadow prelude macros are rejected.
 - Text gets one too (ADR 0034), by default where its whole validation is typekin's const code (a literal `domain` or
   declarative constraints) and `konst_text_access` is on; `valid` callbacks leave it off (explicit `with = lit_macro`:
   rustc reports a non-const callback), and `parsed`, `konst = none`, or `konst = read` beside callbacks with it is an
@@ -361,21 +394,30 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (an owned text lends `&str`, `const` where its `as_str` is). Generated code and other typekin types read the value
   through it; there is no key that renames or removes it.
 - Hiding is always on for `integral` (and its profile entry points), float, `text`, the `bitflag` root, and `packed`,
-  and no key configures it (ADR 0013): the item and its generated code move into a private module (`__` + snake-cased
-  name) that holds the item first, then the generated code, and `$vis use` re-exports the type (bitflag: enum and value
-  type). The caller's names reach in only where the expansion names them (`zz_hide::Imports`): a relative callback
-  through an expression-local `use super::*` (`zz_hide::callback`), impls naming a caller type through one in their
-  `const _` scope (`Envelope::scope`), and the module for a declaration that needs it, a generic item, or documentation
-  that may hold an intra-doc link. A private field is then unreachable even from the defining module. The item's
-  visibility is re-anchored one level deeper (private → `pub(super)`), never widened. `self::`/`super::` paths in the
-  configuration and item gain one level, except inside visibilities (`pub(in …)`): those stay as written, and each
-  consumer re-anchors them where its item lands (`inner_visibility`: hidden fields, tree nodes; tree re-exports use them
-  as written). String literals are not rewritten; the attributes an item takes hold no paths in strings. Types whose
-  names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one module (both declare `__http_server`,
-  E0428); that is a documented limitation. `HideIn::Off`, the unhidden expansion, is reachable only from typekin's own
-  tests: an unhidden private field lets the defining module store a value outside the domain, so an integral wrapper
-  does not own it (`Cfg::owns_value`) and its generated code trusts no stored value. Fn-local declarations cannot see
-  fn-local items from the module; that is rustc's error, not a typekin diagnostic.
+  and no key configures it (ADR 0013): the item, its generated code, and its embedded tree move into one private module
+  (`__` + snake-cased name) that holds the item first, then the rest, and `$vis use` re-exports the type (bitflag: enum
+  and value type) and the tree's nodes. No caller name reaches into the module by import: there is no `use super::*`,
+  except `#[cfg(doc)]` for intra-doc links. Every caller path typekin writes there is anchored where it is emitted
+  (`zz_hide::Anchor`): anchored paths and primitives stay, a first segment that is a prelude name, `core`, `alloc`,
+  `std`, a generic parameter of the item, or a tree node stays bare, and every other path gains `super::`. So a bare
+  path into a dependency crate (`uuid::Uuid`) fails to resolve (write `::uuid::Uuid` or import it), and a macro call
+  where a path must be anchored (a discriminant `consts!()`) is an error. A private field is then unreachable even from
+  the defining module. The item's visibility is re-anchored one level deeper (private → `pub(super)`), never widened.
+  `self::`/`super::` paths in the configuration and item gain one level, except inside visibilities (`pub(in …)`): those
+  stay as written, and each consumer re-anchors them where its item lands (`inner_visibility`: hidden fields, tree
+  nodes; tree re-exports use them as written). String literals are not rewritten; the attributes an item takes hold no
+  paths in strings. Types whose names snake-case alike (`HTTPServer`, `HttpServer`) cannot be hidden in one module (both
+  declare `__http_server`, E0428); that is a documented limitation. `HideIn::Off`, the unhidden expansion, is reachable
+  only from typekin's own tests: an unhidden private field lets the defining module store a value outside the domain, so
+  an integral wrapper does not own it (`Cfg::owns_value`) and its generated code trusts no stored value. Fn-local
+  declarations cannot see fn-local items from the module; that is rustc's error, not a typekin diagnostic.
+- Every hidden expansion declares a carrier `{Type}Items` beside the item (ADR 0001, ADR 0026): a zero-sized `pub`
+  struct with the item's generic parameters, which only typekin's code names. Every item only typekin's code calls is an
+  unprefixed associated item of the carrier, never of the type (`or_panic`, `proven`, `within`, `is_valid`, proof
+  constants, …), since a caller's inherent item of the name anywhere in the crate would collide with one on the type.
+  The type gets one associated item beyond its API, `#[doc(hidden)] pub const __TYPEKIN`, the carrier, through which
+  other expansions read what it publishes. Carrier bodies write the type as `Type::<Args>` where its own impls write
+  `Self`.
 - Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with `Math` or `Bit`) take a typekin integral
   source and convert through its raw value (`raw()`, never `Into`): `Make` tests that the value fits the target's raw
   type before the `as`, then skips each conjunct of the target's validation that the source's published domain implies
@@ -460,13 +502,13 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Same-type comparisons are core's derives wherever typekin can derive them (`Cfg::derived_comparison`, ADR 0019),
   `derive_const` where each is const: `PartialEq`, and on integers `Eq`, where `==` is structural
   (`Cfg::structural_eq`), so constants match as patterns; `PartialOrd`, and on integers `Ord`, where ordering is too
-  (`Cfg::structural_ord`: not niche storage, which encodes the value; enum storage's enum derives the same
-  comparisons). The wrapper is then not its own `Rel` friend, not even when declared (`_(Self) -> Rel`), since those
-  impls would overlap the derive. Generic wrappers (a derive would bound the parameters), a bitflag value type the user
-  declares, and pattern storage (a pattern type has no `PartialEq`) keep comparing with themselves as a `Rel` friend;
-  what is not derived is written by hand. A float has no derivable `Eq` or `Ord`, and derives `PartialOrd` only off
-  AArch64 and ARM: there core's default `ge` costs instructions, so every float `PartialOrd` impl writes `lt`, `le`,
-  `gt`, and `ge` out (`impls::explicit_float_order`, guarded by `test_partial_ord_asm.rs`). Text derives all four.
+  (`Cfg::structural_ord`: not niche storage, which encodes the value; enum storage's enum derives the same comparisons).
+  The wrapper is then not its own `Rel` friend, not even when declared (`_(Self) -> Rel`), since those impls would
+  overlap the derive. Generic wrappers (a derive would bound the parameters), a bitflag value type the user declares,
+  and pattern storage (a pattern type has no `PartialEq`) keep comparing with themselves as a `Rel` friend; what is not
+  derived is written by hand. A float has no derivable `Eq` or `Ord`, and derives `PartialOrd` only off AArch64 and ARM:
+  there core's default `ge` costs instructions, so every float `PartialOrd` impl writes `lt`, `le`, `gt`, and `ge` out
+  (`impls::explicit_float_order`, guarded by `test_partial_ord_asm.rs`). Text derives all four.
 - Text recognizes `Make` and `typekin` `Make` friends; it compares with itself (derived) and, by `PartialEq<str>` and
   `PartialEq<&str>`, with a string slice on its right (never mirrored: an impl on `str` reaches every `str` comparison
   in the consumer's crate), so a `Rel` friend is an error, and so is a friend without capabilities. Its `TextMake` trait
@@ -612,8 +654,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Bitflag takes a non-generic enum with unit variants, at least one; its numeric representation is the required
   `repr = Type`, and a `#[repr(..)]` on the enum is an error (typekin writes it). The enum always derives `Clone` and
   `Copy`, and the value type always has its integral impls; the value type, its errors, and its parse error take the
-  enum's visibility. A variant named like a constant the value type gets (the published `Within` constants, `BITS` with
-  an inline `core_bits`, `MIN`/`MAX`/`DOMAIN` with `domain_consts`) is an error.
+  enum's visibility. A variant named like a constant the value type gets (`BITS` with an inline `core_bits`,
+  `MIN`/`MAX`/`DOMAIN` with `domain_consts`) is an error.
 - Bitflag's nested integral configuration uses only the default profile and rejects non-`Self` output and nonzero
   storage. Its declared domain must include zero. Masks, queries, and iterators read raw bits (`KNOWN`, the variants'
   union) and never build `all()`; `from_bits` rejects unknown bits and `from_bits_truncate` clears them before
@@ -642,9 +684,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   U3 `unchecked_add/sub/mul` for proven operations (U4 is a rejected form, ADR 0011), U5 enum storage built by a range
   test and `transmute` (narrow storage's enum by a cast and `transmute` after validation), U6 pattern-type storage
   written and read by `transmute` after validation (`storage = pattern`), U7 `AsRef<raw>` on `NonZero` storage by a
-  pointer cast (to be replaced by `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101), U8
-  `unsafe impl Vouched` so targets trust the type's published domain (ADR 0026). Each form keeps a `debug_assert!` of
-  its assumption (U8: the verified forms). U1, rewritten storage, U3, and `_proven` with every check a proof removes
+  pointer cast (to be replaced by `From<&NonZero<T>> for &T` once `rust-version` reaches 1.101), U8 `Voucher::new` in
+  the carrier's `voucher()` so targets trust the type's published domain (ADR 0026). Each form keeps a `debug_assert!`
+  of its assumption (U8: the verified forms). U1, rewritten storage, U3, and `proven` with every check a proof removes
   need a value field the wrapper owns (`Cfg::owns_value`: private, hidden, declared by typekin, so not a user-declared
   bitflag value type): a visible field can hold any raw value, so there every operation validates its result. `allow` is
   the default (`Cfg::generates_unsafe`; `StoragePlan::unchecked`); the bitflag root forwards it to its value type, and
@@ -759,9 +801,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   domain-decided unary or shift keeps its inline impl. Saturating slots are always markers, and a `saturating` type
   under `checked` keeps its operators inline. The `core::ops` impls, their assignments, and the inherent `checked_{op}`
   stay generated and forward in one call; the `asm_case_rt_ops.rs` assembly case pins their cost.
-- Under `rt`, every `PartialOrd` impl that is not derived (each `Rel` friend's, the primitive's on the left, a same
-  type that does not derive) keeps only `partial_cmp`, which forwards in one call to the runtime's `Compare<Token>`
-  (ADR 0038), with core's default `lt`, `le`, `gt`, and `ge`; a float's write all five on AArch64 and ARM
+- Under `rt`, every `PartialOrd` impl that is not derived (each `Rel` friend's, the primitive's on the left, a same type
+  that does not derive) keeps only `partial_cmp`, which forwards in one call to the runtime's `Compare<Token>` (ADR
+  0038), with core's default `lt`, `le`, `gt`, and `ge`; a float's write all five on AArch64 and ARM
   (`impls::explicit_float_order`). Without `rt` those impls write all five everywhere.
 - The `Within` check and the `Rescale` map exist once in the runtime (`rt::within`, `rt::rescale`, rendered from the
   same files typekin compiles and emits inline); an `rt` target imports them under the emitted names, so keep those
@@ -855,13 +897,14 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   `let seal = names.get(IntegralName::SealTrait);` rather than `format_ident!`. The table keeps the defaults and their
   spans, and no logic compares a generated name; decisions use the key, except `zz_names::check_beside`, which
   `Envelope::export` (and `friends`' `seal`) runs: a name a user chose (`error = Name`, `value_name`, `seal`) that names
-  the type, another item beside it, or another chosen name, or that starts with `__`, is an error at the key. Every name
-  generated code introduces is written with a `__` prefix (ADR 0001): type-namespace names that can meet a caller's
-  (protocol traits `__Make`, `__Seal`, `__{Op}Rhs`, tokens, private helpers such as `__{Type}Storage`), generic
-  parameters (`__T`, `'__de`), and bindings (`__value`, `__raw`; the literal macro's arms too), which a refutable
-  pattern writes `__value @ _` so that a constant of the name is an error, not a pattern; `zz_quote` writes the bindings
-  released (`value`) where no caller name reaches them; `Self` names the type wherever the scope allows, and primitives
-  are written `::core::primitive::u8` (the `ToTokens` of `N`, `F`, `Num`), never bare, except inside `#[repr(..)]`.
+  the type, another item beside it, or another chosen name, or that starts with `__`, is an error at the key. A name
+  generated code introduces inside the hidden module has no prefix (ADR 0001): bindings (`value`, no `@ _`), generic
+  parameters (`T`, `'de`), the `const _` scopes' traits and tokens (`Make`, `Seal`, `{Op}Rhs`, `Token`), module-level
+  helpers (`{Type}Storage`, `{Type}Items`), and the carrier's items. One equal to an identifier written in the attribute
+  or the item keeps the `__` spelling (`zz_quote`, as it writes each name). Names a caller's code can meet keep `__`:
+  the hidden module, `__TYPEKIN`, `__{Type}Literal`, and the literal macro's export and arms (whose bindings stay
+  `__value @ _`). `Self` names the type wherever the scope allows, and primitives are written `::core::primitive::u8`
+  (the `ToTokens` of `N`, `F`, `Num`), never bare, except inside `#[repr(..)]`.
 - Every macro emits the annotated item first; every generated module, type, trait, impl, function, macro, constant, and
   re-export follows it. In the hidden expansion, the private module comes first and the item is its first item.
 - Follow the family-local entry-point shape: parse configuration and item, validate them, and emit the item and
@@ -1034,10 +1077,13 @@ while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`
 exercise stable defaults. Nightly const settings and other unstable features require the corresponding feature gates.
 
 `just test`, `just test-fast`, `just test-nextest`, `just test-baseline` (every command on the pinned nightly),
-`just check-fmt`, `just build`, `just clippy`, `just msrv`, `just compat-mixed`, and `just compat-latest-deps` rewrite
-nothing. `just fmt` and `just markdown` format the root, `adr/`, and `arena/` `*.md` files, including README: do not run
-them unless that README change is explicitly requested. `just fmt-rust`, `just fix`, and `just expand` format Rust
-sources only. The root `justfile` exports `RUSTFLAGS = -Zmacro-backtrace`, requiring nightly for its Cargo commands.
+`just test-fixtures`, `just test-asm`, `just test-miri`, `just check-fmt`, `just build`, `just clippy`, `just msrv`,
+`just compat-mixed`, and `just compat-latest-deps` rewrite nothing; `just expand-one` and `just asm-probe` write only
+under `target/typekin-scratch/`. `just fmt` and `just markdown` format the root, `adr/`, and `arena/` `*.md` files,
+including README: do not run them unless that README change is explicitly requested. `just fmt-rust`, `just fix`, and
+`just expand` format Rust sources only. The root `justfile` does not export `RUSTFLAGS`; `xscript/rt_gen.sh`, the
+snippet tools, and fixture builds strip the caller's rustc flags anyway, so nightly-only flags never reach their stable
+commands.
 
 ## Documentation and change discipline
 

@@ -73,11 +73,38 @@ mod integral {
     }
 
     #[test]
+    fn error_named_like_the_carrier_fails_at_the_name() {
+        assert_eq!(
+            integral("domain = 1..=9, error = LevelItems", "LevelItems"),
+            "`LevelItems` is also the name of an item typekin generates \
+            beside `Level`; choose another name",
+        );
+    }
+
+    #[test]
     fn error_with_the_reserved_prefix_fails_at_the_name() {
         assert_eq!(
             integral("domain = 1..=9, error = __Level", "__Level"),
             "`__Level` starts with `__`, which typekin reserves for the names \
             it generates; choose another name",
+        );
+    }
+
+    /// A chosen name equal to a generated one is free beside the type: the
+    /// generated one keeps its `__` (ADR 0001), here the storage enum.
+    #[test]
+    fn error_named_like_the_storage_enum_keeps_it_reserved() {
+        let config = "domain = 1..=9, error = LevelStorage";
+        let config = syn::parse_str::<Cfg>(config).unwrap();
+        let item = syn::parse_str::<ItemStruct>("struct Level(u8);").unwrap();
+        let expansion = ekran(Box::new(config), item);
+        assert!(expansion.is_ok(), "{expansion:?}");
+        let expansion = expansion.unwrap().to_string();
+
+        assert!(expansion.contains("enum __LevelStorage"), "{expansion}");
+        assert!(
+            expansion.contains("__level :: LevelStorage ;"),
+            "{expansion}"
         );
     }
 }

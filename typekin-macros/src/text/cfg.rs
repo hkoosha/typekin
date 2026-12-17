@@ -32,6 +32,10 @@ use crate::marker_tree;
 use crate::text::constraints::Constraints;
 use crate::text::owner::alloc_path;
 use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::zz_carrier::{
+    HANDLE,
+    items_name,
+};
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagRow,
@@ -48,7 +52,7 @@ use crate::zmachinery::zz_hide::{
     HideCfg,
     HideIn,
     Written,
-    callback,
+    anchor_path,
 };
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
@@ -151,7 +155,7 @@ impl TextCallback {
         &self,
         value: &TokenStream,
     ) -> TokenStream {
-        let path = callback(&self.path);
+        let path = anchor_path(&self.path);
         return match self.reason {
             None => quote! { #path(#value) },
             Some(_) => {
@@ -167,7 +171,7 @@ impl TextCallback {
         &self,
         value: &TokenStream,
     ) -> TokenStream {
-        let path = callback(&self.path);
+        let path = anchor_path(&self.path);
         return match self.reason {
             None => quote! { #path(#value) },
             Some(_) => quote! {
@@ -271,7 +275,7 @@ pub(crate) struct Cfg {
     /// The runtime of `with = rt`, at `rt_path = PATH` or `::typekin::rt`.
     pub(crate) rt: Option<Rt>,
     /// `unsafe_code = allow | deny`: whether the type vouches for its
-    /// published domain (`typekin::proof::Vouched`); text writes no other
+    /// published domain (`typekin::proof::Voucher`); text writes no other
     /// `unsafe`.
     pub(crate) unsafe_code: UnsafeCode,
     /// `lit_name` and `lit_path`.
@@ -651,18 +655,18 @@ pub(crate) enum TextName {
     /// `error = Name`: the error of fallible results, zero-sized or an
     /// enum of what failed. Only a chosen name is generated.
     Error,
-    /// `TEXT_VALUES`: the literal domain a text type publishes for
+    /// `text_values`: the literal domain a text type publishes for
     /// `typekin` friends.
     SourceValues,
-    /// `TEXT_LENGTH`: the inclusive byte-length bounds of a source's values
+    /// `text_length`: the inclusive byte-length bounds of a source's values
     /// (ADR 0032).
     SourceLength,
-    /// `TEXT_CHARS`: the characters a source's values hold, as sorted
+    /// `text_chars`: the characters a source's values hold, as sorted
     /// ranges of code points (ADR 0032).
     SourceChars,
     /// `raw`: the text, under this name on every text type.
     RawFn,
-    /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether the `n`th `typekin` friend's
+    /// `IMPLIED_{n}`: whether the `n`th `typekin` friend's
     /// published domain implies this one.
     TypekinImplied(usize),
     /// The private scan for the first character the character constraints
@@ -684,20 +688,28 @@ pub(crate) enum TextName {
     CheckSerde,
     /// `parsed`: the value as its `parsed = T` (ADR 0033).
     Parsed,
-    /// `__typekin_literal`: the literal macro's hidden const check, which
-    /// returns a proof of the literal's validity.
+    /// `literal`: the literal macro's const check, through the handle,
+    /// which returns a proof of the literal's validity.
     LiteralCheck,
-    /// `__typekin_literal_proven`: the literal macro's hidden runtime
-    /// constructor from that proof, without validation.
+    /// `literal_proven`: the literal macro's constructor from that proof,
+    /// through the handle, without validation.
     LiteralProven,
     /// `__{Type}Literal`: the proof, which only the check builds.
     LiteralProof,
-    /// `TEXT_OWNER`: the index of a source's owner (`TextOwner`), which a
+    /// `text_owner`: the index of a source's owner (`TextOwner`), which a
     /// `&'static str` target checks (ADR 0031).
     SourceOwner,
     /// `__TextOwnerInto`: the private trait that converts a `typekin`
     /// friend's value to this text's owner (ADR 0031).
     OwnerTrait,
+    /// `voucher`: whether a source vouches for what it publishes
+    /// (`typekin::proof::Voucher`).
+    VoucherFn,
+    /// `{Type}Items`: the carrier, beside the item (ADR 0026).
+    Items,
+    /// `__TYPEKIN`: the handle, the carrier as the type's associated
+    /// constant.
+    Handle,
 }
 
 impl NameKey for TextName {
@@ -715,25 +727,33 @@ impl NameKey for TextName {
                 format!("{}{}", form.prefix(), function.name())
             }
             Self::Error => format!("{}Error", owner.unraw()),
-            Self::SourceValues => "TEXT_VALUES".to_string(),
-            Self::SourceLength => "TEXT_LENGTH".to_string(),
-            Self::SourceChars => "TEXT_CHARS".to_string(),
+            Self::SourceValues => "text_values".to_string(),
+            Self::SourceLength => "text_length".to_string(),
+            Self::SourceChars => "text_chars".to_string(),
             Self::RawFn => "raw".to_string(),
             Self::TypekinImplied(index) => {
-                format!("__TYPEKIN_TEXT_IMPLIED_{index}")
+                format!("IMPLIED_{index}")
             }
-            Self::CharacterScan => "__typekin_rejected_character".to_string(),
-            Self::CharacterReport => "__typekin_reported_character".to_string(),
-            Self::Check => "__typekin_check".to_string(),
-            Self::CheckFrom => "__typekin_check_from".to_string(),
-            Self::CheckSerde => "__typekin_check_serde".to_string(),
+            Self::CharacterScan => "rejected_character".to_string(),
+            Self::CharacterReport => "reported_character".to_string(),
+            Self::Check => "check".to_string(),
+            Self::CheckFrom => "check_from".to_string(),
+            Self::CheckSerde => "check_serde".to_string(),
             Self::Parsed => "parsed".to_string(),
-            Self::LiteralCheck => "__typekin_literal".to_string(),
-            Self::LiteralProven => "__typekin_literal_proven".to_string(),
+            Self::LiteralCheck => "literal".to_string(),
+            Self::LiteralProven => "literal_proven".to_string(),
             Self::LiteralProof => format!("__{}Literal", owner.unraw()),
-            Self::SourceOwner => "TEXT_OWNER".to_string(),
+            Self::SourceOwner => "text_owner".to_string(),
             Self::OwnerTrait => "__TextOwnerInto".to_string(),
+            Self::VoucherFn => "voucher".to_string(),
+            Self::Items => items_name(&owner.unraw().to_string()),
+            Self::Handle => HANDLE.to_string(),
         };
+    }
+
+    /// The literal proof is exported beside the type.
+    fn kept(self) -> bool {
+        return self == Self::LiteralProof;
     }
 }
 

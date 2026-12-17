@@ -1116,10 +1116,12 @@ mod typekin_friends {
 }
 
 /// `typekin` friends of a source that does not vouch for its published
-/// domain: a look-alike that only implements `Published`, and a text type
+/// domain: a look-alike whose handle hands out no voucher, and a text type
 /// under `unsafe_code = deny`.
 #[cfg(test)]
 mod unvouched_sources {
+    use typekin::proof::Voucher;
+
     use super::*;
 
     #[test]
@@ -1168,16 +1170,17 @@ mod unvouched_sources {
 
     #[test]
     fn denied_source_does_not_vouch() {
-        let vouched = typekin::proof::vouched::<DeniedWord>();
+        let voucher: Option<Voucher<DeniedWord>> =
+            DeniedWord::__TYPEKIN.voucher();
 
-        assert!(!vouched);
+        assert!(voucher.is_none());
     }
 
     #[test]
     fn allowed_source_vouches() {
-        let vouched = typekin::proof::vouched::<Word>();
+        let voucher: Option<Voucher<Word>> = Word::__TYPEKIN.voucher();
 
-        assert!(vouched);
+        assert!(voucher.is_some());
     }
 }
 
@@ -1188,8 +1191,8 @@ mod visible_field_sources {
 
     #[test]
     fn publish_every_length_and_character() {
-        let length = OpenWord::TEXT_LENGTH;
-        let chars = OpenWord::TEXT_CHARS;
+        let length = OpenWord::__TYPEKIN.text_length();
+        let chars = OpenWord::__TYPEKIN.text_chars();
 
         assert_eq!(length, (0, usize::MAX as u64));
         assert_eq!(chars, &[(0, 0x10_FFFF)]);
@@ -1197,7 +1200,7 @@ mod visible_field_sources {
 
     #[test]
     fn publish_no_literal_domain() {
-        let values = OpenHue::TEXT_VALUES;
+        let values = OpenHue::__TYPEKIN.text_values();
 
         assert_eq!(values, None);
     }

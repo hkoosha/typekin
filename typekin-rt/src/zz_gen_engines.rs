@@ -21,11 +21,11 @@ pub mod within {
     pub type Pair = (Value, ::core::option::Option<Value>, Value);
     /// A message assembled during const evaluation, which `panic!` takes as one
     /// `&str`.
-    struct __TypekinWithinText {
+    struct WithinText {
         bytes: [::core::primitive::u8; 512],
         len: ::core::primitive::usize,
     }
-    impl __TypekinWithinText {
+    impl WithinText {
         const fn new() -> Self {
             return Self {
                 bytes: [0; 512],
@@ -102,7 +102,7 @@ pub mod within {
     /// The least member of `__form` outside `__min..=__max`. Piece ends are
     /// members: a piece starting below `__min` starts with one, and a piece
     /// ending above `__max` holds a first member past it.
-    const fn __typekin_within_outside(
+    const fn within_outside(
         __form: Form,
         __min: Value,
         __max: Value,
@@ -114,16 +114,15 @@ pub mod within {
             let (_, __lo_negative, __lo, __hi_negative, __hi) =
                 __pieces[__index];
             let (__lo, __hi) = ((__lo_negative, __lo), (__hi_negative, __hi));
-            if __typekin_within_less(__lo, __min) {
-                __least = __typekin_within_least(__least, __lo);
+            if within_less(__lo, __min) {
+                __least = within_least(__least, __lo);
             }
-            else if __typekin_within_less(__max, __hi) {
-                let __past =
-                    match __typekin_within_after(__lo, __max, __modulus) {
-                        ::core::option::Option::Some(__it @ _) => __it,
-                        ::core::option::Option::None => __hi,
-                    };
-                __least = __typekin_within_least(__least, __past);
+            else if within_less(__max, __hi) {
+                let __past = match within_after(__lo, __max, __modulus) {
+                    ::core::option::Option::Some(__it @ _) => __it,
+                    ::core::option::Option::None => __hi,
+                };
+                __least = within_least(__least, __past);
             }
             __index += 1;
         }
@@ -131,24 +130,24 @@ pub mod within {
     }
     /// The least of `__start, __start + __step, …` above `__bound`; `None`
     /// beyond `u128::MAX`.
-    const fn __typekin_within_after(
+    const fn within_after(
         __start: Value,
         __bound: Value,
         __step: ::core::primitive::u128,
     ) -> ::core::option::Option<Value> {
-        if __typekin_within_less(__bound, __start) {
+        if within_less(__bound, __start) {
             return ::core::option::Option::Some(__start);
         }
-        return match __typekin_within_gap(__start, __bound) {
+        return match within_gap(__start, __bound) {
             ::core::option::Option::Some(__gap @ _) => {
-                __typekin_within_jump(__start, __gap, __step)
+                within_jump(__start, __gap, __step)
             }
             ::core::option::Option::None => ::core::option::Option::None,
         };
     }
     /// The least of `__start + __step, __start + 2 * __step, …` above
     /// `__start + __gap`; `None` beyond `u128::MAX`.
-    const fn __typekin_within_jump(
+    const fn within_jump(
         __start: Value,
         __gap: ::core::primitive::u128,
         __step: ::core::primitive::u128,
@@ -161,19 +160,19 @@ pub mod within {
         };
         return match __jumps.checked_mul(__step) {
             ::core::option::Option::Some(__jump @ _) => {
-                __typekin_within_add(__start, __jump)
+                within_add(__start, __jump)
             }
             ::core::option::Option::None => ::core::option::Option::None,
         };
     }
     /// The lesser of `__least`, if any, and `__value`.
-    const fn __typekin_within_least(
+    const fn within_least(
         __least: ::core::option::Option<Value>,
         __value: Value,
     ) -> ::core::option::Option<Value> {
         return match __least {
             ::core::option::Option::Some(__it)
-                if !__typekin_within_less(__value, __it) =>
+                if !within_less(__value, __it) =>
             {
                 ::core::option::Option::Some(__it)
             }
@@ -181,7 +180,7 @@ pub mod within {
         };
     }
     /// `__left < __right`.
-    const fn __typekin_within_less(
+    const fn within_less(
         __left: Value,
         __right: Value,
     ) -> ::core::primitive::bool {
@@ -193,7 +192,7 @@ pub mod within {
         };
     }
     /// `__value + __delta`; `None` above `u128::MAX`.
-    const fn __typekin_within_add(
+    const fn within_add(
         __value: Value,
         __delta: ::core::primitive::u128,
     ) -> ::core::option::Option<Value> {
@@ -211,7 +210,7 @@ pub mod within {
         return ::core::option::Option::Some((true, __value.1 - __delta));
     }
     /// `__hi - __lo` for `__lo <= __hi`; `None` otherwise or above `u128::MAX`.
-    const fn __typekin_within_gap(
+    const fn within_gap(
         __lo: Value,
         __hi: Value,
     ) -> ::core::option::Option<::core::primitive::u128> {
@@ -233,7 +232,7 @@ pub mod within {
         Budget(::core::primitive::u128),
     }
     /// The steps the walk may take: far below `long_running_const_eval`.
-    const __TYPEKIN_WITHIN_BUDGET: ::core::primitive::u128 = 65_536;
+    const WITHIN_BUDGET: ::core::primitive::u128 = 65_536;
     /// Whether every member of `__source` lies in `__min..=__max` and in
     /// `__target`; a counterexample is the least member that does not.
     pub const fn subset(
@@ -243,14 +242,13 @@ pub mod within {
         __max: Value,
     ) -> Verdict {
         if let ::core::option::Option::Some(__it @ _) =
-            __typekin_within_outside(__source, __min, __max)
+            within_outside(__source, __min, __max)
         {
             return Verdict::Range(__it.0, __it.1);
         }
         let (__source_modulus, __source_pieces) = __source;
         let (__target_modulus, __target_pieces) = __target;
-        let __divisor =
-            __typekin_within_gcd(__source_modulus, __target_modulus);
+        let __divisor = within_gcd(__source_modulus, __target_modulus);
         let __step = match (__source_modulus / __divisor)
             .checked_mul(__target_modulus)
         {
@@ -276,7 +274,7 @@ pub mod within {
                 return Verdict::Budget(::core::primitive::u128::MAX);
             }
         };
-        if __steps > __TYPEKIN_WITHIN_BUDGET {
+        if __steps > WITHIN_BUDGET {
             return Verdict::Budget(__steps);
         }
         let mut __least = ::core::option::Option::None;
@@ -286,16 +284,14 @@ pub mod within {
                 __source_pieces[__index];
             let mut __offset = 0;
             while __offset < __progressions {
-                if let ::core::option::Option::Some(__point @ _) =
-                    __typekin_within_walk(
-                        (__lo_negative, __lo),
-                        __offset * __source_modulus,
-                        (__hi_negative, __hi),
-                        __step,
-                        __target,
-                    )
-                {
-                    __least = __typekin_within_least(__least, __point);
+                if let ::core::option::Option::Some(__point @ _) = within_walk(
+                    (__lo_negative, __lo),
+                    __offset * __source_modulus,
+                    (__hi_negative, __hi),
+                    __step,
+                    __target,
+                ) {
+                    __least = within_least(__least, __point);
                 }
                 __offset += 1;
             }
@@ -312,24 +308,24 @@ pub mod within {
     /// `__end` that no target piece covers. The points share one residue modulo
     /// the target's modulus, so the walk only visits that residue's pieces, in
     /// order.
-    const fn __typekin_within_walk(
+    const fn within_walk(
         __lo: Value,
         __offset: ::core::primitive::u128,
         __end: Value,
         __step: ::core::primitive::u128,
         __target: Form,
     ) -> ::core::option::Option<Value> {
-        let mut __point = match __typekin_within_add(__lo, __offset) {
+        let mut __point = match within_add(__lo, __offset) {
             ::core::option::Option::Some(__it @ _) => __it,
             ::core::option::Option::None => {
                 return ::core::option::Option::None;
             }
         };
-        if __typekin_within_less(__end, __point) {
+        if within_less(__end, __point) {
             return ::core::option::Option::None;
         }
         let (__target_modulus, __pieces) = __target;
-        let __residue = __typekin_within_residue(__point, __target_modulus);
+        let __residue = within_residue(__point, __target_modulus);
         let mut __index = 0;
         while __index < __pieces.len() && __pieces[__index].0 < __residue {
             __index += 1;
@@ -337,7 +333,7 @@ pub mod within {
         loop {
             while __index < __pieces.len()
                 && __pieces[__index].0 == __residue
-                && __typekin_within_less(
+                && within_less(
                     (__pieces[__index].3, __pieces[__index].4),
                     __point,
                 )
@@ -346,14 +342,14 @@ pub mod within {
             }
             if __index == __pieces.len()
                 || __pieces[__index].0 != __residue
-                || __typekin_within_less(
+                || within_less(
                     __point,
                     (__pieces[__index].1, __pieces[__index].2),
                 )
             {
                 return ::core::option::Option::Some(__point);
             }
-            let __gap = match __typekin_within_gap(
+            let __gap = match within_gap(
                 __point,
                 (__pieces[__index].3, __pieces[__index].4),
             ) {
@@ -362,19 +358,19 @@ pub mod within {
                     return ::core::option::Option::Some(__point);
                 }
             };
-            __point = match __typekin_within_jump(__point, __gap, __step) {
+            __point = match within_jump(__point, __gap, __step) {
                 ::core::option::Option::Some(__it @ _) => __it,
                 ::core::option::Option::None => {
                     return ::core::option::Option::None;
                 }
             };
-            if __typekin_within_less(__end, __point) {
+            if within_less(__end, __point) {
                 return ::core::option::Option::None;
             }
         }
     }
     /// The Euclidean residue of `__value` modulo `__modulus`.
-    const fn __typekin_within_residue(
+    const fn within_residue(
         __value: Value,
         __modulus: ::core::primitive::u128,
     ) -> ::core::primitive::u128 {
@@ -384,7 +380,7 @@ pub mod within {
         }
         return __rest;
     }
-    const fn __typekin_within_gcd(
+    const fn within_gcd(
         __left: ::core::primitive::u128,
         __right: ::core::primitive::u128,
     ) -> ::core::primitive::u128 {
@@ -448,9 +444,10 @@ pub mod within {
     }
     /// The first operand pair of an 8-bit type whose result `__valid` rejects,
     /// where `__valid[i]` says whether the raw value `i` (unsigned) or `i - 128`
-    /// (signed) is valid, as `WITHIN_TABLE` publishes it. The left operand ranges
-    /// over the valid values, the right one over `__operand`'s; a pair without a
-    /// result (a zero divisor, overflow under `Checked`) is no counterexample.
+    /// (signed) is valid, as `within_table()` publishes it. The left operand
+    /// ranges over the valid values, the right one over `__operand`'s; a pair
+    /// without a result (a zero divisor, overflow under `Checked`) is no
+    /// counterexample.
     /// `None` proves every result of valid operands valid.
     pub const fn closed(
         __valid: &[::core::primitive::bool; 256],
@@ -485,7 +482,7 @@ pub mod within {
             if __valid[__left as ::core::primitive::usize] {
                 let __lhs = __left - __offset;
                 if let ::core::option::Option::Some((__rhs @ _, __result @ _)) =
-                    __typekin_within_row(
+                    within_row(
                         &__op,
                         &__policy,
                         __signed,
@@ -496,14 +493,12 @@ pub mod within {
                 {
                     let __rhs = match __operand {
                         Operand::Unary => ::core::option::Option::None,
-                        _ => ::core::option::Option::Some(
-                            __typekin_within_value(__rhs),
-                        ),
+                        _ => ::core::option::Option::Some(within_value(__rhs)),
                     };
                     return ::core::option::Option::Some((
-                        __typekin_within_value(__lhs),
+                        within_value(__lhs),
                         __rhs,
-                        __typekin_within_value(__result),
+                        within_value(__result),
                     ));
                 }
             }
@@ -516,7 +511,7 @@ pub mod within {
     /// operand is a shift amount, at least 0, for shifts, and ignored for unary
     /// operations. Each result is computed exactly in `i32`, then settled by the
     /// policy where it leaves the type.
-    const fn __typekin_within_row(
+    const fn within_row(
         __op: &Op,
         __policy: &Policy,
         __signed: ::core::primitive::bool,
@@ -573,13 +568,7 @@ pub mod within {
                     }
                 }
                 Op::Shr | Op::UnboundedShr | Op::Shl | Op::UnboundedShl => {
-                    match __typekin_within_shift(
-                        __op,
-                        __policy,
-                        __signed,
-                        __lhs,
-                        __rhs,
-                    ) {
+                    match within_shift(__op, __policy, __signed, __lhs, __rhs) {
                         ::core::option::Option::Some(__it @ _) => __it,
                         ::core::option::Option::None => continue,
                     }
@@ -608,9 +597,7 @@ pub mod within {
             let __result = if __exact < __min || __exact > __max {
                 match __policy {
                     Policy::Checked => continue,
-                    Policy::Wrapping => {
-                        __typekin_within_wrap(__exact, __signed)
-                    }
+                    Policy::Wrapping => within_wrap(__exact, __signed),
                     Policy::Saturating => {
                         if __exact < __min {
                             __min
@@ -631,7 +618,7 @@ pub mod within {
         return ::core::option::Option::None;
     }
     /// A shift of `__lhs` by `__amount`, which `Wrapping` takes modulo the width.
-    const fn __typekin_within_shift(
+    const fn within_shift(
         __op: &Op,
         __policy: &Policy,
         __signed: ::core::primitive::bool,
@@ -656,13 +643,13 @@ pub mod within {
         if __amount == 8 {
             return ::core::option::Option::Some(0);
         }
-        return ::core::option::Option::Some(__typekin_within_wrap(
+        return ::core::option::Option::Some(within_wrap(
             __lhs << __amount,
             __signed,
         ));
     }
     /// `__value` modulo `2^8`, as the 8-bit type reads it.
-    const fn __typekin_within_wrap(
+    const fn within_wrap(
         __value: ::core::primitive::i32,
         __signed: ::core::primitive::bool,
     ) -> ::core::primitive::i32 {
@@ -673,7 +660,7 @@ pub mod within {
         return __low;
     }
     /// `__value` in sign and magnitude.
-    const fn __typekin_within_value(__value: ::core::primitive::i32) -> Value {
+    const fn within_value(__value: ::core::primitive::i32) -> Value {
         return (
             __value < 0,
             __value.unsigned_abs() as ::core::primitive::u128,
@@ -683,7 +670,7 @@ pub mod within {
         __head: &::core::primitive::str,
         __value: Value,
     ) -> ! {
-        let mut __text = __TypekinWithinText::new();
+        let mut __text = WithinText::new();
         __text.push(__head);
         __text.push_value(__value);
         ::core::panic!("{}", __text.as_str());
@@ -699,7 +686,7 @@ pub mod within {
     ) -> ! {
         let (__before, __between, __after) = __shape;
         let (__lhs, __rhs, __result) = __pair;
-        let mut __text = __TypekinWithinText::new();
+        let mut __text = WithinText::new();
         __text.push(__head);
         __text.push(__before);
         __text.push_value(__lhs);
@@ -716,7 +703,7 @@ pub mod within {
         __head: &::core::primitive::str,
         __reason: &::core::primitive::str,
     ) -> ! {
-        let mut __text = __TypekinWithinText::new();
+        let mut __text = WithinText::new();
         __text.push(__head);
         __text.push(__reason);
         ::core::panic!("{}", __text.as_str());
@@ -743,7 +730,7 @@ pub mod rescale {
         Point,
     }
     /// The two's-complement bits of a sign-magnitude value.
-    const fn __typekin_rescale_bits(
+    const fn rescale_bits(
         __value: (::core::primitive::bool, ::core::primitive::u128)
     ) -> ::core::primitive::u128 {
         if __value.0 {
@@ -752,7 +739,7 @@ pub mod rescale {
         return __value.1;
     }
     /// `__left < __right` for sign-magnitude values; zero is never negative.
-    const fn __typekin_rescale_less(
+    const fn rescale_less(
         __left: (::core::primitive::bool, ::core::primitive::u128),
         __right: (::core::primitive::bool, ::core::primitive::u128),
     ) -> ::core::primitive::bool {
@@ -794,14 +781,13 @@ pub mod rescale {
         while __index < __pieces.len() {
             let __lo = (__pieces[__index].1, __pieces[__index].2);
             let __hi = (__pieces[__index].3, __pieces[__index].4);
-            if __typekin_rescale_less(__lo, __least) {
+            if rescale_less(__lo, __least) {
                 __least = __lo;
             }
-            if __typekin_rescale_less(__greatest, __hi) {
+            if rescale_less(__greatest, __hi) {
                 __greatest = __hi;
             }
-            let __gap = __typekin_rescale_bits(__hi)
-                .wrapping_sub(__typekin_rescale_bits(__lo));
+            let __gap = rescale_bits(__hi).wrapping_sub(rescale_bits(__lo));
             let __piece = match __index {
                 0 => __gap / __modulus,
                 _ => __gap / __modulus + 1,
@@ -812,8 +798,8 @@ pub mod rescale {
             };
             __index += 1;
         }
-        let __least = __typekin_rescale_bits(__least);
-        let __span = __typekin_rescale_bits(__greatest).wrapping_sub(__least);
+        let __least = rescale_bits(__least);
+        let __span = rescale_bits(__greatest).wrapping_sub(__least);
         if __span == 0 {
             return Hull::Point;
         }
@@ -822,7 +808,7 @@ pub mod rescale {
         }
         return Hull::Interval(__least, __span);
     }
-    /// How a rescaled value between two integers rounds.
+    /// How a mapd value between two integers rounds.
     pub enum Round {
         /// To the nearer integer, a tie away from zero.
         HalfAway,
@@ -833,7 +819,7 @@ pub mod rescale {
     }
     /// `__left * __right` as 256 bits: `(high, low)`.
     #[inline(always)]
-    const fn __typekin_rescale_wide(
+    const fn rescale_wide(
         __left: ::core::primitive::u128,
         __right: ::core::primitive::u128,
     ) -> (::core::primitive::u128, ::core::primitive::u128) {
@@ -859,7 +845,7 @@ pub mod rescale {
     /// is at most two above the digit, and the test against its low half takes
     /// it down to the digit (Knuth's algorithm D, two-digit divisor).
     #[inline(always)]
-    const fn __typekin_rescale_digit(
+    const fn rescale_digit(
         __top: ::core::primitive::u128,
         __next: ::core::primitive::u128,
         __divisor: ::core::primitive::u128,
@@ -891,7 +877,7 @@ pub mod rescale {
     /// `__high < __divisor`: the quotient fits a `u128`. Long division in two
     /// 64-bit digits, the operands shifted so that the divisor's top bit is set.
     #[inline(always)]
-    const fn __typekin_rescale_divide(
+    const fn rescale_divide(
         __high: ::core::primitive::u128,
         __low: ::core::primitive::u128,
         __divisor: ::core::primitive::u128,
@@ -903,9 +889,8 @@ pub mod rescale {
             _ => (__high << __shift) | (__low >> (128 - __shift)),
         };
         let __low = __low << __shift;
-        let (__first, __top) =
-            __typekin_rescale_digit(__top, __low >> 64, __divisor);
-        let (__second, __rest) = __typekin_rescale_digit(
+        let (__first, __top) = rescale_digit(__top, __low >> 64, __divisor);
+        let (__second, __rest) = rescale_digit(
             __top,
             __low & (::core::primitive::u64::MAX as ::core::primitive::u128),
             __divisor,
@@ -919,7 +904,7 @@ pub mod rescale {
     /// the runtime's callers too, and they pass `__divisor` and `__right` as
     /// constants, so only one branch remains.
     #[inline(always)]
-    const fn __typekin_rescale_muldiv(
+    const fn rescale_muldiv(
         __left: ::core::primitive::u128,
         __right: ::core::primitive::u128,
         __divisor: ::core::primitive::u128,
@@ -930,8 +915,8 @@ pub mod rescale {
             let __product = __left.wrapping_mul(__right);
             return (__product / __divisor, __product % __divisor);
         }
-        let (__high, __low) = __typekin_rescale_wide(__left, __right);
-        return __typekin_rescale_divide(__high, __low, __divisor);
+        let (__high, __low) = rescale_wide(__left, __right);
+        return rescale_divide(__high, __low, __divisor);
     }
     /// `__value`, a member of the source hull `(least bits, span)`, mapped
     /// linearly onto the target hull, rounded as `__round` says: the target
@@ -947,7 +932,7 @@ pub mod rescale {
     ) -> ::core::primitive::u128 {
         let __offset = __value.wrapping_sub(__source.0);
         let (__quotient, __remainder) =
-            __typekin_rescale_muldiv(__offset, __target.1, __source.1);
+            rescale_muldiv(__offset, __target.1, __source.1);
         let __rest = __source.1.wrapping_sub(__remainder);
         let __up = match __round {
             Round::Floor => false,

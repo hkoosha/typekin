@@ -74,6 +74,33 @@ compat-latest-deps:
 test-fast:
   just test --no-default-features
 
+# The slow `e2e` modules by kind, each alone (ADR 0039): the fixture crates
+# (compile-fail and compile-pass cases, `no_std`, other pointer widths, the
+# vendored `quote`), the assembly comparisons (host and cross targets), and
+# Miri with the operator sweep. Run the matching one right after a change
+# that can move what it checks, rather than waiting for `just test`.
+test-fixtures *what:
+  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_compile_fail:: test_compile_pass:: test_no_std:: test_pointer_width_compile:: test_vendored_quote:: {{ what }}
+
+test-asm *what:
+  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- _asm:: {{ what }}
+
+test-miri *what:
+  TYPEKIN_NIGHTLY={{ nightly }} cargo +{{ nightly }} test --locked --test e2e -- test_miri:: test_proof_sweep:: {{ what }}
+
+# Expands one snippet as a downstream crate sees it, in about a second warm:
+# `just expand-one file.rs`, `just expand-one --summary -` (stdin), or
+# `--source '…'` (`xscript/expand_one/expand.py`). Writes only under target/.
+[positional-arguments]
+expand-one *args:
+  python3 xscript/expand_one/expand.py "$@"
+
+# Compares a snippet's `raw_*`/`wrapped_*` probe pairs in assembly per target
+# and opt-level, compiled as objects (`xscript/asm_probe/probe.py`).
+[positional-arguments]
+asm-probe *args:
+  python3 xscript/asm_probe/probe.py "$@"
+
 clean:
   cargo clean
 

@@ -1,15 +1,15 @@
-//! `Within` friends of integral targets, and the constants every integral
-//! source publishes for them (`domain::within`).
+//! `Within` friends of integral targets, and what every integral source
+//! publishes for them through its carrier (`domain::within`, ADR 0026).
 //!
 //! A source publishes its raw type, its form per pointer width (or why it
 //! has none), and for 8-bit raw types the table of its validation, all from
-//! its API domain (`domain`, not `refine`; ADR 0006). A target proves each
-//! wrapper friend in a constant that rustc evaluates: the table
-//! against the target's own (accepted) validation when both are
-//! const-callable, else the source's form against the target's with the
-//! shared check. Primitive sources are decided here, at expansion. The
-//! same machinery proves that `refine`'s callbacks reject every value its
-//! set admits outside `domain`.
+//! its API domain (`domain`, not `refine`; ADR 0006), and whether it vouches
+//! for them. A target proves each wrapper friend in a constant that rustc
+//! evaluates: the table against the target's own (accepted) validation when
+//! both are const-callable, else the source's form against the target's
+//! with the shared check. Primitive sources are decided here, at expansion.
+//! The same machinery proves that `refine`'s callbacks reject every value
+//! its set admits outside `domain`.
 
 use proc_macro2::{
     Literal,
@@ -26,16 +26,19 @@ use crate::domain::within::{
     subset,
 };
 use crate::domain::within_const::{
-    __TYPEKIN_WITHIN_BUDGET,
-    __TypekinWithin,
-    __TypekinWithinText,
+    WITHIN_BUDGET,
+    WithinText,
+    WithinVerdict,
 };
 use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
-use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::rt::engines::{
     Part,
     WITHIN,
+};
+use crate::zmachinery::zz_carrier::{
+    read,
+    vouched,
 };
 use crate::zmachinery::zz_friend::{
     Capability,
@@ -51,7 +54,6 @@ use crate::zmachinery::zz_lib::{
     Output,
     callback_names,
     panic_with,
-    unsafe_impl,
 };
 use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::{
@@ -88,17 +90,18 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Source side
 
-    /// What the type publishes for typekin's proofs over its values
-    /// (`Within`, `typekin`, and `Rescale` friends, packed fields): its
-    /// raw type, its form or why it has none, its 8-bit table, and
-    /// `within_read`. Other types read them, from any crate, together with
-    /// `raw`.
+    /// What the type publishes through its carrier for typekin's proofs
+    /// over its values (`Within`, `typekin`, and `Rescale` friends, packed
+    /// fields): its raw type, its form or why it has none, its 8-bit table,
+    /// `within_read`, and `voucher`. Other types read them, from any crate,
+    /// together with `raw`. A float publishes nothing.
     pub(crate) fn make_within_source(&self) -> TokenStream {
         if matches!(self.num, Num::Float(_)) {
             return TokenStream::new();
         }
 
         let el = &self.el;
+        let cfg = &self.ctx.cfg;
         let names = &self.ctx.names;
         let raw = names.get(IntegralName::WithinRaw);
         let form = names.get(IntegralName::WithinForm);
@@ -120,9 +123,7 @@ impl Maker {
             let why = it.err().map(|it| it.describe(&ty)).unwrap_or_default();
             return why.into_token_stream();
         });
-        let public = quote! { pub };
-        let form = per_width_const(
-            &public,
+        let form = per_width_method(
             &form,
             &quote! {
                 ::core::option::Option<(
@@ -132,61 +133,52 @@ impl Maker {
             },
             form_values,
         );
-        let no_form = per_width_const(
-            &public,
+        let no_form = per_width_method(
             &no_form,
             &quote! { &'static ::core::primitive::str },
             no_form_values,
         );
-        let table_value = self.within_table();
+        let table_value = self.carrier.body(self.within_table());
         let read_fn = self.within_read_fn();
+        let voucher = self.carrier.voucher(
+            &names.get(IntegralName::VoucherFn),
+            cfg.rt.as_ref(),
+            cfg.generates_unsafe(self.num),
+        );
 
         return quote! {
-            pub const #raw: (::core::primitive::bool, ::core::primitive::u32) = (#signed, #el::BITS);
+            #[inline(always)]
+            pub const fn #raw(&self) -> (::core::primitive::bool, ::core::primitive::u32) {
+                return (#signed, #el::BITS);
+            }
+
             #form
             #no_form
-            pub const #table: ::core::option::Option<[::core::primitive::bool; 256]> =
-                #table_value;
+
+            #[inline(always)]
+            pub const fn #table(&self) -> ::core::option::Option<[::core::primitive::bool; 256]> {
+                return #table_value;
+            }
+
             #read_fn
+            #voucher
         };
     }
 
-    /// `typekin::proof::Published`: under `unsafe_code = allow` the type
-    /// vouches for its published items (`VouchedBy<Self>`, and an
-    /// `unsafe impl` of `Vouched` at its name, which they and its readers
-    /// make true by construction); under `deny` it cannot, so it is
-    /// `Unvouched` and proofs over its values validate them.
-    pub(crate) fn make_published(&self) -> TokenStream {
-        if matches!(self.num, Num::Float(_)) {
-            return TokenStream::new();
-        }
-        let cfg = &self.ctx.cfg;
-        let rt = cfg.rt.as_ref();
-        let vouches = cfg.generates_unsafe(self.num);
-        let trust = match vouches {
-            true => {
-                let vouched_by = Rt::proof(rt, "VouchedBy");
-                quote! { #vouched_by<Self> }
-            }
-            false => Rt::proof(rt, "Unvouched"),
-        };
-        let mut out = TokenStream::new();
-        self.append_trait(
-            false,
-            Rt::proof(rt, "Published"),
-            quote! { type Trust = #trust; },
-            &mut out,
+    /// `<source>::__TYPEKIN.item()`: what `source` publishes under `key`
+    /// through its handle.
+    pub(crate) fn published(
+        &self,
+        source: impl ToTokens,
+        key: IntegralName,
+    ) -> TokenStream {
+        let names = &self.ctx.names;
+        return read(
+            source,
+            &names.get(IntegralName::Handle),
+            &names.get(key),
+            TokenStream::new(),
         );
-        if vouches {
-            out.extend(unsafe_impl(
-                self.target.ident.span(),
-                &self.ctx.impl_generics,
-                Rt::proof(rt, "Vouched"),
-                &self.ctx.ty,
-                &self.ctx.where_clause,
-            ));
-        }
-        return out;
     }
 
     /// `within_read`: the wrapper built from a raw value another typekin
@@ -196,11 +188,12 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         let el = &self.el;
         let name = self.ctx.names.get(IntegralName::WithinReadFn);
-        let body = self.construction(
+        let body = self.carrier.body(self.construction(
             quote! { __value },
             Check::Validate,
             OnInvalid::None,
-        );
+        ));
+        let target = self.carrier.target();
         let konst = Konst::konst(
             !cfg.validation.has_validation()
                 || cfg.konst_validating(&[Konsts::TryMake]),
@@ -214,8 +207,9 @@ impl Maker {
             #[inline(always)]
             #track_caller
             pub #konst fn #name(
+                &self,
                 __value: #el,
-            ) -> ::core::option::Option<Self> {
+            ) -> ::core::option::Option<#target> {
                 #body
             }
         };
@@ -293,7 +287,7 @@ impl Maker {
 
     /// Whether validation runs in const items: a domain alone always does,
     /// and callbacks do when a generated `const fn` (`try_make`,
-    /// `_or_panic`) already runs them, so rustc already requires them to be
+    /// `or_panic`) already runs them, so rustc already requires them to be
     /// const.
     pub(crate) fn validation_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
@@ -466,14 +460,14 @@ impl Maker {
         let value = Int::from_sign_magnitude;
         let full = Form::full(source, width);
         return match subset(&full, &target, self.target_bounds(width)) {
-            __TypekinWithin::Proven => Verdict::Proven,
-            __TypekinWithin::Range(negative, magnitude) => {
+            WithinVerdict::Proven => Verdict::Proven,
+            WithinVerdict::Range(negative, magnitude) => {
                 refuted(value(negative, magnitude), texts.range)
             }
-            __TypekinWithin::Domain(negative, magnitude) => {
+            WithinVerdict::Domain(negative, magnitude) => {
                 refuted(value(negative, magnitude), texts.domain)
             }
-            __TypekinWithin::Budget(steps) => {
+            WithinVerdict::Budget(steps) => {
                 Verdict::Unproven(format!("{}{steps}", texts.budget))
             }
         };
@@ -514,7 +508,7 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Target side: emission
 
-    /// The constructor of proven sources (`_within`): no validation, which a
+    /// The constructor of proven sources (`within`): no validation, which a
     /// `debug_assert!` still checks. Only a `Within` friend's `make` calls
     /// it: `Make`'s, or where `Make` reports failure, the `Within` trait's,
     /// which `of` calls.
@@ -544,10 +538,10 @@ impl Maker {
             WithinProof::Compiled { index, .. }
                 if self.target.has_generics() && !self.within_free(friend) =>
             {
-                let target = self.target.ty();
+                let items = &self.ctx.items;
                 let proof =
                     self.ctx.names.get(IntegralName::WithinProof(index));
-                Some(quote! { let () = <#target>::#proof; })
+                Some(quote! { let () = #items::#proof; })
             }
             _ => None,
         };
@@ -574,15 +568,21 @@ impl Maker {
         return friend.domain_primitive().is_none();
     }
 
-    /// `vouched::<Source>()` for `friend`'s domain source: whether an
-    /// `unsafe impl` of `typekin::proof::Vouched` stands behind its
-    /// published domain.
+    /// Whether `friend`'s domain source vouches for its published domain:
+    /// its handle's `voucher()` is `Some` of a `typekin::proof::Voucher` of
+    /// that very source.
     pub(crate) fn source_vouched(
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let path = friend.domain_source();
-        return Rt::vouched(self.ctx.cfg.rt.as_ref(), quote! { #path });
+        let path = &friend.domain_source_path();
+        let names = &self.ctx.names;
+        return vouched(
+            self.ctx.cfg.rt.as_ref(),
+            quote! { #path },
+            &names.get(IntegralName::Handle),
+            &names.get(IntegralName::VoucherFn),
+        );
     }
 
     /// Where a `Within` friend's wrapper source may not vouch for its
@@ -603,13 +603,13 @@ impl Maker {
         }
         let vouched = self.source_vouched(friend);
         // The seal is the friend's impl: `Self` is the source there.
-        let target = self.target.ty();
+        let items = &self.ctx.items;
         let is_valid = self.ctx.names.get(IntegralName::IsValidFn);
         let valid = self
             .ctx
             .cfg
             .validation
-            .emit_call(&quote! { <#target>::#is_valid }, &quote! { __raw });
+            .emit_call(&quote! { #items::#is_valid }, &quote! { __raw });
         let panic = panic_with(&self.ctx.messages.panic(Failure::Value));
         return Some(quote! {
             if !#vouched && !(#valid) {
@@ -669,7 +669,7 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let path = friend.domain_source();
+        let path = &friend.domain_source_path();
         let source = self.target.external_type(&parse_quote! { #path });
         let friend_value = match &friend.via {
             Some(_) => {
@@ -804,15 +804,15 @@ impl Maker {
             }
         };
         let forced = (!self.target.has_generics()).then(|| {
-            let target = self.target.ty();
+            let items = &self.ctx.items;
             let refine = refine.map(|it| {
-                return quote! { const _: () = <#target>::#it; };
+                return quote! { const _: () = #items::#it; };
             });
             quote! {
-                #(const _: () = <#target>::#proofs;)*
-                #(const _: &[::core::primitive::bool] = <#target>::#implied;)*
+                #(const _: () = #items::#proofs;)*
+                #(const _: &[::core::primitive::bool] = #items::#implied;)*
                 #refine
-                #(const _: () = <#target>::#closure;)*
+                #(const _: () = #items::#closure;)*
             }
         });
         let free = self
@@ -904,7 +904,7 @@ impl Maker {
                     let mut __member = 0u128;
                     while __member < __members {
                         if #accepts {
-                            __typekin_within_refute(#head, #counterexample);
+                            within_refute(#head, #counterexample);
                         }
                         __value = __value.wrapping_add(__step);
                         __member += 1;
@@ -927,7 +927,7 @@ impl Maker {
         if !self.target.has_generics() {
             return TokenStream::new();
         }
-        let target = self.target.ty();
+        let items = &self.ctx.items;
         let names = &self.ctx.names;
         let refine = self.ctx.cfg.validation.escapes().map(|_| {
             return names.get(IntegralName::RefineProof);
@@ -937,7 +937,7 @@ impl Maker {
         return refine
             .into_iter()
             .chain(closure)
-            .map(|name| quote! { let () = <#target>::#name; })
+            .map(|name| quote! { let () = #items::#name; })
             .collect();
     }
 
@@ -947,7 +947,7 @@ impl Maker {
     /// table, signedness, form, and why it has none, with the messages'
     /// heads, so that each proof constant is one call
     /// (`within_proof_call`). Its body is `within_proof_body`'s, checking
-    /// the table with `__is_valid`.
+    /// the table with `is_valid`.
     pub(crate) fn make_within_check(&self) -> TokenStream {
         let associated = self.within.iter().any(|(friend, proof)| {
             return matches!(proof, WithinProof::Compiled { .. })
@@ -1029,16 +1029,13 @@ impl Maker {
                 quote! { "" },
             ),
             None => {
-                let path = friend.domain_source();
-                let table = names.get(IntegralName::WithinTable);
-                let raw = names.get(IntegralName::WithinRaw);
-                let form = names.get(IntegralName::WithinForm);
-                let why = names.get(IntegralName::WithinNoForm);
+                let path = &friend.domain_source_path();
+                let raw = self.published(path, IntegralName::WithinRaw);
                 (
-                    quote! { <#path>::#table },
-                    quote! { <#path>::#raw.0 },
-                    quote! { <#path>::#form },
-                    quote! { <#path>::#why },
+                    self.published(path, IntegralName::WithinTable),
+                    quote! { #raw.0 },
+                    self.published(path, IntegralName::WithinForm),
+                    self.published(path, IntegralName::WithinNoForm),
                 )
             }
         };
@@ -1048,8 +1045,9 @@ impl Maker {
             cannot,
             budget,
         } = ProofTexts::new(self, friend);
+        let items = &self.ctx.items;
         return quote! {
-            Self::#check(#table, #signed, #form, #why, (#range, #domain, #cannot, #budget))
+            #items::#check(#table, #signed, #form, #why, (#range, #domain, #cannot, #budget))
         };
     }
 
@@ -1067,16 +1065,12 @@ impl Maker {
                 (quote! { ::core::option::Option::Some([true; 256]) }, None)
             }
             None => {
-                let path = friend.domain_source();
-                let names = &self.ctx.names;
-                let table = names.get(IntegralName::WithinTable);
-                let form = names.get(IntegralName::WithinForm);
-                let why = names.get(IntegralName::WithinNoForm);
+                let path = &friend.domain_source_path();
                 (
-                    quote! { <#path>::#table },
+                    self.published(path, IntegralName::WithinTable),
                     Some(self.within_form_tier(
-                        &quote! { <#path>::#form },
-                        &quote! { <#path>::#why },
+                        &self.published(path, IntegralName::WithinForm),
+                        &self.published(path, IntegralName::WithinNoForm),
                         &heads,
                     )),
                 )
@@ -1085,9 +1079,9 @@ impl Maker {
         let signed = match primitive {
             Some(source) => source.is_signed().into_token_stream(),
             None => {
-                let path = friend.domain_source();
-                let raw = self.ctx.names.get(IntegralName::WithinRaw);
-                quote! { <#path>::#raw.0 }
+                let path = &friend.domain_source_path();
+                let raw = self.published(path, IntegralName::WithinRaw);
+                quote! { #raw.0 }
             }
         };
         if !self.validation_konst() {
@@ -1132,11 +1126,11 @@ impl Maker {
                     };
                     let __counterexample = (__raw < 0, __raw.unsigned_abs() as ::core::primitive::u128);
                     if __raw < #lo || __raw > #hi {
-                        __typekin_within_refute(#range, __counterexample);
+                        within_refute(#range, __counterexample);
                     }
                     let __value = __raw as #el;
                     if !(#validation) {
-                        __typekin_within_refute(#domain, __counterexample);
+                        within_refute(#domain, __counterexample);
                     }
                 }
                 __index += 1;
@@ -1164,16 +1158,16 @@ impl Maker {
                 Ok(target) => {
                     let target = target.tokens();
                     quote! {
-                        match __typekin_within_subset(__source, #target, #min, #max) {
-                            __TypekinWithin::Proven => {}
-                            __TypekinWithin::Range(__negative @ _, __magnitude @ _) => {
-                                __typekin_within_refute(#range, (__negative, __magnitude))
+                        match within_subset(__source, #target, #min, #max) {
+                            WithinVerdict::Proven => {}
+                            WithinVerdict::Range(__negative @ _, __magnitude @ _) => {
+                                within_refute(#range, (__negative, __magnitude))
                             }
-                            __TypekinWithin::Domain(__negative @ _, __magnitude @ _) => {
-                                __typekin_within_refute(#domain, (__negative, __magnitude))
+                            WithinVerdict::Domain(__negative @ _, __magnitude @ _) => {
+                                within_refute(#domain, (__negative, __magnitude))
                             }
-                            __TypekinWithin::Budget(__needed @ _) => {
-                                __typekin_within_refute(#budget, (false, __needed))
+                            WithinVerdict::Budget(__needed @ _) => {
+                                within_refute(#budget, (false, __needed))
                             }
                         }
                     }
@@ -1181,7 +1175,7 @@ impl Maker {
                 Err(reason) => {
                     let ty = self.target.ident.unraw().to_string();
                     let reason = reason.describe(&ty);
-                    quote! { __typekin_within_explain(#cannot, #reason) }
+                    quote! { within_explain(#cannot, #reason) }
                 }
             };
         });
@@ -1190,7 +1184,7 @@ impl Maker {
             match #source_form {
                 ::core::option::Option::Some(__source @ _) => { #check }
                 ::core::option::Option::None => {
-                    __typekin_within_explain(#cannot, #source_why)
+                    within_explain(#cannot, #source_why)
                 }
             }
         };
@@ -1282,7 +1276,7 @@ impl Maker {
     }
 
     /// The constructors a `typekin` friend's `make` and `try_make` call in
-    /// place of `_or_panic` and `_try_make` (or `_or_err`, where
+    /// place of `or_panic` and `try_make_friend` (or `or_err`, where
     /// construction reports failure instead): the type's validation, each
     /// check the friend's domain implies skipped where the source vouches
     /// for that domain (`typekin::proof`).
@@ -1295,10 +1289,11 @@ impl Maker {
         let name = names.get(IntegralName::TypekinFn(index));
         let implied = names.get(IntegralName::TypekinImplied(index));
         let vouched = self.source_vouched(friend);
+        let items = &self.ctx.items;
         let validation = || {
             return self.ctx.cfg.validation.emit_skipping(
                 &quote! { __it },
-                |i| quote! { (#vouched && Self::#implied[#i]) },
+                |i| quote! { (#vouched && #items::#implied[#i]) },
             );
         };
         if self.ctx.failure.is_some() {
@@ -1313,7 +1308,7 @@ impl Maker {
         };
     }
 
-    /// `__TYPEKIN_IMPLIED_{index}`: per check of the type's validation
+    /// `IMPLIED_{index}`: per check of the type's validation
     /// (callbacks first, then the domain's conjuncts), whether every value
     /// `friend` holds passes it, so that its `make` skips it. Where the
     /// friend also compares or computes (`typekin_exact`), evaluating it
@@ -1364,12 +1359,12 @@ impl Maker {
         let value = self.domain_source_raw(friend, self.el);
         let force = (self.typekin_exact(friend) && self.target.has_generics())
             .then(|| {
-                let target = self.target.ty();
+                let items = &self.ctx.items;
                 let index =
                     self.typekin_index(friend).expect("a typekin friend");
                 let implied =
                     self.ctx.names.get(IntegralName::TypekinImplied(index));
-                quote! { let _: ::core::primitive::usize = <#target>::#implied.len(); }
+                quote! { let _: ::core::primitive::usize = #items::#implied.len(); }
             });
         return quote! {
             #force
@@ -1387,11 +1382,10 @@ impl Maker {
         friend: &Friend,
         width: Width,
     ) -> TokenStream {
-        let path = friend.domain_source();
-        let names = &self.ctx.names;
-        let table = names.get(IntegralName::WithinTable);
-        let form = names.get(IntegralName::WithinForm);
-        let why = names.get(IntegralName::WithinNoForm);
+        let path = &friend.domain_source_path();
+        let table = self.published(path, IntegralName::WithinTable);
+        let form = self.published(path, IntegralName::WithinForm);
+        let why = self.published(path, IntegralName::WithinNoForm);
         let validation = &self.ctx.cfg.validation;
         let callbacks = validation.callbacks.len();
         let conjuncts = validation
@@ -1432,15 +1426,15 @@ impl Maker {
                 } = texts;
                 (
                     quote! {
-                        match __typekin_within_subset(__source, #full, #min, #max) {
-                            __TypekinWithin::Range(__negative @ _, __magnitude @ _) => {
-                                __typekin_within_refute(#lossy, (__negative, __magnitude))
+                        match within_subset(__source, #full, #min, #max) {
+                            WithinVerdict::Range(__negative @ _, __magnitude @ _) => {
+                                within_refute(#lossy, (__negative, __magnitude))
                             }
-                            __TypekinWithin::Budget(__needed @ _) => {
-                                __typekin_within_refute(#budget, (false, __needed))
+                            WithinVerdict::Budget(__needed @ _) => {
+                                within_refute(#budget, (false, __needed))
                             }
-                            __TypekinWithin::Proven
-                            | __TypekinWithin::Domain(..) => {}
+                            WithinVerdict::Proven
+                            | WithinVerdict::Domain(..) => {}
                         }
                     },
                     self.typekin_exact_unknown(path, cannot, &why),
@@ -1450,10 +1444,10 @@ impl Maker {
         };
         return quote! {
             let mut __implied = [false; #count];
-            match <#path>::#table {
+            match #table {
                 ::core::option::Option::Some(__table @ _) => { #table_tier }
                 ::core::option::Option::None => {
-                    match <#path>::#form {
+                    match #form {
                         ::core::option::Option::Some(__source @ _) => {
                             #exact_form
                             #form_tier
@@ -1467,17 +1461,17 @@ impl Maker {
     }
 
     /// An exact friend's source that publishes neither a table nor a form:
-    /// its raw type alone (`WITHIN_RAW`) must fit the target's, else the
-    /// friend cannot be proven exact and the reason (`WITHIN_NO_FORM`)
-    /// follows `cannot`.
+    /// its raw type alone (`within_raw()`) must fit the target's, else the
+    /// friend cannot be proven exact and the reason (`why`, its
+    /// `within_no_form()`) follows `cannot`.
     fn typekin_exact_unknown(
         &self,
         path: &syn::Path,
         cannot: &str,
-        why: &proc_macro2::Ident,
+        why: &TokenStream,
     ) -> TokenStream {
         let el = &self.el;
-        let raw = self.ctx.names.get(IntegralName::WithinRaw);
+        let raw = self.published(path, IntegralName::WithinRaw);
         let fits = match self.repr().is_signed() {
             true => quote! {
                 if __signed {
@@ -1490,9 +1484,9 @@ impl Maker {
             false => quote! { !__signed && __bits <= #el::BITS },
         };
         return quote! {
-            let (__signed, __bits): (::core::primitive::bool, ::core::primitive::u32) = <#path>::#raw;
+            let (__signed, __bits): (::core::primitive::bool, ::core::primitive::u32) = #raw;
             if !(#fits) {
-                __typekin_within_explain(#cannot, <#path>::#why)
+                within_explain(#cannot, #why)
             }
         };
     }
@@ -1511,7 +1505,7 @@ impl Maker {
         exact: Option<&ExactTexts>,
     ) -> TokenStream {
         let el = &self.el;
-        let raw = self.ctx.names.get(IntegralName::WithinRaw);
+        let raw = self.published(path, IntegralName::WithinRaw);
         let (lo, hi) = self.table_bounds();
         let start = callbacks.iter().chain(conjuncts).map(|(index, _)| {
             return quote! { __implied[#index] = true; };
@@ -1552,7 +1546,7 @@ impl Maker {
                 if __raw < #lo || __raw > #hi {
                     let __counterexample =
                         (__raw < 0, __raw.unsigned_abs() as ::core::primitive::u128);
-                    __typekin_within_refute(#lossy, __counterexample);
+                    within_refute(#lossy, __counterexample);
                 }
                 #tests
             },
@@ -1564,7 +1558,7 @@ impl Maker {
         };
         return quote! {
             #(#start)*
-            let __signed: ::core::primitive::bool = <#path>::#raw.0;
+            let __signed: ::core::primitive::bool = #raw.0;
             let mut __index = 0usize;
             while __index < 256 {
                 if __table[__index] {
@@ -1602,8 +1596,8 @@ impl Maker {
             let index = callbacks + i;
             return Some(quote! {
                 __implied[#index] = ::core::matches!(
-                    __typekin_within_subset(__source, #target, #min, #max),
-                    __TypekinWithin::Proven
+                    within_subset(__source, #target, #min, #max),
+                    WithinVerdict::Proven
                 );
             });
         });
@@ -1639,7 +1633,7 @@ impl ExactTexts {
             ),
             budget: format!(
                 "{cannot}steps above the subdomain proof budget of \
-                {__TYPEKIN_WITHIN_BUDGET}: "
+                {WITHIN_BUDGET}: "
             ),
             cannot,
         };
@@ -1692,7 +1686,7 @@ impl ProofTexts {
             ),
             budget: format!(
                 "{cannot}steps above the subdomain proof budget of \
-                {__TYPEKIN_WITHIN_BUDGET}: "
+                {WITHIN_BUDGET}: "
             ),
             cannot,
         };
@@ -1739,10 +1733,29 @@ fn message(
     head: &str,
     value: Int,
 ) -> String {
-    let mut text = __TypekinWithinText::new();
+    let mut text = WithinText::new();
     text.push(head);
     text.push_value((value.is_negative(), value.magnitude()));
     return text.as_str().to_string();
+}
+
+/// `pub const fn #name(&self) -> #ty { #value }`, once, or once per pointer
+/// width when the values differ: a published item of the carrier.
+fn per_width_method(
+    name: &proc_macro2::Ident,
+    ty: &TokenStream,
+    values: [TokenStream; Width::COUNT],
+) -> TokenStream {
+    let items = by_width(values).into_iter().map(|(cfg, value)| {
+        return quote! {
+            #cfg
+            #[inline(always)]
+            pub const fn #name(&self) -> #ty {
+                return #value;
+            }
+        };
+    });
+    return quote! { #(#items)* };
 }
 
 /// `#vis const #name: #ty = #value;`, once, or once per pointer width

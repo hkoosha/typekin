@@ -34,6 +34,7 @@ use syn::{
     ItemStruct,
     LitInt,
     Meta,
+    Path,
     Token,
     Type,
     TypePath,
@@ -57,10 +58,13 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::storage::StoragePlan;
-use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::rt::engines::{
     Part,
     WITHIN,
+};
+use crate::zmachinery::zz_carrier::{
+    path_of,
+    vouched,
 };
 use crate::zmachinery::zz_flags::{
     Flag,
@@ -69,13 +73,12 @@ use crate::zmachinery::zz_flags::{
     Flags,
 };
 use crate::zmachinery::zz_hide::{
-    Callers,
     Envelope,
     HideCfg,
     HideIn,
     Hideable,
-    Imports,
     Written,
+    anchor_type,
 };
 use crate::zmachinery::zz_lib::{
     Failure,
@@ -91,6 +94,7 @@ use crate::zmachinery::zz_lib::{
     StdTrait,
     check_attributes,
     derive_attr,
+    lint_scope,
     one_or_list,
     parse_inner,
     reject_generics,
@@ -208,26 +212,13 @@ pub(crate) fn ekran(
     reject_generics(&item.generics, SHAPE)?;
     check_attributes(&item, &POSITIONS, &ITEM_ATTRS, cfg.flags)?;
 
-    let mut envelope = Envelope::new(&*cfg, &item, &item.vis);
-    envelope.prepare(&mut item, None::<&marker_tree::Cfg>)?;
+    let mut envelope =
+        Envelope::new(&*cfg, &mut item, None::<&marker_tree::Cfg>)?;
+    envelope.prepare(&mut item);
     let fields = parse_fields(&item, repr, envelope.is_hidden())?;
     let maker = Maker::new(cfg, item.ident.clone(), repr, fields)?;
 
     let declared = envelope.declared().clone();
-    envelope.callers(maker.int.callers());
-    // Only the values struct repeats the field types outside the impls.
-    for field in &maker.fields {
-        if !matches!(field.shape, Shape::Wrapper) {
-            continue;
-        }
-        let callers = Callers::ty(&field.ty);
-        if callers.imports() != Imports::None
-            && maker.cfg.flags.has(PackedFlag::ValuesStruct)
-        {
-            envelope.imports(Imports::Module);
-        }
-        envelope.callers(callers);
-    }
     if maker.cfg.flags.has(PackedFlag::ValuesStruct) {
         envelope
             .export(declared.clone(), maker.names.item(PackedName::Values))?;
@@ -275,6 +266,10 @@ impl Hideable for PackedItem {
 
     fn visibility_mut(&mut self) -> &mut Visibility {
         return self.0.visibility_mut();
+    }
+
+    fn generics_mut(&mut self) -> &mut syn::Generics {
+        return self.0.generics_mut();
     }
 
     fn attrs(&self) -> &[Attribute] {
@@ -394,7 +389,10 @@ struct Field {
     name: Ident,
     vis: Visibility,
     docs: Vec<Attribute>,
+    /// The field's type as the code names it ([`anchor_type`]).
     ty: Type,
+    /// The field's type as written, for messages.
+    written: Type,
     shape: Shape,
     window: Window,
 }
@@ -438,7 +436,8 @@ fn parse_fields(
                 .filter(|it| it.path().is_ident("doc"))
                 .cloned()
                 .collect(),
-            ty: field.ty.clone(),
+            ty: anchor_type(&field.ty),
+            written: field.ty.clone(),
             name,
             shape,
             window,
@@ -651,6 +650,9 @@ struct Maker {
     konst: Option<TokenStream>,
     /// `const` on the validator whenever a const item calls it.
     valid_konst: Option<TokenStream>,
+    /// The record's carrier as an expression path, which holds the
+    /// validator.
+    items: TokenStream,
 }
 
 impl Maker {
@@ -670,6 +672,10 @@ impl Maker {
         }
         let names = names.resolve(owner);
         let integral = Names::<IntegralName>::default().resolve(ty.clone());
+        let items = path_of(
+            &integral.get(IntegralName::Items),
+            &syn::Generics::default(),
+        );
         let non_zero = cfg.flags.has(PackedFlag::NonZero);
         if non_zero
             && fields.iter().all(|it| !matches!(it.shape, Shape::Wrapper))
@@ -679,10 +685,11 @@ impl Maker {
                 and primitive fields admit zero",
             );
         }
+        let valid = names.get(PackedName::ValidFn);
         let int = integral_cfg(
             &cfg,
             repr,
-            &names.get(PackedName::ValidFn),
+            &parse_quote! { #items::#valid },
             claimed(&fields),
         )?;
         let konst = Konst::konst(int.konst_for(&[Konsts::Value]));
@@ -703,6 +710,7 @@ impl Maker {
             int,
             konst,
             valid_konst,
+            items,
         };
         this.reject_collisions()?;
         return Ok(this);
@@ -711,9 +719,7 @@ impl Maker {
     /// A field name that a generated function already takes fails.
     fn reject_collisions(&self) -> syn::Result<()> {
         let mut taken = INTEGRAL_FNS.map(str::to_string).to_vec();
-        taken.push(self.integral.get(IntegralName::OrPanic).to_string());
         taken.push(self.integral.get(IntegralName::RawFn).to_string());
-        taken.push(self.integral.get(IntegralName::WithinReadFn).to_string());
         if self.cfg.flags.has(PackedFlag::ValuesStruct) {
             taken.push(self.names.get(PackedName::MakeFn).to_string());
             taken.push(self.names.get(PackedName::FieldsFn).to_string());
@@ -758,12 +764,19 @@ impl Maker {
         let values = self.ekran_values(&visibility);
         // The record's own items, written before its integral core takes
         // the configuration.
-        let own = envelope.prewrite(|| {
-            let validator = self.ekran_validator();
-            let accessors = self.ekran_accessors();
-            let debug = self.ekran_debug();
-            let proofs = self.ekran_proofs();
-            return quote! {
+        let validator = self.ekran_validator();
+        let accessors = self.ekran_accessors();
+        let debug = self.ekran_debug();
+        let proofs = self.ekran_proofs();
+        let core =
+            integral::maker::ekran_with(self.ty, self.int, self.storage)?;
+        let errors = core.ekran_errors(&visibility);
+        let scoped = core.ekran(&visibility)?;
+        let scope = lint_scope(
+            NUMERIC_LINTS,
+            quote! {
+                #scoped
+
                 #validator
 
                 #accessors
@@ -771,22 +784,13 @@ impl Maker {
                 #debug
 
                 #proofs
-            };
-        });
-        let core =
-            integral::maker::ekran_with(self.ty, self.int, self.storage)?;
-        let errors = core.ekran_errors(&visibility);
-        let scope = envelope.scope(NUMERIC_LINTS, || {
-            let scoped = core.ekran(&visibility)?;
-            let own = own.get();
-            return Ok(quote! {
-                #scoped
-
-                #own
-            });
-        })?;
+            },
+        );
+        let carrier = core.ekran_carrier();
         let implementation = quote! {
             #values
+
+            #carrier
 
             #errors
 
@@ -820,8 +824,8 @@ impl Maker {
     }
 
     /// `<Type>::item` of a wrapper field, spanned at the field's type: a
-    /// type that publishes no such item (a plain enum, a float wrapper, an
-    /// alias of a primitive) fails at the field, not at the attribute.
+    /// type that has no such item (a plain enum, an alias of a primitive)
+    /// fails at the field, not at the attribute.
     fn field_item(
         field: &Field,
         mut item: Ident,
@@ -832,13 +836,24 @@ impl Maker {
         return quote_spanned! {span=> <#ty>::#item };
     }
 
-    /// [`Self::field_item`] for an item the integral names table names.
+    /// `<Type>::__TYPEKIN.item(arguments)` of a wrapper field: what its
+    /// type publishes under `key` through its handle, spanned at the
+    /// field's type, so a type without the handle or the item (a float
+    /// wrapper) fails at the field.
     fn published(
         &self,
         field: &Field,
         key: IntegralName,
+        arguments: TokenStream,
     ) -> TokenStream {
-        return Self::field_item(field, self.integral.get(key));
+        let ty = &field.ty;
+        let span = ty.span();
+        let mut handle = self.integral.get(IntegralName::Handle);
+        handle.set_span(handle.span().located_at(span));
+        let mut item = self.integral.get(key);
+        item.set_span(item.span().located_at(span));
+        let handle = quote_spanned! {span=> <#ty>::#handle };
+        return quote! { #handle.#item(#arguments) };
     }
 
     /// A wrapper field's raw value from its bits of `raw`, as its
@@ -851,7 +866,8 @@ impl Maker {
         let bits = self.bits(field, raw);
         let pad = Self::amount(repr_bits(self.repr) - field.window.width());
         let signed = self.repr.signed();
-        let raw_type = self.published(field, IntegralName::WithinRaw);
+        let raw_type =
+            self.published(field, IntegralName::WithinRaw, TokenStream::new());
         return quote! {
             if #raw_type.0 {
                 (((#bits << #pad) as #signed) >> #pad) as _
@@ -863,14 +879,25 @@ impl Maker {
     }
 
     /// Whether `field`'s type vouches for its published domain
-    /// (`typekin::proof`), as a `const` boolean: the window proofs and
-    /// `make`'s trust in its values hold only then.
+    /// (`typekin::proof::Voucher`), as a `const` boolean: the window
+    /// proofs and `make`'s trust in its values hold only then. Spanned at
+    /// the field's type, as `published` is.
     fn vouched(
         &self,
         field: &Field,
     ) -> TokenStream {
         let ty = &field.ty;
-        return Rt::vouched(self.int.rt.as_ref(), quote! { #ty });
+        let span = ty.span();
+        let mut handle = self.integral.get(IntegralName::Handle);
+        handle.set_span(handle.span().located_at(span));
+        let mut voucher = self.integral.get(IntegralName::VoucherFn);
+        voucher.set_span(voucher.span().located_at(span));
+        return vouched(
+            self.int.rt.as_ref(),
+            quote! { #ty },
+            &handle,
+            &voucher,
+        );
     }
 
     /// Whether every wrapper field's type vouches for its published domain.
@@ -902,8 +929,15 @@ impl Maker {
                 quote! { ((#value as #unsigned as #el) << #lo) }
             }
             Shape::Wrapper => {
-                let raw = self.published(field, IntegralName::RawFn);
-                let raw_type = self.published(field, IntegralName::WithinRaw);
+                let raw = Self::field_item(
+                    field,
+                    self.integral.get(IntegralName::RawFn),
+                );
+                let raw_type = self.published(
+                    field,
+                    IntegralName::WithinRaw,
+                    TokenStream::new(),
+                );
                 let vouched = self.vouched(field);
                 let ones = Self::mask(ones(field.window.width()));
                 quote! {
@@ -926,14 +960,18 @@ impl Maker {
     /// (`typekin::proof`), release builds validate it too and panic as
     /// `try_make` rejects.
     fn construct(&self) -> TokenStream {
-        let valid = self.names.get(PackedName::ValidFn);
+        let valid: Path = {
+            let (items, valid) =
+                (&self.items, self.names.get(PackedName::ValidFn));
+            parse_quote! { #items::#valid }
+        };
         let messages = self.int.messages(&self.ty, Num::Int(self.repr));
         let zero = messages.panic(Failure::Zero);
         let storage = self.storage.storage_expression(quote! { __raw }, &zero);
         let violated = "typekin packed record invariant violated";
         let built = crate::zmachinery::zz_lib::Validation::new(
             None,
-            &[valid.clone().into()],
+            core::slice::from_ref(&valid),
             &quote! { __raw },
         )
         .construct(
@@ -1018,6 +1056,7 @@ impl Maker {
     /// each wrapper field's bits are a valid value of its type.
     fn ekran_validator(&self) -> TokenStream {
         let el = &self.el;
+        let items = &self.items;
         let valid = self.names.get(PackedName::ValidFn);
         let konst = &self.valid_konst;
         let raw = quote! { __raw };
@@ -1047,12 +1086,14 @@ impl Maker {
                 };
             });
         return quote! {
-            #[must_use]
-            #[inline(always)]
-            #konst fn #valid(__raw: #el) -> ::core::primitive::bool {
-                #gaps
-                #(#checks)*
-                return true;
+            impl #items {
+                #[must_use]
+                #[inline(always)]
+                #konst fn #valid(__raw: #el) -> ::core::primitive::bool {
+                    #gaps
+                    #(#checks)*
+                    return true;
+                }
             }
         };
     }
@@ -1085,7 +1126,7 @@ impl Maker {
 
     /// `#[track_caller]` for a function that reads `fields`: a wrapper
     /// field's getter re-checks its bits through the field type's
-    /// `__typekin_within_v1_read` (validation) and panics on `None`.
+    /// `within_read` (validation) and panics on `None`.
     fn track_read<'a>(
         fields: impl IntoIterator<Item = &'a Field>
     ) -> Option<TokenStream> {
@@ -1156,9 +1197,10 @@ impl Maker {
             Shape::Primitive(_) => quote! { return (__raw >> #lo) as #ty; },
             Shape::Wrapper => {
                 let value = self.wrapper_raw(field, &raw);
-                let read = self.published(field, IntegralName::WithinReadFn);
+                let read =
+                    self.published(field, IntegralName::WithinReadFn, value);
                 let value = crate::zmachinery::zz_lib::fail_on_none(
-                    quote! { #read(#value) },
+                    read,
                     "typekin packed field invariant violated",
                 );
                 quote! { return #value; }
@@ -1290,7 +1332,8 @@ impl Maker {
         &self,
         field: &Field,
     ) -> TokenStream {
-        let raw_type = self.published(field, IntegralName::WithinRaw);
+        let raw_type =
+            self.published(field, IntegralName::WithinRaw, TokenStream::new());
         let width = field.window.width();
         let w = Self::amount(width);
         let texts = FitTexts::new(self, field);
@@ -1300,7 +1343,7 @@ impl Maker {
             const _: () = {
                 let (__signed, __bits): (::core::primitive::bool, ::core::primitive::u32) = #raw_type;
                 if __bits < #w {
-                    __typekin_within_refute(#wide, (false, __bits as ::core::primitive::u128));
+                    within_refute(#wide, (false, __bits as ::core::primitive::u128));
                 }
                 if __bits > #w {
                     #check
@@ -1322,7 +1365,11 @@ impl Maker {
             return form;
         }
 
-        let table = self.published(field, IntegralName::WithinTable);
+        let table = self.published(
+            field,
+            IntegralName::WithinTable,
+            TokenStream::new(),
+        );
         let head = &texts.head;
         let half = 1i16 << (width - 1);
         let (signed_min, signed_max) = (-half, half - 1);
@@ -1345,7 +1392,7 @@ impl Maker {
                             __index as ::core::primitive::i16
                         };
                         if __table[__index] && (__value < lo || __value > hi) {
-                            __typekin_within_refute(
+                            within_refute(
                                 #head,
                                 (__value < 0, __value.unsigned_abs() as ::core::primitive::u128),
                             );
@@ -1365,8 +1412,13 @@ impl Maker {
         field: &Field,
         texts: &FitTexts,
     ) -> TokenStream {
-        let form = self.published(field, IntegralName::WithinForm);
-        let why = self.published(field, IntegralName::WithinNoForm);
+        let form =
+            self.published(field, IntegralName::WithinForm, TokenStream::new());
+        let why = self.published(
+            field,
+            IntegralName::WithinNoForm,
+            TokenStream::new(),
+        );
         let width = field.window.width();
         let FitTexts { head, cannot, .. } = texts;
         let half = ones(width - 1) + 1;
@@ -1378,7 +1430,7 @@ impl Maker {
         return quote! {
             match #form {
                 ::core::option::Option::Some(__source @ _) => {
-                    let (__min, __max): (__TypekinWithinValue, __TypekinWithinValue) =
+                    let (__min, __max): (WithinValue, WithinValue) =
                         if __signed {
                             ((true, #signed_min), (false, #signed_max))
                         }
@@ -1386,12 +1438,12 @@ impl Maker {
                             ((false, 0u128), (false, #unsigned_max))
                         };
                     if let ::core::option::Option::Some(__outside @ _) =
-                        __typekin_within_outside(__source, __min, __max)
+                        within_outside(__source, __min, __max)
                     {
-                        __typekin_within_refute(#head, __outside)
+                        within_refute(#head, __outside)
                     }
                 }
-                ::core::option::Option::None => __typekin_within_explain(#cannot, #why),
+                ::core::option::Option::None => within_explain(#cannot, #why),
             }
         };
     }
@@ -1409,9 +1461,21 @@ impl Maker {
             .iter()
             .filter(|it| matches!(it.shape, Shape::Wrapper))
             .map(|field| {
-                let raw_type = self.published(field, IntegralName::WithinRaw);
-                let form = self.published(field, IntegralName::WithinForm);
-                let table = self.published(field, IntegralName::WithinTable);
+                let raw_type = self.published(
+                    field,
+                    IntegralName::WithinRaw,
+                    TokenStream::new(),
+                );
+                let form = self.published(
+                    field,
+                    IntegralName::WithinForm,
+                    TokenStream::new(),
+                );
+                let table = self.published(
+                    field,
+                    IntegralName::WithinTable,
+                    TokenStream::new(),
+                );
                 let vouched = self.vouched(field);
                 return quote! {
                     #vouched && match #table {
@@ -1420,13 +1484,13 @@ impl Maker {
                         }
                         ::core::option::Option::None => match #form {
                             ::core::option::Option::Some(__form @ _) => ::core::matches!(
-                                __typekin_within_subset(
+                                within_subset(
                                     (1, &[(0, false, 0, false, 0)]),
                                     __form,
                                     (false, 0),
                                     (false, 0),
                                 ),
-                                __TypekinWithin::Domain(..)
+                                WithinVerdict::Domain(..)
                             ),
                             ::core::option::Option::None => false,
                         },
@@ -1465,7 +1529,7 @@ impl FitTexts {
         maker: &Maker,
         field: &Field,
     ) -> Self {
-        let ty = spelled(&field.ty);
+        let ty = spelled(&field.written);
         let place = format!("{} of {}", field.window.text(), maker.ty.unraw());
         let width = field.window.width();
         let refuted = format!("{ty} does not fit {place}: ");
@@ -1489,7 +1553,7 @@ impl FitTexts {
 fn integral_cfg(
     cfg: &Cfg,
     repr: N,
-    valid: &Ident,
+    valid: &Path,
     claimed: u128,
 ) -> syn::Result<Box<integral::cfg::Cfg>> {
     let mut int = integral::cfg::Cfg::without_konst();
@@ -1710,7 +1774,7 @@ pub(crate) enum PackedName {
     MakeFn,
     /// `fields`: the values struct of a record.
     FieldsFn,
-    /// `__typekin_packed_valid`: the validation of raw ingress.
+    /// `fields_valid`: the validation of raw ingress, on the carrier.
     ValidFn,
     /// `with_{field}`: the setter of field `index`.
     Setter(usize),
@@ -1727,7 +1791,7 @@ impl NameKey for PackedName {
             Self::Values => format!("{}Values", owner.ty.unraw()),
             Self::MakeFn => "make".to_string(),
             Self::FieldsFn => "fields".to_string(),
-            Self::ValidFn => "__typekin_packed_valid".to_string(),
+            Self::ValidFn => "fields_valid".to_string(),
             Self::Setter(index) => {
                 format!("with_{}", owner.fields[index].unraw())
             }

@@ -62,6 +62,7 @@ use crate::zmachinery::zz_friend::{
     primitive,
     upsert_friend,
 };
+use crate::zmachinery::zz_hide::anchor_path;
 use crate::zmachinery::zz_lib::{
     Failure,
     FnAttrs,
@@ -72,6 +73,7 @@ use crate::zmachinery::zz_lib::{
     panic_with,
 };
 use crate::zmachinery::zz_quote::{
+    ToTokens as _,
     generated,
     quote,
     quote_into,
@@ -209,7 +211,7 @@ impl Maker {
 
         let relation = &self.el;
         if let Some(conversion) = written_conversion(conversion) {
-            let conversion = self.target.qualify_path(conversion);
+            let conversion = self.target.qualify_path(&anchor_path(conversion));
             return quote! { #conversion(#value) };
         }
 
@@ -479,13 +481,13 @@ impl Maker {
     ) -> Option<Narrow> {
         let (wide, negative) = match self.narrow_source(friend)? {
             NarrowSource::Typekin => {
-                let path = friend.domain_source();
+                let path = friend.domain_source_path();
                 let source = self.target.external_type(&parse_quote! { #path });
-                let raw = self.ctx.names.get(IntegralName::WithinRaw);
+                let raw = self.published(&source, IntegralName::WithinRaw);
                 (
                     self.domain_source_value(friend),
                     Some(
-                        quote! { <#source>::#raw.0 && (__wide as ::core::primitive::i128) < 0 },
+                        quote! { #raw.0 && (__wide as ::core::primitive::i128) < 0 },
                     ),
                 )
             }
@@ -665,7 +667,7 @@ impl Maker {
     }
 
     /// Whether `slot`'s `{Op}Rhs` impl can panic: its `form` can, or it
-    /// validates where nothing can fail, but it has no `_proven` to skip
+    /// validates where nothing can fail, but it has no `proven` to skip
     /// validation through. Only `Self` can be built directly, and the impl
     /// is not one of the target.
     pub(crate) fn rhs_panics(
@@ -1365,18 +1367,21 @@ impl Maker {
         return Some(self.ctx.friends.of(capability).clone());
     }
 
-    /// The written capabilities that get a protocol impl, by trait name.
+    /// The written capabilities that get a protocol impl, with their
+    /// traits.
     fn emitted_capabilities<'a>(
         &self,
         written: impl Iterator<Item = &'a Ident>,
-    ) -> BTreeMap<Ident, Capability> {
-        return written
+    ) -> Vec<(Ident, Capability)> {
+        let mut emitted = written
             .filter_map(|written| {
                 let capability = Capability::of(written).expect(TRAITS);
                 let name = self.emitted_trait(capability)?;
                 return Some((name, capability));
             })
-            .collect();
+            .collect::<Vec<_>>();
+        emitted.sort_by_key(|(_, it)| it.name());
+        return emitted;
     }
 
     fn protocol_friend(
@@ -1406,8 +1411,9 @@ impl Maker {
         let rescale = friend
             .has(Capability::Rescale)
             .then(|| self.rescale_make(friend));
-        let rescale_only =
-            capabilities.values().all(|it| *it == Capability::Rescale);
+        let rescale_only = capabilities
+            .iter()
+            .all(|(_, it)| *it == Capability::Rescale);
         let conversion = if self.target.is_target(friend.ty.path()) {
             None
         }
@@ -1427,7 +1433,8 @@ impl Maker {
         else if let Some(via) = &friend.via {
             // A `Rescale` friend `via` a typekin type that also compares or
             // computes: into it, then as a friend of that type converts.
-            let ty = self.target.external_type(&parse_quote! { #via });
+            let via_ty = anchor_path(via);
+            let ty = self.target.external_type(&parse_quote! { #via_ty });
             let value = self.friend_conversion_expression(
                 via,
                 None,
@@ -1467,17 +1474,16 @@ impl Maker {
     }
 
     /// The `make` doc and the constructors `make` and `try_make` call in
-    /// place of `_or_panic` and the target's reporting one: a `Within`
-    /// friend's `make` calls `_within`, which its `try_make` wraps in `Ok`
+    /// place of `or_panic` and the target's reporting one: a `Within`
+    /// friend's `make` calls `within`, which its `try_make` wraps in `Ok`
     /// where `make` exists beside it; a `typekin` friend's both call its
     /// own.
     fn friend_constructors(
         &self,
         friend: &Friend,
     ) -> (Option<TokenStream>, Option<TokenStream>, TryMakeWith) {
-        let constructor = |name: Ident| {
-            return self.target.qualify_path(&parse_quote! { Self::#name });
-        };
+        let items = &self.ctx.items;
+        let constructor = |name: Ident| quote! { #items::#name };
         let beside = self.fixed_form().is_some();
         if friend.has(Capability::Within) {
             let within = self.ctx.names.get(IntegralName::WithinFn);
@@ -1513,10 +1519,10 @@ impl Maker {
     }
 
     /// Whether `friend`'s `make` can panic, by the constructor it calls.
-    /// `_or_err` (or a `typekin` friend's own), where construction reports
+    /// `or_err` (or a `typekin` friend's own), where construction reports
     /// failure, can panic only in the storage's write test, and the
     /// constructor of a `Within` friend only writes the storage; every
-    /// other friend goes through `_or_panic`, after its range test where it
+    /// other friend goes through `or_panic`, after its range test where it
     /// has one (`friend_narrow`).
     fn make_panics(
         &self,
@@ -1536,8 +1542,8 @@ impl Maker {
 
     /// Whether `friend`'s `Make::try_make` can panic: as `make` where it
     /// reports failure instead; beside `make`, only in the storage's write
-    /// test (`_try_make` and a `typekin` friend's own reject what the
-    /// storage refuses, a `Within` friend's builds through `_within`).
+    /// test (`try_make_friend` and a `typekin` friend's own reject what the
+    /// storage refuses, a `Within` friend's builds through `within`).
     fn try_make_panics(
         &self,
         friend: &Friend,
@@ -1567,13 +1573,12 @@ impl Maker {
     }
 
     /// The target's constructors the `Make` and `Within` impls call:
-    /// `_or_panic` for `make`, and for `try_make` `_try_make` beside it or,
-    /// where an invalid value may not panic, `_or_err` instead of it.
+    /// `or_panic` for `make`, and for `try_make` `try_make_friend` beside it or,
+    /// where an invalid value may not panic, `or_err` instead of it.
     fn protocol_construction(&self) -> Construction {
-        let or_panic = self.target.qualify_path(&self.ctx.fp_or_panic);
-        let constructor = |name: Ident| {
-            return self.target.qualify_path(&parse_quote! { Self::#name });
-        };
+        let or_panic = self.ctx.fp_or_panic.to_token_stream();
+        let items = &self.ctx.items;
+        let constructor = |name: Ident| quote! { #items::#name };
         let reporting = match self.fixed_form() {
             None => Reporting::Instead(constructor(
                 self.ctx.names.get(IntegralName::OrErr),
@@ -1715,7 +1720,7 @@ impl Maker {
     }
 
     /// The runtime's `Reported`: the error a failing operator returns
-    /// under `checked`, as `_or_err` builds it.
+    /// under `checked`, as `or_err` builds it.
     fn rt_reported(
         &self,
         rt: &Rt,

@@ -689,12 +689,13 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_step_calls_no_unsafe_code() {
+    fn wrapping_step_calls_no_unsafe_code_beside_the_voucher() {
         let input = "profile = [wrapping {}, step], with = nightly";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
 
-        assert_eq!(unsafe_blocks(expansion), 0, "{input}");
+        // The one block mints the type's voucher (U8).
+        assert_eq!(unsafe_blocks(expansion), 1, "{input}");
     }
 
     #[test]
@@ -886,9 +887,9 @@ mod tests {
         let input = "konst = none, domain = 2..";
         let expansion = expansion_of(input);
 
-        assert!(expansion.contains("fn _or_panic"), "{input}: {expansion}");
+        assert!(expansion.contains("fn or_panic"), "{input}: {expansion}");
         assert!(
-            !expansion.contains("const fn _or_panic"),
+            !expansion.contains("const fn or_panic"),
             "{input}: {expansion}"
         );
     }
@@ -899,7 +900,7 @@ mod tests {
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("const fn _or_panic"),
+            expansion.contains("const fn or_panic"),
             "{input}: {expansion}"
         );
     }
@@ -910,7 +911,7 @@ mod tests {
         let expansion = expansion_of(input);
 
         assert!(
-            expansion.contains("const fn _or_panic"),
+            expansion.contains("const fn or_panic"),
             "{input}: {expansion}"
         );
     }
@@ -2179,7 +2180,7 @@ mod tests {
         let input = "konst = none, domain = 2..";
         let expansion = expansion_of(input);
         let forward = head_of(&expansion, "count_ones");
-        let helper = head_of(&expansion, "_or_panic");
+        let helper = head_of(&expansion, "or_panic");
         let result = head_of(&expansion, "try_make");
 
         assert!(forward.contains("# [must_use]"), "{input}: {forward}");
@@ -2193,7 +2194,7 @@ mod tests {
         let expansion = expansion_of(input);
         let overflowing = head_of(&expansion, "shl");
         let bitwise = head_of(&expansion, "not");
-        let unvalidated = head_of(&expansion, "_result_or_panic");
+        let unvalidated = head_of(&expansion, "result_or_panic");
 
         assert!(
             overflowing.contains("# [track_caller]"),
@@ -2218,8 +2219,8 @@ mod tests {
         let enum_storage = item_expansion(enumerated, source).to_string();
 
         let try_make = head_of(&non_zero, "try_make");
-        let or_panic = head_of(&non_zero, "_or_panic");
-        let or_err = head_of(&reporting, "_or_err");
+        let or_panic = head_of(&non_zero, "or_panic");
+        let or_err = head_of(&reporting, "or_err");
         let enum_try_make = head_of(&enum_storage, "try_make");
 
         assert!(

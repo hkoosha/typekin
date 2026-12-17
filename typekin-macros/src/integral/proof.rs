@@ -63,7 +63,7 @@ pub(crate) type ProofMemo =
     RefCell<Vec<((Proving, ClosureOp, Rhs, Policy), bool)>>;
 
 /// The domain closure proofs read (ADR 0006). Proofs that remove checks
-/// or choose `_proven` read the accepted domain; the "Cannot fail
+/// or choose `proven` read the accepted domain; the "Cannot fail
 /// validation" doc lines and `prove` also ask the API domain. Every proof
 /// query takes it as an argument, so each call site says which set it
 /// proves.
@@ -171,7 +171,7 @@ impl Maker {
     /// Integer wrappers validated by their domain alone, owning their value
     /// field (`Cfg::owns_value`: a proof holds of valid operands only), can
     /// construct results that a closure proof (`domain::closure`) shows
-    /// valid through `_proven`. Callbacks are opaque to proofs, and
+    /// valid through `proven`. Callbacks are opaque to proofs, and
     /// operations that report failure validate every result instead.
     pub(crate) fn proofs_available(&self) -> bool {
         let cfg = &self.ctx.cfg;
@@ -182,7 +182,7 @@ impl Maker {
             && !cfg.wide.panic_at.fallible();
     }
 
-    /// Whether the type has `_proven`: where some result is proven valid
+    /// Whether the type has `proven`: where some result is proven valid
     /// (`closure_proofs`), and where saturating arithmetic clamps results
     /// into the domain (ADR 0016), which holds at with and without
     /// `checked`.
@@ -199,7 +199,7 @@ impl Maker {
     /// Whether `prove` entries are proven by enumeration: an 8-bit integer
     /// owning its value field (`Cfg::owns_value`), validated with `valid`
     /// callbacks that run in constants (`validation_konst`, so it publishes
-    /// `WITHIN_TABLE`), without `refine` or the `checked` profile, with
+    /// `within_table()`), without `refine` or the `checked` profile, with
     /// proofs on. A domain alone is typekin's to prove.
     pub(crate) fn enumerable(&self) -> bool {
         let cfg = &self.ctx.cfg;
@@ -269,8 +269,8 @@ impl Maker {
 
     /// One constant per enumerated `prove` entry (`enumerations`), which
     /// fails with the first valid operand whose result validation rejects,
-    /// read from `WITHIN_TABLE` by the engine's enumeration
-    /// (`__typekin_within_closed`). A non-generic type forces them during
+    /// read from `within_table()` by the engine's enumeration
+    /// (`within_closed`). A non-generic type forces them during
     /// `cargo check` (`ekran_within`), a generic one where a constructor is
     /// instantiated (`forced_proofs`).
     pub(crate) fn make_closure_proofs(&self) -> TokenStream {
@@ -278,7 +278,7 @@ impl Maker {
             return TokenStream::new();
         }
         let names = &self.ctx.names;
-        let table = names.get(IntegralName::WithinTable);
+        let table = self.published(quote! { Self }, IntegralName::WithinTable);
         let signed = self.repr().is_signed();
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
         let violated = panic_with("typekin closure enumeration violated");
@@ -301,18 +301,18 @@ impl Maker {
             ] = &it.shape;
             return quote! {
                 #[doc(hidden)]
-                const #name: () = match Self::#table {
+                const #name: () = match #table {
                     ::core::option::Option::Some(__table @ _) => {
                         if let ::core::option::Option::Some(__pair @ _) =
-                            __typekin_within_closed(
+                            within_closed(
                                 &__table,
                                 #signed,
-                                __TypekinWithinOp::#op,
-                                __TypekinWithinPolicy::#policy,
-                                __TypekinWithinOperand::#operand,
+                                WithinOp::#op,
+                                WithinPolicy::#policy,
+                                WithinOperand::#operand,
                             )
                         {
-                            __typekin_within_refute_pair(
+                            within_refute_pair(
                                 #head,
                                 (#before, #between, #after),
                                 __pair,

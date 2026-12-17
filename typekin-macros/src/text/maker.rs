@@ -1,5 +1,3 @@
-use std::convert::Infallible;
-
 use proc_macro2::{
     Ident,
     TokenStream,
@@ -35,7 +33,11 @@ use crate::text::owner::TextOwner;
 use crate::zmachinery::rt::base::{
     BaseParts,
     Conversions,
-    Rt,
+};
+use crate::zmachinery::zz_carrier::{
+    Carrier,
+    read,
+    vouched,
 };
 use crate::zmachinery::zz_friend::{
     Capability,
@@ -44,8 +46,8 @@ use crate::zmachinery::zz_friend::{
 };
 use crate::zmachinery::zz_hide::{
     Envelope,
-    Imports,
-    callback,
+    anchor_path,
+    anchor_type,
 };
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
@@ -58,9 +60,9 @@ use crate::zmachinery::zz_lib::{
     TEXT_LINTS,
     derive_attr,
     lint_allows,
+    lint_scope,
     reject_generics,
     repr_transparent,
-    unsafe_impl,
 };
 use crate::zmachinery::zz_lit::LitMacro;
 use crate::zmachinery::zz_names::{
@@ -69,7 +71,6 @@ use crate::zmachinery::zz_names::{
     ResolvedNames,
 };
 use crate::zmachinery::zz_quote::{
-    Emission,
     quote,
     quote_into,
 };
@@ -450,7 +451,9 @@ impl TextMaker {
         if let Some(reason) = self.cfg.validation.reason() {
             variants.push(ErrorVariant {
                 name: format_ident!("Rejected"),
-                payload: Payload::Foreign(reason.to_token_stream()),
+                payload: Payload::Foreign(
+                    anchor_type(reason).to_token_stream(),
+                ),
                 message: self.callbacks_message(),
             });
         }
@@ -622,7 +625,7 @@ impl TextMaker {
         &self,
         value: &TokenStream,
     ) -> Vec<TokenStream> {
-        let scan = self.names.get(TextName::CharacterScan);
+        let (scan, _) = self.character_calls();
         return self.cfg.constraints.declared_conditions(
             &scan,
             value,
@@ -636,6 +639,29 @@ impl TextMaker {
             self.names.get(TextName::CharacterScan),
             self.names.get(TextName::CharacterReport),
         );
+    }
+
+    /// The character scan and its cold report as code calls them: on the
+    /// carrier.
+    fn character_calls(&self) -> (TokenStream, TokenStream) {
+        let items = self.items();
+        let (scan, report) = self.character_fns();
+        return (quote! { #items::#scan }, quote! { #items::#report });
+    }
+
+    /// The carrier as an expression path, before every private helper
+    /// (`zz_carrier::path_of`).
+    fn items(&self) -> TokenStream {
+        return self.carrier().path();
+    }
+
+    /// The carrier's `is_valid` of `value`, a `&str`.
+    fn is_valid_call(
+        &self,
+        value: &TokenStream,
+    ) -> TokenStream {
+        let items = self.items();
+        return quote! { #items::is_valid(#value) };
     }
 
     /// Whether a `String` text checks from a byte offset on
@@ -665,17 +691,17 @@ impl TextMaker {
         if !self.checks_from() {
             return None;
         }
-        let name = self.names.get(TextName::CheckFrom);
+        let (items, name) = (self.items(), self.names.get(TextName::CheckFrom));
         let text = self.owner.as_str(&quote! { __value });
         return Some(quote! {
-            match Self::#name(#text, #base) {
+            match #items::#name(#text, #base) {
                 ::core::result::Result::Ok(()) => ::core::result::Result::Ok(Self(__value)),
                 ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
             }
         });
     }
 
-    /// `Self(#owner)` as `Ok` where `Self::#check(#text)` passes, else its
+    /// `Self(#owner)` as `Ok` where the carrier's `check(#text)` passes, else its
     /// error: the owner is built only after the validation, which reads
     /// `text`, a `&str` of the same text. Without validation, `Ok` alone.
     fn checked(
@@ -686,9 +712,9 @@ impl TextMaker {
         if !self.cfg.has_validation() {
             return quote! { ::core::result::Result::Ok(Self(#owner)) };
         }
-        let check = self.names.get(TextName::Check);
+        let (items, check) = (self.items(), self.names.get(TextName::Check));
         return quote! {
-            match Self::#check(#text) {
+            match #items::#check(#text) {
                 ::core::result::Result::Ok(()) => ::core::result::Result::Ok(Self(#owner)),
                 ::core::result::Result::Err(__error @ _) => ::core::result::Result::Err(__error),
             }
@@ -707,7 +733,7 @@ impl TextMaker {
         let konst = Konst::konst(self.validating_konst());
         let text = quote! { __value };
         let base = quote! { __base };
-        let (scan, report) = self.character_fns();
+        let (scan, report) = self.character_calls();
         let body = match self.parts_error_name() {
             Some(name) => {
                 let checks = self.cfg.constraints.rejections(
@@ -755,8 +781,9 @@ impl TextMaker {
         let konst = Konst::konst(self.validating_konst());
         let text = quote! { __value };
         let body = if self.checks_from() {
-            let from = self.names.get(TextName::CheckFrom);
-            quote! { return Self::#from(__value, 0); }
+            let (items, from) =
+                (self.items(), self.names.get(TextName::CheckFrom));
+            quote! { return #items::#from(__value, 0); }
         }
         else {
             match self.parts_error_name() {
@@ -770,7 +797,7 @@ impl TextMaker {
                     }
                 }
                 None => {
-                    let is_valid = quote! { Self::is_valid(__value) };
+                    let is_valid = self.is_valid_call(&quote! { __value });
                     zz::Validation::calls(vec![is_valid]).construct(
                         zz::Check::Validate,
                         zz::OnInvalid::Err(error.clone()),
@@ -821,7 +848,7 @@ impl TextMaker {
             .callbacks()
             .iter()
             .map(|it| {
-                let path = callback(&it.path);
+                let path = anchor_path(&it.path);
                 return match it.reason {
                     None => {
                         let fail = fail(None);
@@ -853,7 +880,7 @@ impl TextMaker {
         text: &TokenStream,
         fail: impl Fn(Part) -> TokenStream,
     ) -> TokenStream {
-        let (scan, report) = self.character_fns();
+        let (scan, report) = self.character_calls();
         let constraints = self.cfg.constraints.rejections(
             (&scan, &report),
             text,
@@ -877,7 +904,7 @@ impl TextMaker {
             return TokenStream::new();
         };
         let ty = &self.ty;
-        let target = &parsed.ty;
+        let target = parsed.anchored();
         let name = self.names.get(TextName::Parsed);
         let value = zz::unwrap_or_panic(
             parsed.parse_call(&self.owner.as_str(&quote! { self.0 })),
@@ -986,9 +1013,9 @@ impl TextMaker {
         };
     }
 
-    /// `is_valid` where something calls it, `try_make`, `into_inner`, the
-    /// character scan the validation calls, and as far as the owner has
-    /// them `try_from_str` and `map`.
+    /// `try_make`, `into_inner`, and as far as the owner has them
+    /// `try_from_str` and `map`; on the carrier, `is_valid` where something
+    /// calls it, the checks, and the character scan the validation calls.
     fn make_core(&self) -> TokenStream {
         let ty = &self.ty;
         let raw = &self.raw;
@@ -1045,14 +1072,18 @@ impl TextMaker {
         });
 
         let raw_fn = self.raw_fn();
+        let carrier = self.carrier();
+        let private = carrier.items(carrier.body(quote! {
+            #scan
+
+            #(#checks)*
+
+            #is_valid
+        }));
         return quote! {
+            #private
+
             impl #ty {
-                #scan
-
-                #(#checks)*
-
-                #is_valid
-
                 #[inline(always)]
                 pub #validating fn try_make(
                     __value: #raw,
@@ -1104,7 +1135,8 @@ impl TextMaker {
         };
     }
 
-    /// The literal macro's hidden check and constructor. The check, a
+    /// The literal macro's check and constructor, on the carrier, which the
+    /// macro reaches through the handle. The check, a
     /// `const fn` on a `&'static str`, validates as `try_make` does
     /// (`domain` membership as a byte loop, then the declarative
     /// constraints and the callbacks) and returns the proof, which only it
@@ -1150,7 +1182,7 @@ impl TextMaker {
         let assertion = self
             .cfg
             .has_validation()
-            .then(|| quote! { Self::is_valid(__proof.0) });
+            .then(|| self.is_valid_call(&quote! { __proof.0 }));
         let built = TextOwner::StaticStr
             .converted_to(self.owner, self.cfg.std, &quote! { __proof.0 })
             .expect("a `&'static str` converts to every owner");
@@ -1164,28 +1196,25 @@ impl TextMaker {
             !self.owner.builds_from_str() && self.validating_konst(),
         );
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
-        let ty = &self.ty;
+        let carrier = self.carrier();
 
-        return quote! {
-            impl #ty {
-                #[doc(hidden)]
-                #must_use
-                #[inline(always)]
-                pub const fn #check(
-                    __value: &'static ::core::primitive::str,
-                ) -> ::core::option::Option<#proof> {
-                    #same
-                    #checked
-                }
-
-                #[doc(hidden)]
-                #must_use
-                #[inline(always)]
-                pub #konst fn #proven(__proof: #proof) -> Self {
-                    #made
-                }
+        return carrier.items(carrier.body(quote! {
+            #must_use
+            #[inline(always)]
+            pub const fn #check(
+                &self,
+                __value: &'static ::core::primitive::str,
+            ) -> ::core::option::Option<#proof> {
+                #same
+                #checked
             }
-        };
+
+            #must_use
+            #[inline(always)]
+            pub #konst fn #proven(&self, __proof: #proof) -> Self {
+                #made
+            }
+        }));
     }
 
     /// The proof the literal macro's check returns, declared with
@@ -1767,7 +1796,7 @@ impl TextMaker {
 
     /// For a text that borrows for `'static`, one `const _` item per
     /// `typekin` friend that fails, as `cargo check` evaluates it, when the
-    /// source owns its text (`__TYPEKIN_TEXT_V1_OWNER`): a borrow of it
+    /// source owns its text (its `text_owner()`): a borrow of it
     /// would not live for `'static`. Typekin cannot see the source's owner
     /// at expansion.
     fn typekin_owner_checks(&self) -> TokenStream {
@@ -1775,10 +1804,11 @@ impl TextMaker {
             return TokenStream::new();
         }
         let source_owner = self.names.get(TextName::SourceOwner);
+        let handle = self.names.get(TextName::Handle);
         let mut checks = TokenStream::new();
         for friend in self.typekin_friends() {
             let source = self.friend_type(friend);
-            let written = spelled(&source);
+            let written = spelled(friend.ty.path());
             let mut arms = TokenStream::new();
             for owner in
                 TextOwner::all().filter(|it| !it.converts_to(self.owner))
@@ -1793,7 +1823,7 @@ impl TextMaker {
                 quote_into! { &mut arms => #index => #panic, }
             }
             quote_into! { &mut checks =>
-                const _: () = match <#source>::#source_owner {
+                const _: () = match <#source>::#handle.#source_owner() {
                     #arms
                     _ => {}
                 };
@@ -1803,7 +1833,7 @@ impl TextMaker {
     }
 
     /// The `typekin` friends, in declaration order: friend `n` reads the
-    /// constant `__TYPEKIN_TEXT_IMPLIED_{n}`.
+    /// carrier's constant `IMPLIED_{n}`.
     fn typekin_friends(&self) -> impl Iterator<Item = &Friend> {
         return self
             .cfg
@@ -1821,11 +1851,11 @@ impl TextMaker {
         let path = friend.ty.path();
         return match path.is_ident("Self") {
             true => quote! { #ty },
-            false => quote! { #path },
+            false => anchor_path(path).to_token_stream(),
         };
     }
 
-    /// `__TYPEKIN_TEXT_IMPLIED_{n}`: whether what `typekin` friend `n`
+    /// `IMPLIED_{n}`, on the carrier: whether what `typekin` friend `n`
     /// publishes implies this validation's literal domain or declarative
     /// constraints, so its construction skips them where the source
     /// vouches for what it publishes (`typekin::proof`). `parsed` and
@@ -1836,7 +1866,7 @@ impl TextMaker {
         if !self.cfg.has_validation() {
             return TokenStream::new();
         }
-        let ty = &self.ty;
+        let items = self.items();
         let mut consts = TokenStream::new();
         let mut checks = TokenStream::new();
         for (index, friend) in self.typekin_friends().enumerate() {
@@ -1847,17 +1877,17 @@ impl TextMaker {
                 const #name: ::core::primitive::bool = #value;
             }
             quote_into! { &mut checks =>
-                const _: ::core::primitive::bool = #ty::#name;
+                const _: ::core::primitive::bool = #items::#name;
             }
         }
         if consts.is_empty() {
             return TokenStream::new();
         }
+        let carrier = self.carrier();
+        let consts = carrier.items(carrier.body(consts));
 
         return quote! {
-            impl #ty {
-                #consts
-            }
+            #consts
 
             #checks
         };
@@ -1869,13 +1899,13 @@ impl TextMaker {
         friend: &Friend,
     ) -> TokenStream {
         let source = self.friend_type(friend);
-        let source_values = self.names.get(TextName::SourceValues);
+        let source_values = self.published(&source, TextName::SourceValues);
         let same = same_fn();
         return match &self.cfg.validation {
             TextValidation::Values(targets) => quote! {
                 {
                     #same
-                    match <#source>::#source_values {
+                    match #source_values {
                         ::core::option::Option::None => false,
                         ::core::option::Option::Some(__values @ _) => {
                             let mut __index = 0;
@@ -1908,18 +1938,18 @@ impl TextMaker {
         &self,
         source: &TokenStream,
     ) -> TokenStream {
-        let source_values = self.names.get(TextName::SourceValues);
-        let source_length = self.names.get(TextName::SourceLength);
-        let source_chars = self.names.get(TextName::SourceChars);
-        let shape = self.cfg.constraints.implied_shape(
-            &quote! { <#source>::#source_length },
-            &quote! { <#source>::#source_chars },
-        );
+        let source_values = self.published(source, TextName::SourceValues);
+        let source_length = self.published(source, TextName::SourceLength);
+        let source_chars = self.published(source, TextName::SourceChars);
+        let shape = self
+            .cfg
+            .constraints
+            .implied_shape(&source_length, &source_chars);
         let declared = zz::Validation::calls(
             self.declared_conditions(&quote! { __values[__index] }),
         );
         return quote! {
-            (#shape) || match <#source>::#source_values {
+            (#shape) || match #source_values {
                 ::core::option::Option::None => false,
                 ::core::option::Option::Some(__values @ _) => {
                     let mut __index = 0;
@@ -1936,13 +1966,16 @@ impl TextMaker {
         };
     }
 
-    /// What every text type publishes for `typekin` friends of other text
-    /// types: its literal domain (`None` without one or with callbacks),
-    /// the byte-length bounds and the characters its declarative
-    /// constraints allow (every length and character without them), and its
-    /// owner. A visible field publishes no literal domain, every length,
-    /// and every character: code outside the type can store any text in it.
-    /// Friends take its value with `into_inner`.
+    /// What every text type publishes through its carrier for `typekin`
+    /// friends of other text types: its literal domain (`None` without one
+    /// or with callbacks), the byte-length bounds and the characters its
+    /// declarative constraints allow (every length and character without
+    /// them), its owner, and whether it vouches for them: under
+    /// `unsafe_code = allow` every text its `into_inner` returns passed its
+    /// validation, or it publishes every text; under `deny` its `typekin`
+    /// friends validate its values. A visible field publishes no literal
+    /// domain, every length, and every character: code outside the type
+    /// can store any text in it. Friends take its value with `into_inner`.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
         let source_values = self.names.get(TextName::SourceValues);
@@ -1962,50 +1995,75 @@ impl TextMaker {
         let length = constraints.published_length();
         let chars = constraints.published_chars();
         let owner = self.owner as u8;
+        let carrier = self.carrier();
+        let handle = carrier.handle();
+        let voucher = carrier.voucher(
+            &self.names.get(TextName::VoucherFn),
+            self.cfg.rt.as_ref(),
+            self.cfg.unsafe_code != UnsafeCode::Deny,
+        );
+        let items = carrier.items(quote! {
+            #[inline(always)]
+            pub const fn #source_values(
+                &self,
+            ) -> ::core::option::Option<&'static [&'static ::core::primitive::str]> {
+                return #values;
+            }
+
+            #[inline(always)]
+            pub const fn #source_length(
+                &self,
+            ) -> (::core::primitive::u64, ::core::primitive::u64) {
+                return #length;
+            }
+
+            #[inline(always)]
+            pub const fn #source_chars(
+                &self,
+            ) -> &'static [(::core::primitive::u32, ::core::primitive::u32)] {
+                return #chars;
+            }
+
+            #[inline(always)]
+            pub const fn #source_owner(&self) -> ::core::primitive::u8 {
+                return #owner;
+            }
+
+            #voucher
+        });
 
         return quote! {
             impl #ty {
-                pub const #source_values: ::core::option::Option<&'static [&'static ::core::primitive::str]> = #values;
-                pub const #source_length: (::core::primitive::u64, ::core::primitive::u64) = #length;
-                pub const #source_chars: &'static [(::core::primitive::u32, ::core::primitive::u32)] = #chars;
-                pub const #source_owner: ::core::primitive::u8 = #owner;
+                #handle
             }
+
+            #items
         };
     }
 
-    /// `typekin::proof::Published`: under `unsafe_code = allow` the type
-    /// vouches for what it publishes for `typekin` friends
-    /// (`VouchedBy<Self>`, and an `unsafe impl` of `Vouched` at its name:
-    /// every text its `into_inner` returns passed its validation, or it
-    /// publishes every text); under `deny` it is `Unvouched`, and its
-    /// `typekin` friends validate its values.
-    fn make_published(&self) -> TokenStream {
-        let ty = &self.ty;
-        let rt = self.cfg.rt.as_ref();
-        let published = Rt::proof(rt, "Published");
-        if self.cfg.unsafe_code == UnsafeCode::Deny {
-            let unvouched = Rt::proof(rt, "Unvouched");
-            return quote! {
-                impl #published for #ty {
-                    type Trust = #unvouched;
-                }
-            };
-        }
-        let vouched_by = Rt::proof(rt, "VouchedBy");
-        let vouched = unsafe_impl(
-            ty.span(),
-            &TokenStream::new(),
-            Rt::proof(rt, "Vouched"),
-            ty,
-            &TokenStream::new(),
+    /// The carrier (ADR 0026).
+    fn carrier(&self) -> Carrier {
+        return Carrier::new(
+            self.names.get(TextName::Items),
+            self.names.get(TextName::Handle),
+            self.ty.clone(),
+            syn::Generics::default(),
         );
-        return quote! {
-            impl #published for #ty {
-                type Trust = #vouched_by<Self>;
-            }
+    }
 
-            #vouched
-        };
+    /// `<source>::__TYPEKIN.item()`: what `source` publishes under `key`
+    /// through its handle.
+    fn published(
+        &self,
+        source: &TokenStream,
+        key: TextName,
+    ) -> TokenStream {
+        return read(
+            source,
+            &self.names.get(TextName::Handle),
+            &self.names.get(key),
+            TokenStream::new(),
+        );
     }
 
     /// `TextOwnerInto`: a `typekin` friend's value, of the source's owner,
@@ -2138,14 +2196,17 @@ impl TextMaker {
     /// conversion, or a `typekin` friend's `into_inner` through
     /// `TextOwnerInto`), and for a `typekin` friend whether its
     /// construction skips what its source's published domain implies: the
-    /// source vouches for that domain, and `__TYPEKIN_TEXT_IMPLIED_{n}`.
+    /// source vouches for that domain, and the carrier's `IMPLIED_{n}`.
     fn friend_value(
         &self,
         friend: &Friend,
         source: &TokenStream,
     ) -> (TokenStream, Option<TokenStream>) {
         return match &friend.conv {
-            Some(conv) => (quote! { #conv(self) }, None),
+            Some(conv) => {
+                let conv = anchor_path(conv);
+                (quote! { #conv(self) }, None)
+            }
             None => {
                 let index = self
                     .typekin_friends()
@@ -2156,9 +2217,14 @@ impl TextMaker {
                 let value = quote! {
                     #into::into_owner(<#source>::into_inner(self))
                 };
-                let ty = &self.ty;
-                let vouched = Rt::vouched(self.cfg.rt.as_ref(), source);
-                (value, Some(quote! { #vouched && #ty::#name }))
+                let items = self.items();
+                let vouched = vouched(
+                    self.cfg.rt.as_ref(),
+                    source,
+                    &self.names.get(TextName::Handle),
+                    &self.names.get(TextName::VoucherFn),
+                );
+                (value, Some(quote! { #vouched && #items::#name }))
             }
         };
     }
@@ -2300,7 +2366,7 @@ impl TextMaker {
         if !self.cfg.has_validation() {
             return None;
         }
-        let (ty, name) = (&self.ty, self.names.get(TextName::CheckSerde));
+        let name = self.names.get(TextName::CheckSerde);
         let custom = quote! { <__E as ::serde::de::Error>::custom };
         let text = quote! { __value };
         let body = match self.cfg.reports_parts() {
@@ -2356,7 +2422,7 @@ impl TextMaker {
             }
             false => {
                 let head = self.messages.head(Failure::Value);
-                let is_valid = quote! { Self::is_valid(__value) };
+                let is_valid = self.is_valid_call(&quote! { __value });
                 zz::Validation::calls(vec![is_valid]).construct(
                     zz::Check::Validate,
                     zz::OnInvalid::Err(quote! {
@@ -2366,19 +2432,18 @@ impl TextMaker {
                 )
             }
         };
-        return Some(quote! {
-            impl #ty {
-                #[inline(always)]
-                fn #name<__E>(
-                    __value: &::core::primitive::str,
-                ) -> ::core::result::Result<(), __E>
-                where
-                    __E: ::serde::de::Error,
-                {
-                    #body
-                }
+        let carrier = self.carrier();
+        return Some(carrier.items(carrier.body(quote! {
+            #[inline(always)]
+            fn #name<__E>(
+                __value: &::core::primitive::str,
+            ) -> ::core::result::Result<(), __E>
+            where
+                __E: ::serde::de::Error,
+            {
+                #body
             }
-        });
+        })));
     }
 
     /// `Deserialize`'s body, for an owner built from a `&str`: a visitor
@@ -2398,9 +2463,10 @@ impl TextMaker {
             if !self.cfg.has_validation() {
                 return TokenStream::new();
             }
-            let name = self.names.get(TextName::CheckSerde);
+            let (items, name) =
+                (self.items(), self.names.get(TextName::CheckSerde));
             return quote! {
-                if let ::core::result::Result::Err(__error @ _) = #ty::#name::<__E>(#text) {
+                if let ::core::result::Result::Err(__error @ _) = #items::#name::<__E>(#text) {
                     return ::core::result::Result::Err(__error);
                 }
             };
@@ -2502,103 +2568,50 @@ impl TextMaker {
         return Ok(());
     }
 
-    /// Only the impls that mention the parsed type, runtime, or a friend
-    /// need their names. Keep the others outside that import's scope.
-    fn scopes(
-        &self,
-        envelope: &Envelope,
-        parsed: Imports,
-        isolate: bool,
-    ) -> syn::Result<TokenStream> {
-        let plain = Imports::None;
-        let rt = self.cfg.rt.as_ref().map_or(plain, |rt| rt.imports());
-        let serde = match self.owner.builds_from_str() {
-            true => rt.max(parsed),
-            false => rt,
-        };
-        let friends = self.cfg.friends.iter().fold(rt, |imports, friend| {
-            let imports = imports.max(Imports::friend(friend));
-            // Only a `typekin` friend repeats the `parsed` check inline.
-            return match friend.typekin.is_some() {
-                true => imports.max(parsed),
-                false => imports,
-            };
-        });
-        let parts: [(Imports, TextPart); 19] = [
-            (parsed, Self::make_core),
-            (plain, Self::make_literal),
-            (plain, Self::make_forwards),
-            (rt, Self::make_rt),
-            (plain, Self::make_str_access),
-            (plain, Self::make_debug),
-            (plain, Self::make_hash),
-            (plain, Self::make_comparison),
-            (plain, Self::make_conversions),
-            (plain, Self::make_from_str),
-            (plain, Self::make_try_from),
-            (plain, Self::make_default),
-            (parsed, Self::make_default_or_panic),
-            (plain, Self::make_display),
-            (parsed, Self::make_parsed),
-            (friends, Self::make_friendship),
-            (plain, Self::make_typekin_source),
-            (plain, Self::make_published),
-            (serde, Self::make_serde),
+    /// The generated impls, in one `const _` scope.
+    fn scope(&self) -> TokenStream {
+        let parts: [TextPart; 18] = [
+            Self::make_core,
+            Self::make_literal,
+            Self::make_forwards,
+            Self::make_rt,
+            Self::make_str_access,
+            Self::make_debug,
+            Self::make_hash,
+            Self::make_comparison,
+            Self::make_conversions,
+            Self::make_from_str,
+            Self::make_try_from,
+            Self::make_default,
+            Self::make_default_or_panic,
+            Self::make_display,
+            Self::make_parsed,
+            Self::make_friendship,
+            Self::make_typekin_source,
+            Self::make_serde,
         ];
-        // The parts beside the glob import keep their bindings reserved.
-        let write = |imported: bool| {
-            return parts
-                .iter()
-                .filter(|(imports, _)| {
-                    return (isolate && *imports == Imports::Block) == imported;
-                })
-                .map(|(_, make)| make(self))
-                .collect::<TokenStream>();
-        };
-        let imported = {
-            let _reserve = Emission::reserve();
-            write(true)
-        };
-        let mut scope = envelope.scope(TEXT_LINTS, || Ok(write(false)))?;
-        if !imported.is_empty() {
-            let Ok(imported) =
-                Imports::Block.scope::<Infallible>(TEXT_LINTS, || Ok(imported));
-            scope.extend(imported);
-        }
-        return Ok(scope);
+        let items = parts.iter().map(|make| make(self)).collect();
+        return lint_scope(TEXT_LINTS, items);
     }
 
     fn ekran(mut self) -> syn::Result<TokenStream> {
         self.check_typekin_targets()?;
-        let mut envelope = Envelope::new(&self.cfg, &self.item, &self.item.vis);
-        envelope.prepare(&mut self.item, self.cfg.tree.as_ref())?;
+        let mut envelope =
+            Envelope::new(&self.cfg, &mut self.item, self.cfg.tree.as_ref())?;
+        let _emission = envelope.emission();
+        envelope.prepare(&mut self.item);
         let lit = self.lit_macro(envelope.declared())?;
         let lit_definition =
             lit.as_ref().map(|lit| envelope.lit_definition(lit));
-        // The named error declares its foreign payloads beside the text.
-        // Without it, a reason is inferred and `parsed` occurs only in impls.
-        let parsed = self
-            .cfg
-            .constraints
-            .parsed
-            .as_ref()
-            .map_or(Imports::None, |it| Imports::ty(&it.ty));
-        let module = self.cfg.error.named().is_some()
-            && (parsed != Imports::None
-                || self
-                    .cfg
-                    .validation
-                    .reason()
-                    .is_some_and(|ty| Imports::ty(ty) != Imports::None));
-        if module {
-            envelope.imports(Imports::Module);
-        }
-        let isolate = envelope.is_hidden() && !module;
 
-        let _emission = envelope.emission();
-        let lit_guard = lit
-            .as_ref()
-            .map(|lit| lit.guard(TokenStream::new(), &self.ty, None::<Ident>));
+        let lit_guard = lit.as_ref().map(|lit| {
+            return lit.guard(
+                TokenStream::new(),
+                self.carrier().ty(),
+                &self.ty,
+                None::<Ident>,
+            );
+        });
         let repr = repr_transparent();
         let derive_clone = self.cfg.flags.has(TextFlag::Clone).then(|| {
             return match self.owner.is_copy() {
@@ -2632,13 +2645,14 @@ impl TextMaker {
                 return Ok::<_, syn::Error>(proof);
             })
             .transpose()?;
-        let scope = self.scopes(&envelope, parsed, isolate)?;
+        let scope = self.scope();
+        let carrier = self.carrier().declaration();
 
         // Resolve the original field in the caller's own scope: `String`
         // and `Box` may be prelude names or explicit imports, and `Arc`
-        // needs its import. Check it against the canonical hidden field
-        // without bringing the caller's whole namespace into the module.
-        let owner_check = isolate.then(|| {
+        // needs its import. Check it against the canonical hidden field,
+        // which names no caller type.
+        let owner_check = envelope.is_hidden().then(|| {
             let field = self.item.fields.iter_mut().next().expect("text field");
             let written =
                 std::mem::replace(&mut field.ty, syn::Type::Verbatim(self.raw));
@@ -2651,6 +2665,7 @@ impl TextMaker {
             quote! {
                 #error
                 #proof
+                #carrier
                 #lit_definition
                 #lit_guard
                 #scope

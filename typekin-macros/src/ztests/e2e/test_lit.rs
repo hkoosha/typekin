@@ -300,8 +300,8 @@ mod text {
 
     #[test]
     fn literal_check_validates_at_runtime() {
-        let valid = ChipName::__typekin_literal("smc");
-        let invalid = ChipName::__typekin_literal("SMC");
+        let valid = ChipName::__TYPEKIN.literal("smc");
+        let invalid = ChipName::__TYPEKIN.literal("SMC");
 
         assert!(valid.is_some());
         assert!(invalid.is_none());

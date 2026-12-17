@@ -1,11 +1,33 @@
 #[cfg(test)]
 mod tests {
-    use quote::quote;
-    use syn::ItemStruct;
+    use quote::{
+        ToTokens as _,
+        quote,
+    };
+    use syn::{
+        ItemEnum,
+        ItemStruct,
+        parse_quote,
+    };
 
     use crate::integral::cfg::Cfg;
     use crate::integral::maker::ekran;
-    use crate::zmachinery::zz_hide::inner_visibility;
+    use crate::zmachinery::zz_hide::{
+        Anchor,
+        inner_visibility,
+    };
+
+    /// `T` and `N` are the item's parameters.
+    fn anchor() -> Anchor {
+        return Anchor::new([
+            "T".to_owned(),
+            "N".to_owned(),
+        ]);
+    }
+
+    fn anchored_type(ty: syn::Type) -> String {
+        return anchor().ty(&ty).to_token_stream().to_string();
+    }
 
     fn expand(
         config: &str,
@@ -87,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn friend_type_imports_the_caller_names_into_the_whole_scope() {
+    fn friend_type_is_anchored_at_the_parent() {
         let expansion = expand(
             "domain = 1..=100, friend = _(Source) -> Make",
             "struct Level(u8);",
@@ -95,33 +117,25 @@ mod tests {
         assert!(expansion.is_ok(), "{expansion:?}");
         let expansion = expansion.unwrap();
 
+        assert!(!expansion.contains("use super :: *"), "{expansion}");
         assert!(
-            expansion.contains(
-                "const _ : () = { # [allow (unused_imports)] use super :: * ; \
-                if ! (:: core :: mem :: size_of :: < Level >"
-            ),
-            "{expansion}",
+            expansion.contains("impl Seal for super :: Source"),
+            "{expansion}"
         );
-        assert!(expansion.contains("impl __Seal for Source"), "{expansion}");
         assert!(
-            expansion.contains("(__value : :: core :: primitive :: u8)"),
+            expansion.contains("(value : :: core :: primitive :: u8)"),
             "{expansion}",
         );
     }
 
     #[test]
-    fn callback_resolves_through_an_expression_local_import() {
+    fn callback_is_anchored_at_the_parent() {
         let expansion = expand("valid = check", "struct Level(u8);");
         assert!(expansion.is_ok(), "{expansion:?}");
         let expansion = expansion.unwrap();
 
-        assert!(
-            expansion.contains(
-                "({ # [allow (unused_imports)] use super :: * ; check }) \
-                (value)"
-            ),
-            "{expansion}",
-        );
+        assert!(expansion.contains("super :: check (value)"), "{expansion}");
+        assert!(!expansion.contains("use super :: *"), "{expansion}");
     }
 
     #[test]
@@ -131,18 +145,35 @@ mod tests {
         let expansion = expansion.unwrap();
 
         assert!(
-            expansion.contains(
-                "({ # [allow (unused_imports)] use super :: * ; value }) \
-                (__value)"
-            ),
-            "{expansion}",
+            expansion.contains("super :: value (__value)"),
+            "{expansion}"
         );
     }
 
     #[test]
-    fn doc_link_imports_the_caller_names_into_the_module() {
+    fn generic_bounds_are_anchored_and_parameters_stay_bare() {
         let expansion = expand(
             "domain = 1..=100",
+            "struct Level<T: Unit + Copy>(u8) where T: Into<Meters>;",
+        );
+        assert!(expansion.is_ok(), "{expansion:?}");
+        let expansion = expansion.unwrap();
+
+        assert!(
+            expansion.contains("struct Level < T : super :: Unit + Copy >"),
+            "{expansion}",
+        );
+        assert!(
+            expansion.contains("T : Into < super :: Meters >"),
+            "{expansion}",
+        );
+        assert!(!expansion.contains("use super :: *"), "{expansion}");
+    }
+
+    #[test]
+    fn doc_link_imports_the_caller_names_for_rustdoc_only() {
+        let expansion = expand(
+            "domain = 1..=100, without = lit_macro",
             "/// Above [`Floor`].\nstruct Level(u8);",
         );
         assert!(expansion.is_ok(), "{expansion:?}");
@@ -150,11 +181,119 @@ mod tests {
 
         assert!(
             expansion.contains(
-                "struct Level (__LevelStorage) ; \
+                "struct Level (LevelStorage) ; # [cfg (doc)] \
                 # [allow (unused_imports)] use super :: * ;"
             ),
             "{expansion}",
         );
-        assert!(expansion.contains("__value"), "{expansion}");
+        assert_eq!(expansion.matches("use super :: *").count(), 1);
+        assert!(!expansion.contains("__value"), "{expansion}");
+    }
+
+    #[test]
+    fn prelude_and_standard_crates_stay_bare() {
+        let ty = parse_quote! { Option<Vec<Box<dyn Fn(String) -> Meters>>> };
+        let crates = parse_quote! {
+            (core::num::NonZeroU8, std::string::String, alloc::vec::Vec<u8>)
+        };
+
+        assert_eq!(
+            anchored_type(ty),
+            "Option < Vec < Box < dyn Fn (String) -> super :: Meters > > >",
+        );
+        assert_eq!(
+            anchored_type(crates),
+            "(core :: num :: NonZeroU8 , std :: string :: String , alloc :: \
+            vec :: Vec < u8 >)",
+        );
+    }
+
+    #[test]
+    fn anchored_paths_and_primitives_stay_as_written() {
+        let ty = parse_quote! {
+            (::uuid::Uuid, crate::Meters, self::Feet, super::Yards, Self, str, u8)
+        };
+
+        assert_eq!(
+            anchored_type(ty),
+            "(:: uuid :: Uuid , crate :: Meters , self :: Feet , super :: \
+            Yards , Self , str , u8)",
+        );
+    }
+
+    #[test]
+    fn parameters_stay_bare_and_caller_paths_gain_super() {
+        let ty = parse_quote! { (&'a T::Unit, [Meters; N], fn(Feet) -> T) };
+
+        assert_eq!(
+            anchored_type(ty),
+            "(& 'a T :: Unit , [super :: Meters ; N] , fn (super :: Feet) -> T)",
+        );
+    }
+
+    #[test]
+    fn qualified_self_anchors_the_trait_and_the_type() {
+        let ty = parse_quote! { <Meters as Unit>::Base };
+        let bare = parse_quote! { <T>::Base };
+
+        assert_eq!(
+            anchored_type(ty),
+            "< super :: Meters as super :: Unit > :: Base",
+        );
+        assert_eq!(anchored_type(bare), "< T > :: Base");
+    }
+
+    #[test]
+    fn impl_and_dyn_bounds_are_anchored() {
+        let ty =
+            parse_quote! { (impl Unit + Send, Box<dyn Unit<Base = Meters>>) };
+
+        assert_eq!(
+            anchored_type(ty),
+            "(impl super :: Unit + Send , Box < dyn super :: Unit < Base = \
+            super :: Meters > >)",
+        );
+    }
+
+    #[test]
+    fn macro_call_in_a_discriminant_is_an_error_at_the_call() {
+        let config = syn::parse_str::<crate::bitflag::Cfg>("repr = u8");
+        assert!(config.is_ok());
+        let item = syn::parse_str::<ItemEnum>(
+            "enum Perm { Read = 1, Write = flags!(write) }",
+        );
+        assert!(item.is_ok());
+        let expansion =
+            crate::bitflag::ekran(Box::new(config.unwrap()), item.unwrap());
+        let Err(error) = expansion
+        else {
+            panic!("a macro call in a discriminant is rejected");
+        };
+
+        assert_eq!(
+            error.to_string(),
+            "typekin writes this expression in the type's hidden module and \
+            cannot anchor the paths inside a macro call; write a constant or \
+            an anchored path (`crate::…`, `::…`)",
+        );
+    }
+
+    #[test]
+    fn anchored_discriminant_names_the_caller_constant() {
+        let config = syn::parse_str::<crate::bitflag::Cfg>("repr = u8");
+        assert!(config.is_ok());
+        let item = syn::parse_str::<ItemEnum>(
+            "enum Perm { Read = 1, Write = READ << SHIFT }",
+        );
+        assert!(item.is_ok());
+        let expansion =
+            crate::bitflag::ekran(Box::new(config.unwrap()), item.unwrap());
+        assert!(expansion.is_ok(), "{:?}", expansion.err());
+        let expansion = expansion.unwrap().to_string();
+
+        assert!(
+            expansion.contains("Write = super :: READ << super :: SHIFT"),
+            "{expansion}",
+        );
     }
 }
