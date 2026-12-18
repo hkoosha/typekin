@@ -1,5 +1,5 @@
 //! `konst = nightly` implements the runtime traits as `const impl`s.
-//! Run with `cargo +nightly run -p typekin-macros --example my_rt_nightly
+//! Run with `cargo +nightly run -p typekin-examples --example my_rt_nightly
 //! --features typekin/rt_nightly`.
 
 #![feature(const_clone)]

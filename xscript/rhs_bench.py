@@ -8,9 +8,9 @@ this repository). Run it once on the commit before the change and once on
 the change, with distinct labels, and compare the two tables:
 
     git archive <before> | tar -x -C /tmp/typekin-before
-    python3 xscript/rhs_bench/bench.py 200 --label before \
+    python3 xscript/rhs_bench.py 200 --label before \
         --typekin /tmp/typekin-before
-    python3 xscript/rhs_bench/bench.py 200 --label after
+    python3 xscript/rhs_bench.py 200 --label after
 
 Shapes, each wrapper used by `main` through `black_box` with every
 right-hand side it has:
@@ -34,7 +34,7 @@ import subprocess
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 FRIENDS = 4
 
 

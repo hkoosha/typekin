@@ -553,7 +553,7 @@ pub(crate) enum ScopeLint {
     SelfNamedConstructors,
     /// Code `with = nightly` asks for uses items stable after the
     /// `rust-version`; it compiles on nightly only, and the `rust-version`
-    /// lane (`xscript/msrv/check.sh`) checks the default output on it.
+    /// lane (`xscript/msrv.sh`) checks the default output on it.
     IncompatibleMsrv,
     /// A proof that fails at compile time is a `panic!` inside the `const`
     /// expression it guards.

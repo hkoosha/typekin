@@ -17,7 +17,7 @@ features the declarations need (`rt` and `rt_alloc`/`rt_serde`). Every type
 is used by `main`, through `black_box`, so a release build keeps what each
 type needs.
 
-For ADR 0041 gate M use `python3 xscript/rt_bench/bench.py --gate 13`.
+For ADR 0041 gate M use `python3 xscript/rt_bench.py --gate 13`.
 This skips release builds and uses the macro_cost_bench driver and its shared
 Cargo target: full-crate expansion bytes (`-Zunpretty=expanded`), check wall
 time and pass timings, best of `--runs`, incremental compilation off.
@@ -31,8 +31,8 @@ Without `--gate`, measured per crate:
 - the typekin expansion (`expandem --fix`): bytes and non-blank lines.
 
 It prints the revision, toolchain, host, and sample count first. Run from the
-repository root: `python3 xscript/rt_bench/bench.py 50 200`,
-`python3 xscript/rt_bench/bench.py --workload mixed --cold 40`.
+repository root: `python3 xscript/rt_bench.py 50 200`,
+`python3 xscript/rt_bench.py --workload mixed --cold 40`.
 """
 
 import argparse
@@ -41,14 +41,12 @@ import platform
 import shutil
 import statistics
 import subprocess
-import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from macro_cost_bench import bench as macro_cost  # noqa: E402
+import macro_cost_bench as macro_cost
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "target" / "rt_bench"
 
 # (overlay or None, raw type, domain or None): cycle through these.

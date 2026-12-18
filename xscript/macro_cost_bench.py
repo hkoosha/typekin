@@ -5,7 +5,7 @@ forms), ADR 0004 (float extremes), ADR 0020 (friend slots without a friend),
 ADR 0038 (the engines' inline source), ADR 0041 (gate M), and the
 `build-override` tip of `typekin/src/lib.rs`.
 
-    python3 xscript/macro_cost_bench/bench.py --gate --runs 3
+    python3 xscript/macro_cost_bench.py --gate --runs 3
 
 Gate M compares explicit `without = rt` and `with = rt` consumers for the
 seven standard cases and `within100`. Otherwise run inline cases only.
@@ -20,9 +20,9 @@ compilation off. It prints the best per column: wall time, `macro_expand_crate`
 and `coherence_checking`. For a before/after comparison use distinct labels:
 
     git archive <before> | tar -x -C /tmp/typekin-before
-    python3 xscript/macro_cost_bench/bench.py --label before \
+    python3 xscript/macro_cost_bench.py --label before \
         --typekin /tmp/typekin-before
-    python3 xscript/macro_cost_bench/bench.py --label after
+    python3 xscript/macro_cost_bench.py --label after
 
 `--opt3` adds `[profile.dev.build-override] opt-level = 3` to each crate,
 which builds the proc macro optimized; compare it with a run without.
@@ -73,7 +73,7 @@ import tempfile
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "target" / "macro_cost_bench"
 NIGHTLY = os.environ.get("TYPEKIN_NIGHTLY", "nightly")
 GATE_CASES = (

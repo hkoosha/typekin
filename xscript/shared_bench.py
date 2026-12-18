@@ -9,7 +9,7 @@ timed runs between them, so that machine load changes both alike. Run it on
 the commit before the change and on the change:
 
     git archive <before> | tar -x -C /tmp/typekin-before
-    python3 xscript/shared_bench/bench.py \
+    python3 xscript/shared_bench.py \
         --typekin before=/tmp/typekin-before --typekin after=.
 
 Shapes:
@@ -37,7 +37,7 @@ import subprocess
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 COUNT = 100
 TARGETS = 10
 FRIENDS = 10

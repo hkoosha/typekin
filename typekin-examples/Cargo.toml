@@ -1,0 +1,23 @@
+[package]
+name = "typekin-examples"
+description = "runnable examples of typekin"
+publish = false
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dev-dependencies]
+typekin = { workspace = true, features = ["rt_std"] }
+
+[[example]]
+name = "my_rt_nightly"
+required-features = ["typekin/rt_nightly"]
+
+[[example]]
+name = "my_rt_nightly_exp"
+required-features = ["typekin/rt_nightly"]
+
+[lints]
+workspace = true

@@ -57,7 +57,7 @@ msrv:
     - cargo fetch --locked
     - msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
     - rustup toolchain install "$msrv" --profile minimal
-    - xscript/msrv/check.sh
+    - xscript/msrv.sh
 
 no-unsafe:
   stage: lanes
@@ -76,8 +76,8 @@ baseline:
   script:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
-    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-macros --example my_rt_nightly --features typekin/rt_nightly
-    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-macros --example my_rt_nightly_exp --features typekin/rt_nightly
+    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_rt_nightly --features typekin/rt_nightly
+    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_rt_nightly_exp --features typekin/rt_nightly
 
 latest-nightly:
   stage: lanes

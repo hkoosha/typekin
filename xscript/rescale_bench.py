@@ -9,9 +9,9 @@ probe. Run it once on the commit before a change and once on the change,
 with distinct labels, and compare the two tables:
 
     git archive <before> | tar -x -C /tmp/typekin-before
-    python3 xscript/rescale_bench/bench.py --label before \
+    python3 xscript/rescale_bench.py --label before \
         --typekin /tmp/typekin-before
-    python3 xscript/rescale_bench/bench.py --label after
+    python3 xscript/rescale_bench.py --label after
 
 Probes, each `rescale` on a `black_box`ed source over its whole hull:
 - `narrow`: `Gauge(u8)` (`..=200`) onto `u8` (`..=100`), both spans below
@@ -28,7 +28,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 CALLS = 20_000_000
 
 SOURCE = """#![allow(dead_code, clippy::needless_return)]

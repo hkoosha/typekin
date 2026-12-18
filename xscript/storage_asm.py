@@ -13,7 +13,7 @@ labels and this crate's mangled name normalized). Run it from the change,
 against the commit before it:
 
     git archive <before> | tar -x -C /tmp/typekin-before
-    python3 xscript/storage_asm/compare.py --before /tmp/typekin-before
+    python3 xscript/storage_asm.py --before /tmp/typekin-before
 
 `--after` defaults to this repository; `--opt-levels` to `1 2 3 s z`.
 """
@@ -25,7 +25,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 
 SOURCE = r"""#![allow(dead_code, clippy::needless_return)]
 

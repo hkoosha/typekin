@@ -12,7 +12,7 @@ takes about a second.
     #[typekin::integral(domain = 1..=100)]
     pub struct Percent(u8);
     EOF
-    python3 xscript/expand_one/expand.py --source '#[typekin::text(len = 1..=8)] pub struct Tag(String);'
+    python3 xscript/expand_one.py --source '#[typekin::text(len = 1..=8)] pub struct Tag(String);'
 
 `--summary` lists, per generated module, the inherent items of each type
 (the type's API and handle, the carrier's helpers), the remaining
@@ -27,8 +27,7 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import scratch_crate  # noqa: E402
+import scratch_crate
 
 
 def main() -> int:

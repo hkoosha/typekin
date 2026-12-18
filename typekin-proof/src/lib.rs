@@ -1,6 +1,6 @@
 //! The domains typekin types publish for compile-time proofs.
 //!
-//! A hand-written type can publish its domain too. This example publishes
+//! A handwritten type can publish its domain too. This example publishes
 //! data without asking other types to trust it:
 //!
 //! ```
@@ -35,7 +35,7 @@
 //! New facts are added as builders and accessors with defaults for older
 //! publishers. Incompatible versions have distinct traits: a proof cannot
 //! silently trust a domain of a different version. The hidden engines are
-//! the interface for typekin expansions, not for hand-written callers.
+//! the interface for typekin expansions, not for handwritten callers.
 
 #![no_std]
 #![deny(unsafe_code)]
@@ -48,8 +48,6 @@ mod float;
 mod int;
 #[cfg(feature = "nightly")]
 mod nightly;
-#[cfg(test)]
-mod t_implied;
 mod text;
 
 /// Typekin expansions' interface for exact numeric conversion proofs.
@@ -62,6 +60,9 @@ pub mod rescale;
 /// Typekin expansions' interface for domain proofs.
 #[doc(hidden)]
 pub mod within;
+
+#[cfg(test)]
+mod ztests;
 
 pub use float::{
     FloatDomain,

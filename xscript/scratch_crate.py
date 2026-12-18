@@ -1,6 +1,5 @@
 """A scratch crate that depends on the workspace's `typekin` as a downstream
-crate does, for the snippet tools `expand_one/expand.py` and
-`asm_probe/probe.py`.
+crate does, for the snippet tools `expand_one.py` and `asm_probe.py`.
 
 The crate lives under `target/typekin-scratch/<name>/` with its own target
 directory, so repeated runs reuse the built dependencies. It starts from the

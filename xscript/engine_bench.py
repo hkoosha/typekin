@@ -10,9 +10,9 @@ built once. Run it once on the commit before a change and once on the
 change, with distinct labels, and compare the two tables:
 
     git archive <before> | tar -x -C /tmp/typekin-before
-    python3 xscript/engine_bench/bench.py 100 --label before \
+    python3 xscript/engine_bench.py 100 --label before \
         --typekin /tmp/typekin-before
-    python3 xscript/engine_bench/bench.py 100 --label after
+    python3 xscript/engine_bench.py 100 --label after
 
 Shapes, N targets each beside one shared source `Src(u8)` with
 `domain = 1..=50`:
@@ -39,7 +39,7 @@ import subprocess
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 
 SOURCE = """#[typekin::integral(domain = 1..=50)]
 pub struct Src(u8);

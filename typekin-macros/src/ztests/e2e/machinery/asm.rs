@@ -477,7 +477,7 @@ pub struct LayoutComparison {
 /// twice, batched in one crate and each case in a crate of its own, and
 /// compares the normalized instructions of every probe across the two.
 /// Batching (ADR 0040) rests on them agreeing wherever `outlines` does not
-/// hold; `xscript/asm_layout/check.py` runs this for every target and level.
+/// hold; `xscript/asm_layout.py` runs this for every target and level.
 #[must_use]
 pub fn compare_layouts(
     target: Option<&str>,

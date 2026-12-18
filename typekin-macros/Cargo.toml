@@ -35,13 +35,5 @@ name = "e2e"
 path = "src/ztests/e2e/main.rs"
 doctest = false
 
-[[example]]
-name = "my_rt_nightly"
-required-features = ["typekin/rt_nightly"]
-
-[[example]]
-name = "my_rt_nightly_exp"
-required-features = ["typekin/rt_nightly"]
-
 [lints]
 workspace = true

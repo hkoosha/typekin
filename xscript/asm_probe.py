@@ -14,7 +14,7 @@ prints the instruction counts and whether the normalized instructions are
 equal; probes LLVM merged into one address are equal.
 
     just asm-probe snippet.rs
-    python3 xscript/asm_probe/probe.py snippet.rs --targets aarch64,armv7 --levels 1,s,z --diff
+    python3 xscript/asm_probe.py snippet.rs --targets aarch64,armv7 --levels 1,s,z --diff
 
 Targets: `host` (x86_64-unknown-linux-gnu), `aarch64`, `armv7`, `i686`
 (the nightly targets `just init` installs), or full triples. This is a
@@ -27,8 +27,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import scratch_crate  # noqa: E402
+import scratch_crate
 
 TARGETS = {
     "host": "x86_64-unknown-linux-gnu",

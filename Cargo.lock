@@ -137,6 +137,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "typekin-examples"
+version = "0.18.0"
+dependencies = [
+ "typekin",
+]
+
+[[package]]
 name = "typekin-macros"
 version = "0.18.0"
 dependencies = [

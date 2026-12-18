@@ -33,7 +33,7 @@ inherent implementations and derives remain available (see [Hiding](#hiding)). C
 - a `TYPEKIN_NO_UNSAFE` build environment switch that removes all generated `unsafe` from a build (see
   [Generated `unsafe` code](#generated-unsafe-code)).
 
-Working examples are available in the repository's [examples](typekin-macros/examples) directory. This crate makes no
+Working examples are available in the repository's [examples](typekin-examples/examples) directory. This crate makes no
 backward-compatibility guarantees before version 1.0.0.
 
 ## Examples
@@ -366,7 +366,7 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 ```
 
 `Port | Port` is proven here, but `Port | u16` is not, so it keeps its check. The runnable
-[proofs example](typekin-macros/examples/my_proven.rs) uses both types.
+[proofs example](typekin-examples/examples/my_proven.rs) uses both types.
 
 `valid` callbacks are code typekin cannot read, so over them `prove` asks rustc instead: on a `u8` or `i8` type whose
 validation runs in constants (`konst = stable`, the default, or `nightly`; no `refine`), each listed operation gets a
@@ -399,7 +399,7 @@ Validation always runs, in every build. Arithmetic overflow and shifts past the 
 type's generated API cannot panic:
 
 | Overlay           | Validation | `sequential` overflow | `/ 0`, `MIN / -1` | Overflow, shift ≥ BITS    |
-| ----------------- | ---------- | --------------------- | ----------------- | ------------------------- |
+|-------------------|------------|-----------------------|-------------------|---------------------------|
 | without `checked` | panics     | panics                | panics            | as `overflow-checks` says |
 | with `checked`    | `Err`      | `Err`                 | `Err`             | `Err`                     |
 
@@ -424,7 +424,7 @@ fn main() {
 
 Every operation that can fail has a `checked_op` form returning `Option<T>`, where `T` is the operation's output
 (`Self`, or the `produce` target), and `None` for overflow, division by zero, and an invalid result alike.
-`with = checked_all` adds checked forms for the operations that cannot fail. Beside it there is one regular form: the
+`with = checked_all` adds checked forms for the operations that cannot fail. Besides it there is one regular form: the
 trait impl (`a + b`, `-a`, `a += b`; no inherent `add()`) or, without a trait, the named method (`pow()`).
 
 ## Friendship
@@ -466,7 +466,7 @@ fails like an invalid one; with `Rel`, `Math`, or `Bit` the source's domain must
 checks at compile time. Checks are skipped only where the source vouches for its domain (see
 [Proofs between types](#proofs-between-types)); any other source is validated in full. Primitive sources are errors. A
 float `typekin` friend takes a float wrapper of the same primitive kind, an `f32` wrapper into an `f64` target, or an
-integral wrapper whose every value is exactly representable in the target's kind; its checks are skipped by domain
+integral wrapper who's every value is exactly representable in the target's kind; its checks are skipped by domain
 subset, and an `f64` source into an `f32` target or a float source into an integer target is an error at the capability.
 For text, `typekin _(Source) -> Make` converts through `Source::into_inner` and skips validation when every literal of
 the source's `domain` is in the target's, or its published length and characters satisfy the target's constraints, again
@@ -502,16 +502,16 @@ pub struct Byte(u16);
 
 Sources are integral wrappers, bitflag value types, packed records, or primitive integers. A float target takes only
 exact sources: float sources of its own primitive kind, whose bits move unchanged, `f32` into `f64`, which is always
-exact (±0, infinities, and NaN included), and integer sources whose every value the target represents exactly (magnitude
+exact (±0, infinities, and NaN included), and integer sources who's every value the target represents exactly (magnitude
 up to 2^24 for `f32` and 2^53 for `f64`, or larger values the source's domain proves are multiples of a sufficient power
 of two; `u16`/`i16` into `f32`, `u32`/`i32` into `f64`). The refutation names the first inexact value. A proof never
 rounds, so `f64` into `f32` and a float source into an integer target are errors at the capability. Wrappers publish
-their domain as `<T as IntKin>::DOMAIN` (`FloatKin` for floats), and the proof reads the value through `raw()`, which
+their domain as `<T as IntKin>::DOMAIN` (`FloatKin` for floats), and the proofreads the value through `raw()`, which
 every wrapper has. `Within` converts through the raw value, so it takes no explicit conversion. It is the `typekin`
 marker plus the requirement that nothing is left to check. `valid` callbacks are opaque to the proof except for 8-bit
 sources, whose validation table rustc checks against the target's own validation. A generic target whose proof does not
 depend on its parameters (the source type and the target's callbacks name none of them) proves during `cargo check`, as
-a non-generic one does. Otherwise it proves where it is instantiated, so `cargo build`, not `cargo check`, reports its
+a non-generic one does. Otherwise, it proves where it is instantiated, so `cargo build`, not `cargo check`, reports its
 failures; `Rescale` follows the same rule. A source that does not vouch for its domain (see
 [Proofs between types](#proofs-between-types)) is validated: `of` panics on an invalid value, and under the `checked`
 overlay, where `of` may not panic, such a source is a compile error
@@ -554,7 +554,7 @@ target's domain, so it never panics and never builds an invalid value.
 (`DOMAIN.is_vouched()`). Vouching is the domain's `unsafe` `vouched()` builder call, whose contract is that every value
 safe code can obtain as the type lies in the domain. Every typekin type publishes its domain; integral, bitflag value,
 packed, and text types vouch under `unsafe_code = allow` (the default); under `unsafe_code = deny` they do not, so
-targets validate their values instead. A hand-written `IntKin` impl is a valid source, but it vouches only if its author
+targets validate their values instead. A handwritten `IntKin` impl is a valid source, but it vouches only if its author
 makes that `unsafe` call, and a type without a `Kin` impl is not accepted as a source at all. The traits and domain
 types live in `typekin::proof` (the `typekin-proof` crate, re-exported by `typekin::prelude`), which is compile-time
 only and part of `typekin` whatever its features, so types in every mode prove each other.
@@ -771,7 +771,7 @@ defaults to it: an unsigned point such as `Row(u32)` would underflow on `10 - 50
 Overlays select the ordinary arithmetic policy and default API surface:
 
 | Overlay      | Arithmetic                                      | Ordering                                   |
-| ------------ | ----------------------------------------------- | ------------------------------------------ |
+|--------------|-------------------------------------------------|--------------------------------------------|
 | `int`        | Primitive Rust arithmetic                       | Default `Ord` / `PartialOrd` behavior      |
 | `sequential` | Checked; panics on overflow or underflow        | Ordinary linear ordering                   |
 | `wrapping`   | Primitive `wrapping_*` arithmetic               | Ordinary linear ordering                   |
@@ -826,7 +826,8 @@ fn main() {
   `valid` callbacks, and `%` and the bitwise operators are errors.
 
 For `circular`, `delta`, and `sequential`, same-type `+`, `-`, and their assignments remain enabled. Primitive
-arithmetic, bitwise operators, shifts, the `core_*` groups, and bit access are disabled by default. `wrapping` retains
+arithmetic, bitwise operators, shifts, the `core_*` groups, and a bit of access are disabled by default. `wrapping`
+retains
 the normal integral API surface. An overlay body can use `with` and `without` to change its operation set; re-enabled
 arithmetic uses that overlay's wrapping or checked policy. Bitwise operations retain ordinary bitwise semantics.
 
@@ -857,23 +858,23 @@ on, turns it off, or sets a value) or has none, and the layer below shows throug
 belongs to the same layer, on top of its own settings, and the root `with`/`without` is the top layer. Operators, `map`,
 the counter API, the clamping constructors, and `range` cannot be named by `with`/`without`; only overlays have a say
 about them. A later overlay can bring back what an earlier one removed where it has a say. Conflicts are checked on the
-resolved result: a counter API with circular arithmetic is an error at the overlay that set the later of the two. An
+resolved result: a counter API with circular arithmetic is an error at the overlay that set the latter of the two. An
 overlay listed twice is an error. Each overlay's say (on, off, or a value; — is no say):
 
-| Overlay      | Arithmetic, ordering                 | `+` `-` `Neg`         | `*` `/` `%`, bitwise, shifts, `core_*`, bit access | Other                                        |
-| ------------ | ------------------------------------ | --------------------- | -------------------------------------------------- | -------------------------------------------- |
-| `int`        | primitive, linear, ordered           | on                    | on                                                 | primitive caps Math, Bit, Rel                |
-| `wrapping`   | `wrapping_*`, linear, ordered        | on                    | on                                                 | primitive caps Math, Bit, Rel                |
-| `sequential` | checked, linear, ordered             | on                    | off                                                | no primitive caps                            |
-| `saturating` | saturating, linear, ordered          | on                    | `*` `/` on; the rest off                           | no primitive caps                            |
-| `circular`   | `wrapping_*`, circular, `precedes`   | on                    | off                                                | no ordering; no primitive caps               |
-| `delta`      | `wrapping_*`, circular, no `precedes`| on                    | off                                                | no ordering; no primitive caps               |
-| `point`      | —                                    | `+`, `Neg` off; `-` — | off                                                | no primitive caps                            |
-| `counter`    | checked, linear, ordered             | off                   | off                                                | counter API on; no primitive caps            |
-| `limit`      | —                                    | off                   | off                                                | fallible conversions off; primitive cap Rel  |
-| `nominal`    | no ordering                          | off                   | off                                                | conversions, formatting, `map`, counter off  |
-| `checked`    | —                                    | —                     | —                                                  | failures are reported; nothing else          |
-| `step`       | —                                    | —                     | —                                                  | `Step` on; nothing else                      |
+| Overlay      | Arithmetic, ordering                  | `+` `-` `Neg`         | `*` `/` `%`, bitwise, shifts, `core_*`, bit access | Other                                       |
+|--------------|---------------------------------------|-----------------------|----------------------------------------------------|---------------------------------------------|
+| `int`        | primitive, linear, ordered            | on                    | on                                                 | primitive caps Math, Bit, Rel               |
+| `wrapping`   | `wrapping_*`, linear, ordered         | on                    | on                                                 | primitive caps Math, Bit, Rel               |
+| `sequential` | checked, linear, ordered              | on                    | off                                                | no primitive caps                           |
+| `saturating` | saturating, linear, ordered           | on                    | `*` `/` on; the rest off                           | no primitive caps                           |
+| `circular`   | `wrapping_*`, circular, `precedes`    | on                    | off                                                | no ordering; no primitive caps              |
+| `delta`      | `wrapping_*`, circular, no `precedes` | on                    | off                                                | no ordering; no primitive caps              |
+| `point`      | —                                     | `+`, `Neg` off; `-` — | off                                                | no primitive caps                           |
+| `counter`    | checked, linear, ordered              | off                   | off                                                | counter API on; no primitive caps           |
+| `limit`      | —                                     | off                   | off                                                | fallible conversions off; primitive cap Rel |
+| `nominal`    | no ordering                           | off                   | off                                                | conversions, formatting, `map`, counter off |
+| `checked`    | —                                     | —                     | —                                                  | failures are reported; nothing else         |
+| `step`       | —                                     | —                     | —                                                  | `Step` on; nothing else                     |
 
 So `[circular, point]` wraps, is circular, and keeps only `-`; `[point, circular]` is plain `circular`;
 `[counter, sequential]` is `sequential` with the counter API; `[nominal, int]` has int's operators and ordering but
@@ -887,10 +888,10 @@ implement every ancestor branch. Each branch extends its semantic parent and the
 
 ```rust
 #[typekin::tree(
-    Direction {
+    Direction{
         In,
         Out,
-    },
+        },
 )]
 trait MakerSeal {}
 
@@ -940,7 +941,7 @@ callbacks refer to the left-hand wrapper.
 Omitted node visibility inherits its parent; a top-level node inherits the seal's visibility. Add a visibility only
 where it differs, such as `pub(crate) In`.
 
-The runnable [TCP sequence example](typekin-macros/examples/my_tcp.rs) models directional sequence points and offsets,
+The runnable [TCP sequence example](typekin-examples/examples/my_tcp.rs) models directional sequence points and offsets,
 including typed `SND.NXT`, `RCV.NXT`, and `SND.UNA` state. Run `cargo +stable run -p typekin-macros --example my_tcp`.
 It demonstrates sequence arithmetic and stream separation, not a TCP transport.
 
@@ -1412,7 +1413,7 @@ makes `unsafe_code = deny` the default for every typekin type in that crate; `al
 per-type `unsafe_code = allow | deny` key overrides it. The default is not a Cargo feature, since features unify across
 the dependency graph and one crate would change another's types. A `#![forbid(unsafe_code)]` written in the crate root
 is invisible to a proc macro: such a crate sets the manifest table or the per-type key, and rustc reports any remaining
-`unsafe` at the type's name. Changing `[lints]` recompiles the crate, so its types re-expand.
+`unsafe` at the type's name. Changing `[lints]` will recompile the crate, so its types re-expand.
 
 To remove typekin's `unsafe` from a whole build, set the kill switch, the environment variable `TYPEKIN_NO_UNSAFE=1`,
 when you build: in CI, in a certification build, or in your workspace's `.cargo/config.toml`:
@@ -1532,7 +1533,7 @@ constants. Use `konst = none` to make nothing const.
 ```rust
 // Not a const fn:
 fn is_valid(it: u32) -> bool {
-  return it % 2 == 0;
+    return it % 2 == 0;
 }
 
 #[typekin::integral(konst = read, valid = is_valid)]
@@ -1548,7 +1549,7 @@ const fn ones(it: Even) -> u32 {
 Every declaration takes one of three modes; none needs a new key, and no Cargo feature changes a declaration's mode:
 
 | Mode                      | Selected by       | What it is                                                        |
-| ------------------------- | ----------------- | ----------------------------------------------------------------- |
+|---------------------------|-------------------|-------------------------------------------------------------------|
 | Runtime, stable (default) | nothing           | forwards to `typekin::rt` wherever that costs no stable constness |
 | Runtime, nightly          | `konst = nightly` | everything through `const` runtime traits (`rt_nightly` feature)  |
 | No runtime                | `without = rt`    | the self-contained expansion; names no `typekin::rt` item         |
@@ -1574,7 +1575,7 @@ pub struct Percent(u8);
 pub struct Standalone(u8);
 
 /// Any wrapper over a `u16`, from text.
-fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
+fn parse<T: Nominal<Raw=u16>>(text: &str) -> Option<T> {
     return T::try_construct(text.parse().ok()?).ok();
 }
 

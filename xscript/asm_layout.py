@@ -5,7 +5,7 @@ alone, compared probe by probe after the same normalization the assembly
 tests use.
 
 Run it when an `asm_case_*.rs` is added or the nightly toolchain moves, from
-the repository root: `python3 xscript/asm_layout/check.py`.
+the repository root: `python3 xscript/asm_layout.py`.
 
 It runs the ignored e2e test `test_asm_layout::layout::batched_matches_alone`
 (`machinery/asm.rs`, `compare_layouts`), which builds both layouts for the
@@ -23,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 TARGETS = [
     "aarch64-unknown-linux-gnu",
     "armv7-unknown-linux-gnueabihf",

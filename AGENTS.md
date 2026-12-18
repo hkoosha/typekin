@@ -25,14 +25,15 @@ implementations, ownership, layout, constness, and runtime cost as API behavior.
 
 ## Repository map
 
-The repository is a Cargo workspace of four crates:
+The repository is a Cargo workspace of five crates:
 
 - `typekin/`: the crate users depend on. It re-exports every macro of `typekin-macros`, always `typekin-proof` as
   `typekin::proof`, and, with its `rt` feature (on by default; it enables the optional `typekin-rt` dependency),
   `typekin-rt` as `typekin::rt`. `typekin::prelude` holds the runtime prelude (with `rt`) and the traits `IntKin`,
   `FloatKin`, and `TextKin` (ADR 0041).
-- `typekin-macros/`: the proc-macro crate, with its tests and examples. Every `src/`, `examples/`, `build.rs`, and
-  `Cargo.toml` path below is relative to it. `build.rs` tracks the `TYPEKIN_NO_UNSAFE` kill switch (below).
+- `typekin-examples/`: the unpublished package that owns `examples/` and rejects use as a dependency.
+- `typekin-macros/`: the proc-macro crate and its tests. Every `src/`, `build.rs`, and `Cargo.toml` path below is
+  relative to it. `build.rs` tracks the `TYPEKIN_NO_UNSAFE` kill switch (below).
 - `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, `nightly` for
   const trait methods via `rt_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
   separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
@@ -136,9 +137,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `README.md`: practical public usage documentation. Modify it only when the user explicitly asks to change that README.
 - `PHILOSOPHY.md`: the project's design principles and intentional tradeoffs.
 - `arena/`: investigations and reference material, not the public API contract. It is gitignored.
-- `xscript/`: scripts that ADRs rely on, such as `rt_bench/bench.py` (the measurement gate of ADR 0038),
-  `macro_cost_bench/bench.py` (expansion size and compile time; gate M of ADR 0041), and `asm_layout/check.py` (ADR
-  0040's batched-against-per-case assembly check), and the lanes `rt_gen.sh`, `msrv/check.sh` (downstream consumers on
+- `xscript/`: scripts that ADRs rely on, such as `rt_bench.py` (the measurement gate of ADR 0038),
+  `macro_cost_bench.py` (expansion size and compile time; gate M of ADR 0041), and `asm_layout.py` (ADR
+  0040's batched-against-per-case assembly check), and the lanes `rt_gen.sh`, `msrv.sh` (downstream consumers on
   exactly the `rust-version`, in the default and the no-runtime mode), `compat/mixed.sh` (a graph mixing the three
   modes), and `compat/latest_deps.sh` (the newest compatible dependencies, in a copy).
   `KEEP_UP_TO_DATE_BUT_ALSO_DISABLED.gitlab-ci.DISABLED.yml` holds a pipeline for these lanes, disabled: keep it
@@ -187,13 +188,13 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
     `--timeout`), and it runs the proc macro as last built, so after editing `typekin-macros` run
     `cargo +nightly check -p typekin-macros` and `lsp reload` before trusting it.
   - **A snippet that is in no file yet:** `just expand-one snippet.rs`, `just expand-one --source '…'`, or `-` for stdin
-    (`xscript/expand_one/expand.py`). It compiles the snippet in a scratch crate under `target/typekin-scratch/` that
+    (`xscript/expand_one.py`). It compiles the snippet in a scratch crate under `target/typekin-scratch/` that
     depends on the workspace's `typekin` (with `rt_std`; `--serde` adds `serde` and `rt_serde`) under the `e2e` target's
     crate attributes, and prints rustc's full expansion. `--summary` prints, per generated module, each type's inherent
     items (the type's API and handle, the carrier's helpers), the `use super::*` imports left, and every `__` identifier
     with its count, then the call-site items: the quickest check of the naming and hiding rules. The summary reads
     rustc's pretty print with a small lexer; confirm a surprising line in the full output.
-  - **Does LLVM fold it?** `just asm-probe snippet.rs` (`xscript/asm_probe/probe.py`) builds a snippet of
+  - **Does LLVM fold it?** `just asm-probe snippet.rs` (`xscript/asm_probe.py`) builds a snippet of
     `#[unsafe(no_mangle)] #[inline(never)]` pairs `raw_<name>`/`wrapped_<name>` as objects for the host, AArch64, ARMv7,
     and i686 at opt-levels 1, 2, 3, s, and z (`--targets`, `--levels`) with the assembly fixtures' profile and prints
     instruction counts and whether each pair is equal (`--diff` prints differing listings). It is a probe for deciding,
@@ -1029,6 +1030,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 
 ## Tests and verification
 
+All workspace crates use the same test layout. Declare unit tests under `#[cfg(test)] mod ztests;` in the crate root,
+with `src/ztests/mod.rs` declaring `mod unit;` and `src/ztests/unit/mod.rs` registering the `t_*.rs` files. Integration
+tests live under `src/ztests/e2e/` as a separate Cargo test target. Do not add test files beside production modules.
+
 Test behavior at the layer where it is observable:
 
 - `src/ztests/e2e` is the default home for every test. A behavior a downstream crate can observe is tested there, as a
@@ -1074,7 +1079,7 @@ Test behavior at the layer where it is observable:
   caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
   copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee
   shared across cases (core's `Option::expect` behind the runtime's `fail`) can still be specialized differently batched
-  than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm_layout/check.py` reports as known.
+  than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm_layout.py` reports as known.
   LLVM can still merge identical probes of different cases into an alias or a jump, so each case declares its own types
   and gives its probes distinct bodies; merging is not disabled with compiler flags. Panic locations, anonymous
   constants, and local labels are numbered across the whole crate, so the comparison normalizes labels and relocations.

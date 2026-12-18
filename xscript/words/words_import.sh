@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Adds the words of `xscript/words.txt` that no IntelliJ dictionary under
+# Adds the words of `xscript/words/words.txt` that no IntelliJ dictionary under
 # `.idea/` holds yet to the project dictionary,
 # `.idea/dictionaries/project.xml`, keeping its words sorted. Close the
 # project in IntelliJ first: an open IDE may overwrite the file with the

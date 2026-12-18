@@ -8,9 +8,9 @@ at `--typekin` (default: this repository). Run it once on the commit before
 the change and once on the change, with distinct labels, and compare:
 
     git archive <before> | tar -x -C /tmp/typekin-before
-    python3 xscript/text_bench/bench.py --label before \
+    python3 xscript/text_bench.py --label before \
         --typekin /tmp/typekin-before
-    python3 xscript/text_bench/bench.py --label after
+    python3 xscript/text_bench.py --label after
 
 - `runtime` (binary, release): `try_make` of a 63-byte slug through
   `chars = [ascii_lowercase, ascii_digit, '-']` on a `&'static str` text
@@ -49,7 +49,7 @@ import subprocess
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 
 RUNTIME = r"""#![allow(dead_code, clippy::needless_return)]
 

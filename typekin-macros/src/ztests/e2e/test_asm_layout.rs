@@ -1,7 +1,7 @@
 //! ADR 0040's check that batching the assembly fixture crate changes no
 //! probe: every case built batched and alone, on every target and
 //! opt-level. It builds over 400 crates, so it runs on request, through
-//! `xscript/asm_layout/check.py`, when a case is added or the toolchain
+//! `xscript/asm_layout.py`, when a case is added or the toolchain
 //! moves.
 
 use crate::fx_cross_asm::*;
@@ -18,7 +18,7 @@ mod layout {
     /// then holds in both layouts.
     #[test]
     #[ignore = "builds every case alone on every target and opt-level; run \
-                by xscript/asm_layout/check.py"]
+                by xscript/asm_layout.py"]
     fn batched_matches_alone() {
         let targets = [
             None,

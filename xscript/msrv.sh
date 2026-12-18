@@ -6,13 +6,13 @@
 # (no runtime), the core-only runtime, the runtime with `alloc` and `std`,
 # and the runtime's Serde helpers beside the consumer's own `serde`.
 #
-# Usage: xscript/msrv/check.sh [TOOLCHAIN]   (default: the `rust-version`)
+# Usage: xscript/msrv.sh [TOOLCHAIN]   (default: the `rust-version`)
 # Needs the toolchain installed (`rustup toolchain install 1.97`) and the
 # registry cache filled (it runs offline); it fails, never skips, otherwise.
 set -euo pipefail
 unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
 toolchain="${1:-$msrv}"
 if ! rustup run "$toolchain" rustc --version >/dev/null 2>&1; then

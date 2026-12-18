@@ -11,7 +11,7 @@ from the repository root:
 
     cargo +nightly test --locked --test e2e -- \
         test_rt_asm test_flag_ops_asm test_text_scan_asm
-    python3 xscript/asm_probe_count/count.py \
+    python3 xscript/asm_probe_count.py \
         raw_rescale_written wrapped_rescale_primitive \
         --calls grant_valid
 
@@ -28,7 +28,7 @@ import re
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 LEVELS = ["0", "1", "2", "3", "s", "z"]
 PROBES = [
     "raw_rescale_written",

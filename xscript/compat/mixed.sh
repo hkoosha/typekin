@@ -15,7 +15,8 @@ trap 'rm -rf "$work"' EXIT
 other="$work/other"
 mkdir -p "$other" "$work/graph"
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
-sed -e '/^    "typekin-proof",$/d' \
+sed -e '/^    "typekin-examples",$/d' \
+    -e '/^    "typekin-proof",$/d' \
     -e "s/\"=\?$version\"/\"0.0.0-compat\"/g" \
     -e "s|path = \"typekin-proof\"|path = \"$root/typekin-proof\"|" \
     "$root/Cargo.toml" > "$other/Cargo.toml"

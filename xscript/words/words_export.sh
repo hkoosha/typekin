@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Collects the custom words added to IntelliJ's spell-checker dictionaries
 # (every `<w>word</w>` under `.idea/`, e.g. `.idea/dictionaries/*.xml`) into
-# `xscript/words.txt`, sorted and without duplicates.
+# `xscript/words/words.txt`, sorted and without duplicates.
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-words_file="$root/xscript/words.txt"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+words_file="$root/xscript/words/words.txt"
 
 idea_words() {
     if (($# == 0)); then

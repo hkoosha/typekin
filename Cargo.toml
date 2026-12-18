@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "typekin",
+    "typekin-examples",
     "typekin-macros",
     "typekin-proof",
     "typekin-rt",

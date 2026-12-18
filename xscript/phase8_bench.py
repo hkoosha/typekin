@@ -18,7 +18,7 @@ the commit before and the commit after it:
 
     git archive cf7f0a0 | tar -x -C /tmp/typekin-before
     git archive 0720b2a | tar -x -C /tmp/typekin-after
-    python3 xscript/phase8_bench/bench.py --runs 5 \
+    python3 xscript/phase8_bench.py --runs 5 \
         --typekin before=/tmp/typekin-before \
         --typekin after=/tmp/typekin-after --typekin current=.
 
@@ -59,7 +59,7 @@ import subprocess
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 COUNT = 100
 GROUPS = ["core_wrapping", "core_saturating", "core_overflowing", "core_strict"]
 ALL_GROUPS = "[" + ", ".join(GROUPS) + "]"

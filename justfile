@@ -8,7 +8,7 @@ set shell := ["bash", "-e", "-u", "-o", "pipefail", "-c"]
 baseline := "nightly-2026-12-14"
 nightly := env("TYPEKIN_NIGHTLY", "nightly")
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
-macros := "typekin-macros"
+examples := "typekin-examples/examples"
 export RUST_BACKTRACE := 'full'
 # export RUSTFLAGS := '-Zmacro-backtrace'
 
@@ -33,11 +33,11 @@ init:
 
 [group("ungroup")]
 words-export:
-  xscript/words_export.sh
+  xscript/words/words_export.sh
 
 [group("ungroup")]
 words-import:
-  xscript/words_import.sh
+  xscript/words/words_import.sh
 
 # ==============================================================================
 
@@ -101,13 +101,13 @@ test-miri *what:
 
 [group("test")]
 msrv:
-  xscript/msrv/check.sh
+  xscript/msrv.sh
 
 # Compares a snippet's `raw_*`/`wrapped_*` probe pairs in assembly per target
-# and opt-level, compiled as objects (`xscript/asm_probe/probe.py`).
+# and opt-level, compiled as objects (`xscript/asm_probe.py`).
 [group("test")]
 asm-probe *args:
-  python3 xscript/asm_probe/probe.py "$@"
+  python3 xscript/asm_probe.py "$@"
 
 
 # ==============================================================================
@@ -136,7 +136,7 @@ compat-latest-deps:
 
 [group("build")]
 expand-one *args:
-  python3 xscript/expand_one/expand.py "$@"
+  python3 xscript/expand_one.py "$@"
 
 [group("build")]
 expand it='': (z-expand it) fmt-rust
@@ -173,27 +173,27 @@ z-expand it:
 [group("z")]
 z-expand-files out sources:
   expandem --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
-  for file in '{{ out }}/{{ macros }}/examples/'*'.rs'; do \
+  for file in '{{ out }}/{{ examples }}/'*'.rs'; do \
     name="$(basename "$file")"; \
     { printf '%s\n' \
         '// Expanded by `just expand`: generated code as source, which lints' \
         '// typekin'"'"'s macro output is exempt from would otherwise reach.' \
         '#![allow(clippy::all, unused, non_shorthand_field_patterns)]'; \
-      sed -E 's/[[:blank:]]+$//' "$file"; } > "{{ macros }}/examples/${name%.rs}_exp.rs"; \
+      sed -E 's/[[:blank:]]+$//' "$file"; } > "{{ examples }}/${name%.rs}_exp.rs"; \
     rm "$file"; done
 
 [group("z")]
 z-expand-get-paths it:
   if [[ -z '{{ it }}' ]]; then \
-      sources=''; for file in '{{ macros }}/examples/'*'.rs'; do \
+      sources=''; for file in '{{ examples }}/'*'.rs'; do \
         case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
   else \
-      sources=''; for file in '{{ macros }}/examples/'*'{{ it }}'*'.rs' ; do \
+      sources=''; for file in '{{ examples }}/'*'{{ it }}'*'.rs' ; do \
         case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; fi; \
   printf '%s' "$sources"
 
 [group("z")]
 z-new it:
   file="$(printf '%s' '{{ it }}' | tr '-' '_')"; \
-  printf 'fn main(){}\n' > "{{ macros }}/examples/my_$file.rs"; \
-  printf 'fn main(){}\n' > "{{ macros }}/examples/my_${file}_exp.rs"
+  printf 'fn main(){}\n' > "{{ examples }}/my_$file.rs"; \
+  printf 'fn main(){}\n' > "{{ examples }}/my_${file}_exp.rs"
