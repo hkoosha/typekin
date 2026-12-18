@@ -108,22 +108,22 @@ got smaller and faster to check, so the default flips.
 | within100  | 11416105 / 6359766 | 0.885 / 0.598        | 2.591 / 1.693 |
 | integer13  | 830002 / 426130    | 0.067 / 0.042        | 0.189 / 0.128 |
 
-With final placement, same toolchain and commands, `without = rt` first and the runtime second. The runtime still
-reduces expansion size, expansion time and check time on all nine workloads. The benefit is smaller than before
-placement: the default now also emits stable const methods and the overrides needed for assembly parity. The smallest
-check-time difference, 30 ms for 100 text declarations, is not a guarantee for individual builds.
+With final placement, the same commands on `rustc 1.102.0-nightly (781473635 2026-12-17)`, `without = rt` first and
+the runtime second. The runtime still reduces expansion size, expansion time and check time on all nine workloads.
+The benefit is smaller than before placement: the default now also emits stable const methods and the overrides needed
+for assembly parity. The 33 ms check-time difference for 100 text declarations is not a guarantee for individual builds.
 
 | Workload   | Expanded bytes     | `macro_expand_crate` | Check wall    |
 | ---------- | ------------------ | -------------------- | ------------- |
-| u32v100    | 10364457 / 7626813 | 0.778 / 0.617        | 2.329 / 1.803 |
-| int100     | 7420479 / 4834229  | 0.580 / 0.416        | 1.787 / 1.252 |
-| float100   | 6638213 / 4905823  | 0.536 / 0.433        | 1.633 / 1.256 |
-| bitflag100 | 6843547 / 5169467  | 0.481 / 0.392        | 1.782 / 1.333 |
-| text100    | 2663984 / 2475874  | 0.202 / 0.192        | 0.559 / 0.529 |
-| friend100  | 10403942 / 7677478 | 0.786 / 0.623        | 2.321 / 1.806 |
-| hole100    | 10017523 / 7118205 | 0.782 / 0.608        | 2.295 / 1.741 |
-| within100  | 10986385 / 9529779 | 0.835 / 0.758        | 2.550 / 2.274 |
-| integer13  | 809863 / 669289    | 0.066 / 0.058        | 0.187 / 0.168 |
+| u32v100    | 10364457 / 7626813 | 0.773 / 0.617        | 2.329 / 1.807 |
+| int100     | 7420479 / 4834229  | 0.577 / 0.418        | 1.793 / 1.255 |
+| float100   | 6638213 / 4905823  | 0.538 / 0.438        | 1.620 / 1.266 |
+| bitflag100 | 6843547 / 5169467  | 0.479 / 0.391        | 1.786 / 1.330 |
+| text100    | 2663984 / 2475874  | 0.202 / 0.193        | 0.572 / 0.539 |
+| friend100  | 10403942 / 7677478 | 0.795 / 0.637        | 2.412 / 1.870 |
+| hole100    | 10017523 / 7118205 | 0.789 / 0.613        | 2.356 / 1.764 |
+| within100  | 10986385 / 9529779 | 0.836 / 0.754        | 2.540 / 2.268 |
+| integer13  | 809863 / 669289    | 0.066 / 0.057        | 0.186 / 0.168 |
 
 ## Rejected alternatives
 
