@@ -20,6 +20,9 @@ mod page_header {
     #[derive_const(::core::cmp::Ord)]
     pub(super) struct PageHeader(u32);
 
+    #[doc(hidden)]
+    pub struct PageHeaderItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -33,8 +36,6 @@ mod page_header {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
         if !(size_of::<PageHeader>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
         };
@@ -43,15 +44,15 @@ mod page_header {
         };
         {
             const fn copy<T: Copy>() {}
-            copy::<PageData>();
+            copy::<super::PageData>();
         }
         {
             const fn copy<T: Copy>() {}
-            copy::<PageId>();
+            copy::<super::PageId>();
         }
         {
             const fn copy<T: Copy>() {}
-            copy::<PageState>();
+            copy::<super::PageState>();
         }
         const trait Seal {
             fn conv_page_header(self) -> u32;
@@ -63,7 +64,7 @@ mod page_header {
                 Self: Sized,
             {
                 let raw = <Self as Seal>::conv_page_header(self);
-                return PageHeader::_or_panic(raw);
+                return PageHeaderItems::or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<PageHeader, u32>
@@ -71,7 +72,7 @@ mod page_header {
                 Self: Sized,
             {
                 let raw = <Self as Seal>::conv_page_header(self);
-                return PageHeader::_try_make(raw);
+                return PageHeaderItems::try_make_friend(raw);
             }
         }
         const trait _Math: [const] Seal {}
@@ -83,37 +84,37 @@ mod page_header {
                 return Self::raw(self);
             }
         }
-        const impl Seal for PageData {
+        const impl Seal for super::PageData {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
-                return PageData::to_header(self);
+                return super::PageData::to_header(self);
             }
         }
-        const impl Bit for PageData {}
-        const impl Make for PageData {}
-        const impl _Math for PageData {}
-        const impl _Rel for PageData {}
+        const impl Bit for super::PageData {}
+        const impl Make for super::PageData {}
+        const impl _Math for super::PageData {}
+        const impl _Rel for super::PageData {}
         const impl Make for PageHeader {}
-        const impl Seal for PageId {
+        const impl Seal for super::PageId {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
-                return id_to_header(self);
+                return super::id_to_header(self);
             }
         }
-        const impl Bit for PageId {}
-        const impl Make for PageId {}
-        const impl _Math for PageId {}
-        const impl _Rel for PageId {}
-        const impl Seal for PageState {
+        const impl Bit for super::PageId {}
+        const impl Make for super::PageId {}
+        const impl _Math for super::PageId {}
+        const impl _Rel for super::PageId {}
+        const impl Seal for super::PageState {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
-                return state_to_header(self);
+                return super::state_to_header(self);
             }
         }
-        const impl Bit for PageState {}
-        const impl Make for PageState {}
-        const impl _Math for PageState {}
-        const impl _Rel for PageState {}
+        const impl Bit for super::PageState {}
+        const impl Make for super::PageState {}
+        const impl _Math for super::PageState {}
+        const impl _Rel for super::PageState {}
         const impl Seal for u16 {
             #[inline(always)]
             fn conv_page_header(self) -> u32 {
@@ -287,7 +288,9 @@ mod page_header {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).isqrt());
+                return PageHeaderItems::result_or_panic(
+                    Self::raw(self).isqrt(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -349,7 +352,9 @@ mod page_header {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return PageHeaderItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -357,29 +362,35 @@ mod page_header {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return PageHeaderItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return PageHeaderItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return PageHeaderItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -389,7 +400,7 @@ mod page_header {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -399,7 +410,7 @@ mod page_header {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -426,37 +437,51 @@ mod page_header {
             #[must_use]
             #[inline(always)]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return PageHeaderItems::result_or_panic(
+                    Self::raw(self).to_be(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return PageHeaderItems::result_or_panic(
+                    Self::raw(self).to_le(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_be(Self::raw(value)));
+                return PageHeaderItems::result_or_panic(u32::from_be(
+                    Self::raw(value),
+                ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_le(Self::raw(value)));
+                return PageHeaderItems::result_or_panic(u32::from_le(
+                    Self::raw(value),
+                ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_ne_bytes(bytes));
+                return PageHeaderItems::result_or_panic(u32::from_ne_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_be_bytes(bytes));
+                return PageHeaderItems::result_or_panic(u32::from_be_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_le_bytes(bytes));
+                return PageHeaderItems::result_or_panic(u32::from_le_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
@@ -473,7 +498,7 @@ mod page_header {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -484,7 +509,7 @@ mod page_header {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -496,7 +521,7 @@ mod page_header {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -508,7 +533,7 @@ mod page_header {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -519,7 +544,7 @@ mod page_header {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -529,7 +554,7 @@ mod page_header {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
@@ -540,7 +565,9 @@ mod page_header {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return PageHeaderItems::result_or_panic(
+                    Self::raw(self).pow(exp),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -559,7 +586,7 @@ mod page_header {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -567,7 +594,7 @@ mod page_header {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -578,7 +605,7 @@ mod page_header {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -594,7 +621,7 @@ mod page_header {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -605,7 +632,7 @@ mod page_header {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageHeaderItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -618,7 +645,7 @@ mod page_header {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -631,7 +658,7 @@ mod page_header {
             ) -> (Self, bool) {
                 let (value, carry) =
                     Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
+                return (PageHeaderItems::result_or_panic(value), carry);
             }
             #[must_use]
             #[inline(always)]
@@ -642,7 +669,7 @@ mod page_header {
             ) -> (Self, bool) {
                 let (value, borrow) =
                     Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
+                return (PageHeaderItems::result_or_panic(value), borrow);
             }
             #[must_use]
             #[inline(always)]
@@ -654,8 +681,8 @@ mod page_header {
                 let (low, high) = Self::raw(self)
                     .carrying_mul(Self::raw(rhs), Self::raw(carry));
                 return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
+                    PageHeaderItems::result_or_panic(low),
+                    PageHeaderItems::result_or_panic(high),
                 );
             }
             #[must_use]
@@ -672,8 +699,8 @@ mod page_header {
                     Self::raw(add),
                 );
                 return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
+                    PageHeaderItems::result_or_panic(low),
+                    PageHeaderItems::result_or_panic(high),
                 );
             }
             #[must_use]
@@ -739,7 +766,7 @@ mod page_header {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shl(rhs) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -751,7 +778,7 @@ mod page_header {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shr(rhs) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -775,7 +802,7 @@ mod page_header {
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> PageHeader {
-                return Self::_or_panic(it);
+                return PageHeaderItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -952,42 +979,32 @@ mod page_header {
                     Err(())
                 };
             }
-            pub const MIN: Self = Self(u32::MIN);
-            pub const MAX: Self = Self(u32::MAX);
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
+                return Ok(PageHeaderItems::or_panic(it));
+            }
+        }
+        impl PageHeaderItems {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: u32) -> PageHeader {
+                return PageHeader(it);
+            }
+            #[inline(always)]
+            pub(self) const fn try_make_friend(
+                it: u32
+            ) -> Result<PageHeader, u32> {
+                return Ok(PageHeaderItems::or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u32) -> Self {
-                return Self(it);
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967295u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u32) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn result_or_panic(value: u32) -> PageHeader {
+                return PageHeader(value);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _result_or_panic(value: u32) -> Self {
-                return Self(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: u32) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn make(value: u32) -> Option<PageHeader> {
+                return Some(PageHeader(value));
             }
         }
         impl PageHeader {
@@ -1028,6 +1045,14 @@ mod page_header {
                     as u32;
             }
         }
+        impl typekin::proof::IntKin for PageHeader {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                    .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
+                    .with_declaration(6183793203498636504u64);
+                unsafe { domain.vouched() }
+            };
+        }
         impl AsRef<u32> for PageHeader {
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
@@ -1040,7 +1065,7 @@ mod page_header {
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u32 as core::str::FromStr>::from_str(source)
                 {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         return Err(());
                     }
@@ -1187,7 +1212,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 let value = lhs + rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1199,7 +1224,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -1239,7 +1264,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 let value = lhs + rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1251,51 +1276,51 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
         }
-        const impl core::ops::Add<PageData> for PageHeader
+        const impl core::ops::Add<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) -> Self::Output {
-                return <PageData as AddRhs>::add(self, rhs);
+                return <super::PageData as AddRhs>::add(self, rhs);
             }
         }
-        const impl core::ops::Add<PageId> for PageHeader
+        const impl core::ops::Add<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) -> Self::Output {
-                return <PageId as AddRhs>::add(self, rhs);
+                return <super::PageId as AddRhs>::add(self, rhs);
             }
         }
-        const impl core::ops::Add<PageState> for PageHeader
+        const impl core::ops::Add<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) -> Self::Output {
-                return <PageState as AddRhs>::add(self, rhs);
+                return <super::PageState as AddRhs>::add(self, rhs);
             }
         }
         const impl core::ops::Add<u32> for PageHeader
@@ -1312,41 +1337,41 @@ mod page_header {
                 return <u32 as AddRhs>::add(self, rhs);
             }
         }
-        const impl core::ops::AddAssign<PageData> for PageHeader
+        const impl core::ops::AddAssign<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) {
                 *self = *self + rhs;
             }
         }
-        const impl core::ops::AddAssign<PageId> for PageHeader
+        const impl core::ops::AddAssign<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) {
                 *self = *self + rhs;
             }
         }
-        const impl core::ops::AddAssign<PageState> for PageHeader
+        const impl core::ops::AddAssign<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) {
                 *self = *self + rhs;
             }
@@ -1375,7 +1400,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 let value = lhs - rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1387,7 +1412,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -1427,7 +1452,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 let value = lhs - rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1439,51 +1464,51 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
         }
-        const impl core::ops::Sub<PageData> for PageHeader
+        const impl core::ops::Sub<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) -> Self::Output {
-                return <PageData as SubRhs>::sub(self, rhs);
+                return <super::PageData as SubRhs>::sub(self, rhs);
             }
         }
-        const impl core::ops::Sub<PageId> for PageHeader
+        const impl core::ops::Sub<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) -> Self::Output {
-                return <PageId as SubRhs>::sub(self, rhs);
+                return <super::PageId as SubRhs>::sub(self, rhs);
             }
         }
-        const impl core::ops::Sub<PageState> for PageHeader
+        const impl core::ops::Sub<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) -> Self::Output {
-                return <PageState as SubRhs>::sub(self, rhs);
+                return <super::PageState as SubRhs>::sub(self, rhs);
             }
         }
         const impl core::ops::Sub<u32> for PageHeader
@@ -1500,41 +1525,41 @@ mod page_header {
                 return <u32 as SubRhs>::sub(self, rhs);
             }
         }
-        const impl core::ops::SubAssign<PageData> for PageHeader
+        const impl core::ops::SubAssign<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) {
                 *self = *self - rhs;
             }
         }
-        const impl core::ops::SubAssign<PageId> for PageHeader
+        const impl core::ops::SubAssign<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) {
                 *self = *self - rhs;
             }
         }
-        const impl core::ops::SubAssign<PageState> for PageHeader
+        const impl core::ops::SubAssign<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) {
                 *self = *self - rhs;
             }
@@ -1563,7 +1588,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 let value = lhs * rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1575,7 +1600,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -1615,7 +1640,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 let value = lhs * rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1627,51 +1652,51 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
         }
-        const impl core::ops::Mul<PageData> for PageHeader
+        const impl core::ops::Mul<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) -> Self::Output {
-                return <PageData as MulRhs>::mul(self, rhs);
+                return <super::PageData as MulRhs>::mul(self, rhs);
             }
         }
-        const impl core::ops::Mul<PageId> for PageHeader
+        const impl core::ops::Mul<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) -> Self::Output {
-                return <PageId as MulRhs>::mul(self, rhs);
+                return <super::PageId as MulRhs>::mul(self, rhs);
             }
         }
-        const impl core::ops::Mul<PageState> for PageHeader
+        const impl core::ops::Mul<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) -> Self::Output {
-                return <PageState as MulRhs>::mul(self, rhs);
+                return <super::PageState as MulRhs>::mul(self, rhs);
             }
         }
         const impl core::ops::Mul<u32> for PageHeader
@@ -1688,41 +1713,41 @@ mod page_header {
                 return <u32 as MulRhs>::mul(self, rhs);
             }
         }
-        const impl core::ops::MulAssign<PageData> for PageHeader
+        const impl core::ops::MulAssign<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) {
                 *self = *self * rhs;
             }
         }
-        const impl core::ops::MulAssign<PageId> for PageHeader
+        const impl core::ops::MulAssign<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) {
                 *self = *self * rhs;
             }
         }
-        const impl core::ops::MulAssign<PageState> for PageHeader
+        const impl core::ops::MulAssign<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) {
                 *self = *self * rhs;
             }
@@ -1751,7 +1776,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 let value = lhs / rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1763,7 +1788,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -1803,7 +1828,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 let value = lhs / rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1815,51 +1840,51 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
         }
-        const impl core::ops::Div<PageData> for PageHeader
+        const impl core::ops::Div<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) -> Self::Output {
-                return <PageData as DivRhs>::div(self, rhs);
+                return <super::PageData as DivRhs>::div(self, rhs);
             }
         }
-        const impl core::ops::Div<PageId> for PageHeader
+        const impl core::ops::Div<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) -> Self::Output {
-                return <PageId as DivRhs>::div(self, rhs);
+                return <super::PageId as DivRhs>::div(self, rhs);
             }
         }
-        const impl core::ops::Div<PageState> for PageHeader
+        const impl core::ops::Div<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) -> Self::Output {
-                return <PageState as DivRhs>::div(self, rhs);
+                return <super::PageState as DivRhs>::div(self, rhs);
             }
         }
         const impl core::ops::Div<u32> for PageHeader
@@ -1876,41 +1901,41 @@ mod page_header {
                 return <u32 as DivRhs>::div(self, rhs);
             }
         }
-        const impl core::ops::DivAssign<PageData> for PageHeader
+        const impl core::ops::DivAssign<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) {
                 *self = *self / rhs;
             }
         }
-        const impl core::ops::DivAssign<PageId> for PageHeader
+        const impl core::ops::DivAssign<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) {
                 *self = *self / rhs;
             }
         }
-        const impl core::ops::DivAssign<PageState> for PageHeader
+        const impl core::ops::DivAssign<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) {
                 *self = *self / rhs;
             }
@@ -1939,7 +1964,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 let value = lhs % rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -1951,7 +1976,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
@@ -1991,7 +2016,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 let value = lhs % rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
             type Value = PageHeader;
@@ -2003,51 +2028,51 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => PageHeader::_make(value),
+                    Some(value) => PageHeaderItems::make(value),
                     None => None,
                 };
             }
         }
-        const impl core::ops::Rem<PageData> for PageHeader
+        const impl core::ops::Rem<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) -> Self::Output {
-                return <PageData as RemRhs>::rem(self, rhs);
+                return <super::PageData as RemRhs>::rem(self, rhs);
             }
         }
-        const impl core::ops::Rem<PageId> for PageHeader
+        const impl core::ops::Rem<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) -> Self::Output {
-                return <PageId as RemRhs>::rem(self, rhs);
+                return <super::PageId as RemRhs>::rem(self, rhs);
             }
         }
-        const impl core::ops::Rem<PageState> for PageHeader
+        const impl core::ops::Rem<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) -> Self::Output {
-                return <PageState as RemRhs>::rem(self, rhs);
+                return <super::PageState as RemRhs>::rem(self, rhs);
             }
         }
         const impl core::ops::Rem<u32> for PageHeader
@@ -2064,41 +2089,41 @@ mod page_header {
                 return <u32 as RemRhs>::rem(self, rhs);
             }
         }
-        const impl core::ops::RemAssign<PageData> for PageHeader
+        const impl core::ops::RemAssign<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) {
                 *self = *self % rhs;
             }
         }
-        const impl core::ops::RemAssign<PageId> for PageHeader
+        const impl core::ops::RemAssign<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) {
                 *self = *self % rhs;
             }
         }
-        const impl core::ops::RemAssign<PageState> for PageHeader
+        const impl core::ops::RemAssign<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) {
                 *self = *self % rhs;
             }
@@ -2126,7 +2151,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 let value = lhs & rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
         }
@@ -2162,47 +2187,47 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 let value = lhs & rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
         }
-        const impl core::ops::BitAnd<PageData> for PageHeader
+        const impl core::ops::BitAnd<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
                 self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) -> Self::Output {
-                return <PageData as BitAndRhs>::bitand(self, rhs);
+                return <super::PageData as BitAndRhs>::bitand(self, rhs);
             }
         }
-        const impl core::ops::BitAnd<PageId> for PageHeader
+        const impl core::ops::BitAnd<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
                 self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) -> Self::Output {
-                return <PageId as BitAndRhs>::bitand(self, rhs);
+                return <super::PageId as BitAndRhs>::bitand(self, rhs);
             }
         }
-        const impl core::ops::BitAnd<PageState> for PageHeader
+        const impl core::ops::BitAnd<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitand(
                 self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) -> Self::Output {
-                return <PageState as BitAndRhs>::bitand(self, rhs);
+                return <super::PageState as BitAndRhs>::bitand(self, rhs);
             }
         }
         const impl core::ops::BitAnd<u32> for PageHeader
@@ -2218,38 +2243,38 @@ mod page_header {
                 return <u32 as BitAndRhs>::bitand(self, rhs);
             }
         }
-        const impl core::ops::BitAndAssign<PageData> for PageHeader
+        const impl core::ops::BitAndAssign<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) {
                 *self = *self & rhs;
             }
         }
-        const impl core::ops::BitAndAssign<PageId> for PageHeader
+        const impl core::ops::BitAndAssign<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) {
                 *self = *self & rhs;
             }
         }
-        const impl core::ops::BitAndAssign<PageState> for PageHeader
+        const impl core::ops::BitAndAssign<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) {
                 *self = *self & rhs;
             }
@@ -2276,7 +2301,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 let value = lhs | rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
         }
@@ -2312,47 +2337,47 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 let value = lhs | rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
         }
-        const impl core::ops::BitOr<PageData> for PageHeader
+        const impl core::ops::BitOr<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
                 self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) -> Self::Output {
-                return <PageData as BitOrRhs>::bitor(self, rhs);
+                return <super::PageData as BitOrRhs>::bitor(self, rhs);
             }
         }
-        const impl core::ops::BitOr<PageId> for PageHeader
+        const impl core::ops::BitOr<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
                 self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) -> Self::Output {
-                return <PageId as BitOrRhs>::bitor(self, rhs);
+                return <super::PageId as BitOrRhs>::bitor(self, rhs);
             }
         }
-        const impl core::ops::BitOr<PageState> for PageHeader
+        const impl core::ops::BitOr<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitor(
                 self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) -> Self::Output {
-                return <PageState as BitOrRhs>::bitor(self, rhs);
+                return <super::PageState as BitOrRhs>::bitor(self, rhs);
             }
         }
         const impl core::ops::BitOr<u32> for PageHeader
@@ -2368,38 +2393,38 @@ mod page_header {
                 return <u32 as BitOrRhs>::bitor(self, rhs);
             }
         }
-        const impl core::ops::BitOrAssign<PageData> for PageHeader
+        const impl core::ops::BitOrAssign<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) {
                 *self = *self | rhs;
             }
         }
-        const impl core::ops::BitOrAssign<PageId> for PageHeader
+        const impl core::ops::BitOrAssign<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) {
                 *self = *self | rhs;
             }
         }
-        const impl core::ops::BitOrAssign<PageState> for PageHeader
+        const impl core::ops::BitOrAssign<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) {
                 *self = *self | rhs;
             }
@@ -2426,7 +2451,7 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = PageHeader::raw(rhs);
                 let value = lhs ^ rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
         }
@@ -2462,47 +2487,47 @@ mod page_header {
                 let lhs = PageHeader::raw(lhs);
                 let rhs = Seal::conv_page_header(rhs);
                 let value = lhs ^ rhs;
-                let value = PageHeader::_or_panic(value);
+                let value = PageHeaderItems::or_panic(value);
                 return value;
             }
         }
-        const impl core::ops::BitXor<PageData> for PageHeader
+        const impl core::ops::BitXor<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
                 self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) -> Self::Output {
-                return <PageData as BitXorRhs>::bitxor(self, rhs);
+                return <super::PageData as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        const impl core::ops::BitXor<PageId> for PageHeader
+        const impl core::ops::BitXor<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
                 self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) -> Self::Output {
-                return <PageId as BitXorRhs>::bitxor(self, rhs);
+                return <super::PageId as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        const impl core::ops::BitXor<PageState> for PageHeader
+        const impl core::ops::BitXor<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             type Output = PageHeader;
             #[inline(always)]
             fn bitxor(
                 self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) -> Self::Output {
-                return <PageState as BitXorRhs>::bitxor(self, rhs);
+                return <super::PageState as BitXorRhs>::bitxor(self, rhs);
             }
         }
         const impl core::ops::BitXor<u32> for PageHeader
@@ -2518,38 +2543,38 @@ mod page_header {
                 return <u32 as BitXorRhs>::bitxor(self, rhs);
             }
         }
-        const impl core::ops::BitXorAssign<PageData> for PageHeader
+        const impl core::ops::BitXorAssign<super::PageData> for PageHeader
         where
-            PageData: [const] Seal + [const] core::marker::Destruct,
+            super::PageData: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: PageData,
+                rhs: super::PageData,
             ) {
                 *self = *self ^ rhs;
             }
         }
-        const impl core::ops::BitXorAssign<PageId> for PageHeader
+        const impl core::ops::BitXorAssign<super::PageId> for PageHeader
         where
-            PageId: [const] Seal + [const] core::marker::Destruct,
+            super::PageId: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: super::PageId,
             ) {
                 *self = *self ^ rhs;
             }
         }
-        const impl core::ops::BitXorAssign<PageState> for PageHeader
+        const impl core::ops::BitXorAssign<super::PageState> for PageHeader
         where
-            PageState: [const] Seal + [const] core::marker::Destruct,
+            super::PageState: [const] Seal + [const] core::marker::Destruct,
         {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: PageState,
+                rhs: super::PageState,
             ) {
                 *self = *self ^ rhs;
             }
@@ -2576,7 +2601,7 @@ mod page_header {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return PageHeaderItems::or_panic(value);
             }
         }
         const impl core::ops::ShlAssign<u32> for PageHeader {
@@ -2599,7 +2624,7 @@ mod page_header {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return PageHeaderItems::or_panic(value);
             }
         }
         const impl core::ops::ShrAssign<u32> for PageHeader {
@@ -2618,7 +2643,7 @@ mod page_header {
             fn not(self) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = !lhs;
-                return Self::_or_panic(value);
+                return PageHeaderItems::or_panic(value);
             }
         }
         impl core::fmt::Binary for PageHeader {
@@ -2661,45 +2686,45 @@ mod page_header {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        const impl PartialEq<PageData> for PageHeader
+        const impl PartialEq<super::PageData> for PageHeader
         where
-            PageData: Copy,
+            super::PageData: Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &PageData,
+                rhs: &super::PageData,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <PageData as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageData as Seal>::conv_page_header(*rhs);
                 return lhs == rhs;
             }
         }
-        const impl PartialEq<PageId> for PageHeader
+        const impl PartialEq<super::PageId> for PageHeader
         where
-            PageId: Copy,
+            super::PageId: Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &PageId,
+                rhs: &super::PageId,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <PageId as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageId as Seal>::conv_page_header(*rhs);
                 return lhs == rhs;
             }
         }
-        const impl PartialEq<PageState> for PageHeader
+        const impl PartialEq<super::PageState> for PageHeader
         where
-            PageState: Copy,
+            super::PageState: Copy,
         {
             #[inline(always)]
             fn eq(
                 &self,
-                rhs: &PageState,
+                rhs: &super::PageState,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <PageState as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageState as Seal>::conv_page_header(*rhs);
                 return lhs == rhs;
             }
         }
@@ -2717,142 +2742,142 @@ mod page_header {
                 return lhs == rhs;
             }
         }
-        const impl PartialOrd<PageData> for PageHeader
+        const impl PartialOrd<super::PageData> for PageHeader
         where
-            PageData: Copy,
+            super::PageData: Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &PageData,
+                rhs: &super::PageData,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <PageData as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageData as Seal>::conv_page_header(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &PageData,
+                rhs: &super::PageData,
             ) -> bool {
                 return Self::raw(*self)
-                    < <PageData as Seal>::conv_page_header(*rhs);
+                    < <super::PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &PageData,
+                rhs: &super::PageData,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <PageData as Seal>::conv_page_header(*rhs);
+                    <= <super::PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &PageData,
+                rhs: &super::PageData,
             ) -> bool {
                 return Self::raw(*self)
-                    > <PageData as Seal>::conv_page_header(*rhs);
+                    > <super::PageData as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &PageData,
+                rhs: &super::PageData,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <PageData as Seal>::conv_page_header(*rhs);
+                    >= <super::PageData as Seal>::conv_page_header(*rhs);
             }
         }
-        const impl PartialOrd<PageId> for PageHeader
+        const impl PartialOrd<super::PageId> for PageHeader
         where
-            PageId: Copy,
+            super::PageId: Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &PageId,
+                rhs: &super::PageId,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <PageId as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageId as Seal>::conv_page_header(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &PageId,
+                rhs: &super::PageId,
             ) -> bool {
                 return Self::raw(*self)
-                    < <PageId as Seal>::conv_page_header(*rhs);
+                    < <super::PageId as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &PageId,
+                rhs: &super::PageId,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <PageId as Seal>::conv_page_header(*rhs);
+                    <= <super::PageId as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &PageId,
+                rhs: &super::PageId,
             ) -> bool {
                 return Self::raw(*self)
-                    > <PageId as Seal>::conv_page_header(*rhs);
+                    > <super::PageId as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &PageId,
+                rhs: &super::PageId,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <PageId as Seal>::conv_page_header(*rhs);
+                    >= <super::PageId as Seal>::conv_page_header(*rhs);
             }
         }
-        const impl PartialOrd<PageState> for PageHeader
+        const impl PartialOrd<super::PageState> for PageHeader
         where
-            PageState: Copy,
+            super::PageState: Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
-                rhs: &PageState,
+                rhs: &super::PageState,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <PageState as Seal>::conv_page_header(*rhs);
+                let rhs = <super::PageState as Seal>::conv_page_header(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
             fn lt(
                 &self,
-                rhs: &PageState,
+                rhs: &super::PageState,
             ) -> bool {
                 return Self::raw(*self)
-                    < <PageState as Seal>::conv_page_header(*rhs);
+                    < <super::PageState as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn le(
                 &self,
-                rhs: &PageState,
+                rhs: &super::PageState,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <PageState as Seal>::conv_page_header(*rhs);
+                    <= <super::PageState as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn gt(
                 &self,
-                rhs: &PageState,
+                rhs: &super::PageState,
             ) -> bool {
                 return Self::raw(*self)
-                    > <PageState as Seal>::conv_page_header(*rhs);
+                    > <super::PageState as Seal>::conv_page_header(*rhs);
             }
             #[inline(always)]
             fn ge(
                 &self,
-                rhs: &PageState,
+                rhs: &super::PageState,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <PageState as Seal>::conv_page_header(*rhs);
+                    >= <super::PageState as Seal>::conv_page_header(*rhs);
             }
         }
         const impl PartialOrd<u32> for PageHeader
@@ -2901,10 +2926,6 @@ mod page_header {
                     >= <u32 as Seal>::conv_page_header(*rhs);
             }
         }
-        impl typekin::proof::Published for PageHeader {
-            type Trust = typekin::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::proof::Vouched for PageHeader {}
     };
 }
 #[allow(unused_imports)]

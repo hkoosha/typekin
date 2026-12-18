@@ -4,6 +4,8 @@
 //! Saturating arithmetic stops at the ends of the domain, not of the
 //! primitive: no result is ever rejected, so no operator panics on one.
 
+use typekin::prelude::*;
+
 #[doc(hidden)]
 mod volume {
     #[repr(transparent)]
@@ -17,6 +19,9 @@ mod volume {
     )]
     #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
     pub(super) struct Volume(VolumeStorage);
+
+    #[doc(hidden)]
+    pub struct VolumeItems;
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -134,7 +139,7 @@ mod volume {
     impl VolumeStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (1 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -150,7 +155,11 @@ mod volume {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Volume::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_1869cced74f175d0();
+                            const _: () = ::core::assert!(
+                                <Volume as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 1759162449706186192u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -170,7 +179,11 @@ mod volume {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Volume::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_1869cced74f175d0();
+                        const _: () = ::core::assert!(
+                            <Volume as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 1759162449706186192u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -188,12 +201,6 @@ mod volume {
     }
     #[allow(unused_imports)]
     pub(crate) use volume;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Volume {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_1869cced74f175d0(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -207,167 +214,38 @@ mod volume {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Volume>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Volume>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_volume(self) -> u8;
-        }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Volume
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_volume(self);
-                return Volume::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Volume, u8>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_volume(self);
-                return Volume::_try_make(raw);
-            }
-        }
-        impl Seal for Volume {
-            #[inline(always)]
-            fn conv_volume(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Volume {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Volume,
-                rhs: Self,
-            ) -> Self::Output;
+        typekin::rt::assert_layout::<Volume, u8>();
+        pub struct Token;
 
-            type Value;
-            fn checked_add(
-                lhs: Volume,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Volume {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Volume,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Volume,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Volume,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Volume,
-                rhs: Self,
-            ) -> Option<Self::Value>;
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Volume,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Volume,
-                rhs: Self,
-            ) -> Option<Self::Value>;
-        }
-        impl Volume {
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-        }
+        impl MathRhs<Volume> for Volume {}
         impl Volume {
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn of<T>(it: T) -> Volume
             where
-                T: Make,
+                T: typekin::rt::Make<Volume, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Volume, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Volume, u8>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Volume, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Volume, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -445,40 +323,6 @@ mod volume {
                 return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u8>
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if (value >= 1) & (value <= 100) {
-                    if let Some(value) = VolumeStorage::typekin_store(value) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if (value >= 1) & (value <= 100) {
-                    if let Some(value) = VolumeStorage::typekin_store(value) {
-                        return Self(value);
-                    }
-                }
-                core::panic!("Volume: map result not in 1..=100")
-            }
-            #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
@@ -534,20 +378,6 @@ mod volume {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            pub const DOMAIN: &'static str = "1..=100";
-            pub const MIN: Self = Self(match VolumeStorage::typekin_store(1) {
-                Some(value) => value,
-                None => {
-                    core::panic!("Volume: value outside the stored range")
-                }
-            });
-            pub const MAX: Self =
-                Self(match VolumeStorage::typekin_store(100) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Volume: value outside the stored range")
-                    }
-                });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
@@ -562,8 +392,11 @@ mod volume {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match VolumeStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::VolumeItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match VolumeStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Volume: value outside the stored range")
@@ -606,102 +439,113 @@ mod volume {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match VolumeStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::VolumeItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match VolumeStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Volume: value outside the stored range")
                     }
                 }));
             }
+            #[inline(always)]
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = VolumeStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl VolumeItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: u8) -> bool {
                 return (value >= 1) & (value <= 100);
             }
-            #[inline(always)]
-            pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if (it >= 1) & (it <= 100) {
-                    if let Some(value) = VolumeStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u8) -> Self {
+            pub(self) fn or_panic(it: u8) -> Volume {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value) = VolumeStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = VolumeStorage::store(it) {
+                        return Volume(value);
                     }
                 }
                 core::panic!("Volume: value not in 1..=100")
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if (it >= 1) & (it <= 100) {
-                    if let Some(value) = VolumeStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u8) -> Self {
+            pub(self) const fn proven(raw: u8) -> Volume {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::VolumeItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match VolumeStorage::typekin_store(raw) {
+                return Volume(match VolumeStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Volume: value outside the stored range")
                     }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 1u128, false, 100u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub(self) const fn make(value: u8) -> Option<Volume> {
+                if (value >= 1) & (value <= 100) {
+                    if let Some(value) = VolumeStorage::store(value) {
+                        return Some(Volume(value));
+                    }
                 }
-                Some(table)
+                return None;
+            }
+        }
+        impl typekin::proof::IntKin for Volume {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 1u128, false, 100u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = VolumeItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match VolumeStorage::store(1) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Volume: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match VolumeStorage::store(100) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Volume: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "1..=100",
+                    )
+                    .with_declaration(1759162449706186192u64);
+                unsafe { domain.vouched() }
             };
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
-                if (value >= 1) & (value <= 100) {
-                    if let Some(value) = VolumeStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make(value: u8) -> Option<Self> {
-                if (value >= 1) & (value <= 100) {
-                    if let Some(value) = VolumeStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
         }
         impl core::str::FromStr for Volume {
             type Err = ();
@@ -715,7 +559,7 @@ mod volume {
                     }
                 };
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value) = VolumeStorage::typekin_store(value) {
+                    if let Some(value) = VolumeStorage::store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -725,85 +569,85 @@ mod volume {
         impl From<Volume> for usize {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for isize {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for u8 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_u8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for u16 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for u32 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for u64 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for u128 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for i8 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_i8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for i16 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for i32 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for i64 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for i128 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for f32 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Volume> for f64 {
             #[inline(always)]
             fn from(value: Volume) -> Self {
-                return <Volume>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl core::fmt::Debug for Volume {
@@ -826,16 +670,16 @@ mod volume {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl AddRhs for Volume {
+        impl typekin::rt::AddRhs<Volume, Token> for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add(
-                lhs: Volume,
+                self,
                 rhs: Volume,
             ) -> Self::Output {
-                let lhs = Volume::raw(lhs);
+                let lhs = Volume::raw(self);
                 let rhs = Volume::raw(rhs);
                 let value = {
                     let raw = lhs.saturating_add(rhs);
@@ -850,56 +694,56 @@ mod volume {
                     };
                     raw
                 };
-                let value = Volume::_proven(value);
+                let value = VolumeItems::proven(value);
                 return value;
             }
             type Value = Volume;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: Volume,
+                self,
                 rhs: Volume,
             ) -> Option<Self::Value> {
-                let lhs = Volume::raw(lhs);
+                let lhs = Volume::raw(self);
                 let rhs = Volume::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => Volume::_make(value),
+                    Some(value) => VolumeItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<Volume> for Volume {
-            type Output = Volume;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Volume {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Volume,
+                rhs: T,
             ) -> Self::Output {
-                return <Volume as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Volume> for Volume {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Volume {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Volume,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl SubRhs for Volume {
+        impl typekin::rt::SubRhs<Volume, Token> for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn sub(
-                lhs: Volume,
+                self,
                 rhs: Volume,
             ) -> Self::Output {
-                let lhs = Volume::raw(lhs);
+                let lhs = Volume::raw(self);
                 let rhs = Volume::raw(rhs);
                 let value = {
                     let raw = lhs.saturating_sub(rhs);
@@ -914,56 +758,56 @@ mod volume {
                     };
                     raw
                 };
-                let value = Volume::_proven(value);
+                let value = VolumeItems::proven(value);
                 return value;
             }
             type Value = Volume;
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                lhs: Volume,
+                self,
                 rhs: Volume,
             ) -> Option<Self::Value> {
-                let lhs = Volume::raw(lhs);
+                let lhs = Volume::raw(self);
                 let rhs = Volume::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => Volume::_make(value),
+                    Some(value) => VolumeItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Sub<Volume> for Volume {
-            type Output = Volume;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Volume {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Volume,
+                rhs: T,
             ) -> Self::Output {
-                return <Volume as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<Volume> for Volume {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Volume {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: Volume,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl MulRhs for Volume {
+        impl typekin::rt::MulRhs<Volume, Token> for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn mul(
-                lhs: Volume,
+                self,
                 rhs: Volume,
             ) -> Self::Output {
-                let lhs = Volume::raw(lhs);
+                let lhs = Volume::raw(self);
                 let rhs = Volume::raw(rhs);
                 let value = {
                     let raw = lhs.saturating_mul(rhs);
@@ -978,56 +822,56 @@ mod volume {
                     };
                     raw
                 };
-                let value = Volume::_proven(value);
+                let value = VolumeItems::proven(value);
                 return value;
             }
             type Value = Volume;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                lhs: Volume,
+                self,
                 rhs: Volume,
             ) -> Option<Self::Value> {
-                let lhs = Volume::raw(lhs);
+                let lhs = Volume::raw(self);
                 let rhs = Volume::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value) => Volume::_make(value),
+                    Some(value) => VolumeItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Mul<Volume> for Volume {
-            type Output = Volume;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Volume {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Volume,
+                rhs: T,
             ) -> Self::Output {
-                return <Volume as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Volume> for Volume {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Volume {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Volume,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl DivRhs for Volume {
+        impl typekin::rt::DivRhs<Volume, Token> for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
-                lhs: Volume,
+                self,
                 rhs: Volume,
             ) -> Self::Output {
-                let lhs = Volume::raw(lhs);
+                let lhs = Volume::raw(self);
                 let rhs = Volume::raw(rhs);
                 let value = {
                     let raw = lhs.saturating_div(rhs);
@@ -1042,42 +886,42 @@ mod volume {
                     };
                     raw
                 };
-                let value = Volume::_proven(value);
+                let value = VolumeItems::proven(value);
                 return value;
             }
             type Value = Volume;
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                lhs: Volume,
+                self,
                 rhs: Volume,
             ) -> Option<Self::Value> {
-                let lhs = Volume::raw(lhs);
+                let lhs = Volume::raw(self);
                 let rhs = Volume::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => Volume::_make(value),
+                    Some(value) => VolumeItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Div<Volume> for Volume {
-            type Output = Volume;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Volume {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Volume,
+                rhs: T,
             ) -> Self::Output {
-                return <Volume as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<Volume> for Volume {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Volume {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: Volume,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
@@ -1122,10 +966,70 @@ mod volume {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl typekin::proof::Published for Volume {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Volume {
+            type Raw = u8;
+            type Error = u8;
+            type Conversions = typekin::rt::conversions::All;
+            const FAILURE_VALUE: &'static str = "Volume: value not in 1..=100";
+            const FAILURE_RESULT: &'static str =
+                "Volume: operation result not in 1..=100";
+            const FAILURE_MAP: &'static str =
+                "Volume: map result not in 1..=100";
+            const FAILURE_OVERFLOW: &'static str =
+                "Volume: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Volume: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Volume: text not a u8";
+            #[inline(always)]
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = VolumeStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u8 {
+                return self.0 as u8;
+            }
         }
-        unsafe impl typekin::proof::Vouched for Volume {}
+        impl typekin::rt::TryIntoPrim for Volume {
+            #[inline(always)]
+            fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+        }
+        impl typekin::rt::TypekinCore for Volume {
+            type Operations = typekin::rt::MapOps;
+        }
+        impl typekin::rt::Aspects for Volume {
+            type Arith = typekin::rt::Saturating;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::Saturation for Volume {
+            const FLOOR: u8 = 1;
+            const CEILING: u8 = 100;
+        }
+        impl typekin::rt::TypekinMath<Token> for Volume {
+            type Operations = typekin::rt::MathOps<
+                false,
+                false,
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -1146,6 +1050,9 @@ mod balance {
     )]
     #[doc = "\n\ndomain = `-50..=50`, storage = `#[repr(i16)]` enum"]
     pub(super) struct Balance(BalanceStorage);
+
+    #[doc(hidden)]
+    pub struct BalanceItems;
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -1264,7 +1171,7 @@ mod balance {
     impl BalanceStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: i16) -> Option<Self> {
+        const fn store(raw: i16) -> Option<Self> {
             if (-50 <= raw) & (raw <= 50) {
                 return Some(unsafe { core::mem::transmute::<i16, Self>(raw) });
             }
@@ -1280,7 +1187,11 @@ mod balance {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Balance::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_bae56eff79dcc134();
+                            const _: () = ::core::assert!(
+                                <Balance as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 13467292304261562676u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -1300,7 +1211,11 @@ mod balance {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Balance::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_bae56eff79dcc134();
+                        const _: () = ::core::assert!(
+                            <Balance as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 13467292304261562676u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -1318,12 +1233,6 @@ mod balance {
     }
     #[allow(unused_imports)]
     pub(crate) use balance;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Balance {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_bae56eff79dcc134(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1337,150 +1246,21 @@ mod balance {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Balance>() == size_of::<i16>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Balance>() == align_of::<i16>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_balance(self) -> i16;
-        }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Balance
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_balance(self);
-                return Balance::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Balance, i16>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_balance(self);
-                return Balance::_try_make(raw);
-            }
-        }
-        impl Seal for Balance {
-            #[inline(always)]
-            fn conv_balance(self) -> i16 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Balance {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Balance,
-                rhs: Self,
-            ) -> Self::Output;
+        typekin::rt::assert_layout::<Balance, i16>();
+        pub struct Token;
 
-            type Value;
-            fn checked_add(
-                lhs: Balance,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Balance {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Balance,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Balance,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Balance,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Balance,
-                rhs: Self,
-            ) -> Option<Self::Value>;
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Balance,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Balance,
-                rhs: Self,
-            ) -> Option<Self::Value>;
-        }
+        impl MathRhs<Balance> for Balance {}
         impl Balance {
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
             #[inline(always)]
@@ -1488,7 +1268,7 @@ mod balance {
             pub fn checked_neg(self) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_neg() {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => BalanceItems::make_proven(value),
                     None => None,
                 };
             }
@@ -1499,16 +1279,18 @@ mod balance {
             #[track_caller]
             pub fn of<T>(it: T) -> Balance
             where
-                T: Make,
+                T: typekin::rt::Make<Balance, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Balance, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Balance, i16>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Balance, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Balance, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -1554,40 +1336,6 @@ mod balance {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, i16>
-            where
-                F: FnOnce(i16) -> i16,
-            {
-                let value = function(Self::raw(self));
-                if (value >= -50) & (value <= 50) {
-                    if let Some(value) = BalanceStorage::typekin_store(value) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(i16) -> i16,
-            {
-                let value = function(Self::raw(self));
-                if (value >= -50) & (value <= 50) {
-                    if let Some(value) = BalanceStorage::typekin_store(value) {
-                        return Self(value);
-                    }
-                }
-                core::panic!("Balance: map result not in -50..=50")
             }
             #[inline(always)]
             pub const fn try_into_isize(self) -> Result<isize, ()> {
@@ -1663,21 +1411,6 @@ mod balance {
                 let s = t as i16;
                 return if s == r && r >= 0 { Ok(t) } else { Err(()) };
             }
-            pub const DOMAIN: &'static str = "-50..=50";
-            pub const MIN: Self =
-                Self(match BalanceStorage::typekin_store(-50) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Balance: value outside the stored range")
-                    }
-                });
-            pub const MAX: Self =
-                Self(match BalanceStorage::typekin_store(50) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Balance: value outside the stored range")
-                    }
-                });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
@@ -1692,8 +1425,11 @@ mod balance {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match BalanceStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::BalanceItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match BalanceStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Balance: value outside the stored range")
@@ -1736,78 +1472,67 @@ mod balance {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match BalanceStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::BalanceItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match BalanceStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Balance: value outside the stored range")
                     }
                 }));
             }
+            #[inline(always)]
+            pub const fn try_make(it: i16) -> Result<Self, i16> {
+                if (it >= -50) & (it <= 50) {
+                    if let Some(value) = BalanceStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl BalanceItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: i16) -> bool {
                 return (value >= -50) & (value <= 50);
             }
-            #[inline(always)]
-            pub const fn try_make(it: i16) -> Result<Self, i16> {
-                if (it >= -50) & (it <= 50) {
-                    if let Some(value) = BalanceStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: i16) -> Self {
+            pub(self) fn or_panic(it: i16) -> Balance {
                 if (it >= -50) & (it <= 50) {
-                    if let Some(value) = BalanceStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = BalanceStorage::store(it) {
+                        return Balance(value);
                     }
                 }
                 core::panic!("Balance: value not in -50..=50")
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(it: i16) -> Result<Self, i16> {
-                if (it >= -50) & (it <= 50) {
-                    if let Some(value) = BalanceStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: i16) -> Self {
+            pub(self) const fn proven(raw: i16) -> Balance {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::BalanceItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match BalanceStorage::typekin_store(raw) {
+                return Balance(match BalanceStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Balance: value outside the stored range")
                     }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (true, i16::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, true, 50u128, false, 50u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(value: i16) -> Option<Self> {
+            pub(self) const fn make(value: i16) -> Option<Balance> {
                 if (value >= -50) & (value <= 50) {
-                    if let Some(value) = BalanceStorage::typekin_store(value) {
-                        return Some(Self(value));
+                    if let Some(value) = BalanceStorage::store(value) {
+                        return Some(Balance(value));
                     }
                 }
                 return None;
@@ -1815,20 +1540,39 @@ mod balance {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(value: i16) -> Option<Self> {
-                if (value >= -50) & (value <= 50) {
-                    if let Some(value) = BalanceStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
+            pub(self) const fn make_proven(value: i16) -> Option<Balance> {
+                return Some(BalanceItems::proven(value));
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make_proven(value: i16) -> Option<Self> {
-                return Some(Self::_proven(value));
-            }
+        }
+        impl typekin::proof::IntKin for Balance {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(true, i16::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, true, 50u128, false, 50u128)],
+                    ))
+                    .with_extremes(
+                        Self(match BalanceStorage::store(-50) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Balance: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match BalanceStorage::store(50) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Balance: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "-50..=50",
+                    )
+                    .with_declaration(13467292304261562676u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::str::FromStr for Balance {
             type Err = ();
@@ -1843,7 +1587,7 @@ mod balance {
                     }
                 };
                 if (value >= -50) & (value <= 50) {
-                    if let Some(value) = BalanceStorage::typekin_store(value) {
+                    if let Some(value) = BalanceStorage::store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -1853,91 +1597,91 @@ mod balance {
         impl From<Balance> for isize {
             #[inline(always)]
             fn from(value: Balance) -> Self {
-                return <Balance>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Balance> for i8 {
             #[inline(always)]
             fn from(value: Balance) -> Self {
-                return <Balance>::into_i8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Balance> for i16 {
             #[inline(always)]
             fn from(value: Balance) -> Self {
-                return <Balance>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Balance> for i32 {
             #[inline(always)]
             fn from(value: Balance) -> Self {
-                return <Balance>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Balance> for i64 {
             #[inline(always)]
             fn from(value: Balance) -> Self {
-                return <Balance>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Balance> for i128 {
             #[inline(always)]
             fn from(value: Balance) -> Self {
-                return <Balance>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Balance> for f32 {
             #[inline(always)]
             fn from(value: Balance) -> Self {
-                return <Balance>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Balance> for f64 {
             #[inline(always)]
             fn from(value: Balance) -> Self {
-                return <Balance>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl TryFrom<Balance> for usize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<Balance> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Balance> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<Balance> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u32(value);
+                return typekin::rt::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<Balance> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u64(value);
+                return typekin::rt::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<Balance> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return <Balance>::try_into_u128(value);
+                return typekin::rt::TryIntoPrim::try_into_u128(value);
             }
         }
         impl core::fmt::Debug for Balance {
@@ -1963,16 +1707,16 @@ mod balance {
                 return core::hash::Hash::hash(&(self.0 as i16), state);
             }
         }
-        impl AddRhs for Balance {
+        impl typekin::rt::AddRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add(
-                lhs: Balance,
+                self,
                 rhs: Balance,
             ) -> Self::Output {
-                let lhs = Balance::raw(lhs);
+                let lhs = Balance::raw(self);
                 let rhs = Balance::raw(rhs);
                 let value = {
                     let raw = lhs.saturating_add(rhs);
@@ -1987,56 +1731,56 @@ mod balance {
                     };
                     raw
                 };
-                let value = Balance::_proven(value);
+                let value = BalanceItems::proven(value);
                 return value;
             }
             type Value = Balance;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: Balance,
+                self,
                 rhs: Balance,
             ) -> Option<Self::Value> {
-                let lhs = Balance::raw(lhs);
+                let lhs = Balance::raw(self);
                 let rhs = Balance::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => Balance::_make(value),
+                    Some(value) => BalanceItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<Balance> for Balance {
-            type Output = Balance;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Balance {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Balance,
+                rhs: T,
             ) -> Self::Output {
-                return <Balance as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Balance> for Balance {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Balance {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Balance,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl SubRhs for Balance {
+        impl typekin::rt::SubRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn sub(
-                lhs: Balance,
+                self,
                 rhs: Balance,
             ) -> Self::Output {
-                let lhs = Balance::raw(lhs);
+                let lhs = Balance::raw(self);
                 let rhs = Balance::raw(rhs);
                 let value = {
                     let raw = lhs.saturating_sub(rhs);
@@ -2051,56 +1795,56 @@ mod balance {
                     };
                     raw
                 };
-                let value = Balance::_proven(value);
+                let value = BalanceItems::proven(value);
                 return value;
             }
             type Value = Balance;
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                lhs: Balance,
+                self,
                 rhs: Balance,
             ) -> Option<Self::Value> {
-                let lhs = Balance::raw(lhs);
+                let lhs = Balance::raw(self);
                 let rhs = Balance::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => Balance::_make(value),
+                    Some(value) => BalanceItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Sub<Balance> for Balance {
-            type Output = Balance;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Balance {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Balance,
+                rhs: T,
             ) -> Self::Output {
-                return <Balance as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<Balance> for Balance {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Balance {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: Balance,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl MulRhs for Balance {
+        impl typekin::rt::MulRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn mul(
-                lhs: Balance,
+                self,
                 rhs: Balance,
             ) -> Self::Output {
-                let lhs = Balance::raw(lhs);
+                let lhs = Balance::raw(self);
                 let rhs = Balance::raw(rhs);
                 let value = {
                     let raw = lhs.saturating_mul(rhs);
@@ -2115,56 +1859,56 @@ mod balance {
                     };
                     raw
                 };
-                let value = Balance::_proven(value);
+                let value = BalanceItems::proven(value);
                 return value;
             }
             type Value = Balance;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                lhs: Balance,
+                self,
                 rhs: Balance,
             ) -> Option<Self::Value> {
-                let lhs = Balance::raw(lhs);
+                let lhs = Balance::raw(self);
                 let rhs = Balance::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value) => Balance::_make(value),
+                    Some(value) => BalanceItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Mul<Balance> for Balance {
-            type Output = Balance;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Balance {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Balance,
+                rhs: T,
             ) -> Self::Output {
-                return <Balance as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Balance> for Balance {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Balance {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Balance,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl DivRhs for Balance {
+        impl typekin::rt::DivRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
-                lhs: Balance,
+                self,
                 rhs: Balance,
             ) -> Self::Output {
-                let lhs = Balance::raw(lhs);
+                let lhs = Balance::raw(self);
                 let rhs = Balance::raw(rhs);
                 let value = {
                     let raw = lhs.saturating_div(rhs);
@@ -2179,7 +1923,7 @@ mod balance {
                     };
                     raw
                 };
-                let value = Balance::_proven(value);
+                let value = BalanceItems::proven(value);
                 return value;
             }
             type Value = Balance;
@@ -2187,35 +1931,35 @@ mod balance {
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                lhs: Balance,
+                self,
                 rhs: Balance,
             ) -> Option<Self::Value> {
-                let lhs = Balance::raw(lhs);
+                let lhs = Balance::raw(self);
                 let rhs = Balance::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => Balance::_make_proven(value),
+                    Some(value) => BalanceItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Div<Balance> for Balance {
-            type Output = Balance;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Balance {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Balance,
+                rhs: T,
             ) -> Self::Output {
-                return <Balance as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<Balance> for Balance {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Balance {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: Balance,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
@@ -2240,7 +1984,7 @@ mod balance {
                     };
                     raw
                 };
-                return Self::_proven(value);
+                return BalanceItems::proven(value);
             }
         }
         impl core::fmt::Binary for Balance {
@@ -2283,10 +2027,71 @@ mod balance {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl typekin::proof::Published for Balance {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Balance {
+            type Raw = i16;
+            type Error = i16;
+            type Conversions = typekin::rt::conversions::I8;
+            const FAILURE_VALUE: &'static str =
+                "Balance: value not in -50..=50";
+            const FAILURE_RESULT: &'static str =
+                "Balance: operation result not in -50..=50";
+            const FAILURE_MAP: &'static str =
+                "Balance: map result not in -50..=50";
+            const FAILURE_OVERFLOW: &'static str =
+                "Balance: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Balance: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Balance: text not an i16";
+            #[inline(always)]
+            fn try_construct(it: i16) -> Result<Self, i16> {
+                if (it >= -50) & (it <= 50) {
+                    if let Some(value) = BalanceStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> i16 {
+                return self.0 as i16;
+            }
         }
-        unsafe impl typekin::proof::Vouched for Balance {}
+        impl typekin::rt::TryIntoPrim for Balance {
+            #[inline(always)]
+            fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+        }
+        impl typekin::rt::TypekinCore for Balance {
+            type Operations = typekin::rt::MapOps;
+        }
+        impl typekin::rt::Aspects for Balance {
+            type Arith = typekin::rt::Saturating;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::Saturation for Balance {
+            const FLOOR: i16 = -50;
+            const CEILING: i16 = 50;
+        }
+        impl typekin::rt::TypekinMath<Token> for Balance {
+            type Operations = typekin::rt::MathOps<
+                false,
+                false,
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -2299,10 +2104,13 @@ fn main() {
     let quiet = Volume::try_make(5).unwrap();
     let step = Volume::try_make(20).unwrap();
 
-    assert_eq!(loud + step, Volume::MAX);
-    assert_eq!(quiet - Volume::try_make(10).unwrap(), Volume::MIN);
+    assert_eq!(loud + step, Volume::DOMAIN.max().unwrap());
+    assert_eq!(
+        quiet - Volume::try_make(10).unwrap(),
+        Volume::DOMAIN.min().unwrap()
+    );
     assert_eq!((quiet + step).raw(), 25);
-    assert_eq!(loud * step, Volume::MAX);
+    assert_eq!(loud * step, Volume::DOMAIN.max().unwrap());
     assert_eq!((loud / step).raw(), 4);
 
     // `checked_*` keeps core's meaning: `None` where `+` would saturate.
@@ -2311,15 +2119,15 @@ fn main() {
     let mut volume = quiet;
     volume += step;
     volume *= step;
-    assert_eq!(volume, Volume::MAX);
+    assert_eq!(volume, Volume::DOMAIN.max().unwrap());
 
     let left = Balance::try_make(-40).unwrap();
     let right = Balance::try_make(30).unwrap();
-    assert_eq!(left - right, Balance::MIN);
-    assert_eq!(-left + right, Balance::MAX);
+    assert_eq!(left - right, Balance::DOMAIN.min().unwrap());
+    assert_eq!(-left + right, Balance::DOMAIN.max().unwrap());
     println!(
         "volume in {}, balance in {}",
-        Volume::DOMAIN,
-        Balance::DOMAIN
+        Volume::DOMAIN.text().unwrap(),
+        Balance::DOMAIN.text().unwrap()
     );
 }

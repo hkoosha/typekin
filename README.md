@@ -642,8 +642,7 @@ Lifetime markers use `PhantomData<&'a ()>`, type markers use `PhantomData<T>`, a
 types with the declared const type. Const-parameter types requiring nightly features need those gates in the consumer.
 Type markers have Rust's normal ownership, variance, drop-check, `Send`, and `Sync` behavior. The generated `Copy` and
 `Clone` impls, which every integral and float wrapper has, do not require marker types to implement either trait;
-user-written bounds still apply.
-Formatting, hashing, parsing, and Serde likewise operate only on the numeric value.
+user-written bounds still apply. Formatting, hashing, parsing, and Serde likewise operate only on the numeric value.
 
 Markers add no runtime state, size, alignment, allocation, or wire data. Storage selection still affects only field
 zero, and `raw()` returns the primitive even with `NonZero` storage. Friendship protocols and operators retain all

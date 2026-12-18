@@ -35,9 +35,8 @@ graph may be expanded by different typekin versions, so the published format is 
 
 ## Decision
 
-The 2026-12-17 revision replaces the carrier's published methods, the `__TYPEKIN` handle (except
-for the C1 fallback, below), and `Voucher` with one typed domain per type, published through a trait of the crate
-`typekin-proof`.
+The 2026-12-17 revision replaces the carrier's published methods, the `__TYPEKIN` handle (except for the C1 fallback,
+below), and `Voucher` with one typed domain per type, published through a trait of the crate `typekin-proof`.
 
 ### The capability
 
@@ -83,8 +82,8 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
 - A workspace member: `#![no_std]`, edition 2024, the workspace's `rust-version`, `#![deny(unsafe_code)]` with the only
   exceptions on the `unsafe fn` declarations of the three `vouched` builders (the lint covers declarations too). It
   holds the domain types, `Form`, `FloatForm`, the text owner tag, the traits, and the engines (below), with their
-  safety contracts and the versioning policy. The `nightly` feature, enabled by `rt_nightly`, selects declarations
-  with const methods for C1. Feature unification changes which trait declaration is compiled, never a wrapper's mode.
+  safety contracts and the versioning policy. The `nightly` feature, enabled by `rt_nightly`, selects declarations with
+  const methods for C1. Feature unification changes which trait declaration is compiled, never a wrapper's mode.
 - `typekin` depends on it always and re-exports it as `typekin::proof`, the three traits also in `typekin::prelude`;
   `typekin-rt` re-exports it as `proof`, so `{rt_path}::proof` resolves; `typekin-macros` links the engines for its
   expansion-time decisions. `typekin-rt/src/proof.rs` and `Voucher` go.
@@ -371,8 +370,8 @@ alternatives".
   its own failed there (`usage of an unsafe block`), and one returning a genuine type's `Voucher<Foo>` for itself failed
   with E0308.
 
-- **The 2026-12-17 design.** The builders compile on the `rust-version`. `fx_compile_fail.rs` covers a vouched
-  domain minted under `forbid(unsafe_code)`, a domain of another owner, and a float named as an integer source.
+- **The 2026-12-17 design.** The builders compile on the `rust-version`. `fx_compile_fail.rs` covers a vouched domain
+  minted under `forbid(unsafe_code)`, a domain of another owner, and a float named as an integer source.
   `xscript/compat/mixed.sh` exercises proofs across modes and across two facade versions using one proof crate.
 
 ## Rejected alternatives

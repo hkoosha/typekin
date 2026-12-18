@@ -32,18 +32,27 @@
 //! process sees the old file or the new one. Nightly commands run the
 //! toolchain `$TYPEKIN_NIGHTLY`, `nightly` when unset ([`nightly_toolchain`]).
 
+use std::hash::{
+    DefaultHasher,
+    Hash,
+    Hasher,
+};
 use std::ops::RangeInclusive;
 use std::path::{
     Path,
     PathBuf,
 };
 use std::process::Command;
+use std::sync::LazyLock;
 use std::sync::atomic::{
     AtomicUsize,
     Ordering,
 };
 
-use crate::render_command;
+use crate::{
+    exe,
+    render_command,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Toolchain {
@@ -209,10 +218,8 @@ pub fn nightly_toolchain() -> String {
     return format!("+{toolchain}");
 }
 
-/// `cargo` for a fixture crate, without the caller's rustc flags: the root
-/// `justfile` exports `RUSTFLAGS = -Zmacro-backtrace`, which moves a const
-/// panic's diagnostic from the case's line into `core`, and any other flag
-/// could change the code under comparison.
+/// Strip caller flags: `-Zmacro-backtrace` moves a const panic's diagnostic
+/// into `core`, and other flags could change the code under comparison.
 pub fn fixture_cargo() -> Command {
     let mut command = Command::new("cargo");
     command
@@ -338,6 +345,22 @@ pub fn compile(
     return run(fixture, cases, &["build"], &[]);
 }
 
+/// Miri builds its own standard library from the selected installation's
+/// rust-src. Two installs of the same nightly can give `core` different
+/// crate hashes without invalidating Cargo's cached fixture dependencies.
+static MIRI_TARGET: LazyLock<String> = LazyLock::new(|| {
+    let mut rustc = Command::new("rustc");
+    rustc.arg(nightly_toolchain()).args([
+        "--print",
+        "sysroot",
+    ]);
+    let mut key = DefaultHasher::new();
+    exe("rustc_sysroot", rustc).trim().hash(&mut key);
+    std::env::var_os("MIRI_LIB_SRC").hash(&mut key);
+    std::env::var_os("MIRI_SYSROOT").hash(&mut key);
+    return format!("target/miri-{:016x}", key.finish());
+});
+
 /// Runs the tests of every case of `fixture` under Miri (nightly), in a
 /// release build: no `debug_assert!` stands before what Miri checks.
 pub fn miri(
@@ -414,6 +437,22 @@ fn run(
     );
     let manifest = directory.join("Cargo.toml");
     let mut command = fixture_cargo();
+    // rustc abbreviates paths in JSON trait errors to fit the terminal.
+    // Fix the width, not the matching rule, for every diagnostic fixture.
+    let target_dir = match subcommand {
+        [
+            "check" | "build",
+            ..,
+        ] => {
+            command.env("RUSTFLAGS", "--diagnostic-width=120");
+            "target"
+        }
+        [
+            "miri",
+            ..,
+        ] => MIRI_TARGET.as_str(),
+        _ => "target",
+    };
     for &(name, value) in env {
         if let Some(value) = value {
             command.env(name, value);
@@ -436,7 +475,7 @@ fn run(
         .arg("--manifest-path")
         .arg(&manifest)
         .arg("--target-dir")
-        .arg(directory.join("target"));
+        .arg(directory.join(target_dir));
     if let Some(target) = fixture.target {
         command.arg("--target").arg(target);
     }

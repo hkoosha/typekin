@@ -93,11 +93,11 @@ spreads through proven results and conversions.
   configuration selects it: an unhidden private field makes the undefined behavior above reachable.
 
 - **Other expansions never reach into the module.** What another type's expansion reads of a type, it reads through the
-  type path it was given. Since the 2026-12-17 revision that is the type's `IntKin`, `FloatKin`,
-  or `TextKin` impl in `typekin::proof` (ADR 0026), a trait item that takes no name in the type's inherent namespace.
-  The handle `__TYPEKIN`, a `#[doc(hidden)] pub const` of the carrier, remains only for the C1 fallback: a text type
-  with a literal macro outside `konst = nightly`, whose per-type literal functions need const trait methods (ADR 0026).
-  Until the revision every typekin type carries the handle and others read its carrier's items through it.
+  type path it was given. Since the 2026-12-17 revision that is the type's `IntKin`, `FloatKin`, or `TextKin` impl in
+  `typekin::proof` (ADR 0026), a trait item that takes no name in the type's inherent namespace. The handle `__TYPEKIN`,
+  a `#[doc(hidden)] pub const` of the carrier, remains only for the C1 fallback: a text type with a literal macro
+  outside `konst = nightly`, whose per-type literal functions need const trait methods (ADR 0026). Until the revision
+  every typekin type carries the handle and others read its carrier's items through it.
 
 ``` rust
 #[typekin::integral(domain = 1.., valid = is_port)]

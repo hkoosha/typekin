@@ -14,6 +14,9 @@ mod position {
     #[doc = " A position: differences are plain `f32`, and positions cannot be added."]
     pub struct Position(f32);
 
+    #[doc(hidden)]
+    pub struct PositionItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -27,122 +30,69 @@ mod position {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Position>() == size_of::<f32>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Position>() == align_of::<f32>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_position(self) -> f32;
+        typekin::rt::assert_layout::<Position, f32>();
+        pub struct Token;
+
+        impl typekin::rt::Grant<(Token, Self)> for Position {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            fn make(self) -> Position
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Position, f32>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_position(self);
-                return Position::_try_make(raw);
-            }
+        impl typekin::rt::Grant<(Token, f32)> for Position {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Seal for Position {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return Self::raw(self);
-            }
+        impl typekin::rt::Grant<(Token, i16)> for Position {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Make for Position {}
-        impl Seal for f32 {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
-        }
-        impl Make for f32 {}
-        impl Seal for i16 {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
-        }
-        impl Make for i16 {}
-        impl Seal for i8 {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
-        }
-        impl Make for i8 {}
-        #[cfg(target_pointer_width = "16")]
-        impl Seal for isize {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
+        impl typekin::rt::Grant<(Token, i8)> for Position {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(target_pointer_width = "16")]
-        impl Make for isize {}
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
+        impl typekin::rt::Grant<(Token, isize)> for Position {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Make for u16 {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
+        impl typekin::rt::Grant<(Token, u16)> for Position {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Make for u8 {}
-        #[cfg(target_pointer_width = "16")]
-        impl Seal for usize {
-            #[inline(always)]
-            fn conv_position(self) -> f32 {
-                return self as f32;
-            }
+        impl typekin::rt::Grant<(Token, u8)> for Position {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(target_pointer_width = "16")]
-        impl Make for usize {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Position,
-                rhs: Self,
-            ) -> Self::Output;
+        impl typekin::rt::Grant<(Token, usize)> for Position {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        }
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplySub<W, Token>
+        {
+        }
+        impl MathRhs<Position> for Position {}
+        impl typekin::rt::MathSlots<Position, Token> for Position {
+            type Add = typekin::rt::Disabled;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::Disabled;
+            type Div = typekin::rt::Disabled;
+            type Rem = typekin::rt::Disabled;
         }
         impl Position {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> Position
             where
-                T: Make,
+                T: typekin::rt::Make<Position, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Position, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Position, f32>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Position, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Position, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: f32) -> Position {
-                return Self::_or_panic(it);
+                return PositionItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -158,29 +108,6 @@ mod position {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, f32>
-            where
-                F: FnOnce(f32) -> f32,
-            {
-                let value = function(Self::raw(self));
-                return Ok(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(f32) -> f32,
-            {
-                let value = function(Self::raw(self));
-                return Self(value);
             }
             #[inline(always)]
             pub const fn try_into_f32(self) -> Result<f32, ()> {
@@ -344,21 +271,27 @@ mod position {
                     Err(())
                 };
             }
-            pub const MIN: Self = Self(-f32::INFINITY);
-            pub const MAX: Self = Self(f32::INFINITY);
             #[inline(always)]
             pub const fn try_make(it: f32) -> Result<Self, f32> {
-                return Ok(Self::_or_panic(it));
+                return Ok(PositionItems::or_panic(it));
             }
+        }
+        impl PositionItems {
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: f32) -> Self {
-                return Self(it);
+            pub(self) const fn or_panic(it: f32) -> Position {
+                return Position(it);
             }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: f32) -> Result<Self, f32> {
-                return Ok(Self::_or_panic(it));
-            }
+        }
+        impl typekin::proof::FloatKin for Position {
+            const DOMAIN: typekin::proof::FloatDomain<Self> = {
+                let domain = typekin::proof::FloatDomain::new(
+                    typekin::proof::FloatKind::F32,
+                )
+                .with_extremes(Self(-f32::INFINITY), Self(f32::INFINITY), "")
+                .with_declaration(10595397438388322159u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<f32> for Position {
             #[inline(always)]
@@ -370,110 +303,103 @@ mod position {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <f32 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok(Self(value));
+                return typekin::rt::parse::<Self>(source).ok_or(());
             }
         }
         impl From<Position> for f32 {
             #[inline(always)]
             fn from(value: Position) -> Self {
-                return <Position>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Position> for f64 {
             #[inline(always)]
             fn from(value: Position) -> Self {
-                return <Position>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl TryFrom<Position> for usize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<Position> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Position> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Position> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<Position> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_u32(value);
+                return typekin::rt::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<Position> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_u64(value);
+                return typekin::rt::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<Position> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_u128(value);
+                return typekin::rt::TryIntoPrim::try_into_u128(value);
             }
         }
         impl TryFrom<Position> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Position> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<Position> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_i32(value);
+                return typekin::rt::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<Position> for i64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_i64(value);
+                return typekin::rt::TryIntoPrim::try_into_i64(value);
             }
         }
         impl TryFrom<Position> for i128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Position) -> Result<Self, Self::Error> {
-                return <Position>::try_into_i128(value);
+                return typekin::rt::TryIntoPrim::try_into_i128(value);
             }
         }
         impl core::fmt::Debug for Position {
@@ -485,27 +411,14 @@ mod position {
                 return f.debug_tuple("Position").field(&self.0).finish();
             }
         }
-        impl SubRhs for Position {
-            type Output = f32;
-            #[inline(always)]
-            fn sub(
-                lhs: Position,
-                rhs: Position,
-            ) -> Self::Output {
-                let lhs = Position::raw(lhs);
-                let rhs = Position::raw(rhs);
-                let value = lhs - rhs;
-                return value;
-            }
-        }
-        impl core::ops::Sub<Position> for Position {
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Position {
             type Output = f32;
             #[inline(always)]
             fn sub(
                 self,
-                rhs: Position,
+                rhs: T,
             ) -> Self::Output {
-                return <Position as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
         #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
@@ -567,6 +480,70 @@ mod position {
                 let raw = Self::raw(*self);
                 return core::fmt::UpperExp::fmt(&raw, f);
             }
+        }
+        impl typekin::rt::Typekin for Position {
+            type Raw = f32;
+            type Error = f32;
+            type Conversions = typekin::rt::conversions::F32;
+            const FAILURE_VALUE: &'static str = "Position: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "Position: operation result rejected";
+            const FAILURE_MAP: &'static str = "Position: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "Position: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Position: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Position: text not an f32";
+            #[inline(always)]
+            fn try_construct(it: f32) -> Result<Self, f32> {
+                return Ok(PositionItems::or_panic(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> f32 {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Construct for Position {
+            #[inline(always)]
+            fn construct(it: f32) -> Self {
+                return PositionItems::or_panic(it);
+            }
+        }
+        impl typekin::rt::TypekinCore for Position {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Position {
+            type Arith = typekin::rt::Float;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::RawResult;
         }
     };
 }

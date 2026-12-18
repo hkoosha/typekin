@@ -154,7 +154,7 @@ and how they compute (ADR 0014).
   layout, literal, and `Within` assertions, `_within`'s `debug_assert!`, and the integer `partial_cmp(..).unwrap()`
   (infallible).
 - The runtime traits' default bodies assume a type that may panic; under `checked` the generated bodies stay inline
-  (`rt_inline_bodies`), and the runtime's `Map` is not implemented (ADR 0038). Revised 2026-12-17:
-  the `rt` flag is on by default (ADR 0041), so this holds for every `checked` type without `without = rt`.
+  (`rt_inline_bodies`), and the runtime's `Map` is not implemented (ADR 0038). Revised 2026-12-17: the `rt` flag is on
+  by default (ADR 0041), so this holds for every `checked` type without `without = rt`.
 - `PanicAt` stays as the internal value every emitter reads; no code branches on the overlay itself, so a new emitter
   asks `translate` (ADR 0020).

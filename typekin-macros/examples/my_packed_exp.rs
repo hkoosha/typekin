@@ -22,6 +22,9 @@ mod page_id {
     pub struct PageId(PageIdStorage);
 
     #[doc(hidden)]
+    pub struct PageIdItems;
+
+    #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
         ::core::marker::Copy,
@@ -292,7 +295,7 @@ mod page_id {
     impl PageIdStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (1 <= raw) & (raw <= 255) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -308,7 +311,11 @@ mod page_id {
                     #[allow(clippy::redundant_pattern)]
                     let value = match PageId::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_31064660153b11b4();
+                            const _: () = ::core::assert!(
+                                <PageId as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 3532588336205730228u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -328,7 +335,11 @@ mod page_id {
                 #[allow(clippy::redundant_pattern)]
                 let value = match PageId::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_31064660153b11b4();
+                        const _: () = ::core::assert!(
+                            <PageId as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 3532588336205730228u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -348,12 +359,6 @@ mod page_id {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_page_id_31064660153b11b4 as page_id;
-    #[allow(clippy::multiple_bound_locations)]
-    impl PageId {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_31064660153b11b4(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -367,172 +372,62 @@ mod page_id {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<PageId>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<PageId>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_page_id(self) -> u8;
-        }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> PageId
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_page_id(self);
-                return PageId::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<PageId, u8>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_page_id(self);
-                return PageId::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for PageId {
-            #[inline(always)]
-            fn conv_page_id(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for PageId {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_page_id(self) -> u8 {
-                return self as u8;
-            }
-        }
-        impl Bit for u8 {}
-        impl Math for u8 {}
-        impl Rel for u8 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Self::Output;
+        typekin::rt::assert_layout::<PageId, u8>();
+        pub struct Token;
 
-            type Value;
-            fn checked_add(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for PageId {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, u8)> for PageId {
+            type Rights = typekin::rt::Rights<false, false, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<PageId> for PageId {}
+        impl typekin::rt::MathSlots<PageId, Token> for PageId {
+            type Add = typekin::rt::Override;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::Override;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<PageId> for u8 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for PageId
+        where
+            T: typekin::rt::Math<PageId, Token>,
+        {
+            type Add = typekin::rt::Override;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitand(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitor(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<PageId> for PageId {}
+        impl typekin::rt::BitSlots<PageId, Token> for PageId {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::Override;
+            type BitXor = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitxor(
-                lhs: PageId,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<PageId> for u8 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for PageId
+        where
+            T: typekin::rt::Bit<PageId, Token>,
+        {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::Override;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl PageId {
             pub const BITS: u32 = u8::BITS;
@@ -573,7 +468,7 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_proven(Self::raw(self).isqrt());
+                return PageIdItems::proven(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -636,7 +531,9 @@ mod page_id {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return PageIdItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -646,7 +543,7 @@ mod page_id {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -657,7 +554,9 @@ mod page_id {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return PageIdItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -667,7 +566,7 @@ mod page_id {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -675,14 +574,16 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return PageIdItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -690,14 +591,16 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return PageIdItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -705,7 +608,7 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
@@ -714,7 +617,7 @@ mod page_id {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -722,7 +625,7 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -731,7 +634,7 @@ mod page_id {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -742,7 +645,7 @@ mod page_id {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -754,7 +657,7 @@ mod page_id {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -765,7 +668,7 @@ mod page_id {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -777,7 +680,7 @@ mod page_id {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -805,14 +708,14 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return PageIdItems::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -820,14 +723,14 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return PageIdItems::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -835,31 +738,35 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_be(Self::raw(value)));
+                return PageIdItems::result_or_panic(u8::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_le(Self::raw(value)));
+                return PageIdItems::result_or_panic(u8::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_ne_bytes(bytes));
+                return PageIdItems::result_or_panic(u8::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_be_bytes(bytes));
+                return PageIdItems::result_or_panic(u8::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_le_bytes(bytes));
+                return PageIdItems::result_or_panic(u8::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -876,7 +783,7 @@ mod page_id {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -887,7 +794,7 @@ mod page_id {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -899,7 +806,7 @@ mod page_id {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -911,7 +818,7 @@ mod page_id {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -922,7 +829,7 @@ mod page_id {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -934,7 +841,9 @@ mod page_id {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
+                return PageIdItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -945,7 +854,7 @@ mod page_id {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => PageIdItems::make_proven(value),
                     None => None,
                 };
             }
@@ -956,7 +865,7 @@ mod page_id {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return PageIdItems::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -975,7 +884,7 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -983,7 +892,7 @@ mod page_id {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -994,7 +903,7 @@ mod page_id {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -1011,7 +920,7 @@ mod page_id {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -1022,7 +931,7 @@ mod page_id {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageIdItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -1035,197 +944,7 @@ mod page_id {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitand<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitAndRhs>::Value>
-            where
-                T: BitAndRhs,
-            {
-                return <T as BitAndRhs>::checked_bitand(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitOrRhs>::Value>
-            where
-                T: BitOrRhs,
-            {
-                return <T as BitOrRhs>::checked_bitor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitxor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitXorRhs>::Value>
-            where
-                T: BitXorRhs,
-            {
-                return <T as BitXorRhs>::checked_bitxor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shr(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_not(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(!lhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PageIdItems::make(value),
                     None => None,
                 };
             }
@@ -1236,16 +955,18 @@ mod page_id {
             #[track_caller]
             pub fn of<T>(it: T) -> PageId
             where
-                T: Make,
+                T: typekin::rt::Make<PageId, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<PageId, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<PageId, u8>
             where
-                T: Make,
+                T: typekin::rt::TryMake<PageId, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<PageId, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -1318,40 +1039,6 @@ mod page_id {
                 return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u8>
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if value >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(value) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if value >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(value) {
-                        return Self(value);
-                    }
-                }
-                core::panic!("PageId: map result not in 1..")
-            }
-            #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
@@ -1410,28 +1097,17 @@ mod page_id {
                 let s = t as u8;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            pub const DOMAIN: &'static str = "1..";
-            pub const MIN: Self = Self(match PageIdStorage::typekin_store(1) {
-                Some(value) => value,
-                None => {
-                    core::panic!("PageId: value outside the stored range")
-                }
-            });
-            pub const MAX: Self =
-                Self(match PageIdStorage::typekin_store(u8::MAX) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("PageId: value outside the stored range")
-                    }
-                });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn make_clamped(raw: u8) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match PageIdStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::PageIdItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match PageIdStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("PageId: value outside the stored range")
@@ -1466,98 +1142,67 @@ mod page_id {
                 };
                 let raw = rounded as u8;
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match PageIdStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::PageIdItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match PageIdStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("PageId: value outside the stored range")
                     }
                 }));
             }
+            #[inline(always)]
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if it >= 1 {
+                    if let Some(value) = PageIdStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl PageIdItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: u8) -> bool {
                 return value >= 1;
             }
-            #[inline(always)]
-            pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u8) -> Self {
+            pub(self) fn or_panic(it: u8) -> PageId {
                 if it >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = PageIdStorage::store(it) {
+                        return PageId(value);
                     }
                 }
                 core::panic!("PageId: value not in 1..")
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if it >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u8) -> Self {
+            pub(self) const fn proven(raw: u8) -> PageId {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::PageIdItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match PageIdStorage::typekin_store(raw) {
+                return PageId(match PageIdStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("PageId: value outside the stored range")
                     }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 1u128, false, 255u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
-            };
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
+            pub(self) const fn result_or_panic(value: u8) -> PageId {
                 if value >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(value) {
-                        return Self(value);
+                    if let Some(value) = PageIdStorage::store(value) {
+                        return PageId(value);
                     }
                 }
                 core::panic!("PageId: operation result not in 1..")
@@ -1565,10 +1210,10 @@ mod page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(value: u8) -> Option<Self> {
+            pub(self) const fn make(value: u8) -> Option<PageId> {
                 if value >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(value) {
-                        return Some(Self(value));
+                    if let Some(value) = PageIdStorage::store(value) {
+                        return Some(PageId(value));
                     }
                 }
                 return None;
@@ -1576,8 +1221,8 @@ mod page_id {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
-                return Some(Self::_proven(value));
+            pub(self) const fn make_proven(value: u8) -> Option<PageId> {
+                return Some(PageIdItems::proven(value));
             }
         }
         impl PageId {
@@ -1586,6 +1231,48 @@ mod page_id {
             pub const fn byte0(self) -> u8 {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
+        }
+        impl typekin::proof::IntKin for PageId {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 1u128, false, 255u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = PageIdItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match PageIdStorage::store(1) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "PageId: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match PageIdStorage::store(u8::MAX) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "PageId: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "1..",
+                    )
+                    .with_declaration(3532588336205730228u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::str::FromStr for PageId {
             type Err = ();
@@ -1599,7 +1286,7 @@ mod page_id {
                     }
                 };
                 if value >= 1 {
-                    if let Some(value) = PageIdStorage::typekin_store(value) {
+                    if let Some(value) = PageIdStorage::store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -1609,86 +1296,86 @@ mod page_id {
         impl From<PageId> for usize {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for isize {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for u8 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_u8(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for u16 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for u32 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for u64 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for u128 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for i16 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for i32 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for i64 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for i128 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for f32 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageId> for f64 {
             #[inline(always)]
             fn from(value: PageId) -> Self {
-                return <PageId>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl TryFrom<PageId> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: PageId) -> Result<Self, Self::Error> {
-                return <PageId>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for PageId {
@@ -1711,18 +1398,18 @@ mod page_id {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl AddRhs for PageId {
+        impl typekin::rt::AddRhs<PageId, Token> for PageId {
             type Output = PageId;
             #[inline(always)]
             #[track_caller]
             fn add(
-                lhs: PageId,
+                self,
                 rhs: PageId,
             ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
+                let lhs = PageId::raw(self);
                 let rhs = PageId::raw(rhs);
                 let value = lhs + rhs;
-                let value = PageId::_or_panic(value);
+                let value = PageIdItems::or_panic(value);
                 return value;
             }
             type Value = PageId;
@@ -1730,53 +1417,30 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: PageId,
+                self,
                 rhs: PageId,
             ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
+                let lhs = PageId::raw(self);
                 let rhs = PageId::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => PageId::_make_proven(value),
+                    Some(value) => PageIdItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<PageId> for PageId {
+        impl typekin::rt::AddRhs<u8, Token> for PageId {
             type Output = PageId;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: PageId,
+                rhs: u8,
             ) -> Self::Output {
-                return <PageId as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<PageId> for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: PageId,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: PageId,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
+                let lhs = PageId::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<PageId, Token>>::conversion(rhs);
                 let value = lhs + rhs;
-                let value = PageId::_or_panic(value);
+                let value = PageIdItems::or_panic(value);
                 return value;
             }
             type Value = PageId;
@@ -1784,153 +1448,72 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: PageId,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
+                let lhs = PageId::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<PageId, Token>>::conversion(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => PageId::_make_proven(value),
+                    Some(value) => PageIdItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<u8> for PageId {
-            type Output = PageId;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for PageId {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<u8> for PageId {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for PageId {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl SubRhs for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                let value = lhs - rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<PageId> for PageId {
-            type Output = PageId;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for PageId {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: PageId,
+                rhs: T,
             ) -> Self::Output {
-                return <PageId as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<PageId> for PageId {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for PageId {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: PageId,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                let value = lhs - rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: PageId,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<u8> for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<u8> for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for PageId {
+        impl typekin::rt::MulRhs<PageId, Token> for PageId {
             type Output = PageId;
             #[inline(always)]
             #[track_caller]
             fn mul(
-                lhs: PageId,
+                self,
                 rhs: PageId,
             ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
+                let lhs = PageId::raw(self);
                 let rhs = PageId::raw(rhs);
                 let value = lhs * rhs;
-                let value = PageId::_or_panic(value);
+                let value = PageIdItems::or_panic(value);
                 return value;
             }
             type Value = PageId;
@@ -1938,413 +1521,114 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                lhs: PageId,
+                self,
                 rhs: PageId,
             ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
+                let lhs = PageId::raw(self);
                 let rhs = PageId::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value) => PageId::_make_proven(value),
+                    Some(value) => PageIdItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Mul<PageId> for PageId {
-            type Output = PageId;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for PageId {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: PageId,
+                rhs: T,
             ) -> Self::Output {
-                return <PageId as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<PageId> for PageId {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for PageId {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: PageId,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                let value = lhs * rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: PageId,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<u8> for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u8> for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                let value = lhs / rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<PageId> for PageId {
-            type Output = PageId;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for PageId {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: PageId,
+                rhs: T,
             ) -> Self::Output {
-                return <PageId as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<PageId> for PageId {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for PageId {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: PageId,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                let value = lhs / rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: PageId,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<u8> for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<u8> for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                let value = lhs % rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<PageId> for PageId {
-            type Output = PageId;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for PageId {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: PageId,
+                rhs: T,
             ) -> Self::Output {
-                return <PageId as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<PageId> for PageId {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for PageId {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: PageId,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                let value = lhs % rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: PageId,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<u8> for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<u8> for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl BitAndRhs for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                let value = lhs & rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<PageId> for PageId {
-            type Output = PageId;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for PageId {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: PageId,
+                rhs: T,
             ) -> Self::Output {
-                return <PageId as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<PageId> for PageId {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for PageId {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: PageId,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: PageId,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                let value = lhs & rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: PageId,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<u8> for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<u8> for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for PageId {
+        impl typekin::rt::BitOrRhs<PageId, Token> for PageId {
             type Output = PageId;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                lhs: PageId,
+                self,
                 rhs: PageId,
             ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
+                let lhs = PageId::raw(self);
                 let rhs = PageId::raw(rhs);
                 let value = lhs | rhs;
-                let value = PageId::_proven(value);
+                let value = PageIdItems::proven(value);
                 return value;
             }
             type Value = PageId;
@@ -2352,55 +1636,31 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: PageId,
+                self,
                 rhs: PageId,
             ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
+                let lhs = PageId::raw(self);
                 let rhs = PageId::raw(rhs);
                 return match Some(lhs | rhs) {
-                    Some(value) => PageId::_make_proven(value),
+                    Some(value) => PageIdItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<PageId> for PageId {
+        impl typekin::rt::BitOrRhs<u8, Token> for PageId {
             type Output = PageId;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: PageId,
+                rhs: u8,
             ) -> Self::Output {
-                return <PageId as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<PageId> for PageId {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: PageId,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageId;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: PageId,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
+                let lhs = PageId::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<PageId, Token>>::conversion(rhs);
                 let value = lhs | rhs;
-                let value = PageId::_proven(value);
+                let value = PageIdItems::proven(value);
                 return value;
             }
             type Value = PageId;
@@ -2408,138 +1668,57 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: PageId,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
+                let lhs = PageId::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<PageId, Token>>::conversion(rhs);
                 return match Some(lhs | rhs) {
-                    Some(value) => PageId::_make_proven(value),
+                    Some(value) => PageIdItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<u8> for PageId {
-            type Output = PageId;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for PageId {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as BitOrRhs>::bitor(self, rhs);
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitOrAssign<u8> for PageId {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for PageId {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl BitXorRhs for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: PageId,
-                rhs: PageId,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = PageId::raw(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<PageId> for PageId {
-            type Output = PageId;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for PageId {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
-                rhs: PageId,
+                rhs: T,
             ) -> Self::Output {
-                return <PageId as BitXorRhs>::bitxor(self, rhs);
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitXorAssign<PageId> for PageId {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for PageId {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: PageId,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: PageId,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                let value = lhs ^ rhs;
-                let value = PageId::_or_panic(value);
-                return value;
-            }
-            type Value = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: PageId,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = PageId::raw(lhs);
-                let rhs = Seal::conv_page_id(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => PageId::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<u8> for PageId {
-            type Output = PageId;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u8> for PageId {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u8,
             ) {
                 *self = *self ^ rhs;
             }
@@ -2552,9 +1731,7 @@ mod page_id {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for PageId {
@@ -2575,9 +1752,7 @@ mod page_id {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for PageId {
@@ -2595,9 +1770,7 @@ mod page_id {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for PageId {
@@ -2650,7 +1823,8 @@ mod page_id {
                 rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_page_id(*rhs);
+                let rhs =
+                    <u8 as typekin::rt::Seal<PageId, Token>>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -2663,43 +1837,126 @@ mod page_id {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_page_id(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) < <u8 as Seal>::conv_page_id(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) <= <u8 as Seal>::conv_page_id(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) > <u8 as Seal>::conv_page_id(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) >= <u8 as Seal>::conv_page_id(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for PageId {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for PageId {
+            type Raw = u8;
+            type Error = u8;
+            type Conversions = typekin::rt::conversions::U8;
+            const FAILURE_VALUE: &'static str = "PageId: value not in 1..";
+            const FAILURE_RESULT: &'static str =
+                "PageId: operation result not in 1..";
+            const FAILURE_MAP: &'static str = "PageId: map result not in 1..";
+            const FAILURE_OVERFLOW: &'static str =
+                "PageId: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "PageId: division by zero";
+            const FAILURE_SYNTAX: &'static str = "PageId: text not a u8";
+            #[inline(always)]
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if it >= 1 {
+                    if let Some(value) = PageIdStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u8 {
+                return self.0 as u8;
+            }
         }
-        unsafe impl typekin::proof::Vouched for PageId {}
+        impl typekin::rt::CoreBits for PageId {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return PageIdItems::proven(Self::raw(self).isqrt());
+            }
+        }
+        impl typekin::rt::CoreMath for PageId {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return PageIdItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => PageIdItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::TypekinCore for PageId {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for PageId {
+            type Arith = typekin::rt::Primitive;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for PageId {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -2720,6 +1977,9 @@ mod version {
     )]
     #[doc = "\n\ndomain = `..64`, storage = `#[repr(u8)]` enum"]
     pub struct Version(VersionStorage);
+
+    #[doc(hidden)]
+    pub struct VersionItems;
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -2801,7 +2061,7 @@ mod version {
     impl VersionStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (0 <= raw) & (raw <= 63) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -2817,7 +2077,11 @@ mod version {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Version::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_aaf8c3070a588f18();
+                            const _: () = ::core::assert!(
+                                <Version as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 12319811215677755160u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -2837,7 +2101,11 @@ mod version {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Version::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_aaf8c3070a588f18();
+                        const _: () = ::core::assert!(
+                            <Version as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 12319811215677755160u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -2857,12 +2125,6 @@ mod version {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_version_aaf8c3070a588f18 as version;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Version {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_aaf8c3070a588f18(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2876,172 +2138,57 @@ mod version {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Version>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Version>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_version(self) -> u8;
-        }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Version
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_version(self);
-                return Version::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Version, u8>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_version(self);
-                return Version::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for Version {
-            #[inline(always)]
-            fn conv_version(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Version {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_version(self) -> u8 {
-                return self as u8;
-            }
-        }
-        impl Bit for u8 {}
-        impl Math for u8 {}
-        impl Rel for u8 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Version,
-                rhs: Self,
-            ) -> Self::Output;
+        typekin::rt::assert_layout::<Version, u8>();
+        pub struct Token;
 
-            type Value;
-            fn checked_add(
-                lhs: Version,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Version {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Version,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Version,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, u8)> for Version {
+            type Rights = typekin::rt::Rights<false, false, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Version,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Version,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Version,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Version,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Version> for Version {}
+        impl typekin::rt::MathSlots<Version, Token> for Version {
+            type Add = typekin::rt::Override;
+            type Sub = typekin::rt::Override;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::Override;
+            type Rem = typekin::rt::Override;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: Version,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: Version,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Version> for u8 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for Version
+        where
+            T: typekin::rt::Math<Version, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::Override;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::Override;
+            type Rem = typekin::rt::Override;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: Version,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitand(
-                lhs: Version,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: Version,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitor(
-                lhs: Version,
-                rhs: Self,
-            ) -> Option<Self::Value>;
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: Version,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitxor(
-                lhs: Version,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Version> for Version {}
+        impl BitRhs<Version> for u8 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for Version
+        where
+            T: typekin::rt::Bit<Version, Token>,
+        {
+            type BitAnd = typekin::rt::Override;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl Version {
             pub const BITS: u32 = u8::BITS;
@@ -3082,7 +2229,7 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_proven(Self::raw(self).isqrt());
+                return VersionItems::proven(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -3145,7 +2292,9 @@ mod version {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return VersionItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3155,7 +2304,7 @@ mod version {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3166,7 +2315,9 @@ mod version {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return VersionItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3176,7 +2327,7 @@ mod version {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3184,14 +2335,16 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return VersionItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3199,14 +2352,16 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return VersionItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3214,7 +2369,7 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return VersionItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
@@ -3223,7 +2378,7 @@ mod version {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3231,7 +2386,7 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return VersionItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -3240,7 +2395,7 @@ mod version {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3251,7 +2406,7 @@ mod version {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return VersionItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -3263,7 +2418,7 @@ mod version {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3275,7 +2430,9 @@ mod version {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_proven(Self::raw(self).unbounded_shr(rhs));
+                return VersionItems::proven(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -3286,7 +2443,7 @@ mod version {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
@@ -3314,14 +2471,14 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return VersionItems::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3329,14 +2486,14 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return VersionItems::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3344,31 +2501,35 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_be(Self::raw(value)));
+                return VersionItems::result_or_panic(u8::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_le(Self::raw(value)));
+                return VersionItems::result_or_panic(u8::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_ne_bytes(bytes));
+                return VersionItems::result_or_panic(u8::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_be_bytes(bytes));
+                return VersionItems::result_or_panic(u8::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_le_bytes(bytes));
+                return VersionItems::result_or_panic(u8::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -3386,7 +2547,7 @@ mod version {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(
+                return VersionItems::proven(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -3398,7 +2559,7 @@ mod version {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(
+                return VersionItems::proven(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -3412,7 +2573,7 @@ mod version {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
@@ -3426,7 +2587,7 @@ mod version {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
@@ -3437,7 +2598,7 @@ mod version {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3449,7 +2610,9 @@ mod version {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
+                return VersionItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -3460,7 +2623,7 @@ mod version {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
@@ -3471,7 +2634,7 @@ mod version {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return VersionItems::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -3490,7 +2653,7 @@ mod version {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return VersionItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -3498,7 +2661,7 @@ mod version {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3509,7 +2672,7 @@ mod version {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return VersionItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -3526,7 +2689,7 @@ mod version {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3537,7 +2700,7 @@ mod version {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return VersionItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -3550,174 +2713,7 @@ mod version {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitand<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitAndRhs>::Value>
-            where
-                T: BitAndRhs,
-            {
-                return <T as BitAndRhs>::checked_bitand(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitOrRhs>::Value>
-            where
-                T: BitOrRhs,
-            {
-                return <T as BitOrRhs>::checked_bitor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitxor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitXorRhs>::Value>
-            where
-                T: BitXorRhs,
-            {
-                return <T as BitXorRhs>::checked_bitxor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
@@ -3731,17 +2727,7 @@ mod version {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shr(rhs) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_not(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(!lhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
@@ -3752,16 +2738,18 @@ mod version {
             #[track_caller]
             pub fn of<T>(it: T) -> Version
             where
-                T: Make,
+                T: typekin::rt::Make<Version, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Version, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Version, u8>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Version, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Version, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3839,40 +2827,6 @@ mod version {
                 return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u8>
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if value < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(value) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if value < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(value) {
-                        return Self(value);
-                    }
-                }
-                core::panic!("Version: map result not in ..64")
-            }
-            #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
@@ -3928,29 +2882,17 @@ mod version {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            pub const DOMAIN: &'static str = "..64";
-            pub const MIN: Self =
-                Self(match VersionStorage::typekin_store(u8::MIN) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Version: value outside the stored range")
-                    }
-                });
-            pub const MAX: Self =
-                Self(match VersionStorage::typekin_store(63) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Version: value outside the stored range")
-                    }
-                });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn make_clamped(raw: u8) -> Self {
                 let raw = if raw > 63 { 63 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match VersionStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::VersionItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match VersionStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Version: value outside the stored range")
@@ -3985,98 +2927,67 @@ mod version {
                 };
                 let raw = rounded as u8;
                 let raw = if raw > 63 { 63 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match VersionStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::VersionItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match VersionStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Version: value outside the stored range")
                     }
                 }));
             }
+            #[inline(always)]
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if it < 64 {
+                    if let Some(value) = VersionStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl VersionItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: u8) -> bool {
                 return value < 64;
             }
-            #[inline(always)]
-            pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u8) -> Self {
+            pub(self) fn or_panic(it: u8) -> Version {
                 if it < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = VersionStorage::store(it) {
+                        return Version(value);
                     }
                 }
                 core::panic!("Version: value not in ..64")
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if it < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u8) -> Self {
+            pub(self) const fn proven(raw: u8) -> Version {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::VersionItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match VersionStorage::typekin_store(raw) {
+                return Version(match VersionStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Version: value outside the stored range")
                     }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 63u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
-            };
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
+            pub(self) const fn result_or_panic(value: u8) -> Version {
                 if value < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(value) {
-                        return Self(value);
+                    if let Some(value) = VersionStorage::store(value) {
+                        return Version(value);
                     }
                 }
                 core::panic!("Version: operation result not in ..64")
@@ -4084,10 +2995,10 @@ mod version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(value: u8) -> Option<Self> {
+            pub(self) const fn make(value: u8) -> Option<Version> {
                 if value < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(value) {
-                        return Some(Self(value));
+                    if let Some(value) = VersionStorage::store(value) {
+                        return Some(Version(value));
                     }
                 }
                 return None;
@@ -4095,8 +3006,8 @@ mod version {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
-                return Some(Self::_proven(value));
+            pub(self) const fn make_proven(value: u8) -> Option<Version> {
+                return Some(VersionItems::proven(value));
             }
         }
         impl Version {
@@ -4105,6 +3016,48 @@ mod version {
             pub const fn byte0(self) -> u8 {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
+        }
+        impl typekin::proof::IntKin for Version {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 0u128, false, 63u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = VersionItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match VersionStorage::store(u8::MIN) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Version: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match VersionStorage::store(63) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Version: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "..64",
+                    )
+                    .with_declaration(12319811215677755160u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::str::FromStr for Version {
             type Err = ();
@@ -4118,7 +3071,7 @@ mod version {
                     }
                 };
                 if value < 64 {
-                    if let Some(value) = VersionStorage::typekin_store(value) {
+                    if let Some(value) = VersionStorage::store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -4128,85 +3081,85 @@ mod version {
         impl From<Version> for usize {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for isize {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for u8 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_u8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for u16 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for u32 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for u64 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for u128 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for i8 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_i8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for i16 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for i32 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for i64 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for i128 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for f32 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Version> for f64 {
             #[inline(always)]
             fn from(value: Version) -> Self {
-                return <Version>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl core::fmt::Debug for Version {
@@ -4232,15 +3185,15 @@ mod version {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl AddRhs for Version {
+        impl typekin::rt::AddRhs<Version, Token> for Version {
             type Output = Version;
             #[inline(always)]
             #[track_caller]
             fn add(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Self::Output {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 let value = {
                     debug_assert!(
@@ -4249,110 +3202,57 @@ mod version {
                     );
                     unsafe { lhs.unchecked_add(rhs) }
                 };
-                let value = Version::_or_panic(value);
+                let value = VersionItems::or_panic(value);
                 return value;
             }
             type Value = Version;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => Version::_make(value),
+                    Some(value) => VersionItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<Version> for Version {
-            type Output = Version;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Version {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Version,
+                rhs: T,
             ) -> Self::Output {
-                return <Version as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Version> for Version {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Version {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Version,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Version,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
-                let value = lhs + rhs;
-                let value = Version::_or_panic(value);
-                return value;
-            }
-            type Value = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                lhs: Version,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => Version::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<u8> for Version {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<u8> for Version {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for Version {
+        impl typekin::rt::SubRhs<Version, Token> for Version {
             type Output = Version;
             #[inline(always)]
             #[track_caller]
             fn sub(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Self::Output {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 let value = lhs - rhs;
-                let value = Version::_or_panic(value);
+                let value = VersionItems::or_panic(value);
                 return value;
             }
             type Value = Version;
@@ -4360,53 +3260,30 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Sub<Version> for Version {
+        impl typekin::rt::SubRhs<u8, Token> for Version {
             type Output = Version;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Version,
+                rhs: u8,
             ) -> Self::Output {
-                return <Version as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<Version> for Version {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: Version,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Version,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
+                let lhs = Version::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(rhs);
                 let value = lhs - rhs;
-                let value = Version::_or_panic(value);
+                let value = VersionItems::or_panic(value);
                 return value;
             }
             type Value = Version;
@@ -4414,154 +3291,73 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                lhs: Version,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
+                let lhs = Version::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Sub<u8> for Version {
-            type Output = Version;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Version {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<u8> for Version {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Version {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl MulRhs for Version {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Version,
-                rhs: Version,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Version::raw(rhs);
-                let value = lhs * rhs;
-                let value = Version::_or_panic(value);
-                return value;
-            }
-            type Value = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Version,
-                rhs: Version,
-            ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Version::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => Version::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<Version> for Version {
-            type Output = Version;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Version {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Version,
+                rhs: T,
             ) -> Self::Output {
-                return <Version as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Version> for Version {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Version {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Version,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Version,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
-                let value = lhs * rhs;
-                let value = Version::_or_panic(value);
-                return value;
-            }
-            type Value = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Version,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => Version::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<u8> for Version {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u8> for Version {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for Version {
+        impl typekin::rt::DivRhs<Version, Token> for Version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Self::Output {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 let value = lhs / rhs;
-                let value = Version::_proven(value);
+                let value = VersionItems::proven(value);
                 return value;
             }
             type Value = Version;
@@ -4569,55 +3365,31 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Div<Version> for Version {
+        impl typekin::rt::DivRhs<u8, Token> for Version {
             type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Version,
+                rhs: u8,
             ) -> Self::Output {
-                return <Version as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Version,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Version,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
+                let lhs = Version::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(rhs);
                 let value = lhs / rhs;
-                let value = Version::_proven(value);
+                let value = VersionItems::proven(value);
                 return value;
             }
             type Value = Version;
@@ -4625,52 +3397,53 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                lhs: Version,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
+                let lhs = Version::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Div<u8> for Version {
-            type Output = Version;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Version {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<u8> for Version {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl RemRhs for Version {
+        impl typekin::rt::RemRhs<Version, Token> for Version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Self::Output {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 let value = lhs % rhs;
-                let value = Version::_proven(value);
+                let value = VersionItems::proven(value);
                 return value;
             }
             type Value = Version;
@@ -4678,55 +3451,31 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Rem<Version> for Version {
+        impl typekin::rt::RemRhs<u8, Token> for Version {
             type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: Version,
+                rhs: u8,
             ) -> Self::Output {
-                return <Version as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Version,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Version,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
+                let lhs = Version::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(rhs);
                 let value = lhs % rhs;
-                let value = Version::_proven(value);
+                let value = VersionItems::proven(value);
                 return value;
             }
             type Value = Version;
@@ -4734,52 +3483,53 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                lhs: Version,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
+                let lhs = Version::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Rem<u8> for Version {
-            type Output = Version;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Version {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<u8> for Version {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl BitAndRhs for Version {
+        impl typekin::rt::BitAndRhs<Version, Token> for Version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Self::Output {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 let value = lhs & rhs;
-                let value = Version::_proven(value);
+                let value = VersionItems::proven(value);
                 return value;
             }
             type Value = Version;
@@ -4787,55 +3537,31 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 return match Some(lhs & rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitAnd<Version> for Version {
+        impl typekin::rt::BitAndRhs<u8, Token> for Version {
             type Output = Version;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: Version,
+                rhs: u8,
             ) -> Self::Output {
-                return <Version as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: Version,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Version;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Version,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
+                let lhs = Version::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(rhs);
                 let value = lhs & rhs;
-                let value = Version::_proven(value);
+                let value = VersionItems::proven(value);
                 return value;
             }
             type Value = Version;
@@ -4843,52 +3569,53 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                lhs: Version,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
+                let lhs = Version::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(rhs);
                 return match Some(lhs & rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitAnd<u8> for Version {
-            type Output = Version;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Version {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<u8> for Version {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Version {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl BitOrRhs for Version {
+        impl typekin::rt::BitOrRhs<Version, Token> for Version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Self::Output {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 let value = lhs | rhs;
-                let value = Version::_proven(value);
+                let value = VersionItems::proven(value);
                 return value;
             }
             type Value = Version;
@@ -4896,105 +3623,51 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 return match Some(lhs | rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<Version> for Version {
-            type Output = Version;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Version {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: Version,
+                rhs: T,
             ) -> Self::Output {
-                return <Version as BitOrRhs>::bitor(self, rhs);
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitOrAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Version {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: Version,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: Version,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
-                let value = lhs | rhs;
-                let value = Version::_or_panic(value);
-                return value;
-            }
-            type Value = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitor(
-                lhs: Version,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
-                return match Some(lhs | rhs) {
-                    Some(value) => Version::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitOr<u8> for Version {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<u8> for Version {
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for Version {
+        impl typekin::rt::BitXorRhs<Version, Token> for Version {
             type Output = Version;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitxor(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Self::Output {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 let value = lhs ^ rhs;
-                let value = Version::_proven(value);
+                let value = VersionItems::proven(value);
                 return value;
             }
             type Value = Version;
@@ -5002,88 +3675,34 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn checked_bitxor(
-                lhs: Version,
+                self,
                 rhs: Version,
             ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
+                let lhs = Version::raw(self);
                 let rhs = Version::raw(rhs);
                 return match Some(lhs ^ rhs) {
-                    Some(value) => Version::_make_proven(value),
+                    Some(value) => VersionItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitXor<Version> for Version {
-            type Output = Version;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Version {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
-                rhs: Version,
+                rhs: T,
             ) -> Self::Output {
-                return <Version as BitXorRhs>::bitxor(self, rhs);
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitXorAssign<Version> for Version {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Version {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: Version,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Version,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
-                let value = lhs ^ rhs;
-                let value = Version::_or_panic(value);
-                return value;
-            }
-            type Value = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Version,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Version::raw(lhs);
-                let rhs = Seal::conv_version(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => Version::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<u8> for Version {
-            type Output = Version;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u8> for Version {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u8,
             ) {
                 *self = *self ^ rhs;
             }
@@ -5096,9 +3715,7 @@ mod version {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Version {
@@ -5122,7 +3739,7 @@ mod version {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs >> rhs;
-                return Self::_proven(value);
+                return VersionItems::proven(value);
             }
         }
         impl core::ops::ShrAssign<u32> for Version {
@@ -5141,9 +3758,7 @@ mod version {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Version {
@@ -5196,7 +3811,8 @@ mod version {
                 rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_version(*rhs);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Version, Token>>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -5209,43 +3825,203 @@ mod version {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_version(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) < <u8 as Seal>::conv_version(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) <= <u8 as Seal>::conv_version(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) > <u8 as Seal>::conv_version(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) >= <u8 as Seal>::conv_version(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for Version {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Version {
+            type Raw = u8;
+            type Error = u8;
+            type Conversions = typekin::rt::conversions::All;
+            const FAILURE_VALUE: &'static str = "Version: value not in ..64";
+            const FAILURE_RESULT: &'static str =
+                "Version: operation result not in ..64";
+            const FAILURE_MAP: &'static str = "Version: map result not in ..64";
+            const FAILURE_OVERFLOW: &'static str =
+                "Version: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Version: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Version: text not a u8";
+            #[inline(always)]
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if it < 64 {
+                    if let Some(value) = VersionStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u8 {
+                return self.0 as u8;
+            }
         }
-        unsafe impl typekin::proof::Vouched for Version {}
+        impl typekin::rt::TryIntoPrim for Version {
+            #[inline(always)]
+            fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+        }
+        impl typekin::rt::CoreBits for Version {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return VersionItems::proven(Self::raw(self).isqrt());
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return VersionItems::proven(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => VersionItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::CoreMath for Version {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return VersionItems::proven(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return VersionItems::proven(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => VersionItems::make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => VersionItems::make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return VersionItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => VersionItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::TypekinCore for Version {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                false,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Version {
+            type Arith = typekin::rt::Primitive;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for Version {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+                true,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -5281,6 +4057,12 @@ mod page_state {
     #[repr(transparent)]
     pub struct PageStateValue(u8);
 
+    #[doc(hidden)]
+    pub struct PageStateValueItems;
+
+    #[doc(hidden)]
+    pub struct PageStateItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -5294,89 +4076,48 @@ mod page_state {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
+        use typekin::rt::FlagEnum as _;
         const KNOWN: u8 =
             0 as u8 | PageState::Dirty as u8 | PageState::Pinned as u8;
-        if !(size_of::<PageStateValue>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<PageStateValue>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_page_state_value(self) -> u8;
-        }
-        trait Make: Seal {
+        typekin::rt::assert_layout::<PageStateValue, u8>();
+        pub struct Token;
+
+        impl typekin::rt::Seal<PageStateValue, Token> for PageState {
             #[inline(always)]
-            fn make(self) -> PageStateValue
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_page_state_value(self);
-                return PageStateValue::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<PageStateValue, u8>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_page_state_value(self);
-                return PageStateValue::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for PageStateValue {
-            #[inline(always)]
-            fn conv_page_state_value(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl Seal for PageState {
-            #[inline(always)]
-            fn conv_page_state_value(self) -> u8 {
+            fn conversion(self) -> u8 {
                 return PageState::raw(self);
             }
         }
-        impl Bit for PageState {}
-        impl Make for PageState {}
-        impl Make for PageStateValue {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_page_state_value(self) -> u8 {
-                return self as u8;
-            }
+        impl typekin::rt::Bit<PageStateValue, Token> for PageState {}
+        impl typekin::rt::TryMake<PageStateValue, Token> for PageState {}
+        impl typekin::rt::Make<PageStateValue, Token> for PageState {}
+        impl typekin::rt::Grant<(Token, Self)> for PageStateValue {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Bit for u8 {}
-        impl Make for u8 {}
-        impl Math for u8 {}
-        impl Rel for u8 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: PageStateValue,
-                rhs: Self,
-            ) -> Self::Output;
+        impl typekin::rt::Grant<(Token, u8)> for PageStateValue {
+            type Rights = typekin::rt::Rights<true, true, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: PageStateValue,
-                rhs: Self,
-            ) -> Self::Output;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: PageStateValue,
-                rhs: Self,
-            ) -> Self::Output;
+        impl BitRhs<PageStateValue> for PageStateValue {}
+        impl typekin::rt::BitSlots<PageStateValue, Token> for PageStateValue {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
+        }
+        impl BitRhs<PageStateValue> for PageState {}
+        impl BitRhs<PageStateValue> for u8 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for PageStateValue
+        where
+            T: typekin::rt::Bit<PageStateValue, Token>,
+        {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl PageStateValue {
             pub const BITS: u32 = u8::BITS;
@@ -5416,7 +4157,9 @@ mod page_state {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).isqrt());
+                return PageStateValueItems::result_or_panic(
+                    Self::raw(self).isqrt(),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -5478,7 +4221,9 @@ mod page_state {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return PageStateValueItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -5486,29 +4231,35 @@ mod page_state {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return PageStateValueItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return PageStateValueItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return PageStateValueItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PageStateValueItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PageStateValueItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -5518,7 +4269,7 @@ mod page_state {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageStateValueItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -5528,7 +4279,7 @@ mod page_state {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PageStateValueItems::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -5537,51 +4288,29 @@ mod page_state {
             pub const fn bit_width(self) -> u32 {
                 return Self::raw(self).bit_width();
             }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shr(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
         }
         impl PageStateValue {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> PageStateValue
             where
-                T: Make,
+                T: typekin::rt::Make<PageStateValue, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<PageStateValue, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<PageStateValue, u8>
             where
-                T: Make,
+                T: typekin::rt::TryMake<PageStateValue, Token>,
             {
-                return <T as Make>::try_make(it);
+                return<T as typekin::rt::TryMake<PageStateValue, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u8) -> PageStateValue {
-                return Self::_or_panic(it);
+                return PageStateValueItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -5644,29 +4373,6 @@ mod page_state {
                 return Self::raw(self) as i128;
             }
             #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u8>
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                return Ok(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                return Self(value);
-            }
-            #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
@@ -5719,38 +4425,19 @@ mod page_state {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return Ok(Self::_or_panic(it));
+                return Ok(PageStateValueItems::or_panic(it));
+            }
+        }
+        impl PageStateValueItems {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: u8) -> PageStateValue {
+                return PageStateValue(it);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u8) -> Self {
-                return Self(it);
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: u8) -> Result<Self, u8> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 255u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = Some([true; 256]);
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u8) -> Option<Self> {
-                return Some(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _result_or_panic(value: u8) -> Self {
-                return Self(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: u8) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn result_or_panic(value: u8) -> PageStateValue {
+                return PageStateValue(value);
             }
         }
         impl PageStateValue {
@@ -5759,6 +4446,15 @@ mod page_state {
             pub const fn byte0(self) -> u8 {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
+        }
+        impl typekin::proof::IntKin for PageStateValue {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_table(&[true; 256])
+                    .with_extremes(Self(u8::MIN), Self(u8::MAX), "")
+                    .with_declaration(1864311207834952269u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<u8> for PageStateValue {
             #[inline(always)]
@@ -5769,67 +4465,67 @@ mod page_state {
         impl From<PageStateValue> for usize {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for isize {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for u8 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_u8(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for u16 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for u32 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for u64 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for u128 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for i16 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for i32 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for i64 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<PageStateValue> for i128 {
             #[inline(always)]
             fn from(value: PageStateValue) -> Self {
-                return <PageStateValue>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl TryFrom<PageStateValue> for i8 {
@@ -5859,266 +4555,59 @@ mod page_state {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl BitAndRhs for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitand(
-                lhs: PageStateValue,
-                rhs: PageStateValue,
-            ) -> Self::Output {
-                let lhs = PageStateValue::raw(lhs);
-                let rhs = PageStateValue::raw(rhs);
-                let value = lhs & rhs;
-                let value = PageStateValue::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitAnd<PageStateValue> for PageStateValue {
-            type Output = PageStateValue;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for PageStateValue {
+            type Output = Self;
             #[inline(always)]
             fn bitand(
                 self,
-                rhs: PageStateValue,
+                rhs: T,
             ) -> Self::Output {
-                return <PageStateValue as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<PageStateValue> for PageStateValue {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for PageStateValue {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: PageStateValue,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageStateValue;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for PageStateValue {
+            type Output = Self;
             #[inline(always)]
-            fn bitand(
-                lhs: PageStateValue,
+            fn bitor(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = PageStateValue::raw(lhs);
-                let rhs = Seal::conv_page_state_value(rhs);
-                let value = lhs & rhs;
-                let value = PageStateValue::_or_panic(value);
-                return value;
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitAnd<PageState> for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: PageState,
-            ) -> Self::Output {
-                return <PageState as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAnd<u8> for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<PageState> for PageStateValue {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: PageState,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl core::ops::BitAndAssign<u8> for PageStateValue {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitor(
-                lhs: PageStateValue,
-                rhs: PageStateValue,
-            ) -> Self::Output {
-                let lhs = PageStateValue::raw(lhs);
-                let rhs = PageStateValue::raw(rhs);
-                let value = lhs | rhs;
-                let value = PageStateValue::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitOr<PageStateValue> for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: PageStateValue,
-            ) -> Self::Output {
-                return <PageStateValue as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<PageStateValue> for PageStateValue {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for PageStateValue {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: PageStateValue,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageStateValue;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for PageStateValue {
+            type Output = Self;
             #[inline(always)]
-            fn bitor(
-                lhs: PageStateValue,
+            fn bitxor(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = PageStateValue::raw(lhs);
-                let rhs = Seal::conv_page_state_value(rhs);
-                let value = lhs | rhs;
-                let value = PageStateValue::_or_panic(value);
-                return value;
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitOr<PageState> for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: PageState,
-            ) -> Self::Output {
-                return <PageState as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOr<u8> for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<PageState> for PageStateValue {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: PageState,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl core::ops::BitOrAssign<u8> for PageStateValue {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitxor(
-                lhs: PageStateValue,
-                rhs: PageStateValue,
-            ) -> Self::Output {
-                let lhs = PageStateValue::raw(lhs);
-                let rhs = PageStateValue::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = PageStateValue::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitXor<PageStateValue> for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: PageStateValue,
-            ) -> Self::Output {
-                return <PageStateValue as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<PageStateValue> for PageStateValue {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for PageStateValue {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: PageStateValue,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitxor(
-                lhs: PageStateValue,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = PageStateValue::raw(lhs);
-                let rhs = Seal::conv_page_state_value(rhs);
-                let value = lhs ^ rhs;
-                let value = PageStateValue::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitXor<PageState> for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: PageState,
-            ) -> Self::Output {
-                return <PageState as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXor<u8> for PageStateValue {
-            type Output = PageStateValue;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<PageState> for PageStateValue {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: PageState,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl core::ops::BitXorAssign<u8> for PageStateValue {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u8,
             ) {
                 *self = *self ^ rhs;
             }
@@ -6131,9 +4620,7 @@ mod page_state {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for PageStateValue {
@@ -6154,9 +4641,7 @@ mod page_state {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for PageStateValue {
@@ -6219,7 +4704,7 @@ mod page_state {
                 rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_page_state_value(*rhs);
+                let rhs =  < u8 as typekin::rt::Seal<PageStateValue, Token> > ::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -6232,52 +4717,76 @@ mod page_state {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_page_state_value(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <u8 as Seal>::conv_page_state_value(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <u8 as Seal>::conv_page_state_value(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <u8 as Seal>::conv_page_state_value(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <u8 as Seal>::conv_page_state_value(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for PageStateValue {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for PageStateValue {
+            type Raw = u8;
+            type Error = u8;
+            type Conversions = typekin::rt::Targets<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+            >;
+            const FAILURE_VALUE: &'static str =
+                "PageStateValue: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "PageStateValue: operation result rejected";
+            const FAILURE_MAP: &'static str =
+                "PageStateValue: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "PageStateValue: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "PageStateValue: division by zero";
+            const FAILURE_SYNTAX: &'static str =
+                "PageStateValue: text not PageState names and hex bits";
+            #[inline(always)]
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                return Ok(PageStateValueItems::or_panic(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> u8 {
+                return self.0;
+            }
         }
-        unsafe impl typekin::proof::Vouched for PageStateValue {}
+        impl typekin::rt::Construct for PageStateValue {
+            #[inline(always)]
+            fn construct(it: u8) -> Self {
+                return PageStateValueItems::or_panic(it);
+            }
+        }
+        impl typekin::rt::TypekinCore for PageStateValue {
+            type Operations = typekin::rt::UnsignedBitOps;
+        }
+        impl typekin::rt::Aspects for PageStateValue {
+            type Arith = typekin::rt::Primitive;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for PageStateValue {
+            type Operations = typekin::rt::ShiftOps;
+        }
         impl PageStateValue {
             #[allow(non_upper_case_globals)]
-            pub const Dirty: Self = Self::_or_panic(PageState::Dirty as u8);
+            pub const Dirty: Self =
+                PageStateValueItems::or_panic(PageState::Dirty as u8);
             #[allow(non_upper_case_globals)]
-            pub const Pinned: Self = Self::_or_panic(PageState::Pinned as u8);
+            pub const Pinned: Self =
+                PageStateValueItems::or_panic(PageState::Pinned as u8);
             #[must_use]
             #[inline(always)]
             pub const fn bits(self) -> u8 {
@@ -6286,7 +4795,7 @@ mod page_state {
             #[must_use]
             #[inline(always)]
             pub const fn from_bits_retain(bits: u8) -> Self {
-                return Self::_or_panic(bits);
+                return PageStateValueItems::or_panic(bits);
             }
             #[must_use]
             #[inline(always)]
@@ -6352,14 +4861,6 @@ mod page_state {
             pub const fn from_bits_truncate(bits: u8) -> Self {
                 return Self::from_bits_retain(bits & KNOWN);
             }
-            #[must_use]
-            #[inline(always)]
-            pub fn from_name(name: &str) -> Option<Self> {
-                return match PageState::from_name(name) {
-                    Some(flag) => Some(flag.into_value()),
-                    None => None,
-                };
-            }
             #[inline(always)]
             pub const fn into_flag(self) -> Result<PageState, Self> {
                 let items = PageState::items();
@@ -6373,46 +4874,6 @@ mod page_state {
                     i += 1;
                 }
                 return Err(self);
-            }
-            #[inline(always)]
-            pub fn iter_known_flags(self) -> impl Iterator<Item = PageState> {
-                return IterFlags {
-                    source: self.bits(),
-                    remaining: self.bits(),
-                    index: 0,
-                };
-            }
-            #[inline(always)]
-            pub fn iter(self) -> impl Iterator<Item = Self> {
-                return IterValues {
-                    source: self.bits(),
-                    remaining: self.bits(),
-                    index: 0,
-                };
-            }
-            #[inline(always)]
-            pub fn iter_names(
-                self
-            ) -> impl Iterator<Item = (&'static str, Self)> {
-                return self
-                    .iter_known_flags()
-                    .map(|flag| (flag.name(), flag.into_value()));
-            }
-            #[inline(always)]
-            pub fn iter_defined_names()
-            -> impl Iterator<Item = (&'static str, Self)> {
-                return PageState::iter()
-                    .map(|flag| (flag.name(), flag.into_value()));
-            }
-            #[inline(always)]
-            pub fn iter_equal_names(
-                self
-            ) -> impl Iterator<Item = &'static str> {
-                return PageState::iter()
-                    .filter(move |flag| {
-                        return flag.raw() == self.bits();
-                    })
-                    .map(|flag| flag.name());
             }
             #[must_use]
             #[inline(always)]
@@ -6436,17 +4897,6 @@ mod page_state {
                 that: Self,
             ) -> bool {
                 return self.bits() & that.bits() != 0;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn contains<T>(
-                self,
-                that: T,
-            ) -> bool
-            where
-                T: Into<Self>,
-            {
-                return self.contains_all(that.into());
             }
             #[must_use]
             #[inline(always)]
@@ -6602,15 +5052,6 @@ mod page_state {
             }
             #[must_use]
             #[inline(always)]
-            pub fn from_name(name: &str) -> Option<Self> {
-                return match name {
-                    "Dirty" => Some(PageState::Dirty),
-                    "Pinned" => Some(PageState::Pinned),
-                    _ => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn raw(self) -> u8 {
                 return self as u8;
             }
@@ -6624,18 +5065,6 @@ mod page_state {
             pub const fn all() -> PageStateValue {
                 return PageStateValue::from_bits_retain(KNOWN);
             }
-            #[inline(always)]
-            pub fn iter() -> impl Iterator<Item = Self> {
-                return IterItems { index: 0 };
-            }
-            #[inline(always)]
-            pub fn iter_values() -> impl Iterator<Item = PageStateValue> {
-                return IterValues {
-                    source: KNOWN,
-                    remaining: KNOWN,
-                    index: 0,
-                };
-            }
             #[must_use]
             #[inline(always)]
             pub const fn inserted(
@@ -6644,8 +5073,6 @@ mod page_state {
             ) -> PageStateValue {
                 return self.into_value().inserted(that.into_value());
             }
-        }
-        impl PageState {
             #[must_use]
             #[inline(always)]
             pub const fn from_bits_retain(bits: u8) -> PageStateValue {
@@ -6671,16 +5098,11 @@ mod page_state {
             pub const fn from_bits_truncate(bits: u8) -> PageStateValue {
                 return PageStateValue::from_bits_truncate(bits);
             }
-            #[inline(always)]
-            pub fn iter_defined_names()
-            -> impl Iterator<Item = (&'static str, PageStateValue)>
-            {
-                return PageStateValue::iter_defined_names();
-            }
         }
         impl<T> core::ops::BitAnd<T> for PageState
         where
-            T: FlagBit + FlagSeal,
+            T: typekin::rt::Bit<PageStateValue, FlagToken>
+                + typekin::rt::Seal<PageStateValue, FlagToken>,
         {
             type Output = PageStateValue;
             #[inline(always)]
@@ -6688,13 +5110,14 @@ mod page_state {
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let rhs = FlagSeal::conv_page_state(rhs);
+                let rhs =  <T as typekin::rt::Seal<PageStateValue, FlagToken> > ::conversion(rhs);
                 return PageStateValue::from_bits_retain(self.raw() & rhs);
             }
         }
         impl<T> core::ops::BitOr<T> for PageState
         where
-            T: FlagBit + FlagSeal,
+            T: typekin::rt::Bit<PageStateValue, FlagToken>
+                + typekin::rt::Seal<PageStateValue, FlagToken>,
         {
             type Output = PageStateValue;
             #[inline(always)]
@@ -6702,13 +5125,14 @@ mod page_state {
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let rhs = FlagSeal::conv_page_state(rhs);
+                let rhs =  <T as typekin::rt::Seal<PageStateValue, FlagToken> > ::conversion(rhs);
                 return PageStateValue::from_bits_retain(self.raw() | rhs);
             }
         }
         impl<T> core::ops::BitXor<T> for PageState
         where
-            T: FlagBit + FlagSeal,
+            T: typekin::rt::Bit<PageStateValue, FlagToken>
+                + typekin::rt::Seal<PageStateValue, FlagToken>,
         {
             type Output = PageStateValue;
             #[inline(always)]
@@ -6716,7 +5140,7 @@ mod page_state {
                 self,
                 rhs: T,
             ) -> Self::Output {
-                let rhs = FlagSeal::conv_page_state(rhs);
+                let rhs =  <T as typekin::rt::Seal<PageStateValue, FlagToken> > ::conversion(rhs);
                 return PageStateValue::from_bits_retain(self.raw() ^ rhs);
             }
         }
@@ -6776,103 +5200,55 @@ mod page_state {
                 return self.into_value().complemented();
             }
         }
-        struct IterItems {
-            index: usize,
-        }
-        impl Iterator for IterItems {
-            type Item = PageState;
-            fn next(&mut self) -> Option<Self::Item> {
-                let items = PageState::items();
-                if self.index < items.len() {
-                    let next = items[self.index];
-                    self.index += 1;
-                    return Some(next);
-                }
-                return None;
+        impl typekin::rt::FlagEnum for PageState {
+            type Value = PageStateValue;
+            #[inline(always)]
+            fn name(self) -> &'static str {
+                return Self::name(self);
             }
             #[inline(always)]
-            fn size_hint(&self) -> (usize, Option<usize>) {
-                let left = PageState::items().len() - self.index;
-                return (left, Some(left));
-            }
-        }
-        struct IterFlags {
-            source: u8,
-            remaining: u8,
-            index: usize,
-        }
-        impl Iterator for IterFlags {
-            type Item = PageState;
-            fn next(&mut self) -> Option<Self::Item> {
-                let items = PageState::items();
-                while self.index < items.len() && self.remaining != 0 {
-                    let flag = items[self.index];
-                    let bits = flag.raw();
-                    self.index += 1;
-                    if self.source & bits == bits && self.remaining & bits != 0
-                    {
-                        self.remaining &= !bits;
-                        return Some(flag);
-                    }
-                }
-                return None;
+            fn items() -> &'static [Self] {
+                return Self::items();
             }
             #[inline(always)]
-            fn size_hint(&self) -> (usize, Option<usize>) {
-                return (0, Some(self.remaining.count_ones() as usize));
-            }
-        }
-        struct IterValues {
-            source: u8,
-            remaining: u8,
-            index: usize,
-        }
-        impl Iterator for IterValues {
-            type Item = PageStateValue;
-            fn next(&mut self) -> Option<Self::Item> {
-                let items = PageState::items();
-                while self.index < items.len() && self.remaining != 0 {
-                    let flag = items[self.index];
-                    let bits = flag.raw();
-                    self.index += 1;
-                    if self.source & bits == bits && self.remaining & bits != 0
-                    {
-                        self.remaining &= !bits;
-                        return Some(flag.into_value());
-                    }
-                }
-                if self.remaining != 0 {
-                    let unknown = self.remaining;
-                    self.remaining = 0;
-                    return Some(<Self::Item>::from_bits_retain(unknown));
-                }
-                return None;
+            fn from_name(name: &str) -> Option<Self> {
+                return match name {
+                    "Dirty" => Some(PageState::Dirty),
+                    "Pinned" => Some(PageState::Pinned),
+                    _ => None,
+                };
             }
             #[inline(always)]
-            fn size_hint(&self) -> (usize, Option<usize>) {
-                let most = self.remaining.count_ones() as usize;
-                let least = if most == 0 { 0 } else { 1 };
-                return (least, Some(most));
+            fn raw(self) -> u8 {
+                return Self::raw(self);
             }
+            const FAILURE_FLAG_NAME: &'static str =
+                "PageState: unknown flag name";
+            const FAILURE_FLAG_VALUE: &'static str =
+                "PageState: unknown flag value";
         }
-        trait FlagSeal {
-            fn conv_page_state(self) -> u8;
+        impl typekin::rt::FlagEnumNonConst for PageState {}
+        impl typekin::rt::FlagSet for PageStateValue {
+            type Flag = PageState;
+            const ALL: u8 = KNOWN;
         }
-        trait FlagBit: FlagSeal {}
-        impl FlagSeal for PageState {
+        impl typekin::rt::FlagSetNonConst for PageStateValue {}
+        pub struct FlagToken;
+
+        impl typekin::rt::Seal<PageStateValue, FlagToken> for PageState {
             #[inline(always)]
-            fn conv_page_state(self) -> u8 {
+            fn conversion(self) -> u8 {
                 return PageState::raw(self);
             }
         }
-        impl FlagBit for PageState {}
-        impl FlagSeal for PageStateValue {
+        impl typekin::rt::Bit<PageStateValue, FlagToken> for PageState {}
+        impl typekin::rt::Seal<PageStateValue, FlagToken> for PageStateValue {
             #[inline(always)]
-            fn conv_page_state(self) -> u8 {
+            fn conversion(self) -> u8 {
                 return PageStateValue::raw(self);
             }
         }
-        impl FlagBit for PageStateValue {}
+        impl typekin::rt::Bit<PageStateValue, FlagToken> for PageStateValue {}
         impl core::str::FromStr for PageState {
             type Err = ();
             #[inline(always)]
@@ -6885,35 +5261,13 @@ mod page_state {
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let source = source.trim();
-                let mut bits: u8 = 0;
-                if !source.is_empty() {
-                    for part in source.split('|') {
-                        let part = part.trim();
-                        if part.is_empty() {
-                            return Err(());
-                        }
-                        let value = if let Some(hex) = part.strip_prefix("0x") {
-                            if hex.is_empty() {
-                                return Err(());
-                            }
-                            match <u8>::from_str_radix(hex, 16) {
-                                Ok(value) => value as u8,
-                                Err(_) => {
-                                    return Err(());
-                                }
-                            }
-                        }
-                        else {
-                            match PageState::from_name(part) {
-                                Some(flag) => flag.raw(),
-                                None => {
-                                    return Err(());
-                                }
-                            }
-                        };
-                        bits |= value;
+                let bits = match typekin::rt::flags::parse::<PageState>(source)
+                {
+                    Ok(bits) => bits,
+                    Err(_) => {
+                        return Err(());
                     }
-                }
+                };
                 return Ok(Self(bits));
             }
         }
@@ -6935,8 +5289,6 @@ mod page_header {
     )]
     pub struct PageHeader(core::num::NonZeroU32);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc = " The field values of [`PageHeader`]."]
     #[derive(
         ::core::clone::Clone,
@@ -6948,13 +5300,16 @@ mod page_header {
     )]
     pub struct PageHeaderValues {
         #[doc = " Page number; 0 is reserved."]
-        pub id: PageId,
-        pub state: PageStateValue,
+        pub id: super::PageId,
+        pub state: super::PageStateValue,
         #[doc = " 6 bits: `..64` is proven to fit."]
-        pub version: Version,
+        pub version: super::Version,
         pub sealed: bool,
         pub data: u8,
     }
+    #[doc(hidden)]
+    pub struct PageHeaderItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -6968,63 +5323,55 @@ mod page_header {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<PageHeader>() == size_of::<u32>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<PageHeader>() == align_of::<u32>()) {
-            core::panic!("invalid integral storage alignment");
-        };
+        typekin::rt::assert_layout::<PageHeader, u32>();
+        pub struct Token;
+
         impl PageHeader {
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
                 return self.0.get();
             }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u32) -> bool {
-                return value != 0 && typekin_packed_valid(value);
-            }
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                if it != 0 && typekin_packed_valid(it) {
-                    if let Some(value @ _) = core::num::NonZeroU32::new(it) {
+                if it != 0 && PageHeaderItems::fields_valid(it) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
                         return Ok(Self(value));
                     }
                 }
                 return Err(it);
             }
+        }
+        impl PageHeaderItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u32) -> bool {
+                return value != 0 && PageHeaderItems::fields_valid(value);
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u32) -> Self {
-                if it != 0 && typekin_packed_valid(it) {
-                    if let Some(value @ _) = core::num::NonZeroU32::new(it) {
-                        return Self(value);
+            pub(self) fn or_panic(it: u32) -> PageHeader {
+                if it != 0 && PageHeaderItems::fields_valid(it) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return PageHeader(value);
                     }
                 }
                 core::panic!(
                     "PageHeader: value has unclaimed bits set or an invalid field"
                 )
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967039u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn within_read(value: u32) -> Option<Self> {
-                if value != 0 && typekin_packed_valid(value) {
-                    if let Some(value @ _) = core::num::NonZeroU32::new(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
+        }
+        impl typekin::proof::IntKin for PageHeader {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 0u128, false, 4294967039u128)],
+                    ))
+                    .with_declaration(6183793203498636504u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::hash::Hash for PageHeader {
             #[inline(always)]
@@ -7037,47 +5384,84 @@ mod page_header {
                 return core::hash::Hash::hash(&self.0.get(), _state);
             }
         }
-        impl typekin::proof::Published for PageHeader {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for PageHeader {
+            type Raw = u32;
+            type Error = u32;
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str =
+                "PageHeader: value has unclaimed bits set or an invalid field";
+            const FAILURE_RESULT: &'static str = "PageHeader: operation result has unclaimed bits set or an invalid field";
+            const FAILURE_MAP: &'static str = "PageHeader: map result has unclaimed bits set or an invalid field";
+            const FAILURE_OVERFLOW: &'static str =
+                "PageHeader: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "PageHeader: division by zero";
+            const FAILURE_SYNTAX: &'static str = "PageHeader: text not a u32";
+            #[inline(always)]
+            fn try_construct(it: u32) -> Result<Self, u32> {
+                if it != 0 && PageHeaderItems::fields_valid(it) {
+                    if let Some(value) = core::num::NonZeroU32::new(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u32 {
+                return self.0.get();
+            }
         }
-        unsafe impl typekin::proof::Vouched for PageHeader {}
-        #[must_use]
-        #[inline(always)]
-        const fn typekin_packed_valid(raw: u32) -> bool {
-            if raw & 0x100 != 0 {
-                return false;
+        impl PageHeaderItems {
+            #[must_use]
+            #[inline(always)]
+            const fn fields_valid(raw: u32) -> bool {
+                if raw & 0x100 != 0 {
+                    return false;
+                }
+                if <super::PageId>::try_make(
+                    if <super::PageId as typekin::proof::IntKin>::DOMAIN
+                        .signed()
+                    {
+                        (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
+                    }
+                    else {
+                        (raw >> 24 & 0xff) as _
+                    },
+                )
+                .is_err()
+                {
+                    return false;
+                }
+                if <super::PageStateValue>::try_make(
+                    if <super::PageStateValue as typekin::proof::IntKin>::DOMAIN
+                        .signed()
+                    {
+                        (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
+                    }
+                    else {
+                        (raw >> 16 & 0xff) as _
+                    },
+                )
+                .is_err()
+                {
+                    return false;
+                }
+                if <super::Version>::try_make(
+                    if <super::Version as typekin::proof::IntKin>::DOMAIN
+                        .signed()
+                    {
+                        (((raw >> 10 & 0x3f) << 26) as i32 >> 26) as _
+                    }
+                    else {
+                        (raw >> 10 & 0x3f) as _
+                    },
+                )
+                .is_err()
+                {
+                    return false;
+                }
+                return true;
             }
-            if <PageId>::try_make(if <PageId>::WITHIN_RAW.0 {
-                (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
-            }
-            else {
-                (raw >> 24 & 0xff) as _
-            })
-            .is_err()
-            {
-                return false;
-            }
-            if <PageStateValue>::try_make(if <PageStateValue>::WITHIN_RAW.0 {
-                (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
-            }
-            else {
-                (raw >> 16 & 0xff) as _
-            })
-            .is_err()
-            {
-                return false;
-            }
-            if <Version>::try_make(if <Version>::WITHIN_RAW.0 {
-                (((raw >> 10 & 0x3f) << 26) as i32 >> 26) as _
-            }
-            else {
-                (raw >> 10 & 0x3f) as _
-            })
-            .is_err()
-            {
-                return false;
-            }
-            return true;
         }
         impl PageHeader {
             #[must_use]
@@ -7085,10 +5469,10 @@ mod page_header {
             #[track_caller]
             pub const fn make(values: PageHeaderValues) -> Self {
                 let raw: u32 = {
-                    let _bits = <PageId>::raw(values.id) as u32;
-                    if <PageId>::WITHIN_RAW.0
-                        || !typekin::proof::vouched::<PageId>()
-                    {
+                    let _bits = <super::PageId>::raw(values.id) as u32;
+                    if const {
+                        <super::PageId as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                    } {
                         _bits & 0xff
                     }
                     else {
@@ -7096,10 +5480,11 @@ mod page_header {
                     }
                 } << 24
                     | {
-                        let _bits = <PageStateValue>::raw(values.state) as u32;
-                        if <PageStateValue>::WITHIN_RAW.0
-                            || !typekin::proof::vouched::<PageStateValue>()
-                        {
+                        let _bits =
+                            <super::PageStateValue>::raw(values.state) as u32;
+                        if const {
+                            <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                        } {
                             _bits & 0xff
                         }
                         else {
@@ -7107,10 +5492,11 @@ mod page_header {
                         }
                     } << 16
                     | {
-                        let _bits = <Version>::raw(values.version) as u32;
-                        if <Version>::WITHIN_RAW.0
-                            || !typekin::proof::vouched::<Version>()
-                        {
+                        let _bits =
+                            <super::Version>::raw(values.version) as u32;
+                        if const {
+                            <super::Version as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                        } {
                             _bits & 0x3f
                         }
                         else {
@@ -7119,22 +5505,20 @@ mod page_header {
                     } << 10
                     | (values.sealed as u32) << 9
                     | (values.data as u8 as u32) << 0;
-                if !(true
-                    && typekin::proof::vouched::<PageId>()
-                    && typekin::proof::vouched::<PageStateValue>()
-                    && typekin::proof::vouched::<Version>())
-                    && !typekin_packed_valid(raw)
+                if !const {
+                    true&& <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                } && !PageHeaderItems::fields_valid(raw)
                 {
                     core::panic!(
                         "PageHeader: value has unclaimed bits set or an invalid field"
                     )
                 }
                 debug_assert!(
-                    typekin_packed_valid(raw),
+                    self::PageHeaderItems::fields_valid(raw),
                     "typekin packed record invariant violated",
                 );
                 return Self(match core::num::NonZeroU32::new(raw) {
-                    Some(value @ _) => value,
+                    Some(value) => value,
                     None => {
                         core::panic!("PageHeader: zero cannot be stored")
                     }
@@ -7156,16 +5540,20 @@ mod page_header {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn id(self) -> PageId {
+            pub const fn id(self) -> super::PageId {
                 let raw: u32 = self.0.get();
-                return match <PageId>::within_read(if <PageId>::WITHIN_RAW.0 {
-                    (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
-                }
-                else {
-                    (raw >> 24 & 0xff) as _
-                }) {
-                    Some(value @ _) => value,
-                    None => {
+                return match <super::PageId>::try_make(
+                    if <super::PageId as typekin::proof::IntKin>::DOMAIN
+                        .signed()
+                    {
+                        (((raw >> 24 & 0xff) << 24) as i32 >> 24) as _
+                    }
+                    else {
+                        (raw >> 24 & 0xff) as _
+                    },
+                ) {
+                    Ok(value) => value,
+                    Err(_) => {
                         core::panic!("typekin packed field invariant violated")
                     }
                 };
@@ -7176,35 +5564,34 @@ mod page_header {
             #[track_caller]
             pub const fn with_id(
                 self,
-                id: PageId,
+                id: super::PageId,
             ) -> Self {
-                let raw: u32 = self.0.get() & 0xffffff | {
-                    let _bits = <PageId>::raw(id) as u32;
-                    if <PageId>::WITHIN_RAW.0
-                        || !typekin::proof::vouched::<PageId>()
-                    {
-                        _bits & 0xff
-                    }
-                    else {
-                        _bits
-                    }
-                } << 24;
-                if !(true
-                    && typekin::proof::vouched::<PageId>()
-                    && typekin::proof::vouched::<PageStateValue>()
-                    && typekin::proof::vouched::<Version>())
-                    && !typekin_packed_valid(raw)
+                let raw: u32 = self.0.get() & 0xffffff
+                    | {
+                        let _bits = <super::PageId>::raw(id) as u32;
+                        if const {
+                            <super::PageId as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                        } {
+                            _bits & 0xff
+                        }
+                        else {
+                            _bits
+                        }
+                    } << 24;
+                if !const {
+                    true&& <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                } && !PageHeaderItems::fields_valid(raw)
                 {
                     core::panic!(
                         "PageHeader: value has unclaimed bits set or an invalid field"
                     )
                 }
                 debug_assert!(
-                    typekin_packed_valid(raw),
+                    self::PageHeaderItems::fields_valid(raw),
                     "typekin packed record invariant violated",
                 );
                 return Self(match core::num::NonZeroU32::new(raw) {
-                    Some(value @ _) => value,
+                    Some(value) => value,
                     None => {
                         core::panic!("PageHeader: zero cannot be stored")
                     }
@@ -7213,18 +5600,20 @@ mod page_header {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn state(self) -> PageStateValue {
+            pub const fn state(self) -> super::PageStateValue {
                 let raw: u32 = self.0.get();
-                return match <PageStateValue>::within_read(
-                    if <PageStateValue>::WITHIN_RAW.0 {
+                return match <super::PageStateValue>::try_make(
+                    if <super::PageStateValue as typekin::proof::IntKin>::DOMAIN
+                        .signed()
+                    {
                         (((raw >> 16 & 0xff) << 24) as i32 >> 24) as _
                     }
                     else {
                         (raw >> 16 & 0xff) as _
                     },
                 ) {
-                    Some(value @ _) => value,
-                    None => {
+                    Ok(value) => value,
+                    Err(_) => {
                         core::panic!("typekin packed field invariant violated")
                     }
                 };
@@ -7234,35 +5623,34 @@ mod page_header {
             #[track_caller]
             pub const fn with_state(
                 self,
-                state: PageStateValue,
+                state: super::PageStateValue,
             ) -> Self {
-                let raw: u32 = self.0.get() & 0xff00ffff | {
-                    let _bits = <PageStateValue>::raw(state) as u32;
-                    if <PageStateValue>::WITHIN_RAW.0
-                        || !typekin::proof::vouched::<PageStateValue>()
-                    {
-                        _bits & 0xff
-                    }
-                    else {
-                        _bits
-                    }
-                } << 16;
-                if !(true
-                    && typekin::proof::vouched::<PageId>()
-                    && typekin::proof::vouched::<PageStateValue>()
-                    && typekin::proof::vouched::<Version>())
-                    && !typekin_packed_valid(raw)
+                let raw: u32 = self.0.get() & 0xff00ffff
+                    | {
+                        let _bits = <super::PageStateValue>::raw(state) as u32;
+                        if const {
+                            <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                        } {
+                            _bits & 0xff
+                        }
+                        else {
+                            _bits
+                        }
+                    } << 16;
+                if !const {
+                    true&& <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                } && !PageHeaderItems::fields_valid(raw)
                 {
                     core::panic!(
                         "PageHeader: value has unclaimed bits set or an invalid field"
                     )
                 }
                 debug_assert!(
-                    typekin_packed_valid(raw),
+                    self::PageHeaderItems::fields_valid(raw),
                     "typekin packed record invariant violated",
                 );
                 return Self(match core::num::NonZeroU32::new(raw) {
-                    Some(value @ _) => value,
+                    Some(value) => value,
                     None => {
                         core::panic!("PageHeader: zero cannot be stored")
                     }
@@ -7272,18 +5660,20 @@ mod page_header {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn version(self) -> Version {
+            pub const fn version(self) -> super::Version {
                 let raw: u32 = self.0.get();
-                return match <Version>::within_read(
-                    if <Version>::WITHIN_RAW.0 {
+                return match <super::Version>::try_make(
+                    if <super::Version as typekin::proof::IntKin>::DOMAIN
+                        .signed()
+                    {
                         (((raw >> 10 & 0x3f) << 26) as i32 >> 26) as _
                     }
                     else {
                         (raw >> 10 & 0x3f) as _
                     },
                 ) {
-                    Some(value @ _) => value,
-                    None => {
+                    Ok(value) => value,
+                    Err(_) => {
                         core::panic!("typekin packed field invariant violated")
                     }
                 };
@@ -7294,35 +5684,34 @@ mod page_header {
             #[track_caller]
             pub const fn with_version(
                 self,
-                version: Version,
+                version: super::Version,
             ) -> Self {
-                let raw: u32 = self.0.get() & 0xffff03ff | {
-                    let _bits = <Version>::raw(version) as u32;
-                    if <Version>::WITHIN_RAW.0
-                        || !typekin::proof::vouched::<Version>()
-                    {
-                        _bits & 0x3f
-                    }
-                    else {
-                        _bits
-                    }
-                } << 10;
-                if !(true
-                    && typekin::proof::vouched::<PageId>()
-                    && typekin::proof::vouched::<PageStateValue>()
-                    && typekin::proof::vouched::<Version>())
-                    && !typekin_packed_valid(raw)
+                let raw: u32 = self.0.get() & 0xffff03ff
+                    | {
+                        let _bits = <super::Version>::raw(version) as u32;
+                        if const {
+                            <super::Version as typekin::proof::IntKin> ::DOMAIN.signed()|| ! <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                        } {
+                            _bits & 0x3f
+                        }
+                        else {
+                            _bits
+                        }
+                    } << 10;
+                if !const {
+                    true&& <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                } && !PageHeaderItems::fields_valid(raw)
                 {
                     core::panic!(
                         "PageHeader: value has unclaimed bits set or an invalid field"
                     )
                 }
                 debug_assert!(
-                    typekin_packed_valid(raw),
+                    self::PageHeaderItems::fields_valid(raw),
                     "typekin packed record invariant violated",
                 );
                 return Self(match core::num::NonZeroU32::new(raw) {
-                    Some(value @ _) => value,
+                    Some(value) => value,
                     None => {
                         core::panic!("PageHeader: zero cannot be stored")
                     }
@@ -7342,22 +5731,20 @@ mod page_header {
                 sealed: bool,
             ) -> Self {
                 let raw: u32 = self.0.get() & 0xfffffdff | (sealed as u32) << 9;
-                if !(true
-                    && typekin::proof::vouched::<PageId>()
-                    && typekin::proof::vouched::<PageStateValue>()
-                    && typekin::proof::vouched::<Version>())
-                    && !typekin_packed_valid(raw)
+                if !const {
+                    true&& <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                } && !PageHeaderItems::fields_valid(raw)
                 {
                     core::panic!(
                         "PageHeader: value has unclaimed bits set or an invalid field"
                     )
                 }
                 debug_assert!(
-                    typekin_packed_valid(raw),
+                    self::PageHeaderItems::fields_valid(raw),
                     "typekin packed record invariant violated",
                 );
                 return Self(match core::num::NonZeroU32::new(raw) {
-                    Some(value @ _) => value,
+                    Some(value) => value,
                     None => {
                         core::panic!("PageHeader: zero cannot be stored")
                     }
@@ -7378,22 +5765,20 @@ mod page_header {
             ) -> Self {
                 let raw: u32 =
                     self.0.get() & 0xffffff00 | (data as u8 as u32) << 0;
-                if !(true
-                    && typekin::proof::vouched::<PageId>()
-                    && typekin::proof::vouched::<PageStateValue>()
-                    && typekin::proof::vouched::<Version>())
-                    && !typekin_packed_valid(raw)
+                if !const {
+                    true&& <super::PageId as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.is_vouched()&& <super::Version as typekin::proof::IntKin> ::DOMAIN.is_vouched()
+                } && !PageHeaderItems::fields_valid(raw)
                 {
                     core::panic!(
                         "PageHeader: value has unclaimed bits set or an invalid field"
                     )
                 }
                 debug_assert!(
-                    typekin_packed_valid(raw),
+                    self::PageHeaderItems::fields_valid(raw),
                     "typekin packed record invariant violated",
                 );
                 return Self(match core::num::NonZeroU32::new(raw) {
-                    Some(value @ _) => value,
+                    Some(value) => value,
                     None => {
                         core::panic!("PageHeader: zero cannot be stored")
                     }
@@ -7417,571 +5802,17 @@ mod page_header {
                     .finish();
             }
         }
-        type TypekinWithinValue = (bool, u128);
-        type TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        type TypekinWithinForm<'a> = (u128, &'a [TypekinWithinPiece]);
-        type TypekinWithinPair = (
-            TypekinWithinValue,
-            Option<TypekinWithinValue>,
-            TypekinWithinValue,
-        );
-        struct TypekinWithinText {
-            bytes: [u8; 512],
-            len: usize,
-        }
-        impl TypekinWithinText {
-            const fn new() -> Self {
-                return Self {
-                    bytes: [0; 512],
-                    len: 0,
-                };
-            }
-            const fn push(
-                &mut self,
-                text: &str,
-            ) {
-                let bytes = text.as_bytes();
-                let mut index = 0;
-                while index < bytes.len() {
-                    let lead = bytes[index];
-                    let width = if lead < 0x80 {
-                        1
-                    }
-                    else if lead >= 0xf0 {
-                        4
-                    }
-                    else if lead >= 0xe0 {
-                        3
-                    }
-                    else {
-                        2
-                    };
-                    if self.len + width > self.bytes.len() {
-                        return;
-                    }
-                    let mut offset = 0;
-                    while offset < width {
-                        self.bytes[self.len] = bytes[index + offset];
-                        self.len += 1;
-                        offset += 1;
-                    }
-                    index += width;
-                }
-            }
-            const fn push_value(
-                &mut self,
-                value: TypekinWithinValue,
-            ) {
-                if value.0 {
-                    self.push("-");
-                }
-                let mut digits = [0u8; 39];
-                let mut count = 0;
-                let mut rest = value.1;
-                loop {
-                    digits[count] = b'0' + (rest % 10) as u8;
-                    count += 1;
-                    rest /= 10;
-                    if rest == 0 {
-                        break;
-                    }
-                }
-                while count > 0 && self.len < self.bytes.len() {
-                    count -= 1;
-                    self.bytes[self.len] = digits[count];
-                    self.len += 1;
-                }
-            }
-            const fn as_str(&self) -> &str {
-                let (text, _) = self.bytes.split_at(self.len);
-                return match core::str::from_utf8(text) {
-                    Ok(it @ _) => it,
-                    Err(_) => "",
-                };
-            }
-        }
-        const fn typekin_within_outside(
-            form: TypekinWithinForm,
-            min: TypekinWithinValue,
-            max: TypekinWithinValue,
-        ) -> Option<TypekinWithinValue> {
-            let (modulus, pieces) = form;
-            let mut least = None;
-            let mut index = 0;
-            while index < pieces.len() {
-                let (_, lo_negative, lo, hi_negative, hi) = pieces[index];
-                let (lo, hi) = ((lo_negative, lo), (hi_negative, hi));
-                if typekin_within_less(lo, min) {
-                    least = typekin_within_least(least, lo);
-                }
-                else if typekin_within_less(max, hi) {
-                    let past = match typekin_within_after(lo, max, modulus) {
-                        Some(it @ _) => it,
-                        None => hi,
-                    };
-                    least = typekin_within_least(least, past);
-                }
-                index += 1;
-            }
-            return least;
-        }
-        const fn typekin_within_after(
-            start: TypekinWithinValue,
-            bound: TypekinWithinValue,
-            step: u128,
-        ) -> Option<TypekinWithinValue> {
-            if typekin_within_less(bound, start) {
-                return Some(start);
-            }
-            return match typekin_within_gap(start, bound) {
-                Some(gap @ _) => typekin_within_jump(start, gap, step),
-                None => None,
-            };
-        }
-        const fn typekin_within_jump(
-            start: TypekinWithinValue,
-            gap: u128,
-            step: u128,
-        ) -> Option<TypekinWithinValue> {
-            let jumps = match (gap / step).checked_add(1) {
-                Some(it @ _) => it,
-                None => return None,
-            };
-            return match jumps.checked_mul(step) {
-                Some(jump @ _) => typekin_within_add(start, jump),
-                None => None,
-            };
-        }
-        const fn typekin_within_least(
-            least: Option<TypekinWithinValue>,
-            value: TypekinWithinValue,
-        ) -> Option<TypekinWithinValue> {
-            return match least {
-                Some(it) if !typekin_within_less(value, it) => Some(it),
-                _ => Some(value),
-            };
-        }
-        const fn typekin_within_less(
-            left: TypekinWithinValue,
-            right: TypekinWithinValue,
-        ) -> bool {
-            return match (left.0, right.0) {
-                (true, false) => true,
-                (false, true) => false,
-                (false, false) => left.1 < right.1,
-                (true, true) => left.1 > right.1,
-            };
-        }
-        const fn typekin_within_add(
-            value: TypekinWithinValue,
-            delta: u128,
-        ) -> Option<TypekinWithinValue> {
-            if !value.0 {
-                return match value.1.checked_add(delta) {
-                    Some(it @ _) => Some((false, it)),
-                    None => None,
-                };
-            }
-            if delta >= value.1 {
-                return Some((false, delta - value.1));
-            }
-            return Some((true, value.1 - delta));
-        }
-        const fn typekin_within_gap(
-            lo: TypekinWithinValue,
-            hi: TypekinWithinValue,
-        ) -> Option<u128> {
-            return match (lo.0, hi.0) {
-                (false, false) => hi.1.checked_sub(lo.1),
-                (true, true) => lo.1.checked_sub(hi.1),
-                (true, false) => lo.1.checked_add(hi.1),
-                (false, true) => None,
-            };
-        }
-        enum TypekinWithin {
-            Proven,
-            Range(bool, u128),
-            Domain(bool, u128),
-            Budget(u128),
-        }
-        const TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        const fn typekin_within_subset(
-            source: TypekinWithinForm,
-            target: TypekinWithinForm,
-            min: TypekinWithinValue,
-            max: TypekinWithinValue,
-        ) -> TypekinWithin {
-            if let Some(it @ _) = typekin_within_outside(source, min, max) {
-                return TypekinWithin::Range(it.0, it.1);
-            }
-            let (source_modulus, source_pieces) = source;
-            let (target_modulus, target_pieces) = target;
-            let divisor = typekin_within_gcd(source_modulus, target_modulus);
-            let step =
-                match (source_modulus / divisor).checked_mul(target_modulus) {
-                    Some(it @ _) => it,
-                    None => {
-                        return TypekinWithin::Budget(u128::MAX);
-                    }
-                };
-            let progressions = step / source_modulus;
-            let walks =
-                match progressions.checked_mul(source_pieces.len() as u128) {
-                    Some(it @ _) => it,
-                    None => {
-                        return TypekinWithin::Budget(u128::MAX);
-                    }
-                };
-            let steps = match walks.checked_mul(target_pieces.len() as u128 + 1)
-            {
-                Some(it @ _) => it,
-                None => {
-                    return TypekinWithin::Budget(u128::MAX);
-                }
-            };
-            if steps > TYPEKIN_WITHIN_BUDGET {
-                return TypekinWithin::Budget(steps);
-            }
-            let mut least = None;
-            let mut index = 0;
-            while index < source_pieces.len() {
-                let (_, lo_negative, lo, hi_negative, hi) =
-                    source_pieces[index];
-                let mut offset = 0;
-                while offset < progressions {
-                    if let Some(point @ _) = typekin_within_walk(
-                        (lo_negative, lo),
-                        offset * source_modulus,
-                        (hi_negative, hi),
-                        step,
-                        target,
-                    ) {
-                        least = typekin_within_least(least, point);
-                    }
-                    offset += 1;
-                }
-                index += 1;
-            }
-            return match least {
-                Some(it @ _) => TypekinWithin::Domain(it.0, it.1),
-                None => TypekinWithin::Proven,
-            };
-        }
-        const fn typekin_within_walk(
-            lo: TypekinWithinValue,
-            offset: u128,
-            end: TypekinWithinValue,
-            step: u128,
-            target: TypekinWithinForm,
-        ) -> Option<TypekinWithinValue> {
-            let mut point = match typekin_within_add(lo, offset) {
-                Some(it @ _) => it,
-                None => return None,
-            };
-            if typekin_within_less(end, point) {
-                return None;
-            }
-            let (target_modulus, pieces) = target;
-            let residue = typekin_within_residue(point, target_modulus);
-            let mut index = 0;
-            while index < pieces.len() && pieces[index].0 < residue {
-                index += 1;
-            }
-            loop {
-                while index < pieces.len()
-                    && pieces[index].0 == residue
-                    && typekin_within_less(
-                        (pieces[index].3, pieces[index].4),
-                        point,
-                    )
-                {
-                    index += 1;
-                }
-                if index == pieces.len()
-                    || pieces[index].0 != residue
-                    || typekin_within_less(
-                        point,
-                        (pieces[index].1, pieces[index].2),
-                    )
-                {
-                    return Some(point);
-                }
-                let gap = match typekin_within_gap(
-                    point,
-                    (pieces[index].3, pieces[index].4),
-                ) {
-                    Some(it @ _) => it,
-                    None => {
-                        return Some(point);
-                    }
-                };
-                point = match typekin_within_jump(point, gap, step) {
-                    Some(it @ _) => it,
-                    None => {
-                        return None;
-                    }
-                };
-                if typekin_within_less(end, point) {
-                    return None;
-                }
-            }
-        }
-        const fn typekin_within_residue(
-            value: TypekinWithinValue,
-            modulus: u128,
-        ) -> u128 {
-            let rest = value.1 % modulus;
-            if value.0 && rest != 0 {
-                return modulus - rest;
-            }
-            return rest;
-        }
-        const fn typekin_within_gcd(
-            left: u128,
-            right: u128,
-        ) -> u128 {
-            let (mut left, mut right) = (left, right);
-            while right != 0 {
-                let rest = left % right;
-                left = right;
-                right = rest;
-            }
-            return left;
-        }
-        const fn typekin_within_refute(
-            head: &str,
-            value: TypekinWithinValue,
-        ) -> ! {
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push_value(value);
-            core::panic!("{}", text.as_str());
-        }
-        const fn typekin_within_refute_pair(
-            head: &str,
-            shape: (&str, &str, &str),
-            pair: (
-                TypekinWithinValue,
-                Option<TypekinWithinValue>,
-                TypekinWithinValue,
-            ),
-        ) -> ! {
-            let (before, between, after) = shape;
-            let (lhs, rhs, result) = pair;
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push(before);
-            text.push_value(lhs);
-            if let Some(rhs @ _) = rhs {
-                text.push(between);
-                text.push_value(rhs);
-            }
-            text.push(after);
-            text.push(" = ");
-            text.push_value(result);
-            core::panic!("{}", text.as_str());
-        }
-        const fn typekin_within_explain(
-            head: &str,
-            reason: &str,
-        ) -> ! {
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push(reason);
-            core::panic!("{}", text.as_str());
-        }
-        const _: () = {
-            let (signed, _bits): (bool, u32) = <PageId>::WITHIN_RAW;
-            if _bits < 8 {
-                typekin_within_refute(
-                    "PageId does not fit bits 24..32 of PageHeader: window wider than the bits of PageId: ",
-                    (false, _bits as u128),
-                );
-            }
-            if _bits > 8 {
-                match <PageId>::WITHIN_FORM {
-                    Some(source @ _) => {
-                        let (min, max): (
-                            TypekinWithinValue,
-                            TypekinWithinValue,
-                        ) = if signed {
-                            ((true, 128u128), (false, 127u128))
-                        }
-                        else {
-                            ((false, 0u128), (false, 255u128))
-                        };
-                        if let Some(outside @ _) =
-                            typekin_within_outside(source, min, max)
-                        {
-                            typekin_within_refute(
-                                "PageId does not fit bits 24..32 of PageHeader: value needs more than 8 bits: ",
-                                outside,
-                            )
-                        }
-                    }
-                    None => typekin_within_explain(
-                        "cannot prove PageId fits bits 24..32 of PageHeader: ",
-                        <PageId>::WITHIN_NO_FORM,
-                    ),
-                }
-            }
-        };
-        const _: () = {
-            let (signed, _bits): (bool, u32) = <PageStateValue>::WITHIN_RAW;
-            if _bits < 8 {
-                typekin_within_refute(
-                    "PageStateValue does not fit bits 16..24 of PageHeader: window wider than the bits of PageStateValue: ",
-                    (false, _bits as u128),
-                );
-            }
-            if _bits > 8 {
-                match <PageStateValue>::WITHIN_FORM {
-                    Some(source @ _) => {
-                        let (min, max): (
-                            TypekinWithinValue,
-                            TypekinWithinValue,
-                        ) = if signed {
-                            ((true, 128u128), (false, 127u128))
-                        }
-                        else {
-                            ((false, 0u128), (false, 255u128))
-                        };
-                        if let Some(outside @ _) =
-                            typekin_within_outside(source, min, max)
-                        {
-                            typekin_within_refute(
-                                "PageStateValue does not fit bits 16..24 of PageHeader: value needs more than 8 bits: ",
-                                outside,
-                            )
-                        }
-                    }
-                    None => typekin_within_explain(
-                        "cannot prove PageStateValue fits bits 16..24 of PageHeader: ",
-                        <PageStateValue>::WITHIN_NO_FORM,
-                    ),
-                }
-            }
-        };
-        const _: () = {
-            let (signed, _bits): (bool, u32) = <Version>::WITHIN_RAW;
-            if _bits < 6 {
-                typekin_within_refute(
-                    "Version does not fit bits 10..16 of PageHeader: window wider than the bits of Version: ",
-                    (false, _bits as u128),
-                );
-            }
-            if _bits > 6 {
-                match <Version>::WITHIN_TABLE {
-                    Some(table @ _) => {
-                        let (lo, hi): (i16, i16) =
-                            if signed { (-32i16, 31i16) } else { (0, 63i16) };
-                        let mut index = 0usize;
-                        while index < 256 {
-                            let value: i16 = if signed {
-                                index as i16 - 128
-                            }
-                            else {
-                                index as i16
-                            };
-                            if table[index] && (value < lo || value > hi) {
-                                typekin_within_refute(
-                                    "Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: ",
-                                    (value < 0, value.unsigned_abs() as u128),
-                                );
-                            }
-                            index += 1;
-                        }
-                    }
-                    None => match <Version>::WITHIN_FORM {
-                        Some(source @ _) => {
-                            let (min, max): (
-                                TypekinWithinValue,
-                                TypekinWithinValue,
-                            ) = if signed {
-                                ((true, 32u128), (false, 31u128))
-                            }
-                            else {
-                                ((false, 0u128), (false, 63u128))
-                            };
-                            if let Some(outside @ _) =
-                                typekin_within_outside(source, min, max)
-                            {
-                                typekin_within_refute(
-                                    "Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: ",
-                                    outside,
-                                )
-                            }
-                        }
-                        None => typekin_within_explain(
-                            "cannot prove Version fits bits 10..16 of PageHeader: ",
-                            <Version>::WITHIN_NO_FORM,
-                        ),
-                    },
-                }
-            }
-        };
+        const _: () =  <super::PageId as typekin::proof::IntKin> ::DOMAIN.assert_window(8, ("PageId does not fit bits 24..32 of PageHeader: value needs more than 8 bits: ", "PageId does not fit bits 24..32 of PageHeader: window wider than the bits of PageId: ", "cannot prove PageId fits bits 24..32 of PageHeader: "),);
+        const _: () =  <super::PageStateValue as typekin::proof::IntKin> ::DOMAIN.assert_window(8, ("PageStateValue does not fit bits 16..24 of PageHeader: value needs more than 8 bits: ", "PageStateValue does not fit bits 16..24 of PageHeader: window wider than the bits of PageStateValue: ", "cannot prove PageStateValue fits bits 16..24 of PageHeader: "),);
+        const _: () =  <super::Version as typekin::proof::IntKin> ::DOMAIN.assert_window(6, ("Version does not fit bits 10..16 of PageHeader: value needs more than 6 bits: ", "Version does not fit bits 10..16 of PageHeader: window wider than the bits of Version: ", "cannot prove Version fits bits 10..16 of PageHeader: "),);
         const _: () = {
             if !(false
-                || typekin::proof::vouched::<PageId>()
-                    && match <PageId>::WITHIN_TABLE {
-                        Some(table @ _) => {
-                            !table[if <PageId>::WITHIN_RAW.0 { 128 } else { 0 }]
-                        }
-                        None => match <PageId>::WITHIN_FORM {
-                            Some(form @ _) => matches!(
-                                typekin_within_subset(
-                                    (1, &[(0, false, 0, false, 0)]),
-                                    form,
-                                    (false, 0),
-                                    (false, 0),
-                                ),
-                                TypekinWithin::Domain(..)
-                            ),
-                            None => false,
-                        },
-                    }
-                || typekin::proof::vouched::<PageStateValue>()
-                    && match <PageStateValue>::WITHIN_TABLE {
-                        Some(table @ _) => {
-                            !table[if <PageStateValue>::WITHIN_RAW.0 {
-                                128
-                            }
-                            else {
-                                0
-                            }]
-                        }
-                        None => match <PageStateValue>::WITHIN_FORM {
-                            Some(form @ _) => matches!(
-                                typekin_within_subset(
-                                    (1, &[(0, false, 0, false, 0)]),
-                                    form,
-                                    (false, 0),
-                                    (false, 0),
-                                ),
-                                TypekinWithin::Domain(..)
-                            ),
-                            None => false,
-                        },
-                    }
-                || typekin::proof::vouched::<Version>()
-                    && match <Version>::WITHIN_TABLE {
-                        Some(table @ _) => {
-                            !table
-                                [if <Version>::WITHIN_RAW.0 { 128 } else { 0 }]
-                        }
-                        None => match <Version>::WITHIN_FORM {
-                            Some(form @ _) => matches!(
-                                typekin_within_subset(
-                                    (1, &[(0, false, 0, false, 0)]),
-                                    form,
-                                    (false, 0),
-                                    (false, 0),
-                                ),
-                                TypekinWithin::Domain(..)
-                            ),
-                            None => false,
-                        },
-                    })
+                || <super::PageId as typekin::proof::IntKin>::DOMAIN
+                    .vouches_non_zero()
+                || <super::PageStateValue as typekin::proof::IntKin>::DOMAIN
+                    .vouches_non_zero()
+                || <super::Version as typekin::proof::IntKin>::DOMAIN
+                    .vouches_non_zero())
             {
                 core::panic!(
                     "cannot prove non_zero for PageHeader: no field vouched for excludes zero"

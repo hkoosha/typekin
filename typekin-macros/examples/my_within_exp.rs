@@ -23,6 +23,9 @@ mod percent {
     pub struct Percent(PercentStorage);
 
     #[doc(hidden)]
+    pub struct PercentItems;
+
+    #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
         ::core::marker::Copy,
@@ -139,7 +142,7 @@ mod percent {
     impl PercentStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (0 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -155,7 +158,11 @@ mod percent {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Percent::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_6fb2e49ce6302edf();
+                            const _: () = ::core::assert!(
+                                <Percent as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 8048746846592446175u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -175,7 +182,11 @@ mod percent {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Percent::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_6fb2e49ce6302edf();
+                        const _: () = ::core::assert!(
+                            <Percent as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 8048746846592446175u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -195,12 +206,6 @@ mod percent {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_percent_6fb2e49ce6302edf as percent;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Percent {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_6fb2e49ce6302edf(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -214,172 +219,62 @@ mod percent {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Percent>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Percent>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_percent(self) -> u8;
-        }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Percent
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_percent(self);
-                return Percent::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Percent, u8>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_percent(self);
-                return Percent::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for Percent {
-            #[inline(always)]
-            fn conv_percent(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Percent {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_percent(self) -> u8 {
-                return self as u8;
-            }
-        }
-        impl Bit for u8 {}
-        impl Math for u8 {}
-        impl Rel for u8 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Self::Output;
+        typekin::rt::assert_layout::<Percent, u8>();
+        pub struct Token;
 
-            type Value;
-            fn checked_add(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Percent {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, u8)> for Percent {
+            type Rights = typekin::rt::Rights<false, false, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Percent> for Percent {}
+        impl typekin::rt::MathSlots<Percent, Token> for Percent {
+            type Add = typekin::rt::Override;
+            type Sub = typekin::rt::Override;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::Override;
+            type Rem = typekin::rt::Override;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Percent> for u8 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for Percent
+        where
+            T: typekin::rt::Math<Percent, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::Override;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::Override;
+            type Rem = typekin::rt::Override;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitand(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitor(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Percent> for Percent {}
+        impl typekin::rt::BitSlots<Percent, Token> for Percent {
+            type BitAnd = typekin::rt::Override;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitxor(
-                lhs: Percent,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Percent> for u8 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for Percent
+        where
+            T: typekin::rt::Bit<Percent, Token>,
+        {
+            type BitAnd = typekin::rt::Override;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl Percent {
             pub const BITS: u32 = u8::BITS;
@@ -420,7 +315,7 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_proven(Self::raw(self).isqrt());
+                return PercentItems::proven(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -483,7 +378,9 @@ mod percent {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return PercentItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -493,7 +390,7 @@ mod percent {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -504,7 +401,9 @@ mod percent {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return PercentItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -514,7 +413,7 @@ mod percent {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -522,14 +421,16 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return PercentItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -537,14 +438,16 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return PercentItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -552,7 +455,7 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PercentItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
@@ -561,7 +464,7 @@ mod percent {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -569,7 +472,7 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PercentItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -578,7 +481,7 @@ mod percent {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -589,7 +492,7 @@ mod percent {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PercentItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -601,7 +504,7 @@ mod percent {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -613,7 +516,9 @@ mod percent {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_proven(Self::raw(self).unbounded_shr(rhs));
+                return PercentItems::proven(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -624,7 +529,7 @@ mod percent {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
@@ -652,14 +557,14 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return PercentItems::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -667,14 +572,14 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return PercentItems::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -682,31 +587,35 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_be(Self::raw(value)));
+                return PercentItems::result_or_panic(u8::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_le(Self::raw(value)));
+                return PercentItems::result_or_panic(u8::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_ne_bytes(bytes));
+                return PercentItems::result_or_panic(u8::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_be_bytes(bytes));
+                return PercentItems::result_or_panic(u8::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_le_bytes(bytes));
+                return PercentItems::result_or_panic(u8::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -724,7 +633,7 @@ mod percent {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(
+                return PercentItems::proven(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -736,7 +645,7 @@ mod percent {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(
+                return PercentItems::proven(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -750,7 +659,7 @@ mod percent {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
@@ -764,7 +673,7 @@ mod percent {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
@@ -775,7 +684,7 @@ mod percent {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -787,7 +696,9 @@ mod percent {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
+                return PercentItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -798,7 +709,7 @@ mod percent {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => Self::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
@@ -809,7 +720,7 @@ mod percent {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return PercentItems::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -828,7 +739,7 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return PercentItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -836,7 +747,7 @@ mod percent {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -847,7 +758,7 @@ mod percent {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PercentItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -864,7 +775,7 @@ mod percent {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -875,7 +786,7 @@ mod percent {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PercentItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -888,174 +799,7 @@ mod percent {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitand<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitAndRhs>::Value>
-            where
-                T: BitAndRhs,
-            {
-                return <T as BitAndRhs>::checked_bitand(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitOrRhs>::Value>
-            where
-                T: BitOrRhs,
-            {
-                return <T as BitOrRhs>::checked_bitor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitxor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitXorRhs>::Value>
-            where
-                T: BitXorRhs,
-            {
-                return <T as BitXorRhs>::checked_bitxor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
@@ -1069,17 +813,7 @@ mod percent {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shr(rhs) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_not(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(!lhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
@@ -1090,16 +824,18 @@ mod percent {
             #[track_caller]
             pub fn of<T>(it: T) -> Percent
             where
-                T: Make,
+                T: typekin::rt::Make<Percent, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Percent, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Percent, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Percent, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -1177,40 +913,6 @@ mod percent {
                 return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u8>
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if value <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(value) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if value <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(value) {
-                        return Self(value);
-                    }
-                }
-                core::panic!("Percent: map result not in ..=100")
-            }
-            #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
@@ -1266,29 +968,17 @@ mod percent {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            pub const DOMAIN: &'static str = "..=100";
-            pub const MIN: Self =
-                Self(match PercentStorage::typekin_store(u8::MIN) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Percent: value outside the stored range")
-                    }
-                });
-            pub const MAX: Self =
-                Self(match PercentStorage::typekin_store(100) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Percent: value outside the stored range")
-                    }
-                });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn make_clamped(raw: u8) -> Self {
                 let raw = if raw > 100 { 100 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match PercentStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::PercentItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match PercentStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
@@ -1323,98 +1013,67 @@ mod percent {
                 };
                 let raw = rounded as u8;
                 let raw = if raw > 100 { 100 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match PercentStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::PercentItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match PercentStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
                     }
                 }));
             }
+            #[inline(always)]
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if it <= 100 {
+                    if let Some(value) = PercentStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl PercentItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: u8) -> bool {
                 return value <= 100;
             }
-            #[inline(always)]
-            pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u8) -> Self {
+            pub(self) fn or_panic(it: u8) -> Percent {
                 if it <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = PercentStorage::store(it) {
+                        return Percent(value);
                     }
                 }
                 core::panic!("Percent: value not in ..=100")
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if it <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u8) -> Self {
+            pub(self) const fn proven(raw: u8) -> Percent {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::PercentItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match PercentStorage::typekin_store(raw) {
+                return Percent(match PercentStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Percent: value outside the stored range")
                     }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 100u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
-            };
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
+            pub(self) const fn result_or_panic(value: u8) -> Percent {
                 if value <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if value <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(value) {
-                        return Self(value);
+                    if let Some(value) = PercentStorage::store(value) {
+                        return Percent(value);
                     }
                 }
                 core::panic!("Percent: operation result not in ..=100")
@@ -1422,10 +1081,10 @@ mod percent {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(value: u8) -> Option<Self> {
+            pub(self) const fn make(value: u8) -> Option<Percent> {
                 if value <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(value) {
-                        return Some(Self(value));
+                    if let Some(value) = PercentStorage::store(value) {
+                        return Some(Percent(value));
                     }
                 }
                 return None;
@@ -1433,8 +1092,8 @@ mod percent {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
-                return Some(Self::_proven(value));
+            pub(self) const fn make_proven(value: u8) -> Option<Percent> {
+                return Some(PercentItems::proven(value));
             }
         }
         impl Percent {
@@ -1443,6 +1102,48 @@ mod percent {
             pub const fn byte0(self) -> u8 {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
+        }
+        impl typekin::proof::IntKin for Percent {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 0u128, false, 100u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = PercentItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match PercentStorage::store(u8::MIN) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Percent: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match PercentStorage::store(100) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Percent: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "..=100",
+                    )
+                    .with_declaration(8048746846592446175u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::str::FromStr for Percent {
             type Err = ();
@@ -1456,7 +1157,7 @@ mod percent {
                     }
                 };
                 if value <= 100 {
-                    if let Some(value) = PercentStorage::typekin_store(value) {
+                    if let Some(value) = PercentStorage::store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -1466,85 +1167,85 @@ mod percent {
         impl From<Percent> for usize {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for isize {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for u8 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_u8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for u16 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for u32 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for u64 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for u128 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for i8 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_i8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for i16 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for i32 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for i64 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for i128 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for f32 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Percent> for f64 {
             #[inline(always)]
             fn from(value: Percent) -> Self {
-                return <Percent>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl core::fmt::Debug for Percent {
@@ -1570,15 +1271,15 @@ mod percent {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl AddRhs for Percent {
+        impl typekin::rt::AddRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[inline(always)]
             #[track_caller]
             fn add(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 let value = {
                     debug_assert!(
@@ -1587,110 +1288,57 @@ mod percent {
                     );
                     unsafe { lhs.unchecked_add(rhs) }
                 };
-                let value = Percent::_or_panic(value);
+                let value = PercentItems::or_panic(value);
                 return value;
             }
             type Value = Percent;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => Percent::_make(value),
+                    Some(value) => PercentItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<Percent> for Percent {
-            type Output = Percent;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Percent {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Percent,
+                rhs: T,
             ) -> Self::Output {
-                return <Percent as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Percent> for Percent {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Percent {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Percent,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Percent,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
-                let value = lhs + rhs;
-                let value = Percent::_or_panic(value);
-                return value;
-            }
-            type Value = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                lhs: Percent,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => Percent::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<u8> for Percent {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<u8> for Percent {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for Percent {
+        impl typekin::rt::SubRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[inline(always)]
             #[track_caller]
             fn sub(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 let value = lhs - rhs;
-                let value = Percent::_or_panic(value);
+                let value = PercentItems::or_panic(value);
                 return value;
             }
             type Value = Percent;
@@ -1698,53 +1346,30 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => Percent::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Sub<Percent> for Percent {
+        impl typekin::rt::SubRhs<u8, Token> for Percent {
             type Output = Percent;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Percent,
+                rhs: u8,
             ) -> Self::Output {
-                return <Percent as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<Percent> for Percent {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: Percent,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Percent,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
+                let lhs = Percent::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
                 let value = lhs - rhs;
-                let value = Percent::_or_panic(value);
+                let value = PercentItems::or_panic(value);
                 return value;
             }
             type Value = Percent;
@@ -1752,154 +1377,73 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                lhs: Percent,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
+                let lhs = Percent::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => Percent::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Sub<u8> for Percent {
-            type Output = Percent;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Percent {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<u8> for Percent {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Percent {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl MulRhs for Percent {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Percent,
-                rhs: Percent,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Percent::raw(rhs);
-                let value = lhs * rhs;
-                let value = Percent::_or_panic(value);
-                return value;
-            }
-            type Value = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Percent,
-                rhs: Percent,
-            ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Percent::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => Percent::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<Percent> for Percent {
-            type Output = Percent;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Percent {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Percent,
+                rhs: T,
             ) -> Self::Output {
-                return <Percent as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Percent> for Percent {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Percent {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Percent,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Percent,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
-                let value = lhs * rhs;
-                let value = Percent::_or_panic(value);
-                return value;
-            }
-            type Value = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Percent,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => Percent::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<u8> for Percent {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u8> for Percent {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for Percent {
+        impl typekin::rt::DivRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 let value = lhs / rhs;
-                let value = Percent::_proven(value);
+                let value = PercentItems::proven(value);
                 return value;
             }
             type Value = Percent;
@@ -1907,55 +1451,31 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => Percent::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Div<Percent> for Percent {
+        impl typekin::rt::DivRhs<u8, Token> for Percent {
             type Output = Percent;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Percent,
+                rhs: u8,
             ) -> Self::Output {
-                return <Percent as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<Percent> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Percent,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Percent,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
+                let lhs = Percent::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
                 let value = lhs / rhs;
-                let value = Percent::_proven(value);
+                let value = PercentItems::proven(value);
                 return value;
             }
             type Value = Percent;
@@ -1963,52 +1483,53 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                lhs: Percent,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
+                let lhs = Percent::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => Percent::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Div<u8> for Percent {
-            type Output = Percent;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Percent {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<u8> for Percent {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl RemRhs for Percent {
+        impl typekin::rt::RemRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 let value = lhs % rhs;
-                let value = Percent::_proven(value);
+                let value = PercentItems::proven(value);
                 return value;
             }
             type Value = Percent;
@@ -2016,55 +1537,31 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value) => Percent::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Rem<Percent> for Percent {
+        impl typekin::rt::RemRhs<u8, Token> for Percent {
             type Output = Percent;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: Percent,
+                rhs: u8,
             ) -> Self::Output {
-                return <Percent as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<Percent> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Percent,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Percent,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
+                let lhs = Percent::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
                 let value = lhs % rhs;
-                let value = Percent::_proven(value);
+                let value = PercentItems::proven(value);
                 return value;
             }
             type Value = Percent;
@@ -2072,52 +1569,53 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                lhs: Percent,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
+                let lhs = Percent::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value) => Percent::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Rem<u8> for Percent {
-            type Output = Percent;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Percent {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<u8> for Percent {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl BitAndRhs for Percent {
+        impl typekin::rt::BitAndRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 let value = lhs & rhs;
-                let value = Percent::_proven(value);
+                let value = PercentItems::proven(value);
                 return value;
             }
             type Value = Percent;
@@ -2125,55 +1623,31 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                lhs: Percent,
+                self,
                 rhs: Percent,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
+                let lhs = Percent::raw(self);
                 let rhs = Percent::raw(rhs);
                 return match Some(lhs & rhs) {
-                    Some(value) => Percent::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitAnd<Percent> for Percent {
+        impl typekin::rt::BitAndRhs<u8, Token> for Percent {
             type Output = Percent;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: Percent,
+                rhs: u8,
             ) -> Self::Output {
-                return <Percent as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<Percent> for Percent {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: Percent,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Percent;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Percent,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
+                let lhs = Percent::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
                 let value = lhs & rhs;
-                let value = Percent::_proven(value);
+                let value = PercentItems::proven(value);
                 return value;
             }
             type Value = Percent;
@@ -2181,241 +1655,78 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                lhs: Percent,
-                rhs: T,
+                self,
+                rhs: u8,
             ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
+                let lhs = Percent::raw(self);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
                 return match Some(lhs & rhs) {
-                    Some(value) => Percent::_make_proven(value),
+                    Some(value) => PercentItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitAnd<u8> for Percent {
-            type Output = Percent;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Percent {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: u8,
+                rhs: T,
             ) -> Self::Output {
-                return <u8 as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<u8> for Percent {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: u8,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl BitOrRhs for Percent {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: Percent,
-                rhs: Percent,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Percent::raw(rhs);
-                let value = lhs | rhs;
-                let value = Percent::_or_panic(value);
-                return value;
-            }
-            type Value = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitor(
-                lhs: Percent,
-                rhs: Percent,
-            ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Percent::raw(rhs);
-                return match Some(lhs | rhs) {
-                    Some(value) => Percent::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitOr<Percent> for Percent {
-            type Output = Percent;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Percent {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: Percent,
+                rhs: T,
             ) -> Self::Output {
-                return <Percent as BitOrRhs>::bitor(self, rhs);
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitOrAssign<Percent> for Percent {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Percent {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: Percent,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: Percent,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
-                let value = lhs | rhs;
-                let value = Percent::_or_panic(value);
-                return value;
-            }
-            type Value = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitor(
-                lhs: Percent,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
-                return match Some(lhs | rhs) {
-                    Some(value) => Percent::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitOr<u8> for Percent {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<u8> for Percent {
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for Percent {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Percent,
-                rhs: Percent,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Percent::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = Percent::_or_panic(value);
-                return value;
-            }
-            type Value = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Percent,
-                rhs: Percent,
-            ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Percent::raw(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => Percent::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<Percent> for Percent {
-            type Output = Percent;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Percent {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
-                rhs: Percent,
+                rhs: T,
             ) -> Self::Output {
-                return <Percent as BitXorRhs>::bitxor(self, rhs);
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitXorAssign<Percent> for Percent {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Percent {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: Percent,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Percent,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
-                let value = lhs ^ rhs;
-                let value = Percent::_or_panic(value);
-                return value;
-            }
-            type Value = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Percent,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Percent::raw(lhs);
-                let rhs = Seal::conv_percent(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => Percent::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<u8> for Percent {
-            type Output = Percent;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u8> for Percent {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u8,
             ) {
                 *self = *self ^ rhs;
             }
@@ -2428,9 +1739,7 @@ mod percent {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Percent {
@@ -2454,7 +1763,7 @@ mod percent {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs >> rhs;
-                return Self::_proven(value);
+                return PercentItems::proven(value);
             }
         }
         impl core::ops::ShrAssign<u32> for Percent {
@@ -2473,9 +1782,7 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Percent {
@@ -2528,7 +1835,8 @@ mod percent {
                 rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_percent(*rhs);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -2541,43 +1849,204 @@ mod percent {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_percent(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) < <u8 as Seal>::conv_percent(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) <= <u8 as Seal>::conv_percent(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) > <u8 as Seal>::conv_percent(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) >= <u8 as Seal>::conv_percent(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for Percent {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Percent {
+            type Raw = u8;
+            type Error = u8;
+            type Conversions = typekin::rt::conversions::All;
+            const FAILURE_VALUE: &'static str = "Percent: value not in ..=100";
+            const FAILURE_RESULT: &'static str =
+                "Percent: operation result not in ..=100";
+            const FAILURE_MAP: &'static str =
+                "Percent: map result not in ..=100";
+            const FAILURE_OVERFLOW: &'static str =
+                "Percent: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Percent: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Percent: text not a u8";
+            #[inline(always)]
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if it <= 100 {
+                    if let Some(value) = PercentStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u8 {
+                return self.0 as u8;
+            }
         }
-        unsafe impl typekin::proof::Vouched for Percent {}
+        impl typekin::rt::TryIntoPrim for Percent {
+            #[inline(always)]
+            fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+        }
+        impl typekin::rt::CoreBits for Percent {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return PercentItems::proven(Self::raw(self).isqrt());
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return PercentItems::proven(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => PercentItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::CoreMath for Percent {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return PercentItems::proven(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return PercentItems::proven(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => PercentItems::make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => PercentItems::make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return PercentItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => PercentItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::TypekinCore for Percent {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                false,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Percent {
+            type Arith = typekin::rt::Primitive;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for Percent {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+                true,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -2600,6 +2069,9 @@ mod port {
     pub struct Port(core::num::NonZeroU16);
 
     #[doc(hidden)]
+    pub struct PortItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_port_3b9cf883dc2108c3 {
         (const $value: expr) => {
@@ -2608,7 +2080,11 @@ mod port {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Port::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_3b9cf883dc2108c3();
+                            const _: () = ::core::assert!(
+                                <Port as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 4295581389822167235u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -2628,7 +2104,11 @@ mod port {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Port::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3b9cf883dc2108c3();
+                        const _: () = ::core::assert!(
+                            <Port as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 4295581389822167235u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -2648,12 +2128,6 @@ mod port {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_port_3b9cf883dc2108c3 as port;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Port {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_3b9cf883dc2108c3(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2667,173 +2141,62 @@ mod port {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Port>() == size_of::<u16>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Port>() == align_of::<u16>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_port(self) -> u16;
-        }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Port
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_port(self);
-                return Port::_or_panic(raw);
-            }
-            #[inline(always)]
-            #[track_caller]
-            fn try_make(self) -> Result<Port, u16>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_port(self);
-                return Port::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for Port {
-            #[inline(always)]
-            fn conv_port(self) -> u16 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Port {}
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_port(self) -> u16 {
-                return self as u16;
-            }
-        }
-        impl Bit for u16 {}
-        impl Math for u16 {}
-        impl Rel for u16 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Port,
-                rhs: Self,
-            ) -> Self::Output;
+        typekin::rt::assert_layout::<Port, u16>();
+        pub struct Token;
 
-            type Value;
-            fn checked_add(
-                lhs: Port,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Port {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Port,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Port,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, u16)> for Port {
+            type Rights = typekin::rt::Rights<false, false, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Port,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Port,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Port,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Port,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Port> for Port {}
+        impl typekin::rt::MathSlots<Port, Token> for Port {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: Port,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: Port,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Port> for u16 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for Port
+        where
+            T: typekin::rt::Math<Port, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: Port,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitand(
-                lhs: Port,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: Port,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitor(
-                lhs: Port,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Port> for Port {}
+        impl typekin::rt::BitSlots<Port, Token> for Port {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::Override;
+            type BitXor = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: Port,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitxor(
-                lhs: Port,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Port> for u16 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for Port
+        where
+            T: typekin::rt::Bit<Port, Token>,
+        {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl Port {
             pub const BITS: u32 = u16::BITS;
@@ -2874,7 +2237,7 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_proven(Self::raw(self).isqrt());
+                return PortItems::proven(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -2937,7 +2300,9 @@ mod port {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return PortItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -2947,7 +2312,7 @@ mod port {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -2958,7 +2323,9 @@ mod port {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return PortItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -2968,7 +2335,7 @@ mod port {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -2976,14 +2343,16 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return PortItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -2991,14 +2360,16 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return PortItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3006,7 +2377,7 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
@@ -3015,7 +2386,7 @@ mod port {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3023,7 +2394,7 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -3032,7 +2403,7 @@ mod port {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3043,7 +2414,7 @@ mod port {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -3055,7 +2426,7 @@ mod port {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3066,7 +2437,7 @@ mod port {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -3078,7 +2449,7 @@ mod port {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3106,14 +2477,14 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return PortItems::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3121,14 +2492,14 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return PortItems::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3136,31 +2507,35 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u16::from_be(Self::raw(value)));
+                return PortItems::result_or_panic(u16::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u16::from_le(Self::raw(value)));
+                return PortItems::result_or_panic(u16::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_ne_bytes(bytes));
+                return PortItems::result_or_panic(u16::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_be_bytes(bytes));
+                return PortItems::result_or_panic(u16::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_le_bytes(bytes));
+                return PortItems::result_or_panic(u16::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -3177,7 +2552,7 @@ mod port {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -3188,7 +2563,7 @@ mod port {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -3201,7 +2576,7 @@ mod port {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3214,7 +2589,7 @@ mod port {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3226,7 +2601,7 @@ mod port {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3237,7 +2612,7 @@ mod port {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
@@ -3249,7 +2624,7 @@ mod port {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3260,7 +2635,7 @@ mod port {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return PortItems::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -3279,7 +2654,7 @@ mod port {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -3288,7 +2663,7 @@ mod port {
             #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3299,7 +2674,7 @@ mod port {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -3316,7 +2691,7 @@ mod port {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3327,7 +2702,7 @@ mod port {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PortItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -3341,197 +2716,7 @@ mod port {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitand<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitAndRhs>::Value>
-            where
-                T: BitAndRhs,
-            {
-                return <T as BitAndRhs>::checked_bitand(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitOrRhs>::Value>
-            where
-                T: BitOrRhs,
-            {
-                return <T as BitOrRhs>::checked_bitor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitxor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitXorRhs>::Value>
-            where
-                T: BitXorRhs,
-            {
-                return <T as BitXorRhs>::checked_bitxor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shr(rhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_not(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(!lhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => PortItems::make(value),
                     None => None,
                 };
             }
@@ -3542,17 +2727,17 @@ mod port {
             #[track_caller]
             pub fn of<T>(it: T) -> Port
             where
-                T: Make,
+                T: typekin::rt::Make<Port, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Port, Token>>::make(it);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Port, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Port, Token>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -3624,53 +2809,6 @@ mod port {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u16>
-            where
-                F: FnOnce(u16) -> u16,
-            {
-                let value = function(Self::raw(self));
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    Err(value)
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u16) -> u16,
-            {
-                let value = function(Self::raw(self));
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
-                }
-                else {
-                    core::panic!("Port: map result not in 1..=1023 | 49_152..")
-                };
             }
             #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
@@ -3749,26 +2887,6 @@ mod port {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            pub const DOMAIN: &'static str = "1..=1023 | 49_152..";
-            pub const MIN: Self = Self({
-                let value = 1;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("Port: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
-            });
-            pub const MAX: Self = Self({
-                let value = u16::MAX;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("Port: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
-            });
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u16) -> bool {
-                return (value >= 1) & (value <= 1023) || value >= 49_152;
-            }
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
@@ -3785,12 +2903,19 @@ mod port {
                     Err(it)
                 };
             }
+        }
+        impl PortItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u16) -> bool {
+                return (value >= 1) & (value <= 1023) || value >= 49_152;
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u16) -> Self {
+            pub(self) fn or_panic(it: u16) -> Port {
                 return if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    Self({
+                    Port({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
@@ -3802,32 +2927,16 @@ mod port {
                     core::panic!("Port: value not in 1..=1023 | 49_152..")
                 };
             }
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
-                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    Err(it)
-                };
-            }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u16) -> Self {
+            pub(self) const fn proven(raw: u16) -> Port {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::PortItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self({
+                return Port({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Port: zero cannot be stored")
@@ -3835,42 +2944,12 @@ mod port {
                     unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u16::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((
-                1u128,
-                &[
-                    (0u128, false, 1u128, false, 1023u128),
-                    (0u128, false, 49152u128, false, 65535u128),
-                ],
-            ));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(value: u16) -> Option<Self> {
+            pub(self) const fn result_or_panic(value: u16) -> Port {
                 return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _result_or_panic(value: u16) -> Self {
-                return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Self({
+                    Port({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
@@ -3887,9 +2966,9 @@ mod port {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(value: u16) -> Option<Self> {
+            pub(self) const fn make(value: u16) -> Option<Port> {
                 return if (value >= 1) & (value <= 1023) || value >= 49_152 {
-                    Some(Self({
+                    Some(Port({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
@@ -3904,8 +2983,8 @@ mod port {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(value: u16) -> Option<Self> {
-                return Some(Self::_proven(value));
+            pub(self) const fn make_proven(value: u16) -> Option<Port> {
+                return Some(PortItems::proven(value));
             }
         }
         impl Port {
@@ -3924,6 +3003,41 @@ mod port {
             pub const fn word0(self) -> u16 {
                 return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
             }
+        }
+        impl typekin::proof::IntKin for Port {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[
+                            (0u128, false, 1u128, false, 1023u128),
+                            (0u128, false, 49152u128, false, 65535u128),
+                        ],
+                    ))
+                    .with_extremes(
+                        Self({
+                            let value = 1;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!("Port: zero cannot be stored")
+                            }
+                            unsafe {
+                                core::num::NonZeroU16::new_unchecked(value)
+                            }
+                        }),
+                        Self({
+                            let value = u16::MAX;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!("Port: zero cannot be stored")
+                            }
+                            unsafe {
+                                core::num::NonZeroU16::new_unchecked(value)
+                            }
+                        }),
+                        "1..=1023 | 49_152..",
+                    )
+                    .with_declaration(4295581389822167235u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<u16> for Port {
             #[inline(always)]
@@ -3970,68 +3084,68 @@ mod port {
         impl From<Port> for usize {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl From<Port> for isize {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for u16 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for u32 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for u64 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for u128 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for i32 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for i64 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for i128 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for f32 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Port> for f64 {
             #[inline(always)]
             fn from(value: Port) -> Self {
-                return <Port>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -4039,28 +3153,28 @@ mod port {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Port) -> Result<Self, Self::Error> {
-                return <Port>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Port> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Port) -> Result<Self, Self::Error> {
-                return <Port>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Port> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Port) -> Result<Self, Self::Error> {
-                return <Port>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Port> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Port) -> Result<Self, Self::Error> {
-                return <Port>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
         impl core::fmt::Debug for Port {
@@ -4109,637 +3223,145 @@ mod port {
                 );
             }
         }
-        impl AddRhs for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Port,
-                rhs: Port,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                let value = lhs + rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                lhs: Port,
-                rhs: Port,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<Port> for Port {
-            type Output = Port;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Port {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Port,
+                rhs: T,
             ) -> Self::Output {
-                return <Port as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Port> for Port {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Port {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Port,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Port,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                let value = lhs + rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                lhs: Port,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<u16> for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<u16> for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Port,
-                rhs: Port,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                let value = lhs - rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: Port,
-                rhs: Port,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<Port> for Port {
-            type Output = Port;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Port {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Port,
+                rhs: T,
             ) -> Self::Output {
-                return <Port as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<Port> for Port {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Port {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: Port,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Port,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                let value = lhs - rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: Port,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<u16> for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<u16> for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Port,
-                rhs: Port,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                let value = lhs * rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Port,
-                rhs: Port,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<Port> for Port {
-            type Output = Port;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Port {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Port,
+                rhs: T,
             ) -> Self::Output {
-                return <Port as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Port> for Port {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Port {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Port,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Port,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                let value = lhs * rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Port,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<u16> for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u16> for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Port,
-                rhs: Port,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                let value = lhs / rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: Port,
-                rhs: Port,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<Port> for Port {
-            type Output = Port;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Port {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Port,
+                rhs: T,
             ) -> Self::Output {
-                return <Port as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<Port> for Port {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Port {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: Port,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Port,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                let value = lhs / rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: Port,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<u16> for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<u16> for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Port,
-                rhs: Port,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                let value = lhs % rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: Port,
-                rhs: Port,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<Port> for Port {
-            type Output = Port;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Port {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: Port,
+                rhs: T,
             ) -> Self::Output {
-                return <Port as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<Port> for Port {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Port {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: Port,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Port,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                let value = lhs % rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: Port,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<u16> for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<u16> for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl BitAndRhs for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Port,
-                rhs: Port,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                let value = lhs & rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: Port,
-                rhs: Port,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<Port> for Port {
-            type Output = Port;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Port {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: Port,
+                rhs: T,
             ) -> Self::Output {
-                return <Port as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<Port> for Port {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Port {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: Port,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Port,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                let value = lhs & rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: Port,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<u16> for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<u16> for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for Port {
+        impl typekin::rt::BitOrRhs<Port, Token> for Port {
             type Output = Port;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                lhs: Port,
+                self,
                 rhs: Port,
             ) -> Self::Output {
-                let lhs = Port::raw(lhs);
+                let lhs = Port::raw(self);
                 let rhs = Port::raw(rhs);
                 let value = lhs | rhs;
-                let value = Port::_proven(value);
+                let value = PortItems::proven(value);
                 return value;
             }
             type Value = Port;
@@ -4747,191 +3369,55 @@ mod port {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: Port,
+                self,
                 rhs: Port,
             ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
+                let lhs = Port::raw(self);
                 let rhs = Port::raw(rhs);
                 return match Some(lhs | rhs) {
-                    Some(value) => Port::_make_proven(value),
+                    Some(value) => PortItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<Port> for Port {
-            type Output = Port;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Port {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: Port,
+                rhs: T,
             ) -> Self::Output {
-                return <Port as BitOrRhs>::bitor(self, rhs);
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitOrAssign<Port> for Port {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Port {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: Port,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: Port,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                let value = lhs | rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitor(
-                lhs: Port,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                return match Some(lhs | rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitOr<u16> for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<u16> for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Port,
-                rhs: Port,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Port,
-                rhs: Port,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Port::raw(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<Port> for Port {
-            type Output = Port;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Port {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
-                rhs: Port,
+                rhs: T,
             ) -> Self::Output {
-                return <Port as BitXorRhs>::bitxor(self, rhs);
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitXorAssign<Port> for Port {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Port {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: Port,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Port,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                let value = lhs ^ rhs;
-                let value = Port::_or_panic(value);
-                return value;
-            }
-            type Value = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Port,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Port::raw(lhs);
-                let rhs = Seal::conv_port(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => Port::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<u16> for Port {
-            type Output = Port;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u16> for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u16,
             ) {
                 *self = *self ^ rhs;
             }
@@ -4944,9 +3430,7 @@ mod port {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Port {
@@ -4967,9 +3451,7 @@ mod port {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for Port {
@@ -4987,9 +3469,7 @@ mod port {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Port {
@@ -5042,7 +3522,8 @@ mod port {
                 rhs: &u16,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u16 as Seal>::conv_port(*rhs);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Port, Token>>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -5055,43 +3536,116 @@ mod port {
                 &self,
                 rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u16 as Seal>::conv_port(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) < <u16 as Seal>::conv_port(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) <= <u16 as Seal>::conv_port(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) > <u16 as Seal>::conv_port(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) >= <u16 as Seal>::conv_port(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for Port {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Port {
+            type Raw = u16;
+            type Error = u16;
+            type Conversions = typekin::rt::conversions::U16;
+            const FAILURE_VALUE: &'static str =
+                "Port: value not in 1..=1023 | 49_152..";
+            const FAILURE_RESULT: &'static str =
+                "Port: operation result not in 1..=1023 | 49_152..";
+            const FAILURE_MAP: &'static str =
+                "Port: map result not in 1..=1023 | 49_152..";
+            const FAILURE_OVERFLOW: &'static str = "Port: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Port: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Port: text not a u16";
+            #[inline(always)]
+            #[track_caller]
+            fn try_construct(it: u16) -> Result<Self, u16> {
+                return if (it >= 1) & (it <= 1023) || it >= 49_152 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Port: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> u16 {
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= raw) & (raw <= 65535);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+            }
         }
-        unsafe impl typekin::proof::Vouched for Port {}
+        impl typekin::rt::CoreBits for Port {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return PortItems::proven(Self::raw(self).isqrt());
+            }
+        }
+        impl typekin::rt::TypekinCore for Port {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Port {
+            type Arith = typekin::rt::Primitive;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for Port {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -5121,6 +3675,9 @@ mod byte {
     )]
     #[doc = "\n\ndomain = `..=255`, storage = `#[repr(u16)]` enum"]
     pub struct Byte(ByteStorage);
+
+    #[doc(hidden)]
+    pub struct ByteItems;
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -5394,7 +3951,7 @@ mod byte {
     impl ByteStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u16) -> Option<Self> {
+        const fn store(raw: u16) -> Option<Self> {
             if (0 <= raw) & (raw <= 255) {
                 return Some(unsafe { core::mem::transmute::<u16, Self>(raw) });
             }
@@ -5410,7 +3967,11 @@ mod byte {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Byte::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_d79146dc85987c40();
+                            const _: () = ::core::assert!(
+                                <Byte as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 15533274502725663808u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -5430,7 +3991,11 @@ mod byte {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Byte::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_d79146dc85987c40();
+                        const _: () = ::core::assert!(
+                            <Byte as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 15533274502725663808u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -5450,12 +4015,6 @@ mod byte {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_byte_d79146dc85987c40 as byte;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Byte {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_d79146dc85987c40(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -5469,630 +4028,148 @@ mod byte {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
-        if !(size_of::<Byte>() == size_of::<u16>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Byte>() == align_of::<u16>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        type TypekinWithinValue = (bool, u128);
-        type TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        type TypekinWithinForm<'a> = (u128, &'a [TypekinWithinPiece]);
-        type TypekinWithinPair = (
-            TypekinWithinValue,
-            Option<TypekinWithinValue>,
-            TypekinWithinValue,
-        );
-        struct TypekinWithinText {
-            bytes: [u8; 512],
-            len: usize,
-        }
-        impl TypekinWithinText {
-            const fn new() -> Self {
-                return Self {
-                    bytes: [0; 512],
-                    len: 0,
-                };
-            }
-            const fn push(
-                &mut self,
-                text: &str,
-            ) {
-                let bytes = text.as_bytes();
-                let mut index = 0;
-                while index < bytes.len() {
-                    let lead = bytes[index];
-                    let width = if lead < 0x80 {
-                        1
-                    }
-                    else if lead >= 0xf0 {
-                        4
-                    }
-                    else if lead >= 0xe0 {
-                        3
-                    }
-                    else {
-                        2
-                    };
-                    if self.len + width > self.bytes.len() {
-                        return;
-                    }
-                    let mut offset = 0;
-                    while offset < width {
-                        self.bytes[self.len] = bytes[index + offset];
-                        self.len += 1;
-                        offset += 1;
-                    }
-                    index += width;
-                }
-            }
-            const fn push_value(
-                &mut self,
-                value: TypekinWithinValue,
-            ) {
-                if value.0 {
-                    self.push("-");
-                }
-                let mut digits = [0u8; 39];
-                let mut count = 0;
-                let mut rest = value.1;
-                loop {
-                    digits[count] = b'0' + (rest % 10) as u8;
-                    count += 1;
-                    rest /= 10;
-                    if rest == 0 {
-                        break;
-                    }
-                }
-                while count > 0 && self.len < self.bytes.len() {
-                    count -= 1;
-                    self.bytes[self.len] = digits[count];
-                    self.len += 1;
-                }
-            }
-            const fn as_str(&self) -> &str {
-                let (text, _) = self.bytes.split_at(self.len);
-                return match core::str::from_utf8(text) {
-                    Ok(it @ _) => it,
-                    Err(_) => "",
-                };
-            }
-        }
-        const fn typekin_within_outside(
-            form: TypekinWithinForm,
-            min: TypekinWithinValue,
-            max: TypekinWithinValue,
-        ) -> Option<TypekinWithinValue> {
-            let (modulus, pieces) = form;
-            let mut least = None;
-            let mut index = 0;
-            while index < pieces.len() {
-                let (_, lo_negative, lo, hi_negative, hi) = pieces[index];
-                let (lo, hi) = ((lo_negative, lo), (hi_negative, hi));
-                if typekin_within_less(lo, min) {
-                    least = typekin_within_least(least, lo);
-                }
-                else if typekin_within_less(max, hi) {
-                    let past = match typekin_within_after(lo, max, modulus) {
-                        Some(it @ _) => it,
-                        None => hi,
-                    };
-                    least = typekin_within_least(least, past);
-                }
-                index += 1;
-            }
-            return least;
-        }
-        const fn typekin_within_after(
-            start: TypekinWithinValue,
-            bound: TypekinWithinValue,
-            step: u128,
-        ) -> Option<TypekinWithinValue> {
-            if typekin_within_less(bound, start) {
-                return Some(start);
-            }
-            return match typekin_within_gap(start, bound) {
-                Some(gap @ _) => typekin_within_jump(start, gap, step),
-                None => None,
-            };
-        }
-        const fn typekin_within_jump(
-            start: TypekinWithinValue,
-            gap: u128,
-            step: u128,
-        ) -> Option<TypekinWithinValue> {
-            let jumps = match (gap / step).checked_add(1) {
-                Some(it @ _) => it,
-                None => return None,
-            };
-            return match jumps.checked_mul(step) {
-                Some(jump @ _) => typekin_within_add(start, jump),
-                None => None,
-            };
-        }
-        const fn typekin_within_least(
-            least: Option<TypekinWithinValue>,
-            value: TypekinWithinValue,
-        ) -> Option<TypekinWithinValue> {
-            return match least {
-                Some(it) if !typekin_within_less(value, it) => Some(it),
-                _ => Some(value),
-            };
-        }
-        const fn typekin_within_less(
-            left: TypekinWithinValue,
-            right: TypekinWithinValue,
-        ) -> bool {
-            return match (left.0, right.0) {
-                (true, false) => true,
-                (false, true) => false,
-                (false, false) => left.1 < right.1,
-                (true, true) => left.1 > right.1,
-            };
-        }
-        const fn typekin_within_add(
-            value: TypekinWithinValue,
-            delta: u128,
-        ) -> Option<TypekinWithinValue> {
-            if !value.0 {
-                return match value.1.checked_add(delta) {
-                    Some(it @ _) => Some((false, it)),
-                    None => None,
-                };
-            }
-            if delta >= value.1 {
-                return Some((false, delta - value.1));
-            }
-            return Some((true, value.1 - delta));
-        }
-        const fn typekin_within_gap(
-            lo: TypekinWithinValue,
-            hi: TypekinWithinValue,
-        ) -> Option<u128> {
-            return match (lo.0, hi.0) {
-                (false, false) => hi.1.checked_sub(lo.1),
-                (true, true) => lo.1.checked_sub(hi.1),
-                (true, false) => lo.1.checked_add(hi.1),
-                (false, true) => None,
-            };
-        }
-        enum TypekinWithin {
-            Proven,
-            Range(bool, u128),
-            Domain(bool, u128),
-            Budget(u128),
-        }
-        const TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        const fn typekin_within_subset(
-            source: TypekinWithinForm,
-            target: TypekinWithinForm,
-            min: TypekinWithinValue,
-            max: TypekinWithinValue,
-        ) -> TypekinWithin {
-            if let Some(it @ _) = typekin_within_outside(source, min, max) {
-                return TypekinWithin::Range(it.0, it.1);
-            }
-            let (source_modulus, source_pieces) = source;
-            let (target_modulus, target_pieces) = target;
-            let divisor = typekin_within_gcd(source_modulus, target_modulus);
-            let step =
-                match (source_modulus / divisor).checked_mul(target_modulus) {
-                    Some(it @ _) => it,
-                    None => {
-                        return TypekinWithin::Budget(u128::MAX);
-                    }
-                };
-            let progressions = step / source_modulus;
-            let walks =
-                match progressions.checked_mul(source_pieces.len() as u128) {
-                    Some(it @ _) => it,
-                    None => {
-                        return TypekinWithin::Budget(u128::MAX);
-                    }
-                };
-            let steps = match walks.checked_mul(target_pieces.len() as u128 + 1)
-            {
-                Some(it @ _) => it,
-                None => {
-                    return TypekinWithin::Budget(u128::MAX);
-                }
-            };
-            if steps > TYPEKIN_WITHIN_BUDGET {
-                return TypekinWithin::Budget(steps);
-            }
-            let mut least = None;
-            let mut index = 0;
-            while index < source_pieces.len() {
-                let (_, lo_negative, lo, hi_negative, hi) =
-                    source_pieces[index];
-                let mut offset = 0;
-                while offset < progressions {
-                    if let Some(point @ _) = typekin_within_walk(
-                        (lo_negative, lo),
-                        offset * source_modulus,
-                        (hi_negative, hi),
-                        step,
-                        target,
-                    ) {
-                        least = typekin_within_least(least, point);
-                    }
-                    offset += 1;
-                }
-                index += 1;
-            }
-            return match least {
-                Some(it @ _) => TypekinWithin::Domain(it.0, it.1),
-                None => TypekinWithin::Proven,
-            };
-        }
-        const fn typekin_within_walk(
-            lo: TypekinWithinValue,
-            offset: u128,
-            end: TypekinWithinValue,
-            step: u128,
-            target: TypekinWithinForm,
-        ) -> Option<TypekinWithinValue> {
-            let mut point = match typekin_within_add(lo, offset) {
-                Some(it @ _) => it,
-                None => return None,
-            };
-            if typekin_within_less(end, point) {
-                return None;
-            }
-            let (target_modulus, pieces) = target;
-            let residue = typekin_within_residue(point, target_modulus);
-            let mut index = 0;
-            while index < pieces.len() && pieces[index].0 < residue {
-                index += 1;
-            }
-            loop {
-                while index < pieces.len()
-                    && pieces[index].0 == residue
-                    && typekin_within_less(
-                        (pieces[index].3, pieces[index].4),
-                        point,
-                    )
-                {
-                    index += 1;
-                }
-                if index == pieces.len()
-                    || pieces[index].0 != residue
-                    || typekin_within_less(
-                        point,
-                        (pieces[index].1, pieces[index].2),
-                    )
-                {
-                    return Some(point);
-                }
-                let gap = match typekin_within_gap(
-                    point,
-                    (pieces[index].3, pieces[index].4),
-                ) {
-                    Some(it @ _) => it,
-                    None => {
-                        return Some(point);
-                    }
-                };
-                point = match typekin_within_jump(point, gap, step) {
-                    Some(it @ _) => it,
-                    None => {
-                        return None;
-                    }
-                };
-                if typekin_within_less(end, point) {
-                    return None;
-                }
-            }
-        }
-        const fn typekin_within_residue(
-            value: TypekinWithinValue,
-            modulus: u128,
-        ) -> u128 {
-            let rest = value.1 % modulus;
-            if value.0 && rest != 0 {
-                return modulus - rest;
-            }
-            return rest;
-        }
-        const fn typekin_within_gcd(
-            left: u128,
-            right: u128,
-        ) -> u128 {
-            let (mut left, mut right) = (left, right);
-            while right != 0 {
-                let rest = left % right;
-                left = right;
-                right = rest;
-            }
-            return left;
-        }
-        const fn typekin_within_refute(
-            head: &str,
-            value: TypekinWithinValue,
-        ) -> ! {
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push_value(value);
-            core::panic!("{}", text.as_str());
-        }
-        const fn typekin_within_refute_pair(
-            head: &str,
-            shape: (&str, &str, &str),
-            pair: (
-                TypekinWithinValue,
-                Option<TypekinWithinValue>,
-                TypekinWithinValue,
-            ),
-        ) -> ! {
-            let (before, between, after) = shape;
-            let (lhs, rhs, result) = pair;
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push(before);
-            text.push_value(lhs);
-            if let Some(rhs @ _) = rhs {
-                text.push(between);
-                text.push_value(rhs);
-            }
-            text.push(after);
-            text.push(" = ");
-            text.push_value(result);
-            core::panic!("{}", text.as_str());
-        }
-        const fn typekin_within_explain(
-            head: &str,
-            reason: &str,
-        ) -> ! {
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push(reason);
-            core::panic!("{}", text.as_str());
-        }
-        const _: () = <Byte>::TYPEKIN_WITHIN_PROOF_0;
-        const _: () = <Byte>::TYPEKIN_WITHIN_PROOF_1;
-        trait Seal {
-            fn conv_byte(self) -> u16;
-        }
-        trait Make: Seal {
+        typekin::rt::assert_layout::<Byte, u16>();
+        const _: () = ByteItems::WITHIN_PROOF_0;
+        const _: () = ByteItems::WITHIN_PROOF_1;
+        pub struct Token;
+
+        impl typekin::rt::Seal<Byte, Token> for super::Percent {
             #[inline(always)]
             #[track_caller]
-            fn make(self) -> Byte
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_byte(self);
-                return Byte::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Byte, u16>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_byte(self);
-                return Byte::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for Byte {
-            #[inline(always)]
-            fn conv_byte(self) -> u16 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Byte {}
-        impl Seal for Percent {
-            #[inline(always)]
-            #[track_caller]
-            fn conv_byte(self) -> u16 {
-                let raw = <Percent>::raw(self) as u16;
-                if !typekin::proof::vouched::<Percent>()
-                    && !<Byte>::is_valid(raw)
+            fn conversion(self) -> u16 {
+                let raw = <super::Percent>::raw(self) as u16;
+                if !<super::Percent as typekin::proof::IntKin>::DOMAIN
+                    .is_vouched()
+                    && !ByteItems::is_valid(raw)
                 {
                     core::panic!("Byte: value not in ..=255")
                 }
                 return raw;
             }
         }
-        impl Make for Percent {
-            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Byte {
-                let raw = <Self as Seal>::conv_byte(self);
-                return Byte::_within(raw);
-            }
+        impl typekin::rt::TryMake<Byte, Token> for super::Percent {
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn try_make(self) -> Result<Byte, u16> {
-                let raw = <Self as Seal>::conv_byte(self);
-                return Ok(Byte::_within(raw));
-            }
-        }
-        impl Seal for Reading {
-            #[inline(always)]
-            #[track_caller]
-            fn conv_byte(self) -> u16 {
                 let raw =
-                    <Percent>::raw(<Self as Into<Percent>>::into(self)) as u16;
-                if !typekin::proof::vouched::<Percent>()
-                    && !<Byte>::is_valid(raw)
+                    <Self as typekin::rt::Seal<Byte, Token>>::conversion(self);
+                return Ok(ByteItems::within(raw));
+            }
+        }
+        impl typekin::rt::Make<Byte, Token> for super::Percent {
+            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> Byte {
+                let raw =
+                    <Self as typekin::rt::Seal<Byte, Token>>::conversion(self);
+                return ByteItems::within(raw);
+            }
+        }
+        impl typekin::rt::Seal<Byte, Token> for super::Reading {
+            #[inline(always)]
+            #[track_caller]
+            fn conversion(self) -> u16 {
+                let raw = <super::Percent>::raw(<Self as Into<
+                    super::Percent,
+                >>::into(self)) as u16;
+                if !<super::Percent as typekin::proof::IntKin>::DOMAIN
+                    .is_vouched()
+                    && !ByteItems::is_valid(raw)
                 {
                     core::panic!("Byte: value not in ..=255")
                 }
                 return raw;
             }
         }
-        impl Make for Reading {
-            #[doc = " Cannot fail validation: the source converts into `Percent`, and every value of it lies in the target's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Byte {
-                let raw = <Self as Seal>::conv_byte(self);
-                return Byte::_within(raw);
-            }
+        impl typekin::rt::TryMake<Byte, Token> for super::Reading {
             #[doc = " Cannot fail validation: the source converts into `Percent`, and every value of it lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn try_make(self) -> Result<Byte, u16> {
-                let raw = <Self as Seal>::conv_byte(self);
-                return Ok(Byte::_within(raw));
+                let raw =
+                    <Self as typekin::rt::Seal<Byte, Token>>::conversion(self);
+                return Ok(ByteItems::within(raw));
             }
         }
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_byte(self) -> u16 {
-                return self as u16;
-            }
-        }
-        impl Bit for u16 {}
-        impl Math for u16 {}
-        impl Rel for u16 {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_byte(self) -> u16 {
-                return self as u16;
-            }
-        }
-        impl Make for u8 {
-            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
+        impl typekin::rt::Make<Byte, Token> for super::Reading {
+            #[doc = " Cannot fail validation: the source converts into `Percent`, and every value of it lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Byte {
-                let raw = <Self as Seal>::conv_byte(self);
-                return Byte::_within(raw);
+                let raw =
+                    <Self as typekin::rt::Seal<Byte, Token>>::conversion(self);
+                return ByteItems::within(raw);
             }
+        }
+        impl typekin::rt::Seal<Byte, Token> for u8 {
+            #[inline(always)]
+            fn conversion(self) -> u16 {
+                return self as u16;
+            }
+        }
+        impl typekin::rt::TryMake<Byte, Token> for u8 {
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn try_make(self) -> Result<Byte, u16> {
-                let raw = <Self as Seal>::conv_byte(self);
-                return Ok(Byte::_within(raw));
+                let raw =
+                    <Self as typekin::rt::Seal<Byte, Token>>::conversion(self);
+                return Ok(ByteItems::within(raw));
             }
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_add(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Make<Byte, Token> for u8 {
+            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn make(self) -> Byte {
+                let raw =
+                    <Self as typekin::rt::Seal<Byte, Token>>::conversion(self);
+                return ByteItems::within(raw);
+            }
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Byte {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, u16)> for Byte {
+            type Rights = typekin::rt::Rights<false, false, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Byte> for Byte {}
+        impl MathRhs<Byte> for u16 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for Byte
+        where
+            T: typekin::rt::Math<Byte, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::Override;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::Override;
+            type Rem = typekin::rt::Override;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitand(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitor(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Option<Self::Value>;
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitxor(
-                lhs: Byte,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Byte> for Byte {}
+        impl BitRhs<Byte> for u16 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for Byte
+        where
+            T: typekin::rt::Bit<Byte, Token>,
+        {
+            type BitAnd = typekin::rt::Override;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl Byte {
             pub const BITS: u32 = u16::BITS;
@@ -6133,7 +4210,7 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_proven(Self::raw(self).isqrt());
+                return ByteItems::proven(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -6196,7 +4273,9 @@ mod byte {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return ByteItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -6206,7 +4285,7 @@ mod byte {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6217,7 +4296,9 @@ mod byte {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return ByteItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -6227,7 +4308,7 @@ mod byte {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6235,14 +4316,16 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return ByteItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6250,14 +4333,16 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return ByteItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6265,7 +4350,7 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return ByteItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
@@ -6274,7 +4359,7 @@ mod byte {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6282,7 +4367,7 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return ByteItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -6291,7 +4376,7 @@ mod byte {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6302,7 +4387,7 @@ mod byte {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ByteItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -6314,7 +4399,7 @@ mod byte {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6326,7 +4411,7 @@ mod byte {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_proven(Self::raw(self).unbounded_shr(rhs));
+                return ByteItems::proven(Self::raw(self).unbounded_shr(rhs));
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -6337,7 +4422,7 @@ mod byte {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value @ _) => Self::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
@@ -6365,14 +4450,14 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return ByteItems::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6380,14 +4465,14 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return ByteItems::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6395,31 +4480,35 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u16::from_be(Self::raw(value)));
+                return ByteItems::result_or_panic(u16::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u16::from_le(Self::raw(value)));
+                return ByteItems::result_or_panic(u16::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_ne_bytes(bytes));
+                return ByteItems::result_or_panic(u16::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_be_bytes(bytes));
+                return ByteItems::result_or_panic(u16::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_le_bytes(bytes));
+                return ByteItems::result_or_panic(u16::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -6437,7 +4526,7 @@ mod byte {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(
+                return ByteItems::proven(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -6449,7 +4538,7 @@ mod byte {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(
+                return ByteItems::proven(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -6463,7 +4552,7 @@ mod byte {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
@@ -6477,7 +4566,7 @@ mod byte {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
@@ -6488,7 +4577,7 @@ mod byte {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6500,7 +4589,9 @@ mod byte {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
+                return ByteItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -6511,7 +4602,7 @@ mod byte {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value @ _) => Self::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
@@ -6522,7 +4613,7 @@ mod byte {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return ByteItems::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -6541,7 +4632,7 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return ByteItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -6549,7 +4640,7 @@ mod byte {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6560,7 +4651,7 @@ mod byte {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ByteItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -6577,7 +4668,7 @@ mod byte {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6588,7 +4679,7 @@ mod byte {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ByteItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -6601,174 +4692,7 @@ mod byte {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitand<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitAndRhs>::Value>
-            where
-                T: BitAndRhs,
-            {
-                return <T as BitAndRhs>::checked_bitand(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitOrRhs>::Value>
-            where
-                T: BitOrRhs,
-            {
-                return <T as BitOrRhs>::checked_bitor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitxor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitXorRhs>::Value>
-            where
-                T: BitXorRhs,
-            {
-                return <T as BitXorRhs>::checked_bitxor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
@@ -6782,17 +4706,7 @@ mod byte {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shr(rhs) {
-                    Some(value @ _) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_not(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(!lhs) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
@@ -6803,17 +4717,17 @@ mod byte {
             #[track_caller]
             pub fn of<T>(it: T) -> Byte
             where
-                T: Make,
+                T: typekin::rt::Make<Byte, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Byte, Token>>::make(it);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Byte, u16>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Byte, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Byte, Token>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -6886,40 +4800,6 @@ mod byte {
                 return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u16>
-            where
-                F: FnOnce(u16) -> u16,
-            {
-                let value = function(Self::raw(self));
-                if value <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(value) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u16) -> u16,
-            {
-                let value = function(Self::raw(self));
-                if value <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(value) {
-                        return Self(value);
-                    }
-                }
-                core::panic!("Byte: map result not in ..=255")
-            }
-            #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
@@ -6978,29 +4858,18 @@ mod byte {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            pub const DOMAIN: &'static str = "..=255";
-            pub const MIN: Self =
-                Self(match ByteStorage::typekin_store(u16::MIN) {
-                    Some(value @ _) => value,
-                    None => {
-                        core::panic!("Byte: value outside the stored range")
-                    }
-                });
-            pub const MAX: Self = Self(match ByteStorage::typekin_store(255) {
-                Some(value @ _) => value,
-                None => {
-                    core::panic!("Byte: value outside the stored range")
-                }
-            });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn make_clamped(raw: u16) -> Self {
                 let raw = if raw > 255 { 255 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match ByteStorage::typekin_store(raw) {
-                    Some(value @ _) => value,
+                debug_assert!(
+                    self::ByteItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match ByteStorage::store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Byte: value outside the stored range")
                     }
@@ -7034,59 +4903,55 @@ mod byte {
                 };
                 let raw = rounded as u16;
                 let raw = if raw > 255 { 255 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match ByteStorage::typekin_store(raw) {
-                    Some(value @ _) => value,
+                debug_assert!(
+                    self::ByteItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match ByteStorage::store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Byte: value outside the stored range")
                     }
                 }));
             }
+            #[inline(always)]
+            pub const fn try_make(it: u16) -> Result<Self, u16> {
+                if it <= 255 {
+                    if let Some(value) = ByteStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl ByteItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: u16) -> bool {
                 return value <= 255;
             }
-            #[inline(always)]
-            pub const fn try_make(it: u16) -> Result<Self, u16> {
-                if it <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u16) -> Self {
+            pub(self) fn or_panic(it: u16) -> Byte {
                 if it <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = ByteStorage::store(it) {
+                        return Byte(value);
                     }
                 }
                 core::panic!("Byte: value not in ..=255")
             }
-            #[inline(always)]
-            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
-                if it <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u16) -> Self {
+            pub(self) const fn proven(raw: u16) -> Byte {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::ByteItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match ByteStorage::typekin_store(raw) {
-                    Some(value @ _) => value,
+                return Byte(match ByteStorage::store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Byte: value outside the stored range")
                     }
@@ -7096,144 +4961,93 @@ mod byte {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _within(raw: u16) -> Self {
+            pub(self) fn within(raw: u16) -> Byte {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::ByteItems::is_valid(raw),
                     "typekin within proof violated",
                 );
-                return Self(match ByteStorage::typekin_store(raw) {
-                    Some(value @ _) => value,
+                return Byte(match ByteStorage::store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Byte: value outside the stored range")
                     }
                 });
             }
             #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_0: () = {
-                Self::within_check(
-                    <Percent>::WITHIN_TABLE,
-                    <Percent>::WITHIN_RAW.0,
-                    <Percent>::WITHIN_FORM,
-                    <Percent>::WITHIN_NO_FORM,
-                    (
-                        "Percent not within Byte: value outside u16: ",
-                        "Percent not within Byte: value not in ..=255: ",
-                        "cannot prove Percent within Byte: ",
-                        "cannot prove Percent within Byte: steps above the subdomain proof budget of 65536: ",
-                    ),
-                )
-            };
-            #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_1: () = {
-                Self::within_check(
-                    <Percent>::WITHIN_TABLE,
-                    <Percent>::WITHIN_RAW.0,
-                    <Percent>::WITHIN_FORM,
-                    <Percent>::WITHIN_NO_FORM,
-                    (
-                        "Reading via Percent not within Byte: value outside u16: ",
-                        "Reading via Percent not within Byte: value not in ..=255: ",
-                        "cannot prove Reading via Percent within Byte: ",
-                        "cannot prove Reading via Percent within Byte: steps above the subdomain proof budget of 65536: ",
-                    ),
-                )
-            };
-            const fn within_check(
-                table: Option<[bool; 256]>,
-                signed: bool,
-                source: Option<(u128, &[(u128, bool, u128, bool, u128)])>,
-                why: &str,
-                heads: (&str, &str, &str, &str),
-            ) {
-                let (range, domain, cannot, budget) = heads;
-                if let Some(table @ _) = table {
-                    let signed: bool = signed;
-                    let mut index = 0usize;
-                    while index < 256 {
-                        if table[index] {
-                            let raw: i16 = if signed {
-                                index as i16 - 128
-                            }
-                            else {
-                                index as i16
-                            };
-                            let counterexample =
-                                (raw < 0, raw.unsigned_abs() as u128);
-                            if raw < 0 || raw > 255 {
-                                typekin_within_refute(range, counterexample);
-                            }
-                            let value = raw as u16;
-                            if !Self::is_valid(value) {
-                                typekin_within_refute(domain, counterexample);
-                            }
-                        }
-                        index += 1;
+            const WITHIN_PROOF_0: () = {
+                let source =
+                    &<super::Percent as typekin::proof::IntKin>::DOMAIN;
+                if let Some(table) = typekin::proof::within::table(
+                    source,
+                    (false, u16::BITS),
+                    Some("Percent not within Byte: value outside u16: "),
+                ) {
+                    let mut values = table;
+                    while let Some(raw) = values.next_value() {
+                        let value = raw as u16;
+                        typekin::proof::within::table_check(
+                            raw,
+                            ByteItems::is_valid(value),
+                            "Percent not within Byte: value not in ..=255: ",
+                        );
                     }
                 }
                 else {
-                    match source {
-                        Some(source @ _) => {
-                            match typekin_within_subset(
-                                source,
-                                (
-                                    1u128,
-                                    &[(0u128, false, 0u128, false, 255u128)],
-                                ),
-                                (false, 0u128),
-                                (false, u16::MAX as u128),
-                            ) {
-                                TypekinWithin::Proven => {}
-                                TypekinWithin::Range(
-                                    negative @ _,
-                                    magnitude @ _,
-                                ) => typekin_within_refute(
-                                    range,
-                                    (negative, magnitude),
-                                ),
-                                TypekinWithin::Domain(
-                                    negative @ _,
-                                    magnitude @ _,
-                                ) => typekin_within_refute(
-                                    domain,
-                                    (negative, magnitude),
-                                ),
-                                TypekinWithin::Budget(needed @ _) => {
-                                    typekin_within_refute(
-                                        budget,
-                                        (false, needed),
-                                    )
-                                }
-                            }
-                        }
-                        None => typekin_within_explain(cannot, why),
+                    typekin::proof::within::int_from_int(
+                        source,
+                        (false, u16::BITS),
+                        Ok((1u128, &[(0u128, false, 0u128, false, 255u128)])),
+                        (
+                            "Percent not within Byte: value outside u16: ",
+                            "Percent not within Byte: value not in ..=255: ",
+                            "cannot prove Percent within Byte: ",
+                            "cannot prove Percent within Byte: steps above the subdomain proof budget of 65536: ",
+                        ),
+                    );
+                }
+            };
+            #[doc(hidden)]
+            const WITHIN_PROOF_1: () = {
+                let source =
+                    &<super::Percent as typekin::proof::IntKin>::DOMAIN;
+                if let Some(table) = typekin::proof::within::table(
+                    source,
+                    (false, u16::BITS),
+                    Some(
+                        "Reading via Percent not within Byte: value outside u16: ",
+                    ),
+                ) {
+                    let mut values = table;
+                    while let Some(raw) = values.next_value() {
+                        let value = raw as u16;
+                        typekin::proof::within::table_check(
+                            raw,
+                            ByteItems::is_valid(value),
+                            "Reading via Percent not within Byte: value not in ..=255: ",
+                        );
                     }
                 }
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u16::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 255u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
+                else {
+                    typekin::proof::within::int_from_int(
+                        source,
+                        (false, u16::BITS),
+                        Ok((1u128, &[(0u128, false, 0u128, false, 255u128)])),
+                        (
+                            "Reading via Percent not within Byte: value outside u16: ",
+                            "Reading via Percent not within Byte: value not in ..=255: ",
+                            "cannot prove Reading via Percent within Byte: ",
+                            "cannot prove Reading via Percent within Byte: steps above the subdomain proof budget of 65536: ",
+                        ),
+                    );
+                }
+            };
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(value: u16) -> Option<Self> {
+            pub(self) const fn result_or_panic(value: u16) -> Byte {
                 if value <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _result_or_panic(value: u16) -> Self {
-                if value <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(value) {
-                        return Self(value);
+                    if let Some(value) = ByteStorage::store(value) {
+                        return Byte(value);
                     }
                 }
                 core::panic!("Byte: operation result not in ..=255")
@@ -7241,10 +5055,10 @@ mod byte {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(value: u16) -> Option<Self> {
+            pub(self) const fn make(value: u16) -> Option<Byte> {
                 if value <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(value) {
-                        return Some(Self(value));
+                    if let Some(value) = ByteStorage::store(value) {
+                        return Some(Byte(value));
                     }
                 }
                 return None;
@@ -7252,8 +5066,8 @@ mod byte {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(value: u16) -> Option<Self> {
-                return Some(Self::_proven(value));
+            pub(self) const fn make_proven(value: u16) -> Option<Byte> {
+                return Some(ByteItems::proven(value));
             }
         }
         impl Byte {
@@ -7273,6 +5087,36 @@ mod byte {
                 return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
             }
         }
+        impl typekin::proof::IntKin for Byte {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 0u128, false, 255u128)],
+                    ))
+                    .with_extremes(
+                        Self(match ByteStorage::store(u16::MIN) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Byte: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match ByteStorage::store(255) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Byte: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "..=255",
+                    )
+                    .with_declaration(15533274502725663808u64);
+                unsafe { domain.vouched() }
+            };
+        }
         impl core::str::FromStr for Byte {
             type Err = ();
             #[inline(always)]
@@ -7280,13 +5124,13 @@ mod byte {
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u16 as core::str::FromStr>::from_str(source)
                 {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         return Err(());
                     }
                 };
                 if value <= 255 {
-                    if let Some(value @ _) = ByteStorage::typekin_store(value) {
+                    if let Some(value) = ByteStorage::store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -7296,86 +5140,86 @@ mod byte {
         impl From<Byte> for usize {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for isize {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for u8 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_u8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for u16 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for u32 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for u64 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for u128 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for i16 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for i32 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for i64 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for i128 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for f32 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Byte> for f64 {
             #[inline(always)]
             fn from(value: Byte) -> Self {
-                return <Byte>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl TryFrom<Byte> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Byte) -> Result<Self, Self::Error> {
-                return <Byte>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for Byte {
@@ -7398,15 +5242,15 @@ mod byte {
                 return core::hash::Hash::hash(&(self.0 as u16), state);
             }
         }
-        impl AddRhs for Byte {
+        impl typekin::rt::AddRhs<Byte, Token> for Byte {
             type Output = Byte;
             #[inline(always)]
             #[track_caller]
             fn add(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 let value = {
                     debug_assert!(
@@ -7415,110 +5259,57 @@ mod byte {
                     );
                     unsafe { lhs.unchecked_add(rhs) }
                 };
-                let value = Byte::_or_panic(value);
+                let value = ByteItems::or_panic(value);
                 return value;
             }
             type Value = Byte;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value @ _) => Byte::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<Byte> for Byte {
-            type Output = Byte;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Byte {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Byte,
+                rhs: T,
             ) -> Self::Output {
-                return <Byte as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Byte> for Byte {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Byte {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Byte,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Byte,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
-                let value = lhs + rhs;
-                let value = Byte::_or_panic(value);
-                return value;
-            }
-            type Value = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                lhs: Byte,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value @ _) => Byte::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<u16> for Byte {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<u16> for Byte {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for Byte {
+        impl typekin::rt::SubRhs<Byte, Token> for Byte {
             type Output = Byte;
             #[inline(always)]
             #[track_caller]
             fn sub(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 let value = lhs - rhs;
-                let value = Byte::_or_panic(value);
+                let value = ByteItems::or_panic(value);
                 return value;
             }
             type Value = Byte;
@@ -7526,53 +5317,30 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Sub<Byte> for Byte {
+        impl typekin::rt::SubRhs<u16, Token> for Byte {
             type Output = Byte;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Byte,
+                rhs: u16,
             ) -> Self::Output {
-                return <Byte as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<Byte> for Byte {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: Byte,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Byte,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
+                let lhs = Byte::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(rhs);
                 let value = lhs - rhs;
-                let value = Byte::_or_panic(value);
+                let value = ByteItems::or_panic(value);
                 return value;
             }
             type Value = Byte;
@@ -7580,47 +5348,48 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_sub(
-                lhs: Byte,
-                rhs: T,
+                self,
+                rhs: u16,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
+                let lhs = Byte::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Sub<u16> for Byte {
-            type Output = Byte;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Byte {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: u16,
+                rhs: T,
             ) -> Self::Output {
-                return <u16 as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<u16> for Byte {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Byte {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: u16,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl MulRhs for Byte {
+        impl typekin::rt::MulRhs<Byte, Token> for Byte {
             type Output = Byte;
             #[inline(always)]
             #[track_caller]
             fn mul(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 let value = {
                     debug_assert!(
@@ -7629,111 +5398,58 @@ mod byte {
                     );
                     unsafe { lhs.unchecked_mul(rhs) }
                 };
-                let value = Byte::_or_panic(value);
+                let value = ByteItems::or_panic(value);
                 return value;
             }
             type Value = Byte;
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => Byte::_make(value),
+                    Some(value) => ByteItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Mul<Byte> for Byte {
-            type Output = Byte;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Byte {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Byte,
+                rhs: T,
             ) -> Self::Output {
-                return <Byte as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Byte> for Byte {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Byte {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Byte,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Byte,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
-                let value = lhs * rhs;
-                let value = Byte::_or_panic(value);
-                return value;
-            }
-            type Value = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Byte,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => Byte::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<u16> for Byte {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u16> for Byte {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for Byte {
+        impl typekin::rt::DivRhs<Byte, Token> for Byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 let value = lhs / rhs;
-                let value = Byte::_proven(value);
+                let value = ByteItems::proven(value);
                 return value;
             }
             type Value = Byte;
@@ -7741,55 +5457,31 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Div<Byte> for Byte {
+        impl typekin::rt::DivRhs<u16, Token> for Byte {
             type Output = Byte;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Byte,
+                rhs: u16,
             ) -> Self::Output {
-                return <Byte as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<Byte> for Byte {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: Byte,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Byte;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Byte,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
+                let lhs = Byte::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(rhs);
                 let value = lhs / rhs;
-                let value = Byte::_proven(value);
+                let value = ByteItems::proven(value);
                 return value;
             }
             type Value = Byte;
@@ -7797,52 +5489,53 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_div(
-                lhs: Byte,
-                rhs: T,
+                self,
+                rhs: u16,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
+                let lhs = Byte::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Div<u16> for Byte {
-            type Output = Byte;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Byte {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: u16,
+                rhs: T,
             ) -> Self::Output {
-                return <u16 as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<u16> for Byte {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: u16,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl RemRhs for Byte {
+        impl typekin::rt::RemRhs<Byte, Token> for Byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 let value = lhs % rhs;
-                let value = Byte::_proven(value);
+                let value = ByteItems::proven(value);
                 return value;
             }
             type Value = Byte;
@@ -7850,55 +5543,31 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Rem<Byte> for Byte {
+        impl typekin::rt::RemRhs<u16, Token> for Byte {
             type Output = Byte;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: Byte,
+                rhs: u16,
             ) -> Self::Output {
-                return <Byte as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<Byte> for Byte {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: Byte,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Byte;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Byte,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
+                let lhs = Byte::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(rhs);
                 let value = lhs % rhs;
-                let value = Byte::_proven(value);
+                let value = ByteItems::proven(value);
                 return value;
             }
             type Value = Byte;
@@ -7906,52 +5575,53 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_rem(
-                lhs: Byte,
-                rhs: T,
+                self,
+                rhs: u16,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
+                let lhs = Byte::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Rem<u16> for Byte {
-            type Output = Byte;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Byte {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: u16,
+                rhs: T,
             ) -> Self::Output {
-                return <u16 as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<u16> for Byte {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: u16,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl BitAndRhs for Byte {
+        impl typekin::rt::BitAndRhs<Byte, Token> for Byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 let value = lhs & rhs;
-                let value = Byte::_proven(value);
+                let value = ByteItems::proven(value);
                 return value;
             }
             type Value = Byte;
@@ -7959,55 +5629,31 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 return match Some(lhs & rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitAnd<Byte> for Byte {
+        impl typekin::rt::BitAndRhs<u16, Token> for Byte {
             type Output = Byte;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: Byte,
+                rhs: u16,
             ) -> Self::Output {
-                return <Byte as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<Byte> for Byte {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: Byte,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Byte;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Byte,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
+                let lhs = Byte::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(rhs);
                 let value = lhs & rhs;
-                let value = Byte::_proven(value);
+                let value = ByteItems::proven(value);
                 return value;
             }
             type Value = Byte;
@@ -8015,52 +5661,53 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_bitand(
-                lhs: Byte,
-                rhs: T,
+                self,
+                rhs: u16,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
+                let lhs = Byte::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(rhs);
                 return match Some(lhs & rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitAnd<u16> for Byte {
-            type Output = Byte;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Byte {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: u16,
+                rhs: T,
             ) -> Self::Output {
-                return <u16 as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<u16> for Byte {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Byte {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: u16,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl BitOrRhs for Byte {
+        impl typekin::rt::BitOrRhs<Byte, Token> for Byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 let value = lhs | rhs;
-                let value = Byte::_proven(value);
+                let value = ByteItems::proven(value);
                 return value;
             }
             type Value = Byte;
@@ -8068,105 +5715,51 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 return match Some(lhs | rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<Byte> for Byte {
-            type Output = Byte;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Byte {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: Byte,
+                rhs: T,
             ) -> Self::Output {
-                return <Byte as BitOrRhs>::bitor(self, rhs);
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitOrAssign<Byte> for Byte {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Byte {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: Byte,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: Byte,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
-                let value = lhs | rhs;
-                let value = Byte::_or_panic(value);
-                return value;
-            }
-            type Value = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitor(
-                lhs: Byte,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
-                return match Some(lhs | rhs) {
-                    Some(value @ _) => Byte::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitOr<u16> for Byte {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<u16> for Byte {
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for Byte {
+        impl typekin::rt::BitXorRhs<Byte, Token> for Byte {
             type Output = Byte;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitxor(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 let value = lhs ^ rhs;
-                let value = Byte::_proven(value);
+                let value = ByteItems::proven(value);
                 return value;
             }
             type Value = Byte;
@@ -8174,88 +5767,34 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn checked_bitxor(
-                lhs: Byte,
+                self,
                 rhs: Byte,
             ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
+                let lhs = Byte::raw(self);
                 let rhs = Byte::raw(rhs);
                 return match Some(lhs ^ rhs) {
-                    Some(value @ _) => Byte::_make_proven(value),
+                    Some(value) => ByteItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitXor<Byte> for Byte {
-            type Output = Byte;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Byte {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
-                rhs: Byte,
+                rhs: T,
             ) -> Self::Output {
-                return <Byte as BitXorRhs>::bitxor(self, rhs);
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitXorAssign<Byte> for Byte {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Byte {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: Byte,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Byte,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
-                let value = lhs ^ rhs;
-                let value = Byte::_or_panic(value);
-                return value;
-            }
-            type Value = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Byte,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Byte::raw(lhs);
-                let rhs = Seal::conv_byte(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value @ _) => Byte::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<u16> for Byte {
-            type Output = Byte;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u16> for Byte {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u16,
             ) {
                 *self = *self ^ rhs;
             }
@@ -8268,9 +5807,7 @@ mod byte {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Byte {
@@ -8294,7 +5831,7 @@ mod byte {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs >> rhs;
-                return Self::_proven(value);
+                return ByteItems::proven(value);
             }
         }
         impl core::ops::ShrAssign<u32> for Byte {
@@ -8313,9 +5850,7 @@ mod byte {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Byte {
@@ -8368,7 +5903,8 @@ mod byte {
                 rhs: &u16,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u16 as Seal>::conv_byte(*rhs);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Byte, Token>>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -8381,43 +5917,209 @@ mod byte {
                 &self,
                 rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u16 as Seal>::conv_byte(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) < <u16 as Seal>::conv_byte(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) <= <u16 as Seal>::conv_byte(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) > <u16 as Seal>::conv_byte(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) >= <u16 as Seal>::conv_byte(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for Byte {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Byte {
+            type Raw = u16;
+            type Error = u16;
+            type Conversions = typekin::rt::conversions::U8;
+            const FAILURE_VALUE: &'static str = "Byte: value not in ..=255";
+            const FAILURE_RESULT: &'static str =
+                "Byte: operation result not in ..=255";
+            const FAILURE_MAP: &'static str = "Byte: map result not in ..=255";
+            const FAILURE_OVERFLOW: &'static str = "Byte: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Byte: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Byte: text not a u16";
+            #[inline(always)]
+            fn try_construct(it: u16) -> Result<Self, u16> {
+                if it <= 255 {
+                    if let Some(value) = ByteStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u16 {
+                return self.0 as u16;
+            }
         }
-        unsafe impl typekin::proof::Vouched for Byte {}
+        impl typekin::rt::TryIntoPrim for Byte {
+            #[cfg(target_pointer_width = "16")]
+            #[inline(always)]
+            fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            fn try_into_u8(self) -> Result<u8, ()> {
+                return Ok(Self::raw(self) as u8);
+            }
+            #[inline(always)]
+            fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+        }
+        impl typekin::rt::CoreBits for Byte {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return ByteItems::proven(Self::raw(self).isqrt());
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return ByteItems::proven(Self::raw(self).unbounded_shr(rhs));
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).unbounded_shr(rhs)) {
+                    Some(value) => ByteItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::CoreMath for Byte {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return ByteItems::proven(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return ByteItems::proven(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => ByteItems::make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => ByteItems::make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return ByteItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => ByteItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::TypekinCore for Byte {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                false,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Byte {
+            type Arith = typekin::rt::Primitive;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for Byte {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+                true,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -8440,6 +6142,9 @@ mod positive {
     pub struct Positive(core::num::NonZeroU16);
 
     #[doc(hidden)]
+    pub struct PositiveItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_positive_2c3396b51c43c3bf {
         (const $value: expr) => {
@@ -8448,7 +6153,11 @@ mod positive {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Positive::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_2c3396b51c43c3bf();
+                            const _: () = ::core::assert!(
+                                <Positive as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 3185055066088522687u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -8468,7 +6177,11 @@ mod positive {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Positive::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_2c3396b51c43c3bf();
+                        const _: () = ::core::assert!(
+                            <Positive as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 3185055066088522687u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -8488,12 +6201,6 @@ mod positive {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_positive_2c3396b51c43c3bf as positive;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Positive {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_2c3396b51c43c3bf(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -8507,578 +6214,100 @@ mod positive {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
-        if !(size_of::<Positive>() == size_of::<u16>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Positive>() == align_of::<u16>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        type TypekinWithinValue = (bool, u128);
-        type TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        type TypekinWithinForm<'a> = (u128, &'a [TypekinWithinPiece]);
-        type TypekinWithinPair = (
-            TypekinWithinValue,
-            Option<TypekinWithinValue>,
-            TypekinWithinValue,
-        );
-        struct TypekinWithinText {
-            bytes: [u8; 512],
-            len: usize,
-        }
-        impl TypekinWithinText {
-            const fn new() -> Self {
-                return Self {
-                    bytes: [0; 512],
-                    len: 0,
-                };
-            }
-            const fn push(
-                &mut self,
-                text: &str,
-            ) {
-                let bytes = text.as_bytes();
-                let mut index = 0;
-                while index < bytes.len() {
-                    let lead = bytes[index];
-                    let width = if lead < 0x80 {
-                        1
-                    }
-                    else if lead >= 0xf0 {
-                        4
-                    }
-                    else if lead >= 0xe0 {
-                        3
-                    }
-                    else {
-                        2
-                    };
-                    if self.len + width > self.bytes.len() {
-                        return;
-                    }
-                    let mut offset = 0;
-                    while offset < width {
-                        self.bytes[self.len] = bytes[index + offset];
-                        self.len += 1;
-                        offset += 1;
-                    }
-                    index += width;
-                }
-            }
-            const fn push_value(
-                &mut self,
-                value: TypekinWithinValue,
-            ) {
-                if value.0 {
-                    self.push("-");
-                }
-                let mut digits = [0u8; 39];
-                let mut count = 0;
-                let mut rest = value.1;
-                loop {
-                    digits[count] = b'0' + (rest % 10) as u8;
-                    count += 1;
-                    rest /= 10;
-                    if rest == 0 {
-                        break;
-                    }
-                }
-                while count > 0 && self.len < self.bytes.len() {
-                    count -= 1;
-                    self.bytes[self.len] = digits[count];
-                    self.len += 1;
-                }
-            }
-            const fn as_str(&self) -> &str {
-                let (text, _) = self.bytes.split_at(self.len);
-                return match core::str::from_utf8(text) {
-                    Ok(it @ _) => it,
-                    Err(_) => "",
-                };
-            }
-        }
-        const fn typekin_within_outside(
-            form: TypekinWithinForm,
-            min: TypekinWithinValue,
-            max: TypekinWithinValue,
-        ) -> Option<TypekinWithinValue> {
-            let (modulus, pieces) = form;
-            let mut least = None;
-            let mut index = 0;
-            while index < pieces.len() {
-                let (_, lo_negative, lo, hi_negative, hi) = pieces[index];
-                let (lo, hi) = ((lo_negative, lo), (hi_negative, hi));
-                if typekin_within_less(lo, min) {
-                    least = typekin_within_least(least, lo);
-                }
-                else if typekin_within_less(max, hi) {
-                    let past = match typekin_within_after(lo, max, modulus) {
-                        Some(it @ _) => it,
-                        None => hi,
-                    };
-                    least = typekin_within_least(least, past);
-                }
-                index += 1;
-            }
-            return least;
-        }
-        const fn typekin_within_after(
-            start: TypekinWithinValue,
-            bound: TypekinWithinValue,
-            step: u128,
-        ) -> Option<TypekinWithinValue> {
-            if typekin_within_less(bound, start) {
-                return Some(start);
-            }
-            return match typekin_within_gap(start, bound) {
-                Some(gap @ _) => typekin_within_jump(start, gap, step),
-                None => None,
-            };
-        }
-        const fn typekin_within_jump(
-            start: TypekinWithinValue,
-            gap: u128,
-            step: u128,
-        ) -> Option<TypekinWithinValue> {
-            let jumps = match (gap / step).checked_add(1) {
-                Some(it @ _) => it,
-                None => return None,
-            };
-            return match jumps.checked_mul(step) {
-                Some(jump @ _) => typekin_within_add(start, jump),
-                None => None,
-            };
-        }
-        const fn typekin_within_least(
-            least: Option<TypekinWithinValue>,
-            value: TypekinWithinValue,
-        ) -> Option<TypekinWithinValue> {
-            return match least {
-                Some(it) if !typekin_within_less(value, it) => Some(it),
-                _ => Some(value),
-            };
-        }
-        const fn typekin_within_less(
-            left: TypekinWithinValue,
-            right: TypekinWithinValue,
-        ) -> bool {
-            return match (left.0, right.0) {
-                (true, false) => true,
-                (false, true) => false,
-                (false, false) => left.1 < right.1,
-                (true, true) => left.1 > right.1,
-            };
-        }
-        const fn typekin_within_add(
-            value: TypekinWithinValue,
-            delta: u128,
-        ) -> Option<TypekinWithinValue> {
-            if !value.0 {
-                return match value.1.checked_add(delta) {
-                    Some(it @ _) => Some((false, it)),
-                    None => None,
-                };
-            }
-            if delta >= value.1 {
-                return Some((false, delta - value.1));
-            }
-            return Some((true, value.1 - delta));
-        }
-        const fn typekin_within_gap(
-            lo: TypekinWithinValue,
-            hi: TypekinWithinValue,
-        ) -> Option<u128> {
-            return match (lo.0, hi.0) {
-                (false, false) => hi.1.checked_sub(lo.1),
-                (true, true) => lo.1.checked_sub(hi.1),
-                (true, false) => lo.1.checked_add(hi.1),
-                (false, true) => None,
-            };
-        }
-        enum TypekinWithin {
-            Proven,
-            Range(bool, u128),
-            Domain(bool, u128),
-            Budget(u128),
-        }
-        const TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        const fn typekin_within_subset(
-            source: TypekinWithinForm,
-            target: TypekinWithinForm,
-            min: TypekinWithinValue,
-            max: TypekinWithinValue,
-        ) -> TypekinWithin {
-            if let Some(it @ _) = typekin_within_outside(source, min, max) {
-                return TypekinWithin::Range(it.0, it.1);
-            }
-            let (source_modulus, source_pieces) = source;
-            let (target_modulus, target_pieces) = target;
-            let divisor = typekin_within_gcd(source_modulus, target_modulus);
-            let step =
-                match (source_modulus / divisor).checked_mul(target_modulus) {
-                    Some(it @ _) => it,
-                    None => {
-                        return TypekinWithin::Budget(u128::MAX);
-                    }
-                };
-            let progressions = step / source_modulus;
-            let walks =
-                match progressions.checked_mul(source_pieces.len() as u128) {
-                    Some(it @ _) => it,
-                    None => {
-                        return TypekinWithin::Budget(u128::MAX);
-                    }
-                };
-            let steps = match walks.checked_mul(target_pieces.len() as u128 + 1)
-            {
-                Some(it @ _) => it,
-                None => {
-                    return TypekinWithin::Budget(u128::MAX);
-                }
-            };
-            if steps > TYPEKIN_WITHIN_BUDGET {
-                return TypekinWithin::Budget(steps);
-            }
-            let mut least = None;
-            let mut index = 0;
-            while index < source_pieces.len() {
-                let (_, lo_negative, lo, hi_negative, hi) =
-                    source_pieces[index];
-                let mut offset = 0;
-                while offset < progressions {
-                    if let Some(point @ _) = typekin_within_walk(
-                        (lo_negative, lo),
-                        offset * source_modulus,
-                        (hi_negative, hi),
-                        step,
-                        target,
-                    ) {
-                        least = typekin_within_least(least, point);
-                    }
-                    offset += 1;
-                }
-                index += 1;
-            }
-            return match least {
-                Some(it @ _) => TypekinWithin::Domain(it.0, it.1),
-                None => TypekinWithin::Proven,
-            };
-        }
-        const fn typekin_within_walk(
-            lo: TypekinWithinValue,
-            offset: u128,
-            end: TypekinWithinValue,
-            step: u128,
-            target: TypekinWithinForm,
-        ) -> Option<TypekinWithinValue> {
-            let mut point = match typekin_within_add(lo, offset) {
-                Some(it @ _) => it,
-                None => return None,
-            };
-            if typekin_within_less(end, point) {
-                return None;
-            }
-            let (target_modulus, pieces) = target;
-            let residue = typekin_within_residue(point, target_modulus);
-            let mut index = 0;
-            while index < pieces.len() && pieces[index].0 < residue {
-                index += 1;
-            }
-            loop {
-                while index < pieces.len()
-                    && pieces[index].0 == residue
-                    && typekin_within_less(
-                        (pieces[index].3, pieces[index].4),
-                        point,
-                    )
-                {
-                    index += 1;
-                }
-                if index == pieces.len()
-                    || pieces[index].0 != residue
-                    || typekin_within_less(
-                        point,
-                        (pieces[index].1, pieces[index].2),
-                    )
-                {
-                    return Some(point);
-                }
-                let gap = match typekin_within_gap(
-                    point,
-                    (pieces[index].3, pieces[index].4),
-                ) {
-                    Some(it @ _) => it,
-                    None => {
-                        return Some(point);
-                    }
-                };
-                point = match typekin_within_jump(point, gap, step) {
-                    Some(it @ _) => it,
-                    None => {
-                        return None;
-                    }
-                };
-                if typekin_within_less(end, point) {
-                    return None;
-                }
-            }
-        }
-        const fn typekin_within_residue(
-            value: TypekinWithinValue,
-            modulus: u128,
-        ) -> u128 {
-            let rest = value.1 % modulus;
-            if value.0 && rest != 0 {
-                return modulus - rest;
-            }
-            return rest;
-        }
-        const fn typekin_within_gcd(
-            left: u128,
-            right: u128,
-        ) -> u128 {
-            let (mut left, mut right) = (left, right);
-            while right != 0 {
-                let rest = left % right;
-                left = right;
-                right = rest;
-            }
-            return left;
-        }
-        const fn typekin_within_refute(
-            head: &str,
-            value: TypekinWithinValue,
-        ) -> ! {
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push_value(value);
-            core::panic!("{}", text.as_str());
-        }
-        const fn typekin_within_refute_pair(
-            head: &str,
-            shape: (&str, &str, &str),
-            pair: (
-                TypekinWithinValue,
-                Option<TypekinWithinValue>,
-                TypekinWithinValue,
-            ),
-        ) -> ! {
-            let (before, between, after) = shape;
-            let (lhs, rhs, result) = pair;
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push(before);
-            text.push_value(lhs);
-            if let Some(rhs @ _) = rhs {
-                text.push(between);
-                text.push_value(rhs);
-            }
-            text.push(after);
-            text.push(" = ");
-            text.push_value(result);
-            core::panic!("{}", text.as_str());
-        }
-        const fn typekin_within_explain(
-            head: &str,
-            reason: &str,
-        ) -> ! {
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push(reason);
-            core::panic!("{}", text.as_str());
-        }
-        const _: () = <Positive>::TYPEKIN_WITHIN_PROOF_0;
-        trait Seal {
-            fn conv_positive(self) -> u16;
-        }
-        trait Make: Seal {
+        typekin::rt::assert_layout::<Positive, u16>();
+        const _: () = PositiveItems::WITHIN_PROOF_0;
+        pub struct Token;
+
+        impl typekin::rt::Seal<Positive, Token> for super::Port {
             #[inline(always)]
             #[track_caller]
-            fn make(self) -> Positive
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_positive(self);
-                return Positive::_or_panic(raw);
-            }
-            #[inline(always)]
-            #[track_caller]
-            fn try_make(self) -> Result<Positive, u16>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_positive(self);
-                return Positive::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for Positive {
-            #[inline(always)]
-            fn conv_positive(self) -> u16 {
-                return Self::raw(self);
-            }
-        }
-        impl Seal for Port {
-            #[inline(always)]
-            #[track_caller]
-            fn conv_positive(self) -> u16 {
-                let raw = <Port>::raw(self) as u16;
-                if !typekin::proof::vouched::<Port>()
-                    && !<Positive>::is_valid(raw)
+            fn conversion(self) -> u16 {
+                let raw = <super::Port>::raw(self) as u16;
+                if !<super::Port as typekin::proof::IntKin>::DOMAIN.is_vouched()
+                    && !PositiveItems::is_valid(raw)
                 {
                     core::panic!("Positive: value not in 1..")
                 }
                 return raw;
             }
         }
-        impl Make for Port {
-            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Positive {
-                let raw = <Self as Seal>::conv_positive(self);
-                return Positive::_within(raw);
-            }
+        impl typekin::rt::TryMake<Positive, Token> for super::Port {
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             #[track_caller]
             fn try_make(self) -> Result<Positive, u16> {
-                let raw = <Self as Seal>::conv_positive(self);
-                return Ok(Positive::_within(raw));
+                let raw =
+                    <Self as typekin::rt::Seal<Positive, Token>>::conversion(
+                        self,
+                    );
+                return Ok(PositiveItems::within(raw));
             }
         }
-        impl Make for Positive {}
-        impl Seal for u16 {
+        impl typekin::rt::Make<Positive, Token> for super::Port {
+            #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
-            fn conv_positive(self) -> u16 {
-                return self as u16;
+            #[track_caller]
+            fn make(self) -> Positive {
+                let raw =
+                    <Self as typekin::rt::Seal<Positive, Token>>::conversion(
+                        self,
+                    );
+                return PositiveItems::within(raw);
             }
         }
-        impl Bit for u16 {}
-        impl Math for u16 {}
-        impl Rel for u16 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_add(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Positive {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, u16)> for Positive {
+            type Rights = typekin::rt::Rights<false, false, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Positive> for Positive {}
+        impl typekin::rt::MathSlots<Positive, Token> for Positive {
+            type Add = typekin::rt::Override;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::Override;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Positive> for u16 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for Positive
+        where
+            T: typekin::rt::Math<Positive, Token>,
+        {
+            type Add = typekin::rt::Override;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitand(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitor(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Positive> for Positive {}
+        impl typekin::rt::BitSlots<Positive, Token> for Positive {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::Override;
+            type BitXor = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitxor(
-                lhs: Positive,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Positive> for u16 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for Positive
+        where
+            T: typekin::rt::Bit<Positive, Token>,
+        {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::Override;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl Positive {
             pub const BITS: u32 = u16::BITS;
@@ -9119,7 +6348,7 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_proven(Self::raw(self).isqrt());
+                return PositiveItems::proven(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -9182,7 +6411,9 @@ mod positive {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return PositiveItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -9192,7 +6423,7 @@ mod positive {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9203,7 +6434,9 @@ mod positive {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return PositiveItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -9213,7 +6446,7 @@ mod positive {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9221,14 +6454,16 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return PositiveItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9236,14 +6471,16 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return PositiveItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9251,7 +6488,7 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
@@ -9260,7 +6497,7 @@ mod positive {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9268,7 +6505,7 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -9277,7 +6514,7 @@ mod positive {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9288,7 +6525,7 @@ mod positive {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -9300,7 +6537,7 @@ mod positive {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9311,7 +6548,7 @@ mod positive {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -9323,7 +6560,7 @@ mod positive {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9351,14 +6588,14 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return PositiveItems::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9366,14 +6603,14 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return PositiveItems::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9381,31 +6618,41 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u16::from_be(Self::raw(value)));
+                return PositiveItems::result_or_panic(u16::from_be(
+                    Self::raw(value),
+                ));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u16::from_le(Self::raw(value)));
+                return PositiveItems::result_or_panic(u16::from_le(
+                    Self::raw(value),
+                ));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_ne_bytes(bytes));
+                return PositiveItems::result_or_panic(u16::from_ne_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_be_bytes(bytes));
+                return PositiveItems::result_or_panic(u16::from_be_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u16>()]) -> Self {
-                return Self::_result_or_panic(u16::from_le_bytes(bytes));
+                return PositiveItems::result_or_panic(u16::from_le_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
@@ -9422,7 +6669,7 @@ mod positive {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -9433,7 +6680,7 @@ mod positive {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -9446,7 +6693,7 @@ mod positive {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9459,7 +6706,7 @@ mod positive {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9471,7 +6718,7 @@ mod positive {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9483,7 +6730,9 @@ mod positive {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
+                return PositiveItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -9494,7 +6743,7 @@ mod positive {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value @ _) => Self::_make_proven(value),
+                    Some(value) => PositiveItems::make_proven(value),
                     None => None,
                 };
             }
@@ -9505,7 +6754,9 @@ mod positive {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return PositiveItems::result_or_panic(
+                    Self::raw(self).pow(exp),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -9524,7 +6775,7 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -9533,7 +6784,7 @@ mod positive {
             #[track_caller]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9544,7 +6795,7 @@ mod positive {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -9561,7 +6812,7 @@ mod positive {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9572,7 +6823,7 @@ mod positive {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return PositiveItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -9586,197 +6837,7 @@ mod positive {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitand<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitAndRhs>::Value>
-            where
-                T: BitAndRhs,
-            {
-                return <T as BitAndRhs>::checked_bitand(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitOrRhs>::Value>
-            where
-                T: BitOrRhs,
-            {
-                return <T as BitOrRhs>::checked_bitor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitxor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitXorRhs>::Value>
-            where
-                T: BitXorRhs,
-            {
-                return <T as BitXorRhs>::checked_bitxor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value @ _) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shr(rhs) {
-                    Some(value @ _) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_not(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(!lhs) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => PositiveItems::make(value),
                     None => None,
                 };
             }
@@ -9787,17 +6848,19 @@ mod positive {
             #[track_caller]
             pub fn of<T>(it: T) -> Positive
             where
-                T: Make,
+                T: typekin::rt::Make<Positive, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Positive, Token>>::make(it);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Positive, u16>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Positive, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Positive, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -9869,53 +6932,6 @@ mod positive {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u16>
-            where
-                F: FnOnce(u16) -> u16,
-            {
-                let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    Err(value)
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u16) -> u16,
-            {
-                let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    })
-                }
-                else {
-                    core::panic!("Positive: map result not in 1..")
-                };
             }
             #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
@@ -9994,28 +7010,16 @@ mod positive {
                 let s = t as u16;
                 return if s == r && t >= 0 { Ok(t) } else { Err(()) };
             }
-            pub const DOMAIN: &'static str = "1..";
-            pub const MIN: Self = Self({
-                let value = 1;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("Positive: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
-            });
-            pub const MAX: Self = Self({
-                let value = u16::MAX;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("Positive: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU16::new_unchecked(value) }
-            });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn make_clamped(raw: u16) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                debug_assert!(
+                    self::PositiveItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
                 return Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -10052,7 +7056,10 @@ mod positive {
                 };
                 let raw = rounded as u16;
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                debug_assert!(
+                    self::PositiveItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
                 return Some(Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -10060,11 +7067,6 @@ mod positive {
                     }
                     unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 }));
-            }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u16) -> bool {
-                return value >= 1;
             }
             #[inline(always)]
             #[track_caller]
@@ -10082,12 +7084,19 @@ mod positive {
                     Err(it)
                 };
             }
+        }
+        impl PositiveItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u16) -> bool {
+                return value >= 1;
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u16) -> Self {
+            pub(self) fn or_panic(it: u16) -> Positive {
                 return if it >= 1 {
-                    Self({
+                    Positive({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Positive: zero cannot be stored")
@@ -10099,32 +7108,16 @@ mod positive {
                     core::panic!("Positive: value not in 1..")
                 };
             }
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _try_make(it: u16) -> Result<Self, u16> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    Err(it)
-                };
-            }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u16) -> Self {
+            pub(self) const fn proven(raw: u16) -> Positive {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::PositiveItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self({
+                return Positive({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Positive: zero cannot be stored")
@@ -10136,12 +7129,12 @@ mod positive {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _within(raw: u16) -> Self {
+            pub(self) fn within(raw: u16) -> Positive {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::PositiveItems::is_valid(raw),
                     "typekin within proof violated",
                 );
-                return Self({
+                return Positive({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Positive: zero cannot be stored")
@@ -10150,121 +7143,43 @@ mod positive {
                 });
             }
             #[doc(hidden)]
-            const TYPEKIN_WITHIN_PROOF_0: () = {
-                Self::within_check(
-                    <Port>::WITHIN_TABLE,
-                    <Port>::WITHIN_RAW.0,
-                    <Port>::WITHIN_FORM,
-                    <Port>::WITHIN_NO_FORM,
-                    (
-                        "Port not within Positive: value outside u16: ",
-                        "Port not within Positive: value not in 1..: ",
-                        "cannot prove Port within Positive: ",
-                        "cannot prove Port within Positive: steps above the subdomain proof budget of 65536: ",
-                    ),
-                )
+            const WITHIN_PROOF_0: () = {
+                let source = &<super::Port as typekin::proof::IntKin>::DOMAIN;
+                if let Some(table) = typekin::proof::within::table(
+                    source,
+                    (false, u16::BITS),
+                    Some("Port not within Positive: value outside u16: "),
+                ) {
+                    let mut values = table;
+                    while let Some(raw) = values.next_value() {
+                        let value = raw as u16;
+                        typekin::proof::within::table_check(
+                            raw,
+                            PositiveItems::is_valid(value),
+                            "Port not within Positive: value not in 1..: ",
+                        );
+                    }
+                }
+                else {
+                    typekin::proof::within::int_from_int(
+                        source,
+                        (false, u16::BITS),
+                        Ok((1u128, &[(0u128, false, 1u128, false, 65535u128)])),
+                        (
+                            "Port not within Positive: value outside u16: ",
+                            "Port not within Positive: value not in 1..: ",
+                            "cannot prove Port within Positive: ",
+                            "cannot prove Port within Positive: steps above the subdomain proof budget of 65536: ",
+                        ),
+                    );
+                }
             };
-            const fn within_check(
-                table: Option<[bool; 256]>,
-                signed: bool,
-                source: Option<(u128, &[(u128, bool, u128, bool, u128)])>,
-                why: &str,
-                heads: (&str, &str, &str, &str),
-            ) {
-                let (range, domain, cannot, budget) = heads;
-                if let Some(table @ _) = table {
-                    let signed: bool = signed;
-                    let mut index = 0usize;
-                    while index < 256 {
-                        if table[index] {
-                            let raw: i16 = if signed {
-                                index as i16 - 128
-                            }
-                            else {
-                                index as i16
-                            };
-                            let counterexample =
-                                (raw < 0, raw.unsigned_abs() as u128);
-                            if raw < 0 || raw > 255 {
-                                typekin_within_refute(range, counterexample);
-                            }
-                            let value = raw as u16;
-                            if !Self::is_valid(value) {
-                                typekin_within_refute(domain, counterexample);
-                            }
-                        }
-                        index += 1;
-                    }
-                }
-                else {
-                    match source {
-                        Some(source @ _) => {
-                            match typekin_within_subset(
-                                source,
-                                (
-                                    1u128,
-                                    &[(0u128, false, 1u128, false, 65535u128)],
-                                ),
-                                (false, 0u128),
-                                (false, u16::MAX as u128),
-                            ) {
-                                TypekinWithin::Proven => {}
-                                TypekinWithin::Range(
-                                    negative @ _,
-                                    magnitude @ _,
-                                ) => typekin_within_refute(
-                                    range,
-                                    (negative, magnitude),
-                                ),
-                                TypekinWithin::Domain(
-                                    negative @ _,
-                                    magnitude @ _,
-                                ) => typekin_within_refute(
-                                    domain,
-                                    (negative, magnitude),
-                                ),
-                                TypekinWithin::Budget(needed @ _) => {
-                                    typekin_within_refute(
-                                        budget,
-                                        (false, needed),
-                                    )
-                                }
-                            }
-                        }
-                        None => typekin_within_explain(cannot, why),
-                    }
-                }
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u16::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 1u128, false, 65535u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(value: u16) -> Option<Self> {
+            pub(self) const fn result_or_panic(value: u16) -> Positive {
                 return if value >= 1 {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Positive: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _result_or_panic(value: u16) -> Self {
-                return if value >= 1 {
-                    Self({
+                    Positive({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Positive: zero cannot be stored")
@@ -10279,9 +7194,9 @@ mod positive {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(value: u16) -> Option<Self> {
+            pub(self) const fn make(value: u16) -> Option<Positive> {
                 return if value >= 1 {
-                    Some(Self({
+                    Some(Positive({
                         let value = value;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Positive: zero cannot be stored")
@@ -10296,8 +7211,8 @@ mod positive {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(value: u16) -> Option<Self> {
-                return Some(Self::_proven(value));
+            pub(self) const fn make_proven(value: u16) -> Option<Positive> {
+                return Some(PositiveItems::proven(value));
             }
         }
         impl Positive {
@@ -10316,6 +7231,38 @@ mod positive {
             pub const fn word0(self) -> u16 {
                 return (Self::raw(self) >> 16 * 0usize & 0xFFFF as u16) as u16;
             }
+        }
+        impl typekin::proof::IntKin for Positive {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 1u128, false, 65535u128)],
+                    ))
+                    .with_extremes(
+                        Self({
+                            let value = 1;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!("Positive: zero cannot be stored")
+                            }
+                            unsafe {
+                                core::num::NonZeroU16::new_unchecked(value)
+                            }
+                        }),
+                        Self({
+                            let value = u16::MAX;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!("Positive: zero cannot be stored")
+                            }
+                            unsafe {
+                                core::num::NonZeroU16::new_unchecked(value)
+                            }
+                        }),
+                        "1..",
+                    )
+                    .with_declaration(3185055066088522687u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<u16> for Positive {
             #[inline(always)]
@@ -10340,7 +7287,7 @@ mod positive {
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u16 as core::str::FromStr>::from_str(source)
                 {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         return Err(());
                     }
@@ -10362,68 +7309,68 @@ mod positive {
         impl From<Positive> for usize {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl From<Positive> for isize {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for u16 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for u32 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for u64 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for u128 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for i32 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for i64 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for i128 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for f32 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Positive> for f64 {
             #[inline(always)]
             fn from(value: Positive) -> Self {
-                return <Positive>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -10431,28 +7378,28 @@ mod positive {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Positive) -> Result<Self, Self::Error> {
-                return <Positive>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Positive> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Positive) -> Result<Self, Self::Error> {
-                return <Positive>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Positive> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Positive) -> Result<Self, Self::Error> {
-                return <Positive>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Positive> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Positive) -> Result<Self, Self::Error> {
-                return <Positive>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
         impl core::fmt::Debug for Positive {
@@ -10501,18 +7448,18 @@ mod positive {
                 );
             }
         }
-        impl AddRhs for Positive {
+        impl typekin::rt::AddRhs<Positive, Token> for Positive {
             type Output = Positive;
             #[inline(always)]
             #[track_caller]
             fn add(
-                lhs: Positive,
+                self,
                 rhs: Positive,
             ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
+                let lhs = Positive::raw(self);
                 let rhs = Positive::raw(rhs);
                 let value = lhs + rhs;
-                let value = Positive::_or_panic(value);
+                let value = PositiveItems::or_panic(value);
                 return value;
             }
             type Value = Positive;
@@ -10520,53 +7467,32 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: Positive,
+                self,
                 rhs: Positive,
             ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
+                let lhs = Positive::raw(self);
                 let rhs = Positive::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value @ _) => Positive::_make_proven(value),
+                    Some(value) => PositiveItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<Positive> for Positive {
+        impl typekin::rt::AddRhs<u16, Token> for Positive {
             type Output = Positive;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Positive,
+                rhs: u16,
             ) -> Self::Output {
-                return <Positive as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<Positive> for Positive {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: Positive,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Positive,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
+                let lhs = Positive::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Positive, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs + rhs;
-                let value = Positive::_or_panic(value);
+                let value = PositiveItems::or_panic(value);
                 return value;
             }
             type Value = Positive;
@@ -10574,153 +7500,74 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: Positive,
-                rhs: T,
+                self,
+                rhs: u16,
             ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
+                let lhs = Positive::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Positive, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_add(rhs) {
-                    Some(value @ _) => Positive::_make_proven(value),
+                    Some(value) => PositiveItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<u16> for Positive {
-            type Output = Positive;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Positive {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: u16,
+                rhs: T,
             ) -> Self::Output {
-                return <u16 as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<u16> for Positive {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Positive {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: u16,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl SubRhs for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                let value = lhs - rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<Positive> for Positive {
-            type Output = Positive;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Positive {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Positive,
+                rhs: T,
             ) -> Self::Output {
-                return <Positive as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<Positive> for Positive {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Positive {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: Positive,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Positive,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                let value = lhs - rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: Positive,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<u16> for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<u16> for Positive {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for Positive {
+        impl typekin::rt::MulRhs<Positive, Token> for Positive {
             type Output = Positive;
             #[inline(always)]
             #[track_caller]
             fn mul(
-                lhs: Positive,
+                self,
                 rhs: Positive,
             ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
+                let lhs = Positive::raw(self);
                 let rhs = Positive::raw(rhs);
                 let value = lhs * rhs;
-                let value = Positive::_or_panic(value);
+                let value = PositiveItems::or_panic(value);
                 return value;
             }
             type Value = Positive;
@@ -10728,413 +7575,114 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             fn checked_mul(
-                lhs: Positive,
+                self,
                 rhs: Positive,
             ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
+                let lhs = Positive::raw(self);
                 let rhs = Positive::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => Positive::_make_proven(value),
+                    Some(value) => PositiveItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Mul<Positive> for Positive {
-            type Output = Positive;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Positive {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Positive,
+                rhs: T,
             ) -> Self::Output {
-                return <Positive as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Positive> for Positive {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Positive {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Positive,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Positive,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                let value = lhs * rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Positive,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<u16> for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u16> for Positive {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                let value = lhs / rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<Positive> for Positive {
-            type Output = Positive;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Positive {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Positive,
+                rhs: T,
             ) -> Self::Output {
-                return <Positive as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<Positive> for Positive {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Positive {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: Positive,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Positive,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                let value = lhs / rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: Positive,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<u16> for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<u16> for Positive {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                let value = lhs % rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<Positive> for Positive {
-            type Output = Positive;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Positive {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: Positive,
+                rhs: T,
             ) -> Self::Output {
-                return <Positive as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<Positive> for Positive {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Positive {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: Positive,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Positive,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                let value = lhs % rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: Positive,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<u16> for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<u16> for Positive {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl BitAndRhs for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                let value = lhs & rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<Positive> for Positive {
-            type Output = Positive;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Positive {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: Positive,
+                rhs: T,
             ) -> Self::Output {
-                return <Positive as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<Positive> for Positive {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Positive {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: Positive,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Positive,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                let value = lhs & rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: Positive,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<u16> for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<u16> for Positive {
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: u16,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for Positive {
+        impl typekin::rt::BitOrRhs<Positive, Token> for Positive {
             type Output = Positive;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                lhs: Positive,
+                self,
                 rhs: Positive,
             ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
+                let lhs = Positive::raw(self);
                 let rhs = Positive::raw(rhs);
                 let value = lhs | rhs;
-                let value = Positive::_proven(value);
+                let value = PositiveItems::proven(value);
                 return value;
             }
             type Value = Positive;
@@ -11142,55 +7690,33 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: Positive,
+                self,
                 rhs: Positive,
             ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
+                let lhs = Positive::raw(self);
                 let rhs = Positive::raw(rhs);
                 return match Some(lhs | rhs) {
-                    Some(value @ _) => Positive::_make_proven(value),
+                    Some(value) => PositiveItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<Positive> for Positive {
+        impl typekin::rt::BitOrRhs<u16, Token> for Positive {
             type Output = Positive;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: Positive,
+                rhs: u16,
             ) -> Self::Output {
-                return <Positive as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<Positive> for Positive {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: Positive,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Positive;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: Positive,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
+                let lhs = Positive::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Positive, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs | rhs;
-                let value = Positive::_proven(value);
+                let value = PositiveItems::proven(value);
                 return value;
             }
             type Value = Positive;
@@ -11198,138 +7724,59 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: Positive,
-                rhs: T,
+                self,
+                rhs: u16,
             ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
+                let lhs = Positive::raw(self);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Positive, Token>>::conversion(
+                        rhs,
+                    );
                 return match Some(lhs | rhs) {
-                    Some(value @ _) => Positive::_make_proven(value),
+                    Some(value) => PositiveItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<u16> for Positive {
-            type Output = Positive;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Positive {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: u16,
+                rhs: T,
             ) -> Self::Output {
-                return <u16 as BitOrRhs>::bitor(self, rhs);
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitOrAssign<u16> for Positive {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Positive {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: u16,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl BitXorRhs for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Positive,
-                rhs: Positive,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Positive::raw(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<Positive> for Positive {
-            type Output = Positive;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Positive {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
-                rhs: Positive,
+                rhs: T,
             ) -> Self::Output {
-                return <Positive as BitXorRhs>::bitxor(self, rhs);
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitXorAssign<Positive> for Positive {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Positive {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: Positive,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Positive,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                let value = lhs ^ rhs;
-                let value = Positive::_or_panic(value);
-                return value;
-            }
-            type Value = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Positive,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Positive::raw(lhs);
-                let rhs = Seal::conv_positive(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value @ _) => Positive::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<u16> for Positive {
-            type Output = Positive;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: u16,
-            ) -> Self::Output {
-                return <u16 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u16> for Positive {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u16,
             ) {
                 *self = *self ^ rhs;
             }
@@ -11342,9 +7789,7 @@ mod positive {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Positive {
@@ -11365,9 +7810,7 @@ mod positive {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for Positive {
@@ -11385,9 +7828,7 @@ mod positive {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Positive {
@@ -11440,7 +7881,10 @@ mod positive {
                 rhs: &u16,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u16 as Seal>::conv_positive(*rhs);
+                let rhs =
+                    <u16 as typekin::rt::Seal<Positive, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -11453,43 +7897,140 @@ mod positive {
                 &self,
                 rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u16 as Seal>::conv_positive(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) < <u16 as Seal>::conv_positive(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) <= <u16 as Seal>::conv_positive(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) > <u16 as Seal>::conv_positive(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u16,
-            ) -> bool {
-                return Self::raw(*self) >= <u16 as Seal>::conv_positive(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for Positive {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Positive {
+            type Raw = u16;
+            type Error = u16;
+            type Conversions = typekin::rt::conversions::U16;
+            const FAILURE_VALUE: &'static str = "Positive: value not in 1..";
+            const FAILURE_RESULT: &'static str =
+                "Positive: operation result not in 1..";
+            const FAILURE_MAP: &'static str = "Positive: map result not in 1..";
+            const FAILURE_OVERFLOW: &'static str =
+                "Positive: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Positive: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Positive: text not a u16";
+            #[inline(always)]
+            #[track_caller]
+            fn try_construct(it: u16) -> Result<Self, u16> {
+                return if it >= 1 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("Positive: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> u16 {
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= raw) & (raw <= 65535);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+            }
         }
-        unsafe impl typekin::proof::Vouched for Positive {}
+        impl typekin::rt::CoreBits for Positive {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return PositiveItems::proven(Self::raw(self).isqrt());
+            }
+        }
+        impl typekin::rt::CoreMath for Positive {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return PositiveItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => PositiveItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::TypekinCore for Positive {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Positive {
+            type Arith = typekin::rt::Primitive;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for Positive {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -11510,6 +8051,9 @@ mod score {
     )]
     #[doc = "\n\ndomain = `1..=100`, storage = `#[repr(u8)]` enum"]
     pub struct Score(ScoreStorage);
+
+    #[doc(hidden)]
+    pub struct ScoreItems;
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -11627,7 +8171,7 @@ mod score {
     impl ScoreStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (1 <= raw) & (raw <= 100) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -11643,7 +8187,11 @@ mod score {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Score::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_5b191765111f64c6();
+                            const _: () = ::core::assert!(
+                                <Score as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 6564303654715614406u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -11663,7 +8211,11 @@ mod score {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Score::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_5b191765111f64c6();
+                        const _: () = ::core::assert!(
+                            <Score as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 6564303654715614406u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -11683,12 +8235,6 @@ mod score {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_score_5b191765111f64c6 as score;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Score {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_5b191765111f64c6(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -11702,448 +8248,26 @@ mod score {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
-        if !(size_of::<Score>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Score>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        type TypekinWithinValue = (bool, u128);
-        type TypekinWithinPiece = (u128, bool, u128, bool, u128);
-        type TypekinWithinForm<'a> = (u128, &'a [TypekinWithinPiece]);
-        type TypekinWithinPair = (
-            TypekinWithinValue,
-            Option<TypekinWithinValue>,
-            TypekinWithinValue,
-        );
-        struct TypekinWithinText {
-            bytes: [u8; 512],
-            len: usize,
-        }
-        impl TypekinWithinText {
-            const fn new() -> Self {
-                return Self {
-                    bytes: [0; 512],
-                    len: 0,
-                };
-            }
-            const fn push(
-                &mut self,
-                text: &str,
-            ) {
-                let bytes = text.as_bytes();
-                let mut index = 0;
-                while index < bytes.len() {
-                    let lead = bytes[index];
-                    let width = if lead < 0x80 {
-                        1
-                    }
-                    else if lead >= 0xf0 {
-                        4
-                    }
-                    else if lead >= 0xe0 {
-                        3
-                    }
-                    else {
-                        2
-                    };
-                    if self.len + width > self.bytes.len() {
-                        return;
-                    }
-                    let mut offset = 0;
-                    while offset < width {
-                        self.bytes[self.len] = bytes[index + offset];
-                        self.len += 1;
-                        offset += 1;
-                    }
-                    index += width;
-                }
-            }
-            const fn push_value(
-                &mut self,
-                value: TypekinWithinValue,
-            ) {
-                if value.0 {
-                    self.push("-");
-                }
-                let mut digits = [0u8; 39];
-                let mut count = 0;
-                let mut rest = value.1;
-                loop {
-                    digits[count] = b'0' + (rest % 10) as u8;
-                    count += 1;
-                    rest /= 10;
-                    if rest == 0 {
-                        break;
-                    }
-                }
-                while count > 0 && self.len < self.bytes.len() {
-                    count -= 1;
-                    self.bytes[self.len] = digits[count];
-                    self.len += 1;
-                }
-            }
-            const fn as_str(&self) -> &str {
-                let (text, _) = self.bytes.split_at(self.len);
-                return match core::str::from_utf8(text) {
-                    Ok(it @ _) => it,
-                    Err(_) => "",
-                };
-            }
-        }
-        const fn typekin_within_outside(
-            form: TypekinWithinForm,
-            min: TypekinWithinValue,
-            max: TypekinWithinValue,
-        ) -> Option<TypekinWithinValue> {
-            let (modulus, pieces) = form;
-            let mut least = None;
-            let mut index = 0;
-            while index < pieces.len() {
-                let (_, lo_negative, lo, hi_negative, hi) = pieces[index];
-                let (lo, hi) = ((lo_negative, lo), (hi_negative, hi));
-                if typekin_within_less(lo, min) {
-                    least = typekin_within_least(least, lo);
-                }
-                else if typekin_within_less(max, hi) {
-                    let past = match typekin_within_after(lo, max, modulus) {
-                        Some(it @ _) => it,
-                        None => hi,
-                    };
-                    least = typekin_within_least(least, past);
-                }
-                index += 1;
-            }
-            return least;
-        }
-        const fn typekin_within_after(
-            start: TypekinWithinValue,
-            bound: TypekinWithinValue,
-            step: u128,
-        ) -> Option<TypekinWithinValue> {
-            if typekin_within_less(bound, start) {
-                return Some(start);
-            }
-            return match typekin_within_gap(start, bound) {
-                Some(gap @ _) => typekin_within_jump(start, gap, step),
-                None => None,
-            };
-        }
-        const fn typekin_within_jump(
-            start: TypekinWithinValue,
-            gap: u128,
-            step: u128,
-        ) -> Option<TypekinWithinValue> {
-            let jumps = match (gap / step).checked_add(1) {
-                Some(it @ _) => it,
-                None => return None,
-            };
-            return match jumps.checked_mul(step) {
-                Some(jump @ _) => typekin_within_add(start, jump),
-                None => None,
-            };
-        }
-        const fn typekin_within_least(
-            least: Option<TypekinWithinValue>,
-            value: TypekinWithinValue,
-        ) -> Option<TypekinWithinValue> {
-            return match least {
-                Some(it) if !typekin_within_less(value, it) => Some(it),
-                _ => Some(value),
-            };
-        }
-        const fn typekin_within_less(
-            left: TypekinWithinValue,
-            right: TypekinWithinValue,
-        ) -> bool {
-            return match (left.0, right.0) {
-                (true, false) => true,
-                (false, true) => false,
-                (false, false) => left.1 < right.1,
-                (true, true) => left.1 > right.1,
-            };
-        }
-        const fn typekin_within_add(
-            value: TypekinWithinValue,
-            delta: u128,
-        ) -> Option<TypekinWithinValue> {
-            if !value.0 {
-                return match value.1.checked_add(delta) {
-                    Some(it @ _) => Some((false, it)),
-                    None => None,
-                };
-            }
-            if delta >= value.1 {
-                return Some((false, delta - value.1));
-            }
-            return Some((true, value.1 - delta));
-        }
-        const fn typekin_within_gap(
-            lo: TypekinWithinValue,
-            hi: TypekinWithinValue,
-        ) -> Option<u128> {
-            return match (lo.0, hi.0) {
-                (false, false) => hi.1.checked_sub(lo.1),
-                (true, true) => lo.1.checked_sub(hi.1),
-                (true, false) => lo.1.checked_add(hi.1),
-                (false, true) => None,
-            };
-        }
-        enum TypekinWithin {
-            Proven,
-            Range(bool, u128),
-            Domain(bool, u128),
-            Budget(u128),
-        }
-        const TYPEKIN_WITHIN_BUDGET: u128 = 65_536;
-        const fn typekin_within_subset(
-            source: TypekinWithinForm,
-            target: TypekinWithinForm,
-            min: TypekinWithinValue,
-            max: TypekinWithinValue,
-        ) -> TypekinWithin {
-            if let Some(it @ _) = typekin_within_outside(source, min, max) {
-                return TypekinWithin::Range(it.0, it.1);
-            }
-            let (source_modulus, source_pieces) = source;
-            let (target_modulus, target_pieces) = target;
-            let divisor = typekin_within_gcd(source_modulus, target_modulus);
-            let step =
-                match (source_modulus / divisor).checked_mul(target_modulus) {
-                    Some(it @ _) => it,
-                    None => {
-                        return TypekinWithin::Budget(u128::MAX);
-                    }
-                };
-            let progressions = step / source_modulus;
-            let walks =
-                match progressions.checked_mul(source_pieces.len() as u128) {
-                    Some(it @ _) => it,
-                    None => {
-                        return TypekinWithin::Budget(u128::MAX);
-                    }
-                };
-            let steps = match walks.checked_mul(target_pieces.len() as u128 + 1)
-            {
-                Some(it @ _) => it,
-                None => {
-                    return TypekinWithin::Budget(u128::MAX);
-                }
-            };
-            if steps > TYPEKIN_WITHIN_BUDGET {
-                return TypekinWithin::Budget(steps);
-            }
-            let mut least = None;
-            let mut index = 0;
-            while index < source_pieces.len() {
-                let (_, lo_negative, lo, hi_negative, hi) =
-                    source_pieces[index];
-                let mut offset = 0;
-                while offset < progressions {
-                    if let Some(point @ _) = typekin_within_walk(
-                        (lo_negative, lo),
-                        offset * source_modulus,
-                        (hi_negative, hi),
-                        step,
-                        target,
-                    ) {
-                        least = typekin_within_least(least, point);
-                    }
-                    offset += 1;
-                }
-                index += 1;
-            }
-            return match least {
-                Some(it @ _) => TypekinWithin::Domain(it.0, it.1),
-                None => TypekinWithin::Proven,
-            };
-        }
-        const fn typekin_within_walk(
-            lo: TypekinWithinValue,
-            offset: u128,
-            end: TypekinWithinValue,
-            step: u128,
-            target: TypekinWithinForm,
-        ) -> Option<TypekinWithinValue> {
-            let mut point = match typekin_within_add(lo, offset) {
-                Some(it @ _) => it,
-                None => return None,
-            };
-            if typekin_within_less(end, point) {
-                return None;
-            }
-            let (target_modulus, pieces) = target;
-            let residue = typekin_within_residue(point, target_modulus);
-            let mut index = 0;
-            while index < pieces.len() && pieces[index].0 < residue {
-                index += 1;
-            }
-            loop {
-                while index < pieces.len()
-                    && pieces[index].0 == residue
-                    && typekin_within_less(
-                        (pieces[index].3, pieces[index].4),
-                        point,
-                    )
-                {
-                    index += 1;
-                }
-                if index == pieces.len()
-                    || pieces[index].0 != residue
-                    || typekin_within_less(
-                        point,
-                        (pieces[index].1, pieces[index].2),
-                    )
-                {
-                    return Some(point);
-                }
-                let gap = match typekin_within_gap(
-                    point,
-                    (pieces[index].3, pieces[index].4),
-                ) {
-                    Some(it @ _) => it,
-                    None => {
-                        return Some(point);
-                    }
-                };
-                point = match typekin_within_jump(point, gap, step) {
-                    Some(it @ _) => it,
-                    None => {
-                        return None;
-                    }
-                };
-                if typekin_within_less(end, point) {
-                    return None;
-                }
-            }
-        }
-        const fn typekin_within_residue(
-            value: TypekinWithinValue,
-            modulus: u128,
-        ) -> u128 {
-            let rest = value.1 % modulus;
-            if value.0 && rest != 0 {
-                return modulus - rest;
-            }
-            return rest;
-        }
-        const fn typekin_within_gcd(
-            left: u128,
-            right: u128,
-        ) -> u128 {
-            let (mut left, mut right) = (left, right);
-            while right != 0 {
-                let rest = left % right;
-                left = right;
-                right = rest;
-            }
-            return left;
-        }
-        const fn typekin_within_refute(
-            head: &str,
-            value: TypekinWithinValue,
-        ) -> ! {
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push_value(value);
-            core::panic!("{}", text.as_str());
-        }
-        const fn typekin_within_refute_pair(
-            head: &str,
-            shape: (&str, &str, &str),
-            pair: (
-                TypekinWithinValue,
-                Option<TypekinWithinValue>,
-                TypekinWithinValue,
-            ),
-        ) -> ! {
-            let (before, between, after) = shape;
-            let (lhs, rhs, result) = pair;
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push(before);
-            text.push_value(lhs);
-            if let Some(rhs @ _) = rhs {
-                text.push(between);
-                text.push_value(rhs);
-            }
-            text.push(after);
-            text.push(" = ");
-            text.push_value(result);
-            core::panic!("{}", text.as_str());
-        }
-        const fn typekin_within_explain(
-            head: &str,
-            reason: &str,
-        ) -> ! {
-            let mut text = TypekinWithinText::new();
-            text.push(head);
-            text.push(reason);
-            core::panic!("{}", text.as_str());
-        }
-        const _: &[bool] = <Score>::TYPEKIN_IMPLIED_0;
-        trait Seal {
-            fn conv_score(self) -> u8;
-        }
-        trait _Make: Seal {
+        typekin::rt::assert_layout::<Score, u8>();
+        const _: &[bool] = ScoreItems::IMPLIED_0;
+        pub struct Token;
+
+        impl typekin::rt::Seal<Score, Token> for super::Percent {
             #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Score
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_score(self);
-                return Score::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Score, u8>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_score(self);
-                return Score::_try_make(raw);
+            fn conversion(self) -> u8 {
+                return <super::Percent>::raw(self) as u8;
             }
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for Score {
-            #[inline(always)]
-            fn conv_score(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl Seal for Percent {
-            #[inline(always)]
-            fn conv_score(self) -> u8 {
-                return <Percent>::raw(self) as u8;
-            }
-        }
-        impl _Make for Percent {
-            #[doc = " Skips each check of the target implied by the source's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Score {
-                let wide = <Percent>::raw(self);
-                let raw = wide as u8;
-                if !if <Percent>::WITHIN_RAW.0 && (wide as i128) < 0 {
-                    false
-                }
-                else {
-                    wide as u128 <= u8::MAX as u128
-                } {
-                    core::panic!("Score: value not in 1..=100")
-                }
-                return Score::_typekin_0(raw);
-            }
+        impl typekin::rt::TryMake<Score, Token> for super::Percent {
             #[doc = " Skips each check of the target implied by the source's domain."]
             #[inline(always)]
             fn try_make(self) -> Result<Score, u8> {
-                let wide = <Percent>::raw(self);
+                let wide = <super::Percent>::raw(self);
                 let raw = wide as u8;
-                if !if <Percent>::WITHIN_RAW.0 && (wide as i128) < 0 {
+                if !if <super::Percent as typekin::proof::IntKin>::DOMAIN
+                    .signed()
+                    && (wide as i128) < 0
+                {
                     false
                 }
                 else {
@@ -12151,138 +8275,83 @@ mod score {
                 } {
                     return Err(raw);
                 }
-                return Score::_typekin_try_0(raw);
+                return ScoreItems::friend_try_0(raw);
             }
         }
-        impl _Make for Score {}
-        impl Seal for u8 {
+        impl typekin::rt::Make<Score, Token> for super::Percent {
+            #[doc = " Skips each check of the target implied by the source's domain."]
             #[inline(always)]
-            fn conv_score(self) -> u8 {
-                return self as u8;
+            #[track_caller]
+            fn make(self) -> Score {
+                let wide = <super::Percent>::raw(self);
+                let raw = wide as u8;
+                if !if <super::Percent as typekin::proof::IntKin>::DOMAIN
+                    .signed()
+                    && (wide as i128) < 0
+                {
+                    false
+                }
+                else {
+                    wide as u128 <= u8::MAX as u128
+                } {
+                    core::panic!("Score: value not in 1..=100")
+                }
+                return ScoreItems::friend_0(raw);
             }
         }
-        impl Bit for u8 {}
-        impl Math for u8 {}
-        impl Rel for u8 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Score,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_add(
-                lhs: Score,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Score {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Score,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Score,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, u8)> for Score {
+            type Rights = typekin::rt::Rights<false, false, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Score,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Score,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Score,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Score,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Score> for Score {}
+        impl typekin::rt::MathSlots<Score, Token> for Score {
+            type Add = typekin::rt::Override;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: Score,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: Score,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Score> for u8 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for Score
+        where
+            T: typekin::rt::Math<Score, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: Score,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitand(
-                lhs: Score,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: Score,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitor(
-                lhs: Score,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Score> for Score {}
+        impl typekin::rt::BitSlots<Score, Token> for Score {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: Score,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitxor(
-                lhs: Score,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<Score> for u8 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for Score
+        where
+            T: typekin::rt::Bit<Score, Token>,
+        {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl Score {
             pub const BITS: u32 = u8::BITS;
@@ -12323,7 +8392,7 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_proven(Self::raw(self).isqrt());
+                return ScoreItems::proven(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -12386,7 +8455,9 @@ mod score {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return ScoreItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -12396,7 +8467,7 @@ mod score {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12407,7 +8478,9 @@ mod score {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return ScoreItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -12417,7 +8490,7 @@ mod score {
                 n: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12425,14 +8498,16 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return ScoreItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_swap_bytes(self) -> Option<Self> {
                 return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12440,14 +8515,16 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return ScoreItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_reverse_bits(self) -> Option<Self> {
                 return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12455,7 +8532,7 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
@@ -12464,7 +8541,7 @@ mod score {
             #[track_caller]
             pub const fn checked_isolate_highest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12472,7 +8549,7 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -12481,7 +8558,7 @@ mod score {
             #[track_caller]
             pub const fn checked_isolate_lowest_one(self) -> Option<Self> {
                 return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12492,7 +8569,7 @@ mod score {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -12504,7 +8581,7 @@ mod score {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12515,7 +8592,7 @@ mod score {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -12527,7 +8604,7 @@ mod score {
                 rhs: u32,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12555,14 +8632,14 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return ScoreItems::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_be(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_be()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12570,14 +8647,14 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return ScoreItems::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn checked_to_le(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_le()) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12585,31 +8662,35 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_be(Self::raw(value)));
+                return ScoreItems::result_or_panic(u8::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u8::from_le(Self::raw(value)));
+                return ScoreItems::result_or_panic(u8::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_ne_bytes(bytes));
+                return ScoreItems::result_or_panic(u8::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_be_bytes(bytes));
+                return ScoreItems::result_or_panic(u8::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u8>()]) -> Self {
-                return Self::_result_or_panic(u8::from_le_bytes(bytes));
+                return ScoreItems::result_or_panic(u8::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -12626,7 +8707,7 @@ mod score {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -12637,7 +8718,7 @@ mod score {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -12649,7 +8730,7 @@ mod score {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12661,7 +8742,7 @@ mod score {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12672,7 +8753,7 @@ mod score {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12684,7 +8765,9 @@ mod score {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
+                return ScoreItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -12695,7 +8778,7 @@ mod score {
                 rhs: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value @ _) => Self::_make_proven(value),
+                    Some(value) => ScoreItems::make_proven(value),
                     None => None,
                 };
             }
@@ -12706,7 +8789,7 @@ mod score {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return ScoreItems::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -12725,7 +8808,7 @@ mod score {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -12733,7 +8816,7 @@ mod score {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12744,7 +8827,7 @@ mod score {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -12761,7 +8844,7 @@ mod score {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12772,7 +8855,7 @@ mod score {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return ScoreItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -12785,197 +8868,7 @@ mod score {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitand<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitAndRhs>::Value>
-            where
-                T: BitAndRhs,
-            {
-                return <T as BitAndRhs>::checked_bitand(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitOrRhs>::Value>
-            where
-                T: BitOrRhs,
-            {
-                return <T as BitOrRhs>::checked_bitor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitxor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitXorRhs>::Value>
-            where
-                T: BitXorRhs,
-            {
-                return <T as BitXorRhs>::checked_bitxor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shl(rhs) {
-                    Some(value @ _) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match lhs.checked_shr(rhs) {
-                    Some(value @ _) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_not(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(!lhs) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
@@ -12986,16 +8879,16 @@ mod score {
             #[track_caller]
             pub fn of<T>(it: T) -> Score
             where
-                T: _Make,
+                T: typekin::rt::Make<Score, Token>,
             {
-                return <T as _Make>::make(it);
+                return <T as typekin::rt::Make<Score, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Score, u8>
             where
-                T: _Make,
+                T: typekin::rt::TryMake<Score, Token>,
             {
-                return <T as _Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Score, Token>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -13073,42 +8966,6 @@ mod score {
                 return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u8>
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if (value >= 1) & (value <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(value)
-                    {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if (value >= 1) & (value <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(value)
-                    {
-                        return Self(value);
-                    }
-                }
-                core::panic!("Score: map result not in 1..=100")
-            }
-            #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
@@ -13164,20 +9021,6 @@ mod score {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            pub const DOMAIN: &'static str = "1..=100";
-            pub const MIN: Self = Self(match ScoreStorage::typekin_store(1) {
-                Some(value @ _) => value,
-                None => {
-                    core::panic!("Score: value outside the stored range")
-                }
-            });
-            pub const MAX: Self =
-                Self(match ScoreStorage::typekin_store(100) {
-                    Some(value @ _) => value,
-                    None => {
-                        core::panic!("Score: value outside the stored range")
-                    }
-                });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
@@ -13192,9 +9035,12 @@ mod score {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match ScoreStorage::typekin_store(raw) {
-                    Some(value @ _) => value,
+                debug_assert!(
+                    self::ScoreItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match ScoreStorage::store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Score: value outside the stored range")
                     }
@@ -13236,118 +9082,94 @@ mod score {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match ScoreStorage::typekin_store(raw) {
-                    Some(value @ _) => value,
+                debug_assert!(
+                    self::ScoreItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match ScoreStorage::store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Score: value outside the stored range")
                     }
                 }));
             }
+            #[inline(always)]
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = ScoreStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl ScoreItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: u8) -> bool {
                 return (value >= 1) & (value <= 100);
             }
-            #[inline(always)]
-            pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if (it >= 1) & (it <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u8) -> Self {
+            pub(self) fn or_panic(it: u8) -> Score {
                 if (it >= 1) & (it <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = ScoreStorage::store(it) {
+                        return Score(value);
                     }
                 }
                 core::panic!("Score: value not in 1..=100")
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if (it >= 1) & (it <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u8) -> Self {
+            pub(self) const fn proven(raw: u8) -> Score {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::ScoreItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match ScoreStorage::typekin_store(raw) {
-                    Some(value @ _) => value,
+                return Score(match ScoreStorage::store(raw) {
+                    Some(value) => value,
                     None => {
                         core::panic!("Score: value outside the stored range")
                     }
                 });
             }
-            const TYPEKIN_IMPLIED_0: &'static [bool] = &{
+            const IMPLIED_0: &'static [bool] = &{
+                let source =
+                    &<super::Percent as typekin::proof::IntKin>::DOMAIN;
                 let mut implied = [false; 1usize];
-                match <Percent>::WITHIN_TABLE {
-                    Some(table @ _) => {
-                        implied[0usize] = true;
-                        let signed: bool = <Percent>::WITHIN_RAW.0;
-                        let mut index = 0usize;
-                        while index < 256 {
-                            if table[index] {
-                                let raw: i16 = if signed {
-                                    index as i16 - 128
-                                }
-                                else {
-                                    index as i16
-                                };
-                                if raw >= 0 && raw <= 255 {
-                                    let value = raw as u8;
-                                    if !((value >= 1) & (value <= 100)) {
-                                        implied[0usize] = false;
-                                    }
-                                }
-                            }
-                            index += 1;
+                if let Some(table) = typekin::proof::within::table(
+                    source,
+                    (false, u8::BITS),
+                    None,
+                ) {
+                    implied[0usize] = true;
+                    let mut values = table;
+                    while let Some(raw) = values.next_value() {
+                        let value = raw as u8;
+                        if !((value >= 1) & (value <= 100)) {
+                            implied[0usize] = false;
                         }
                     }
-                    None => match <Percent>::WITHIN_FORM {
-                        Some(source @ _) => {
-                            implied[0usize] = matches!(
-                                typekin_within_subset(
-                                    source,
-                                    (
-                                        1u128,
-                                        &[
-                                            (
-                                                0u128,
-                                                false,
-                                                1u128,
-                                                false,
-                                                100u128
-                                            )
-                                        ]
-                                    ),
-                                    (false, 0u128),
-                                    (
-                                        false,
-                                        ::core::primitive::u8::MAX
-                                            as ::core::primitive::u128
-                                    )
+                }
+                else {
+                    typekin::proof::within::int_implied(
+                        source,
+                        (false, u8::BITS),
+                        None,
+                        &[
+                            (
+                                0usize,
+                                (
+                                    1u128,
+                                    &[(0u128, false, 1u128, false, 100u128)],
                                 ),
-                                TypekinWithin::Proven
-                            );
-                        }
-                        None => {}
-                    },
+                            ),
+                        ],
+                        &mut implied,
+                    );
                 }
                 implied
             };
@@ -13355,66 +9177,39 @@ mod score {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _typekin_0(it: u8) -> Self {
-                if typekin::proof::vouched::<Percent>()
-                    && Self::TYPEKIN_IMPLIED_0[0usize]
+            pub(self) fn friend_0(it: u8) -> Score {
+                if <super::Percent as typekin::proof::IntKin>::DOMAIN
+                    .is_vouched()
+                    && ScoreItems::IMPLIED_0[0usize]
                     || (it >= 1) & (it <= 100)
                 {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = ScoreStorage::store(it) {
+                        return Score(value);
                     }
                 }
                 core::panic!("Score: value not in 1..=100")
             }
             #[doc(hidden)]
             #[inline(always)]
-            pub(self) fn _typekin_try_0(it: u8) -> Result<Self, u8> {
-                if typekin::proof::vouched::<Percent>()
-                    && Self::TYPEKIN_IMPLIED_0[0usize]
+            pub(self) fn friend_try_0(it: u8) -> Result<Score, u8> {
+                if <super::Percent as typekin::proof::IntKin>::DOMAIN
+                    .is_vouched()
+                    && ScoreItems::IMPLIED_0[0usize]
                     || (it >= 1) & (it <= 100)
                 {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(it) {
-                        return Ok(Self(value));
+                    if let Some(value) = ScoreStorage::store(it) {
+                        return Ok(Score(value));
                     }
                 }
                 return Err(it);
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 1u128, false, 100u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
-            };
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
+            pub(self) const fn result_or_panic(value: u8) -> Score {
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(value)
-                    {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _result_or_panic(value: u8) -> Self {
-                if (value >= 1) & (value <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(value)
-                    {
-                        return Self(value);
+                    if let Some(value) = ScoreStorage::store(value) {
+                        return Score(value);
                     }
                 }
                 core::panic!("Score: operation result not in 1..=100")
@@ -13422,11 +9217,10 @@ mod score {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make(value: u8) -> Option<Self> {
+            pub(self) const fn make(value: u8) -> Option<Score> {
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(value)
-                    {
-                        return Some(Self(value));
+                    if let Some(value) = ScoreStorage::store(value) {
+                        return Some(Score(value));
                     }
                 }
                 return None;
@@ -13434,8 +9228,8 @@ mod score {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _make_proven(value: u8) -> Option<Self> {
-                return Some(Self::_proven(value));
+            pub(self) const fn make_proven(value: u8) -> Option<Score> {
+                return Some(ScoreItems::proven(value));
             }
         }
         impl Score {
@@ -13445,20 +9239,61 @@ mod score {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
         }
+        impl typekin::proof::IntKin for Score {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 1u128, false, 100u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = ScoreItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match ScoreStorage::store(1) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Score: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match ScoreStorage::store(100) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Score: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "1..=100",
+                    )
+                    .with_declaration(6564303654715614406u64);
+                unsafe { domain.vouched() }
+            };
+        }
         impl core::str::FromStr for Score {
             type Err = ();
             #[inline(always)]
             #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u8 as core::str::FromStr>::from_str(source) {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         return Err(());
                     }
                 };
                 if (value >= 1) & (value <= 100) {
-                    if let Some(value @ _) = ScoreStorage::typekin_store(value)
-                    {
+                    if let Some(value) = ScoreStorage::store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -13468,85 +9303,85 @@ mod score {
         impl From<Score> for usize {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for isize {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for u8 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_u8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for u16 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for u32 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for u64 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for u128 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for i8 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_i8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for i16 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for i32 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for i64 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for i128 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for f32 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Score> for f64 {
             #[inline(always)]
             fn from(value: Score) -> Self {
-                return <Score>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl core::fmt::Debug for Score {
@@ -13569,15 +9404,15 @@ mod score {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl AddRhs for Score {
+        impl typekin::rt::AddRhs<Score, Token> for Score {
             type Output = Score;
             #[inline(always)]
             #[track_caller]
             fn add(
-                lhs: Score,
+                self,
                 rhs: Score,
             ) -> Self::Output {
-                let lhs = Score::raw(lhs);
+                let lhs = Score::raw(self);
                 let rhs = Score::raw(rhs);
                 let value = {
                     debug_assert!(
@@ -13586,815 +9421,188 @@ mod score {
                     );
                     unsafe { lhs.unchecked_add(rhs) }
                 };
-                let value = Score::_or_panic(value);
+                let value = ScoreItems::or_panic(value);
                 return value;
             }
             type Value = Score;
             #[inline(always)]
             #[track_caller]
             fn checked_add(
-                lhs: Score,
+                self,
                 rhs: Score,
             ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
+                let lhs = Score::raw(self);
                 let rhs = Score::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value @ _) => Score::_make(value),
+                    Some(value) => ScoreItems::make(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::Add<Score> for Score {
-            type Output = Score;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Score {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Score,
+                rhs: T,
             ) -> Self::Output {
-                return <Score as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Score> for Score {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Score {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Score,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Score,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                let value = lhs + rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                lhs: Score,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                return match lhs.checked_add(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<u8> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<u8> for Score {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Score,
-                rhs: Score,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                let value = lhs - rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: Score,
-                rhs: Score,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<Score> for Score {
-            type Output = Score;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Score {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Score,
+                rhs: T,
             ) -> Self::Output {
-                return <Score as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<Score> for Score {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Score {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: Score,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Score,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                let value = lhs - rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: Score,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<u8> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<u8> for Score {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Score,
-                rhs: Score,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                let value = lhs * rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Score,
-                rhs: Score,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<Score> for Score {
-            type Output = Score;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Score {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Score,
+                rhs: T,
             ) -> Self::Output {
-                return <Score as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Score> for Score {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Score {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Score,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Score,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                let value = lhs * rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: Score,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<u8> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u8> for Score {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Score,
-                rhs: Score,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                let value = lhs / rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: Score,
-                rhs: Score,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<Score> for Score {
-            type Output = Score;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Score {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Score,
+                rhs: T,
             ) -> Self::Output {
-                return <Score as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<Score> for Score {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Score {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: Score,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Score,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                let value = lhs / rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: Score,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                return match lhs.checked_div(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<u8> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<u8> for Score {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Score,
-                rhs: Score,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                let value = lhs % rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: Score,
-                rhs: Score,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<Score> for Score {
-            type Output = Score;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Score {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: Score,
+                rhs: T,
             ) -> Self::Output {
-                return <Score as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<Score> for Score {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Score {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: Score,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Score,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                let value = lhs % rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: Score,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<u8> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<u8> for Score {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl BitAndRhs for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Score,
-                rhs: Score,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                let value = lhs & rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: Score,
-                rhs: Score,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<Score> for Score {
-            type Output = Score;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for Score {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: Score,
+                rhs: T,
             ) -> Self::Output {
-                return <Score as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<Score> for Score {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for Score {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: Score,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: Score,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                let value = lhs & rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: Score,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<u8> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<u8> for Score {
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: Score,
-                rhs: Score,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                let value = lhs | rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitor(
-                lhs: Score,
-                rhs: Score,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                return match Some(lhs | rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitOr<Score> for Score {
-            type Output = Score;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for Score {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: Score,
+                rhs: T,
             ) -> Self::Output {
-                return <Score as BitOrRhs>::bitor(self, rhs);
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitOrAssign<Score> for Score {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for Score {
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: Score,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: Score,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                let value = lhs | rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitor(
-                lhs: Score,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                return match Some(lhs | rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitOr<u8> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<u8> for Score {
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: u8,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Score,
-                rhs: Score,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Score,
-                rhs: Score,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Score::raw(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<Score> for Score {
-            type Output = Score;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for Score {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
-                rhs: Score,
+                rhs: T,
             ) -> Self::Output {
-                return <Score as BitXorRhs>::bitxor(self, rhs);
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitXorAssign<Score> for Score {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for Score {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: Score,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: Score,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                let value = lhs ^ rhs;
-                let value = Score::_or_panic(value);
-                return value;
-            }
-            type Value = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: Score,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Score::raw(lhs);
-                let rhs = Seal::conv_score(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value @ _) => Score::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<u8> for Score {
-            type Output = Score;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: u8,
-            ) -> Self::Output {
-                return <u8 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u8> for Score {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u8,
             ) {
                 *self = *self ^ rhs;
             }
@@ -14407,9 +9615,7 @@ mod score {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Score {
@@ -14430,9 +9636,7 @@ mod score {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for Score {
@@ -14450,9 +9654,7 @@ mod score {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Score {
@@ -14505,7 +9707,8 @@ mod score {
                 rhs: &u8,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_score(*rhs);
+                let rhs =
+                    <u8 as typekin::rt::Seal<Score, Token>>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -14518,43 +9721,132 @@ mod score {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u8 as Seal>::conv_score(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) < <u8 as Seal>::conv_score(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) <= <u8 as Seal>::conv_score(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) > <u8 as Seal>::conv_score(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u8,
-            ) -> bool {
-                return Self::raw(*self) >= <u8 as Seal>::conv_score(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for Score {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Score {
+            type Raw = u8;
+            type Error = u8;
+            type Conversions = typekin::rt::conversions::All;
+            const FAILURE_VALUE: &'static str = "Score: value not in 1..=100";
+            const FAILURE_RESULT: &'static str =
+                "Score: operation result not in 1..=100";
+            const FAILURE_MAP: &'static str =
+                "Score: map result not in 1..=100";
+            const FAILURE_OVERFLOW: &'static str = "Score: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Score: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Score: text not a u8";
+            #[inline(always)]
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if (it >= 1) & (it <= 100) {
+                    if let Some(value) = ScoreStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u8 {
+                return self.0 as u8;
+            }
         }
-        unsafe impl typekin::proof::Vouched for Score {}
+        impl typekin::rt::TryIntoPrim for Score {
+            #[inline(always)]
+            fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+        }
+        impl typekin::rt::CoreBits for Score {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return ScoreItems::proven(Self::raw(self).isqrt());
+            }
+        }
+        impl typekin::rt::CoreMath for Score {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return ScoreItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => ScoreItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::TypekinCore for Score {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                false,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Score {
+            type Arith = typekin::rt::Primitive;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for Score {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]

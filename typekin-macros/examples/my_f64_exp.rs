@@ -13,6 +13,9 @@ mod meters {
     )]
     pub struct Meters(f64);
 
+    #[doc(hidden)]
+    pub struct MetersItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -26,183 +29,93 @@ mod meters {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Meters>() == size_of::<f64>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Meters>() == align_of::<f64>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_meters(self) -> f64;
+        typekin::rt::assert_layout::<Meters, f64>();
+        pub struct Token;
+
+        impl typekin::rt::Grant<(Token, Self)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            fn make(self) -> Meters
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_meters(self);
-                return Meters::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Meters, f64>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_meters(self);
-                return Meters::_try_make(raw);
-            }
+        impl typekin::rt::Grant<(Token, f32)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Math: Seal {}
-        trait Rel: Seal {}
-        impl Seal for Meters {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return Self::raw(self);
-            }
+        impl typekin::rt::Grant<(Token, f64)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, true, false, true>;
         }
-        impl Make for Meters {}
-        impl Seal for f32 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
+        impl typekin::rt::Grant<(Token, i16)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Make for f32 {}
-        impl Seal for f64 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
+        impl typekin::rt::Grant<(Token, i32)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Make for f64 {}
-        impl Math for f64 {}
-        impl Rel for f64 {}
-        impl Seal for i16 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
-        }
-        impl Make for i16 {}
-        impl Seal for i32 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
-        }
-        impl Make for i32 {}
-        impl Seal for i8 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
-        }
-        impl Make for i8 {}
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Seal for isize {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
+        impl typekin::rt::Grant<(Token, i8)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Make for isize {}
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
+        impl typekin::rt::Grant<(Token, isize)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Make for u16 {}
-        impl Seal for u32 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
+        impl typekin::rt::Grant<(Token, u16)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Make for u32 {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
+        impl typekin::rt::Grant<(Token, u32)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Make for u8 {}
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Seal for usize {
-            #[inline(always)]
-            fn conv_meters(self) -> f64 {
-                return self as f64;
-            }
+        impl typekin::rt::Grant<(Token, u8)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Make for usize {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Meters,
-                rhs: Self,
-            ) -> Self::Output;
+        impl typekin::rt::Grant<(Token, usize)> for Meters {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Meters,
-                rhs: Self,
-            ) -> Self::Output;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Meters,
-                rhs: Self,
-            ) -> Self::Output;
+        impl MathRhs<Meters> for Meters {}
+        impl typekin::rt::MathSlots<Meters, Token> for Meters {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Meters,
-                rhs: Self,
-            ) -> Self::Output;
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: Meters,
-                rhs: Self,
-            ) -> Self::Output;
+        impl MathRhs<Meters> for f64 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for Meters
+        where
+            T: typekin::rt::Math<Meters, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
         impl Meters {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> Meters
             where
-                T: Make,
+                T: typekin::rt::Make<Meters, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Meters, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Meters, f64>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Meters, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Meters, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: f64) -> Meters {
-                return Self::_or_panic(it);
+                return MetersItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -213,29 +126,6 @@ mod meters {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, f64>
-            where
-                F: FnOnce(f64) -> f64,
-            {
-                let value = function(Self::raw(self));
-                return Ok(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(f64) -> f64,
-            {
-                let value = function(Self::raw(self));
-                return Self(value);
             }
             #[inline(always)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
@@ -380,26 +270,32 @@ mod meters {
                     Err(())
                 };
             }
-            pub const MIN: Self = Self(-f64::INFINITY);
-            pub const MAX: Self = Self(f64::INFINITY);
             #[inline(always)]
             pub const fn try_make(it: f64) -> Result<Self, f64> {
-                return Ok(Self::_or_panic(it));
+                return Ok(MetersItems::or_panic(it));
+            }
+        }
+        impl MetersItems {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: f64) -> Meters {
+                return Meters(it);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: f64) -> Self {
-                return Self(it);
+            pub(self) fn result_or_panic(value: f64) -> Meters {
+                return Meters(value);
             }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: f64) -> Result<Self, f64> {
-                return Ok(Self::_or_panic(it));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _result_or_panic(value: f64) -> Self {
-                return Self(value);
-            }
+        }
+        impl typekin::proof::FloatKin for Meters {
+            const DOMAIN: typekin::proof::FloatDomain<Self> = {
+                let domain = typekin::proof::FloatDomain::new(
+                    typekin::proof::FloatKind::F64,
+                )
+                .with_extremes(Self(-f64::INFINITY), Self(f64::INFINITY), "")
+                .with_declaration(13240656231621316972u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<f64> for Meters {
             #[inline(always)]
@@ -411,111 +307,104 @@ mod meters {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <f64 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok(Self(value));
+                return typekin::rt::parse::<Self>(source).ok_or(());
             }
         }
         impl From<Meters> for f64 {
             #[inline(always)]
             fn from(value: Meters) -> Self {
-                return <Meters>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl TryFrom<Meters> for usize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<Meters> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Meters> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Meters> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<Meters> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_u32(value);
+                return typekin::rt::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<Meters> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_u64(value);
+                return typekin::rt::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<Meters> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_u128(value);
+                return typekin::rt::TryIntoPrim::try_into_u128(value);
             }
         }
         impl TryFrom<Meters> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Meters> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<Meters> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_i32(value);
+                return typekin::rt::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<Meters> for i64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_i64(value);
+                return typekin::rt::TryIntoPrim::try_into_i64(value);
             }
         }
         impl TryFrom<Meters> for i128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_i128(value);
+                return typekin::rt::TryIntoPrim::try_into_i128(value);
             }
         }
         impl TryFrom<Meters> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return <Meters>::try_into_f32(value);
+                return typekin::rt::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for Meters {
@@ -527,347 +416,97 @@ mod meters {
                 return f.debug_tuple("Meters").field(&self.0).finish();
             }
         }
-        impl AddRhs for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn add(
-                lhs: Meters,
-                rhs: Meters,
-            ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Meters::raw(rhs);
-                let value = lhs + rhs;
-                let value = Meters::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Add<Meters> for Meters {
-            type Output = Meters;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Meters {
+            type Output = Self;
             #[inline(always)]
             fn add(
                 self,
-                rhs: Meters,
+                rhs: T,
             ) -> Self::Output {
-                return <Meters as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Meters> for Meters {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Meters {
             #[inline(always)]
             fn add_assign(
                 &mut self,
-                rhs: Meters,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Meters;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Meters {
+            type Output = Self;
             #[inline(always)]
-            fn add(
-                lhs: Meters,
+            fn sub(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Seal::conv_meters(rhs);
-                let value = lhs + rhs;
-                let value = Meters::_or_panic(value);
-                return value;
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::Add<f64> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<f64> for Meters {
-            #[inline(always)]
-            fn add_assign(
-                &mut self,
-                rhs: f64,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn sub(
-                lhs: Meters,
-                rhs: Meters,
-            ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Meters::raw(rhs);
-                let value = lhs - rhs;
-                let value = Meters::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Sub<Meters> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: Meters,
-            ) -> Self::Output {
-                return <Meters as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<Meters> for Meters {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Meters {
             #[inline(always)]
             fn sub_assign(
                 &mut self,
-                rhs: Meters,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Meters;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Meters {
+            type Output = Self;
             #[inline(always)]
-            fn sub(
-                lhs: Meters,
+            fn mul(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Seal::conv_meters(rhs);
-                let value = lhs - rhs;
-                let value = Meters::_or_panic(value);
-                return value;
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::Sub<f64> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<f64> for Meters {
-            #[inline(always)]
-            fn sub_assign(
-                &mut self,
-                rhs: f64,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn mul(
-                lhs: Meters,
-                rhs: Meters,
-            ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Meters::raw(rhs);
-                let value = lhs * rhs;
-                let value = Meters::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Mul<Meters> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn mul(
-                self,
-                rhs: Meters,
-            ) -> Self::Output {
-                return <Meters as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<Meters> for Meters {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Meters {
             #[inline(always)]
             fn mul_assign(
                 &mut self,
-                rhs: Meters,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Meters;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Meters {
+            type Output = Self;
             #[inline(always)]
-            fn mul(
-                lhs: Meters,
+            fn div(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Seal::conv_meters(rhs);
-                let value = lhs * rhs;
-                let value = Meters::_or_panic(value);
-                return value;
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::Mul<f64> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn mul(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<f64> for Meters {
-            #[inline(always)]
-            fn mul_assign(
-                &mut self,
-                rhs: f64,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn div(
-                lhs: Meters,
-                rhs: Meters,
-            ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Meters::raw(rhs);
-                let value = lhs / rhs;
-                let value = Meters::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Div<Meters> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn div(
-                self,
-                rhs: Meters,
-            ) -> Self::Output {
-                return <Meters as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<Meters> for Meters {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Meters {
             #[inline(always)]
             fn div_assign(
                 &mut self,
-                rhs: Meters,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Meters;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Meters {
+            type Output = Self;
             #[inline(always)]
-            fn div(
-                lhs: Meters,
+            fn rem(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Seal::conv_meters(rhs);
-                let value = lhs / rhs;
-                let value = Meters::_or_panic(value);
-                return value;
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::Div<f64> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn div(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<f64> for Meters {
-            #[inline(always)]
-            fn div_assign(
-                &mut self,
-                rhs: f64,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn rem(
-                lhs: Meters,
-                rhs: Meters,
-            ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Meters::raw(rhs);
-                let value = lhs % rhs;
-                let value = Meters::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Rem<Meters> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn rem(
-                self,
-                rhs: Meters,
-            ) -> Self::Output {
-                return <Meters as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<Meters> for Meters {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Meters {
             #[inline(always)]
             fn rem_assign(
                 &mut self,
-                rhs: Meters,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Meters;
-            #[inline(always)]
-            fn rem(
-                lhs: Meters,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = Meters::raw(lhs);
-                let rhs = Seal::conv_meters(rhs);
-                let value = lhs % rhs;
-                let value = Meters::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Rem<f64> for Meters {
-            type Output = Meters;
-            #[inline(always)]
-            fn rem(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<f64> for Meters {
-            #[inline(always)]
-            fn rem_assign(
-                &mut self,
-                rhs: f64,
             ) {
                 *self = *self % rhs;
             }
@@ -876,9 +515,7 @@ mod meters {
             type Output = Self;
             #[inline(always)]
             fn neg(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = -lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::neg(self);
             }
         }
         impl PartialEq<f64> for Meters
@@ -891,10 +528,12 @@ mod meters {
                 rhs: &f64,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <f64 as Seal>::conv_meters(*rhs);
+                let rhs =
+                    <f64 as typekin::rt::Seal<Meters, Token>>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
         impl PartialOrd<f64> for Meters
         where
             f64: Copy,
@@ -905,7 +544,8 @@ mod meters {
                 rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <f64 as Seal>::conv_meters(*rhs);
+                let rhs =
+                    <f64 as typekin::rt::Seal<Meters, Token>>::conversion(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -913,28 +553,56 @@ mod meters {
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) < <f64 as Seal>::conv_meters(*rhs);
+                return Self::raw(*self)
+                    < <f64 as typekin::rt::Seal<Meters, Token>>::conversion(
+                        *rhs,
+                    );
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) <= <f64 as Seal>::conv_meters(*rhs);
+                return Self::raw(*self)
+                    <= <f64 as typekin::rt::Seal<Meters, Token>>::conversion(
+                        *rhs,
+                    );
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) > <f64 as Seal>::conv_meters(*rhs);
+                return Self::raw(*self)
+                    > <f64 as typekin::rt::Seal<Meters, Token>>::conversion(
+                        *rhs,
+                    );
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) >= <f64 as Seal>::conv_meters(*rhs);
+                return Self::raw(*self)
+                    >= <f64 as typekin::rt::Seal<Meters, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+        }
+        #[cfg(not(any(target_arch = "aarch64", target_arch = "arm")))]
+        impl PartialOrd<f64> for Meters
+        where
+            f64: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &f64,
+            ) -> Option<core::cmp::Ordering> {
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
         #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
@@ -1012,14 +680,14 @@ mod meters {
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return MetersItems::result_or_panic(raw);
             }
         }
-        impl<'typekin_item> core::iter::Sum<&'typekin_item Meters> for Meters {
+        impl<'item> core::iter::Sum<&'item Meters> for Meters {
             #[inline(always)]
             fn sum<I>(iter: I) -> Self
             where
-                I: Iterator<Item = &'typekin_item Self>,
+                I: Iterator<Item = &'item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -1030,7 +698,7 @@ mod meters {
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return MetersItems::result_or_panic(raw);
             }
         }
         impl core::iter::Product for Meters {
@@ -1048,14 +716,14 @@ mod meters {
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return MetersItems::result_or_panic(raw);
             }
         }
-        impl<'typekin_item> core::iter::Product<&'typekin_item Meters> for Meters {
+        impl<'item> core::iter::Product<&'item Meters> for Meters {
             #[inline(always)]
             fn product<I>(iter: I) -> Self
             where
-                I: Iterator<Item = &'typekin_item Self>,
+                I: Iterator<Item = &'item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -1066,8 +734,90 @@ mod meters {
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return MetersItems::result_or_panic(raw);
             }
+        }
+        impl typekin::rt::Typekin for Meters {
+            type Raw = f64;
+            type Error = f64;
+            type Conversions = typekin::rt::conversions::F64;
+            const FAILURE_VALUE: &'static str = "Meters: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "Meters: operation result rejected";
+            const FAILURE_MAP: &'static str = "Meters: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "Meters: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Meters: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Meters: text not an f64";
+            #[inline(always)]
+            fn try_construct(it: f64) -> Result<Self, f64> {
+                return Ok(MetersItems::or_panic(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> f64 {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Construct for Meters {
+            #[inline(always)]
+            fn construct(it: f64) -> Self {
+                return MetersItems::or_panic(it);
+            }
+        }
+        impl typekin::rt::TypekinCore for Meters {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Meters {
+            type Arith = typekin::rt::Float;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for Meters {
+            type Operations = typekin::rt::MathOps<
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
         }
     };
 }

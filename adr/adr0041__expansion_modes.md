@@ -40,8 +40,8 @@ a crate without the runtime need `typekin-rt`.
   versions stay. A type in one mode proves from a type in any other.
 - **R2. Selection.** `without = rt` turns the `rt` flag off; omitted, it is on. `konst = nightly` beside the runtime is
   the nightly mode (ADR 0038's `konst_rt`). No new key. The flag is wrapper-wide as before: the bitflag root forwards
-  it, the packed core embeds it. No Cargo feature changes a declaration's mode. The build's `TYPEKIN_NO_UNSAFE`
-  kill switch (ADR 0011), no feature, forces `unsafe_code = deny` and leaves every mode as it is.
+  it, the packed core embeds it. No Cargo feature changes a declaration's mode. The build's `TYPEKIN_NO_UNSAFE` kill
+  switch (ADR 0011), no feature, forces `unsafe_code = deny` and leaves every mode as it is.
 - **R3. Runtime settings.** `rt_path`, `rt_std`, `rt_alloc`, `rt_serde`, `rt_nightly` keep their meaning. `rt_path`
   beside `without = rt` is an error at the path (`` `rt_path` needs the runtime; remove `without = rt` ``).
 - **R4. Placement keeps stable constness.** In the default mode every function that `konst = stable` makes `const` in
@@ -91,38 +91,39 @@ a `Within`-heavy one. If it does not, the default is revisited before any placem
 ## Evidence
 
 Gate M, after the engine move and before changing placement, on `rustc 1.102.0-nightly (09a4ad6b6 2026-12-16)`.
-`python3 xscript/macro_cost_bench/bench.py --gate --runs 3` and `python3 -B xscript/rt_bench/bench.py --gate --runs 3 13`;
-incremental off, dependencies warm, best of three per column. Sizes are `-Zunpretty=expanded` bytes, times in seconds.
-In each pair the inline result comes first. All nine workloads got smaller and faster to check, so the default flips.
+`python3 xscript/macro_cost_bench/bench.py --gate --runs 3` and
+`python3 -B xscript/rt_bench/bench.py --gate --runs 3 13`; incremental off, dependencies warm, best of three per column.
+Sizes are `-Zunpretty=expanded` bytes, times in seconds. In each pair the inline result comes first. All nine workloads
+got smaller and faster to check, so the default flips.
 
-| Workload | Expanded bytes | `macro_expand_crate` | Check wall |
-| --- | --- | --- | --- |
-| u32v100 | 10504950 / 4163308 | 0.826 / 0.430 | 2.467 / 1.243 |
-| int100 | 7571707 / 2607107 | 0.598 / 0.264 | 1.891 / 0.840 |
-| float100 | 6579055 / 2801569 | 0.548 / 0.293 | 1.683 / 0.917 |
-| bitflag100 | 6993227 / 3402887 | 0.500 / 0.297 | 1.901 / 0.986 |
-| text100 | 2738533 / 2444533 | 0.209 / 0.193 | 0.594 / 0.538 |
-| friend100 | 10544429 / 4213967 | 0.808 / 0.429 | 2.399 / 1.208 |
-| hole100 | 10157037 / 3681013 | 0.795 / 0.406 | 2.324 / 1.105 |
-| within100 | 11416105 / 6359766 | 0.885 / 0.598 | 2.591 / 1.693 |
-| integer13 | 830002 / 426130 | 0.067 / 0.042 | 0.189 / 0.128 |
+| Workload   | Expanded bytes     | `macro_expand_crate` | Check wall    |
+| ---------- | ------------------ | -------------------- | ------------- |
+| u32v100    | 10504950 / 4163308 | 0.826 / 0.430        | 2.467 / 1.243 |
+| int100     | 7571707 / 2607107  | 0.598 / 0.264        | 1.891 / 0.840 |
+| float100   | 6579055 / 2801569  | 0.548 / 0.293        | 1.683 / 0.917 |
+| bitflag100 | 6993227 / 3402887  | 0.500 / 0.297        | 1.901 / 0.986 |
+| text100    | 2738533 / 2444533  | 0.209 / 0.193        | 0.594 / 0.538 |
+| friend100  | 10544429 / 4213967 | 0.808 / 0.429        | 2.399 / 1.208 |
+| hole100    | 10157037 / 3681013 | 0.795 / 0.406        | 2.324 / 1.105 |
+| within100  | 11416105 / 6359766 | 0.885 / 0.598        | 2.591 / 1.693 |
+| integer13  | 830002 / 426130    | 0.067 / 0.042        | 0.189 / 0.128 |
 
 With final placement, same toolchain and commands, `without = rt` first and the runtime second. The runtime still
 reduces expansion size, expansion time and check time on all nine workloads. The benefit is smaller than before
 placement: the default now also emits stable const methods and the overrides needed for assembly parity. The smallest
 check-time difference, 30 ms for 100 text declarations, is not a guarantee for individual builds.
 
-| Workload | Expanded bytes | `macro_expand_crate` | Check wall |
-| --- | --- | --- | --- |
-| u32v100 | 10364457 / 7626813 | 0.778 / 0.617 | 2.329 / 1.803 |
-| int100 | 7420479 / 4834229 | 0.580 / 0.416 | 1.787 / 1.252 |
-| float100 | 6638213 / 4905823 | 0.536 / 0.433 | 1.633 / 1.256 |
-| bitflag100 | 6843547 / 5169467 | 0.481 / 0.392 | 1.782 / 1.333 |
-| text100 | 2663984 / 2475874 | 0.202 / 0.192 | 0.559 / 0.529 |
-| friend100 | 10403942 / 7677478 | 0.786 / 0.623 | 2.321 / 1.806 |
-| hole100 | 10017523 / 7118205 | 0.782 / 0.608 | 2.295 / 1.741 |
-| within100 | 10986385 / 9529779 | 0.835 / 0.758 | 2.550 / 2.274 |
-| integer13 | 809863 / 669289 | 0.066 / 0.058 | 0.187 / 0.168 |
+| Workload   | Expanded bytes     | `macro_expand_crate` | Check wall    |
+| ---------- | ------------------ | -------------------- | ------------- |
+| u32v100    | 10364457 / 7626813 | 0.778 / 0.617        | 2.329 / 1.803 |
+| int100     | 7420479 / 4834229  | 0.580 / 0.416        | 1.787 / 1.252 |
+| float100   | 6638213 / 4905823  | 0.536 / 0.433        | 1.633 / 1.256 |
+| bitflag100 | 6843547 / 5169467  | 0.481 / 0.392        | 1.782 / 1.333 |
+| text100    | 2663984 / 2475874  | 0.202 / 0.192        | 0.559 / 0.529 |
+| friend100  | 10403942 / 7677478 | 0.786 / 0.623        | 2.321 / 1.806 |
+| hole100    | 10017523 / 7118205 | 0.782 / 0.608        | 2.295 / 1.741 |
+| within100  | 10986385 / 9529779 | 0.835 / 0.758        | 2.550 / 2.274 |
+| integer13  | 809863 / 669289    | 0.066 / 0.058        | 0.187 / 0.168 |
 
 ## Rejected alternatives
 

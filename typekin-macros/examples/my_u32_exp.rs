@@ -21,6 +21,9 @@ mod my_u32 {
     #[derive_const(::core::cmp::Ord)]
     pub struct MyU32(u32);
 
+    #[doc(hidden)]
+    pub struct MyU32Items;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -34,8 +37,6 @@ mod my_u32 {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
         if !(size_of::<MyU32>() == size_of::<u32>()) {
             core::panic!("invalid integral storage size");
         };
@@ -52,7 +53,7 @@ mod my_u32 {
                 Self: Sized,
             {
                 let raw = <Self as Seal>::conv_my_u32(self);
-                return MyU32::_or_panic(raw);
+                return MyU32Items::or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<MyU32, u32>
@@ -60,7 +61,7 @@ mod my_u32 {
                 Self: Sized,
             {
                 let raw = <Self as Seal>::conv_my_u32(self);
-                return MyU32::_try_make(raw);
+                return MyU32Items::try_make_friend(raw);
             }
         }
         const trait Math: [const] Seal {}
@@ -72,13 +73,13 @@ mod my_u32 {
                 return Self::raw(self);
             }
         }
-        const impl Seal for MyFriend {
+        const impl Seal for super::MyFriend {
             #[inline(always)]
             fn conv_my_u32(self) -> u32 {
-                return MyFriend::my_conv(self);
+                return super::MyFriend::my_conv(self);
             }
         }
-        const impl _Make for MyFriend {}
+        const impl _Make for super::MyFriend {}
         const impl _Make for MyU32 {}
         const impl Seal for u16 {
             #[inline(always)]
@@ -94,9 +95,9 @@ mod my_u32 {
             }
         }
         const impl Bit for u32 {}
+        const impl _Make for u32 {}
         const impl Math for u32 {}
         const impl Rel for u32 {}
-        const impl _Make for u32 {}
         const impl Seal for u8 {
             #[inline(always)]
             fn conv_my_u32(self) -> u32 {
@@ -253,7 +254,7 @@ mod my_u32 {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).isqrt());
+                return MyU32Items::result_or_panic(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -315,7 +316,9 @@ mod my_u32 {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return MyU32Items::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -323,29 +326,35 @@ mod my_u32 {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return MyU32Items::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return MyU32Items::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return MyU32Items::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -355,7 +364,7 @@ mod my_u32 {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -365,7 +374,7 @@ mod my_u32 {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -382,7 +391,7 @@ mod my_u32 {
                 right: Self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).funnel_shl(Self::raw(right), n),
                 );
             }
@@ -399,7 +408,7 @@ mod my_u32 {
                 else {
                     Some(Self::raw(self).funnel_shl(Self::raw(right), n))
                 } {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -411,7 +420,7 @@ mod my_u32 {
                 right: Self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).funnel_shr(Self::raw(right), n),
                 );
             }
@@ -428,7 +437,7 @@ mod my_u32 {
                 else {
                     Some(Self::raw(self).funnel_shr(Self::raw(right), n))
                 } {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -450,37 +459,41 @@ mod my_u32 {
             #[must_use]
             #[inline(always)]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return MyU32Items::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return MyU32Items::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_be(Self::raw(value)));
+                return MyU32Items::result_or_panic(u32::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_le(Self::raw(value)));
+                return MyU32Items::result_or_panic(u32::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_ne_bytes(bytes));
+                return MyU32Items::result_or_panic(u32::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_be_bytes(bytes));
+                return MyU32Items::result_or_panic(u32::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_le_bytes(bytes));
+                return MyU32Items::result_or_panic(u32::from_le_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -497,7 +510,7 @@ mod my_u32 {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -508,7 +521,7 @@ mod my_u32 {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -520,7 +533,7 @@ mod my_u32 {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -532,7 +545,7 @@ mod my_u32 {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -543,7 +556,7 @@ mod my_u32 {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -553,7 +566,7 @@ mod my_u32 {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
@@ -564,7 +577,7 @@ mod my_u32 {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return MyU32Items::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -583,7 +596,7 @@ mod my_u32 {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -591,7 +604,7 @@ mod my_u32 {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -602,7 +615,7 @@ mod my_u32 {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -618,7 +631,7 @@ mod my_u32 {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -629,7 +642,7 @@ mod my_u32 {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU32Items::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -642,7 +655,7 @@ mod my_u32 {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -655,7 +668,7 @@ mod my_u32 {
             ) -> (Self, bool) {
                 let (value, carry) =
                     Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
+                return (MyU32Items::result_or_panic(value), carry);
             }
             #[must_use]
             #[inline(always)]
@@ -666,7 +679,7 @@ mod my_u32 {
             ) -> (Self, bool) {
                 let (value, borrow) =
                     Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
+                return (MyU32Items::result_or_panic(value), borrow);
             }
             #[must_use]
             #[inline(always)]
@@ -678,8 +691,8 @@ mod my_u32 {
                 let (low, high) = Self::raw(self)
                     .carrying_mul(Self::raw(rhs), Self::raw(carry));
                 return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
+                    MyU32Items::result_or_panic(low),
+                    MyU32Items::result_or_panic(high),
                 );
             }
             #[must_use]
@@ -696,8 +709,8 @@ mod my_u32 {
                     Self::raw(add),
                 );
                 return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
+                    MyU32Items::result_or_panic(low),
+                    MyU32Items::result_or_panic(high),
                 );
             }
             #[must_use]
@@ -763,7 +776,7 @@ mod my_u32 {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shl(rhs) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -775,7 +788,7 @@ mod my_u32 {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shr(rhs) {
-                    Some(value @ _) => Self::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -799,7 +812,7 @@ mod my_u32 {
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> MyU32 {
-                return Self::_or_panic(it);
+                return MyU32Items::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -976,42 +989,30 @@ mod my_u32 {
                     Err(())
                 };
             }
-            pub const MIN: Self = Self(u32::MIN);
-            pub const MAX: Self = Self(u32::MAX);
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
+                return Ok(MyU32Items::or_panic(it));
+            }
+        }
+        impl MyU32Items {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: u32) -> MyU32 {
+                return MyU32(it);
+            }
+            #[inline(always)]
+            pub(self) const fn try_make_friend(it: u32) -> Result<MyU32, u32> {
+                return Ok(MyU32Items::or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u32) -> Self {
-                return Self(it);
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967295u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u32) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn result_or_panic(value: u32) -> MyU32 {
+                return MyU32(value);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _result_or_panic(value: u32) -> Self {
-                return Self(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: u32) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn make(value: u32) -> Option<MyU32> {
+                return Some(MyU32(value));
             }
         }
         impl MyU32 {
@@ -1052,6 +1053,14 @@ mod my_u32 {
                     as u32;
             }
         }
+        impl typekin::proof::IntKin for MyU32 {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                    .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
+                    .with_declaration(11458384485217820892u64);
+                unsafe { domain.vouched() }
+            };
+        }
         impl AsRef<u32> for MyU32 {
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
@@ -1064,7 +1073,7 @@ mod my_u32 {
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let value = match <u32 as core::str::FromStr>::from_str(source)
                 {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         return Err(());
                     }
@@ -1200,7 +1209,7 @@ mod my_u32 {
                     start.0,
                     count,
                 ) {
-                    Some(value @ _) => Some(Self::_or_panic(value)),
+                    Some(value) => Some(MyU32Items::or_panic(value)),
                     None => None,
                 };
             }
@@ -1214,7 +1223,7 @@ mod my_u32 {
                         start.0,
                         count,
                     );
-                return (Self::_or_panic(value), overflowed);
+                return (MyU32Items::or_panic(value), overflowed);
             }
             #[inline(always)]
             #[track_caller]
@@ -1223,7 +1232,7 @@ mod my_u32 {
                 count: usize,
             ) -> Self {
                 let value = <u32 as core::iter::Step>::forward(start.0, count);
-                return Self::_or_panic(value);
+                return MyU32Items::or_panic(value);
             }
             #[inline(always)]
             fn backward_checked(
@@ -1234,7 +1243,7 @@ mod my_u32 {
                     start.0,
                     count,
                 ) {
-                    Some(value @ _) => Some(Self::_or_panic(value)),
+                    Some(value) => Some(MyU32Items::or_panic(value)),
                     None => None,
                 };
             }
@@ -1248,7 +1257,7 @@ mod my_u32 {
                         start.0,
                         count,
                     );
-                return (Self::_or_panic(value), overflowed);
+                return (MyU32Items::or_panic(value), overflowed);
             }
             #[inline(always)]
             #[track_caller]
@@ -1257,7 +1266,7 @@ mod my_u32 {
                 count: usize,
             ) -> Self {
                 let value = <u32 as core::iter::Step>::backward(start.0, count);
-                return Self::_or_panic(value);
+                return MyU32Items::or_panic(value);
             }
         }
         impl core::fmt::Debug for MyU32 {
@@ -1291,7 +1300,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 let value = lhs + rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1303,7 +1312,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1343,7 +1352,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 let value = lhs + rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1355,7 +1364,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1398,7 +1407,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 let value = lhs - rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1410,7 +1419,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1450,7 +1459,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 let value = lhs - rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1462,7 +1471,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1505,7 +1514,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 let value = lhs * rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1517,7 +1526,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1557,7 +1566,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 let value = lhs * rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1569,7 +1578,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1612,7 +1621,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 let value = lhs / rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1624,7 +1633,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1664,7 +1673,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 let value = lhs / rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1676,7 +1685,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1719,7 +1728,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 let value = lhs % rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1731,7 +1740,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1771,7 +1780,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 let value = lhs % rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
             type Value = MyU32;
@@ -1783,7 +1792,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value @ _) => MyU32::_make(value),
+                    Some(value) => MyU32Items::make(value),
                     None => None,
                 };
             }
@@ -1825,7 +1834,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 let value = lhs & rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
         }
@@ -1861,7 +1870,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 let value = lhs & rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
         }
@@ -1900,7 +1909,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 let value = lhs | rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
         }
@@ -1936,7 +1945,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 let value = lhs | rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
         }
@@ -1975,7 +1984,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = MyU32::raw(rhs);
                 let value = lhs ^ rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
         }
@@ -2011,7 +2020,7 @@ mod my_u32 {
                 let lhs = MyU32::raw(lhs);
                 let rhs = Seal::conv_my_u32(rhs);
                 let value = lhs ^ rhs;
-                let value = MyU32::_or_panic(value);
+                let value = MyU32Items::or_panic(value);
                 return value;
             }
         }
@@ -2050,7 +2059,7 @@ mod my_u32 {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return MyU32Items::or_panic(value);
             }
         }
         const impl core::ops::ShlAssign<u32> for MyU32 {
@@ -2073,7 +2082,7 @@ mod my_u32 {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return MyU32Items::or_panic(value);
             }
         }
         const impl core::ops::ShrAssign<u32> for MyU32 {
@@ -2092,7 +2101,7 @@ mod my_u32 {
             fn not(self) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = !lhs;
-                return Self::_or_panic(value);
+                return MyU32Items::or_panic(value);
             }
         }
         impl core::fmt::Binary for MyU32 {
@@ -2191,10 +2200,6 @@ mod my_u32 {
                 return Self::raw(*self) >= <u32 as Seal>::conv_my_u32(*rhs);
             }
         }
-        impl typekin::proof::Published for MyU32 {
-            type Trust = typekin::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::proof::Vouched for MyU32 {}
     };
 }
 #[allow(unused_imports)]

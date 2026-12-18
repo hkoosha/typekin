@@ -84,8 +84,8 @@ nightly constness, or nightly constness without them.
 
 ### Constness per expansion mode
 
-Revised 2026-12-17 (ADR 0041). The runtime becomes the default, and the three expansion modes
-differ in where groups live, not in what `konst` means:
+Revised 2026-12-17 (ADR 0041). The runtime becomes the default, and the three expansion modes differ in where groups
+live, not in what `konst` means:
 
 - **No runtime** (`without = rt`): today's inline expansion; every group follows `konst` as above.
 - **Default** (runtime, `konst = stable` or below): every function that `konst = stable` makes `const` in the inline

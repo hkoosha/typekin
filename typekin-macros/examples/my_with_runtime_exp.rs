@@ -1,19 +1,17 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! `with = rt`: the type implements the runtime traits of `typekin::rt`
-//! (`typekin`'s `rt` feature; `rt_std` and `rt_alloc` for float math and
-//! text), so generic code can build and read any typekin wrapper. `make`,
-//! `try_make`, and `raw` stay inherent `const fn`s; what the runtime
-//! provides, such as `map`, `into_u64`, `try_into_u8` and `checked_add`,
-//! needs the prelude below. These trait methods are not const on stable.
-//! Ordinary operators and `From` need no import. Bit-part reads like
-//! `byte0` stay inherent and stable-const.
+//! The default mode implements `typekin::rt` traits for generic callers.
+//! Enable `typekin`'s `rt_std` for `std` float math and `String` text,
+//! or just `rt_alloc` for `String` text alone.
+//! The prelude brings in methods like `map`, `checked_add`, and `try_push`.
+//! Stable `const fn`s such as `count_ones` and `next` stay inherent.
 
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
 use typekin::rt::{
     Limit,
     Nominal,
+    Typekin,
 };
 
 #[doc(hidden)]
@@ -28,6 +26,9 @@ mod port {
     #[doc = "\n\ndomain = `1..=1023`, storage = `NonZeroU16`"]
     pub(super) struct Port(core::num::NonZeroU16);
 
+    #[doc(hidden)]
+    pub struct PortItems;
+
     #[doc = " A compile-time checked [`Port`] literal."]
     #[allow(unused_macros)]
     macro_rules! port {
@@ -37,7 +38,11 @@ mod port {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Port::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_3b9cf883dc2108c3();
+                            const _: () = ::core::assert!(
+                                <Port as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 4295581389822167235u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -57,7 +62,11 @@ mod port {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Port::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3b9cf883dc2108c3();
+                        const _: () = ::core::assert!(
+                            <Port as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 4295581389822167235u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -75,12 +84,6 @@ mod port {
     }
     #[allow(unused_imports)]
     pub(crate) use port;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Port {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_3b9cf883dc2108c3(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -130,11 +133,6 @@ mod port {
                     raw
                 };
             }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u16) -> bool {
-                return (value >= 1) & (value <= 1023);
-            }
             #[inline(always)]
             #[track_caller]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
@@ -151,12 +149,19 @@ mod port {
                     Err(it)
                 };
             }
+        }
+        impl PortItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u16) -> bool {
+                return (value >= 1) & (value <= 1023);
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u16) -> Self {
+            pub(self) fn or_panic(it: u16) -> Port {
                 return if (it >= 1) & (it <= 1023) {
-                    Self({
+                    Port({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!("Port: zero cannot be stored")
@@ -172,12 +177,12 @@ mod port {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u16) -> Self {
+            pub(self) const fn proven(raw: u16) -> Port {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::PortItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self({
+                return Port({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("Port: zero cannot be stored")
@@ -185,30 +190,38 @@ mod port {
                     unsafe { core::num::NonZeroU16::new_unchecked(value) }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u16::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 1u128, false, 1023u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn within_read(value: u16) -> Option<Self> {
-                return if (value >= 1) & (value <= 1023) {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("Port: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU16::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    None
-                };
-            }
+        }
+        impl typekin::proof::IntKin for Port {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 1u128, false, 1023u128)],
+                    ))
+                    .with_extremes(
+                        Self({
+                            let value = 1;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!("Port: zero cannot be stored")
+                            }
+                            unsafe {
+                                core::num::NonZeroU16::new_unchecked(value)
+                            }
+                        }),
+                        Self({
+                            let value = 1023;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!("Port: zero cannot be stored")
+                            }
+                            unsafe {
+                                core::num::NonZeroU16::new_unchecked(value)
+                            }
+                        }),
+                        "1..=1023",
+                    )
+                    .with_declaration(4295581389822167235u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::fmt::Debug for Port {
             #[inline(always)]
@@ -297,10 +310,6 @@ mod port {
                 };
             }
         }
-        impl typekin::rt::proof::Published for Port {
-            type Trust = typekin::rt::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::rt::proof::Vouched for Port {}
     };
 }
 #[allow(unused_imports)]
@@ -320,6 +329,9 @@ mod count {
         ::core::cmp::Ord,
     )]
     pub(super) struct Count(u32);
+
+    #[doc(hidden)]
+    pub struct CountItems;
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -402,6 +414,392 @@ mod count {
             type BitXor = typekin::rt::DefaultBody;
         }
         impl Count {
+            pub const BITS: u32 = u32::BITS;
+        }
+        impl Count {
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_ones(self) -> u32 {
+                return Self::raw(self).count_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_zeros(self) -> u32 {
+                return Self::raw(self).count_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_zeros(self) -> u32 {
+                return Self::raw(self).leading_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_zeros(self) -> u32 {
+                return Self::raw(self).trailing_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_ones(self) -> u32 {
+                return Self::raw(self).leading_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_ones(self) -> u32 {
+                return Self::raw(self).trailing_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isqrt(self) -> Self {
+                return CountItems::result_or_panic(Self::raw(self).isqrt());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_power_of_two(self) -> bool {
+                return Self::raw(self).is_power_of_two();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn highest_one(self) -> Option<u32> {
+                return Self::raw(self).highest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn lowest_one(self) -> Option<u32> {
+                return Self::raw(self).lowest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog(
+                self,
+                base: Self,
+            ) -> u32 {
+                return Self::raw(self).ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog2(self) -> u32 {
+                return Self::raw(self).ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog10(self) -> u32 {
+                return Self::raw(self).ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog(
+                self,
+                base: Self,
+            ) -> Option<u32> {
+                return Self::raw(self).checked_ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog2(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog10(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn rotate_left(
+                self,
+                n: u32,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn rotate_right(
+                self,
+                n: u32,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn swap_bytes(self) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn reverse_bits(self) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn isolate_highest_one(self) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).isolate_highest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn isolate_lowest_one(self) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).isolate_lowest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).unbounded_shl(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be(self) -> Self {
+                return CountItems::result_or_panic(Self::raw(self).to_be());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le(self) -> Self {
+                return CountItems::result_or_panic(Self::raw(self).to_le());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_be(value: Self) -> Self {
+                return CountItems::result_or_panic(u32::from_be(Self::raw(
+                    value,
+                )));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_le(value: Self) -> Self {
+                return CountItems::result_or_panic(u32::from_le(Self::raw(
+                    value,
+                )));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return CountItems::result_or_panic(u32::from_ne_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return CountItems::result_or_panic(u32::from_be_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return CountItems::result_or_panic(u32::from_le_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs_diff(
+                self,
+                rhs: Self,
+            ) -> u32 {
+                return Self::raw(self).abs_diff(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => CountItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => CountItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value) => CountItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn pow(
+                self,
+                exp: u32,
+            ) -> Self {
+                return CountItems::result_or_panic(Self::raw(self).pow(exp));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn cast_signed(self) -> i32 {
+                return Self::raw(self).cast_signed();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_multiple_of(
+                self,
+                rhs: Self,
+            ) -> bool {
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_power_of_two(self) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).next_power_of_two(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_power_of_two(self) -> Option<Self> {
+                return match Self::raw(self).checked_next_power_of_two() {
+                    Some(value) => CountItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_ceil(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).div_ceil(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => CountItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return CountItems::result_or_panic(
+                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self)
+                    .checked_next_multiple_of(Self::raw(rhs))
+                {
+                    Some(value) => CountItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl Count {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> Count
@@ -420,35 +818,180 @@ mod count {
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> Count {
-                return Self::_or_panic(it);
+                return CountItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
                 return self.0;
             }
-            pub const MIN: Self = Self(u32::MIN);
-            pub const MAX: Self = Self(u32::MAX);
+            #[cfg(any(
+                target_pointer_width = "32",
+                target_pointer_width = "64"
+            ))]
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_usize(self) -> usize {
+                return Self::raw(self) as usize;
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_isize(self) -> isize {
+                return Self::raw(self) as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u32(self) -> u32 {
+                return Self::raw(self) as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u64(self) -> u64 {
+                return Self::raw(self) as u64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u128(self) -> u128 {
+                return Self::raw(self) as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i64(self) -> i64 {
+                return Self::raw(self) as i64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i128(self) -> i128 {
+                return Self::raw(self) as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
+            #[cfg(any(
+                target_pointer_width = "32",
+                target_pointer_width = "64"
+            ))]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                return Ok(Self::raw(self) as usize);
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                return Ok(Self::raw(self) as u32);
+            }
+            #[inline(always)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                return Ok(Self::raw(self) as u64);
+            }
+            #[inline(always)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                return Ok(Self::raw(self) as u128);
+            }
+            #[inline(always)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                return Ok(Self::raw(self) as i64);
+            }
+            #[inline(always)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                return Ok(Self::raw(self) as i128);
+            }
+            #[inline(always)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            #[cfg(target_pointer_width = "16")]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
+            }
+            #[cfg(any(
+                target_pointer_width = "16",
+                target_pointer_width = "32"
+            ))]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                let r = Self::raw(self);
+                let t = r as u8;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                let r = Self::raw(self);
+                let t = r as u16;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                let r = Self::raw(self);
+                let t = r as i16;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                let r = Self::raw(self);
+                let t = r as i32;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                let r = Self::raw(self);
+                let t = r as f32;
+                return if t as u32 == r && t < 4294967296.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
+                return Ok(CountItems::or_panic(it));
+            }
+        }
+        impl CountItems {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: u32) -> Count {
+                return Count(it);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u32) -> Self {
-                return Self(it);
+            pub(self) const fn result_or_panic(value: u32) -> Count {
+                return Count(value);
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967295u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(value: u32) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn make(value: u32) -> Option<Count> {
+                return Some(Count(value));
             }
         }
         impl Count {
@@ -488,6 +1031,14 @@ mod count {
                 return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
                     as u32;
             }
+        }
+        impl typekin::proof::IntKin for Count {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                    .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
+                    .with_declaration(16837323079156721857u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<u32> for Count {
             #[inline(always)]
@@ -925,7 +1476,7 @@ mod count {
             const FAILURE_SYNTAX: &'static str = "Count: text not a u32";
             #[inline(always)]
             fn try_construct(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
+                return Ok(CountItems::or_panic(it));
             }
             #[inline(always)]
             fn raw(self) -> u32 {
@@ -935,16 +1486,12 @@ mod count {
         impl typekin::rt::Construct for Count {
             #[inline(always)]
             fn construct(it: u32) -> Self {
-                return Self::_or_panic(it);
+                return CountItems::or_panic(it);
             }
         }
         impl typekin::rt::TypekinCore for Count {
             type Operations = typekin::rt::DefaultUnsignedCore;
         }
-        impl typekin::rt::proof::Published for Count {
-            type Trust = typekin::rt::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::rt::proof::Vouched for Count {}
         impl typekin::rt::Aspects for Count {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
@@ -973,6 +1520,9 @@ mod retries {
     pub(super) struct Retries(RetriesStorage);
 
     #[doc(hidden)]
+    pub struct RetriesItems;
+
+    #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
         ::core::marker::Copy,
@@ -998,7 +1548,7 @@ mod retries {
     impl RetriesStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (1 <= raw) & (raw <= 10) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -1014,7 +1564,11 @@ mod retries {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Retries::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_e6f08a1c17d686c6();
+                            const _: () = ::core::assert!(
+                                <Retries as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 16640952476397635270u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -1034,7 +1588,11 @@ mod retries {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Retries::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_e6f08a1c17d686c6();
+                        const _: () = ::core::assert!(
+                            <Retries as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 16640952476397635270u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -1052,12 +1610,6 @@ mod retries {
     }
     #[allow(unused_imports)]
     pub(crate) use retries;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Retries {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_e6f08a1c17d686c6(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1104,21 +1656,76 @@ mod retries {
             pub const fn raw(self) -> u8 {
                 return self.0 as u8;
             }
-            pub const DOMAIN: &'static str = "1..=10";
-            pub const MIN: Self =
-                Self(match RetriesStorage::typekin_store(1) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Retries: value outside the stored range")
-                    }
-                });
-            pub const MAX: Self =
-                Self(match RetriesStorage::typekin_store(10) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Retries: value outside the stored range")
-                    }
-                });
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_usize(self) -> usize {
+                return Self::raw(self) as usize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_isize(self) -> isize {
+                return Self::raw(self) as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u8(self) -> u8 {
+                return Self::raw(self) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u16(self) -> u16 {
+                return Self::raw(self) as u16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u32(self) -> u32 {
+                return Self::raw(self) as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u64(self) -> u64 {
+                return Self::raw(self) as u64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u128(self) -> u128 {
+                return Self::raw(self) as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i8(self) -> i8 {
+                return Self::raw(self) as i8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i16(self) -> i16 {
+                return Self::raw(self) as i16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i32(self) -> i32 {
+                return Self::raw(self) as i32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i64(self) -> i64 {
+                return Self::raw(self) as i64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i128(self) -> i128 {
+                return Self::raw(self) as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f32(self) -> f32 {
+                return Self::raw(self) as f32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
@@ -1133,8 +1740,11 @@ mod retries {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match RetriesStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::RetriesItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match RetriesStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
@@ -1177,35 +1787,40 @@ mod retries {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match RetriesStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::RetriesItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match RetriesStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
                     }
                 }));
             }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u8) -> bool {
-                return (value >= 1) & (value <= 10);
-            }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetriesStorage::typekin_store(it) {
+                    if let Some(value) = RetriesStorage::store(it) {
                         return Ok(Self(value));
                     }
                 }
                 return Err(it);
             }
+        }
+        impl RetriesItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u8) -> bool {
+                return (value >= 1) & (value <= 10);
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u8) -> Self {
+            pub(self) fn or_panic(it: u8) -> Retries {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetriesStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = RetriesStorage::store(it) {
+                        return Retries(value);
                     }
                 }
                 core::panic!("Retries: value not in 1..=10")
@@ -1214,52 +1829,78 @@ mod retries {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u8) -> Self {
+            pub(self) const fn proven(raw: u8) -> Retries {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::RetriesItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match RetriesStorage::typekin_store(raw) {
+                return Retries(match RetriesStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retries: value outside the stored range")
                     }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 1u128, false, 10u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
+        }
+        impl typekin::proof::IntKin for Retries {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 1u128, false, 10u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = RetriesItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match RetriesStorage::store(1) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Retries: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match RetriesStorage::store(10) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Retries: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "1..=10",
+                    )
+                    .with_declaration(16640952476397635270u64);
+                unsafe { domain.vouched() }
             };
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
-                if (value >= 1) & (value <= 10) {
-                    if let Some(value) = RetriesStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
         }
         impl core::str::FromStr for Retries {
             type Err = ();
             #[inline(always)]
             #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                return typekin::rt::parse::<Self>(source).ok_or(());
+                let value = match <u8 as core::str::FromStr>::from_str(source) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                if (value >= 1) & (value <= 10) {
+                    if let Some(value) = RetriesStorage::store(value) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(());
             }
         }
         impl From<Retries> for usize {
@@ -1456,7 +2097,7 @@ mod retries {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 10) {
-                    if let Some(value) = RetriesStorage::typekin_store(it) {
+                    if let Some(value) = RetriesStorage::store(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1467,28 +2108,9 @@ mod retries {
                 return self.0 as u8;
             }
         }
-        impl typekin::rt::Bounded for Retries {
-            const DOMAIN: &'static str = "1..=10";
-            const MIN: Self = Self(match RetriesStorage::typekin_store(1) {
-                Some(value) => value,
-                None => {
-                    core::panic!("Retries: value outside the stored range")
-                }
-            });
-            const MAX: Self = Self(match RetriesStorage::typekin_store(10) {
-                Some(value) => value,
-                None => {
-                    core::panic!("Retries: value outside the stored range")
-                }
-            });
-        }
         impl typekin::rt::TypekinCore for Retries {
             type Operations = typekin::rt::MapOps;
         }
-        impl typekin::rt::proof::Published for Retries {
-            type Trust = typekin::rt::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::rt::proof::Vouched for Retries {}
     };
 }
 #[allow(unused_imports)]
@@ -1511,6 +2133,9 @@ mod ticket {
     pub(super) struct Ticket(TicketStorage);
 
     #[doc(hidden)]
+    pub struct TicketItems;
+
+    #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
         ::core::marker::Copy,
@@ -1529,7 +2154,7 @@ mod ticket {
     impl TicketStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (1 <= raw) & (raw <= 3) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -1545,7 +2170,11 @@ mod ticket {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Ticket::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_3e296b39d6aaf4d6();
+                            const _: () = ::core::assert!(
+                                <Ticket as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 4479229200555504854u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -1565,7 +2194,11 @@ mod ticket {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Ticket::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_3e296b39d6aaf4d6();
+                        const _: () = ::core::assert!(
+                            <Ticket as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 4479229200555504854u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -1583,12 +2216,6 @@ mod ticket {
     }
     #[allow(unused_imports)]
     pub(crate) use ticket;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Ticket {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_3e296b39d6aaf4d6(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1632,26 +2259,184 @@ mod ticket {
             pub const fn raw(self) -> u8 {
                 return self.0 as u8;
             }
-            pub const DOMAIN: &'static str = "1..=3";
-            pub const MIN: Self = Self(match TicketStorage::typekin_store(1) {
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_usize(self) -> usize {
+                return Self::raw(self) as usize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_isize(self) -> isize {
+                return Self::raw(self) as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u8(self) -> u8 {
+                return Self::raw(self) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u16(self) -> u16 {
+                return Self::raw(self) as u16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u32(self) -> u32 {
+                return Self::raw(self) as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u64(self) -> u64 {
+                return Self::raw(self) as u64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u128(self) -> u128 {
+                return Self::raw(self) as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i8(self) -> i8 {
+                return Self::raw(self) as i8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i16(self) -> i16 {
+                return Self::raw(self) as i16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i32(self) -> i32 {
+                return Self::raw(self) as i32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i64(self) -> i64 {
+                return Self::raw(self) as i64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i128(self) -> i128 {
+                return Self::raw(self) as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f32(self) -> f32 {
+                return Self::raw(self) as f32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                return Ok(Self::raw(self) as usize);
+            }
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                return Ok(Self::raw(self) as u8);
+            }
+            #[inline(always)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                return Ok(Self::raw(self) as u16);
+            }
+            #[inline(always)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                return Ok(Self::raw(self) as u32);
+            }
+            #[inline(always)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                return Ok(Self::raw(self) as u64);
+            }
+            #[inline(always)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                return Ok(Self::raw(self) as u128);
+            }
+            #[inline(always)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+            #[inline(always)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                return Ok(Self::raw(self) as i16);
+            }
+            #[inline(always)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                return Ok(Self::raw(self) as i32);
+            }
+            #[inline(always)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                return Ok(Self::raw(self) as i64);
+            }
+            #[inline(always)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                return Ok(Self::raw(self) as i128);
+            }
+            #[inline(always)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                return Ok(Self::raw(self) as f32);
+            }
+            #[inline(always)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            pub const FIRST: Self = Self(match TicketStorage::store(1) {
                 Some(value) => value,
                 None => {
                     core::panic!("Ticket: value outside the stored range")
                 }
             });
-            pub const MAX: Self = Self(match TicketStorage::typekin_store(3) {
-                Some(value) => value,
-                None => {
-                    core::panic!("Ticket: value outside the stored range")
-                }
-            });
-            pub const FIRST: Self =
-                Self(match TicketStorage::typekin_store(1) {
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next(self) -> Self {
+                let lhs = Self::raw(self);
+                let rhs: u8 = 1;
+                let it = match lhs.checked_add(rhs) {
                     Some(value) => value,
                     None => {
-                        core::panic!("Ticket: value outside the stored range")
+                        core::panic!("Ticket: arithmetic overflow")
                     }
-                });
+                };
+                return TicketItems::or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn saturating_next(self) -> Self {
+                let lhs = self.0 as u8;
+                let rhs: u8 = 1;
+                let Some(it) = lhs.checked_add(rhs)
+                else {
+                    return self;
+                };
+                if (it >= 1) & (it <= 3) {
+                    if let Some(value) = TicketStorage::store(it) {
+                        return Self(value);
+                    }
+                }
+                return self;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                let rhs: u8 = 1;
+                let Some(it) = lhs.checked_add(rhs)
+                else {
+                    return None;
+                };
+                if (it >= 1) & (it <= 3) {
+                    if let Some(value) = TicketStorage::store(it) {
+                        return Some(Self(value));
+                    }
+                }
+                return None;
+            }
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
@@ -1666,8 +2451,11 @@ mod ticket {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match TicketStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::TicketItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match TicketStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")
@@ -1710,35 +2498,40 @@ mod ticket {
                 else {
                     raw
                 };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match TicketStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::TicketItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match TicketStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")
                     }
                 }));
             }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u8) -> bool {
-                return (value >= 1) & (value <= 3);
-            }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 3) {
-                    if let Some(value) = TicketStorage::typekin_store(it) {
+                    if let Some(value) = TicketStorage::store(it) {
                         return Ok(Self(value));
                     }
                 }
                 return Err(it);
             }
+        }
+        impl TicketItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u8) -> bool {
+                return (value >= 1) & (value <= 3);
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _or_panic(it: u8) -> Self {
+            pub(self) const fn or_panic(it: u8) -> Ticket {
                 if (it >= 1) & (it <= 3) {
-                    if let Some(value) = TicketStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = TicketStorage::store(it) {
+                        return Ticket(value);
                     }
                 }
                 core::panic!("Ticket: value not in 1..=3")
@@ -1747,52 +2540,78 @@ mod ticket {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u8) -> Self {
+            pub(self) const fn proven(raw: u8) -> Ticket {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::TicketItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match TicketStorage::typekin_store(raw) {
+                return Ticket(match TicketStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Ticket: value outside the stored range")
                     }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 1u128, false, 3u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
+        }
+        impl typekin::proof::IntKin for Ticket {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 1u128, false, 3u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = TicketItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match TicketStorage::store(1) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Ticket: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match TicketStorage::store(3) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Ticket: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "1..=3",
+                    )
+                    .with_declaration(4479229200555504854u64);
+                unsafe { domain.vouched() }
             };
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
-                if (value >= 1) & (value <= 3) {
-                    if let Some(value) = TicketStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
         }
         impl core::str::FromStr for Ticket {
             type Err = ();
             #[inline(always)]
             #[track_caller]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                return typekin::rt::parse::<Self>(source).ok_or(());
+                let value = match <u8 as core::str::FromStr>::from_str(source) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                if (value >= 1) & (value <= 3) {
+                    if let Some(value) = TicketStorage::store(value) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(());
             }
         }
         impl From<Ticket> for usize {
@@ -1955,7 +2774,7 @@ mod ticket {
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
                 if (it >= 1) & (it <= 3) {
-                    if let Some(value) = TicketStorage::typekin_store(it) {
+                    if let Some(value) = TicketStorage::store(it) {
                         return Ok(Self(value));
                     }
                 }
@@ -1965,21 +2784,6 @@ mod ticket {
             fn raw(self) -> u8 {
                 return self.0 as u8;
             }
-        }
-        impl typekin::rt::Bounded for Ticket {
-            const DOMAIN: &'static str = "1..=3";
-            const MIN: Self = Self(match TicketStorage::typekin_store(1) {
-                Some(value) => value,
-                None => {
-                    core::panic!("Ticket: value outside the stored range")
-                }
-            });
-            const MAX: Self = Self(match TicketStorage::typekin_store(3) {
-                Some(value) => value,
-                None => {
-                    core::panic!("Ticket: value outside the stored range")
-                }
-            });
         }
         impl typekin::rt::TryIntoPrim for Ticket {
             #[inline(always)]
@@ -1991,10 +2795,6 @@ mod ticket {
             type Operations = typekin::rt::MapOps;
         }
         impl typekin::rt::Counter for Ticket {}
-        impl typekin::rt::proof::Published for Ticket {
-            type Trust = typekin::rt::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::rt::proof::Vouched for Ticket {}
     };
 }
 #[allow(unused_imports)]
@@ -2015,6 +2815,9 @@ mod share {
     #[doc = "\n\ndomain = `0.0..=1.0`, storage = `f64`"]
     pub(super) struct Share(f64);
 
+    #[doc(hidden)]
+    pub struct ShareItems;
+
     #[doc = " A compile-time checked [`Share`] literal."]
     #[allow(unused_macros)]
     macro_rules! share {
@@ -2024,7 +2827,11 @@ mod share {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Share::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_1be46a9ad2ec4e1d();
+                            const _: () = ::core::assert!(
+                                <Share as ::typekin::proof::FloatKin>::DOMAIN
+                                    .declaration()
+                                    == 2009848546910293533u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -2044,7 +2851,11 @@ mod share {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Share::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_1be46a9ad2ec4e1d();
+                        const _: () = ::core::assert!(
+                            <Share as ::typekin::proof::FloatKin>::DOMAIN
+                                .declaration()
+                                == 2009848546910293533u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -2062,12 +2873,6 @@ mod share {
     }
     #[allow(unused_imports)]
     pub(crate) use share;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Share {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_1be46a9ad2ec4e1d(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -2118,6 +2923,353 @@ mod share {
             type Rem = typekin::rt::DefaultBody;
         }
         impl Share {
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_nan(self) -> bool {
+                return false;
+            }
+            #[doc = " Always `true`: every value in the type's domain is finite."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_finite(self) -> bool {
+                return true;
+            }
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_infinite(self) -> bool {
+                return false;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_normal(self) -> bool {
+                return Self::raw(self).is_normal();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_subnormal(self) -> bool {
+                return Self::raw(self).is_subnormal();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_sign_positive(self) -> bool {
+                return Self::raw(self).is_sign_positive();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_sign_negative(self) -> bool {
+                return Self::raw(self).is_sign_negative();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs(self) -> Self {
+                let it = Self::raw(self).abs();
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_abs(self) -> Option<Self> {
+                return match Some(Self::raw(self).abs()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn signum(self) -> Self {
+                let it = Self::raw(self).signum();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_signum(self) -> Option<Self> {
+                return match Some(Self::raw(self).signum()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn copysign(
+                self,
+                sign: Self,
+            ) -> Self {
+                let it = Self::raw(self).copysign(Self::raw(sign));
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_copysign(
+                self,
+                sign: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).copysign(Self::raw(sign))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn recip(self) -> Self {
+                let it = Self::raw(self).recip();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_recip(self) -> Option<Self> {
+                return match Some(Self::raw(self).recip()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_degrees(self) -> Self {
+                let it = Self::raw(self).to_degrees();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_degrees(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_degrees()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn to_radians(self) -> Self {
+                let it = Self::raw(self).to_radians();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_to_radians(self) -> Option<Self> {
+                return match Some(Self::raw(self).to_radians()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_up(self) -> Self {
+                let it = Self::raw(self).next_up();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_up(self) -> Option<Self> {
+                return match Some(Self::raw(self).next_up()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_down(self) -> Self {
+                let it = Self::raw(self).next_down();
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_down(self) -> Option<Self> {
+                return match Some(Self::raw(self).next_down()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn midpoint(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).midpoint(Self::raw(that));
+                return ShareItems::result_or_panic(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_midpoint(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn classify(self) -> core::num::FpCategory {
+                return Self::raw(self).classify();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_bits(self) -> u64 {
+                return Self::raw(self).to_bits();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_bits(bits: u64) -> Self {
+                return ShareItems::result_or_panic(f64::from_bits(bits));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<f64>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return ShareItems::result_or_panic(f64::from_ne_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<f64>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_be_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return ShareItems::result_or_panic(f64::from_be_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<f64>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn from_le_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
+                return ShareItems::result_or_panic(f64::from_le_bytes(bytes));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn floor(self) -> Self {
+                return ShareItems::result_or_panic(Self::raw(self).floor());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_floor(self) -> Option<Self> {
+                return match Some(Self::raw(self).floor()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ceil(self) -> Self {
+                return ShareItems::result_or_panic(Self::raw(self).ceil());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ceil(self) -> Option<Self> {
+                return match Some(Self::raw(self).ceil()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn round(self) -> Self {
+                return ShareItems::result_or_panic(Self::raw(self).round());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_round(self) -> Option<Self> {
+                return match Some(Self::raw(self).round()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn round_ties_even(self) -> Self {
+                return ShareItems::result_or_panic(
+                    Self::raw(self).round_ties_even(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_round_ties_even(self) -> Option<Self> {
+                return match Some(Self::raw(self).round_ties_even()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn trunc(self) -> Self {
+                return ShareItems::result_or_panic(Self::raw(self).trunc());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_trunc(self) -> Option<Self> {
+                return match Some(Self::raw(self).trunc()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn fract(self) -> Self {
+                return ShareItems::result_or_panic(Self::raw(self).fract());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_fract(self) -> Option<Self> {
+                return match Some(Self::raw(self).fract()) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn mul_add(
+                self,
+                a: Self,
+                b: Self,
+            ) -> Self {
+                return ShareItems::result_or_panic(
+                    Self::raw(self).mul_add(Self::raw(a), Self::raw(b)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_mul_add(
+                self,
+                a: Self,
+                b: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).mul_add(Self::raw(a), Self::raw(b)),
+                ) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl Share {
             #[must_use]
             #[inline(always)]
             #[track_caller]
@@ -2139,9 +3291,154 @@ mod share {
             pub const fn raw(self) -> f64 {
                 return self.0;
             }
-            pub const DOMAIN: &'static str = "0.0..=1.0";
-            pub const MIN: Self = Self(0.0);
-            pub const MAX: Self = Self(1.0);
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
+            #[inline(always)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            #[cfg(any(
+                target_pointer_width = "16",
+                target_pointer_width = "32"
+            ))]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                return if t as f64 == r && r < 18446744073709551616.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[cfg(any(
+                target_pointer_width = "16",
+                target_pointer_width = "32"
+            ))]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                return if t as f64 == r && r < 9223372036854775808.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                let r = Self::raw(self);
+                let t = r as u8;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                let r = Self::raw(self);
+                let t = r as u16;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                let r = Self::raw(self);
+                let t = r as u32;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                let r = Self::raw(self);
+                let t = r as u64;
+                return if t as f64 == r && r < 18446744073709551616.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                let r = Self::raw(self);
+                let t = r as u128;
+                return if t as f64 == r
+                    && r < 340282366920938463463374607431768211456.0
+                {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                let r = Self::raw(self);
+                let t = r as i8;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                let r = Self::raw(self);
+                let t = r as i16;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                let r = Self::raw(self);
+                let t = r as i32;
+                return if t as f64 == r { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                let r = Self::raw(self);
+                let t = r as i64;
+                return if t as f64 == r && r < 9223372036854775808.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                let r = Self::raw(self);
+                let t = r as i128;
+                return if t as f64 == r
+                    && r < 170141183460469231731687303715884105728.0
+                {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
+            #[inline(always)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                let r = Self::raw(self);
+                let t = r as f32;
+                return if t as f64 == r || r.is_nan() {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
@@ -2159,15 +3456,10 @@ mod share {
                 if raw.is_nan() {
                     core::panic!("Share: value not in 0.0..=1.0")
                 }
-                if cfg!(debug_assertions) && !Self::is_valid(raw) {
+                if cfg!(debug_assertions) && !ShareItems::is_valid(raw) {
                     core::panic!("Share: value not in 0.0..=1.0")
                 }
                 return Self(raw);
-            }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: f64) -> bool {
-                return value >= 0.0 && value <= 1.0;
             }
             #[inline(always)]
             pub const fn try_make(it: f64) -> Result<Self, f64> {
@@ -2178,12 +3470,19 @@ mod share {
                     Err(it)
                 };
             }
+        }
+        impl ShareItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: f64) -> bool {
+                return value >= 0.0 && value <= 1.0;
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: f64) -> Self {
+            pub(self) fn or_panic(it: f64) -> Share {
                 return if it >= 0.0 && it <= 1.0 {
-                    Self(it)
+                    Share(it)
                 }
                 else {
                     core::panic!("Share: value not in 0.0..=1.0")
@@ -2192,9 +3491,9 @@ mod share {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _result_or_panic(value: f64) -> Self {
+            pub(self) const fn result_or_panic(value: f64) -> Share {
                 return if value >= 0.0 && value <= 1.0 {
-                    Self(value)
+                    Share(value)
                 }
                 else {
                     core::panic!("Share: operation result not in 0.0..=1.0")
@@ -2202,14 +3501,31 @@ mod share {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(value: f64) -> Option<Self> {
+            pub(self) const fn make(value: f64) -> Option<Share> {
                 return if value >= 0.0 && value <= 1.0 {
-                    Some(Self(value))
+                    Some(Share(value))
                 }
                 else {
                     None
                 };
             }
+        }
+        impl typekin::proof::FloatKin for Share {
+            const DOMAIN: typekin::proof::FloatDomain<Self> = {
+                let domain = typekin::proof::FloatDomain::new(
+                    typekin::proof::FloatKind::F64,
+                )
+                .with_form(typekin::proof::FloatForm::new(
+                    typekin::proof::FloatKind::F64,
+                    &[(0u64, true, 4607182418800017408u64, true)],
+                    false,
+                    true,
+                    true,
+                ))
+                .with_extremes(Self(0.0), Self(1.0), "0.0..=1.0")
+                .with_declaration(2009848546910293533u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<f64> for Share {
             #[inline(always)]
@@ -2221,7 +3537,19 @@ mod share {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                return typekin::rt::parse::<Self>(source).ok_or(());
+                let value = match <f64 as core::str::FromStr>::from_str(source)
+                {
+                    Ok(value) => value,
+                    Err(_) => {
+                        return Err(());
+                    }
+                };
+                return if value >= 0.0 && value <= 1.0 {
+                    Ok(Self(value))
+                }
+                else {
+                    Err(())
+                };
             }
         }
         impl From<Share> for f64 {
@@ -2639,14 +3967,14 @@ mod share {
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return ShareItems::result_or_panic(raw);
             }
         }
-        impl<'typekin_item> core::iter::Sum<&'typekin_item Share> for Share {
+        impl<'item> core::iter::Sum<&'item Share> for Share {
             #[inline(always)]
             fn sum<I>(iter: I) -> Self
             where
-                I: Iterator<Item = &'typekin_item Self>,
+                I: Iterator<Item = &'item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -2657,7 +3985,7 @@ mod share {
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return ShareItems::result_or_panic(raw);
             }
         }
         impl core::iter::Product for Share {
@@ -2675,14 +4003,14 @@ mod share {
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return ShareItems::result_or_panic(raw);
             }
         }
-        impl<'typekin_item> core::iter::Product<&'typekin_item Share> for Share {
+        impl<'item> core::iter::Product<&'item Share> for Share {
             #[inline(always)]
             fn product<I>(iter: I) -> Self
             where
-                I: Iterator<Item = &'typekin_item Self>,
+                I: Iterator<Item = &'item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -2693,7 +4021,7 @@ mod share {
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return ShareItems::result_or_panic(raw);
             }
         }
         impl typekin::rt::Typekin for Share {
@@ -2723,11 +4051,6 @@ mod share {
                 return self.0;
             }
         }
-        impl typekin::rt::Bounded for Share {
-            const DOMAIN: &'static str = "0.0..=1.0";
-            const MIN: Self = Self(0.0);
-            const MAX: Self = Self(1.0);
-        }
         impl typekin::rt::CoreFloat for Share {
             #[doc = " Always `false`: no value in the type's domain is NaN."]
             #[inline(always)]
@@ -2752,7 +4075,7 @@ mod share {
             #[inline(always)]
             fn checked_abs(self) -> Option<Self> {
                 return match Some(Self::raw(self).abs()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => ShareItems::make(value),
                     None => None,
                 };
             }
@@ -2796,15 +4119,18 @@ mod tag {
     #[allow(clippy::multiple_bound_locations)]
     pub(super) struct TagLiteral(&'static str);
 
+    #[doc(hidden)]
+    pub struct TagItems;
+
     #[doc = " A compile-time checked [`Tag`] literal."]
     #[allow(unused_macros)]
     macro_rules! tag {
         (const $value: expr) => {{
-            let value = Tag::typekin_literal_proven(
+            let value = Tag::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match Tag::typekin_literal($value) {
+                        let proof = match Tag::__TYPEKIN.literal($value) {
                             ::core::option::Option::Some(proof @ _) => proof,
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
@@ -2818,14 +4144,17 @@ mod tag {
                     }
                 },
             );
-            value.typekin_lit_c2e85b1e09e6dc9c();
+            const _: () = ::core::assert!(
+                <Tag as ::typekin::proof::TextKin>::DOMAIN.declaration()
+                    == 14044575622528162972u64
+            );
             value
         }};
         ($value: expr) => {{
             const _: () = {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let proof = match Tag::typekin_literal($value) {
+                    let proof = match Tag::__TYPEKIN.literal($value) {
                         ::core::option::Option::Some(proof @ _) => proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
@@ -2838,11 +4167,11 @@ mod tag {
                     proof
                 };
             };
-            let value = Tag::typekin_literal_proven(
+            let value = Tag::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match Tag::typekin_literal($value) {
+                        let proof = match Tag::__TYPEKIN.literal($value) {
                             ::core::option::Option::Some(proof @ _) => proof,
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
@@ -2856,18 +4185,15 @@ mod tag {
                     }
                 },
             );
-            value.typekin_lit_c2e85b1e09e6dc9c();
+            const _: () = ::core::assert!(
+                <Tag as ::typekin::proof::TextKin>::DOMAIN.declaration()
+                    == 14044575622528162972u64
+            );
             value
         }};
     }
     #[allow(unused_imports)]
     pub(crate) use tag;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Tag {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_c2e85b1e09e6dc9c(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -2875,9 +4201,9 @@ mod tag {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl Tag {
+        impl TagItems {
             #[inline]
-            fn typekin_check_from(
+            fn check_from(
                 value: &str,
                 base: usize,
             ) -> Result<(), ()> {
@@ -2891,24 +4217,26 @@ mod tag {
                 };
             }
             #[inline]
-            fn typekin_check(value: &str) -> Result<(), ()> {
-                return Self::typekin_check_from(value, 0);
+            fn check(value: &str) -> Result<(), ()> {
+                return TagItems::check_from(value, 0);
             }
             #[must_use]
             #[inline(always)]
             fn is_valid(value: &str) -> bool {
                 1u64 <= value.len() as u64 && value.len() as u64 <= 8u64
             }
+        }
+        impl Tag {
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match TagItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match TagItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -2937,30 +4265,30 @@ mod tag {
             }
         }
         impl Tag {
-            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            pub const fn typekin_literal(
-                value: &'static str
-            ) -> Option<TagLiteral> {
-                return if 1u64 <= value.len() as u64
-                    && value.len() as u64 <= 8u64
-                {
-                    Some(TagLiteral(value))
-                }
-                else {
-                    None
-                };
+            pub const fn as_str(&self) -> &str {
+                return self.0.as_str();
             }
-            #[doc(hidden)]
             #[must_use]
             #[inline(always)]
-            pub fn typekin_literal_proven(proof: TagLiteral) -> Self {
-                debug_assert!(
-                    Self::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Self(<String as From<&str>>::from(proof.0));
+            pub const fn as_bytes(&self) -> &[u8] {
+                return self.0.as_str().as_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn len(&self) -> usize {
+                return self.0.as_str().len();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_empty(&self) -> bool {
+                return self.0.as_str().is_empty();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn capacity(&self) -> usize {
+                return self.0.capacity();
             }
         }
         impl typekin::rt::Typekin for Tag {
@@ -2978,7 +4306,7 @@ mod tag {
             #[inline(always)]
             fn try_construct(it: String) -> Result<Self, ()> {
                 let value = it;
-                return match Self::typekin_check(value.as_str()) {
+                return match TagItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -3009,7 +4337,7 @@ mod tag {
                 let mut value = self.0;
                 let base = value.len();
                 value.push(character);
-                return match Self::typekin_check_from(value.as_str(), base) {
+                return match TagItems::check_from(value.as_str(), base) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -3022,7 +4350,7 @@ mod tag {
                 let mut value = self.0;
                 let base = value.len();
                 value.push_str(text);
-                return match Self::typekin_check_from(value.as_str(), base) {
+                return match TagItems::check_from(value.as_str(), base) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -3040,7 +4368,7 @@ mod tag {
                     let mut value = self.0;
                     let base = value.len();
                     value.push_str(text);
-                    match Self::typekin_check_from(value.as_str(), base) {
+                    match TagItems::check_from(value.as_str(), base) {
                         Ok(()) => Ok(Self(value)),
                         Err(error) => Err(error),
                     }
@@ -3130,7 +4458,7 @@ mod tag {
             type Err = ();
             #[inline(always)]
             fn from_str(text: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(text) {
+                return match TagItems::check(text) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
                     Err(error) => Err(error),
                 };
@@ -3140,7 +4468,7 @@ mod tag {
             type Error = ();
             #[inline(always)]
             fn try_from(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match TagItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -3150,7 +4478,7 @@ mod tag {
             type Error = ();
             #[inline(always)]
             fn try_from(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match TagItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -3165,16 +4493,49 @@ mod tag {
                 return core::fmt::Display::fmt(self.0.as_str(), formatter);
             }
         }
+        impl typekin::proof::TextKin for Tag {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<Tag>::new(
+                    typekin::proof::TextOwner::String,
+                )
+                .with_length(1u64, 8u64)
+                .with_declaration(14044575622528162972u64)
+                .vouched()
+            };
+        }
         impl Tag {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            pub const TEXT_LENGTH: (u64, u64) = (1u64, 8u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            pub const TEXT_OWNER: u8 = 0u8;
+            #[doc(hidden)]
+            pub const __TYPEKIN: TagItems = TagItems;
         }
-        impl typekin::rt::proof::Published for Tag {
-            type Trust = typekin::rt::proof::VouchedBy<Self>;
+        impl TagItems {
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal(
+                &self,
+                value: &'static str,
+            ) -> Option<TagLiteral> {
+                return if 1u64 <= value.len() as u64
+                    && value.len() as u64 <= 8u64
+                {
+                    Some(TagLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn literal_proven(
+                &self,
+                proof: TagLiteral,
+            ) -> Tag {
+                debug_assert!(
+                    self::TagItems::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return Tag(<String as From<&str>>::from(proof.0));
+            }
         }
-        unsafe impl typekin::rt::proof::Vouched for Tag {}
     };
 }
 #[allow(unused_imports)]
@@ -3214,6 +4575,12 @@ mod perm {
     #[repr(transparent)]
     pub(super) struct PermValue(u8);
 
+    #[doc(hidden)]
+    pub struct PermValueItems;
+
+    #[doc(hidden)]
+    pub struct PermItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -3227,12 +4594,7 @@ mod perm {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        use typekin::rt::{
-            FlagEnum as _,
-            FlagEnumNonConst as _,
-            FlagSet as _,
-            FlagSetNonConst as _,
-        };
+        use typekin::rt::FlagEnum as _;
         const KNOWN: u8 =
             0 as u8 | Perm::Read as u8 | Perm::Write as u8 | Perm::Exec as u8;
         typekin::rt::assert_layout::<PermValue, u8>();
@@ -3276,6 +4638,176 @@ mod perm {
             type BitXor = typekin::rt::DefaultBody;
         }
         impl PermValue {
+            pub const BITS: u32 = u8::BITS;
+        }
+        impl PermValue {
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_ones(self) -> u32 {
+                return Self::raw(self).count_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_zeros(self) -> u32 {
+                return Self::raw(self).count_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_zeros(self) -> u32 {
+                return Self::raw(self).leading_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_zeros(self) -> u32 {
+                return Self::raw(self).trailing_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_ones(self) -> u32 {
+                return Self::raw(self).leading_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_ones(self) -> u32 {
+                return Self::raw(self).trailing_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isqrt(self) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).isqrt(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_power_of_two(self) -> bool {
+                return Self::raw(self).is_power_of_two();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn highest_one(self) -> Option<u32> {
+                return Self::raw(self).highest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn lowest_one(self) -> Option<u32> {
+                return Self::raw(self).lowest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog(
+                self,
+                base: Self,
+            ) -> u32 {
+                return Self::raw(self).ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog2(self) -> u32 {
+                return Self::raw(self).ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog10(self) -> u32 {
+                return Self::raw(self).ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog(
+                self,
+                base: Self,
+            ) -> Option<u32> {
+                return Self::raw(self).checked_ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog2(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog10(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn rotate_left(
+                self,
+                n: u32,
+            ) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn rotate_right(
+                self,
+                n: u32,
+            ) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn swap_bytes(self) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn reverse_bits(self) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn isolate_highest_one(self) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).isolate_highest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn isolate_lowest_one(self) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).isolate_lowest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).unbounded_shl(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return PermValueItems::result_or_panic(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+        }
+        impl PermValue {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> PermValue
@@ -3296,12 +4828,67 @@ mod perm {
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u8) -> PermValue {
-                return Self::_or_panic(it);
+                return PermValueItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
                 return self.0;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_usize(self) -> usize {
+                return Self::raw(self) as usize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_isize(self) -> isize {
+                return Self::raw(self) as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u8(self) -> u8 {
+                return Self::raw(self) as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u16(self) -> u16 {
+                return Self::raw(self) as u16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u32(self) -> u32 {
+                return Self::raw(self) as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u64(self) -> u64 {
+                return Self::raw(self) as u64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u128(self) -> u128 {
+                return Self::raw(self) as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i16(self) -> i16 {
+                return Self::raw(self) as i16;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i32(self) -> i32 {
+                return Self::raw(self) as i32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i64(self) -> i64 {
+                return Self::raw(self) as i64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i128(self) -> i128 {
+                return Self::raw(self) as i128;
             }
             #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
@@ -3356,24 +4943,19 @@ mod perm {
             }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return Ok(Self::_or_panic(it));
+                return Ok(PermValueItems::or_panic(it));
+            }
+        }
+        impl PermValueItems {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: u8) -> PermValue {
+                return PermValue(it);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u8) -> Self {
-                return Self(it);
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 255u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = Some([true; 256]);
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u8) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn result_or_panic(value: u8) -> PermValue {
+                return PermValue(value);
             }
         }
         impl PermValue {
@@ -3382,6 +4964,15 @@ mod perm {
             pub const fn byte0(self) -> u8 {
                 return (Self::raw(self) >> 8 * 0usize & 0xFF as u8) as u8;
             }
+        }
+        impl typekin::proof::IntKin for PermValue {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_table(&[true; 256])
+                    .with_extremes(Self(u8::MIN), Self(u8::MAX), "")
+                    .with_declaration(5506781018415847341u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<u8> for PermValue {
             #[inline(always)]
@@ -3684,7 +5275,7 @@ mod perm {
                 "PermValue: text not Perm names and hex bits";
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
-                return Ok(Self::_or_panic(it));
+                return Ok(PermValueItems::or_panic(it));
             }
             #[inline(always)]
             fn raw(self) -> u8 {
@@ -3694,16 +5285,12 @@ mod perm {
         impl typekin::rt::Construct for PermValue {
             #[inline(always)]
             fn construct(it: u8) -> Self {
-                return Self::_or_panic(it);
+                return PermValueItems::or_panic(it);
             }
         }
         impl typekin::rt::TypekinCore for PermValue {
             type Operations = typekin::rt::UnsignedBitOps;
         }
-        impl typekin::rt::proof::Published for PermValue {
-            type Trust = typekin::rt::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::rt::proof::Vouched for PermValue {}
         impl typekin::rt::Aspects for PermValue {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
@@ -3714,11 +5301,242 @@ mod perm {
         }
         impl PermValue {
             #[allow(non_upper_case_globals)]
-            pub const Read: Self = Self::_or_panic(Perm::Read as u8);
+            pub const Read: Self = PermValueItems::or_panic(Perm::Read as u8);
             #[allow(non_upper_case_globals)]
-            pub const Write: Self = Self::_or_panic(Perm::Write as u8);
+            pub const Write: Self = PermValueItems::or_panic(Perm::Write as u8);
             #[allow(non_upper_case_globals)]
-            pub const Exec: Self = Self::_or_panic(Perm::Exec as u8);
+            pub const Exec: Self = PermValueItems::or_panic(Perm::Exec as u8);
+            #[must_use]
+            #[inline(always)]
+            pub const fn bits(self) -> u8 {
+                return PermValue::raw(self);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_bits_retain(bits: u8) -> Self {
+                return PermValueItems::or_panic(bits);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn empty() -> Self {
+                return Self::from_bits_retain(0);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn all() -> Self {
+                return Self::from_bits_retain(KNOWN);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn all_unknown() -> Self {
+                return Self::from_bits_retain(!KNOWN);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn known_bits(self) -> u8 {
+                return self.bits() & KNOWN;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn unknown_bits(self) -> u8 {
+                return self.bits() & !KNOWN;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_known_bits(self) -> Self {
+                return Self::from_bits_retain(self.known_bits());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_unknown_bits(self) -> Self {
+                return Self::from_bits_retain(self.unknown_bits());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn contains_unknown_bits(self) -> bool {
+                return self.unknown_bits() != 0;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_bits(bits: u8) -> Option<Self> {
+                return if bits & !KNOWN != 0 {
+                    None
+                }
+                else {
+                    Some(Self::from_bits_retain(bits))
+                };
+            }
+            #[inline(always)]
+            pub const fn try_as_known_bits_only(self) -> Result<Self, Self> {
+                return if self.contains_unknown_bits() {
+                    Err(self)
+                }
+                else {
+                    Ok(self)
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_bits_truncate(bits: u8) -> Self {
+                return Self::from_bits_retain(bits & KNOWN);
+            }
+            #[inline(always)]
+            pub const fn into_flag(self) -> Result<Perm, Self> {
+                let items = Perm::items();
+                let max = items.len();
+                let mut i = 0;
+                while i < max {
+                    let flag = items[i];
+                    if flag.raw() == self.bits() {
+                        return Ok(flag);
+                    }
+                    i += 1;
+                }
+                return Err(self);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_empty(self) -> bool {
+                return self.bits() == 0;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_all(self) -> bool {
+                return self.bits() & KNOWN == KNOWN;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_exactly_all_known_bits(self) -> bool {
+                return self.bits() == KNOWN;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn intersects(
+                self,
+                that: Self,
+            ) -> bool {
+                return self.bits() & that.bits() != 0;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn contains_all(
+                self,
+                that: Self,
+            ) -> bool {
+                return self.bits() & that.bits() == that.bits();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn truncated(self) -> Self {
+                return Self::from_bits_retain(self.known_bits());
+            }
+            #[inline(always)]
+            pub const fn truncate(&mut self) {
+                *self = self.truncated();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn inserted(
+                self,
+                that: Self,
+            ) -> Self {
+                return Self::from_bits_retain(self.bits() | that.bits());
+            }
+            #[inline(always)]
+            pub const fn insert(
+                &mut self,
+                that: Self,
+            ) {
+                *self = self.inserted(that);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn removed(
+                self,
+                that: Self,
+            ) -> Self {
+                return Self::from_bits_retain(self.bits() & !that.bits());
+            }
+            #[inline(always)]
+            pub const fn remove(
+                &mut self,
+                that: Self,
+            ) {
+                *self = self.removed(that);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn toggled(
+                self,
+                that: Self,
+            ) -> Self {
+                return Self::from_bits_retain(self.bits() ^ that.bits());
+            }
+            #[inline(always)]
+            pub const fn toggle(
+                &mut self,
+                that: Self,
+            ) {
+                *self = self.toggled(that);
+            }
+            #[inline(always)]
+            pub const fn set(
+                &mut self,
+                that: Self,
+                value: bool,
+            ) {
+                if value {
+                    self.insert(that);
+                }
+                else {
+                    self.remove(that);
+                }
+            }
+            #[inline(always)]
+            pub const fn clear(&mut self) {
+                *self = Self::empty();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn intersection(
+                self,
+                that: Self,
+            ) -> Self {
+                return Self::from_bits_retain(self.bits() & that.bits());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn union(
+                self,
+                that: Self,
+            ) -> Self {
+                return self.inserted(that);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn difference(
+                self,
+                that: Self,
+            ) -> Self {
+                return self.removed(that);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn symmetric_difference(
+                self,
+                that: Self,
+            ) -> Self {
+                return self.toggled(that);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn complemented(self) -> Self {
+                return Self::from_bits_retain(!self.bits() & KNOWN);
+            }
+            #[inline(always)]
+            pub const fn complement(&mut self) {
+                *self = self.complemented();
+            }
         }
         impl From<Perm> for PermValue {
             #[inline(always)]
@@ -3731,6 +5549,75 @@ mod perm {
             #[inline(always)]
             fn not(self) -> Self::Output {
                 return self.complemented();
+            }
+        }
+        impl Perm {
+            #[must_use]
+            #[inline(always)]
+            pub const fn name(self) -> &'static str {
+                return match self {
+                    Perm::Read => "Read",
+                    Perm::Write => "Write",
+                    Perm::Exec => "Exec",
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn items() -> &'static [Self] {
+                const ITEMS: &'static [Perm] = &[
+                    Perm::Read,
+                    Perm::Write,
+                    Perm::Exec,
+                ];
+                return ITEMS;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn raw(self) -> u8 {
+                return self as u8;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_value(self) -> PermValue {
+                return PermValue::from_bits_retain(self.raw());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn all() -> PermValue {
+                return PermValue::from_bits_retain(KNOWN);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn inserted(
+                self,
+                that: Self,
+            ) -> PermValue {
+                return self.into_value().inserted(that.into_value());
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_bits_retain(bits: u8) -> PermValue {
+                return PermValue::from_bits_retain(bits);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn empty() -> PermValue {
+                return PermValue::empty();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn all_unknown() -> PermValue {
+                return PermValue::from_bits_retain(!KNOWN);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_bits(bits: u8) -> Option<PermValue> {
+                return PermValue::from_bits(bits);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_bits_truncate(bits: u8) -> PermValue {
+                return PermValue::from_bits_truncate(bits);
             }
         }
         impl core::fmt::Display for Perm {
@@ -3856,20 +5743,11 @@ mod perm {
             type Value = PermValue;
             #[inline(always)]
             fn name(self) -> &'static str {
-                return match self {
-                    Perm::Read => "Read",
-                    Perm::Write => "Write",
-                    Perm::Exec => "Exec",
-                };
+                return Self::name(self);
             }
             #[inline(always)]
             fn items() -> &'static [Self] {
-                const ITEMS: &'static [Perm] = &[
-                    Perm::Read,
-                    Perm::Write,
-                    Perm::Exec,
-                ];
-                return ITEMS;
+                return Self::items();
             }
             #[inline(always)]
             fn from_name(name: &str) -> Option<Self> {
@@ -3882,7 +5760,7 @@ mod perm {
             }
             #[inline(always)]
             fn raw(self) -> u8 {
-                return self as u8;
+                return Self::raw(self);
             }
             const FAILURE_FLAG_NAME: &'static str = "Perm: unknown flag name";
             const FAILURE_FLAG_VALUE: &'static str = "Perm: unknown flag value";
@@ -3972,6 +5850,9 @@ mod frame {
     pub(super) struct FrameValues {
         pub(crate) on: bool,
     }
+    #[doc(hidden)]
+    pub struct FrameItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -3994,26 +5875,28 @@ mod frame {
             pub const fn raw(self) -> u8 {
                 return self.0;
             }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u8) -> bool {
-                return typekin_packed_valid(value);
-            }
             #[inline(always)]
             pub const fn try_make(it: u8) -> Result<Self, u8> {
-                return if typekin_packed_valid(it) {
+                return if FrameItems::fields_valid(it) {
                     Ok(Self(it))
                 }
                 else {
                     Err(it)
                 };
             }
+        }
+        impl FrameItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u8) -> bool {
+                return FrameItems::fields_valid(value);
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u8) -> Self {
-                return if typekin_packed_valid(it) {
-                    Self(it)
+            pub(self) fn or_panic(it: u8) -> Frame {
+                return if FrameItems::fields_valid(it) {
+                    Frame(it)
                 }
                 else {
                     core::panic!(
@@ -4021,32 +5904,29 @@ mod frame {
                     )
                 };
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 1u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
+        }
+        impl typekin::proof::IntKin for Frame {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 0u128, false, 1u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = FrameItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_declaration(12835024685248607683u64);
+                unsafe { domain.vouched() }
             };
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u8) -> Option<Self> {
-                return if typekin_packed_valid(value) {
-                    Some(Self(value))
-                }
-                else {
-                    None
-                };
-            }
         }
         impl core::hash::Hash for Frame {
             #[inline(always)]
@@ -4074,7 +5954,7 @@ mod frame {
             const FAILURE_SYNTAX: &'static str = "Frame: text not a u8";
             #[inline(always)]
             fn try_construct(it: u8) -> Result<Self, u8> {
-                return if typekin_packed_valid(it) {
+                return if FrameItems::fields_valid(it) {
                     Ok(Self(it))
                 }
                 else {
@@ -4086,17 +5966,15 @@ mod frame {
                 return self.0;
             }
         }
-        impl typekin::rt::proof::Published for Frame {
-            type Trust = typekin::rt::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::rt::proof::Vouched for Frame {}
-        #[must_use]
-        #[inline(always)]
-        const fn typekin_packed_valid(raw: u8) -> bool {
-            if raw & 0xfe != 0 {
-                return false;
+        impl FrameItems {
+            #[must_use]
+            #[inline(always)]
+            const fn fields_valid(raw: u8) -> bool {
+                if raw & 0xfe != 0 {
+                    return false;
+                }
+                return true;
             }
-            return true;
         }
         impl Frame {
             #[must_use]
@@ -4104,7 +5982,7 @@ mod frame {
             pub const fn make(values: FrameValues) -> Self {
                 let raw: u8 = (values.on as u8) << 0;
                 debug_assert!(
-                    typekin_packed_valid(raw),
+                    self::FrameItems::fields_valid(raw),
                     "typekin packed record invariant violated",
                 );
                 return Self(raw);
@@ -4128,7 +6006,7 @@ mod frame {
             ) -> Self {
                 let raw: u8 = self.0 & 0xfe | (on as u8) << 0;
                 debug_assert!(
-                    typekin_packed_valid(raw),
+                    self::FrameItems::fields_valid(raw),
                     "typekin packed record invariant violated",
                 );
                 return Self(raw);

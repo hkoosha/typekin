@@ -34,10 +34,10 @@ expresses something an overlay does not.
   turns off (the list and what each impl does: ADR 0019). A trait flag holds the trait's inherent functions: `into` is
   `From<Self> for P` and every `into_*`, `try_into` is `TryFrom<Self> for P` and every `try_into_*` (ADR 0018).
 
-- **The `rt` flag is on by default** (revised 2026-12-17; ADR 0041). Like the derives, it is a flag
-  `without` turns off: `without = rt` selects the self-sufficient expansion, and `with = rt` states the default. It
-  moves groups, never removes them: a group the runtime provides keeps its flag, and a runtime trait brings all its
-  methods (ADR 0038). Before the revision `rt` was off by default and `with = rt` opted in.
+- **The `rt` flag is on by default** (revised 2026-12-17; ADR 0041). Like the derives, it is a flag `without` turns off:
+  `without = rt` selects the self-sufficient expansion, and `with = rt` states the default. It moves groups, never
+  removes them: a group the runtime provides keeps its flag, and a runtime trait brings all its methods (ADR 0038).
+  Before the revision `rt` was off by default and `with = rt` opted in.
 
 - **Single items have no switch.** `of`, `try_of`, `make`, `try_make`, `_or_panic`, `raw` and the layout assertions
   exist wherever the type has them (ADR 0018); no flag names one. A caller trims the API by overlay (`nominal`, `limit`,
@@ -239,8 +239,8 @@ current.
 - **`copy` and `clone` as opt-out flags on integral and float, so a caller can supply or drop each one** (the item
   deriving them beside `without = [clone, copy]`; superseded 2026-12-17). Generated code needs `Copy` (it reads
   `Self::raw(*self)`, a `Rel` friend's `Copy` is asserted, a packed values struct derives it), so turning it off broke
-  code typekin generates, and with the item in the hidden module there is no supported way to supply it. Both are
-  always typekin's (ADR 0019), as on bitflag and packed.
+  code typekin generates, and with the item in the hidden module there is no supported way to supply it. Both are always
+  typekin's (ADR 0019), as on bitflag and packed.
 - **Never generating `#[repr(transparent)]`.** It breaks the default layout contract.
 - **Parsing and reconciling a caller `repr` beside typekin's.** Extra policy, conflicts and edge cases; typekin writes
   the `repr`.

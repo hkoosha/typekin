@@ -15,6 +15,9 @@ mod port {
     )]
     pub(super) struct Port(u16);
 
+    #[doc(hidden)]
+    pub struct PortItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -28,83 +31,42 @@ mod port {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Port>() == size_of::<u16>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Port>() == align_of::<u16>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_port(self) -> u16;
+        typekin::rt::assert_layout::<Port, u16>();
+        pub struct Token;
+
+        impl typekin::rt::Grant<(Token, Self)> for Port {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            fn make(self) -> Port
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_port(self);
-                return Port::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Port, u16>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_port(self);
-                return Port::_try_make(raw);
-            }
+        impl typekin::rt::Grant<(Token, u16)> for Port {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Seal for Port {
-            #[inline(always)]
-            fn conv_port(self) -> u16 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Port {}
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_port(self) -> u16 {
-                return self as u16;
-            }
-        }
-        impl Make for u16 {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_port(self) -> u16 {
-                return self as u16;
-            }
-        }
-        impl Make for u8 {}
-        #[cfg(target_pointer_width = "16")]
-        impl Seal for usize {
-            #[inline(always)]
-            fn conv_port(self) -> u16 {
-                return self as u16;
-            }
+        impl typekin::rt::Grant<(Token, u8)> for Port {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(target_pointer_width = "16")]
-        impl Make for usize {}
+        impl typekin::rt::Grant<(Token, usize)> for Port {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        }
         impl Port {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> Port
             where
-                T: Make,
+                T: typekin::rt::Make<Port, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Port, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Port, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Port, Token>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u16) -> Port {
-                return Self::_or_panic(it);
+                return PortItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -113,29 +75,23 @@ mod port {
             }
             #[inline(always)]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(it));
+                return Ok(PortItems::or_panic(it));
             }
+        }
+        impl PortItems {
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u16) -> Self {
-                return Self(it);
+            pub(self) const fn or_panic(it: u16) -> Port {
+                return Port(it);
             }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u16::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 65535u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u16) -> Option<Self> {
-                return Some(Self(value));
-            }
+        }
+        impl typekin::proof::IntKin for Port {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                    .with_extremes(Self(u16::MIN), Self(u16::MAX), "")
+                    .with_declaration(4295581389822167235u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::fmt::Debug for Port {
             #[inline(always)]
@@ -167,10 +123,33 @@ mod port {
                 return core::fmt::Display::fmt(&raw, f);
             }
         }
-        impl typekin::proof::Published for Port {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Port {
+            type Raw = u16;
+            type Error = u16;
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str = "Port: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "Port: operation result rejected";
+            const FAILURE_MAP: &'static str = "Port: map result rejected";
+            const FAILURE_OVERFLOW: &'static str = "Port: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Port: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Port: text not a u16";
+            #[inline(always)]
+            fn try_construct(it: u16) -> Result<Self, u16> {
+                return Ok(PortItems::or_panic(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> u16 {
+                return self.0;
+            }
         }
-        unsafe impl typekin::proof::Vouched for Port {}
+        impl typekin::rt::Construct for Port {
+            #[inline(always)]
+            fn construct(it: u16) -> Self {
+                return PortItems::or_panic(it);
+            }
+        }
     };
 }
 #[allow(unused_imports)]
@@ -187,6 +166,9 @@ mod echo_id {
     )]
     pub(super) struct EchoId(u16);
 
+    #[doc(hidden)]
+    pub struct EchoIdItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -200,83 +182,44 @@ mod echo_id {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<EchoId>() == size_of::<u16>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<EchoId>() == align_of::<u16>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_echo_id(self) -> u16;
+        typekin::rt::assert_layout::<EchoId, u16>();
+        pub struct Token;
+
+        impl typekin::rt::Grant<(Token, Self)> for EchoId {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            fn make(self) -> EchoId
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_echo_id(self);
-                return EchoId::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<EchoId, u16>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_echo_id(self);
-                return EchoId::_try_make(raw);
-            }
+        impl typekin::rt::Grant<(Token, u16)> for EchoId {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl Seal for EchoId {
-            #[inline(always)]
-            fn conv_echo_id(self) -> u16 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for EchoId {}
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_echo_id(self) -> u16 {
-                return self as u16;
-            }
-        }
-        impl Make for u16 {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_echo_id(self) -> u16 {
-                return self as u16;
-            }
-        }
-        impl Make for u8 {}
-        #[cfg(target_pointer_width = "16")]
-        impl Seal for usize {
-            #[inline(always)]
-            fn conv_echo_id(self) -> u16 {
-                return self as u16;
-            }
+        impl typekin::rt::Grant<(Token, u8)> for EchoId {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(target_pointer_width = "16")]
-        impl Make for usize {}
+        impl typekin::rt::Grant<(Token, usize)> for EchoId {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        }
         impl EchoId {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> EchoId
             where
-                T: Make,
+                T: typekin::rt::Make<EchoId, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<EchoId, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<EchoId, u16>
             where
-                T: Make,
+                T: typekin::rt::TryMake<EchoId, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<EchoId, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u16) -> EchoId {
-                return Self::_or_panic(it);
+                return EchoIdItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -285,29 +228,23 @@ mod echo_id {
             }
             #[inline(always)]
             pub const fn try_make(it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(it));
+                return Ok(EchoIdItems::or_panic(it));
             }
+        }
+        impl EchoIdItems {
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u16) -> Self {
-                return Self(it);
+            pub(self) const fn or_panic(it: u16) -> EchoId {
+                return EchoId(it);
             }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: u16) -> Result<Self, u16> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u16::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 65535u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u16) -> Option<Self> {
-                return Some(Self(value));
-            }
+        }
+        impl typekin::proof::IntKin for EchoId {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u16::BITS)
+                    .with_extremes(Self(u16::MIN), Self(u16::MAX), "")
+                    .with_declaration(533457084692602290u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::fmt::Debug for EchoId {
             #[inline(always)]
@@ -329,10 +266,34 @@ mod echo_id {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl typekin::proof::Published for EchoId {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for EchoId {
+            type Raw = u16;
+            type Error = u16;
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str = "EchoId: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "EchoId: operation result rejected";
+            const FAILURE_MAP: &'static str = "EchoId: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "EchoId: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "EchoId: division by zero";
+            const FAILURE_SYNTAX: &'static str = "EchoId: text not a u16";
+            #[inline(always)]
+            fn try_construct(it: u16) -> Result<Self, u16> {
+                return Ok(EchoIdItems::or_panic(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> u16 {
+                return self.0;
+            }
         }
-        unsafe impl typekin::proof::Vouched for EchoId {}
+        impl typekin::rt::Construct for EchoId {
+            #[inline(always)]
+            fn construct(it: u16) -> Self {
+                return EchoIdItems::or_panic(it);
+            }
+        }
     };
 }
 #[allow(unused_imports)]
@@ -350,6 +311,9 @@ mod header_words {
     #[doc = " An IPv4 IHL or TCP data offset: a header length in 32-bit words."]
     #[doc = "\n\ndomain = `5..=15`, storage = `#[repr(u8)]` enum"]
     pub(super) struct HeaderWords(HeaderWordsStorage);
+
+    #[doc(hidden)]
+    pub struct HeaderWordsItems;
 
     #[doc(hidden)]
     #[allow(dead_code)]
@@ -376,7 +340,7 @@ mod header_words {
     impl HeaderWordsStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (5 <= raw) & (raw <= 15) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -389,53 +353,33 @@ mod header_words {
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]
-                    let value = match HeaderWords::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_1155c682096456e2();
+                    #[allow(clippy::redundant_pattern)]let value = match HeaderWords::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            const _: () =  ::core::assert!(<HeaderWords as ::typekin::proof::IntKin> ::DOMAIN.declaration()==1249122733470799586u64);
                             value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "HeaderWords: literal not in 5..=15: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("HeaderWords: literal not in 5..=15: ", ::core::stringify!($value)),),
                     };
                     value
                 }
             }
         };
-        ($value: expr) => {{
-            const TYPEKIN_LIT_1155C682096456E2: HeaderWords = {
-                #[allow(clippy::redundant_pattern)]
-                let value = match HeaderWords::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_1155c682096456e2();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "HeaderWords: literal not in 5..=15: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
+        ($value: expr) => {
+            {
+                const TYPEKIN_LIT_1155C682096456E2: HeaderWords = {
+                    #[allow(clippy::redundant_pattern)]let value = match HeaderWords::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            const _: () =  ::core::assert!(<HeaderWords as ::typekin::proof::IntKin> ::DOMAIN.declaration()==1249122733470799586u64);
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("HeaderWords: literal not in 5..=15: ", ::core::stringify!($value)),),
+                    };
+                    value
                 };
-                value
-            };
-            TYPEKIN_LIT_1155C682096456E2
-        }};
+                TYPEKIN_LIT_1155C682096456E2
+            }
+        };
     }
     #[allow(unused_imports)]
     pub(crate) use header_words;
-    #[allow(clippy::multiple_bound_locations)]
-    impl HeaderWords {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_1155c682096456e2(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -449,107 +393,71 @@ mod header_words {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<HeaderWords>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<HeaderWords>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_header_words(self) -> u8;
+        typekin::rt::assert_layout::<HeaderWords, u8>();
+        pub struct Token;
+
+        impl typekin::rt::Grant<(Token, Self)> for HeaderWords {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> HeaderWords
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_header_words(self);
-                return HeaderWords::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<HeaderWords, u8>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_header_words(self);
-                return HeaderWords::_try_make(raw);
-            }
-        }
-        impl Seal for HeaderWords {
-            #[inline(always)]
-            fn conv_header_words(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for HeaderWords {}
         impl HeaderWords {
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn of<T>(it: T) -> HeaderWords
             where
-                T: Make,
+                T: typekin::rt::Make<HeaderWords, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<HeaderWords, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<HeaderWords, u8>
             where
-                T: Make,
+                T: typekin::rt::TryMake<HeaderWords, Token>,
             {
-                return <T as Make>::try_make(it);
+                return<T as typekin::rt::TryMake<HeaderWords, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u8 {
                 return self.0 as u8;
             }
+            #[inline(always)]
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if (it >= 5) & (it <= 15) {
+                    if let Some(value) = HeaderWordsStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl HeaderWordsItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: u8) -> bool {
                 return (value >= 5) & (value <= 15);
             }
-            #[inline(always)]
-            pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if (it >= 5) & (it <= 15) {
-                    if let Some(value) = HeaderWordsStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u8) -> Self {
+            pub(self) fn or_panic(it: u8) -> HeaderWords {
                 if (it >= 5) & (it <= 15) {
-                    if let Some(value) = HeaderWordsStorage::typekin_store(it) {
-                        return Self(value);
+                    if let Some(value) = HeaderWordsStorage::store(it) {
+                        return HeaderWords(value);
                     }
                 }
                 core::panic!("HeaderWords: value not in 5..=15")
-            }
-            #[inline(always)]
-            pub(self) fn _try_make(it: u8) -> Result<Self, u8> {
-                if (it >= 5) & (it <= 15) {
-                    if let Some(value) = HeaderWordsStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
             }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u8) -> Self {
+            pub(self) const fn proven(raw: u8) -> HeaderWords {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::HeaderWordsItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self(match HeaderWordsStorage::typekin_store(raw) {
+                return HeaderWords(match HeaderWordsStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!(
@@ -558,35 +466,32 @@ mod header_words {
                     }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 5u128, false, 15u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
-            };
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
-                if (value >= 5) & (value <= 15) {
-                    if let Some(value) =
-                        HeaderWordsStorage::typekin_store(value)
-                    {
-                        return Some(Self(value));
+        }
+        impl typekin::proof::IntKin for HeaderWords {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).with_form(typekin::proof::Form::new(1u128, &[(0u128, false, 5u128, false, 15u128)])).with_table(&const {
+                    let mut table = [false;
+                    256];
+                    let mut index = 0;
+                    while index<256 {
+                        let value: u8 = index as u8;
+                        table[index] = HeaderWordsItems::is_valid(value);
+                        index+=1;
                     }
-                }
-                return None;
-            }
+                    table
+                }).with_extremes(Self(match HeaderWordsStorage::store(5){
+                    Some(value) => value,
+                    None => {
+                        core::panic!("HeaderWords: value outside the stored range")
+                    }
+                }), Self(match HeaderWordsStorage::store(15){
+                    Some(value) => value,
+                    None => {
+                        core::panic!("HeaderWords: value outside the stored range")
+                    }
+                }), "5..=15").with_declaration(1249122733470799586u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl core::fmt::Debug for HeaderWords {
             #[inline(always)]
@@ -611,10 +516,35 @@ mod header_words {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl typekin::proof::Published for HeaderWords {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for HeaderWords {
+            type Raw = u8;
+            type Error = u8;
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str =
+                "HeaderWords: value not in 5..=15";
+            const FAILURE_RESULT: &'static str =
+                "HeaderWords: operation result not in 5..=15";
+            const FAILURE_MAP: &'static str =
+                "HeaderWords: map result not in 5..=15";
+            const FAILURE_OVERFLOW: &'static str =
+                "HeaderWords: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "HeaderWords: division by zero";
+            const FAILURE_SYNTAX: &'static str = "HeaderWords: text not a u8";
+            #[inline(always)]
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if (it >= 5) & (it <= 15) {
+                    if let Some(value) = HeaderWordsStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u8 {
+                return self.0 as u8;
+            }
         }
-        unsafe impl typekin::proof::Vouched for HeaderWords {}
     };
 }
 #[allow(unused_imports)]

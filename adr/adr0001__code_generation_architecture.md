@@ -30,13 +30,13 @@ order differed from site to site while being treated as public output.
 
 ### Crates and modules
 
-- **Four crates** (2026-12-17). `typekin` is the crate
-  users depend on: it re-exports every macro of `typekin-macros`, `typekin-proof` as `typekin::proof`, and, with its
-  `rt` feature (default on), `typekin-rt` as `typekin::rt`; `typekin::prelude` holds the runtime prelude and the three
-  `Kin` traits (ADR 0041). `typekin-macros` is the proc-macro crate with its tests and examples. `typekin-rt` holds the
-  runtime traits generated code implements (ADR 0038). `typekin-proof` (`no_std`, `nightly` for C1, versioned apart and
-  slowly) holds the domain types, the `IntKin`/`FloatKin`/`TextKin` traits, and the proof engines; every expansion mode
-  depends on it, at compile time only (ADR 0026).
+- **Four crates** (2026-12-17). `typekin` is the crate users depend on: it re-exports every macro of `typekin-macros`,
+  `typekin-proof` as `typekin::proof`, and, with its `rt` feature (default on), `typekin-rt` as `typekin::rt`;
+  `typekin::prelude` holds the runtime prelude and the three `Kin` traits (ADR 0041). `typekin-macros` is the proc-macro
+  crate with its tests and examples. `typekin-rt` holds the runtime traits generated code implements (ADR 0038).
+  `typekin-proof` (`no_std`, `nightly` for C1, versioned apart and slowly) holds the domain types, the
+  `IntKin`/`FloatKin`/`TextKin` traits, and the proof engines; every expansion mode depends on it, at compile time only
+  (ADR 0026).
 - **Engines compiled once.** The proof engines (the subset check, table walk, message builders, closure enumeration,
   rescale hull and map) are `const fn`s of `typekin-proof`: generated code calls them, and `typekin-macros` calls the
   same functions for its expansion-time decisions and unit sweeps. No engine text is emitted into an expansion or
@@ -143,11 +143,11 @@ iterate the tables; no per-site list or order array is kept beside one.
   generic parameters, so generic proof constants stay associated constants. Its bodies name the type `Type::<Args>`
   (turbofish, valid in type and expression position) where the type's own impls write `Self`.
 
-  Since the 2026-12-17 revision the carrier holds typekin's own helpers only, and the type's own
-  expansion names it directly: what other expansions read is the type's `IntKin`, `FloatKin`, or `TextKin` impl (ADR
-  0026), and the handle remains only for the C1 fallback, a text type with a literal macro outside `konst = nightly`,
-  whose `literal` and `literal_proven` other expansions reach through it. The literal guard becomes the domain's
-  declaration hash (ADR 0034).
+  Since the 2026-12-17 revision the carrier holds typekin's own helpers only, and the type's own expansion names it
+  directly: what other expansions read is the type's `IntKin`, `FloatKin`, or `TextKin` impl (ADR 0026), and the handle
+  remains only for the C1 fallback, a text type with a literal macro outside `konst = nightly`, whose `literal` and
+  `literal_proven` other expansions reach through it. The literal guard becomes the domain's declaration hash (ADR
+  0034).
 
 - **`with = human_readable`** opts a declaration into readable expansions. The spelling of typekin's own identifiers
   drops the reserved prefix where one remains (the hidden module, the names a taken name kept reserved), except the

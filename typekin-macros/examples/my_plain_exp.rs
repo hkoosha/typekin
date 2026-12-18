@@ -21,6 +21,9 @@ mod my_plain {
     #[derive_const(::core::cmp::Ord)]
     pub struct MyPlain(i64);
 
+    #[doc(hidden)]
+    pub struct MyPlainItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -50,7 +53,7 @@ mod my_plain {
                 Self: Sized,
             {
                 let raw = <Self as Seal>::conv_my_plain(self);
-                return MyPlain::_or_panic(raw);
+                return MyPlainItems::or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<MyPlain, i64>
@@ -58,7 +61,7 @@ mod my_plain {
                 Self: Sized,
             {
                 let raw = <Self as Seal>::conv_my_plain(self);
-                return MyPlain::_try_make(raw);
+                return MyPlainItems::try_make_friend(raw);
             }
         }
         const trait Math: [const] Seal {}
@@ -279,7 +282,7 @@ mod my_plain {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).isqrt());
+                return MyPlainItems::result_or_panic(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -336,7 +339,9 @@ mod my_plain {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return MyPlainItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -344,29 +349,35 @@ mod my_plain {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return MyPlainItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return MyPlainItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return MyPlainItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return MyPlainItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return MyPlainItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -376,7 +387,7 @@ mod my_plain {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyPlainItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -386,7 +397,7 @@ mod my_plain {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyPlainItems::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -394,7 +405,7 @@ mod my_plain {
             #[inline(always)]
             pub const fn checked_isqrt(self) -> Option<Self> {
                 return match Self::raw(self).checked_isqrt() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -416,44 +427,54 @@ mod my_plain {
             #[must_use]
             #[inline(always)]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return MyPlainItems::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return MyPlainItems::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(i64::from_be(Self::raw(value)));
+                return MyPlainItems::result_or_panic(i64::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(i64::from_le(Self::raw(value)));
+                return MyPlainItems::result_or_panic(i64::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<i64>()]) -> Self {
-                return Self::_result_or_panic(i64::from_ne_bytes(bytes));
+                return MyPlainItems::result_or_panic(i64::from_ne_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be_bytes(bytes: [u8; size_of::<i64>()]) -> Self {
-                return Self::_result_or_panic(i64::from_be_bytes(bytes));
+                return MyPlainItems::result_or_panic(i64::from_be_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le_bytes(bytes: [u8; size_of::<i64>()]) -> Self {
-                return Self::_result_or_panic(i64::from_le_bytes(bytes));
+                return MyPlainItems::result_or_panic(i64::from_le_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn abs(self) -> Self {
                 let it = Self::raw(self).abs();
-                return Self::_result_or_panic(it);
+                return MyPlainItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -472,7 +493,7 @@ mod my_plain {
             #[inline(always)]
             pub const fn signum(self) -> Self {
                 let it = Self::raw(self).signum();
-                return Self::_result_or_panic(it);
+                return MyPlainItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -481,7 +502,7 @@ mod my_plain {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyPlainItems::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -492,7 +513,7 @@ mod my_plain {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyPlainItems::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -514,7 +535,7 @@ mod my_plain {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -526,7 +547,7 @@ mod my_plain {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -537,7 +558,7 @@ mod my_plain {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -547,7 +568,7 @@ mod my_plain {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyPlainItems::result_or_panic(
                     Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
@@ -558,7 +579,7 @@ mod my_plain {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return MyPlainItems::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -569,7 +590,7 @@ mod my_plain {
             #[inline(always)]
             pub const fn checked_abs(self) -> Option<Self> {
                 return match Self::raw(self).checked_abs() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -636,7 +657,7 @@ mod my_plain {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -648,7 +669,7 @@ mod my_plain {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shr(rhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -657,7 +678,7 @@ mod my_plain {
             pub const fn checked_neg(self) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_neg() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -681,7 +702,7 @@ mod my_plain {
             #[must_use]
             #[inline(always)]
             pub const fn make(it: i64) -> MyPlain {
-                return Self::_or_panic(it);
+                return MyPlainItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -836,54 +857,41 @@ mod my_plain {
                     Err(())
                 };
             }
-            pub const MIN: Self = Self(i64::MIN);
-            pub const MAX: Self = Self(i64::MAX);
             #[inline(always)]
             pub const fn try_make(it: i64) -> Result<Self, i64> {
-                return Ok(Self::_or_panic(it));
+                return Ok(MyPlainItems::or_panic(it));
+            }
+        }
+        impl MyPlainItems {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: i64) -> MyPlain {
+                return MyPlain(it);
+            }
+            #[inline(always)]
+            pub(self) const fn try_make_friend(
+                it: i64
+            ) -> Result<MyPlain, i64> {
+                return Ok(MyPlainItems::or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: i64) -> Self {
-                return Self(it);
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: i64) -> Result<Self, i64> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (true, i64::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((
-                1u128,
-                &[
-                    (
-                        0u128,
-                        true,
-                        9223372036854775808u128,
-                        false,
-                        9223372036854775807u128,
-                    ),
-                ],
-            ));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: i64) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn result_or_panic(value: i64) -> MyPlain {
+                return MyPlain(value);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _result_or_panic(value: i64) -> Self {
-                return Self(value);
+            pub(self) const fn make(value: i64) -> Option<MyPlain> {
+                return Some(MyPlain(value));
             }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: i64) -> Option<Self> {
-                return Some(Self(value));
-            }
+        }
+        impl typekin::proof::IntKin for MyPlain {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(true, i64::BITS)
+                    .with_extremes(Self(i64::MIN), Self(i64::MAX), "")
+                    .with_declaration(5110497814803456454u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<i64> for MyPlain {
             #[inline(always)]
@@ -1040,7 +1048,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 let value = lhs + rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1052,7 +1060,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1092,7 +1100,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs + rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1104,7 +1112,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1147,7 +1155,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 let value = lhs - rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1159,7 +1167,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1199,7 +1207,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs - rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1211,7 +1219,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1254,7 +1262,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 let value = lhs * rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1266,7 +1274,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1306,7 +1314,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs * rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1318,7 +1326,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1361,7 +1369,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 let value = lhs / rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1373,7 +1381,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1413,7 +1421,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs / rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1425,7 +1433,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1468,7 +1476,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 let value = lhs % rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1480,7 +1488,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1520,7 +1528,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs % rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
             type Value = MyPlain;
@@ -1532,7 +1540,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value) => MyPlain::_make(value),
+                    Some(value) => MyPlainItems::make(value),
                     None => None,
                 };
             }
@@ -1574,7 +1582,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 let value = lhs & rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
         }
@@ -1610,7 +1618,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs & rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
         }
@@ -1649,7 +1657,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 let value = lhs | rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
         }
@@ -1685,7 +1693,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs | rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
         }
@@ -1724,7 +1732,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = MyPlain::raw(rhs);
                 let value = lhs ^ rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
         }
@@ -1760,7 +1768,7 @@ mod my_plain {
                 let lhs = MyPlain::raw(lhs);
                 let rhs = Seal::conv_my_plain(rhs);
                 let value = lhs ^ rhs;
-                let value = MyPlain::_or_panic(value);
+                let value = MyPlainItems::or_panic(value);
                 return value;
             }
         }
@@ -1799,7 +1807,7 @@ mod my_plain {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return MyPlainItems::or_panic(value);
             }
         }
         const impl core::ops::ShlAssign<u32> for MyPlain {
@@ -1822,7 +1830,7 @@ mod my_plain {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return MyPlainItems::or_panic(value);
             }
         }
         const impl core::ops::ShrAssign<u32> for MyPlain {
@@ -1842,7 +1850,7 @@ mod my_plain {
             fn neg(self) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = -lhs;
-                return Self::_or_panic(value);
+                return MyPlainItems::or_panic(value);
             }
         }
         const impl core::ops::Not for MyPlain {
@@ -1851,7 +1859,7 @@ mod my_plain {
             fn not(self) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = !lhs;
-                return Self::_or_panic(value);
+                return MyPlainItems::or_panic(value);
             }
         }
         impl core::fmt::Binary for MyPlain {
@@ -1950,10 +1958,6 @@ mod my_plain {
                 return Self::raw(*self) >= <i64 as Seal>::conv_my_plain(*rhs);
             }
         }
-        impl typekin::proof::Published for MyPlain {
-            type Trust = typekin::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::proof::Vouched for MyPlain {}
     };
 }
 #[allow(unused_imports)]

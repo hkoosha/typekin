@@ -57,10 +57,16 @@ mod seq_point {
     #[repr(transparent)]
     #[doc = " `point - point` is generated and gives an offset; `point + offset` has"]
     #[doc = " another output, so it is written by hand below."]
-    pub(super) struct SeqPoint<D: Direction>(u32, core::marker::PhantomData<D>);
+    pub(super) struct SeqPoint<D: super::Direction>(
+        u32,
+        core::marker::PhantomData<D>,
+    );
 
-    #[allow(unused_imports)]
-    use super::*;
+    #[doc(hidden)]
+    pub struct SeqPointItems<D: super::Direction>(
+        core::marker::PhantomData<fn() -> (core::marker::PhantomData<D>,)>,
+    );
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -73,7 +79,7 @@ mod seq_point {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
-    impl<D: Direction> Copy for SeqPoint<D> {}
+    impl<D: super::Direction> Copy for SeqPoint<D> {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -87,11 +93,11 @@ mod seq_point {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     #[allow(clippy::expl_impl_clone_on_copy)]
-    impl<D: Direction> Clone for SeqPoint<D> {
+    impl<D: super::Direction> Clone for SeqPoint<D> {
         #[inline(always)]
         fn clone(&self) -> Self {
             return {
-                let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
+                let () = SeqPointItems::<D>::LAYOUT_ASSERT;
                 Self(self.0, core::marker::PhantomData)
             };
         }
@@ -109,107 +115,64 @@ mod seq_point {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        impl<D: Direction> SeqPoint<D> {
-            const TYPEKIN_LAYOUT_ASSERT: () = {
-                if !(size_of::<SeqPoint<D>>() == size_of::<u32>()) {
-                    core::panic!("invalid integral storage size");
-                };
-                if !(align_of::<SeqPoint<D>>() == align_of::<u32>()) {
-                    core::panic!("invalid integral storage alignment");
-                };
+        impl<D: super::Direction> SeqPointItems<D> {
+            const LAYOUT_ASSERT: () = {
+                typekin::rt::assert_layout::<SeqPoint<D>, u32>();
             };
         }
-        trait Seal<D: Direction> {
-            fn conv_seq_point(self) -> u32;
+        pub struct Token;
+
+        impl<D: super::Direction> typekin::rt::Grant<(Token, Self)> for SeqPoint<D> {
+            type Rights = typekin::rt::Rights<true, true, true, false, true>;
         }
-        trait Make<D: Direction>: Seal<D> {
-            #[inline(always)]
-            fn make(self) -> SeqPoint<D>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal<D>>::conv_seq_point(self);
-                return <SeqPoint<D>>::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<SeqPoint<D>, u32>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal<D>>::conv_seq_point(self);
-                return <SeqPoint<D>>::_try_make(raw);
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, u16)> for SeqPoint<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Math<D: Direction>: Seal<D> {}
-        trait Rel<D: Direction>: Seal<D> {}
-        impl<D: Direction> Seal<D> for SeqPoint<D> {
-            #[inline(always)]
-            fn conv_seq_point(self) -> u32 {
-                return Self::raw(self);
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, u32)> for SeqPoint<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl<D: Direction> Make<D> for SeqPoint<D> {}
-        impl<D: Direction> Math<D> for SeqPoint<D> {}
-        impl<D: Direction> Rel<D> for SeqPoint<D> {}
-        impl<D: Direction> Seal<D> for u16 {
-            #[inline(always)]
-            fn conv_seq_point(self) -> u32 {
-                return self as u32;
-            }
-        }
-        impl<D: Direction> Make<D> for u16 {}
-        impl<D: Direction> Seal<D> for u32 {
-            #[inline(always)]
-            fn conv_seq_point(self) -> u32 {
-                return self as u32;
-            }
-        }
-        impl<D: Direction> Make<D> for u32 {}
-        impl<D: Direction> Seal<D> for u8 {
-            #[inline(always)]
-            fn conv_seq_point(self) -> u32 {
-                return self as u32;
-            }
-        }
-        impl<D: Direction> Make<D> for u8 {}
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> Seal<D> for usize {
-            #[inline(always)]
-            fn conv_seq_point(self) -> u32 {
-                return self as u32;
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, u8)> for SeqPoint<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> Make<D> for usize {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait SubRhs<D: Direction> {
-            type Output;
-            fn sub(
-                lhs: SeqPoint<D>,
-                rhs: Self,
-            ) -> Self::Output;
+        impl<D: super::Direction> typekin::rt::Grant<(Token, usize)> for SeqPoint<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl<D: Direction> SeqPoint<D> {
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplySub<W, Token>
+        {
+        }
+        impl<D: super::Direction> MathRhs<SeqPoint<D>> for SeqPoint<D> {}
+        impl<D: super::Direction, T> typekin::rt::MathSlots<T, Token> for SeqPoint<D>
+        where
+            T: typekin::rt::Math<SeqPoint<D>, Token>,
+        {
+            type Add = typekin::rt::Disabled;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::Disabled;
+            type Div = typekin::rt::Disabled;
+            type Rem = typekin::rt::Disabled;
+        }
+        impl<D: super::Direction> SeqPoint<D> {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> SeqPoint<D>
             where
-                T: Make<D>,
+                T: typekin::rt::Make<SeqPoint<D>, Token>,
             {
-                return <T as Make<D>>::make(it);
+                return <T as typekin::rt::Make<SeqPoint<D>, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<SeqPoint<D>, u32>
             where
-                T: Make<D>,
+                T: typekin::rt::TryMake<SeqPoint<D>, Token>,
             {
-                return <T as Make<D>>::try_make(it);
+                return<T as typekin::rt::TryMake<SeqPoint<D> , Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> SeqPoint<D> {
-                return Self::_or_panic(it);
+                return SeqPointItems::<D>::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -260,35 +223,6 @@ mod seq_point {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u32>
-            where
-                F: FnOnce(u32) -> u32,
-            {
-                let value = function(Self::raw(self));
-                return Ok({
-                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                });
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u32) -> u32,
-            {
-                let value = function(Self::raw(self));
-                return {
-                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                };
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -404,178 +338,161 @@ mod seq_point {
                 let half = (1 as u32) << u32::BITS - 1;
                 return difference != 0 && difference < half;
             }
-            pub const MIN: Self = {
-                let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
-                Self(u32::MIN, core::marker::PhantomData)
-            };
-            pub const MAX: Self = {
-                let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
-                Self(u32::MAX, core::marker::PhantomData)
-            };
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _or_panic(it: u32) -> Self {
-                return {
-                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(it, core::marker::PhantomData)
-                };
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967295u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u32) -> Option<Self> {
-                return Some({
-                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                });
+                return Ok(SeqPointItems::<D>::or_panic(it));
             }
         }
-        impl<D: Direction> AsRef<u32> for SeqPoint<D> {
+        impl<D: super::Direction> SeqPointItems<D> {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: u32) -> SeqPoint<D> {
+                return {
+                    let () = SeqPointItems::<D>::LAYOUT_ASSERT;
+                    SeqPoint::<D>(it, core::marker::PhantomData)
+                };
+            }
+        }
+        impl<D: super::Direction> typekin::proof::IntKin for SeqPoint<D> {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                    .with_extremes(
+                        {
+                            let () = SeqPointItems::<D>::LAYOUT_ASSERT;
+                            Self(u32::MIN, core::marker::PhantomData)
+                        },
+                        {
+                            let () = SeqPointItems::<D>::LAYOUT_ASSERT;
+                            Self(u32::MAX, core::marker::PhantomData)
+                        },
+                        "",
+                    )
+                    .with_declaration(4460828817182919031u64);
+                unsafe { domain.vouched() }
+            };
+        }
+        impl<D: super::Direction> AsRef<u32> for SeqPoint<D> {
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
                 return &self.0;
             }
         }
-        impl<D: Direction> core::str::FromStr for SeqPoint<D> {
+        impl<D: super::Direction> core::str::FromStr for SeqPoint<D> {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <u32 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value @ _) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok({
-                    let () = <SeqPoint<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                });
+                return typekin::rt::parse::<Self>(source).ok_or(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl<D: Direction> From<SeqPoint<D>> for usize {
+        impl<D: super::Direction> From<SeqPoint<D>> for usize {
             #[inline(always)]
             fn from(value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "64")]
-        impl<D: Direction> From<SeqPoint<D>> for isize {
+        impl<D: super::Direction> From<SeqPoint<D>> for isize {
             #[inline(always)]
             fn from(value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_isize(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqPoint<D>> for u32 {
+        impl<D: super::Direction> From<SeqPoint<D>> for u32 {
             #[inline(always)]
             fn from(value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_u32(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqPoint<D>> for u64 {
+        impl<D: super::Direction> From<SeqPoint<D>> for u64 {
             #[inline(always)]
             fn from(value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_u64(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqPoint<D>> for u128 {
+        impl<D: super::Direction> From<SeqPoint<D>> for u128 {
             #[inline(always)]
             fn from(value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_u128(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqPoint<D>> for i64 {
+        impl<D: super::Direction> From<SeqPoint<D>> for i64 {
             #[inline(always)]
             fn from(value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_i64(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqPoint<D>> for i128 {
+        impl<D: super::Direction> From<SeqPoint<D>> for i128 {
             #[inline(always)]
             fn from(value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_i128(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqPoint<D>> for f64 {
+        impl<D: super::Direction> From<SeqPoint<D>> for f64 {
             #[inline(always)]
             fn from(value: SeqPoint<D>) -> Self {
-                return <SeqPoint<D>>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> TryFrom<SeqPoint<D>> for usize {
+        impl<D: super::Direction> TryFrom<SeqPoint<D>> for usize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> TryFrom<SeqPoint<D>> for isize {
+        impl<D: super::Direction> TryFrom<SeqPoint<D>> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqPoint<D>> for u8 {
+        impl<D: super::Direction> TryFrom<SeqPoint<D>> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqPoint<D>> for u16 {
+        impl<D: super::Direction> TryFrom<SeqPoint<D>> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqPoint<D>> for i8 {
+        impl<D: super::Direction> TryFrom<SeqPoint<D>> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqPoint<D>> for i16 {
+        impl<D: super::Direction> TryFrom<SeqPoint<D>> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqPoint<D>> for i32 {
+        impl<D: super::Direction> TryFrom<SeqPoint<D>> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_i32(value);
+                return typekin::rt::TryIntoPrim::try_into_i32(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqPoint<D>> for f32 {
+        impl<D: super::Direction> TryFrom<SeqPoint<D>> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqPoint<D>) -> Result<Self, Self::Error> {
-                return <SeqPoint<D>>::try_into_f32(value);
+                return typekin::rt::TryIntoPrim::try_into_f32(value);
             }
         }
-        impl<D: Direction> core::fmt::Debug for SeqPoint<D> {
+        impl<D: super::Direction> core::fmt::Debug for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -584,7 +501,7 @@ mod seq_point {
                 return f.debug_tuple("SeqPoint").field(&self.0).finish();
             }
         }
-        impl<D: Direction> core::hash::Hash for SeqPoint<D> {
+        impl<D: super::Direction> core::hash::Hash for SeqPoint<D> {
             #[inline(always)]
             fn hash<H>(
                 &self,
@@ -595,34 +512,18 @@ mod seq_point {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl<D: Direction> Eq for SeqPoint<D> {}
-        impl<D: Direction, T> SubRhs<D> for T
-        where
-            T: Math<D> + Seal<D>,
-        {
-            type Output = SeqOffset<D>;
-            #[inline(always)]
-            fn sub(
-                lhs: SeqPoint<D>,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = <SeqPoint<D>>::raw(lhs);
-                let rhs = <T as Seal<D>>::conv_seq_point(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                return <SeqPoint<D>>::into_offset(value);
-            }
-        }
-        impl<D: Direction> core::ops::Sub<SeqPoint<D>> for SeqPoint<D> {
-            type Output = SeqOffset<D>;
+        impl<D: super::Direction> Eq for SeqPoint<D> {}
+        impl<D: super::Direction, T: MathRhs<Self>> core::ops::Sub<T> for SeqPoint<D> {
+            type Output = super::SeqOffset<D>;
             #[inline(always)]
             fn sub(
                 self,
-                rhs: SeqPoint<D>,
+                rhs: T,
             ) -> Self::Output {
-                return <SeqPoint<D> as SubRhs<D>>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl<D: Direction> core::fmt::Binary for SeqPoint<D> {
+        impl<D: super::Direction> core::fmt::Binary for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -632,7 +533,7 @@ mod seq_point {
                 return core::fmt::Binary::fmt(&raw, f);
             }
         }
-        impl<D: Direction> core::fmt::Octal for SeqPoint<D> {
+        impl<D: super::Direction> core::fmt::Octal for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -642,7 +543,7 @@ mod seq_point {
                 return core::fmt::Octal::fmt(&raw, f);
             }
         }
-        impl<D: Direction> core::fmt::LowerHex for SeqPoint<D> {
+        impl<D: super::Direction> core::fmt::LowerHex for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -652,7 +553,7 @@ mod seq_point {
                 return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction> core::fmt::UpperHex for SeqPoint<D> {
+        impl<D: super::Direction> core::fmt::UpperHex for SeqPoint<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -662,9 +563,9 @@ mod seq_point {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction> PartialEq<SeqPoint<D>> for SeqPoint<D>
+        impl<D: super::Direction> PartialEq<SeqPoint<D>> for SeqPoint<D>
         where
-            SeqPoint<D>: Seal<D> + Copy,
+            SeqPoint<D>: typekin::rt::Seal<SeqPoint<D>, Token> + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -672,14 +573,86 @@ mod seq_point {
                 rhs: &SeqPoint<D>,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <SeqPoint<D> as Seal<D>>::conv_seq_point(*rhs);
+                let rhs = <SeqPoint<D> as typekin::rt::Seal<
+                    SeqPoint<D>,
+                    Token,
+                >>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<D: Direction> typekin::proof::Published for SeqPoint<D> {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl<D: super::Direction> typekin::rt::Typekin for SeqPoint<D> {
+            type Raw = u32;
+            type Error = u32;
+            type Conversions = typekin::rt::conversions::U32;
+            const FAILURE_VALUE: &'static str = "SeqPoint: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "SeqPoint: operation result rejected";
+            const FAILURE_MAP: &'static str = "SeqPoint: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "SeqPoint: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "SeqPoint: division by zero";
+            const FAILURE_SYNTAX: &'static str = "SeqPoint: text not a u32";
+            #[inline(always)]
+            fn try_construct(it: u32) -> Result<Self, u32> {
+                return Ok(SeqPointItems::<D>::or_panic(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> u32 {
+                return self.0;
+            }
         }
-        unsafe impl<D: Direction> typekin::proof::Vouched for SeqPoint<D> {}
+        impl<D: super::Direction> typekin::rt::Construct for SeqPoint<D> {
+            #[inline(always)]
+            fn construct(it: u32) -> Self {
+                return SeqPointItems::<D>::or_panic(it);
+            }
+        }
+        impl<D: super::Direction> typekin::rt::TypekinCore for SeqPoint<D> {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        pub struct Producer;
+
+        impl<D: super::Direction> typekin::rt::Produce<SeqPoint<D>> for Producer {
+            type Out = super::SeqOffset<D>;
+            #[inline(always)]
+            fn produce(raw: u32) -> Result<super::SeqOffset<D>, u32> {
+                return Ok(<SeqPoint<D>>::into_offset(raw));
+            }
+        }
+        impl<D: super::Direction> typekin::rt::Aspects for SeqPoint<D> {
+            type Arith = typekin::rt::Wrapping;
+            type Level = typekin::rt::Panics;
+            type Produce = Producer;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -688,13 +661,16 @@ use seq_point::SeqPoint;
 #[doc(hidden)]
 mod seq_offset {
     #[repr(transparent)]
-    pub(super) struct SeqOffset<D: Direction>(
+    pub(super) struct SeqOffset<D: super::Direction>(
         i32,
         core::marker::PhantomData<D>,
     );
 
-    #[allow(unused_imports)]
-    use super::*;
+    #[doc(hidden)]
+    pub struct SeqOffsetItems<D: super::Direction>(
+        core::marker::PhantomData<fn() -> (core::marker::PhantomData<D>,)>,
+    );
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -707,7 +683,7 @@ mod seq_offset {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
-    impl<D: Direction> Copy for SeqOffset<D> {}
+    impl<D: super::Direction> Copy for SeqOffset<D> {}
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -721,11 +697,11 @@ mod seq_offset {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     #[allow(clippy::expl_impl_clone_on_copy)]
-    impl<D: Direction> Clone for SeqOffset<D> {
+    impl<D: super::Direction> Clone for SeqOffset<D> {
         #[inline(always)]
         fn clone(&self) -> Self {
             return {
-                let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
+                let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
                 Self(self.0, core::marker::PhantomData)
             };
         }
@@ -743,139 +719,75 @@ mod seq_offset {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        impl<D: Direction> SeqOffset<D> {
-            const TYPEKIN_LAYOUT_ASSERT: () = {
-                if !(size_of::<SeqOffset<D>>() == size_of::<i32>()) {
-                    core::panic!("invalid integral storage size");
-                };
-                if !(align_of::<SeqOffset<D>>() == align_of::<i32>()) {
-                    core::panic!("invalid integral storage alignment");
-                };
+        impl<D: super::Direction> SeqOffsetItems<D> {
+            const LAYOUT_ASSERT: () = {
+                typekin::rt::assert_layout::<SeqOffset<D>, i32>();
             };
         }
-        trait Seal<D: Direction> {
-            fn conv_seq_offset(self) -> i32;
+        pub struct Token;
+
+        impl<D: super::Direction> typekin::rt::Grant<(Token, Self)> for SeqOffset<D> {
+            type Rights = typekin::rt::Rights<true, true, true, false, true>;
         }
-        trait Make<D: Direction>: Seal<D> {
-            #[inline(always)]
-            fn make(self) -> SeqOffset<D>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal<D>>::conv_seq_offset(self);
-                return <SeqOffset<D>>::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<SeqOffset<D>, i32>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal<D>>::conv_seq_offset(self);
-                return <SeqOffset<D>>::_try_make(raw);
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, i16)> for SeqOffset<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Math<D: Direction>: Seal<D> {}
-        trait Rel<D: Direction>: Seal<D> {}
-        impl<D: Direction> Seal<D> for SeqOffset<D> {
-            #[inline(always)]
-            fn conv_seq_offset(self) -> i32 {
-                return Self::raw(self);
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, i32)> for SeqOffset<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl<D: Direction> Make<D> for SeqOffset<D> {}
-        impl<D: Direction> Math<D> for SeqOffset<D> {}
-        impl<D: Direction> Rel<D> for SeqOffset<D> {}
-        impl<D: Direction> Seal<D> for i16 {
-            #[inline(always)]
-            fn conv_seq_offset(self) -> i32 {
-                return self as i32;
-            }
-        }
-        impl<D: Direction> Make<D> for i16 {}
-        impl<D: Direction> Seal<D> for i32 {
-            #[inline(always)]
-            fn conv_seq_offset(self) -> i32 {
-                return self as i32;
-            }
-        }
-        impl<D: Direction> Make<D> for i32 {}
-        impl<D: Direction> Seal<D> for i8 {
-            #[inline(always)]
-            fn conv_seq_offset(self) -> i32 {
-                return self as i32;
-            }
-        }
-        impl<D: Direction> Make<D> for i8 {}
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> Seal<D> for isize {
-            #[inline(always)]
-            fn conv_seq_offset(self) -> i32 {
-                return self as i32;
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, i8)> for SeqOffset<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl<D: Direction> Make<D> for isize {}
-        impl<D: Direction> Seal<D> for u16 {
-            #[inline(always)]
-            fn conv_seq_offset(self) -> i32 {
-                return self as i32;
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, isize)> for SeqOffset<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl<D: Direction> Make<D> for u16 {}
-        impl<D: Direction> Seal<D> for u8 {
-            #[inline(always)]
-            fn conv_seq_offset(self) -> i32 {
-                return self as i32;
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, u16)> for SeqOffset<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        impl<D: Direction> Make<D> for u8 {}
-        #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> Seal<D> for usize {
-            #[inline(always)]
-            fn conv_seq_offset(self) -> i32 {
-                return self as i32;
-            }
+        impl<D: super::Direction> typekin::rt::Grant<(Token, u8)> for SeqOffset<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> Make<D> for usize {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait AddRhs<D: Direction> {
-            type Output;
-            fn add(
-                lhs: SeqOffset<D>,
-                rhs: Self,
-            ) -> Self::Output;
+        impl<D: super::Direction> typekin::rt::Grant<(Token, usize)> for SeqOffset<D> {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait SubRhs<D: Direction> {
-            type Output;
-            fn sub(
-                lhs: SeqOffset<D>,
-                rhs: Self,
-            ) -> Self::Output;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+        {
         }
-        impl<D: Direction> SeqOffset<D> {
+        impl<D: super::Direction> MathRhs<SeqOffset<D>> for SeqOffset<D> {}
+        impl<D: super::Direction, T> typekin::rt::MathSlots<T, Token> for SeqOffset<D>
+        where
+            T: typekin::rt::Math<SeqOffset<D>, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::Disabled;
+            type Div = typekin::rt::Disabled;
+            type Rem = typekin::rt::Disabled;
+        }
+        impl<D: super::Direction> SeqOffset<D> {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> SeqOffset<D>
             where
-                T: Make<D>,
+                T: typekin::rt::Make<SeqOffset<D>, Token>,
             {
-                return <T as Make<D>>::make(it);
+                return <T as typekin::rt::Make<SeqOffset<D>, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<SeqOffset<D>, i32>
             where
-                T: Make<D>,
+                T: typekin::rt::TryMake<SeqOffset<D>, Token>,
             {
-                return <T as Make<D>>::try_make(it);
+                return<T as typekin::rt::TryMake<SeqOffset<D> , Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: i32) -> SeqOffset<D> {
-                return Self::_or_panic(it);
+                return SeqOffsetItems::<D>::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -910,35 +822,6 @@ mod seq_offset {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, i32>
-            where
-                F: FnOnce(i32) -> i32,
-            {
-                let value = function(Self::raw(self));
-                return Ok({
-                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                });
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(i32) -> i32,
-            {
-                let value = function(Self::raw(self));
-                return {
-                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                };
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -1039,175 +922,155 @@ mod seq_offset {
                     Err(())
                 };
             }
-            pub const MIN: Self = {
-                let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
-                Self(i32::MIN, core::marker::PhantomData)
-            };
-            pub const MAX: Self = {
-                let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
-                Self(i32::MAX, core::marker::PhantomData)
-            };
             #[inline(always)]
             pub const fn try_make(it: i32) -> Result<Self, i32> {
-                return Ok(Self::_or_panic(it));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _or_panic(it: i32) -> Self {
-                return {
-                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(it, core::marker::PhantomData)
-                };
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: i32) -> Result<Self, i32> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (true, i32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((
-                1u128,
-                &[(0u128, true, 2147483648u128, false, 2147483647u128)],
-            ));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: i32) -> Option<Self> {
-                return Some({
-                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                });
+                return Ok(SeqOffsetItems::<D>::or_panic(it));
             }
         }
-        impl<D: Direction> AsRef<i32> for SeqOffset<D> {
+        impl<D: super::Direction> SeqOffsetItems<D> {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: i32) -> SeqOffset<D> {
+                return {
+                    let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
+                    SeqOffset::<D>(it, core::marker::PhantomData)
+                };
+            }
+        }
+        impl<D: super::Direction> typekin::proof::IntKin for SeqOffset<D> {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(true, i32::BITS)
+                    .with_extremes(
+                        {
+                            let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
+                            Self(i32::MIN, core::marker::PhantomData)
+                        },
+                        {
+                            let () = SeqOffsetItems::<D>::LAYOUT_ASSERT;
+                            Self(i32::MAX, core::marker::PhantomData)
+                        },
+                        "",
+                    )
+                    .with_declaration(4025682913712692392u64);
+                unsafe { domain.vouched() }
+            };
+        }
+        impl<D: super::Direction> AsRef<i32> for SeqOffset<D> {
             #[inline(always)]
             fn as_ref(&self) -> &i32 {
                 return &self.0;
             }
         }
-        impl<D: Direction> core::str::FromStr for SeqOffset<D> {
+        impl<D: super::Direction> core::str::FromStr for SeqOffset<D> {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <i32 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value @ _) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok({
-                    let () = <SeqOffset<D>>::TYPEKIN_LAYOUT_ASSERT;
-                    Self(value, core::marker::PhantomData)
-                });
+                return typekin::rt::parse::<Self>(source).ok_or(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl<D: Direction> From<SeqOffset<D>> for isize {
+        impl<D: super::Direction> From<SeqOffset<D>> for isize {
             #[inline(always)]
             fn from(value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_isize(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqOffset<D>> for i32 {
+        impl<D: super::Direction> From<SeqOffset<D>> for i32 {
             #[inline(always)]
             fn from(value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_i32(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqOffset<D>> for i64 {
+        impl<D: super::Direction> From<SeqOffset<D>> for i64 {
             #[inline(always)]
             fn from(value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_i64(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqOffset<D>> for i128 {
+        impl<D: super::Direction> From<SeqOffset<D>> for i128 {
             #[inline(always)]
             fn from(value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_i128(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> From<SeqOffset<D>> for f64 {
+        impl<D: super::Direction> From<SeqOffset<D>> for f64 {
             #[inline(always)]
             fn from(value: SeqOffset<D>) -> Self {
-                return <SeqOffset<D>>::into_f64(value);
+                return value.raw() as Self;
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for usize {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for usize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl<D: Direction> TryFrom<SeqOffset<D>> for isize {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for u8 {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for u16 {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for u32 {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u32(value);
+                return typekin::rt::TryIntoPrim::try_into_u32(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for u64 {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u64(value);
+                return typekin::rt::TryIntoPrim::try_into_u64(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for u128 {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_u128(value);
+                return typekin::rt::TryIntoPrim::try_into_u128(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for i8 {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for i16 {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
-        impl<D: Direction> TryFrom<SeqOffset<D>> for f32 {
+        impl<D: super::Direction> TryFrom<SeqOffset<D>> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: SeqOffset<D>) -> Result<Self, Self::Error> {
-                return <SeqOffset<D>>::try_into_f32(value);
+                return typekin::rt::TryIntoPrim::try_into_f32(value);
             }
         }
-        impl<D: Direction> core::fmt::Debug for SeqOffset<D> {
+        impl<D: super::Direction> core::fmt::Debug for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1216,7 +1079,7 @@ mod seq_offset {
                 return f.debug_tuple("SeqOffset").field(&self.0).finish();
             }
         }
-        impl<D: Direction> core::hash::Hash for SeqOffset<D> {
+        impl<D: super::Direction> core::hash::Hash for SeqOffset<D> {
             #[inline(always)]
             fn hash<H>(
                 &self,
@@ -1227,89 +1090,57 @@ mod seq_offset {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl<D: Direction> Eq for SeqOffset<D> {}
-        impl<D: Direction, T> AddRhs<D> for T
-        where
-            T: Math<D> + Seal<D>,
-        {
-            type Output = SeqOffset<D>;
-            #[inline(always)]
-            fn add(
-                lhs: SeqOffset<D>,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = <SeqOffset<D>>::raw(lhs);
-                let rhs = <T as Seal<D>>::conv_seq_offset(rhs);
-                let value = lhs.wrapping_add(rhs);
-                let value = <SeqOffset<D>>::_or_panic(value);
-                return value;
-            }
-        }
-        impl<D: Direction> core::ops::Add<SeqOffset<D>> for SeqOffset<D> {
-            type Output = SeqOffset<D>;
+        impl<D: super::Direction> Eq for SeqOffset<D> {}
+        impl<D: super::Direction, T: MathRhs<Self>> core::ops::Add<T> for SeqOffset<D> {
+            type Output = Self;
             #[inline(always)]
             fn add(
                 self,
-                rhs: SeqOffset<D>,
+                rhs: T,
             ) -> Self::Output {
-                return <SeqOffset<D> as AddRhs<D>>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl<D: Direction> core::ops::AddAssign<SeqOffset<D>> for SeqOffset<D> {
+        impl<D: super::Direction, T: MathRhs<Self>> core::ops::AddAssign<T>
+            for SeqOffset<D>
+        {
             #[inline(always)]
             fn add_assign(
                 &mut self,
-                rhs: SeqOffset<D>,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<D: Direction, T> SubRhs<D> for T
-        where
-            T: Math<D> + Seal<D>,
-        {
-            type Output = SeqOffset<D>;
-            #[inline(always)]
-            fn sub(
-                lhs: SeqOffset<D>,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = <SeqOffset<D>>::raw(lhs);
-                let rhs = <T as Seal<D>>::conv_seq_offset(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                let value = <SeqOffset<D>>::_or_panic(value);
-                return value;
-            }
-        }
-        impl<D: Direction> core::ops::Sub<SeqOffset<D>> for SeqOffset<D> {
-            type Output = SeqOffset<D>;
+        impl<D: super::Direction, T: MathRhs<Self>> core::ops::Sub<T> for SeqOffset<D> {
+            type Output = Self;
             #[inline(always)]
             fn sub(
                 self,
-                rhs: SeqOffset<D>,
+                rhs: T,
             ) -> Self::Output {
-                return <SeqOffset<D> as SubRhs<D>>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl<D: Direction> core::ops::SubAssign<SeqOffset<D>> for SeqOffset<D> {
+        impl<D: super::Direction, T: MathRhs<Self>> core::ops::SubAssign<T>
+            for SeqOffset<D>
+        {
             #[inline(always)]
             fn sub_assign(
                 &mut self,
-                rhs: SeqOffset<D>,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<D: Direction> core::ops::Neg for SeqOffset<D> {
+        impl<D: super::Direction> core::ops::Neg for SeqOffset<D> {
             type Output = Self;
             #[inline(always)]
             fn neg(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs.wrapping_neg();
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::neg(self);
             }
         }
-        impl<D: Direction> core::fmt::Binary for SeqOffset<D> {
+        impl<D: super::Direction> core::fmt::Binary for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1319,7 +1150,7 @@ mod seq_offset {
                 return core::fmt::Binary::fmt(&raw, f);
             }
         }
-        impl<D: Direction> core::fmt::Octal for SeqOffset<D> {
+        impl<D: super::Direction> core::fmt::Octal for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1329,7 +1160,7 @@ mod seq_offset {
                 return core::fmt::Octal::fmt(&raw, f);
             }
         }
-        impl<D: Direction> core::fmt::LowerHex for SeqOffset<D> {
+        impl<D: super::Direction> core::fmt::LowerHex for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1339,7 +1170,7 @@ mod seq_offset {
                 return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction> core::fmt::UpperHex for SeqOffset<D> {
+        impl<D: super::Direction> core::fmt::UpperHex for SeqOffset<D> {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1349,9 +1180,9 @@ mod seq_offset {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl<D: Direction> PartialEq<SeqOffset<D>> for SeqOffset<D>
+        impl<D: super::Direction> PartialEq<SeqOffset<D>> for SeqOffset<D>
         where
-            SeqOffset<D>: Seal<D> + Copy,
+            SeqOffset<D>: typekin::rt::Seal<SeqOffset<D>, Token> + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -1359,14 +1190,95 @@ mod seq_offset {
                 rhs: &SeqOffset<D>,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <SeqOffset<D> as Seal<D>>::conv_seq_offset(*rhs);
+                let rhs = <SeqOffset<D> as typekin::rt::Seal<
+                    SeqOffset<D>,
+                    Token,
+                >>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
-        impl<D: Direction> typekin::proof::Published for SeqOffset<D> {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl<D: super::Direction> typekin::rt::Typekin for SeqOffset<D> {
+            type Raw = i32;
+            type Error = i32;
+            type Conversions = typekin::rt::conversions::I32;
+            const FAILURE_VALUE: &'static str = "SeqOffset: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "SeqOffset: operation result rejected";
+            const FAILURE_MAP: &'static str = "SeqOffset: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "SeqOffset: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "SeqOffset: division by zero";
+            const FAILURE_SYNTAX: &'static str = "SeqOffset: text not an i32";
+            #[inline(always)]
+            fn try_construct(it: i32) -> Result<Self, i32> {
+                return Ok(SeqOffsetItems::<D>::or_panic(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> i32 {
+                return self.0;
+            }
         }
-        unsafe impl<D: Direction> typekin::proof::Vouched for SeqOffset<D> {}
+        impl<D: super::Direction> typekin::rt::Construct for SeqOffset<D> {
+            #[inline(always)]
+            fn construct(it: i32) -> Self {
+                return SeqOffsetItems::<D>::or_panic(it);
+            }
+        }
+        impl<D: super::Direction> typekin::rt::TypekinCore for SeqOffset<D> {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl<D: super::Direction> typekin::rt::Aspects for SeqOffset<D> {
+            type Arith = typekin::rt::Wrapping;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl<D: super::Direction> typekin::rt::TypekinMath<Token> for SeqOffset<D> {
+            type Operations = typekin::rt::MathOps<
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -1385,6 +1297,9 @@ mod wrapping_counter {
     )]
     pub(super) struct WrappingCounter(u32);
 
+    #[doc(hidden)]
+    pub struct WrappingCounterItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -1398,159 +1313,72 @@ mod wrapping_counter {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<WrappingCounter>() == size_of::<u32>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<WrappingCounter>() == align_of::<u32>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_wrapping_counter(self) -> u32;
+        typekin::rt::assert_layout::<WrappingCounter, u32>();
+        pub struct Token;
+
+        impl typekin::rt::Grant<(Token, Self)> for WrappingCounter {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            fn make(self) -> WrappingCounter
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_wrapping_counter(self);
-                return WrappingCounter::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<WrappingCounter, u32>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_wrapping_counter(self);
-                return WrappingCounter::_try_make(raw);
-            }
+        impl typekin::rt::Grant<(Token, u16)> for WrappingCounter {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for WrappingCounter {
-            #[inline(always)]
-            fn conv_wrapping_counter(self) -> u32 {
-                return Self::raw(self);
-            }
+        impl typekin::rt::Grant<(Token, u32)> for WrappingCounter {
+            type Rights = typekin::rt::Rights<true, true, true, true, true>;
         }
-        impl Make for WrappingCounter {}
-        impl Seal for u16 {
-            #[inline(always)]
-            fn conv_wrapping_counter(self) -> u32 {
-                return self as u32;
-            }
-        }
-        impl Make for u16 {}
-        impl Seal for u32 {
-            #[inline(always)]
-            fn conv_wrapping_counter(self) -> u32 {
-                return self as u32;
-            }
-        }
-        impl Bit for u32 {}
-        impl Make for u32 {}
-        impl Math for u32 {}
-        impl Rel for u32 {}
-        impl Seal for u8 {
-            #[inline(always)]
-            fn conv_wrapping_counter(self) -> u32 {
-                return self as u32;
-            }
-        }
-        impl Make for u8 {}
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Seal for usize {
-            #[inline(always)]
-            fn conv_wrapping_counter(self) -> u32 {
-                return self as u32;
-            }
+        impl typekin::rt::Grant<(Token, u8)> for WrappingCounter {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl Make for usize {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait AddRhs {
-            type Output;
-            fn add(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Self::Output;
+        impl typekin::rt::Grant<(Token, usize)> for WrappingCounter {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Self::Output;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Self::Output;
+        impl MathRhs<WrappingCounter> for WrappingCounter {}
+        impl typekin::rt::MathSlots<WrappingCounter, Token> for WrappingCounter {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait DivRhs {
-            type Output;
-            fn div(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<WrappingCounter> for u32 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for WrappingCounter
+        where
+            T: typekin::rt::Math<WrappingCounter, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Self::Output;
+        impl BitRhs<WrappingCounter> for WrappingCounter {}
+        impl typekin::rt::BitSlots<WrappingCounter, Token> for WrappingCounter {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Self::Output;
-        }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: WrappingCounter,
-                rhs: Self,
-            ) -> Self::Output;
+        impl BitRhs<WrappingCounter> for u32 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for WrappingCounter
+        where
+            T: typekin::rt::Bit<WrappingCounter, Token>,
+        {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::DefaultBody;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl WrappingCounter {
             pub const BITS: u32 = u32::BITS;
@@ -1585,17 +1413,6 @@ mod wrapping_counter {
             #[inline(always)]
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn isqrt(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).isqrt());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn is_power_of_two(self) -> bool {
-                return Self::raw(self).is_power_of_two();
             }
             #[must_use]
             #[inline(always)]
@@ -1648,71 +1465,6 @@ mod wrapping_counter {
             }
             #[must_use]
             #[inline(always)]
-            pub fn rotate_left(
-                self,
-                n: u32,
-            ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn rotate_right(
-                self,
-                n: u32,
-            ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).isolate_highest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).isolate_lowest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shl(rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shr(rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn bit_width(self) -> u32 {
-                return Self::raw(self).bit_width();
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_be_bytes();
             }
@@ -1726,302 +1478,29 @@ mod wrapping_counter {
             pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_ne_bytes();
             }
-            #[must_use]
-            #[inline(always)]
-            pub fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_be(Self::raw(value)));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_le(Self::raw(value)));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_ne_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_be_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_le_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn abs_diff(
-                self,
-                rhs: Self,
-            ) -> u32 {
-                return Self::raw(self).abs_diff(Self::raw(rhs));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rem_euclid(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn div_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).div_euclid(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_div_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
-                {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
-                {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_pow(
-                self,
-                exp: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn midpoint(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).midpoint(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn pow(
-                self,
-                exp: u32,
-            ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn cast_signed(self) -> i32 {
-                return Self::raw(self).cast_signed();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn is_multiple_of(
-                self,
-                rhs: Self,
-            ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(rhs));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).next_power_of_two(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_next_power_of_two(self) -> Option<Self> {
-                return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn div_ceil(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).div_ceil(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_div_ceil(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
-                } {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(rhs))
-                {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
         }
         impl WrappingCounter {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> WrappingCounter
             where
-                T: Make,
+                T: typekin::rt::Make<WrappingCounter, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<WrappingCounter, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<WrappingCounter, u32>
             where
-                T: Make,
+                T: typekin::rt::TryMake<WrappingCounter, Token>,
             {
-                return <T as Make>::try_make(it);
+                return<T as typekin::rt::TryMake<WrappingCounter, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> WrappingCounter {
-                return Self::_or_panic(it);
+                return WrappingCounterItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -2072,29 +1551,6 @@ mod wrapping_counter {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u32>
-            where
-                F: FnOnce(u32) -> u32,
-            {
-                let value = function(Self::raw(self));
-                return Ok(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u32) -> u32,
-            {
-                let value = function(Self::raw(self));
-                return Self(value);
             }
             #[cfg(any(
                 target_pointer_width = "32",
@@ -2198,42 +1654,16 @@ mod wrapping_counter {
                     Err(())
                 };
             }
-            pub const MIN: Self = Self(u32::MIN);
-            pub const MAX: Self = Self(u32::MAX);
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
+                return Ok(WrappingCounterItems::or_panic(it));
             }
+        }
+        impl WrappingCounterItems {
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u32) -> Self {
-                return Self(it);
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967295u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: u32) -> Option<Self> {
-                return Some(Self(value));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) fn _result_or_panic(value: u32) -> Self {
-                return Self(value);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: u32) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn or_panic(it: u32) -> WrappingCounter {
+                return WrappingCounter(it);
             }
         }
         impl WrappingCounter {
@@ -2274,6 +1704,14 @@ mod wrapping_counter {
                     as u32;
             }
         }
+        impl typekin::proof::IntKin for WrappingCounter {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                    .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
+                    .with_declaration(13129889466707959080u64);
+                unsafe { domain.vouched() }
+            };
+        }
         impl AsRef<u32> for WrappingCounter {
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
@@ -2284,64 +1722,57 @@ mod wrapping_counter {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                let value = match <u32 as core::str::FromStr>::from_str(source)
-                {
-                    Ok(value) => value,
-                    Err(_) => {
-                        return Err(());
-                    }
-                };
-                return Ok(Self(value));
+                return typekin::rt::parse::<Self>(source).ok_or(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
         impl From<WrappingCounter> for usize {
             #[inline(always)]
             fn from(value: WrappingCounter) -> Self {
-                return <WrappingCounter>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "64")]
         impl From<WrappingCounter> for isize {
             #[inline(always)]
             fn from(value: WrappingCounter) -> Self {
-                return <WrappingCounter>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<WrappingCounter> for u32 {
             #[inline(always)]
             fn from(value: WrappingCounter) -> Self {
-                return <WrappingCounter>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<WrappingCounter> for u64 {
             #[inline(always)]
             fn from(value: WrappingCounter) -> Self {
-                return <WrappingCounter>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<WrappingCounter> for u128 {
             #[inline(always)]
             fn from(value: WrappingCounter) -> Self {
-                return <WrappingCounter>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<WrappingCounter> for i64 {
             #[inline(always)]
             fn from(value: WrappingCounter) -> Self {
-                return <WrappingCounter>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<WrappingCounter> for i128 {
             #[inline(always)]
             fn from(value: WrappingCounter) -> Self {
-                return <WrappingCounter>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<WrappingCounter> for f64 {
             #[inline(always)]
             fn from(value: WrappingCounter) -> Self {
-                return <WrappingCounter>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -2349,7 +1780,7 @@ mod wrapping_counter {
             type Error = ();
             #[inline(always)]
             fn try_from(value: WrappingCounter) -> Result<Self, Self::Error> {
-                return <WrappingCounter>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -2357,49 +1788,49 @@ mod wrapping_counter {
             type Error = ();
             #[inline(always)]
             fn try_from(value: WrappingCounter) -> Result<Self, Self::Error> {
-                return <WrappingCounter>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<WrappingCounter> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: WrappingCounter) -> Result<Self, Self::Error> {
-                return <WrappingCounter>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<WrappingCounter> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: WrappingCounter) -> Result<Self, Self::Error> {
-                return <WrappingCounter>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<WrappingCounter> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: WrappingCounter) -> Result<Self, Self::Error> {
-                return <WrappingCounter>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<WrappingCounter> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: WrappingCounter) -> Result<Self, Self::Error> {
-                return <WrappingCounter>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<WrappingCounter> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: WrappingCounter) -> Result<Self, Self::Error> {
-                return <WrappingCounter>::try_into_i32(value);
+                return typekin::rt::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<WrappingCounter> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: WrappingCounter) -> Result<Self, Self::Error> {
-                return <WrappingCounter>::try_into_f32(value);
+                return typekin::rt::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for WrappingCounter {
@@ -2425,638 +1856,158 @@ mod wrapping_counter {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl AddRhs for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn add(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                let value = lhs.wrapping_add(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Add<WrappingCounter> for WrappingCounter {
-            type Output = WrappingCounter;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for WrappingCounter {
+            type Output = Self;
             #[inline(always)]
             fn add(
                 self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) -> Self::Output {
-                return <WrappingCounter as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<WrappingCounter> for WrappingCounter {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for WrappingCounter {
             #[inline(always)]
             fn add_assign(
                 &mut self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = WrappingCounter;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for WrappingCounter {
+            type Output = Self;
             #[inline(always)]
-            fn add(
-                lhs: WrappingCounter,
+            fn sub(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                let value = lhs.wrapping_add(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::Add<u32> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn add(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<u32> for WrappingCounter {
-            #[inline(always)]
-            fn add_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn sub(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Sub<WrappingCounter> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                return <WrappingCounter as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<WrappingCounter> for WrappingCounter {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for WrappingCounter {
             #[inline(always)]
             fn sub_assign(
                 &mut self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = WrappingCounter;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for WrappingCounter {
+            type Output = Self;
             #[inline(always)]
-            fn sub(
-                lhs: WrappingCounter,
+            fn mul(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::Sub<u32> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn sub(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<u32> for WrappingCounter {
-            #[inline(always)]
-            fn sub_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn mul(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                let value = lhs.wrapping_mul(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::Mul<WrappingCounter> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn mul(
-                self,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                return <WrappingCounter as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<WrappingCounter> for WrappingCounter {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for WrappingCounter {
             #[inline(always)]
             fn mul_assign(
                 &mut self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = WrappingCounter;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for WrappingCounter {
+            type Output = Self;
             #[inline(always)]
-            fn mul(
-                lhs: WrappingCounter,
+            #[track_caller]
+            fn div(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                let value = lhs.wrapping_mul(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::Mul<u32> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn mul(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u32> for WrappingCounter {
-            #[inline(always)]
-            fn mul_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                let value = lhs.wrapping_div(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-            type Value = WrappingCounter;
-            #[inline(always)]
-            fn checked_div(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Option<Self::Value> {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                return match if rhs == 0 {
-                    None
-                }
-                else {
-                    Some(lhs.wrapping_div(rhs))
-                } {
-                    Some(value) => WrappingCounter::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<WrappingCounter> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                return <WrappingCounter as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<WrappingCounter> for WrappingCounter {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for WrappingCounter {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: WrappingCounter,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                let value = lhs.wrapping_div(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-            type Value = WrappingCounter;
-            #[inline(always)]
-            fn checked_div(
-                lhs: WrappingCounter,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                return match if rhs == 0 {
-                    None
-                }
-                else {
-                    Some(lhs.wrapping_div(rhs))
-                } {
-                    Some(value) => WrappingCounter::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<u32> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<u32> for WrappingCounter {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                let value = lhs.wrapping_rem(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-            type Value = WrappingCounter;
-            #[inline(always)]
-            fn checked_rem(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Option<Self::Value> {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                return match if rhs == 0 {
-                    None
-                }
-                else {
-                    Some(lhs.wrapping_rem(rhs))
-                } {
-                    Some(value) => WrappingCounter::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<WrappingCounter> for WrappingCounter {
-            type Output = WrappingCounter;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for WrappingCounter {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) -> Self::Output {
-                return <WrappingCounter as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<WrappingCounter> for WrappingCounter {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for WrappingCounter {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: WrappingCounter,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                let value = lhs.wrapping_rem(rhs);
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-            type Value = WrappingCounter;
-            #[inline(always)]
-            fn checked_rem(
-                lhs: WrappingCounter,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                return match if rhs == 0 {
-                    None
-                }
-                else {
-                    Some(lhs.wrapping_rem(rhs))
-                } {
-                    Some(value) => WrappingCounter::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<u32> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<u32> for WrappingCounter {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl BitAndRhs for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitand(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                let value = lhs & rhs;
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitAnd<WrappingCounter> for WrappingCounter {
-            type Output = WrappingCounter;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for WrappingCounter {
+            type Output = Self;
             #[inline(always)]
             fn bitand(
                 self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) -> Self::Output {
-                return <WrappingCounter as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<WrappingCounter> for WrappingCounter {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for WrappingCounter {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = WrappingCounter;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for WrappingCounter {
+            type Output = Self;
             #[inline(always)]
-            fn bitand(
-                lhs: WrappingCounter,
+            fn bitor(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                let value = lhs & rhs;
-                let value = WrappingCounter::_or_panic(value);
-                return value;
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitAnd<u32> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitand(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<u32> for WrappingCounter {
-            #[inline(always)]
-            fn bitand_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitor(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                let value = lhs | rhs;
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitOr<WrappingCounter> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                return <WrappingCounter as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<WrappingCounter> for WrappingCounter {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for WrappingCounter {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
-                rhs: WrappingCounter,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = WrappingCounter;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for WrappingCounter {
+            type Output = Self;
             #[inline(always)]
-            fn bitor(
-                lhs: WrappingCounter,
+            fn bitxor(
+                self,
                 rhs: T,
             ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                let value = lhs | rhs;
-                let value = WrappingCounter::_or_panic(value);
-                return value;
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitOr<u32> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitor(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<u32> for WrappingCounter {
-            #[inline(always)]
-            fn bitor_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl BitXorRhs for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitxor(
-                lhs: WrappingCounter,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = WrappingCounter::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitXor<WrappingCounter> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: WrappingCounter,
-            ) -> Self::Output {
-                return <WrappingCounter as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<WrappingCounter> for WrappingCounter {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for WrappingCounter {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
-                rhs: WrappingCounter,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitxor(
-                lhs: WrappingCounter,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = WrappingCounter::raw(lhs);
-                let rhs = Seal::conv_wrapping_counter(rhs);
-                let value = lhs ^ rhs;
-                let value = WrappingCounter::_or_panic(value);
-                return value;
-            }
-        }
-        impl core::ops::BitXor<u32> for WrappingCounter {
-            type Output = WrappingCounter;
-            #[inline(always)]
-            fn bitxor(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u32> for WrappingCounter {
-            #[inline(always)]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u32,
             ) {
                 *self = *self ^ rhs;
             }
@@ -3068,9 +2019,7 @@ mod wrapping_counter {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs.wrapping_shl(rhs);
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for WrappingCounter {
@@ -3089,9 +2038,7 @@ mod wrapping_counter {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs.wrapping_shr(rhs);
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for WrappingCounter {
@@ -3107,9 +2054,7 @@ mod wrapping_counter {
             type Output = Self;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for WrappingCounter {
@@ -3162,7 +2107,7 @@ mod wrapping_counter {
                 rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u32 as Seal>::conv_wrapping_counter(*rhs);
+                let rhs =  < u32 as typekin::rt::Seal<WrappingCounter, Token> > ::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -3175,47 +2120,97 @@ mod wrapping_counter {
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u32 as Seal>::conv_wrapping_counter(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <u32 as Seal>::conv_wrapping_counter(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <u32 as Seal>::conv_wrapping_counter(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <u32 as Seal>::conv_wrapping_counter(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <u32 as Seal>::conv_wrapping_counter(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for WrappingCounter {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for WrappingCounter {
+            type Raw = u32;
+            type Error = u32;
+            type Conversions = typekin::rt::conversions::U32;
+            const FAILURE_VALUE: &'static str =
+                "WrappingCounter: value rejected";
+            const FAILURE_RESULT: &'static str =
+                "WrappingCounter: operation result rejected";
+            const FAILURE_MAP: &'static str =
+                "WrappingCounter: map result rejected";
+            const FAILURE_OVERFLOW: &'static str =
+                "WrappingCounter: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "WrappingCounter: division by zero";
+            const FAILURE_SYNTAX: &'static str =
+                "WrappingCounter: text not a u32";
+            #[inline(always)]
+            fn try_construct(it: u32) -> Result<Self, u32> {
+                return Ok(WrappingCounterItems::or_panic(it));
+            }
+            #[inline(always)]
+            fn raw(self) -> u32 {
+                return self.0;
+            }
         }
-        unsafe impl typekin::proof::Vouched for WrappingCounter {}
+        impl typekin::rt::Construct for WrappingCounter {
+            #[inline(always)]
+            fn construct(it: u32) -> Self {
+                return WrappingCounterItems::or_panic(it);
+            }
+        }
+        impl typekin::rt::TypekinCore for WrappingCounter {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for WrappingCounter {
+            type Arith = typekin::rt::Wrapping;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for WrappingCounter {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                false,
+                false,
+                false,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]
@@ -3235,6 +2230,9 @@ mod non_zero_serial {
     #[doc = "\n\ndomain = `1..`, storage = `NonZeroU32`"]
     pub(super) struct NonZeroSerial(core::num::NonZeroU32);
 
+    #[doc(hidden)]
+    pub struct NonZeroSerialItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -3248,173 +2246,62 @@ mod non_zero_serial {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<NonZeroSerial>() == size_of::<u32>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<NonZeroSerial>() == align_of::<u32>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_non_zero_serial(self) -> u32;
-        }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> NonZeroSerial
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_non_zero_serial(self);
-                return NonZeroSerial::_or_panic(raw);
-            }
-            #[inline(always)]
-            #[track_caller]
-            fn try_make(self) -> Result<NonZeroSerial, u32>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_non_zero_serial(self);
-                return NonZeroSerial::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Bit: Seal {}
-        trait Rel: Seal {}
-        impl Seal for NonZeroSerial {
-            #[inline(always)]
-            fn conv_non_zero_serial(self) -> u32 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for NonZeroSerial {}
-        impl Seal for u32 {
-            #[inline(always)]
-            fn conv_non_zero_serial(self) -> u32 {
-                return self as u32;
-            }
-        }
-        impl Bit for u32 {}
-        impl Math for u32 {}
-        impl Rel for u32 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait AddRhs {
-            type Output;
-            fn add(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Self::Output;
+        typekin::rt::assert_layout::<NonZeroSerial, u32>();
+        pub struct Token;
 
-            type Value;
-            fn checked_add(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for NonZeroSerial {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, u32)> for NonZeroSerial {
+            type Rights = typekin::rt::Rights<false, false, true, true, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait DivRhs {
-            type Output;
-            fn div(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<NonZeroSerial> for NonZeroSerial {}
+        impl typekin::rt::MathSlots<NonZeroSerial, Token> for NonZeroSerial {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<NonZeroSerial> for u32 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for NonZeroSerial
+        where
+            T: typekin::rt::Math<NonZeroSerial, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitAndRhs {
-            type Output;
-            fn bitand(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitand(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait BitRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyBitAnd<W, Token>
+            + typekin::rt::ApplyBitOr<W, Token>
+            + typekin::rt::ApplyBitXor<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitOrRhs {
-            type Output;
-            fn bitor(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitor(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<NonZeroSerial> for NonZeroSerial {}
+        impl typekin::rt::BitSlots<NonZeroSerial, Token> for NonZeroSerial {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::Override;
+            type BitXor = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub(super) trait BitXorRhs {
-            type Output;
-            fn bitxor(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_bitxor(
-                lhs: NonZeroSerial,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl BitRhs<NonZeroSerial> for u32 {}
+        impl<T> typekin::rt::BitSlots<T, Token> for NonZeroSerial
+        where
+            T: typekin::rt::Bit<NonZeroSerial, Token>,
+        {
+            type BitAnd = typekin::rt::DefaultBody;
+            type BitOr = typekin::rt::Override;
+            type BitXor = typekin::rt::DefaultBody;
         }
         impl NonZeroSerial {
             pub const BITS: u32 = u32::BITS;
@@ -3449,18 +2336,6 @@ mod non_zero_serial {
             #[inline(always)]
             pub const fn trailing_ones(self) -> u32 {
                 return Self::raw(self).trailing_ones();
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn isqrt(self) -> Self {
-                return Self::_proven(Self::raw(self).isqrt());
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn is_power_of_two(self) -> bool {
-                return Self::raw(self).is_power_of_two();
             }
             #[must_use]
             #[inline(always)]
@@ -3513,163 +2388,6 @@ mod non_zero_serial {
             }
             #[must_use]
             #[inline(always)]
-            #[track_caller]
-            pub fn rotate_left(
-                self,
-                n: u32,
-            ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rotate_left(
-                self,
-                n: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_left(n)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn rotate_right(
-                self,
-                n: u32,
-            ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rotate_right(
-                self,
-                n: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).rotate_right(n)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_swap_bytes(self) -> Option<Self> {
-                return match Some(Self::raw(self).swap_bytes()) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_reverse_bits(self) -> Option<Self> {
-                return match Some(Self::raw(self).reverse_bits()) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).isolate_highest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_isolate_highest_one(self) -> Option<Self> {
-                return match Some(Self::raw(self).isolate_highest_one()) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).isolate_lowest_one(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_isolate_lowest_one(self) -> Option<Self> {
-                return match Some(Self::raw(self).isolate_lowest_one()) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shl(rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_unbounded_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shl(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).unbounded_shr(rhs),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_unbounded_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).unbounded_shr(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn bit_width(self) -> u32 {
-                return Self::raw(self).bit_width();
-            }
-            #[must_use]
-            #[inline(always)]
             pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_be_bytes();
             }
@@ -3683,439 +2401,6 @@ mod non_zero_serial {
             pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
                 return Self::raw(self).to_ne_bytes();
             }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_to_be(self) -> Option<Self> {
-                return match Some(Self::raw(self).to_be()) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_to_le(self) -> Option<Self> {
-                return match Some(Self::raw(self).to_le()) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_be(Self::raw(value)));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(u32::from_le(Self::raw(value)));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_ne_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_be_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return Self::_result_or_panic(u32::from_le_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn abs_diff(
-                self,
-                rhs: Self,
-            ) -> u32 {
-                return Self::raw(self).abs_diff(Self::raw(rhs));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).rem_euclid(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn div_euclid(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).div_euclid(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
-                {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem_euclid(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
-                {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_pow(
-                self,
-                exp: u32,
-            ) -> Option<Self> {
-                return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn midpoint(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_proven(Self::raw(self).midpoint(Self::raw(rhs)));
-            }
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_midpoint(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
-                    Some(value) => Self::_make_proven(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn pow(
-                self,
-                exp: u32,
-            ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn cast_signed(self) -> i32 {
-                return Self::raw(self).cast_signed();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn is_multiple_of(
-                self,
-                rhs: Self,
-            ) -> bool {
-                return Self::raw(self).is_multiple_of(Self::raw(rhs));
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn next_power_of_two(self) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).next_power_of_two(),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_next_power_of_two(self) -> Option<Self> {
-                return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn div_ceil(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).div_ceil(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div_ceil(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match if Self::raw(rhs) == 0 {
-                    None
-                }
-                else {
-                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
-                } {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Self {
-                return Self::_result_or_panic(
-                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_next_multiple_of(
-                self,
-                rhs: Self,
-            ) -> Option<Self> {
-                return match Self::raw(self)
-                    .checked_next_multiple_of(Self::raw(rhs))
-                {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_add(
-                self,
-                rhs: Self,
-                carry: bool,
-            ) -> (Self, bool) {
-                let (value, carry) =
-                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
-                return (Self::_result_or_panic(value), carry);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn borrowing_sub(
-                self,
-                rhs: Self,
-                borrow: bool,
-            ) -> (Self, bool) {
-                let (value, borrow) =
-                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
-                return (Self::_result_or_panic(value), borrow);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul(
-                self,
-                rhs: Self,
-                carry: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self)
-                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn carrying_mul_add(
-                self,
-                rhs: Self,
-                carry: Self,
-                add: Self,
-            ) -> (Self, Self) {
-                let (low, high) = Self::raw(self).carrying_mul_add(
-                    Self::raw(rhs),
-                    Self::raw(carry),
-                    Self::raw(add),
-                );
-                return (
-                    Self::_result_or_panic(low),
-                    Self::_result_or_panic(high),
-                );
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitand<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitAndRhs>::Value>
-            where
-                T: BitAndRhs,
-            {
-                return <T as BitAndRhs>::checked_bitand(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitOrRhs>::Value>
-            where
-                T: BitOrRhs,
-            {
-                return <T as BitOrRhs>::checked_bitor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_bitxor<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as BitXorRhs>::Value>
-            where
-                T: BitXorRhs,
-            {
-                return <T as BitXorRhs>::checked_bitxor(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shl(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(lhs.wrapping_shl(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_shr(
-                self,
-                rhs: u32,
-            ) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(lhs.wrapping_shr(rhs)) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn checked_not(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(!lhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
-            }
         }
         impl NonZeroSerial {
             #[must_use]
@@ -4123,17 +2408,19 @@ mod non_zero_serial {
             #[track_caller]
             pub fn of<T>(it: T) -> NonZeroSerial
             where
-                T: Make,
+                T: typekin::rt::Make<NonZeroSerial, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<NonZeroSerial, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<NonZeroSerial, u32>
             where
-                T: Make,
+                T: typekin::rt::TryMake<NonZeroSerial, Token>,
             {
-                return <T as Make>::try_make(it);
+                return<T as typekin::rt::TryMake<NonZeroSerial, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -4192,53 +2479,6 @@ mod non_zero_serial {
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
             }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u32>
-            where
-                F: FnOnce(u32) -> u32,
-            {
-                let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    Err(value)
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u32) -> u32,
-            {
-                let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
-                }
-                else {
-                    core::panic!("NonZeroSerial: map result not in 1..")
-                };
-            }
             #[cfg(any(
                 target_pointer_width = "32",
                 target_pointer_width = "64"
@@ -4341,28 +2581,16 @@ mod non_zero_serial {
                     Err(())
                 };
             }
-            pub const DOMAIN: &'static str = "1..";
-            pub const MIN: Self = Self({
-                let value = 1;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("NonZeroSerial: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
-            });
-            pub const MAX: Self = Self({
-                let value = u32::MAX;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("NonZeroSerial: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU32::new_unchecked(value) }
-            });
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn make_clamped(raw: u32) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                debug_assert!(
+                    self::NonZeroSerialItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
                 return Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -4399,7 +2627,10 @@ mod non_zero_serial {
                 };
                 let raw = rounded as u32;
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                debug_assert!(
+                    self::NonZeroSerialItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
                 return Some(Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -4407,11 +2638,6 @@ mod non_zero_serial {
                     }
                     unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 }));
-            }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u32) -> bool {
-                return value >= 1;
             }
             #[inline(always)]
             #[track_caller]
@@ -4429,12 +2655,19 @@ mod non_zero_serial {
                     Err(it)
                 };
             }
+        }
+        impl NonZeroSerialItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u32) -> bool {
+                return value >= 1;
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: u32) -> Self {
+            pub(self) fn or_panic(it: u32) -> NonZeroSerial {
                 return if it >= 1 {
-                    Self({
+                    NonZeroSerial({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!("NonZeroSerial: zero cannot be stored")
@@ -4446,32 +2679,16 @@ mod non_zero_serial {
                     core::panic!("NonZeroSerial: value not in 1..")
                 };
             }
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _try_make(it: u32) -> Result<Self, u32> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    Err(it)
-                };
-            }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u32) -> Self {
+            pub(self) const fn proven(raw: u32) -> NonZeroSerial {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::NonZeroSerialItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self({
+                return NonZeroSerial({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("NonZeroSerial: zero cannot be stored")
@@ -4479,69 +2696,13 @@ mod non_zero_serial {
                     unsafe { core::num::NonZeroU32::new_unchecked(value) }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 1u128, false, 4294967295u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn within_read(value: u32) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _result_or_panic(value: u32) -> Self {
-                return if value >= 1 {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    })
-                }
-                else {
-                    core::panic!("NonZeroSerial: operation result not in 1..")
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) fn _make(value: u32) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!("NonZeroSerial: zero cannot be stored")
-                        }
-                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    None
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _make_proven(value: u32) -> Option<Self> {
-                return Some(Self::_proven(value));
+            pub(self) const fn make_proven(
+                value: u32
+            ) -> Option<NonZeroSerial> {
+                return Some(NonZeroSerialItems::proven(value));
             }
         }
         impl NonZeroSerial {
@@ -4581,6 +2742,42 @@ mod non_zero_serial {
                 return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
                     as u32;
             }
+        }
+        impl typekin::proof::IntKin for NonZeroSerial {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 1u128, false, 4294967295u128)],
+                    ))
+                    .with_extremes(
+                        Self({
+                            let value = 1;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!(
+                                    "NonZeroSerial: zero cannot be stored"
+                                )
+                            }
+                            unsafe {
+                                core::num::NonZeroU32::new_unchecked(value)
+                            }
+                        }),
+                        Self({
+                            let value = u32::MAX;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!(
+                                    "NonZeroSerial: zero cannot be stored"
+                                )
+                            }
+                            unsafe {
+                                core::num::NonZeroU32::new_unchecked(value)
+                            }
+                        }),
+                        "1..",
+                    )
+                    .with_declaration(641868962773829479u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<u32> for NonZeroSerial {
             #[inline(always)]
@@ -4628,50 +2825,50 @@ mod non_zero_serial {
         impl From<NonZeroSerial> for usize {
             #[inline(always)]
             fn from(value: NonZeroSerial) -> Self {
-                return <NonZeroSerial>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "64")]
         impl From<NonZeroSerial> for isize {
             #[inline(always)]
             fn from(value: NonZeroSerial) -> Self {
-                return <NonZeroSerial>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<NonZeroSerial> for u32 {
             #[inline(always)]
             fn from(value: NonZeroSerial) -> Self {
-                return <NonZeroSerial>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<NonZeroSerial> for u64 {
             #[inline(always)]
             fn from(value: NonZeroSerial) -> Self {
-                return <NonZeroSerial>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<NonZeroSerial> for u128 {
             #[inline(always)]
             fn from(value: NonZeroSerial) -> Self {
-                return <NonZeroSerial>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<NonZeroSerial> for i64 {
             #[inline(always)]
             fn from(value: NonZeroSerial) -> Self {
-                return <NonZeroSerial>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<NonZeroSerial> for i128 {
             #[inline(always)]
             fn from(value: NonZeroSerial) -> Self {
-                return <NonZeroSerial>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<NonZeroSerial> for f64 {
             #[inline(always)]
             fn from(value: NonZeroSerial) -> Self {
-                return <NonZeroSerial>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "16")]
@@ -4679,7 +2876,7 @@ mod non_zero_serial {
             type Error = ();
             #[inline(always)]
             fn try_from(value: NonZeroSerial) -> Result<Self, Self::Error> {
-                return <NonZeroSerial>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -4687,49 +2884,49 @@ mod non_zero_serial {
             type Error = ();
             #[inline(always)]
             fn try_from(value: NonZeroSerial) -> Result<Self, Self::Error> {
-                return <NonZeroSerial>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<NonZeroSerial> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: NonZeroSerial) -> Result<Self, Self::Error> {
-                return <NonZeroSerial>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<NonZeroSerial> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: NonZeroSerial) -> Result<Self, Self::Error> {
-                return <NonZeroSerial>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<NonZeroSerial> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: NonZeroSerial) -> Result<Self, Self::Error> {
-                return <NonZeroSerial>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<NonZeroSerial> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: NonZeroSerial) -> Result<Self, Self::Error> {
-                return <NonZeroSerial>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<NonZeroSerial> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: NonZeroSerial) -> Result<Self, Self::Error> {
-                return <NonZeroSerial>::try_into_i32(value);
+                return typekin::rt::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<NonZeroSerial> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: NonZeroSerial) -> Result<Self, Self::Error> {
-                return <NonZeroSerial>::try_into_f32(value);
+                return typekin::rt::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for NonZeroSerial {
@@ -4778,657 +2975,145 @@ mod non_zero_serial {
                 );
             }
         }
-        impl AddRhs for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                let value = lhs.wrapping_add(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                return match Some(lhs.wrapping_add(rhs)) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<NonZeroSerial> for NonZeroSerial {
-            type Output = NonZeroSerial;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for NonZeroSerial {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) -> Self::Output {
-                return <NonZeroSerial as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<NonZeroSerial> for NonZeroSerial {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                let value = lhs.wrapping_add(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_add(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                return match Some(lhs.wrapping_add(rhs)) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<u32> for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<u32> for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                return match Some(lhs.wrapping_sub(rhs)) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<NonZeroSerial> for NonZeroSerial {
-            type Output = NonZeroSerial;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for NonZeroSerial {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) -> Self::Output {
-                return <NonZeroSerial as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<NonZeroSerial> for NonZeroSerial {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                let value = lhs.wrapping_sub(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_sub(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                return match Some(lhs.wrapping_sub(rhs)) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<u32> for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<u32> for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                let value = lhs.wrapping_mul(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                return match Some(lhs.wrapping_mul(rhs)) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<NonZeroSerial> for NonZeroSerial {
-            type Output = NonZeroSerial;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for NonZeroSerial {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) -> Self::Output {
-                return <NonZeroSerial as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<NonZeroSerial> for NonZeroSerial {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                let value = lhs.wrapping_mul(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_mul(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                return match Some(lhs.wrapping_mul(rhs)) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<u32> for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<u32> for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                let value = lhs.wrapping_div(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                return match if rhs == 0 {
-                    None
-                }
-                else {
-                    Some(lhs.wrapping_div(rhs))
-                } {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<NonZeroSerial> for NonZeroSerial {
-            type Output = NonZeroSerial;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for NonZeroSerial {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) -> Self::Output {
-                return <NonZeroSerial as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<NonZeroSerial> for NonZeroSerial {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                let value = lhs.wrapping_div(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_div(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                return match if rhs == 0 {
-                    None
-                }
-                else {
-                    Some(lhs.wrapping_div(rhs))
-                } {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<u32> for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<u32> for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                let value = lhs.wrapping_rem(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                return match if rhs == 0 {
-                    None
-                }
-                else {
-                    Some(lhs.wrapping_rem(rhs))
-                } {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<NonZeroSerial> for NonZeroSerial {
-            type Output = NonZeroSerial;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for NonZeroSerial {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) -> Self::Output {
-                return <NonZeroSerial as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<NonZeroSerial> for NonZeroSerial {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) {
                 *self = *self % rhs;
             }
         }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                let value = lhs.wrapping_rem(rhs);
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_rem(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                return match if rhs == 0 {
-                    None
-                }
-                else {
-                    Some(lhs.wrapping_rem(rhs))
-                } {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<u32> for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<u32> for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl BitAndRhs for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                let value = lhs & rhs;
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<NonZeroSerial> for NonZeroSerial {
-            type Output = NonZeroSerial;
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for NonZeroSerial {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitand(
                 self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) -> Self::Output {
-                return <NonZeroSerial as BitAndRhs>::bitand(self, rhs);
+                return T::apply_bitand(self, rhs);
             }
         }
-        impl core::ops::BitAndAssign<NonZeroSerial> for NonZeroSerial {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn bitand_assign(
                 &mut self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) {
                 *self = *self & rhs;
             }
         }
-        impl<T> BitAndRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                let value = lhs & rhs;
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitand(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                return match Some(lhs & rhs) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitAnd<u32> for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn bitand(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as BitAndRhs>::bitand(self, rhs);
-            }
-        }
-        impl core::ops::BitAndAssign<u32> for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn bitand_assign(
-                &mut self,
-                rhs: u32,
-            ) {
-                *self = *self & rhs;
-            }
-        }
-        impl BitOrRhs for NonZeroSerial {
+        impl typekin::rt::BitOrRhs<NonZeroSerial, Token> for NonZeroSerial {
             type Output = NonZeroSerial;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
-                lhs: NonZeroSerial,
+                self,
                 rhs: NonZeroSerial,
             ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
+                let lhs = NonZeroSerial::raw(self);
                 let rhs = NonZeroSerial::raw(rhs);
                 let value = lhs | rhs;
-                let value = NonZeroSerial::_proven(value);
+                let value = NonZeroSerialItems::proven(value);
                 return value;
             }
             type Value = NonZeroSerial;
@@ -5436,55 +3121,30 @@ mod non_zero_serial {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: NonZeroSerial,
+                self,
                 rhs: NonZeroSerial,
             ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
+                let lhs = NonZeroSerial::raw(self);
                 let rhs = NonZeroSerial::raw(rhs);
                 return match Some(lhs | rhs) {
-                    Some(value) => NonZeroSerial::_make_proven(value),
+                    Some(value) => NonZeroSerialItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<NonZeroSerial> for NonZeroSerial {
+        impl typekin::rt::BitOrRhs<u32, Token> for NonZeroSerial {
             type Output = NonZeroSerial;
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: NonZeroSerial,
+                rhs: u32,
             ) -> Self::Output {
-                return <NonZeroSerial as BitOrRhs>::bitor(self, rhs);
-            }
-        }
-        impl core::ops::BitOrAssign<NonZeroSerial> for NonZeroSerial {
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitor_assign(
-                &mut self,
-                rhs: NonZeroSerial,
-            ) {
-                *self = *self | rhs;
-            }
-        }
-        impl<T> BitOrRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = NonZeroSerial;
-            #[doc = " Cannot fail validation: every result lies in the type's domain."]
-            #[inline(always)]
-            #[track_caller]
-            fn bitor(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
+                let lhs = NonZeroSerial::raw(self);
+                let rhs =  < u32 as typekin::rt::Seal<NonZeroSerial, Token> > ::conversion(rhs);
                 let value = lhs | rhs;
-                let value = NonZeroSerial::_proven(value);
+                let value = NonZeroSerialItems::proven(value);
                 return value;
             }
             type Value = NonZeroSerial;
@@ -5492,138 +3152,56 @@ mod non_zero_serial {
             #[inline(always)]
             #[track_caller]
             fn checked_bitor(
-                lhs: NonZeroSerial,
-                rhs: T,
+                self,
+                rhs: u32,
             ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
+                let lhs = NonZeroSerial::raw(self);
+                let rhs =  < u32 as typekin::rt::Seal<NonZeroSerial, Token> > ::conversion(rhs);
                 return match Some(lhs | rhs) {
-                    Some(value) => NonZeroSerial::_make_proven(value),
+                    Some(value) => NonZeroSerialItems::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl core::ops::BitOr<u32> for NonZeroSerial {
-            type Output = NonZeroSerial;
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for NonZeroSerial {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitor(
                 self,
-                rhs: u32,
+                rhs: T,
             ) -> Self::Output {
-                return <u32 as BitOrRhs>::bitor(self, rhs);
+                return T::apply_bitor(self, rhs);
             }
         }
-        impl core::ops::BitOrAssign<u32> for NonZeroSerial {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for NonZeroSerial {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
             fn bitor_assign(
                 &mut self,
-                rhs: u32,
+                rhs: T,
             ) {
                 *self = *self | rhs;
             }
         }
-        impl BitXorRhs for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                let value = lhs ^ rhs;
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: NonZeroSerial,
-                rhs: NonZeroSerial,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = NonZeroSerial::raw(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<NonZeroSerial> for NonZeroSerial {
-            type Output = NonZeroSerial;
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for NonZeroSerial {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn bitxor(
                 self,
-                rhs: NonZeroSerial,
+                rhs: T,
             ) -> Self::Output {
-                return <NonZeroSerial as BitXorRhs>::bitxor(self, rhs);
+                return T::apply_bitxor(self, rhs);
             }
         }
-        impl core::ops::BitXorAssign<NonZeroSerial> for NonZeroSerial {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for NonZeroSerial {
             #[inline(always)]
             #[track_caller]
             fn bitxor_assign(
                 &mut self,
-                rhs: NonZeroSerial,
-            ) {
-                *self = *self ^ rhs;
-            }
-        }
-        impl<T> BitXorRhs for T
-        where
-            T: Bit + Seal,
-        {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                lhs: NonZeroSerial,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                let value = lhs ^ rhs;
-                let value = NonZeroSerial::_or_panic(value);
-                return value;
-            }
-            type Value = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn checked_bitxor(
-                lhs: NonZeroSerial,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = NonZeroSerial::raw(lhs);
-                let rhs = Seal::conv_non_zero_serial(rhs);
-                return match Some(lhs ^ rhs) {
-                    Some(value) => NonZeroSerial::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::BitXor<u32> for NonZeroSerial {
-            type Output = NonZeroSerial;
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor(
-                self,
-                rhs: u32,
-            ) -> Self::Output {
-                return <u32 as BitXorRhs>::bitxor(self, rhs);
-            }
-        }
-        impl core::ops::BitXorAssign<u32> for NonZeroSerial {
-            #[inline(always)]
-            #[track_caller]
-            fn bitxor_assign(
-                &mut self,
-                rhs: u32,
             ) {
                 *self = *self ^ rhs;
             }
@@ -5636,9 +3214,7 @@ mod non_zero_serial {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs.wrapping_shl(rhs);
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for NonZeroSerial {
@@ -5659,9 +3235,7 @@ mod non_zero_serial {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = lhs.wrapping_shr(rhs);
-                return Self::_or_panic(value);
+                return typekin::rt::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for NonZeroSerial {
@@ -5679,9 +3253,7 @@ mod non_zero_serial {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = !lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for NonZeroSerial {
@@ -5734,7 +3306,7 @@ mod non_zero_serial {
                 rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <u32 as Seal>::conv_non_zero_serial(*rhs);
+                let rhs =  < u32 as typekin::rt::Seal<NonZeroSerial, Token> > ::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -5747,47 +3319,227 @@ mod non_zero_serial {
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                let lhs = Self::raw(*self);
-                let rhs = <u32 as Seal>::conv_non_zero_serial(*rhs);
-                return PartialOrd::partial_cmp(&lhs, &rhs);
-            }
-            #[inline(always)]
-            fn lt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    < <u32 as Seal>::conv_non_zero_serial(*rhs);
-            }
-            #[inline(always)]
-            fn le(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    <= <u32 as Seal>::conv_non_zero_serial(*rhs);
-            }
-            #[inline(always)]
-            fn gt(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    > <u32 as Seal>::conv_non_zero_serial(*rhs);
-            }
-            #[inline(always)]
-            fn ge(
-                &self,
-                rhs: &u32,
-            ) -> bool {
-                return Self::raw(*self)
-                    >= <u32 as Seal>::conv_non_zero_serial(*rhs);
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
-        impl typekin::proof::Published for NonZeroSerial {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for NonZeroSerial {
+            type Raw = u32;
+            type Error = u32;
+            type Conversions = typekin::rt::conversions::U32;
+            const FAILURE_VALUE: &'static str =
+                "NonZeroSerial: value not in 1..";
+            const FAILURE_RESULT: &'static str =
+                "NonZeroSerial: operation result not in 1..";
+            const FAILURE_MAP: &'static str =
+                "NonZeroSerial: map result not in 1..";
+            const FAILURE_OVERFLOW: &'static str =
+                "NonZeroSerial: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "NonZeroSerial: division by zero";
+            const FAILURE_SYNTAX: &'static str =
+                "NonZeroSerial: text not a u32";
+            #[inline(always)]
+            #[track_caller]
+            fn try_construct(it: u32) -> Result<Self, u32> {
+                return if it >= 1 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!("NonZeroSerial: zero cannot be stored")
+                        }
+                        unsafe { core::num::NonZeroU32::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> u32 {
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= raw) & (raw <= 4294967295);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+            }
         }
-        unsafe impl typekin::proof::Vouched for NonZeroSerial {}
+        impl typekin::rt::CoreBits for NonZeroSerial {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn isqrt(self) -> Self {
+                return NonZeroSerialItems::proven(Self::raw(self).isqrt());
+            }
+        }
+        impl typekin::rt::CoreMath for NonZeroSerial {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return NonZeroSerialItems::proven(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_midpoint(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).midpoint(Self::raw(rhs))) {
+                    Some(value) => NonZeroSerialItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::CoreSaturating for NonZeroSerial {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn saturating_add(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return NonZeroSerialItems::proven(
+                    Self::raw(self).saturating_add(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_saturating_add(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_add(Self::raw(rhs)),
+                ) {
+                    Some(value) => NonZeroSerialItems::make_proven(value),
+                    None => None,
+                };
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn saturating_mul(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return NonZeroSerialItems::proven(
+                    Self::raw(self).saturating_mul(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_saturating_mul(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Some(
+                    Self::raw(self).saturating_mul(Self::raw(rhs)),
+                ) {
+                    Some(value) => NonZeroSerialItems::make_proven(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::CoreStrict for NonZeroSerial {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn strict_add(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return NonZeroSerialItems::proven(
+                    Self::raw(self).strict_add(Self::raw(rhs)),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn strict_neg(self) -> Self {
+                return NonZeroSerialItems::proven(
+                    Self::raw(self).strict_neg(),
+                );
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn strict_mul(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return NonZeroSerialItems::proven(
+                    Self::raw(self).strict_mul(Self::raw(rhs)),
+                );
+            }
+        }
+        impl typekin::rt::TypekinCore for NonZeroSerial {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                true,
+                false,
+                true,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for NonZeroSerial {
+            type Arith = typekin::rt::Wrapping;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for NonZeroSerial {
+            type Operations = typekin::rt::MathOps<
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                true,
+                false,
+                true,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]

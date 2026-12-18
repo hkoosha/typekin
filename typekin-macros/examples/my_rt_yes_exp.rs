@@ -1,6 +1,11 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
+//! The default mode implements the runtime traits. The prelude brings
+//! methods such as `checked_add` into scope; operators need no import.
+
+use typekin::prelude::*;
+
 #[doc(hidden)]
 mod my_u32_with_rt {
     #[repr(transparent)]
@@ -13,6 +18,9 @@ mod my_u32_with_rt {
         ::core::cmp::Ord,
     )]
     pub struct MyU32WithRt(u32);
+
+    #[doc(hidden)]
+    pub struct MyU32WithRtItems;
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -27,19 +35,17 @@ mod my_u32_with_rt {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
         typekin::rt::assert_layout::<MyU32WithRt, u32>();
         pub struct Token;
 
-        impl typekin::rt::Seal<MyU32WithRt, Token> for MyFriend {
+        impl typekin::rt::Seal<MyU32WithRt, Token> for super::MyFriend {
             #[inline(always)]
             fn conversion(self) -> u32 {
-                return MyFriend::my_conv(self);
+                return super::MyFriend::my_conv(self);
             }
         }
-        impl typekin::rt::TryMake<MyU32WithRt, Token> for MyFriend {}
-        impl typekin::rt::Make<MyU32WithRt, Token> for MyFriend {}
+        impl typekin::rt::TryMake<MyU32WithRt, Token> for super::MyFriend {}
+        impl typekin::rt::Make<MyU32WithRt, Token> for super::MyFriend {}
         impl typekin::rt::Grant<(Token, Self)> for MyU32WithRt {
             type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
@@ -105,6 +111,406 @@ mod my_u32_with_rt {
             type BitXor = typekin::rt::DefaultBody;
         }
         impl MyU32WithRt {
+            pub const BITS: u32 = u32::BITS;
+        }
+        impl MyU32WithRt {
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_ones(self) -> u32 {
+                return Self::raw(self).count_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn count_zeros(self) -> u32 {
+                return Self::raw(self).count_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_zeros(self) -> u32 {
+                return Self::raw(self).leading_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_zeros(self) -> u32 {
+                return Self::raw(self).trailing_zeros();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn leading_ones(self) -> u32 {
+                return Self::raw(self).leading_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn trailing_ones(self) -> u32 {
+                return Self::raw(self).trailing_ones();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn isqrt(self) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).isqrt(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_power_of_two(self) -> bool {
+                return Self::raw(self).is_power_of_two();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn highest_one(self) -> Option<u32> {
+                return Self::raw(self).highest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn lowest_one(self) -> Option<u32> {
+                return Self::raw(self).lowest_one();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog(
+                self,
+                base: Self,
+            ) -> u32 {
+                return Self::raw(self).ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog2(self) -> u32 {
+                return Self::raw(self).ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn ilog10(self) -> u32 {
+                return Self::raw(self).ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog(
+                self,
+                base: Self,
+            ) -> Option<u32> {
+                return Self::raw(self).checked_ilog(Self::raw(base));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog2(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog2();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_ilog10(self) -> Option<u32> {
+                return Self::raw(self).checked_ilog10();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn rotate_left(
+                self,
+                n: u32,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn rotate_right(
+                self,
+                n: u32,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn swap_bytes(self) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn reverse_bits(self) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn isolate_highest_one(self) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).isolate_highest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn isolate_lowest_one(self) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).isolate_lowest_one(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn unbounded_shl(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).unbounded_shl(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn unbounded_shr(
+                self,
+                rhs: u32,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).unbounded_shr(rhs),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn bit_width(self) -> u32 {
+                return Self::raw(self).bit_width();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_be_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_le_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_ne_bytes(self) -> [u8; size_of::<u32>()] {
+                return Self::raw(self).to_ne_bytes();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_be(self) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).to_be(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn to_le(self) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).to_le(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_be(value: Self) -> Self {
+                return MyU32WithRtItems::result_or_panic(u32::from_be(
+                    Self::raw(value),
+                ));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_le(value: Self) -> Self {
+                return MyU32WithRtItems::result_or_panic(u32::from_le(
+                    Self::raw(value),
+                ));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return MyU32WithRtItems::result_or_panic(u32::from_ne_bytes(
+                    bytes,
+                ));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return MyU32WithRtItems::result_or_panic(u32::from_be_bytes(
+                    bytes,
+                ));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
+                return MyU32WithRtItems::result_or_panic(u32::from_le_bytes(
+                    bytes,
+                ));
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn abs_diff(
+                self,
+                rhs: Self,
+            ) -> u32 {
+                return Self::raw(self).abs_diff(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).rem_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_euclid(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).div_euclid(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
+                {
+                    Some(value) => MyU32WithRtItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_rem_euclid(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
+                {
+                    Some(value) => MyU32WithRtItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_pow(
+                self,
+                exp: u32,
+            ) -> Option<Self> {
+                return match Self::raw(self).checked_pow(exp) {
+                    Some(value) => MyU32WithRtItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn midpoint(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).midpoint(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn pow(
+                self,
+                exp: u32,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).pow(exp),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn cast_signed(self) -> i32 {
+                return Self::raw(self).cast_signed();
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn is_multiple_of(
+                self,
+                rhs: Self,
+            ) -> bool {
+                return Self::raw(self).is_multiple_of(Self::raw(rhs));
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_power_of_two(self) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).next_power_of_two(),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_power_of_two(self) -> Option<Self> {
+                return match Self::raw(self).checked_next_power_of_two() {
+                    Some(value) => MyU32WithRtItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn div_ceil(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).div_ceil(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_div_ceil(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match if Self::raw(rhs) == 0 {
+                    None
+                }
+                else {
+                    Some(Self::raw(self).div_ceil(Self::raw(rhs)))
+                } {
+                    Some(value) => MyU32WithRtItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Self {
+                return MyU32WithRtItems::result_or_panic(
+                    Self::raw(self).next_multiple_of(Self::raw(rhs)),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_next_multiple_of(
+                self,
+                rhs: Self,
+            ) -> Option<Self> {
+                return match Self::raw(self)
+                    .checked_next_multiple_of(Self::raw(rhs))
+                {
+                    Some(value) => MyU32WithRtItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl MyU32WithRt {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> MyU32WithRt
@@ -123,35 +529,180 @@ mod my_u32_with_rt {
             #[must_use]
             #[inline(always)]
             pub const fn make(it: u32) -> MyU32WithRt {
-                return Self::_or_panic(it);
+                return MyU32WithRtItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn raw(self) -> u32 {
                 return self.0;
             }
-            pub const MIN: Self = Self(u32::MIN);
-            pub const MAX: Self = Self(u32::MAX);
+            #[cfg(any(
+                target_pointer_width = "32",
+                target_pointer_width = "64"
+            ))]
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_usize(self) -> usize {
+                return Self::raw(self) as usize;
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_isize(self) -> isize {
+                return Self::raw(self) as isize;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u32(self) -> u32 {
+                return Self::raw(self) as u32;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u64(self) -> u64 {
+                return Self::raw(self) as u64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_u128(self) -> u128 {
+                return Self::raw(self) as u128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i64(self) -> i64 {
+                return Self::raw(self) as i64;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_i128(self) -> i128 {
+                return Self::raw(self) as i128;
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn into_f64(self) -> f64 {
+                return Self::raw(self) as f64;
+            }
+            #[cfg(any(
+                target_pointer_width = "32",
+                target_pointer_width = "64"
+            ))]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                return Ok(Self::raw(self) as usize);
+            }
+            #[cfg(target_pointer_width = "64")]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                return Ok(Self::raw(self) as isize);
+            }
+            #[inline(always)]
+            pub const fn try_into_u32(self) -> Result<u32, ()> {
+                return Ok(Self::raw(self) as u32);
+            }
+            #[inline(always)]
+            pub const fn try_into_u64(self) -> Result<u64, ()> {
+                return Ok(Self::raw(self) as u64);
+            }
+            #[inline(always)]
+            pub const fn try_into_u128(self) -> Result<u128, ()> {
+                return Ok(Self::raw(self) as u128);
+            }
+            #[inline(always)]
+            pub const fn try_into_i64(self) -> Result<i64, ()> {
+                return Ok(Self::raw(self) as i64);
+            }
+            #[inline(always)]
+            pub const fn try_into_i128(self) -> Result<i128, ()> {
+                return Ok(Self::raw(self) as i128);
+            }
+            #[inline(always)]
+            pub const fn try_into_f64(self) -> Result<f64, ()> {
+                return Ok(Self::raw(self) as f64);
+            }
+            #[cfg(target_pointer_width = "16")]
+            #[inline(always)]
+            pub const fn try_into_usize(self) -> Result<usize, ()> {
+                let r = Self::raw(self);
+                let t = r as usize;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
+            }
+            #[cfg(any(
+                target_pointer_width = "16",
+                target_pointer_width = "32"
+            ))]
+            #[inline(always)]
+            pub const fn try_into_isize(self) -> Result<isize, ()> {
+                let r = Self::raw(self);
+                let t = r as isize;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u8(self) -> Result<u8, ()> {
+                let r = Self::raw(self);
+                let t = r as u8;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_u16(self) -> Result<u16, ()> {
+                let r = Self::raw(self);
+                let t = r as u16;
+                let s = t as u32;
+                return if s == r && true { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i8(self) -> Result<i8, ()> {
+                let r = Self::raw(self);
+                let t = r as i8;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i16(self) -> Result<i16, ()> {
+                let r = Self::raw(self);
+                let t = r as i16;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_i32(self) -> Result<i32, ()> {
+                let r = Self::raw(self);
+                let t = r as i32;
+                let s = t as u32;
+                return if s == r && t >= 0 { Ok(t) } else { Err(()) };
+            }
+            #[inline(always)]
+            pub const fn try_into_f32(self) -> Result<f32, ()> {
+                let r = Self::raw(self);
+                let t = r as f32;
+                return if t as u32 == r && t < 4294967296.0 {
+                    Ok(t)
+                }
+                else {
+                    Err(())
+                };
+            }
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
+                return Ok(MyU32WithRtItems::or_panic(it));
+            }
+        }
+        impl MyU32WithRtItems {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: u32) -> MyU32WithRt {
+                return MyU32WithRt(it);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: u32) -> Self {
-                return Self(it);
+            pub(self) const fn result_or_panic(value: u32) -> MyU32WithRt {
+                return MyU32WithRt(value);
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u32::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 4294967295u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
             #[must_use]
             #[inline(always)]
-            pub const fn within_read(value: u32) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn make(value: u32) -> Option<MyU32WithRt> {
+                return Some(MyU32WithRt(value));
             }
         }
         impl MyU32WithRt {
@@ -191,6 +742,14 @@ mod my_u32_with_rt {
                 return (Self::raw(self) >> 32 * 0usize & 0xFFFFFFFF as u32)
                     as u32;
             }
+        }
+        impl typekin::proof::IntKin for MyU32WithRt {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u32::BITS)
+                    .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
+                    .with_declaration(12813270663402020734u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<u32> for MyU32WithRt {
             #[inline(always)]
@@ -632,7 +1191,7 @@ mod my_u32_with_rt {
             const FAILURE_SYNTAX: &'static str = "MyU32WithRt: text not a u32";
             #[inline(always)]
             fn try_construct(it: u32) -> Result<Self, u32> {
-                return Ok(Self::_or_panic(it));
+                return Ok(MyU32WithRtItems::or_panic(it));
             }
             #[inline(always)]
             fn raw(self) -> u32 {
@@ -642,16 +1201,12 @@ mod my_u32_with_rt {
         impl typekin::rt::Construct for MyU32WithRt {
             #[inline(always)]
             fn construct(it: u32) -> Self {
-                return Self::_or_panic(it);
+                return MyU32WithRtItems::or_panic(it);
             }
         }
         impl typekin::rt::TypekinCore for MyU32WithRt {
             type Operations = typekin::rt::DefaultUnsignedCore;
         }
-        impl typekin::rt::proof::Published for MyU32WithRt {
-            type Trust = typekin::rt::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::rt::proof::Vouched for MyU32WithRt {}
         impl typekin::rt::Aspects for MyU32WithRt {
             type Arith = typekin::rt::Primitive;
             type Level = typekin::rt::Panics;
@@ -674,10 +1229,12 @@ impl MyFriend {
     }
 }
 
-// Bit-part reads remain inherent and stable-const, even without the prelude.
+// Stable const methods remain inherent, just as in `my_rt_no`.
+const ONES: u32 = MyU32WithRt::make(0b1101).count_ones();
 const HIGH_BYTE: u8 = MyU32WithRt::make(0x1234_5678).byte3();
 
 fn main() {
+    assert_eq!(ONES, 3);
     assert_eq!(HIGH_BYTE, 0x12);
     let lhs = 0b1101u32;
     let rhs = 0b0110u32;
@@ -688,6 +1245,7 @@ fn main() {
     assert_eq!(MyU32WithRt::of(13_u8), lhs);
     assert_eq!(MyU32WithRt::of(lhs), lhs);
     assert_eq!(MyU32WithRt::of(MyFriend(3)), rhs);
+    assert_eq!(lhs.checked_add(rhs).map(MyU32WithRt::raw), Some(19));
 
     let range = (1..4)
         .map(MyU32WithRt::make)

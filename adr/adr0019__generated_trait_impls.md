@@ -86,14 +86,13 @@ choices look like simplifiable boilerplate; this records why they are not. The i
   `clone`, `debug` and `hash`, and no `copy` flag; bitflag has `debug` and `hash`, and its enum always derives `Clone`
   and `Copy` (ADR 0028). `PartialOrd` needs `PartialEq`, `Eq` needs `PartialEq`, and `Ord` needs `PartialOrd` and `Eq`:
   one whose required trait is off drops, and is an error where a `with` asks for it (ADR 0022).
-- **Integral and float wrappers are always `Copy` and `Clone`, typekin's** (revised 2026-12-17).
-  Generated code reads the value as `Self::raw(*self)` (the formatting impls, comparisons with the primitive, the
-  assignment operators, Serde, the runtime's `Compare`), another type asserts the `Copy` of a `Rel` friend (ADR 0024),
-  and a packed record's values struct derives `Copy` over its field types (ADR 0029); `Clone` is there as `Copy`'s
-  supertrait. The item and its field live in the hidden module (ADR 0013), so no supported shape lets a caller supply
-  them instead. `with`/`without = copy` and `clone` are unknown flags there, and an item's own `#[derive(Copy)]` or
-  `#[derive(Clone)]` is the generic unsupported-attribute error (ADR 0022). Bitflag (ADR 0028) and packed (ADR 0029)
-  already work this way.
+- **Integral and float wrappers are always `Copy` and `Clone`, typekin's** (revised 2026-12-17). Generated code reads
+  the value as `Self::raw(*self)` (the formatting impls, comparisons with the primitive, the assignment operators,
+  Serde, the runtime's `Compare`), another type asserts the `Copy` of a `Rel` friend (ADR 0024), and a packed record's
+  values struct derives `Copy` over its field types (ADR 0029); `Clone` is there as `Copy`'s supertrait. The item and
+  its field live in the hidden module (ADR 0013), so no supported shape lets a caller supply them instead.
+  `with`/`without = copy` and `clone` are unknown flags there, and an item's own `#[derive(Copy)]` or `#[derive(Clone)]`
+  is the generic unsupported-attribute error (ADR 0022). Bitflag (ADR 0028) and packed (ADR 0029) already work this way.
 - **Every wrapper is `#[repr(transparent)]`**, and no flag turns it off; a bitflag enum's `#[repr]` is the required
   `repr = Type` (ADR 0028). An item's own `#[repr]` is an error ("typekin writes the item's `#[repr]`"; ADR 0022).
 

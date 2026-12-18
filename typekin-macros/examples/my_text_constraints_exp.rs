@@ -1,6 +1,8 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
+use typekin::prelude::*;
+
 #[doc(hidden)]
 mod display_name {
     #[repr(transparent)]
@@ -75,19 +77,22 @@ mod display_name {
     pub struct DisplayNameLiteral(&'static str);
 
     #[doc(hidden)]
+    pub struct DisplayNameItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_display_name_ac86493abc635733 {
         (const $value: expr) => {
             {
-                let value = DisplayName::typekin_literal_proven(const {
+                let value = DisplayName::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_ac86493abc635733();
+                const _: () =  ::core::assert!(<DisplayName as ::typekin::proof::TextKin> ::DOMAIN.declaration()==12431704338020390707u64);
                 value
             }
         };
@@ -95,21 +100,21 @@ mod display_name {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
                         };
                         proof
                     };
                 };
-                let value = DisplayName::typekin_literal_proven(const {
+                let value = DisplayName::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match DisplayName::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("DisplayName: literal rejected by len, chars: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_ac86493abc635733();
+                const _: () =  ::core::assert!(<DisplayName as ::typekin::proof::TextKin> ::DOMAIN.declaration()==12431704338020390707u64);
                 value
             }
         };
@@ -118,12 +123,6 @@ mod display_name {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_display_name_ac86493abc635733 as display_name;
-    #[allow(clippy::multiple_bound_locations)]
-    impl DisplayName {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_ac86493abc635733(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -131,9 +130,9 @@ mod display_name {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl DisplayName {
+        impl DisplayNameItems {
             #[inline]
-            const fn typekin_rejected_character(
+            const fn rejected_character(
                 value: &str,
                 mut offset: usize,
             ) -> Option<usize> {
@@ -150,7 +149,7 @@ mod display_name {
                 return None;
             }
             #[cold]
-            const fn typekin_reported_character(
+            const fn reported_character(
                 value: &str,
                 offset: usize,
             ) -> (char, u8) {
@@ -175,7 +174,7 @@ mod display_name {
                 return (character, 0);
             }
             #[inline]
-            fn typekin_check_from(
+            fn check_from(
                 value: &str,
                 base: usize,
             ) -> Result<(), DisplayNameError> {
@@ -186,9 +185,10 @@ mod display_name {
                     });
                 }
                 if let Some(offset @ _) =
-                    Self::typekin_rejected_character(value, base)
+                    DisplayNameItems::rejected_character(value, base)
                 {
-                    let found = Self::typekin_reported_character(value, offset);
+                    let found =
+                        DisplayNameItems::reported_character(value, offset);
                     return Err(DisplayNameError::Chars {
                         character: found.0,
                         offset: offset,
@@ -197,29 +197,31 @@ mod display_name {
                 return Ok(());
             }
             #[inline]
-            fn typekin_check(value: &str) -> Result<(), DisplayNameError> {
-                return Self::typekin_check_from(value, 0);
+            fn check(value: &str) -> Result<(), DisplayNameError> {
+                return DisplayNameItems::check_from(value, 0);
             }
             #[must_use]
             #[inline(always)]
             fn is_valid(value: &str) -> bool {
                 3u64 <= value.len() as u64
                     && value.len() as u64 <= 30u64
-                    && Option::is_none(&Self::typekin_rejected_character(
+                    && Option::is_none(&DisplayNameItems::rejected_character(
                         value,
                         0,
                     ))
             }
+        }
+        impl DisplayName {
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, DisplayNameError> {
-                return match Self::typekin_check(value.as_str()) {
+                return match DisplayNameItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, DisplayNameError> {
-                return match Self::typekin_check(value) {
+                return match DisplayNameItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -248,155 +250,6 @@ mod display_name {
             }
         }
         impl DisplayName {
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn typekin_literal(
-                value: &'static str
-            ) -> Option<DisplayNameLiteral> {
-                return if 3u64 <= value.len() as u64
-                    && value.len() as u64 <= 30u64
-                    && Option::is_none(&Self::typekin_rejected_character(
-                        value,
-                        0,
-                    )) {
-                    Some(DisplayNameLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub fn typekin_literal_proven(proof: DisplayNameLiteral) -> Self {
-                debug_assert!(
-                    Self::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Self(<String as From<&str>>::from(proof.0));
-            }
-        }
-        impl DisplayName {
-            #[inline(always)]
-            pub fn try_push(
-                self,
-                character: char,
-            ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                let base = value.len();
-                value.push(character);
-                return match Self::typekin_check_from(value.as_str(), base) {
-                    Ok(()) => Ok(Self(value)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_push_str(
-                self,
-                text: &str,
-            ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                let base = value.len();
-                value.push_str(text);
-                return match Self::typekin_check_from(value.as_str(), base) {
-                    Ok(()) => Ok(Self(value)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert(
-                self,
-                index: usize,
-                character: char,
-            ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert_str(
-                self,
-                index: usize,
-                text: &str,
-            ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_replace_range<R>(
-                self,
-                range: R,
-                text: &str,
-            ) -> Result<Self, DisplayNameError>
-            where
-                R: core::ops::RangeBounds<usize>,
-            {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_truncate(
-                self,
-                length: usize,
-            ) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_clear(self) -> Result<Self, DisplayNameError> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_retain<F>(
-                self,
-                predicate: F,
-            ) -> Result<Self, DisplayNameError>
-            where
-                F: FnMut(char) -> bool,
-            {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_remove(
-                self,
-                index: usize,
-            ) -> Result<(Self, char), DisplayNameError> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_pop(
-                self
-            ) -> Result<(Self, Option<char>), DisplayNameError> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn into_bytes(self) -> Vec<u8> {
-                return self.0.into_bytes();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn as_str(&self) -> &str {
@@ -423,6 +276,76 @@ mod display_name {
                 return self.0.capacity();
             }
         }
+        impl typekin::rt::Typekin for DisplayName {
+            type Raw = String;
+            type Error = DisplayNameError;
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str =
+                "DisplayName: value rejected by len, chars";
+            const FAILURE_RESULT: &'static str =
+                "DisplayName: operation result rejected by len, chars";
+            const FAILURE_MAP: &'static str =
+                "DisplayName: map result rejected by len, chars";
+            const FAILURE_OVERFLOW: &'static str =
+                "DisplayName: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "DisplayName: division by zero";
+            const FAILURE_SYNTAX: &'static str = "DisplayName: text not ";
+            #[inline(always)]
+            fn try_construct(it: String) -> Result<Self, DisplayNameError> {
+                let value = it;
+                return match DisplayNameItems::check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> String {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Text for DisplayName {
+            #[inline(always)]
+            fn as_str(&self) -> &str {
+                return self.0.as_str();
+            }
+        }
+        impl typekin::rt::TextString for DisplayName {
+            #[inline(always)]
+            fn as_string(&self) -> &String {
+                return &self.0;
+            }
+        }
+        impl typekin::rt::TextEdit for DisplayName {
+            #[inline(always)]
+            fn try_push(
+                self,
+                character: char,
+            ) -> Result<Self, DisplayNameError> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push(character);
+                return match DisplayNameItems::check_from(value.as_str(), base)
+                {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn try_push_str(
+                self,
+                text: &str,
+            ) -> Result<Self, DisplayNameError> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push_str(text);
+                return match DisplayNameItems::check_from(value.as_str(), base)
+                {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+        }
         impl core::ops::Add<&str> for DisplayName {
             type Output = Self;
             #[inline(always)]
@@ -435,7 +358,7 @@ mod display_name {
                     let mut value = self.0;
                     let base = value.len();
                     value.push_str(text);
-                    match Self::typekin_check_from(value.as_str(), base) {
+                    match DisplayNameItems::check_from(value.as_str(), base) {
                         Ok(()) => Ok(Self(value)),
                         Err(error) => Err(error),
                     }
@@ -525,7 +448,7 @@ mod display_name {
             type Err = DisplayNameError;
             #[inline(always)]
             fn from_str(text: &str) -> Result<Self, DisplayNameError> {
-                return match Self::typekin_check(text) {
+                return match DisplayNameItems::check(text) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
                     Err(error) => Err(error),
                 };
@@ -535,7 +458,7 @@ mod display_name {
             type Error = DisplayNameError;
             #[inline(always)]
             fn try_from(value: &str) -> Result<Self, DisplayNameError> {
-                return match Self::typekin_check(value) {
+                return match DisplayNameItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -545,7 +468,7 @@ mod display_name {
             type Error = DisplayNameError;
             #[inline(always)]
             fn try_from(value: String) -> Result<Self, DisplayNameError> {
-                return match Self::typekin_check(value.as_str()) {
+                return match DisplayNameItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -560,23 +483,60 @@ mod display_name {
                 return core::fmt::Display::fmt(self.0.as_str(), formatter);
             }
         }
+        impl typekin::proof::TextKin for DisplayName {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<DisplayName>::new(
+                    typekin::proof::TextOwner::String,
+                )
+                .with_length(3u64, 30u64)
+                .with_chars(&[
+                    (0x20, 0x20),
+                    (0x2D, 0x2D),
+                    (0x30, 0x39),
+                    (0x41, 0x5A),
+                    (0x5F, 0x5F),
+                    (0x61, 0x7A),
+                ])
+                .with_declaration(12431704338020390707u64)
+                .vouched()
+            };
+        }
         impl DisplayName {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            pub const TEXT_LENGTH: (u64, u64) = (3u64, 30u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[
-                (0x20, 0x20),
-                (0x2D, 0x2D),
-                (0x30, 0x39),
-                (0x41, 0x5A),
-                (0x5F, 0x5F),
-                (0x61, 0x7A),
-            ];
-            pub const TEXT_OWNER: u8 = 0u8;
+            #[doc(hidden)]
+            pub const __TYPEKIN: DisplayNameItems = DisplayNameItems;
         }
-        impl typekin::proof::Published for DisplayName {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl DisplayNameItems {
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal(
+                &self,
+                value: &'static str,
+            ) -> Option<DisplayNameLiteral> {
+                return if 3u64 <= value.len() as u64
+                    && value.len() as u64 <= 30u64
+                    && Option::is_none(&DisplayNameItems::rejected_character(
+                        value,
+                        0,
+                    )) {
+                    Some(DisplayNameLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn literal_proven(
+                &self,
+                proof: DisplayNameLiteral,
+            ) -> DisplayName {
+                debug_assert!(
+                    self::DisplayNameItems::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return DisplayName(<String as From<&str>>::from(proof.0));
+            }
         }
-        unsafe impl typekin::proof::Vouched for DisplayName {}
     };
 }
 #[allow(unused_imports)]
@@ -611,19 +571,22 @@ mod tool_id {
     pub struct ToolIdLiteral(&'static str);
 
     #[doc(hidden)]
+    pub struct ToolIdItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_tool_id_681d021f854a390f {
         (const $value: expr) => {
             {
-                let value = ToolId::typekin_literal_proven(const {
+                let value = ToolId::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_681d021f854a390f();
+                const _: () =  ::core::assert!(<ToolId as ::typekin::proof::TextKin> ::DOMAIN.declaration()==7502154888672590095u64);
                 value
             }
         };
@@ -631,21 +594,21 @@ mod tool_id {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                         };
                         proof
                     };
                 };
-                let value = ToolId::typekin_literal_proven(const {
+                let value = ToolId::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match ToolId::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("ToolId: literal rejected by len, chars, forbid: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_681d021f854a390f();
+                const _: () =  ::core::assert!(<ToolId as ::typekin::proof::TextKin> ::DOMAIN.declaration()==7502154888672590095u64);
                 value
             }
         };
@@ -654,12 +617,6 @@ mod tool_id {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_tool_id_681d021f854a390f as tool_id;
-    #[allow(clippy::multiple_bound_locations)]
-    impl ToolId {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_681d021f854a390f(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -667,9 +624,9 @@ mod tool_id {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl ToolId {
+        impl ToolIdItems {
             #[inline]
-            const fn typekin_rejected_character(
+            const fn rejected_character(
                 value: &str,
                 mut offset: usize,
             ) -> Option<usize> {
@@ -686,7 +643,7 @@ mod tool_id {
                 return None;
             }
             #[cold]
-            const fn typekin_reported_character(
+            const fn reported_character(
                 value: &str,
                 offset: usize,
             ) -> (char, u8) {
@@ -719,12 +676,12 @@ mod tool_id {
                 );
             }
             #[inline]
-            fn typekin_check_from(
+            fn check_from(
                 value: &str,
                 base: usize,
             ) -> Result<(), ()> {
                 return if 1u64 <= value.len() as u64
-                    && Option::is_none(&Self::typekin_rejected_character(
+                    && Option::is_none(&ToolIdItems::rejected_character(
                         value,
                         base,
                     )) {
@@ -735,28 +692,30 @@ mod tool_id {
                 };
             }
             #[inline]
-            fn typekin_check(value: &str) -> Result<(), ()> {
-                return Self::typekin_check_from(value, 0);
+            fn check(value: &str) -> Result<(), ()> {
+                return ToolIdItems::check_from(value, 0);
             }
             #[must_use]
             #[inline(always)]
             fn is_valid(value: &str) -> bool {
                 1u64 <= value.len() as u64
-                    && Option::is_none(&Self::typekin_rejected_character(
+                    && Option::is_none(&ToolIdItems::rejected_character(
                         value,
                         0,
                     ))
             }
+        }
+        impl ToolId {
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match ToolIdItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match ToolIdItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -785,152 +744,6 @@ mod tool_id {
             }
         }
         impl ToolId {
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn typekin_literal(
-                value: &'static str
-            ) -> Option<ToolIdLiteral> {
-                return if 1u64 <= value.len() as u64
-                    && Option::is_none(&Self::typekin_rejected_character(
-                        value,
-                        0,
-                    )) {
-                    Some(ToolIdLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub fn typekin_literal_proven(proof: ToolIdLiteral) -> Self {
-                debug_assert!(
-                    Self::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Self(<String as From<&str>>::from(proof.0));
-            }
-        }
-        impl ToolId {
-            #[inline(always)]
-            pub fn try_push(
-                self,
-                character: char,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                let base = value.len();
-                value.push(character);
-                return match Self::typekin_check_from(value.as_str(), base) {
-                    Ok(()) => Ok(Self(value)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_push_str(
-                self,
-                text: &str,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                let base = value.len();
-                value.push_str(text);
-                return match Self::typekin_check_from(value.as_str(), base) {
-                    Ok(()) => Ok(Self(value)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert(
-                self,
-                index: usize,
-                character: char,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert_str(
-                self,
-                index: usize,
-                text: &str,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_replace_range<R>(
-                self,
-                range: R,
-                text: &str,
-            ) -> Result<Self, ()>
-            where
-                R: core::ops::RangeBounds<usize>,
-            {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_truncate(
-                self,
-                length: usize,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_clear(self) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_retain<F>(
-                self,
-                predicate: F,
-            ) -> Result<Self, ()>
-            where
-                F: FnMut(char) -> bool,
-            {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_remove(
-                self,
-                index: usize,
-            ) -> Result<(Self, char), ()> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_pop(self) -> Result<(Self, Option<char>), ()> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn into_bytes(self) -> Vec<u8> {
-                return self.0.into_bytes();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn as_str(&self) -> &str {
@@ -957,6 +770,74 @@ mod tool_id {
                 return self.0.capacity();
             }
         }
+        impl typekin::rt::Typekin for ToolId {
+            type Raw = String;
+            type Error = ();
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str =
+                "ToolId: value rejected by len, chars, forbid";
+            const FAILURE_RESULT: &'static str =
+                "ToolId: operation result rejected by len, chars, forbid";
+            const FAILURE_MAP: &'static str =
+                "ToolId: map result rejected by len, chars, forbid";
+            const FAILURE_OVERFLOW: &'static str =
+                "ToolId: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "ToolId: division by zero";
+            const FAILURE_SYNTAX: &'static str = "ToolId: text not ";
+            #[inline(always)]
+            fn try_construct(it: String) -> Result<Self, ()> {
+                let value = it;
+                return match ToolIdItems::check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> String {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Text for ToolId {
+            #[inline(always)]
+            fn as_str(&self) -> &str {
+                return self.0.as_str();
+            }
+        }
+        impl typekin::rt::TextString for ToolId {
+            #[inline(always)]
+            fn as_string(&self) -> &String {
+                return &self.0;
+            }
+        }
+        impl typekin::rt::TextEdit for ToolId {
+            #[inline(always)]
+            fn try_push(
+                self,
+                character: char,
+            ) -> Result<Self, ()> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push(character);
+                return match ToolIdItems::check_from(value.as_str(), base) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn try_push_str(
+                self,
+                text: &str,
+            ) -> Result<Self, ()> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push_str(text);
+                return match ToolIdItems::check_from(value.as_str(), base) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+        }
         impl core::ops::Add<&str> for ToolId {
             type Output = Self;
             #[inline(always)]
@@ -969,7 +850,7 @@ mod tool_id {
                     let mut value = self.0;
                     let base = value.len();
                     value.push_str(text);
-                    match Self::typekin_check_from(value.as_str(), base) {
+                    match ToolIdItems::check_from(value.as_str(), base) {
                         Ok(()) => Ok(Self(value)),
                         Err(error) => Err(error),
                     }
@@ -1059,7 +940,7 @@ mod tool_id {
             type Err = ();
             #[inline(always)]
             fn from_str(text: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(text) {
+                return match ToolIdItems::check(text) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
                     Err(error) => Err(error),
                 };
@@ -1069,7 +950,7 @@ mod tool_id {
             type Error = ();
             #[inline(always)]
             fn try_from(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match ToolIdItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -1079,7 +960,7 @@ mod tool_id {
             type Error = ();
             #[inline(always)]
             fn try_from(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match ToolIdItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -1094,20 +975,56 @@ mod tool_id {
                 return core::fmt::Display::fmt(self.0.as_str(), formatter);
             }
         }
+        impl typekin::proof::TextKin for ToolId {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<ToolId>::new(
+                    typekin::proof::TextOwner::String,
+                )
+                .with_length(1u64, usize::MAX as u64)
+                .with_chars(&[
+                    (0x21, 0x21),
+                    (0x23, 0x2E),
+                    (0x30, 0x7E),
+                ])
+                .with_declaration(7502154888672590095u64)
+                .vouched()
+            };
+        }
         impl ToolId {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            pub const TEXT_LENGTH: (u64, u64) = (1u64, usize::MAX as u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[
-                (0x21, 0x21),
-                (0x23, 0x2E),
-                (0x30, 0x7E),
-            ];
-            pub const TEXT_OWNER: u8 = 0u8;
+            #[doc(hidden)]
+            pub const __TYPEKIN: ToolIdItems = ToolIdItems;
         }
-        impl typekin::proof::Published for ToolId {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl ToolIdItems {
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal(
+                &self,
+                value: &'static str,
+            ) -> Option<ToolIdLiteral> {
+                return if 1u64 <= value.len() as u64
+                    && Option::is_none(&ToolIdItems::rejected_character(
+                        value,
+                        0,
+                    )) {
+                    Some(ToolIdLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn literal_proven(
+                &self,
+                proof: ToolIdLiteral,
+            ) -> ToolId {
+                debug_assert!(
+                    self::ToolIdItems::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return ToolId(<String as From<&str>>::from(proof.0));
+            }
         }
-        unsafe impl typekin::proof::Vouched for ToolId {}
     };
 }
 #[allow(unused_imports)]
@@ -1140,19 +1057,22 @@ mod field_value {
     pub struct FieldValueLiteral(&'static str);
 
     #[doc(hidden)]
+    pub struct FieldValueItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_field_value_224bdce887bda329 {
         (const $value: expr) => {
             {
-                let value = FieldValue::typekin_literal_proven(const {
+                let value = FieldValue::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_224bdce887bda329();
+                const _: () =  ::core::assert!(<FieldValue as ::typekin::proof::TextKin> ::DOMAIN.declaration()==2471311711810724649u64);
                 value
             }
         };
@@ -1160,21 +1080,21 @@ mod field_value {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                         };
                         proof
                     };
                 };
-                let value = FieldValue::typekin_literal_proven(const {
+                let value = FieldValue::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match FieldValue::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("FieldValue: literal rejected by forbid, case: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_224bdce887bda329();
+                const _: () =  ::core::assert!(<FieldValue as ::typekin::proof::TextKin> ::DOMAIN.declaration()==2471311711810724649u64);
                 value
             }
         };
@@ -1183,12 +1103,6 @@ mod field_value {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_field_value_224bdce887bda329 as field_value;
-    #[allow(clippy::multiple_bound_locations)]
-    impl FieldValue {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_224bdce887bda329(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -1196,9 +1110,9 @@ mod field_value {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl FieldValue {
+        impl FieldValueItems {
             #[inline]
-            const fn typekin_rejected_character(
+            const fn rejected_character(
                 value: &str,
                 mut offset: usize,
             ) -> Option<usize> {
@@ -1215,7 +1129,7 @@ mod field_value {
                 return None;
             }
             #[cold]
-            const fn typekin_reported_character(
+            const fn reported_character(
                 value: &str,
                 offset: usize,
             ) -> (char, u8) {
@@ -1233,11 +1147,11 @@ mod field_value {
                 );
             }
             #[inline]
-            fn typekin_check_from(
+            fn check_from(
                 value: &str,
                 base: usize,
             ) -> Result<(), ()> {
-                return if Option::is_none(&Self::typekin_rejected_character(
+                return if Option::is_none(&FieldValueItems::rejected_character(
                     value,
                     base,
                 )) {
@@ -1248,24 +1162,26 @@ mod field_value {
                 };
             }
             #[inline]
-            fn typekin_check(value: &str) -> Result<(), ()> {
-                return Self::typekin_check_from(value, 0);
+            fn check(value: &str) -> Result<(), ()> {
+                return FieldValueItems::check_from(value, 0);
             }
             #[must_use]
             #[inline(always)]
             fn is_valid(value: &str) -> bool {
-                Option::is_none(&Self::typekin_rejected_character(value, 0))
+                Option::is_none(&FieldValueItems::rejected_character(value, 0))
             }
+        }
+        impl FieldValue {
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match FieldValueItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match FieldValueItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -1294,151 +1210,6 @@ mod field_value {
             }
         }
         impl FieldValue {
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn typekin_literal(
-                value: &'static str
-            ) -> Option<FieldValueLiteral> {
-                return if Option::is_none(&Self::typekin_rejected_character(
-                    value,
-                    0,
-                )) {
-                    Some(FieldValueLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub fn typekin_literal_proven(proof: FieldValueLiteral) -> Self {
-                debug_assert!(
-                    Self::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Self(<String as From<&str>>::from(proof.0));
-            }
-        }
-        impl FieldValue {
-            #[inline(always)]
-            pub fn try_push(
-                self,
-                character: char,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                let base = value.len();
-                value.push(character);
-                return match Self::typekin_check_from(value.as_str(), base) {
-                    Ok(()) => Ok(Self(value)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_push_str(
-                self,
-                text: &str,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                let base = value.len();
-                value.push_str(text);
-                return match Self::typekin_check_from(value.as_str(), base) {
-                    Ok(()) => Ok(Self(value)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert(
-                self,
-                index: usize,
-                character: char,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert_str(
-                self,
-                index: usize,
-                text: &str,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_replace_range<R>(
-                self,
-                range: R,
-                text: &str,
-            ) -> Result<Self, ()>
-            where
-                R: core::ops::RangeBounds<usize>,
-            {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_truncate(
-                self,
-                length: usize,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_clear(self) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_retain<F>(
-                self,
-                predicate: F,
-            ) -> Result<Self, ()>
-            where
-                F: FnMut(char) -> bool,
-            {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_remove(
-                self,
-                index: usize,
-            ) -> Result<(Self, char), ()> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_pop(self) -> Result<(Self, Option<char>), ()> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn into_bytes(self) -> Vec<u8> {
-                return self.0.into_bytes();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn as_str(&self) -> &str {
@@ -1465,6 +1236,74 @@ mod field_value {
                 return self.0.capacity();
             }
         }
+        impl typekin::rt::Typekin for FieldValue {
+            type Raw = String;
+            type Error = ();
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str =
+                "FieldValue: value rejected by forbid, case";
+            const FAILURE_RESULT: &'static str =
+                "FieldValue: operation result rejected by forbid, case";
+            const FAILURE_MAP: &'static str =
+                "FieldValue: map result rejected by forbid, case";
+            const FAILURE_OVERFLOW: &'static str =
+                "FieldValue: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "FieldValue: division by zero";
+            const FAILURE_SYNTAX: &'static str = "FieldValue: text not ";
+            #[inline(always)]
+            fn try_construct(it: String) -> Result<Self, ()> {
+                let value = it;
+                return match FieldValueItems::check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> String {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Text for FieldValue {
+            #[inline(always)]
+            fn as_str(&self) -> &str {
+                return self.0.as_str();
+            }
+        }
+        impl typekin::rt::TextString for FieldValue {
+            #[inline(always)]
+            fn as_string(&self) -> &String {
+                return &self.0;
+            }
+        }
+        impl typekin::rt::TextEdit for FieldValue {
+            #[inline(always)]
+            fn try_push(
+                self,
+                character: char,
+            ) -> Result<Self, ()> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push(character);
+                return match FieldValueItems::check_from(value.as_str(), base) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn try_push_str(
+                self,
+                text: &str,
+            ) -> Result<Self, ()> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push_str(text);
+                return match FieldValueItems::check_from(value.as_str(), base) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+        }
         impl core::ops::Add<&str> for FieldValue {
             type Output = Self;
             #[inline(always)]
@@ -1477,7 +1316,7 @@ mod field_value {
                     let mut value = self.0;
                     let base = value.len();
                     value.push_str(text);
-                    match Self::typekin_check_from(value.as_str(), base) {
+                    match FieldValueItems::check_from(value.as_str(), base) {
                         Ok(()) => Ok(Self(value)),
                         Err(error) => Err(error),
                     }
@@ -1567,7 +1406,7 @@ mod field_value {
             type Err = ();
             #[inline(always)]
             fn from_str(text: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(text) {
+                return match FieldValueItems::check(text) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
                     Err(error) => Err(error),
                 };
@@ -1577,7 +1416,7 @@ mod field_value {
             type Error = ();
             #[inline(always)]
             fn try_from(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match FieldValueItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -1587,7 +1426,7 @@ mod field_value {
             type Error = ();
             #[inline(always)]
             fn try_from(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match FieldValueItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -1602,21 +1441,55 @@ mod field_value {
                 return core::fmt::Display::fmt(self.0.as_str(), formatter);
             }
         }
+        impl typekin::proof::TextKin for FieldValue {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<FieldValue>::new(
+                    typekin::proof::TextOwner::String,
+                )
+                .with_chars(&[
+                    (0x9, 0x9),
+                    (0x20, 0x40),
+                    (0x5B, 0x7E),
+                    (0x80, 0x10FFFF),
+                ])
+                .with_declaration(2471311711810724649u64)
+                .vouched()
+            };
+        }
         impl FieldValue {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[
-                (0x9, 0x9),
-                (0x20, 0x40),
-                (0x5B, 0x7E),
-                (0x80, 0x10FFFF),
-            ];
-            pub const TEXT_OWNER: u8 = 0u8;
+            #[doc(hidden)]
+            pub const __TYPEKIN: FieldValueItems = FieldValueItems;
         }
-        impl typekin::proof::Published for FieldValue {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl FieldValueItems {
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal(
+                &self,
+                value: &'static str,
+            ) -> Option<FieldValueLiteral> {
+                return if Option::is_none(&FieldValueItems::rejected_character(
+                    value,
+                    0,
+                )) {
+                    Some(FieldValueLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn literal_proven(
+                &self,
+                proof: FieldValueLiteral,
+            ) -> FieldValue {
+                debug_assert!(
+                    self::FieldValueItems::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return FieldValue(<String as From<&str>>::from(proof.0));
+            }
         }
-        unsafe impl typekin::proof::Vouched for FieldValue {}
     };
 }
 #[allow(unused_imports)]
@@ -1650,14 +1523,17 @@ mod label {
     pub struct LabelLiteral(&'static str);
 
     #[doc(hidden)]
+    pub struct LabelItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_label_510ae418f352e24e {
         (const $value: expr) => {{
-            let value = Label::typekin_literal_proven(
+            let value = Label::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match Label::typekin_literal($value) {
+                        let proof = match Label::__TYPEKIN.literal($value) {
                             ::core::option::Option::Some(proof @ _) => proof,
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
@@ -1671,14 +1547,17 @@ mod label {
                     }
                 },
             );
-            value.typekin_lit_510ae418f352e24e();
+            const _: () = ::core::assert!(
+                <Label as ::typekin::proof::TextKin>::DOMAIN.declaration()
+                    == 5839730662651912782u64
+            );
             value
         }};
         ($value: expr) => {{
             const _: () = {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let proof = match Label::typekin_literal($value) {
+                    let proof = match Label::__TYPEKIN.literal($value) {
                         ::core::option::Option::Some(proof @ _) => proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
@@ -1691,11 +1570,11 @@ mod label {
                     proof
                 };
             };
-            let value = Label::typekin_literal_proven(
+            let value = Label::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match Label::typekin_literal($value) {
+                        let proof = match Label::__TYPEKIN.literal($value) {
                             ::core::option::Option::Some(proof @ _) => proof,
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
@@ -1709,7 +1588,10 @@ mod label {
                     }
                 },
             );
-            value.typekin_lit_510ae418f352e24e();
+            const _: () = ::core::assert!(
+                <Label as ::typekin::proof::TextKin>::DOMAIN.declaration()
+                    == 5839730662651912782u64
+            );
             value
         }};
     }
@@ -1717,12 +1599,6 @@ mod label {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_label_510ae418f352e24e as label;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Label {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_510ae418f352e24e(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -1730,9 +1606,9 @@ mod label {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl Label {
+        impl LabelItems {
             #[inline]
-            const fn typekin_rejected_character(
+            const fn rejected_character(
                 value: &str,
                 mut offset: usize,
             ) -> Option<usize> {
@@ -1749,7 +1625,7 @@ mod label {
                 return None;
             }
             #[cold]
-            const fn typekin_reported_character(
+            const fn reported_character(
                 value: &str,
                 offset: usize,
             ) -> (char, u8) {
@@ -1774,12 +1650,12 @@ mod label {
                 return (character, 0);
             }
             #[inline]
-            fn typekin_check_from(
+            fn check_from(
                 value: &str,
                 base: usize,
             ) -> Result<(), ()> {
                 return if value.len() as u64 <= 64u64
-                    && Option::is_none(&Self::typekin_rejected_character(
+                    && Option::is_none(&LabelItems::rejected_character(
                         value,
                         base,
                     )) {
@@ -1790,28 +1666,30 @@ mod label {
                 };
             }
             #[inline]
-            fn typekin_check(value: &str) -> Result<(), ()> {
-                return Self::typekin_check_from(value, 0);
+            fn check(value: &str) -> Result<(), ()> {
+                return LabelItems::check_from(value, 0);
             }
             #[must_use]
             #[inline(always)]
             fn is_valid(value: &str) -> bool {
                 value.len() as u64 <= 64u64
-                    && Option::is_none(&Self::typekin_rejected_character(
+                    && Option::is_none(&LabelItems::rejected_character(
                         value,
                         0,
                     ))
             }
+        }
+        impl Label {
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match LabelItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match LabelItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -1840,152 +1718,6 @@ mod label {
             }
         }
         impl Label {
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn typekin_literal(
-                value: &'static str
-            ) -> Option<LabelLiteral> {
-                return if value.len() as u64 <= 64u64
-                    && Option::is_none(&Self::typekin_rejected_character(
-                        value,
-                        0,
-                    )) {
-                    Some(LabelLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub fn typekin_literal_proven(proof: LabelLiteral) -> Self {
-                debug_assert!(
-                    Self::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Self(<String as From<&str>>::from(proof.0));
-            }
-        }
-        impl Label {
-            #[inline(always)]
-            pub fn try_push(
-                self,
-                character: char,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                let base = value.len();
-                value.push(character);
-                return match Self::typekin_check_from(value.as_str(), base) {
-                    Ok(()) => Ok(Self(value)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_push_str(
-                self,
-                text: &str,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                let base = value.len();
-                value.push_str(text);
-                return match Self::typekin_check_from(value.as_str(), base) {
-                    Ok(()) => Ok(Self(value)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert(
-                self,
-                index: usize,
-                character: char,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert_str(
-                self,
-                index: usize,
-                text: &str,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_replace_range<R>(
-                self,
-                range: R,
-                text: &str,
-            ) -> Result<Self, ()>
-            where
-                R: core::ops::RangeBounds<usize>,
-            {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_truncate(
-                self,
-                length: usize,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_clear(self) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_retain<F>(
-                self,
-                predicate: F,
-            ) -> Result<Self, ()>
-            where
-                F: FnMut(char) -> bool,
-            {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_remove(
-                self,
-                index: usize,
-            ) -> Result<(Self, char), ()> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_pop(self) -> Result<(Self, Option<char>), ()> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn into_bytes(self) -> Vec<u8> {
-                return self.0.into_bytes();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn as_str(&self) -> &str {
@@ -2012,6 +1744,73 @@ mod label {
                 return self.0.capacity();
             }
         }
+        impl typekin::rt::Typekin for Label {
+            type Raw = String;
+            type Error = ();
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str =
+                "Label: value rejected by len, chars";
+            const FAILURE_RESULT: &'static str =
+                "Label: operation result rejected by len, chars";
+            const FAILURE_MAP: &'static str =
+                "Label: map result rejected by len, chars";
+            const FAILURE_OVERFLOW: &'static str = "Label: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Label: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Label: text not ";
+            #[inline(always)]
+            fn try_construct(it: String) -> Result<Self, ()> {
+                let value = it;
+                return match LabelItems::check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> String {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Text for Label {
+            #[inline(always)]
+            fn as_str(&self) -> &str {
+                return self.0.as_str();
+            }
+        }
+        impl typekin::rt::TextString for Label {
+            #[inline(always)]
+            fn as_string(&self) -> &String {
+                return &self.0;
+            }
+        }
+        impl typekin::rt::TextEdit for Label {
+            #[inline(always)]
+            fn try_push(
+                self,
+                character: char,
+            ) -> Result<Self, ()> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push(character);
+                return match LabelItems::check_from(value.as_str(), base) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn try_push_str(
+                self,
+                text: &str,
+            ) -> Result<Self, ()> {
+                let mut value = self.0;
+                let base = value.len();
+                value.push_str(text);
+                return match LabelItems::check_from(value.as_str(), base) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+        }
         impl core::ops::Add<&str> for Label {
             type Output = Self;
             #[inline(always)]
@@ -2024,7 +1823,7 @@ mod label {
                     let mut value = self.0;
                     let base = value.len();
                     value.push_str(text);
-                    match Self::typekin_check_from(value.as_str(), base) {
+                    match LabelItems::check_from(value.as_str(), base) {
                         Ok(()) => Ok(Self(value)),
                         Err(error) => Err(error),
                     }
@@ -2114,7 +1913,7 @@ mod label {
             type Err = ();
             #[inline(always)]
             fn from_str(text: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(text) {
+                return match LabelItems::check(text) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
                     Err(error) => Err(error),
                 };
@@ -2124,7 +1923,7 @@ mod label {
             type Error = ();
             #[inline(always)]
             fn try_from(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match LabelItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -2134,7 +1933,7 @@ mod label {
             type Error = ();
             #[inline(always)]
             fn try_from(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match LabelItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -2149,100 +1948,15 @@ mod label {
                 return core::fmt::Display::fmt(self.0.as_str(), formatter);
             }
         }
-        impl Label {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            pub const TEXT_LENGTH: (u64, u64) = (0u64, 64u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[
-                (0x20, 0x20),
-                (0x2D, 0x2E),
-                (0x30, 0x39),
-                (0x41, 0x5A),
-                (0x5F, 0x5F),
-                (0x61, 0x7A),
-            ];
-            pub const TEXT_OWNER: u8 = 0u8;
-        }
-        impl typekin::proof::Published for Label {
-            type Trust = typekin::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::proof::Vouched for Label {}
-    };
-    #[allow(dead_code)]
-    #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
-    #[allow(clippy::self_named_constructors)]
-    #[allow(clippy::diverging_sub_expression)]
-    #[allow(clippy::multiple_bound_locations)]
-    const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
-        trait TextMake {
-            fn make_text(self) -> Label;
+        pub struct Token;
 
-            fn try_make_text(self) -> Result<Label, ()>;
-        }
-        impl Label {
+        impl LabelItems {
             #[doc(hidden)]
-            const TYPEKIN_TEXT_IMPLIED_0: bool =
-                <DisplayName>::TEXT_LENGTH.1 <= 64u64 && {
-                    const fn covered(
-                        source: &[(u32, u32)],
-                        target: &[(u32, u32)],
-                    ) -> bool {
-                        let mut index = 0;
-                        while index < source.len() {
-                            let (lo, hi) = source[index];
-                            let mut inner = 0;
-                            let mut found = false;
-                            while inner < target.len() {
-                                if target[inner].0 <= lo
-                                    && hi <= target[inner].1
-                                {
-                                    found = true;
-                                }
-                                inner += 1;
-                            }
-                            if !found {
-                                return false;
-                            }
-                            index += 1;
-                        }
-                        return true;
-                    }
-                    covered(
-                        <DisplayName>::TEXT_CHARS,
-                        &[
-                            (0x20, 0x20),
-                            (0x2D, 0x2E),
-                            (0x30, 0x39),
-                            (0x41, 0x5A),
-                            (0x5F, 0x5F),
-                            (0x61, 0x7A),
-                        ],
-                    )
-                } || match <DisplayName>::TEXT_VALUES {
-                    None => false,
-                    Some(values @ _) => {
-                        let mut index = 0;
-                        let mut every = true;
-                        while index < values.len() {
-                            if !(values[index].len() as u64 <= 64u64
-                                && Option::is_none(
-                                    &Self::typekin_rejected_character(
-                                        values[index],
-                                        0,
-                                    ),
-                                ))
-                            {
-                                every = false;
-                            }
-                            index += 1;
-                        }
-                        every
-                    }
-                };
+            const IMPLIED_0: bool =
+                <super::DisplayName as typekin::proof::TextKin>::DOMAIN
+                    .implies(&<Label as typekin::proof::TextKin>::DOMAIN);
         }
-        const _: bool = Label::TYPEKIN_TEXT_IMPLIED_0;
+        const _: bool = LabelItems::IMPLIED_0;
         trait TextOwnerInto {
             fn into_owner(self) -> String;
         }
@@ -2270,36 +1984,44 @@ mod label {
                 return <String as From<&str>>::from(self);
             }
         }
-        impl TextMake for DisplayName {
+        impl typekin::rt::Seal<Label, Token> for super::DisplayName {
+            #[inline(always)]
+            fn conversion(self) -> String {
+                return TextOwnerInto::into_owner(
+                    <super::DisplayName>::into_inner(self),
+                );
+            }
+        }
+        impl typekin::rt::TryMake<Label, Token> for super::DisplayName {
+            #[inline(always)]
+            fn try_make(self) -> Result<Label, ()> {
+                let value = TextOwnerInto::into_owner(
+                    <super::DisplayName>::into_inner(self),
+                );
+                if LabelItems::IMPLIED_0 {
+                    return Ok(Label(value));
+                }
+                return Label::try_make(value);
+            }
+        }
+        impl typekin::rt::Make<Label, Token> for super::DisplayName {
             #[inline(always)]
             #[track_caller]
-            fn make_text(self) -> Label {
-                let value =
-                    TextOwnerInto::into_owner(<DisplayName>::into_inner(self));
-                if typekin::proof::vouched::<DisplayName>()
-                    && Label::TYPEKIN_TEXT_IMPLIED_0
-                {
+            fn make(self) -> Label {
+                let value = TextOwnerInto::into_owner(
+                    <super::DisplayName>::into_inner(self),
+                );
+                if LabelItems::IMPLIED_0 {
                     return Label(value);
                 }
                 return match Label::try_make(value) {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         core::panic!(
                             "Label: friend value rejected by len, chars"
                         )
                     }
                 };
-            }
-            #[inline(always)]
-            fn try_make_text(self) -> Result<Label, ()> {
-                let value =
-                    TextOwnerInto::into_owner(<DisplayName>::into_inner(self));
-                if typekin::proof::vouched::<DisplayName>()
-                    && Label::TYPEKIN_TEXT_IMPLIED_0
-                {
-                    return Ok(Label(value));
-                }
-                return Label::try_make(value);
             }
         }
         impl Label {
@@ -2309,17 +2031,72 @@ mod label {
             #[track_caller]
             pub fn of<T>(value: T) -> Self
             where
-                T: TextMake,
+                T: typekin::rt::Make<Label, Token>,
             {
-                return TextMake::make_text(value);
+                return <T as typekin::rt::Make<Label, Token>>::make(value);
             }
             #[allow(private_bounds)]
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: TextMake,
+                T: typekin::rt::TryMake<Label, Token>,
             {
-                return TextMake::try_make_text(value);
+                return <T as typekin::rt::TryMake<Label, Token>>::try_make(
+                    value,
+                );
+            }
+        }
+        impl typekin::proof::TextKin for Label {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<Label>::new(
+                    typekin::proof::TextOwner::String,
+                )
+                .with_length(0u64, 64u64)
+                .with_chars(&[
+                    (0x20, 0x20),
+                    (0x2D, 0x2E),
+                    (0x30, 0x39),
+                    (0x41, 0x5A),
+                    (0x5F, 0x5F),
+                    (0x61, 0x7A),
+                ])
+                .with_declaration(5839730662651912782u64)
+                .vouched()
+            };
+        }
+        impl Label {
+            #[doc(hidden)]
+            pub const __TYPEKIN: LabelItems = LabelItems;
+        }
+        impl LabelItems {
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal(
+                &self,
+                value: &'static str,
+            ) -> Option<LabelLiteral> {
+                return if value.len() as u64 <= 64u64
+                    && Option::is_none(&LabelItems::rejected_character(
+                        value,
+                        0,
+                    )) {
+                    Some(LabelLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn literal_proven(
+                &self,
+                proof: LabelLiteral,
+            ) -> Label {
+                debug_assert!(
+                    self::LabelItems::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return Label(<String as From<&str>>::from(proof.0));
             }
         }
     };

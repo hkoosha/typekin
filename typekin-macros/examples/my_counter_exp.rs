@@ -18,59 +18,42 @@ mod control_revision {
     #[doc = "\n\ndomain = `1..`, storage = `NonZeroU64`"]
     pub(super) struct ControlRevision(core::num::NonZeroU64);
 
+    #[doc(hidden)]
+    pub struct ControlRevisionItems;
+
     #[doc = " A compile-time checked [`ControlRevision`] literal."]
     #[allow(unused_macros)]
     macro_rules! control_revision {
         (const $value: expr) => {
             const {
                 {
-                    #[allow(clippy::redundant_pattern)]
-                    let value = match ControlRevision::try_make($value) {
-                        ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_57cb986a9ad1e298();
+                    #[allow(clippy::redundant_pattern)]let value = match ControlRevision::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            const _: () =  ::core::assert!(<ControlRevision as ::typekin::proof::IntKin> ::DOMAIN.declaration()==6326317685203395224u64);
                             value
-                        }
-                        ::core::result::Result::Err(_) => ::core::panic!(
-                            "{}",
-                            ::core::concat!(
-                                "ControlRevision: literal not in 1..: ",
-                                ::core::stringify!($value)
-                            ),
-                        ),
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ControlRevision: literal not in 1..: ", ::core::stringify!($value)),),
                     };
                     value
                 }
             }
         };
-        ($value: expr) => {{
-            const TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision = {
-                #[allow(clippy::redundant_pattern)]
-                let value = match ControlRevision::try_make($value) {
-                    ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_57cb986a9ad1e298();
-                        value
-                    }
-                    ::core::result::Result::Err(_) => ::core::panic!(
-                        "{}",
-                        ::core::concat!(
-                            "ControlRevision: literal not in 1..: ",
-                            ::core::stringify!($value)
-                        ),
-                    ),
+        ($value: expr) => {
+            {
+                const TYPEKIN_LIT_57CB986A9AD1E298: ControlRevision = {
+                    #[allow(clippy::redundant_pattern)]let value = match ControlRevision::try_make($value){
+                        ::core::result::Result::Ok(value@_) => {
+                            const _: () =  ::core::assert!(<ControlRevision as ::typekin::proof::IntKin> ::DOMAIN.declaration()==6326317685203395224u64);
+                            value
+                        }::core::result::Result::Err(_) =>  ::core::panic!("{}", ::core::concat!("ControlRevision: literal not in 1..: ", ::core::stringify!($value)),),
+                    };
+                    value
                 };
-                value
-            };
-            TYPEKIN_LIT_57CB986A9AD1E298
-        }};
+                TYPEKIN_LIT_57CB986A9AD1E298
+            }
+        };
     }
     #[allow(unused_imports)]
     pub(crate) use control_revision;
-    #[allow(clippy::multiple_bound_locations)]
-    impl ControlRevision {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_57cb986a9ad1e298(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -84,59 +67,31 @@ mod control_revision {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<ControlRevision>() == size_of::<u64>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<ControlRevision>() == align_of::<u64>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_control_revision(self) -> u64;
+        typekin::rt::assert_layout::<ControlRevision, u64>();
+        pub struct Token;
+
+        impl typekin::rt::Grant<(Token, Self)> for ControlRevision {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> ControlRevision
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_control_revision(self);
-                return ControlRevision::_or_panic(raw);
-            }
-            #[inline(always)]
-            #[track_caller]
-            fn try_make(self) -> Result<ControlRevision, u64>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_control_revision(self);
-                return ControlRevision::_try_make(raw);
-            }
-        }
-        impl Seal for ControlRevision {
-            #[inline(always)]
-            fn conv_control_revision(self) -> u64 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for ControlRevision {}
         impl ControlRevision {
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub fn of<T>(it: T) -> ControlRevision
             where
-                T: Make,
+                T: typekin::rt::Make<ControlRevision, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<ControlRevision, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<ControlRevision, u64>
             where
-                T: Make,
+                T: typekin::rt::TryMake<ControlRevision, Token>,
             {
-                return <T as Make>::try_make(it);
+                return<T as typekin::rt::TryMake<ControlRevision, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -170,57 +125,6 @@ mod control_revision {
             #[inline(always)]
             pub const fn into_i128(self) -> i128 {
                 return Self::raw(self) as i128;
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u64>
-            where
-                F: FnOnce(u64) -> u64,
-            {
-                let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Ok(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    Err(value)
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(u64) -> u64,
-            {
-                let value = function(Self::raw(self));
-                return if value >= 1 {
-                    Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    })
-                }
-                else {
-                    core::panic!("ControlRevision: map result not in 1..")
-                };
             }
             #[cfg(target_pointer_width = "64")]
             #[inline(always)]
@@ -328,21 +232,6 @@ mod control_revision {
                     Err(())
                 };
             }
-            pub const DOMAIN: &'static str = "1..";
-            pub const MIN: Self = Self({
-                let value = 1;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("ControlRevision: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU64::new_unchecked(value) }
-            });
-            pub const MAX: Self = Self({
-                let value = u64::MAX;
-                if cfg!(debug_assertions) && value == 0 {
-                    core::panic!("ControlRevision: zero cannot be stored")
-                }
-                unsafe { core::num::NonZeroU64::new_unchecked(value) }
-            });
             pub const FIRST: Self = Self({
                 let value = 1;
                 if cfg!(debug_assertions) && value == 0 {
@@ -363,7 +252,7 @@ mod control_revision {
                         core::panic!("ControlRevision: arithmetic overflow")
                     }
                 };
-                return Self::_proven(it);
+                return ControlRevisionItems::proven(it);
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -383,7 +272,7 @@ mod control_revision {
                 else {
                     return self;
                 };
-                return Self::_proven(it);
+                return ControlRevisionItems::proven(it);
             }
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[must_use]
@@ -396,7 +285,7 @@ mod control_revision {
                 else {
                     return None;
                 };
-                return Some(Self::_proven(it));
+                return Some(ControlRevisionItems::proven(it));
             }
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
@@ -404,7 +293,10 @@ mod control_revision {
             #[track_caller]
             pub const fn make_clamped(raw: u64) -> Self {
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                debug_assert!(
+                    self::ControlRevisionItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
                 return Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -441,7 +333,10 @@ mod control_revision {
                 };
                 let raw = rounded as u64;
                 let raw = if raw < 1 { 1 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
+                debug_assert!(
+                    self::ControlRevisionItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
                 return Some(Self({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
@@ -449,11 +344,6 @@ mod control_revision {
                     }
                     unsafe { core::num::NonZeroU64::new_unchecked(value) }
                 }));
-            }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: u64) -> bool {
-                return value >= 1;
             }
             #[inline(always)]
             #[track_caller]
@@ -473,12 +363,19 @@ mod control_revision {
                     Err(it)
                 };
             }
+        }
+        impl ControlRevisionItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: u64) -> bool {
+                return value >= 1;
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _or_panic(it: u64) -> Self {
+            pub(self) const fn or_panic(it: u64) -> ControlRevision {
                 return if it >= 1 {
-                    Self({
+                    ControlRevision({
                         let value = it;
                         if cfg!(debug_assertions) && value == 0 {
                             core::panic!(
@@ -492,34 +389,16 @@ mod control_revision {
                     core::panic!("ControlRevision: value not in 1..")
                 };
             }
-            #[inline(always)]
-            #[track_caller]
-            pub(self) const fn _try_make(it: u64) -> Result<Self, u64> {
-                return if it >= 1 {
-                    Ok(Self({
-                        let value = it;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    Err(it)
-                };
-            }
             #[doc(hidden)]
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _proven(raw: u64) -> Self {
+            pub(self) const fn proven(raw: u64) -> ControlRevision {
                 debug_assert!(
-                    Self::is_valid(raw),
+                    self::ControlRevisionItems::is_valid(raw),
                     "typekin closure proof violated",
                 );
-                return Self({
+                return ControlRevision({
                     let value = raw;
                     if cfg!(debug_assertions) && value == 0 {
                         core::panic!("ControlRevision: zero cannot be stored")
@@ -527,35 +406,50 @@ mod control_revision {
                     unsafe { core::num::NonZeroU64::new_unchecked(value) }
                 });
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u64::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((
-                1u128,
-                &[(0u128, false, 1u128, false, 18446744073709551615u128)],
-            ));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn within_read(value: u64) -> Option<Self> {
-                return if value >= 1 {
-                    Some(Self({
-                        let value = value;
-                        if cfg!(debug_assertions) && value == 0 {
-                            core::panic!(
-                                "ControlRevision: zero cannot be stored"
-                            )
-                        }
-                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
-                    }))
-                }
-                else {
-                    None
-                };
-            }
+        }
+        impl typekin::proof::IntKin for ControlRevision {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u64::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[
+                            (
+                                0u128,
+                                false,
+                                1u128,
+                                false,
+                                18446744073709551615u128,
+                            ),
+                        ],
+                    ))
+                    .with_extremes(
+                        Self({
+                            let value = 1;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!(
+                                    "ControlRevision: zero cannot be stored"
+                                )
+                            }
+                            unsafe {
+                                core::num::NonZeroU64::new_unchecked(value)
+                            }
+                        }),
+                        Self({
+                            let value = u64::MAX;
+                            if cfg!(debug_assertions) && value == 0 {
+                                core::panic!(
+                                    "ControlRevision: zero cannot be stored"
+                                )
+                            }
+                            unsafe {
+                                core::num::NonZeroU64::new_unchecked(value)
+                            }
+                        }),
+                        "1..",
+                    )
+                    .with_declaration(6326317685203395224u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<u64> for ControlRevision {
             #[inline(always)]
@@ -605,25 +499,25 @@ mod control_revision {
         impl From<ControlRevision> for usize {
             #[inline(always)]
             fn from(value: ControlRevision) -> Self {
-                return <ControlRevision>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<ControlRevision> for u64 {
             #[inline(always)]
             fn from(value: ControlRevision) -> Self {
-                return <ControlRevision>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<ControlRevision> for u128 {
             #[inline(always)]
             fn from(value: ControlRevision) -> Self {
-                return <ControlRevision>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<ControlRevision> for i128 {
             #[inline(always)]
             fn from(value: ControlRevision) -> Self {
-                return <ControlRevision>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -631,77 +525,77 @@ mod control_revision {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<ControlRevision> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<ControlRevision> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<ControlRevision> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<ControlRevision> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_u32(value);
+                return typekin::rt::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<ControlRevision> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<ControlRevision> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<ControlRevision> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_i32(value);
+                return typekin::rt::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<ControlRevision> for i64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_i64(value);
+                return typekin::rt::TryIntoPrim::try_into_i64(value);
             }
         }
         impl TryFrom<ControlRevision> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_f32(value);
+                return typekin::rt::TryIntoPrim::try_into_f32(value);
             }
         }
         impl TryFrom<ControlRevision> for f64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return <ControlRevision>::try_into_f64(value);
+                return typekin::rt::TryIntoPrim::try_into_f64(value);
             }
         }
         impl core::fmt::Debug for ControlRevision {
@@ -790,10 +684,130 @@ mod control_revision {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl typekin::proof::Published for ControlRevision {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for ControlRevision {
+            type Raw = u64;
+            type Error = u64;
+            type Conversions = typekin::rt::conversions::U64;
+            const FAILURE_VALUE: &'static str =
+                "ControlRevision: value not in 1..";
+            const FAILURE_RESULT: &'static str =
+                "ControlRevision: operation result not in 1..";
+            const FAILURE_MAP: &'static str =
+                "ControlRevision: map result not in 1..";
+            const FAILURE_OVERFLOW: &'static str =
+                "ControlRevision: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "ControlRevision: division by zero";
+            const FAILURE_SYNTAX: &'static str =
+                "ControlRevision: text not a u64";
+            #[inline(always)]
+            #[track_caller]
+            fn try_construct(it: u64) -> Result<Self, u64> {
+                return if it >= 1 {
+                    Ok(Self({
+                        let value = it;
+                        if cfg!(debug_assertions) && value == 0 {
+                            core::panic!(
+                                "ControlRevision: zero cannot be stored"
+                            )
+                        }
+                        unsafe { core::num::NonZeroU64::new_unchecked(value) }
+                    }))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> u64 {
+                return {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= raw) & (raw <= 18446744073709551615);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+            }
         }
-        unsafe impl typekin::proof::Vouched for ControlRevision {}
+        impl typekin::rt::TypekinCore for ControlRevision {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Counter for ControlRevision {
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn next(self) -> Self {
+                let lhs = Self::raw(self);
+                let rhs: u64 = 1;
+                let it = match lhs.checked_add(rhs) {
+                    Some(value) => value,
+                    None => {
+                        core::panic!("ControlRevision: arithmetic overflow")
+                    }
+                };
+                return ControlRevisionItems::proven(it);
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn saturating_next(self) -> Self {
+                let lhs = {
+                    let raw = self.0.get();
+                    #[allow(unused_comparisons)]
+                    let held = (1 <= raw) & (raw <= 18446744073709551615);
+                    debug_assert!(held, "typekin storage invariant violated");
+                    unsafe { core::hint::assert_unchecked(held) };
+                    raw
+                };
+                let rhs: u64 = 1;
+                let Some(it) = lhs.checked_add(rhs)
+                else {
+                    return self;
+                };
+                return ControlRevisionItems::proven(it);
+            }
+            #[doc = " Cannot fail validation: every result lies in the type's domain."]
+            #[inline(always)]
+            #[track_caller]
+            fn checked_next(self) -> Option<Self> {
+                let lhs = Self::raw(self);
+                let rhs: u64 = 1;
+                let Some(it) = lhs.checked_add(rhs)
+                else {
+                    return None;
+                };
+                return Some(ControlRevisionItems::proven(it));
+            }
+        }
     };
 }
 #[allow(unused_imports)]
@@ -816,6 +830,9 @@ mod retry {
     pub(super) struct Retry(RetryStorage);
 
     #[doc(hidden)]
+    pub struct RetryItems;
+
+    #[doc(hidden)]
     #[allow(dead_code)]
     #[derive(
         ::core::marker::Copy,
@@ -835,7 +852,7 @@ mod retry {
     impl RetryStorage {
         #[inline(always)]
         #[allow(unused_comparisons)]
-        const fn typekin_store(raw: u8) -> Option<Self> {
+        const fn store(raw: u8) -> Option<Self> {
             if (0 <= raw) & (raw <= 3) {
                 return Some(unsafe { core::mem::transmute::<u8, Self>(raw) });
             }
@@ -851,7 +868,11 @@ mod retry {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Retry::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_84e8c9d4a68dda02();
+                            const _: () = ::core::assert!(
+                                <Retry as ::typekin::proof::IntKin>::DOMAIN
+                                    .declaration()
+                                    == 9577126522767923714u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -871,7 +892,11 @@ mod retry {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Retry::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_84e8c9d4a68dda02();
+                        const _: () = ::core::assert!(
+                            <Retry as ::typekin::proof::IntKin>::DOMAIN
+                                .declaration()
+                                == 9577126522767923714u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -889,12 +914,6 @@ mod retry {
     }
     #[allow(unused_imports)]
     pub(crate) use retry;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Retry {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_84e8c9d4a68dda02(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -908,42 +927,19 @@ mod retry {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Retry>() == size_of::<u8>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Retry>() == align_of::<u8>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_retry(self) -> u8;
+        typekin::rt::assert_layout::<Retry, u8>();
+        pub struct Token;
+
+        impl typekin::rt::Grant<(Token, Self)> for Retry {
+            type Rights = typekin::rt::Rights<true, false, false, false, false>;
         }
-        trait Make: Seal {
-            #[inline(always)]
-            fn try_make(self) -> Result<Retry, u8>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_retry(self);
-                return match Retry::_or_err(Some(raw)) {
-                    Ok(it) => Ok(it),
-                    Err(_) => Err(raw),
-                };
-            }
-        }
-        impl Seal for Retry {
-            #[inline(always)]
-            fn conv_retry(self) -> u8 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Retry {}
         impl Retry {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Retry, u8>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Retry, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Retry, Token>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -1021,22 +1017,6 @@ mod retry {
                 return Self::raw(self) as f64;
             }
             #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, u8>
-            where
-                F: FnOnce(u8) -> u8,
-            {
-                let value = function(Self::raw(self));
-                if value <= 3 {
-                    if let Some(value) = RetryStorage::typekin_store(value) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(value);
-            }
-            #[inline(always)]
             pub const fn try_into_usize(self) -> Result<usize, ()> {
                 return Ok(Self::raw(self) as usize);
             }
@@ -1092,33 +1072,18 @@ mod retry {
             pub const fn try_into_f64(self) -> Result<f64, ()> {
                 return Ok(Self::raw(self) as f64);
             }
-            pub const DOMAIN: &'static str = "..=3";
-            pub const MIN: Self =
-                Self(match RetryStorage::typekin_store(u8::MIN) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Retry: value outside the stored range")
-                    }
-                });
-            pub const MAX: Self = Self(match RetryStorage::typekin_store(3) {
+            pub const FIRST: Self = Self(match RetryStorage::store(u8::MIN) {
                 Some(value) => value,
                 None => {
                     core::panic!("Retry: value outside the stored range")
                 }
             });
-            pub const FIRST: Self =
-                Self(match RetryStorage::typekin_store(u8::MIN) {
-                    Some(value) => value,
-                    None => {
-                        core::panic!("Retry: value outside the stored range")
-                    }
-                });
             #[inline(always)]
             pub const fn next(self) -> Result<Self, Option<u8>> {
                 let lhs = Self::raw(self);
                 let rhs: u8 = 1;
                 let it = lhs.checked_add(rhs);
-                return Self::_or_err(it);
+                return RetryItems::or_err(it);
             }
             #[must_use]
             #[inline(always)]
@@ -1130,7 +1095,7 @@ mod retry {
                     return self;
                 };
                 if it <= 3 {
-                    if let Some(value) = RetryStorage::typekin_store(it) {
+                    if let Some(value) = RetryStorage::store(it) {
                         return Self(value);
                     }
                 }
@@ -1146,7 +1111,7 @@ mod retry {
                     return None;
                 };
                 if it <= 3 {
-                    if let Some(value) = RetryStorage::typekin_store(it) {
+                    if let Some(value) = RetryStorage::store(it) {
                         return Some(Self(value));
                     }
                 }
@@ -1158,8 +1123,11 @@ mod retry {
             #[track_caller]
             pub const fn make_clamped(raw: u8) -> Self {
                 let raw = if raw > 3 { 3 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Self(match RetryStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::RetryItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Self(match RetryStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retry: value outside the stored range")
@@ -1194,70 +1162,90 @@ mod retry {
                 };
                 let raw = rounded as u8;
                 let raw = if raw > 3 { 3 } else { raw };
-                debug_assert!(Self::is_valid(raw), "typekin clamp violated",);
-                return Some(Self(match RetryStorage::typekin_store(raw) {
+                debug_assert!(
+                    self::RetryItems::is_valid(raw),
+                    "typekin clamp violated",
+                );
+                return Some(Self(match RetryStorage::store(raw) {
                     Some(value) => value,
                     None => {
                         core::panic!("Retry: value outside the stored range")
                     }
                 }));
             }
+            #[inline(always)]
+            pub const fn try_make(it: u8) -> Result<Self, u8> {
+                if it <= 3 {
+                    if let Some(value) = RetryStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+        }
+        impl RetryItems {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: u8) -> bool {
                 return value <= 3;
             }
             #[inline(always)]
-            pub const fn try_make(it: u8) -> Result<Self, u8> {
-                if it <= 3 {
-                    if let Some(value) = RetryStorage::typekin_store(it) {
-                        return Ok(Self(value));
-                    }
-                }
-                return Err(it);
-            }
-            #[inline(always)]
-            pub(self) const fn _or_err(
+            pub(self) const fn or_err(
                 it: Option<u8>
-            ) -> Result<Self, Option<u8>> {
+            ) -> Result<Retry, Option<u8>> {
                 let Some(it) = it
                 else {
                     return Err(None);
                 };
                 if it <= 3 {
-                    if let Some(value) = RetryStorage::typekin_store(it) {
-                        return Ok(Self(value));
+                    if let Some(value) = RetryStorage::store(it) {
+                        return Ok(Retry(value));
                     }
                 }
                 return Err(Some(it));
             }
-            pub const WITHIN_RAW: (bool, u32) = (false, u8::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((1u128, &[(0u128, false, 0u128, false, 3u128)]));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = {
-                let mut table = [false; 256];
-                let mut index = 0;
-                while index < 256 {
-                    let value: u8 = index as u8;
-                    table[index] = Self::is_valid(value);
-                    index += 1;
-                }
-                Some(table)
+        }
+        impl typekin::proof::IntKin for Retry {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(false, u8::BITS)
+                    .with_form(typekin::proof::Form::new(
+                        1u128,
+                        &[(0u128, false, 0u128, false, 3u128)],
+                    ))
+                    .with_table(
+                        &const {
+                            let mut table = [false; 256];
+                            let mut index = 0;
+                            while index < 256 {
+                                let value: u8 = index as u8;
+                                table[index] = RetryItems::is_valid(value);
+                                index += 1;
+                            }
+                            table
+                        },
+                    )
+                    .with_extremes(
+                        Self(match RetryStorage::store(u8::MIN) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Retry: value outside the stored range"
+                                )
+                            }
+                        }),
+                        Self(match RetryStorage::store(3) {
+                            Some(value) => value,
+                            None => {
+                                core::panic!(
+                                    "Retry: value outside the stored range"
+                                )
+                            }
+                        }),
+                        "..=3",
+                    )
+                    .with_declaration(9577126522767923714u64);
+                unsafe { domain.vouched() }
             };
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub const fn within_read(value: u8) -> Option<Self> {
-                if value <= 3 {
-                    if let Some(value) = RetryStorage::typekin_store(value) {
-                        return Some(Self(value));
-                    }
-                }
-                return None;
-            }
         }
         impl core::str::FromStr for Retry {
             type Err = ();
@@ -1271,7 +1259,7 @@ mod retry {
                     }
                 };
                 if value <= 3 {
-                    if let Some(value) = RetryStorage::typekin_store(value) {
+                    if let Some(value) = RetryStorage::store(value) {
                         return Ok(Self(value));
                     }
                 }
@@ -1281,85 +1269,85 @@ mod retry {
         impl From<Retry> for usize {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_usize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for isize {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_isize(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for u8 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_u8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for u16 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_u16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for u32 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_u32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for u64 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_u64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for u128 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_u128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for i8 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_i8(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for i16 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_i16(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for i32 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_i32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for i64 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_i64(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for i128 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_i128(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for f32 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_f32(value);
+                return value.raw() as Self;
             }
         }
         impl From<Retry> for f64 {
             #[inline(always)]
             fn from(value: Retry) -> Self {
-                return <Retry>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl core::fmt::Debug for Retry {
@@ -1422,10 +1410,69 @@ mod retry {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl typekin::proof::Published for Retry {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl typekin::rt::Typekin for Retry {
+            type Raw = u8;
+            type Error = u8;
+            type Conversions = typekin::rt::conversions::All;
+            const FAILURE_VALUE: &'static str = "Retry: value not in ..=3";
+            const FAILURE_RESULT: &'static str =
+                "Retry: operation result not in ..=3";
+            const FAILURE_MAP: &'static str = "Retry: map result not in ..=3";
+            const FAILURE_OVERFLOW: &'static str = "Retry: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Retry: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Retry: text not a u8";
+            #[inline(always)]
+            fn try_construct(it: u8) -> Result<Self, u8> {
+                if it <= 3 {
+                    if let Some(value) = RetryStorage::store(it) {
+                        return Ok(Self(value));
+                    }
+                }
+                return Err(it);
+            }
+            #[inline(always)]
+            fn raw(self) -> u8 {
+                return self.0 as u8;
+            }
         }
-        unsafe impl typekin::proof::Vouched for Retry {}
+        impl typekin::rt::TryIntoPrim for Retry {
+            #[inline(always)]
+            fn try_into_i8(self) -> Result<i8, ()> {
+                return Ok(Self::raw(self) as i8);
+            }
+        }
+        impl typekin::rt::TypekinCore for Retry {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
     };
 }
 #[allow(unused_imports)]

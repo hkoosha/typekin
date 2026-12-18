@@ -15,8 +15,6 @@ fn convert(it: Thing0) -> u128 {
 pub struct Thingy(u128);
 
 mod things {
-    #[allow(unused_imports)]
-    use super::*;
     pub(super) trait Seal {}
     #[allow(unused, dead_code)]
     pub(super) trait Bit: Seal {
@@ -26,20 +24,20 @@ mod things {
     pub(super) trait Make: Seal {
         fn to_u128(self) -> u128;
     }
-    impl Seal for Thing0 {}
-    impl Bit for Thing0 {
+    impl Seal for super::Thing0 {}
+    impl Bit for super::Thing0 {
         #[inline(always)]
         fn to_u128(self) -> u128 {
-            return convert(self);
+            return super::convert(self);
         }
     }
-    impl Make for Thing0 {
+    impl Make for super::Thing0 {
         #[inline(always)]
         fn to_u128(self) -> u128 {
-            return convert(self);
+            return super::convert(self);
         }
     }
-    impl Thingy {
+    impl super::Thingy {
         #[allow(private_bounds)]
         #[inline(always)]
         pub fn of<T>(it: T) -> Self

@@ -39,5 +39,9 @@ doctest = false
 name = "my_rt_nightly"
 required-features = ["typekin/rt_nightly"]
 
+[[example]]
+name = "my_rt_nightly_exp"
+required-features = ["typekin/rt_nightly"]
+
 [lints]
 workspace = true

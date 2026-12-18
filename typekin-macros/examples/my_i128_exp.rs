@@ -21,6 +21,9 @@ mod my_u128 {
     #[derive_const(::core::cmp::Ord)]
     pub struct MyU128(i128);
 
+    #[doc(hidden)]
+    pub struct MyU128Items;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -50,7 +53,7 @@ mod my_u128 {
                 Self: Sized,
             {
                 let raw = <Self as Seal>::conv_my_u128(self);
-                return MyU128::_or_panic(raw);
+                return MyU128Items::or_panic(raw);
             }
             #[inline(always)]
             fn try_make(self) -> Result<MyU128, i128>
@@ -58,7 +61,7 @@ mod my_u128 {
                 Self: Sized,
             {
                 let raw = <Self as Seal>::conv_my_u128(self);
-                return MyU128::_try_make(raw);
+                return MyU128Items::try_make_friend(raw);
             }
         }
         const trait Math: [const] Seal {}
@@ -291,7 +294,7 @@ mod my_u128 {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).isqrt());
+                return MyU128Items::result_or_panic(Self::raw(self).isqrt());
             }
             #[must_use]
             #[inline(always)]
@@ -348,7 +351,9 @@ mod my_u128 {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_left(n));
+                return MyU128Items::result_or_panic(
+                    Self::raw(self).rotate_left(n),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -356,29 +361,35 @@ mod my_u128 {
                 self,
                 n: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).rotate_right(n));
+                return MyU128Items::result_or_panic(
+                    Self::raw(self).rotate_right(n),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn swap_bytes(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).swap_bytes());
+                return MyU128Items::result_or_panic(
+                    Self::raw(self).swap_bytes(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn reverse_bits(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).reverse_bits());
+                return MyU128Items::result_or_panic(
+                    Self::raw(self).reverse_bits(),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_highest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return MyU128Items::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_lowest_one(self) -> Self {
-                return Self::_result_or_panic(
+                return MyU128Items::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -388,7 +399,7 @@ mod my_u128 {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU128Items::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -398,7 +409,7 @@ mod my_u128 {
                 self,
                 rhs: u32,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU128Items::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -406,7 +417,7 @@ mod my_u128 {
             #[inline(always)]
             pub const fn checked_isqrt(self) -> Option<Self> {
                 return match Self::raw(self).checked_isqrt() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -428,44 +439,54 @@ mod my_u128 {
             #[must_use]
             #[inline(always)]
             pub const fn to_be(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_be());
+                return MyU128Items::result_or_panic(Self::raw(self).to_be());
             }
             #[must_use]
             #[inline(always)]
             pub const fn to_le(self) -> Self {
-                return Self::_result_or_panic(Self::raw(self).to_le());
+                return MyU128Items::result_or_panic(Self::raw(self).to_le());
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be(value: Self) -> Self {
-                return Self::_result_or_panic(i128::from_be(Self::raw(value)));
+                return MyU128Items::result_or_panic(i128::from_be(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le(value: Self) -> Self {
-                return Self::_result_or_panic(i128::from_le(Self::raw(value)));
+                return MyU128Items::result_or_panic(i128::from_le(Self::raw(
+                    value,
+                )));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<i128>()]) -> Self {
-                return Self::_result_or_panic(i128::from_ne_bytes(bytes));
+                return MyU128Items::result_or_panic(i128::from_ne_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be_bytes(bytes: [u8; size_of::<i128>()]) -> Self {
-                return Self::_result_or_panic(i128::from_be_bytes(bytes));
+                return MyU128Items::result_or_panic(i128::from_be_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le_bytes(bytes: [u8; size_of::<i128>()]) -> Self {
-                return Self::_result_or_panic(i128::from_le_bytes(bytes));
+                return MyU128Items::result_or_panic(i128::from_le_bytes(
+                    bytes,
+                ));
             }
             #[must_use]
             #[inline(always)]
             #[track_caller]
             pub const fn abs(self) -> Self {
                 let it = Self::raw(self).abs();
-                return Self::_result_or_panic(it);
+                return MyU128Items::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -484,7 +505,7 @@ mod my_u128 {
             #[inline(always)]
             pub const fn signum(self) -> Self {
                 let it = Self::raw(self).signum();
-                return Self::_result_or_panic(it);
+                return MyU128Items::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -493,7 +514,7 @@ mod my_u128 {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU128Items::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -504,7 +525,7 @@ mod my_u128 {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU128Items::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -526,7 +547,7 @@ mod my_u128 {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -538,7 +559,7 @@ mod my_u128 {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -549,7 +570,7 @@ mod my_u128 {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -559,7 +580,7 @@ mod my_u128 {
                 self,
                 rhs: Self,
             ) -> Self {
-                return Self::_result_or_panic(
+                return MyU128Items::result_or_panic(
                     Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
@@ -570,7 +591,7 @@ mod my_u128 {
                 self,
                 exp: u32,
             ) -> Self {
-                return Self::_result_or_panic(Self::raw(self).pow(exp));
+                return MyU128Items::result_or_panic(Self::raw(self).pow(exp));
             }
             #[must_use]
             #[inline(always)]
@@ -581,7 +602,7 @@ mod my_u128 {
             #[inline(always)]
             pub const fn checked_abs(self) -> Option<Self> {
                 return match Self::raw(self).checked_abs() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -648,7 +669,7 @@ mod my_u128 {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shl(rhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -660,7 +681,7 @@ mod my_u128 {
             ) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_shr(rhs) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -669,7 +690,7 @@ mod my_u128 {
             pub const fn checked_neg(self) -> Option<Self> {
                 let lhs = Self::raw(self);
                 return match lhs.checked_neg() {
-                    Some(value) => Self::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -693,7 +714,7 @@ mod my_u128 {
             #[must_use]
             #[inline(always)]
             pub const fn make(it: i128) -> MyU128 {
-                return Self::_or_panic(it);
+                return MyU128Items::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -837,54 +858,41 @@ mod my_u128 {
                     Err(())
                 };
             }
-            pub const MIN: Self = Self(i128::MIN);
-            pub const MAX: Self = Self(i128::MAX);
             #[inline(always)]
             pub const fn try_make(it: i128) -> Result<Self, i128> {
-                return Ok(Self::_or_panic(it));
+                return Ok(MyU128Items::or_panic(it));
+            }
+        }
+        impl MyU128Items {
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn or_panic(it: i128) -> MyU128 {
+                return MyU128(it);
+            }
+            #[inline(always)]
+            pub(self) const fn try_make_friend(
+                it: i128
+            ) -> Result<MyU128, i128> {
+                return Ok(MyU128Items::or_panic(it));
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _or_panic(it: i128) -> Self {
-                return Self(it);
-            }
-            #[inline(always)]
-            pub(self) const fn _try_make(it: i128) -> Result<Self, i128> {
-                return Ok(Self::_or_panic(it));
-            }
-            pub const WITHIN_RAW: (bool, u32) = (true, i128::BITS);
-            pub const WITHIN_FORM: Option<(
-                u128,
-                &'static [(u128, bool, u128, bool, u128)],
-            )> = Some((
-                1u128,
-                &[
-                    (
-                        0u128,
-                        true,
-                        170141183460469231731687303715884105728u128,
-                        false,
-                        170141183460469231731687303715884105727u128,
-                    ),
-                ],
-            ));
-            pub const WITHIN_NO_FORM: &'static str = "";
-            pub const WITHIN_TABLE: Option<[bool; 256]> = None;
-            #[must_use]
-            #[inline(always)]
-            pub const fn within_read(value: i128) -> Option<Self> {
-                return Some(Self(value));
+            pub(self) const fn result_or_panic(value: i128) -> MyU128 {
+                return MyU128(value);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _result_or_panic(value: i128) -> Self {
-                return Self(value);
+            pub(self) const fn make(value: i128) -> Option<MyU128> {
+                return Some(MyU128(value));
             }
-            #[must_use]
-            #[inline(always)]
-            pub(self) const fn _make(value: i128) -> Option<Self> {
-                return Some(Self(value));
-            }
+        }
+        impl typekin::proof::IntKin for MyU128 {
+            const DOMAIN: typekin::proof::IntDomain<Self> = {
+                let domain = typekin::proof::IntDomain::new(true, i128::BITS)
+                    .with_extremes(Self(i128::MIN), Self(i128::MAX), "")
+                    .with_declaration(6127944033222478676u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<i128> for MyU128 {
             #[inline(always)]
@@ -1034,7 +1042,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 let value = lhs + rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1046,7 +1054,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1086,7 +1094,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 let value = lhs + rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1098,7 +1106,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 return match lhs.checked_add(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1141,7 +1149,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 let value = lhs - rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1153,7 +1161,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1193,7 +1201,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 let value = lhs - rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1205,7 +1213,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 return match lhs.checked_sub(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1248,7 +1256,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 let value = lhs * rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1260,7 +1268,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1300,7 +1308,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 let value = lhs * rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1312,7 +1320,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 return match lhs.checked_mul(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1355,7 +1363,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 let value = lhs / rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1367,7 +1375,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1407,7 +1415,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 let value = lhs / rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1419,7 +1427,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 return match lhs.checked_div(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1462,7 +1470,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 let value = lhs % rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1474,7 +1482,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1514,7 +1522,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 let value = lhs % rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
             type Value = MyU128;
@@ -1526,7 +1534,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 return match lhs.checked_rem(rhs) {
-                    Some(value) => MyU128::_make(value),
+                    Some(value) => MyU128Items::make(value),
                     None => None,
                 };
             }
@@ -1568,7 +1576,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 let value = lhs & rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
         }
@@ -1604,7 +1612,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 let value = lhs & rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
         }
@@ -1643,7 +1651,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 let value = lhs | rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
         }
@@ -1679,7 +1687,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 let value = lhs | rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
         }
@@ -1718,7 +1726,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = MyU128::raw(rhs);
                 let value = lhs ^ rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
         }
@@ -1754,7 +1762,7 @@ mod my_u128 {
                 let lhs = MyU128::raw(lhs);
                 let rhs = Seal::conv_my_u128(rhs);
                 let value = lhs ^ rhs;
-                let value = MyU128::_or_panic(value);
+                let value = MyU128Items::or_panic(value);
                 return value;
             }
         }
@@ -1793,7 +1801,7 @@ mod my_u128 {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs << rhs;
-                return Self::_or_panic(value);
+                return MyU128Items::or_panic(value);
             }
         }
         const impl core::ops::ShlAssign<u32> for MyU128 {
@@ -1816,7 +1824,7 @@ mod my_u128 {
             ) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = lhs >> rhs;
-                return Self::_or_panic(value);
+                return MyU128Items::or_panic(value);
             }
         }
         const impl core::ops::ShrAssign<u32> for MyU128 {
@@ -1836,7 +1844,7 @@ mod my_u128 {
             fn neg(self) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = -lhs;
-                return Self::_or_panic(value);
+                return MyU128Items::or_panic(value);
             }
         }
         const impl core::ops::Not for MyU128 {
@@ -1845,7 +1853,7 @@ mod my_u128 {
             fn not(self) -> Self::Output {
                 let lhs = Self::raw(self);
                 let value = !lhs;
-                return Self::_or_panic(value);
+                return MyU128Items::or_panic(value);
             }
         }
         impl core::fmt::Binary for MyU128 {
@@ -1944,10 +1952,6 @@ mod my_u128 {
                 return Self::raw(*self) >= <i128 as Seal>::conv_my_u128(*rhs);
             }
         }
-        impl typekin::proof::Published for MyU128 {
-            type Trust = typekin::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::proof::Vouched for MyU128 {}
     };
 }
 #[allow(unused_imports)]

@@ -578,6 +578,16 @@ mod harness {
     use super::*;
 
     #[test]
+    #[should_panic(expected = "was rejected for another reason")]
+    fn a_different_capability_fails_the_rejection() {
+        let wrong = Rejection {
+            expected: "the trait bound `Raw: Make<Whole, Token>` is not satisfied",
+            ..WITHIN_OF_UNDER_CHECKED
+        };
+        assert_rejected(&CHECKED, &wrong);
+    }
+
+    #[test]
     #[should_panic(expected = "error outside every case")]
     fn an_error_outside_every_case_fails_a_rejection() {
         let checked = check(

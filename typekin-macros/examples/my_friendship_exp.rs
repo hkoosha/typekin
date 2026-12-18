@@ -63,8 +63,6 @@ mod sample {
         pub(super) access: u8,
     }
     mod things {
-        #[allow(unused_imports)]
-        use super::*;
         pub(super) trait Seal {}
         #[allow(unused, dead_code)]
         pub(super) trait Inspector: Seal {
@@ -74,47 +72,47 @@ mod sample {
         pub(super) trait Make: Seal {
             fn convert(self) -> (u64, u8);
         }
-        impl Seal for ExecXX {}
-        impl Make for ExecXX {
+        impl Seal for super::ExecXX {}
+        impl Make for super::ExecXX {
             #[inline(always)]
             fn convert(self) -> (u64, u8) {
-                return executor_parts(self);
+                return crate::folks::executor_parts(self);
             }
         }
-        impl Seal for Reader {}
-        impl Inspector for Reader {
+        impl Seal for super::Reader {}
+        impl Inspector for super::Reader {
             #[inline(always)]
             fn convert(self) -> (u64, u8) {
-                return Reader::parts(self);
+                return super::Reader::parts(self);
             }
         }
-        impl Make for Reader {
+        impl Make for super::Reader {
             #[inline(always)]
             fn convert(self) -> (u64, u8) {
-                return Reader::parts(self);
+                return super::Reader::parts(self);
             }
         }
-        impl Seal for Document {}
-        impl Make for Document {
+        impl Seal for super::Document {}
+        impl Make for super::Document {
             #[inline(always)]
             fn convert(self) -> (u64, u8) {
-                return Document::convert_me(self);
+                return super::Document::convert_me(self);
             }
         }
-        impl Seal for Writer {}
-        impl Inspector for Writer {
+        impl Seal for super::Writer {}
+        impl Inspector for super::Writer {
             #[inline(always)]
             fn convert(self) -> (u64, u8) {
-                return writer_parts(self);
+                return super::writer_parts(self);
             }
         }
-        impl Make for Writer {
+        impl Make for super::Writer {
             #[inline(always)]
             fn convert(self) -> (u64, u8) {
-                return writer_parts(self);
+                return super::writer_parts(self);
             }
         }
-        impl Document {
+        impl super::Document {
             #[allow(private_bounds)]
             #[inline(always)]
             pub fn of<T>(it: T) -> Self

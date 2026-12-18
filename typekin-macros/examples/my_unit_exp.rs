@@ -3,6 +3,8 @@
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 use std::collections::BTreeSet;
 
+use typekin::prelude::*;
+
 #[doc(hidden)]
 mod unit {
     #[repr(transparent)]
@@ -20,6 +22,9 @@ mod unit {
     pub struct Unit(f64);
 
     #[doc(hidden)]
+    pub struct UnitItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_unit_ac7349ebbed4d348 {
         (const $value: expr) => {
@@ -28,7 +33,11 @@ mod unit {
                     #[allow(clippy::redundant_pattern)]
                     let value = match Unit::try_make($value) {
                         ::core::result::Result::Ok(value @ _) => {
-                            value.typekin_lit_ac7349ebbed4d348();
+                            const _: () = ::core::assert!(
+                                <Unit as ::typekin::proof::FloatKin>::DOMAIN
+                                    .declaration()
+                                    == 12426357073713091400u64
+                            );
                             value
                         }
                         ::core::result::Result::Err(_) => ::core::panic!(
@@ -48,7 +57,11 @@ mod unit {
                 #[allow(clippy::redundant_pattern)]
                 let value = match Unit::try_make($value) {
                     ::core::result::Result::Ok(value @ _) => {
-                        value.typekin_lit_ac7349ebbed4d348();
+                        const _: () = ::core::assert!(
+                            <Unit as ::typekin::proof::FloatKin>::DOMAIN
+                                .declaration()
+                                == 12426357073713091400u64
+                        );
                         value
                     }
                     ::core::result::Result::Err(_) => ::core::panic!(
@@ -68,12 +81,6 @@ mod unit {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_unit_ac7349ebbed4d348 as unit;
-    #[allow(clippy::multiple_bound_locations)]
-    impl Unit {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_ac7349ebbed4d348(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(private_bounds)]
@@ -87,125 +94,41 @@ mod unit {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        if !(size_of::<Unit>() == size_of::<f64>()) {
-            core::panic!("invalid integral storage size");
-        };
-        if !(align_of::<Unit>() == align_of::<f64>()) {
-            core::panic!("invalid integral storage alignment");
-        };
-        trait Seal {
-            fn conv_unit(self) -> f64;
-        }
-        trait Make: Seal {
-            #[inline(always)]
-            #[track_caller]
-            fn make(self) -> Unit
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_unit(self);
-                return Unit::_or_panic(raw);
-            }
-            #[inline(always)]
-            fn try_make(self) -> Result<Unit, f64>
-            where
-                Self: Sized,
-            {
-                let raw = <Self as Seal>::conv_unit(self);
-                return Unit::_try_make(raw);
-            }
-        }
-        trait Math: Seal {}
-        trait Rel: Seal {}
-        impl Seal for Unit {
-            #[inline(always)]
-            fn conv_unit(self) -> f64 {
-                return Self::raw(self);
-            }
-        }
-        impl Make for Unit {}
-        impl Seal for f64 {
-            #[inline(always)]
-            fn conv_unit(self) -> f64 {
-                return self as f64;
-            }
-        }
-        impl Math for f64 {}
-        impl Rel for f64 {}
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait AddRhs {
-            type Output;
-            fn add(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Self::Output;
+        typekin::rt::assert_layout::<Unit, f64>();
+        pub struct Token;
 
-            type Value;
-            fn checked_add(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, Self)> for Unit {
+            type Rights = typekin::rt::Rights<true, true, false, false, false>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait SubRhs {
-            type Output;
-            fn sub(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_sub(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl typekin::rt::Grant<(Token, f64)> for Unit {
+            type Rights = typekin::rt::Rights<false, false, true, false, true>;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait MulRhs {
-            type Output;
-            fn mul(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_mul(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        trait MathRhs<W: typekin::rt::Aspects>:
+            typekin::rt::ApplyAdd<W, Token>
+            + typekin::rt::ApplySub<W, Token>
+            + typekin::rt::ApplyMul<W, Token>
+            + typekin::rt::ApplyDiv<W, Token>
+            + typekin::rt::ApplyRem<W, Token>
+        {
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait DivRhs {
-            type Output;
-            fn div(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_div(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Unit> for Unit {}
+        impl typekin::rt::MathSlots<Unit, Token> for Unit {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
-        #[doc(hidden)]
-        #[allow(private_interfaces)]
-        pub trait RemRhs {
-            type Output;
-            fn rem(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Self::Output;
-
-            type Value;
-            fn checked_rem(
-                lhs: Unit,
-                rhs: Self,
-            ) -> Option<Self::Value>;
+        impl MathRhs<Unit> for f64 {}
+        impl<T> typekin::rt::MathSlots<T, Token> for Unit
+        where
+            T: typekin::rt::Math<Unit, Token>,
+        {
+            type Add = typekin::rt::DefaultBody;
+            type Sub = typekin::rt::DefaultBody;
+            type Mul = typekin::rt::DefaultBody;
+            type Div = typekin::rt::DefaultBody;
+            type Rem = typekin::rt::DefaultBody;
         }
         impl Unit {
             #[doc = " Always `false`: no value in the type's domain is NaN."]
@@ -256,7 +179,7 @@ mod unit {
             #[inline(always)]
             pub const fn checked_abs(self) -> Option<Self> {
                 return match Some(Self::raw(self).abs()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -265,13 +188,13 @@ mod unit {
             #[track_caller]
             pub const fn signum(self) -> Self {
                 let it = Self::raw(self).signum();
-                return Self::_result_or_panic(it);
+                return UnitItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_signum(self) -> Option<Self> {
                 return match Some(Self::raw(self).signum()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -283,7 +206,7 @@ mod unit {
                 sign: Self,
             ) -> Self {
                 let it = Self::raw(self).copysign(Self::raw(sign));
-                return Self::_result_or_panic(it);
+                return UnitItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -292,7 +215,7 @@ mod unit {
                 sign: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).copysign(Self::raw(sign))) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -301,13 +224,13 @@ mod unit {
             #[track_caller]
             pub const fn recip(self) -> Self {
                 let it = Self::raw(self).recip();
-                return Self::_result_or_panic(it);
+                return UnitItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_recip(self) -> Option<Self> {
                 return match Some(Self::raw(self).recip()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -316,13 +239,13 @@ mod unit {
             #[track_caller]
             pub const fn to_degrees(self) -> Self {
                 let it = Self::raw(self).to_degrees();
-                return Self::_result_or_panic(it);
+                return UnitItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_to_degrees(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_degrees()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -331,13 +254,13 @@ mod unit {
             #[track_caller]
             pub const fn to_radians(self) -> Self {
                 let it = Self::raw(self).to_radians();
-                return Self::_result_or_panic(it);
+                return UnitItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_to_radians(self) -> Option<Self> {
                 return match Some(Self::raw(self).to_radians()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -346,13 +269,13 @@ mod unit {
             #[track_caller]
             pub const fn next_up(self) -> Self {
                 let it = Self::raw(self).next_up();
-                return Self::_result_or_panic(it);
+                return UnitItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_next_up(self) -> Option<Self> {
                 return match Some(Self::raw(self).next_up()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -361,13 +284,13 @@ mod unit {
             #[track_caller]
             pub const fn next_down(self) -> Self {
                 let it = Self::raw(self).next_down();
-                return Self::_result_or_panic(it);
+                return UnitItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
             pub const fn checked_next_down(self) -> Option<Self> {
                 return match Some(Self::raw(self).next_down()) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -379,7 +302,7 @@ mod unit {
                 that: Self,
             ) -> Self {
                 let it = Self::raw(self).midpoint(Self::raw(that));
-                return Self::_result_or_panic(it);
+                return UnitItems::result_or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -388,7 +311,7 @@ mod unit {
                 that: Self,
             ) -> Option<Self> {
                 return match Some(Self::raw(self).midpoint(Self::raw(that))) {
-                    Some(value) => Self::_make(value),
+                    Some(value) => UnitItems::make(value),
                     None => None,
                 };
             }
@@ -406,7 +329,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn from_bits(bits: u64) -> Self {
-                return Self::_result_or_panic(f64::from_bits(bits));
+                return UnitItems::result_or_panic(f64::from_bits(bits));
             }
             #[must_use]
             #[inline(always)]
@@ -417,7 +340,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
-                return Self::_result_or_panic(f64::from_ne_bytes(bytes));
+                return UnitItems::result_or_panic(f64::from_ne_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -428,7 +351,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn from_be_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
-                return Self::_result_or_panic(f64::from_be_bytes(bytes));
+                return UnitItems::result_or_panic(f64::from_be_bytes(bytes));
             }
             #[must_use]
             #[inline(always)]
@@ -439,79 +362,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             pub const fn from_le_bytes(bytes: [u8; size_of::<f64>()]) -> Self {
-                return Self::_result_or_panic(f64::from_le_bytes(bytes));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn total_cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                return Self::raw(*self).total_cmp(&Self::raw(*that));
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_add<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as AddRhs>::Value>
-            where
-                T: AddRhs,
-            {
-                return <T as AddRhs>::checked_add(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_sub<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as SubRhs>::Value>
-            where
-                T: SubRhs,
-            {
-                return <T as SubRhs>::checked_sub(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_mul<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as MulRhs>::Value>
-            where
-                T: MulRhs,
-            {
-                return <T as MulRhs>::checked_mul(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_div<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as DivRhs>::Value>
-            where
-                T: DivRhs,
-            {
-                return <T as DivRhs>::checked_div(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_rem<T>(
-                self,
-                rhs: T,
-            ) -> Option<<T as RemRhs>::Value>
-            where
-                T: RemRhs,
-            {
-                return <T as RemRhs>::checked_rem(self, rhs);
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn checked_neg(self) -> Option<Self> {
-                let lhs = Self::raw(self);
-                return match Some(-lhs) {
-                    Some(value) => Self::_make(value),
-                    None => None,
-                };
+                return UnitItems::result_or_panic(f64::from_le_bytes(bytes));
             }
         }
         impl Unit {
@@ -520,16 +371,16 @@ mod unit {
             #[track_caller]
             pub fn of<T>(it: T) -> Unit
             where
-                T: Make,
+                T: typekin::rt::Make<Unit, Token>,
             {
-                return <T as Make>::make(it);
+                return <T as typekin::rt::Make<Unit, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Unit, f64>
             where
-                T: Make,
+                T: typekin::rt::TryMake<Unit, Token>,
             {
-                return <T as Make>::try_make(it);
+                return <T as typekin::rt::TryMake<Unit, Token>>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -540,40 +391,6 @@ mod unit {
             #[inline(always)]
             pub const fn into_f64(self) -> f64 {
                 return Self::raw(self) as f64;
-            }
-            #[inline(always)]
-            pub fn try_map<F>(
-                self,
-                function: F,
-            ) -> Result<Self, f64>
-            where
-                F: FnOnce(f64) -> f64,
-            {
-                let value = function(Self::raw(self));
-                return if value >= 0.0 && value <= 1.0 {
-                    Ok(Self(value))
-                }
-                else {
-                    Err(value)
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            #[track_caller]
-            pub fn map<F>(
-                self,
-                function: F,
-            ) -> Self
-            where
-                F: FnOnce(f64) -> f64,
-            {
-                let value = function(Self::raw(self));
-                return if value >= 0.0 && value <= 1.0 {
-                    Self(value)
-                }
-                else {
-                    core::panic!("Unit: map result not in 0.0..=1.0")
-                };
             }
             #[inline(always)]
             pub const fn try_into_f64(self) -> Result<f64, ()> {
@@ -718,9 +535,6 @@ mod unit {
                     Err(())
                 };
             }
-            pub const DOMAIN: &'static str = "0.0..=1.0";
-            pub const MIN: Self = Self(0.0);
-            pub const MAX: Self = Self(1.0);
             #[doc = " Clamps the value to the type's domain."]
             #[must_use]
             #[inline(always)]
@@ -738,15 +552,10 @@ mod unit {
                 if raw.is_nan() {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
-                if cfg!(debug_assertions) && !Self::is_valid(raw) {
+                if cfg!(debug_assertions) && !UnitItems::is_valid(raw) {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
                 return Self(raw);
-            }
-            #[must_use]
-            #[inline(always)]
-            const fn is_valid(value: f64) -> bool {
-                return value >= 0.0 && value <= 1.0;
             }
             #[inline(always)]
             pub const fn try_make(it: f64) -> Result<Self, f64> {
@@ -757,32 +566,30 @@ mod unit {
                     Err(it)
                 };
             }
+        }
+        impl UnitItems {
+            #[must_use]
+            #[inline(always)]
+            const fn is_valid(value: f64) -> bool {
+                return value >= 0.0 && value <= 1.0;
+            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) fn _or_panic(it: f64) -> Self {
+            pub(self) fn or_panic(it: f64) -> Unit {
                 return if it >= 0.0 && it <= 1.0 {
-                    Self(it)
+                    Unit(it)
                 }
                 else {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 };
             }
-            #[inline(always)]
-            pub(self) fn _try_make(it: f64) -> Result<Self, f64> {
-                return if it >= 0.0 && it <= 1.0 {
-                    Ok(Self(it))
-                }
-                else {
-                    Err(it)
-                };
-            }
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn _result_or_panic(value: f64) -> Self {
+            pub(self) const fn result_or_panic(value: f64) -> Unit {
                 return if value >= 0.0 && value <= 1.0 {
-                    Self(value)
+                    Unit(value)
                 }
                 else {
                     core::panic!("Unit: operation result not in 0.0..=1.0")
@@ -790,14 +597,31 @@ mod unit {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn _make(value: f64) -> Option<Self> {
+            pub(self) const fn make(value: f64) -> Option<Unit> {
                 return if value >= 0.0 && value <= 1.0 {
-                    Some(Self(value))
+                    Some(Unit(value))
                 }
                 else {
                     None
                 };
             }
+        }
+        impl typekin::proof::FloatKin for Unit {
+            const DOMAIN: typekin::proof::FloatDomain<Self> = {
+                let domain = typekin::proof::FloatDomain::new(
+                    typekin::proof::FloatKind::F64,
+                )
+                .with_form(typekin::proof::FloatForm::new(
+                    typekin::proof::FloatKind::F64,
+                    &[(0u64, true, 4607182418800017408u64, true)],
+                    false,
+                    true,
+                    true,
+                ))
+                .with_extremes(Self(0.0), Self(1.0), "0.0..=1.0")
+                .with_declaration(12426357073713091400u64);
+                unsafe { domain.vouched() }
+            };
         }
         impl AsRef<f64> for Unit {
             #[inline(always)]
@@ -827,98 +651,98 @@ mod unit {
         impl From<Unit> for f64 {
             #[inline(always)]
             fn from(value: Unit) -> Self {
-                return <Unit>::into_f64(value);
+                return value.raw() as Self;
             }
         }
         impl TryFrom<Unit> for usize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_usize(value);
+                return typekin::rt::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<Unit> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_isize(value);
+                return typekin::rt::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Unit> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u8(value);
+                return typekin::rt::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Unit> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u16(value);
+                return typekin::rt::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<Unit> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u32(value);
+                return typekin::rt::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<Unit> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u64(value);
+                return typekin::rt::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<Unit> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_u128(value);
+                return typekin::rt::TryIntoPrim::try_into_u128(value);
             }
         }
         impl TryFrom<Unit> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i8(value);
+                return typekin::rt::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Unit> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i16(value);
+                return typekin::rt::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<Unit> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i32(value);
+                return typekin::rt::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<Unit> for i64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i64(value);
+                return typekin::rt::TryIntoPrim::try_into_i64(value);
             }
         }
         impl TryFrom<Unit> for i128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_i128(value);
+                return typekin::rt::TryIntoPrim::try_into_i128(value);
             }
         }
         impl TryFrom<Unit> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return <Unit>::try_into_f32(value);
+                return typekin::rt::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for Unit {
@@ -964,507 +788,107 @@ mod unit {
                 };
             }
         }
-        impl AddRhs for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                let value = lhs + rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_add(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                return match Some(lhs + rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<Unit> for Unit {
-            type Output = Unit;
+        impl<T: MathRhs<Self>> core::ops::Add<T> for Unit {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn add(
                 self,
-                rhs: Unit,
+                rhs: T,
             ) -> Self::Output {
-                return <Unit as AddRhs>::add(self, rhs);
+                return T::apply_add(self, rhs);
             }
         }
-        impl core::ops::AddAssign<Unit> for Unit {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for Unit {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
                 &mut self,
-                rhs: Unit,
+                rhs: T,
             ) {
                 *self = *self + rhs;
             }
         }
-        impl<T> AddRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                lhs: Unit,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                let value = lhs + rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_add(
-                lhs: Unit,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                return match Some(lhs + rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Add<f64> for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn add(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as AddRhs>::add(self, rhs);
-            }
-        }
-        impl core::ops::AddAssign<f64> for Unit {
-            #[inline(always)]
-            #[track_caller]
-            fn add_assign(
-                &mut self,
-                rhs: f64,
-            ) {
-                *self = *self + rhs;
-            }
-        }
-        impl SubRhs for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                let value = lhs - rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_sub(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                return match Some(lhs - rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<Unit> for Unit {
-            type Output = Unit;
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for Unit {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn sub(
                 self,
-                rhs: Unit,
+                rhs: T,
             ) -> Self::Output {
-                return <Unit as SubRhs>::sub(self, rhs);
+                return T::apply_sub(self, rhs);
             }
         }
-        impl core::ops::SubAssign<Unit> for Unit {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for Unit {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
                 &mut self,
-                rhs: Unit,
+                rhs: T,
             ) {
                 *self = *self - rhs;
             }
         }
-        impl<T> SubRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                lhs: Unit,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                let value = lhs - rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_sub(
-                lhs: Unit,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                return match Some(lhs - rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Sub<f64> for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn sub(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as SubRhs>::sub(self, rhs);
-            }
-        }
-        impl core::ops::SubAssign<f64> for Unit {
-            #[inline(always)]
-            #[track_caller]
-            fn sub_assign(
-                &mut self,
-                rhs: f64,
-            ) {
-                *self = *self - rhs;
-            }
-        }
-        impl MulRhs for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                let value = lhs * rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_mul(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                return match Some(lhs * rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<Unit> for Unit {
-            type Output = Unit;
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for Unit {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn mul(
                 self,
-                rhs: Unit,
+                rhs: T,
             ) -> Self::Output {
-                return <Unit as MulRhs>::mul(self, rhs);
+                return T::apply_mul(self, rhs);
             }
         }
-        impl core::ops::MulAssign<Unit> for Unit {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for Unit {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
                 &mut self,
-                rhs: Unit,
+                rhs: T,
             ) {
                 *self = *self * rhs;
             }
         }
-        impl<T> MulRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                lhs: Unit,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                let value = lhs * rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_mul(
-                lhs: Unit,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                return match Some(lhs * rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Mul<f64> for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn mul(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as MulRhs>::mul(self, rhs);
-            }
-        }
-        impl core::ops::MulAssign<f64> for Unit {
-            #[inline(always)]
-            #[track_caller]
-            fn mul_assign(
-                &mut self,
-                rhs: f64,
-            ) {
-                *self = *self * rhs;
-            }
-        }
-        impl DivRhs for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                let value = lhs / rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_div(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                return match Some(lhs / rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<Unit> for Unit {
-            type Output = Unit;
+        impl<T: MathRhs<Self>> core::ops::Div<T> for Unit {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn div(
                 self,
-                rhs: Unit,
+                rhs: T,
             ) -> Self::Output {
-                return <Unit as DivRhs>::div(self, rhs);
+                return T::apply_div(self, rhs);
             }
         }
-        impl core::ops::DivAssign<Unit> for Unit {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for Unit {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
                 &mut self,
-                rhs: Unit,
+                rhs: T,
             ) {
                 *self = *self / rhs;
             }
         }
-        impl<T> DivRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                lhs: Unit,
-                rhs: T,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                let value = lhs / rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_div(
-                lhs: Unit,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                return match Some(lhs / rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Div<f64> for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn div(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as DivRhs>::div(self, rhs);
-            }
-        }
-        impl core::ops::DivAssign<f64> for Unit {
-            #[inline(always)]
-            #[track_caller]
-            fn div_assign(
-                &mut self,
-                rhs: f64,
-            ) {
-                *self = *self / rhs;
-            }
-        }
-        impl RemRhs for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                let value = lhs % rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_rem(
-                lhs: Unit,
-                rhs: Unit,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Unit::raw(rhs);
-                return match Some(lhs % rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<Unit> for Unit {
-            type Output = Unit;
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for Unit {
+            type Output = Self;
             #[inline(always)]
             #[track_caller]
             fn rem(
                 self,
-                rhs: Unit,
+                rhs: T,
             ) -> Self::Output {
-                return <Unit as RemRhs>::rem(self, rhs);
+                return T::apply_rem(self, rhs);
             }
         }
-        impl core::ops::RemAssign<Unit> for Unit {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for Unit {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
                 &mut self,
-                rhs: Unit,
-            ) {
-                *self = *self % rhs;
-            }
-        }
-        impl<T> RemRhs for T
-        where
-            T: Math + Seal,
-        {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                lhs: Unit,
                 rhs: T,
-            ) -> Self::Output {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                let value = lhs % rhs;
-                let value = Unit::_or_panic(value);
-                return value;
-            }
-            type Value = Unit;
-            #[inline(always)]
-            fn checked_rem(
-                lhs: Unit,
-                rhs: T,
-            ) -> Option<Self::Value> {
-                let lhs = Unit::raw(lhs);
-                let rhs = Seal::conv_unit(rhs);
-                return match Some(lhs % rhs) {
-                    Some(value) => Unit::_make(value),
-                    None => None,
-                };
-            }
-        }
-        impl core::ops::Rem<f64> for Unit {
-            type Output = Unit;
-            #[inline(always)]
-            #[track_caller]
-            fn rem(
-                self,
-                rhs: f64,
-            ) -> Self::Output {
-                return <f64 as RemRhs>::rem(self, rhs);
-            }
-        }
-        impl core::ops::RemAssign<f64> for Unit {
-            #[inline(always)]
-            #[track_caller]
-            fn rem_assign(
-                &mut self,
-                rhs: f64,
             ) {
                 *self = *self % rhs;
             }
@@ -1474,9 +898,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             fn neg(self) -> Self::Output {
-                let lhs = Self::raw(self);
-                let value = -lhs;
-                return Self::_or_panic(value);
+                return typekin::rt::Unary::<Token>::neg(self);
             }
         }
         impl core::fmt::Display for Unit {
@@ -1499,10 +921,12 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <f64 as Seal>::conv_unit(*rhs);
+                let rhs =
+                    <f64 as typekin::rt::Seal<Unit, Token>>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
         impl PartialOrd<f64> for Unit
         where
             f64: Copy,
@@ -1513,7 +937,8 @@ mod unit {
                 rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
-                let rhs = <f64 as Seal>::conv_unit(*rhs);
+                let rhs =
+                    <f64 as typekin::rt::Seal<Unit, Token>>::conversion(*rhs);
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -1521,28 +946,56 @@ mod unit {
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) < <f64 as Seal>::conv_unit(*rhs);
+                return Self::raw(*self)
+                    < <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                        *rhs,
+                    );
             }
             #[inline(always)]
             fn le(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) <= <f64 as Seal>::conv_unit(*rhs);
+                return Self::raw(*self)
+                    <= <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                        *rhs,
+                    );
             }
             #[inline(always)]
             fn gt(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) > <f64 as Seal>::conv_unit(*rhs);
+                return Self::raw(*self)
+                    > <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                        *rhs,
+                    );
             }
             #[inline(always)]
             fn ge(
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self) >= <f64 as Seal>::conv_unit(*rhs);
+                return Self::raw(*self)
+                    >= <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                        *rhs,
+                    );
+            }
+        }
+        #[cfg(not(any(target_arch = "aarch64", target_arch = "arm")))]
+        impl PartialOrd<f64> for Unit
+        where
+            f64: Copy,
+        {
+            #[inline(always)]
+            fn partial_cmp(
+                &self,
+                rhs: &f64,
+            ) -> Option<core::cmp::Ordering> {
+                return <Self as typekin::rt::Compare<Token>>::compare_friend(
+                    self,
+                    rhs,
+                );
             }
         }
         #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
@@ -1620,14 +1073,14 @@ mod unit {
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return UnitItems::result_or_panic(raw);
             }
         }
-        impl<'typekin_item> core::iter::Sum<&'typekin_item Unit> for Unit {
+        impl<'item> core::iter::Sum<&'item Unit> for Unit {
             #[inline(always)]
             fn sum<I>(iter: I) -> Self
             where
-                I: Iterator<Item = &'typekin_item Self>,
+                I: Iterator<Item = &'item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -1638,7 +1091,7 @@ mod unit {
                         None => 0.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return UnitItems::result_or_panic(raw);
             }
         }
         impl core::iter::Product for Unit {
@@ -1656,14 +1109,14 @@ mod unit {
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return UnitItems::result_or_panic(raw);
             }
         }
-        impl<'typekin_item> core::iter::Product<&'typekin_item Unit> for Unit {
+        impl<'item> core::iter::Product<&'item Unit> for Unit {
             #[inline(always)]
             fn product<I>(iter: I) -> Self
             where
-                I: Iterator<Item = &'typekin_item Self>,
+                I: Iterator<Item = &'item Self>,
             {
                 let raw = {
                     let mut items = iter.map(|it| Self::raw(*it));
@@ -1674,8 +1127,103 @@ mod unit {
                         None => 1.0,
                     }
                 };
-                return Self::_result_or_panic(raw);
+                return UnitItems::result_or_panic(raw);
             }
+        }
+        impl typekin::rt::Typekin for Unit {
+            type Raw = f64;
+            type Error = f64;
+            type Conversions = typekin::rt::conversions::F64;
+            const FAILURE_VALUE: &'static str = "Unit: value not in 0.0..=1.0";
+            const FAILURE_RESULT: &'static str =
+                "Unit: operation result not in 0.0..=1.0";
+            const FAILURE_MAP: &'static str =
+                "Unit: map result not in 0.0..=1.0";
+            const FAILURE_OVERFLOW: &'static str = "Unit: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "Unit: division by zero";
+            const FAILURE_SYNTAX: &'static str = "Unit: text not an f64";
+            #[inline(always)]
+            fn try_construct(it: f64) -> Result<Self, f64> {
+                return if it >= 0.0 && it <= 1.0 {
+                    Ok(Self(it))
+                }
+                else {
+                    Err(it)
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> f64 {
+                return self.0;
+            }
+        }
+        impl typekin::rt::CoreFloat for Unit {
+            #[doc = " Always `false`: no value in the type's domain is NaN."]
+            #[inline(always)]
+            fn is_nan(self) -> bool {
+                return false;
+            }
+            #[doc = " Always `true`: every value in the type's domain is finite."]
+            #[inline(always)]
+            fn is_finite(self) -> bool {
+                return true;
+            }
+            #[doc = " Always `false`: no value in the type's domain is infinite."]
+            #[inline(always)]
+            fn is_infinite(self) -> bool {
+                return false;
+            }
+            #[inline(always)]
+            fn abs(self) -> Self {
+                let it = Self::raw(self).abs();
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_abs(self) -> Option<Self> {
+                return match Some(Self::raw(self).abs()) {
+                    Some(value) => UnitItems::make(value),
+                    None => None,
+                };
+            }
+        }
+        impl typekin::rt::TypekinCore for Unit {
+            type Operations = typekin::rt::CoreOps<
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+            >;
+        }
+        impl typekin::rt::Aspects for Unit {
+            type Arith = typekin::rt::Float;
+            type Level = typekin::rt::Panics;
+            type Produce = typekin::rt::Validated;
+        }
+        impl typekin::rt::TypekinMath<Token> for Unit {
+            type Operations = typekin::rt::CheckedFloatOps;
         }
     };
 }
@@ -1706,9 +1254,9 @@ fn main() {
     assert_eq!(Unit::try_make(-0.0).unwrap(), Unit::try_make(0.0).unwrap());
 
     // The domain as constants: its smallest and largest valid values.
-    assert_eq!(Unit::MIN.raw(), 0.0);
-    assert_eq!(Unit::MAX.raw(), 1.0);
-    assert_eq!(Unit::DOMAIN, "0.0..=1.0");
+    assert_eq!(Unit::DOMAIN.min().unwrap().raw(), 0.0);
+    assert_eq!(Unit::DOMAIN.max().unwrap().raw(), 1.0);
+    assert_eq!(Unit::DOMAIN.text().unwrap(), "0.0..=1.0");
 
     println!("{half:.2} {quarter}");
 }

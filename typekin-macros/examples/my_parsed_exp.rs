@@ -19,11 +19,9 @@ mod bind_address {
     )]
     pub struct BindAddress(String);
 
-    #[allow(unused_imports)]
-    use super::*;
     #[doc = " Why a [`BindAddress`] could not be built."]
     pub enum BindAddressError {
-        Parse(<SocketAddr as core::str::FromStr>::Err),
+        Parse(<std::net::SocketAddr as core::str::FromStr>::Err),
         Invalid,
     }
     impl BindAddressError {
@@ -45,7 +43,7 @@ mod bind_address {
             formatter: &mut core::fmt::Formatter<'_>,
         ) -> core::fmt::Result {
             return match self {
-                Self::Parse(inner @ _) => formatter
+                Self::Parse(inner) => formatter
                     .debug_tuple("Parse")
                     .field(&format_args!("{}", inner))
                     .finish(),
@@ -71,6 +69,9 @@ mod bind_address {
         }
     }
     impl core::error::Error for BindAddressError {}
+    #[doc(hidden)]
+    pub struct BindAddressItems;
+
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -78,36 +79,35 @@ mod bind_address {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl BindAddress {
+        impl BindAddressItems {
             #[inline]
-            fn typekin_check(value: &str) -> Result<(), BindAddressError> {
-                if let Err(error @ _) =
-                    <SocketAddr as core::str::FromStr>::from_str(value)
+            fn check(value: &str) -> Result<(), BindAddressError> {
+                if let Err(error) =
+                    <std::net::SocketAddr as core::str::FromStr>::from_str(
+                        value,
+                    )
                 {
                     return Err(BindAddressError::Parse(error));
                 }
-                if !{
-                    #[allow(unused_imports)]
-                    use super::*;
-                    nonzero_port
-                }(value)
-                {
+                if !super::nonzero_port(value) {
                     return Err(BindAddressError::Invalid);
                 }
                 return Ok(());
             }
+        }
+        impl BindAddress {
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, BindAddressError> {
-                return match Self::typekin_check(value.as_str()) {
+                return match BindAddressItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
-                    Err(error @ _) => Err(error),
+                    Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, BindAddressError> {
-                return match Self::typekin_check(value) {
+                return match BindAddressItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
-                    Err(error @ _) => Err(error),
+                    Err(error) => Err(error),
                 };
             }
             #[inline(always)]
@@ -134,117 +134,6 @@ mod bind_address {
             }
         }
         impl BindAddress {
-            #[inline(always)]
-            pub fn try_push(
-                self,
-                character: char,
-            ) -> Result<Self, BindAddressError> {
-                let mut value = self.0;
-                value.push(character);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_push_str(
-                self,
-                text: &str,
-            ) -> Result<Self, BindAddressError> {
-                let mut value = self.0;
-                value.push_str(text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert(
-                self,
-                index: usize,
-                character: char,
-            ) -> Result<Self, BindAddressError> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert_str(
-                self,
-                index: usize,
-                text: &str,
-            ) -> Result<Self, BindAddressError> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_replace_range<R>(
-                self,
-                range: R,
-                text: &str,
-            ) -> Result<Self, BindAddressError>
-            where
-                R: core::ops::RangeBounds<usize>,
-            {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_truncate(
-                self,
-                length: usize,
-            ) -> Result<Self, BindAddressError> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_clear(self) -> Result<Self, BindAddressError> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_retain<F>(
-                self,
-                predicate: F,
-            ) -> Result<Self, BindAddressError>
-            where
-                F: FnMut(char) -> bool,
-            {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_remove(
-                self,
-                index: usize,
-            ) -> Result<(Self, char), BindAddressError> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value @ _) => Ok((value, removed)),
-                    Err(error @ _) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_pop(
-                self
-            ) -> Result<(Self, Option<char>), BindAddressError> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value @ _) => Ok((value, popped)),
-                    Err(error @ _) => Err(error),
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn into_bytes(self) -> Vec<u8> {
-                return self.0.into_bytes();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn as_str(&self) -> &str {
@@ -271,6 +160,44 @@ mod bind_address {
                 return self.0.capacity();
             }
         }
+        impl typekin::rt::Typekin for BindAddress {
+            type Raw = String;
+            type Error = BindAddressError;
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str = "BindAddress: value not a SocketAddr or rejected by nonzero_port";
+            const FAILURE_RESULT: &'static str = "BindAddress: operation result not a SocketAddr or rejected by nonzero_port";
+            const FAILURE_MAP: &'static str = "BindAddress: map result not a SocketAddr or rejected by nonzero_port";
+            const FAILURE_OVERFLOW: &'static str =
+                "BindAddress: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "BindAddress: division by zero";
+            const FAILURE_SYNTAX: &'static str = "BindAddress: text not ";
+            #[inline(always)]
+            fn try_construct(it: String) -> Result<Self, BindAddressError> {
+                let value = it;
+                return match BindAddressItems::check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> String {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Text for BindAddress {
+            #[inline(always)]
+            fn as_str(&self) -> &str {
+                return self.0.as_str();
+            }
+        }
+        impl typekin::rt::TextString for BindAddress {
+            #[inline(always)]
+            fn as_string(&self) -> &String {
+                return &self.0;
+            }
+        }
+        impl typekin::rt::TextEdit for BindAddress {}
         impl core::ops::Add<&str> for BindAddress {
             type Output = Self;
             #[inline(always)]
@@ -280,7 +207,7 @@ mod bind_address {
                 text: &str,
             ) -> Self {
                 return match self.map(|value| value.push_str(text)) {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         core::panic!(
                             "BindAddress: text addition result not a SocketAddr or rejected by nonzero_port"
@@ -365,9 +292,9 @@ mod bind_address {
             type Err = BindAddressError;
             #[inline(always)]
             fn from_str(text: &str) -> Result<Self, BindAddressError> {
-                return match Self::typekin_check(text) {
+                return match BindAddressItems::check(text) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
-                    Err(error @ _) => Err(error),
+                    Err(error) => Err(error),
                 };
             }
         }
@@ -375,9 +302,9 @@ mod bind_address {
             type Error = BindAddressError;
             #[inline(always)]
             fn try_from(value: &str) -> Result<Self, BindAddressError> {
-                return match Self::typekin_check(value) {
+                return match BindAddressItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
-                    Err(error @ _) => Err(error),
+                    Err(error) => Err(error),
                 };
             }
         }
@@ -385,9 +312,9 @@ mod bind_address {
             type Error = BindAddressError;
             #[inline(always)]
             fn try_from(value: String) -> Result<Self, BindAddressError> {
-                return match Self::typekin_check(value.as_str()) {
+                return match BindAddressItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
-                    Err(error @ _) => Err(error),
+                    Err(error) => Err(error),
                 };
             }
         }
@@ -404,33 +331,31 @@ mod bind_address {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub fn parsed(&self) -> SocketAddr {
-                return match <SocketAddr as core::str::FromStr>::from_str(
-                    self.0.as_str(),
-                ) {
-                    Ok(value @ _) => value,
+            pub fn parsed(&self) -> std::net::SocketAddr {
+                return match <std::net::SocketAddr as core::str::FromStr> ::from_str(self.0.as_str()){
+                    Ok(value) => value,
                     Err(_) => {
                         core::panic!("typekin parsed text invariant violated")
                     }
                 };
             }
         }
-        impl BindAddress {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            pub const TEXT_OWNER: u8 = 0u8;
+        impl typekin::proof::TextKin for BindAddress {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<BindAddress>::new(
+                    typekin::proof::TextOwner::String,
+                )
+                .with_declaration(4200869479985886851u64)
+                .vouched()
+            };
         }
-        impl typekin::proof::Published for BindAddress {
-            type Trust = typekin::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::proof::Vouched for BindAddress {}
     };
 }
 #[allow(unused_imports)]
 pub use bind_address::BindAddress;
 #[allow(unused_imports)]
 pub use bind_address::BindAddressError;
+const _: fn(BindAddress) -> String = BindAddress::into_inner;
 
 fn main() {
     let bind = BindAddress::try_from_str("127.0.0.1:8080").unwrap();

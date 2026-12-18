@@ -40,21 +40,20 @@ The places where an invalid value becomes undefined behavior must be known and d
   is fully safe.
 
 - **The default is the declaring crate's** (`WrapperWide::unsafe_code`): as written on the type, else the crate's
-  default. Since the 2026-12-17 revision,
-  typekin reads `[lints.rust] unsafe_code` of the crate's `Cargo.toml` (at `CARGO_MANIFEST_DIR`), following
-  `[lints] workspace = true` to `[workspace.lints.rust]` of the workspace root. Any level but `allow` (`warn`, `deny`,
-  `forbid`) makes `deny` the default for every typekin type of that crate; `allow`, or no entry, keeps `allow`. The
-  per-type key overrides it either way. Changing `[lints]` changes rustc's arguments, so the crate recompiles and its
-  types expand again.
+  default. Since the 2026-12-17 revision, typekin reads `[lints.rust] unsafe_code` of the crate's `Cargo.toml` (at
+  `CARGO_MANIFEST_DIR`), following `[lints] workspace = true` to `[workspace.lints.rust]` of the workspace root. Any
+  level but `allow` (`warn`, `deny`, `forbid`) makes `deny` the default for every typekin type of that crate; `allow`,
+  or no entry, keeps `allow`. The per-type key overrides it either way. Changing `[lints]` changes rustc's arguments, so
+  the crate recompiles and its types expand again.
 
   ``` toml
   [lints.rust]
   unsafe_code = "forbid"   # every typekin type of this crate defaults to `unsafe_code = deny`
   ```
 
-- **The `TYPEKIN_NO_UNSAFE` kill switch** (2026-12-17). An environment variable set by whoever
-  builds: CI, a certification build, or the workspace's own `.cargo/config.toml` `[env]`, which Cargo reads only for the
-  build at hand, never for dependents, so a published crate cannot impose it. `typekin-macros/build.rs` prints
+- **The `TYPEKIN_NO_UNSAFE` kill switch** (2026-12-17). An environment variable set by whoever builds: CI, a
+  certification build, or the workspace's own `.cargo/config.toml` `[env]`, which Cargo reads only for the build at
+  hand, never for dependents, so a published crate cannot impose it. `typekin-macros/build.rs` prints
   `cargo:rerun-if-env-changed=TYPEKIN_NO_UNSAFE`, accepts only unset or `1` (any other value fails the build with a
   clear message), and sets a `cfg` the proc macro reads at its own compile time; changing the variable rebuilds
   `typekin-macros` and so re-expands every dependent. Set to `1`, every typekin type of every crate in that build,
@@ -180,13 +179,13 @@ The places where an invalid value becomes undefined behavior must be known and d
   - **U7 is temporary.** `impl From<&NonZero<T>> for &T` (`more_from_nonzero`) is stable in 1.101 (`since = "1.101.0"`
     in nightly 1.102's `core`). Once `rust-version` (1.97) reaches 1.101, the borrow becomes that conversion, U7 is
     retired, and `deny` gets `AsRef<raw>` too. The emitter records the change beside the cast.
-- **U8** (2026-12-17) builds the type's published domain with the `unsafe` builder `vouched()`, in
-  one `unsafe` block holding the `DOMAIN` constant of its `typekin::proof` trait impl (`IntKin`, `FloatKin`, `TextKin`;
-  ADR 0026): the promise that every value safe code can obtain lies in the published domain, on which proof-dependent
-  targets skip validation and assume the value. The promise holds because typekin generated both the domain and every
-  constructor; the facts are the ones the forms already verify. The trait is safe and its signature binds the domain to
-  `Self`, so the block is the one `unsafe` site per type. Under `deny` the domain is built without `vouched()` and
-  published unvouched. Until then U8 is `unsafe impl Vouched` (`type Trust = VouchedBy<Self>`, `zz_lib::unsafe_impl`).
+- **U8** (2026-12-17) builds the type's published domain with the `unsafe` builder `vouched()`, in one `unsafe` block
+  holding the `DOMAIN` constant of its `typekin::proof` trait impl (`IntKin`, `FloatKin`, `TextKin`; ADR 0026): the
+  promise that every value safe code can obtain lies in the published domain, on which proof-dependent targets skip
+  validation and assume the value. The promise holds because typekin generated both the domain and every constructor;
+  the facts are the ones the forms already verify. The trait is safe and its signature binds the domain to `Self`, so
+  the block is the one `unsafe` site per type. Under `deny` the domain is built without `vouched()` and published
+  unvouched. Until then U8 is `unsafe impl Vouched` (`type Trust = VouchedBy<Self>`, `zz_lib::unsafe_impl`).
 - **`unsafe` core methods are never forwarded** as API (ADR 0018), even where typekin uses them internally.
 
 ### What `deny` restores

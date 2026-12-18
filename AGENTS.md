@@ -35,12 +35,12 @@ The repository is a Cargo workspace of four crates:
   `Cargo.toml` path below is relative to it. `build.rs` tracks the `TYPEKIN_NO_UNSAFE` kill switch (below).
 - `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, `nightly` for
   const trait methods via `rt_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
-  separately and slowly, so every typekin version in a graph shares its domain
-  types and traits): the domain types `IntDomain`, `FloatDomain`, and `TextDomain` with `Form` and `FloatForm`, the
-  traits `IntKin`, `FloatKin`, and `TextKin`, and, `#[doc(hidden)]` as the expansions' interface, the engines (`within`,
-  `rescale`, `implied`: subset checks, table walks, budgets, refutation messages, the closure enumeration, the rescale
-  hull and map). `typekin-macros` calls the same functions at expansion and in its unit sweeps, so each engine has one
-  compiled source and no expansion carries engine text.
+  separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
+  `IntDomain`, `FloatDomain`, and `TextDomain` with `Form` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
+  `TextKin`, and, `#[doc(hidden)]` as the expansions' interface, the engines (`within`, `rescale`, `implied`: subset
+  checks, table walks, budgets, refutation messages, the closure enumeration, the rescale hull and map).
+  `typekin-macros` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
+  and no expansion carries engine text.
 - `typekin-rt/`: the runtime traits that the runtime modes implement (`no_std`; behind its default feature `traits`); it
   re-exports `typekin-proof` as `proof`, so `{rt_path}::proof` resolves.
 
@@ -547,12 +547,12 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (in a runtime mode, the runtime's `Make` and `TryMake`) has `make_text` (for `of`, panicking) and `try_make_text` (for
   `try_of`, `try_make`'s error). Bitflag's root friend protocol controls enum-left operations; its nested integral
   friends control value operations and use integral capabilities, `Within` included.
-- Float friends: `Math` implies `Make` only; `Bit` and `Rescale` are rejected. `Within` and `typekin` require an
-  exact source as in ADR 0026. Primitive friends without a
-  written conversion convert with `as` (a written one is always called), so `Make` may round, while `Rel` and `Math`
-  need a lossless source. Integer primitive friends likewise: `Rel`, `Math`, and `Bit` need a source lossless at every
-  pointer width (else an error at the capability), and `Make` from a wider one tests the value against the raw type's
-  range before the `as` and fails on it as on an invalid value, never storing a truncated value.
+- Float friends: `Math` implies `Make` only; `Bit` and `Rescale` are rejected. `Within` and `typekin` require an exact
+  source as in ADR 0026. Primitive friends without a written conversion convert with `as` (a written one is always
+  called), so `Make` may round, while `Rel` and `Math` need a lossless source. Integer primitive friends likewise:
+  `Rel`, `Math`, and `Bit` need a source lossless at every pointer width (else an error at the capability), and `Make`
+  from a wider one tests the value against the raw type's range before the `as` and fails on it as on an invalid value,
+  never storing a truncated value.
 - Same-type integral arithmetic and bitwise operations are controlled by `self_math` and `self_bit`, not by declaring
   the wrapper as a friend.
 - Prefer consuming transformations over cloning or rollback allocation.
@@ -879,10 +879,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   marker, whose one runtime impl of `{Op}Rhs<R, Token>` holds the body; `Unary<Token>` and `Shift<Token>` take the unary
   operators and shifts. A slot whose body the domain decides (`_proven`, `check_free`, U3) overrides `{Op}Rhs` with the
   inline body, once per declared friend type, never over a parameter (it would overlap the runtime's impl, E0119); a
-  domain-decided unary or shift keeps its inline impl. A saturating clamp into a validated `Self` is such a proof.
-  A `checked` type with a named error also overrides its binary slots to build that error directly.
-  A `saturating` type under `checked` keeps its operators inline. The `core::ops` impls and their assignments stay
-  generated; checked methods on runtime slots come from the prelude. `asm_case_rt_ops.rs` pins their cost.
+  domain-decided unary or shift keeps its inline impl. A saturating clamp into a validated `Self` is such a proof. A
+  `checked` type with a named error also overrides its binary slots to build that error directly. A `saturating` type
+  under `checked` keeps its operators inline. The `core::ops` impls and their assignments stay generated; checked
+  methods on runtime slots come from the prelude. `asm_case_rt_ops.rs` pins their cost.
 - In a runtime mode, every `PartialOrd` impl that is not derived (each `Rel` friend's, the primitive's on the left, a
   same type that does not derive) keeps only `partial_cmp`, which forwards in one call to the runtime's `Compare<Token>`
   (ADR 0038), with core's default `lt`, `le`, `gt`, and `ge`; a float's write all five on AArch64 and ARM
@@ -923,11 +923,11 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   these public functions; it uses the raw value or field, so turning a group off still compiles. Constants (`BITS`) stay
   with their family flag.
 - `friend` accepts one declaration or a bracketed list. A declaration uses `conversion(SourceType)` or typed
-  `_(SourceType)` (optionally followed by `via Type` for numeric targets with `Within`, `Rescale`, or `typekin`), optionally
-  followed by `-> Capability` or a bracketed capability list. Integral defaults an omitted capability to `Math` and also
-  accepts `self(PrimitiveType)`; bitflag's root defaults to no capabilities. A bare `_` is not a friend declaration. A
-  friend that grants no capability, and a friend declared twice (at the second declaration), are errors in every family
-  but standalone `friends`.
+  `_(SourceType)` (optionally followed by `via Type` for numeric targets with `Within`, `Rescale`, or `typekin`),
+  optionally followed by `-> Capability` or a bracketed capability list. Integral defaults an omitted capability to
+  `Math` and also accepts `self(PrimitiveType)`; bitflag's root defaults to no capabilities. A bare `_` is not a friend
+  declaration. A friend that grants no capability, and a friend declared twice (at the second declaration), are errors
+  in every family but standalone `friends`.
 - Typed `_` uses implicit conversion in integral and bitflag protocols. Text requires a callback for `Make` (`typekin`
   friends convert through `into_inner` instead); standalone `friends` requires an explicit conversion when expanded. Do
   not restore the obsolete `conv`/`cap` argument grammar.

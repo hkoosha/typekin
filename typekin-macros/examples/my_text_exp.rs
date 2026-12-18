@@ -3,6 +3,8 @@
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
 use std::sync::Arc;
 
+use typekin::prelude::*;
+
 #[doc(hidden)]
 mod my_tag {
     #[repr(transparent)]
@@ -15,6 +17,55 @@ mod my_tag {
     )]
     pub struct MyTag(String);
 
+    #[allow(dead_code)]
+    trait MarkerTreeRoot {}
+    #[allow(dead_code)]
+    #[allow(private_bounds)]
+    pub trait TextState:
+        MarkerTreeRoot
+        + Clone
+        + Copy
+        + core::fmt::Debug
+        + Default
+        + PartialEq
+        + Eq
+        + core::hash::Hash
+        + PartialOrd
+        + Ord
+    {
+    }
+    #[allow(dead_code)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::default::Default,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::hash::Hash,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
+    pub struct Valid;
+
+    impl MarkerTreeRoot for Valid {}
+    impl TextState for Valid {}
+    #[allow(dead_code)]
+    #[derive(
+        ::core::clone::Clone,
+        ::core::marker::Copy,
+        ::core::fmt::Debug,
+        ::core::default::Default,
+        ::core::cmp::PartialEq,
+        ::core::cmp::Eq,
+        ::core::hash::Hash,
+        ::core::cmp::PartialOrd,
+        ::core::cmp::Ord,
+    )]
+    pub struct Invalid;
+
+    impl MarkerTreeRoot for Invalid {}
+    impl TextState for Invalid {}
     #[doc(hidden)]
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -25,19 +76,22 @@ mod my_tag {
     pub struct MyTagLiteral(&'static str);
 
     #[doc(hidden)]
+    pub struct MyTagItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_my_tag_d7124a1c67cda21a {
         (const $value: expr) => {
             {
-                let value = MyTag::typekin_literal_proven(const {
+                let value = MyTag::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_d7124a1c67cda21a();
+                const _: () =  ::core::assert!(<MyTag as ::typekin::proof::TextKin> ::DOMAIN.declaration()==15497530753596367386u64);
                 value
             }
         };
@@ -45,21 +99,21 @@ mod my_tag {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                         };
                         proof
                     };
                 };
-                let value = MyTag::typekin_literal_proven(const {
+                let value = MyTag::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match MyTag::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyTag: literal not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_d7124a1c67cda21a();
+                const _: () =  ::core::assert!(<MyTag as ::typekin::proof::TextKin> ::DOMAIN.declaration()==15497530753596367386u64);
                 value
             }
         };
@@ -68,12 +122,6 @@ mod my_tag {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_tag_d7124a1c67cda21a as my_tag;
-    #[allow(clippy::multiple_bound_locations)]
-    impl MyTag {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_d7124a1c67cda21a(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -81,10 +129,10 @@ mod my_tag {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl MyTag {
+        impl MyTagItems {
             #[inline]
-            fn typekin_check(value: &str) -> Result<(), ()> {
-                return if Self::is_valid(value) {
+            fn check(value: &str) -> Result<(), ()> {
+                return if MyTagItems::is_valid(value) {
                     Ok(())
                 }
                 else {
@@ -100,16 +148,18 @@ mod my_tag {
                     || value == "archive"
                     || value == "-"
             }
+        }
+        impl MyTag {
             #[inline(always)]
             pub fn try_make(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match MyTagItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match MyTagItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -138,162 +188,6 @@ mod my_tag {
             }
         }
         impl MyTag {
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn typekin_literal(
-                value: &'static str
-            ) -> Option<MyTagLiteral> {
-                const fn same(
-                    lhs: &str,
-                    rhs: &str,
-                ) -> bool {
-                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-                    if lhs.len() != rhs.len() {
-                        return false;
-                    }
-                    let mut index = 0;
-                    while index < lhs.len() {
-                        if lhs[index] != rhs[index] {
-                            return false;
-                        }
-                        index += 1;
-                    }
-                    return true;
-                }
-                return if same(value, "draft")
-                    || same(value, "published")
-                    || same(value, "published-new")
-                    || same(value, "archive")
-                    || same(value, "-")
-                {
-                    Some(MyTagLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub fn typekin_literal_proven(proof: MyTagLiteral) -> Self {
-                debug_assert!(
-                    Self::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Self(<String as From<&str>>::from(proof.0));
-            }
-        }
-        impl MyTag {
-            #[inline(always)]
-            pub fn try_push(
-                self,
-                character: char,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push(character);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_push_str(
-                self,
-                text: &str,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.push_str(text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert(
-                self,
-                index: usize,
-                character: char,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert(index, character);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_insert_str(
-                self,
-                index: usize,
-                text: &str,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.insert_str(index, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_replace_range<R>(
-                self,
-                range: R,
-                text: &str,
-            ) -> Result<Self, ()>
-            where
-                R: core::ops::RangeBounds<usize>,
-            {
-                let mut value = self.0;
-                value.replace_range(range, text);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_truncate(
-                self,
-                length: usize,
-            ) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.truncate(length);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_clear(self) -> Result<Self, ()> {
-                let mut value = self.0;
-                value.clear();
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            pub fn try_retain<F>(
-                self,
-                predicate: F,
-            ) -> Result<Self, ()>
-            where
-                F: FnMut(char) -> bool,
-            {
-                let mut value = self.0;
-                value.retain(predicate);
-                return Self::try_make(value);
-            }
-            #[inline(always)]
-            #[track_caller]
-            pub fn try_remove(
-                self,
-                index: usize,
-            ) -> Result<(Self, char), ()> {
-                let mut value = self.0;
-                let removed = value.remove(index);
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, removed)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[inline(always)]
-            pub fn try_pop(self) -> Result<(Self, Option<char>), ()> {
-                let mut value = self.0;
-                let popped = value.pop();
-                return match Self::try_make(value) {
-                    Ok(value) => Ok((value, popped)),
-                    Err(error) => Err(error),
-                };
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn into_bytes(self) -> Vec<u8> {
-                return self.0.into_bytes();
-            }
             #[must_use]
             #[inline(always)]
             pub const fn as_str(&self) -> &str {
@@ -320,6 +214,43 @@ mod my_tag {
                 return self.0.capacity();
             }
         }
+        impl typekin::rt::Typekin for MyTag {
+            type Raw = String;
+            type Error = ();
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str = "MyTag: value not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}";
+            const FAILURE_RESULT: &'static str = "MyTag: operation result not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}";
+            const FAILURE_MAP: &'static str = "MyTag: map result not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}";
+            const FAILURE_OVERFLOW: &'static str = "MyTag: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "MyTag: division by zero";
+            const FAILURE_SYNTAX: &'static str = "MyTag: text not ";
+            #[inline(always)]
+            fn try_construct(it: String) -> Result<Self, ()> {
+                let value = it;
+                return match MyTagItems::check(value.as_str()) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> String {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Text for MyTag {
+            #[inline(always)]
+            fn as_str(&self) -> &str {
+                return self.0.as_str();
+            }
+        }
+        impl typekin::rt::TextString for MyTag {
+            #[inline(always)]
+            fn as_string(&self) -> &String {
+                return &self.0;
+            }
+        }
+        impl typekin::rt::TextEdit for MyTag {}
         impl core::ops::Add<&str> for MyTag {
             type Output = Self;
             #[inline(always)]
@@ -414,7 +345,7 @@ mod my_tag {
             type Err = ();
             #[inline(always)]
             fn from_str(text: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(text) {
+                return match MyTagItems::check(text) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(text))),
                     Err(error) => Err(error),
                 };
@@ -424,7 +355,7 @@ mod my_tag {
             type Error = ();
             #[inline(always)]
             fn try_from(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match MyTagItems::check(value) {
                     Ok(()) => Ok(Self(<String as From<&str>>::from(value))),
                     Err(error) => Err(error),
                 };
@@ -434,7 +365,7 @@ mod my_tag {
             type Error = ();
             #[inline(always)]
             fn try_from(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match MyTagItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -449,55 +380,28 @@ mod my_tag {
                 return core::fmt::Display::fmt(self.0.as_str(), formatter);
             }
         }
-        impl MyTag {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = Some(&[
-                "draft",
-                "published",
-                "published-new",
-                "archive",
-                "-",
-            ]);
-            pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            pub const TEXT_OWNER: u8 = 0u8;
-        }
-        impl typekin::proof::Published for MyTag {
-            type Trust = typekin::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::proof::Vouched for MyTag {}
-    };
-    #[allow(dead_code)]
-    #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
-    #[allow(clippy::self_named_constructors)]
-    #[allow(clippy::diverging_sub_expression)]
-    #[allow(clippy::multiple_bound_locations)]
-    const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
-        trait TextMake {
-            fn make_text(self) -> MyTag;
+        pub struct Token;
 
-            fn try_make_text(self) -> Result<MyTag, ()>;
+        impl typekin::rt::Seal<MyTag, Token> for super::MyHeadline<'_> {
+            #[inline(always)]
+            fn conversion(self) -> String {
+                return super::into_my_tag(self);
+            }
         }
-        impl TextMake for MyHeadline<'_> {
+        impl typekin::rt::TryMake<MyTag, Token> for super::MyHeadline<'_> {}
+        impl typekin::rt::Make<MyTag, Token> for super::MyHeadline<'_> {
             #[inline(always)]
             #[track_caller]
-            fn make_text(self) -> MyTag {
-                let value = into_my_tag(self);
+            fn make(self) -> MyTag {
+                let value = super::into_my_tag(self);
                 return match MyTag::try_make(value) {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         core::panic!(
                             "MyTag: friend value not in {{\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}}"
                         )
                     }
                 };
-            }
-            #[inline(always)]
-            fn try_make_text(self) -> Result<MyTag, ()> {
-                let value = into_my_tag(self);
-                return MyTag::try_make(value);
             }
         }
         impl MyTag {
@@ -507,83 +411,87 @@ mod my_tag {
             #[track_caller]
             pub fn of<T>(value: T) -> Self
             where
-                T: TextMake,
+                T: typekin::rt::Make<MyTag, Token>,
             {
-                return TextMake::make_text(value);
+                return <T as typekin::rt::Make<MyTag, Token>>::make(value);
             }
             #[allow(private_bounds)]
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: TextMake,
+                T: typekin::rt::TryMake<MyTag, Token>,
             {
-                return TextMake::try_make_text(value);
+                return <T as typekin::rt::TryMake<MyTag, Token>>::try_make(
+                    value,
+                );
+            }
+        }
+        impl typekin::proof::TextKin for MyTag {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<MyTag>::new(
+                    typekin::proof::TextOwner::String,
+                )
+                .with_values(&[
+                    "draft",
+                    "published",
+                    "published-new",
+                    "archive",
+                    "-",
+                ])
+                .with_declaration(15497530753596367386u64)
+                .vouched()
+            };
+        }
+        impl MyTag {
+            #[doc(hidden)]
+            pub const __TYPEKIN: MyTagItems = MyTagItems;
+        }
+        impl MyTagItems {
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal(
+                &self,
+                value: &'static str,
+            ) -> Option<MyTagLiteral> {
+                return if typekin::proof::TextDomain::same(value, "draft")
+                    || typekin::proof::TextDomain::same(value, "published")
+                    || typekin::proof::TextDomain::same(value, "published-new")
+                    || typekin::proof::TextDomain::same(value, "archive")
+                    || typekin::proof::TextDomain::same(value, "-")
+                {
+                    Some(MyTagLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn literal_proven(
+                &self,
+                proof: MyTagLiteral,
+            ) -> MyTag {
+                debug_assert!(
+                    self::MyTagItems::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return MyTag(<String as From<&str>>::from(proof.0));
             }
         }
     };
 }
 #[allow(unused_imports)]
+pub use my_tag::Invalid;
+#[allow(unused_imports)]
 pub use my_tag::MyTag;
 #[allow(unused_imports)]
 pub use my_tag::MyTagLiteral;
 #[allow(unused_imports)]
+pub use my_tag::TextState;
+#[allow(unused_imports)]
+pub use my_tag::Valid;
+#[allow(unused_imports)]
 pub use my_tag::my_tag;
-#[doc(hidden)]
-#[allow(dead_code)]
-#[allow(non_snake_case)]
-mod typekin_marker_tree_for_MyTag {
-    trait MarkerTreeRoot {}
-    #[allow(private_bounds)]
-    pub trait TextState:
-        MarkerTreeRoot
-        + Clone
-        + Copy
-        + core::fmt::Debug
-        + Default
-        + PartialEq
-        + Eq
-        + core::hash::Hash
-        + PartialOrd
-        + Ord
-    {
-    }
-    #[derive(
-        ::core::clone::Clone,
-        ::core::marker::Copy,
-        ::core::fmt::Debug,
-        ::core::default::Default,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::hash::Hash,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    pub struct Valid;
-
-    impl MarkerTreeRoot for Valid {}
-    impl TextState for Valid {}
-    #[derive(
-        ::core::clone::Clone,
-        ::core::marker::Copy,
-        ::core::fmt::Debug,
-        ::core::default::Default,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Eq,
-        ::core::hash::Hash,
-        ::core::cmp::PartialOrd,
-        ::core::cmp::Ord,
-    )]
-    pub struct Invalid;
-
-    impl MarkerTreeRoot for Invalid {}
-    impl TextState for Invalid {}
-}
-#[allow(unused_imports)]
-pub use typekin_marker_tree_for_MyTag::Invalid;
-#[allow(unused_imports)]
-pub use typekin_marker_tree_for_MyTag::TextState;
-#[allow(unused_imports)]
-pub use typekin_marker_tree_for_MyTag::Valid;
 const _: fn(MyTag) -> String = MyTag::into_inner;
 
 #[doc(hidden)]
@@ -611,19 +519,22 @@ mod my_stage {
     pub struct MyStageLiteral(&'static str);
 
     #[doc(hidden)]
+    pub struct MyStageItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_my_stage_bc0c749263618b60 {
         (const $value: expr) => {
             {
-                let value = MyStage::typekin_literal_proven(const {
+                let value = MyStage::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_bc0c749263618b60();
+                const _: () =  ::core::assert!(<MyStage as ::typekin::proof::TextKin> ::DOMAIN.declaration()==13550333550932364128u64);
                 value
             }
         };
@@ -631,21 +542,21 @@ mod my_stage {
             {
                 const _: () = {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                         };
                         proof
                     };
                 };
-                let value = MyStage::typekin_literal_proven(const {
+                let value = MyStage::__TYPEKIN.literal_proven(const {
                     {
-                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::typekin_literal($value){
+                        #[allow(clippy::redundant_pattern)]let proof = match MyStage::__TYPEKIN.literal($value){
                             ::core::option::Option::Some(proof@_) => proof, ::core::option::Option::None =>  ::core::panic!("{}", ::core::concat!("MyStage: literal not in {\"draft\", \"published\"}: ", ::core::stringify!($value)),),
                         };
                         proof
                     }
                 });
-                value.typekin_lit_bc0c749263618b60();
+                const _: () =  ::core::assert!(<MyStage as ::typekin::proof::TextKin> ::DOMAIN.declaration()==13550333550932364128u64);
                 value
             }
         };
@@ -654,12 +565,6 @@ mod my_stage {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_stage_bc0c749263618b60 as my_stage;
-    #[allow(clippy::multiple_bound_locations)]
-    impl MyStage {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_bc0c749263618b60(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -667,10 +572,10 @@ mod my_stage {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl MyStage {
+        impl MyStageItems {
             #[inline]
-            const fn typekin_check(value: &str) -> Result<(), ()> {
-                return if Self::is_valid(value) {
+            const fn check(value: &str) -> Result<(), ()> {
+                return if MyStageItems::is_valid(value) {
                     Ok(())
                 }
                 else {
@@ -680,28 +585,14 @@ mod my_stage {
             #[must_use]
             #[inline(always)]
             const fn is_valid(value: &str) -> bool {
-                const fn same(
-                    lhs: &str,
-                    rhs: &str,
-                ) -> bool {
-                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-                    if lhs.len() != rhs.len() {
-                        return false;
-                    }
-                    let mut index = 0;
-                    while index < lhs.len() {
-                        if lhs[index] != rhs[index] {
-                            return false;
-                        }
-                        index += 1;
-                    }
-                    return true;
-                }
-                same(value, "draft") || same(value, "published")
+                typekin::proof::TextDomain::same(value, "draft")
+                    || typekin::proof::TextDomain::same(value, "published")
             }
+        }
+        impl MyStage {
             #[inline(always)]
             pub const fn try_make(value: &'static str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match MyStageItems::check(value) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
@@ -715,48 +606,6 @@ mod my_stage {
             #[inline(always)]
             pub const fn raw(self) -> &'static str {
                 return self.0;
-            }
-        }
-        impl MyStage {
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn typekin_literal(
-                value: &'static str
-            ) -> Option<MyStageLiteral> {
-                const fn same(
-                    lhs: &str,
-                    rhs: &str,
-                ) -> bool {
-                    let (lhs, rhs) = (lhs.as_bytes(), rhs.as_bytes());
-                    if lhs.len() != rhs.len() {
-                        return false;
-                    }
-                    let mut index = 0;
-                    while index < lhs.len() {
-                        if lhs[index] != rhs[index] {
-                            return false;
-                        }
-                        index += 1;
-                    }
-                    return true;
-                }
-                return if same(value, "draft") || same(value, "published") {
-                    Some(MyStageLiteral(value))
-                }
-                else {
-                    None
-                };
-            }
-            #[doc(hidden)]
-            #[must_use]
-            #[inline(always)]
-            pub const fn typekin_literal_proven(proof: MyStageLiteral) -> Self {
-                debug_assert!(
-                    Self::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Self(proof.0);
             }
         }
         impl MyStage {
@@ -779,6 +628,40 @@ mod my_stage {
             #[inline(always)]
             pub const fn is_empty(&self) -> bool {
                 return self.0.is_empty();
+            }
+        }
+        impl typekin::rt::Typekin for MyStage {
+            type Raw = &'static str;
+            type Error = ();
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str =
+                "MyStage: value not in {\"draft\", \"published\"}";
+            const FAILURE_RESULT: &'static str =
+                "MyStage: operation result not in {\"draft\", \"published\"}";
+            const FAILURE_MAP: &'static str =
+                "MyStage: map result not in {\"draft\", \"published\"}";
+            const FAILURE_OVERFLOW: &'static str =
+                "MyStage: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "MyStage: division by zero";
+            const FAILURE_SYNTAX: &'static str = "MyStage: text not ";
+            #[inline(always)]
+            fn try_construct(it: &'static str) -> Result<Self, ()> {
+                let value = it;
+                return match MyStageItems::check(value) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
+                };
+            }
+            #[inline(always)]
+            fn raw(self) -> &'static str {
+                return self.0;
+            }
+        }
+        impl typekin::rt::Text for MyStage {
+            #[inline(always)]
+            fn as_str(&self) -> &str {
+                return self.0;
             }
         }
         impl AsRef<str> for MyStage {
@@ -862,19 +745,52 @@ mod my_stage {
                 return core::fmt::Display::fmt(self.0, formatter);
             }
         }
+        impl typekin::proof::TextKin for MyStage {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<MyStage>::new(
+                    typekin::proof::TextOwner::StaticStr,
+                )
+                .with_values(&[
+                    "draft",
+                    "published",
+                ])
+                .with_declaration(13550333550932364128u64)
+                .vouched()
+            };
+        }
         impl MyStage {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = Some(&[
-                "draft",
-                "published",
-            ]);
-            pub const TEXT_LENGTH: (u64, u64) = (0u64, usize::MAX as u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            pub const TEXT_OWNER: u8 = 3u8;
+            #[doc(hidden)]
+            pub const __TYPEKIN: MyStageItems = MyStageItems;
         }
-        impl typekin::proof::Published for MyStage {
-            type Trust = typekin::proof::VouchedBy<Self>;
+        impl MyStageItems {
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal(
+                &self,
+                value: &'static str,
+            ) -> Option<MyStageLiteral> {
+                return if typekin::proof::TextDomain::same(value, "draft")
+                    || typekin::proof::TextDomain::same(value, "published")
+                {
+                    Some(MyStageLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal_proven(
+                &self,
+                proof: MyStageLiteral,
+            ) -> MyStage {
+                debug_assert!(
+                    self::MyStageItems::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return MyStage(proof.0);
+            }
         }
-        unsafe impl typekin::proof::Vouched for MyStage {}
     };
 }
 #[allow(unused_imports)]
@@ -910,14 +826,17 @@ mod my_label {
     pub struct MyLabelLiteral(&'static str);
 
     #[doc(hidden)]
+    pub struct MyLabelItems;
+
+    #[doc(hidden)]
     #[macro_export]
     macro_rules! typekin_my_label_2da2ce22ee565904 {
         (const $value: expr) => {{
-            let value = MyLabel::typekin_literal_proven(
+            let value = MyLabel::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match MyLabel::typekin_literal($value) {
+                        let proof = match MyLabel::__TYPEKIN.literal($value) {
                             ::core::option::Option::Some(proof @ _) => proof,
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
@@ -931,14 +850,17 @@ mod my_label {
                     }
                 },
             );
-            value.typekin_lit_2da2ce22ee565904();
+            const _: () = ::core::assert!(
+                <MyLabel as ::typekin::proof::TextKin>::DOMAIN.declaration()
+                    == 3288417327356729604u64
+            );
             value
         }};
         ($value: expr) => {{
             const _: () = {
                 {
                     #[allow(clippy::redundant_pattern)]
-                    let proof = match MyLabel::typekin_literal($value) {
+                    let proof = match MyLabel::__TYPEKIN.literal($value) {
                         ::core::option::Option::Some(proof @ _) => proof,
                         ::core::option::Option::None => ::core::panic!(
                             "{}",
@@ -951,11 +873,11 @@ mod my_label {
                     proof
                 };
             };
-            let value = MyLabel::typekin_literal_proven(
+            let value = MyLabel::__TYPEKIN.literal_proven(
                 const {
                     {
                         #[allow(clippy::redundant_pattern)]
-                        let proof = match MyLabel::typekin_literal($value) {
+                        let proof = match MyLabel::__TYPEKIN.literal($value) {
                             ::core::option::Option::Some(proof @ _) => proof,
                             ::core::option::Option::None => ::core::panic!(
                                 "{}",
@@ -969,7 +891,10 @@ mod my_label {
                     }
                 },
             );
-            value.typekin_lit_2da2ce22ee565904();
+            const _: () = ::core::assert!(
+                <MyLabel as ::typekin::proof::TextKin>::DOMAIN.declaration()
+                    == 3288417327356729604u64
+            );
             value
         }};
     }
@@ -977,12 +902,6 @@ mod my_label {
     #[doc(inline)]
     #[allow(unused_imports)]
     pub use typekin_my_label_2da2ce22ee565904 as my_label;
-    #[allow(clippy::multiple_bound_locations)]
-    impl MyLabel {
-        #[doc(hidden)]
-        #[inline(always)]
-        pub const fn typekin_lit_2da2ce22ee565904(&self) {}
-    }
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
     #[allow(clippy::redundant_pattern)]
@@ -990,10 +909,10 @@ mod my_label {
     #[allow(clippy::diverging_sub_expression)]
     #[allow(clippy::multiple_bound_locations)]
     const _: () = {
-        impl MyLabel {
+        impl MyLabelItems {
             #[inline]
-            fn typekin_check(value: &str) -> Result<(), ()> {
-                return if Self::is_valid(value) {
+            fn check(value: &str) -> Result<(), ()> {
+                return if MyLabelItems::is_valid(value) {
                     Ok(())
                 }
                 else {
@@ -1005,16 +924,18 @@ mod my_label {
             fn is_valid(value: &str) -> bool {
                 1u64 <= value.len() as u64 && value.len() as u64 <= 64u64
             }
+        }
+        impl MyLabel {
             #[inline(always)]
             pub fn try_make(value: std::sync::Arc<str>) -> Result<Self, ()> {
-                return match Self::typekin_check(&*value) {
+                return match MyLabelItems::check(&*value) {
                     Ok(()) => Ok(Self(value)),
                     Err(error) => Err(error),
                 };
             }
             #[inline(always)]
             pub fn try_from_str(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match MyLabelItems::check(value) {
                     Ok(()) => Ok(Self(
                         <std::sync::Arc<str> as From<&str>>::from(value),
                     )),
@@ -1032,55 +953,38 @@ mod my_label {
                 return &*self.0;
             }
         }
-        impl MyLabel {
-            #[doc(hidden)]
-            #[must_use]
+        impl typekin::rt::Typekin for MyLabel {
+            type Raw = std::sync::Arc<str>;
+            type Error = ();
+            type Conversions = typekin::rt::conversions::None;
+            const FAILURE_VALUE: &'static str =
+                "MyLabel: value rejected by len";
+            const FAILURE_RESULT: &'static str =
+                "MyLabel: operation result rejected by len";
+            const FAILURE_MAP: &'static str =
+                "MyLabel: map result rejected by len";
+            const FAILURE_OVERFLOW: &'static str =
+                "MyLabel: arithmetic overflow";
+            const FAILURE_DIVISION_BY_ZERO: &'static str =
+                "MyLabel: division by zero";
+            const FAILURE_SYNTAX: &'static str = "MyLabel: text not ";
             #[inline(always)]
-            pub const fn typekin_literal(
-                value: &'static str
-            ) -> Option<MyLabelLiteral> {
-                return if 1u64 <= value.len() as u64
-                    && value.len() as u64 <= 64u64
-                {
-                    Some(MyLabelLiteral(value))
-                }
-                else {
-                    None
+            fn try_construct(it: std::sync::Arc<str>) -> Result<Self, ()> {
+                let value = it;
+                return match MyLabelItems::check(&*value) {
+                    Ok(()) => Ok(Self(value)),
+                    Err(error) => Err(error),
                 };
             }
-            #[doc(hidden)]
-            #[must_use]
             #[inline(always)]
-            pub fn typekin_literal_proven(proof: MyLabelLiteral) -> Self {
-                debug_assert!(
-                    Self::is_valid(proof.0),
-                    "typekin literal proof violated",
-                );
-                return Self(<std::sync::Arc<str> as From<&str>>::from(
-                    proof.0,
-                ));
+            fn raw(self) -> std::sync::Arc<str> {
+                return self.0;
             }
         }
-        impl MyLabel {
-            #[must_use]
+        impl typekin::rt::Text for MyLabel {
             #[inline(always)]
-            pub fn as_str(&self) -> &str {
+            fn as_str(&self) -> &str {
                 return &*self.0;
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn as_bytes(&self) -> &[u8] {
-                return (&*self.0).as_bytes();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn len(&self) -> usize {
-                return (&*self.0).len();
-            }
-            #[must_use]
-            #[inline(always)]
-            pub fn is_empty(&self) -> bool {
-                return (&*self.0).is_empty();
             }
         }
         impl AsRef<str> for MyLabel {
@@ -1159,7 +1063,7 @@ mod my_label {
             type Err = ();
             #[inline(always)]
             fn from_str(text: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(text) {
+                return match MyLabelItems::check(text) {
                     Ok(()) => Ok(Self(
                         <std::sync::Arc<str> as From<&str>>::from(text),
                     )),
@@ -1171,7 +1075,7 @@ mod my_label {
             type Error = ();
             #[inline(always)]
             fn try_from(value: &str) -> Result<Self, ()> {
-                return match Self::typekin_check(value) {
+                return match MyLabelItems::check(value) {
                     Ok(()) => Ok(Self(
                         <std::sync::Arc<str> as From<&str>>::from(value),
                     )),
@@ -1183,7 +1087,7 @@ mod my_label {
             type Error = ();
             #[inline(always)]
             fn try_from(value: String) -> Result<Self, ()> {
-                return match Self::typekin_check(value.as_str()) {
+                return match MyLabelItems::check(value.as_str()) {
                     Ok(()) => Ok(Self(
                         <std::sync::Arc<str> as From<String>>::from(value),
                     )),
@@ -1200,109 +1104,78 @@ mod my_label {
                 return core::fmt::Display::fmt(&*self.0, formatter);
             }
         }
-        impl MyLabel {
-            pub const TEXT_VALUES: Option<&'static [&'static str]> = None;
-            pub const TEXT_LENGTH: (u64, u64) = (1u64, 64u64);
-            pub const TEXT_CHARS: &'static [(u32, u32)] = &[(0x0, 0x10FFFF)];
-            pub const TEXT_OWNER: u8 = 2u8;
-        }
-        impl typekin::proof::Published for MyLabel {
-            type Trust = typekin::proof::VouchedBy<Self>;
-        }
-        unsafe impl typekin::proof::Vouched for MyLabel {}
-    };
-    #[allow(dead_code)]
-    #[allow(unused_qualifications)]
-    #[allow(clippy::redundant_pattern)]
-    #[allow(clippy::self_named_constructors)]
-    #[allow(clippy::diverging_sub_expression)]
-    #[allow(clippy::multiple_bound_locations)]
-    const _: () = {
-        #[allow(unused_imports)]
-        use super::*;
-        trait TextMake {
-            fn make_text(self) -> MyLabel;
+        pub struct Token;
 
-            fn try_make_text(self) -> Result<MyLabel, ()>;
-        }
-        impl MyLabel {
+        impl MyLabelItems {
             #[doc(hidden)]
-            const TYPEKIN_TEXT_IMPLIED_0: bool = 1u64
-                <= <MyStage>::TEXT_LENGTH.0
-                && <MyStage>::TEXT_LENGTH.1 <= 64u64
-                || match <MyStage>::TEXT_VALUES {
-                    None => false,
-                    Some(values @ _) => {
-                        let mut index = 0;
-                        let mut every = true;
-                        while index < values.len() {
-                            if !(1u64 <= values[index].len() as u64
-                                && values[index].len() as u64 <= 64u64)
-                            {
-                                every = false;
-                            }
-                            index += 1;
-                        }
-                        every
-                    }
-                };
+            const IMPLIED_0: bool =
+                <super::MyStage as typekin::proof::TextKin>::DOMAIN
+                    .implies(&<MyLabel as typekin::proof::TextKin>::DOMAIN);
         }
-        const _: bool = MyLabel::TYPEKIN_TEXT_IMPLIED_0;
+        const _: bool = MyLabelItems::IMPLIED_0;
         trait TextOwnerInto {
-            fn into_owner(self) -> Arc<str>;
+            fn into_owner(self) -> std::sync::Arc<str>;
         }
         impl TextOwnerInto for String {
             #[inline(always)]
-            fn into_owner(self) -> Arc<str> {
-                return <Arc<str> as From<String>>::from(self);
+            fn into_owner(self) -> std::sync::Arc<str> {
+                return <std::sync::Arc<str> as From<String>>::from(self);
             }
         }
         impl TextOwnerInto for Box<str> {
             #[inline(always)]
-            fn into_owner(self) -> Arc<str> {
-                return <Arc<str> as From<Box<str>>>::from(self);
+            fn into_owner(self) -> std::sync::Arc<str> {
+                return <std::sync::Arc<str> as From<Box<str>>>::from(self);
             }
         }
-        impl TextOwnerInto for Arc<str> {
+        impl TextOwnerInto for std::sync::Arc<str> {
             #[inline(always)]
-            fn into_owner(self) -> Arc<str> {
+            fn into_owner(self) -> std::sync::Arc<str> {
                 return self;
             }
         }
         impl TextOwnerInto for &'static str {
             #[inline(always)]
-            fn into_owner(self) -> Arc<str> {
-                return <Arc<str> as From<&str>>::from(self);
+            fn into_owner(self) -> std::sync::Arc<str> {
+                return <std::sync::Arc<str> as From<&str>>::from(self);
             }
         }
-        impl TextMake for MyStage {
+        impl typekin::rt::Seal<MyLabel, Token> for super::MyStage {
+            #[inline(always)]
+            fn conversion(self) -> std::sync::Arc<str> {
+                return TextOwnerInto::into_owner(
+                    <super::MyStage>::into_inner(self),
+                );
+            }
+        }
+        impl typekin::rt::TryMake<MyLabel, Token> for super::MyStage {
+            #[inline(always)]
+            fn try_make(self) -> Result<MyLabel, ()> {
+                let value = TextOwnerInto::into_owner(
+                    <super::MyStage>::into_inner(self),
+                );
+                if MyLabelItems::IMPLIED_0 {
+                    return Ok(MyLabel(value));
+                }
+                return MyLabel::try_make(value);
+            }
+        }
+        impl typekin::rt::Make<MyLabel, Token> for super::MyStage {
             #[inline(always)]
             #[track_caller]
-            fn make_text(self) -> MyLabel {
-                let value =
-                    TextOwnerInto::into_owner(<MyStage>::into_inner(self));
-                if typekin::proof::vouched::<MyStage>()
-                    && MyLabel::TYPEKIN_TEXT_IMPLIED_0
-                {
+            fn make(self) -> MyLabel {
+                let value = TextOwnerInto::into_owner(
+                    <super::MyStage>::into_inner(self),
+                );
+                if MyLabelItems::IMPLIED_0 {
                     return MyLabel(value);
                 }
                 return match MyLabel::try_make(value) {
-                    Ok(value @ _) => value,
+                    Ok(value) => value,
                     Err(_) => {
                         core::panic!("MyLabel: friend value rejected by len")
                     }
                 };
-            }
-            #[inline(always)]
-            fn try_make_text(self) -> Result<MyLabel, ()> {
-                let value =
-                    TextOwnerInto::into_owner(<MyStage>::into_inner(self));
-                if typekin::proof::vouched::<MyStage>()
-                    && MyLabel::TYPEKIN_TEXT_IMPLIED_0
-                {
-                    return Ok(MyLabel(value));
-                }
-                return MyLabel::try_make(value);
             }
         }
         impl MyLabel {
@@ -1312,17 +1185,64 @@ mod my_label {
             #[track_caller]
             pub fn of<T>(value: T) -> Self
             where
-                T: TextMake,
+                T: typekin::rt::Make<MyLabel, Token>,
             {
-                return TextMake::make_text(value);
+                return <T as typekin::rt::Make<MyLabel, Token>>::make(value);
             }
             #[allow(private_bounds)]
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: TextMake,
+                T: typekin::rt::TryMake<MyLabel, Token>,
             {
-                return TextMake::try_make_text(value);
+                return <T as typekin::rt::TryMake<MyLabel, Token>>::try_make(
+                    value,
+                );
+            }
+        }
+        impl typekin::proof::TextKin for MyLabel {
+            const DOMAIN: typekin::proof::TextDomain<Self> = unsafe {
+                typekin::proof::TextDomain::<MyLabel>::new(
+                    typekin::proof::TextOwner::ArcStr,
+                )
+                .with_length(1u64, 64u64)
+                .with_declaration(3288417327356729604u64)
+                .vouched()
+            };
+        }
+        impl MyLabel {
+            #[doc(hidden)]
+            pub const __TYPEKIN: MyLabelItems = MyLabelItems;
+        }
+        impl MyLabelItems {
+            #[must_use]
+            #[inline(always)]
+            pub const fn literal(
+                &self,
+                value: &'static str,
+            ) -> Option<MyLabelLiteral> {
+                return if 1u64 <= value.len() as u64
+                    && value.len() as u64 <= 64u64
+                {
+                    Some(MyLabelLiteral(value))
+                }
+                else {
+                    None
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub fn literal_proven(
+                &self,
+                proof: MyLabelLiteral,
+            ) -> MyLabel {
+                debug_assert!(
+                    self::MyLabelItems::is_valid(proof.0),
+                    "typekin literal proof violated",
+                );
+                return MyLabel(<std::sync::Arc<str> as From<&str>>::from(
+                    proof.0,
+                ));
             }
         }
     };
