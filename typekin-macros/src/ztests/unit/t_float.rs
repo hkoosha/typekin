@@ -1276,7 +1276,7 @@ mod tests {
     }
 
     #[test]
-    fn within_does_not_force_runtime_math_into_const_evaluation() {
+    fn within_does_not_force_facet_math_into_const_evaluation() {
         let input = "konst = none, math = std, domain = sqrt in ..=20.0,
                      friend = _(u8) -> Within";
         let error = expansion_error(input, F::F032);

@@ -129,11 +129,14 @@ mod operators {
     }
 
     #[test]
-    fn runtime_types_keep_the_saturating_operators() {
-        let loud = RtVolume::try_make(90).unwrap();
+    fn facet_types_keep_the_saturating_operators() {
+        let loud = FacetVolume::try_make(90).unwrap();
 
         assert_eq!((loud + loud).raw(), 100);
-        assert_eq!(<RtVolume as typekin::rt::Typekin>::raw(loud - loud), 1,);
+        assert_eq!(
+            <FacetVolume as typekin::facet::Typekin>::raw(loud - loud),
+            1,
+        );
     }
 
     #[test]

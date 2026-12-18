@@ -112,7 +112,7 @@ pub(crate) enum PointerFlag {
     One = 1,
 }
 
-#[typekin::bitflag(repr = u8, konst = nightly, without = rt)]
+#[typekin::bitflag(repr = u8, konst = nightly, without = external)]
 pub(crate) enum FullyGeneratedConstFlag {
     Read = 0b0001,
 }
@@ -124,7 +124,7 @@ pub(crate) const THINGY_READ_VALUE: ThingyValue = ThingyValue::ReadThing;
 
 // =============================================================================
 
-#[typekin::bitflag(repr = u8, konst = nightly, without = rt)]
+#[typekin::bitflag(repr = u8, konst = nightly, without = external)]
 pub(crate) enum ConstFlag {
     Empty = 0,
     Read = 0b001,

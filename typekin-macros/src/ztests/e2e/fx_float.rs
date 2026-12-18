@@ -333,14 +333,14 @@ pub(crate) const fn is_positive(value: f32) -> bool {
 pub(crate) struct DefaultOrPanicScale(f32);
 
 /// `konst = nightly`: a `const impl Default`.
-#[typekin::float(domain = 0.0..=1.0, konst = nightly, without = rt)]
+#[typekin::float(domain = 0.0..=1.0, konst = nightly, without = external)]
 #[derive(Default)]
 pub(crate) struct ConstDefaultRatio(f64);
 
 pub(crate) const CONST_DEFAULT_RATIO: ConstDefaultRatio =
     ConstDefaultRatio::default();
 
-#[typekin::float(domain = 0.0..1.0, without = rt)]
+#[typekin::float(domain = 0.0..1.0, without = external)]
 pub(crate) struct Sample(f32);
 
 pub(crate) struct Packet(pub(crate) Sample);
@@ -378,7 +378,7 @@ impl typekin::proof::FloatKin for Report {
 pub(crate) struct EvenTicks(u32);
 
 #[typekin::float(
-    with = rt,
+    with = external,
     domain = 0.0..=33554432.0,
     friend = [
         _(Sample) -> Within,
@@ -389,7 +389,7 @@ pub(crate) struct EvenTicks(u32);
 pub(crate) struct Reading32(f32);
 
 #[typekin::float(
-    without = rt,
+    without = external,
     unsafe_code = deny,
     domain = 0.0..=1.0,
     friend = [_(Packet) via Sample -> Within, _(Report) -> Within],
@@ -397,7 +397,7 @@ pub(crate) struct Reading32(f32);
 pub(crate) struct Reading64(f64);
 
 #[typekin::float(
-    without = rt,
+    without = external,
     konst = nightly,
     friend = [_(f32) -> Within, _(Small) -> Within, _(i32) -> Within],
 )]
@@ -422,7 +422,7 @@ pub(crate) fn not_quarter(value: f64) -> bool {
 #[typekin::float(
     konst = none,
     overlay = checked,
-    with = rt,
+    with = external,
     domain = 0.0..=1.0 & !{0.5} & mul(0.125),
     valid = not_quarter,
     friend = [

@@ -38,7 +38,7 @@ pub(crate) const ACCEPTED: Fixture = Fixture {
         include_str!("machinery/absent.rs"),
         "\nextern crate alloc;\n",
     ),
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 
@@ -65,11 +65,11 @@ pub(crate) static ACCEPTED_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 });
 
 // -------------------------------------------------------------------------
-// Accepted with the runtime: its conversions and integer defaults at 32 bits,
-// evaluated in constants (`rt_nightly`, `konst = nightly`).
+// Accepted with the facet crate: its conversions and integer defaults at 32 bits,
+// evaluated in constants (`facet_nightly`, `konst = nightly`).
 
-pub(crate) const RT_ACCEPTED: Fixture = Fixture {
-    name: "wasm32_rt_accepted",
+pub(crate) const FACET_ACCEPTED: Fixture = Fixture {
+    name: "wasm32_facet_accepted",
     toolchain: Toolchain::Nightly,
     target: Some(TARGET),
     header: concat!(
@@ -85,35 +85,35 @@ pub(crate) const RT_ACCEPTED: Fixture = Fixture {
 ",
         include_str!("machinery/absent.rs"),
     ),
-    features: &["rt_nightly"],
+    features: &["facet_nightly"],
     dependencies: "",
 };
 
-pub(crate) static RT_ACCEPTED_CHECKED: LazyLock<Checked> =
+pub(crate) static FACET_ACCEPTED_CHECKED: LazyLock<Checked> =
     LazyLock::new(|| {
         assert_target_installed();
         return check(
-            &RT_ACCEPTED,
+            &FACET_ACCEPTED,
             &cases(&[
-                &RT_USIZE_AT_32_BITS,
-                &RT_WORD_AT_32_BITS,
+                &FACET_USIZE_AT_32_BITS,
+                &FACET_WORD_AT_32_BITS,
             ]),
         );
     });
 
-pub(crate) const RT_USIZE_AT_32_BITS: Case = Case {
-    name: "wasm32_rt_conversions_and_defaults_follow_the_pointer_width",
+pub(crate) const FACET_USIZE_AT_32_BITS: Case = Case {
+    name: "wasm32_facet_conversions_and_defaults_follow_the_pointer_width",
     source: r#"
 use typekin::proof::IntKin;
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
-#[typekin::integral(konst = nightly, with = rt)]
+#[typekin::integral(konst = nightly, with = external)]
 struct Wide(u64);
 
-#[typekin::integral(konst = nightly, with = rt)]
+#[typekin::integral(konst = nightly, with = external)]
 struct Size(usize);
 
-#[typekin::integral(domain = 1..=4_294_967_296, konst = nightly, with = rt)]
+#[typekin::integral(domain = 1..=4_294_967_296, konst = nightly, with = external)]
 struct Capacity(usize);
 
 const _: () = assert!(Capacity::DOMAIN.min().unwrap().raw() == 1);
@@ -152,18 +152,18 @@ const _: () = assert!(size(1 << 31).leading_zeros() == 0);
 "#,
 };
 
-pub(crate) const RT_WORD_AT_32_BITS: Case = Case {
+pub(crate) const FACET_WORD_AT_32_BITS: Case = Case {
     name: "wasm32_const_word_friends_and_pointer_conversions",
     source: r#"
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
-#[typekin::integral(konst = nightly, with = rt)]
+#[typekin::integral(konst = nightly, with = external)]
 struct Word(u32);
 
-#[typekin::integral(konst = nightly, with = rt)]
+#[typekin::integral(konst = nightly, with = external)]
 struct SignedWord(i32);
 
-#[typekin::limit(domain = ..=2_147_483_647, konst = nightly, with = rt)]
+#[typekin::limit(domain = ..=2_147_483_647, konst = nightly, with = external)]
 struct Index(u64);
 
 const _: () = assert!(<Index as typekin::proof::IntKin>::DOMAIN.max().unwrap().into_isize() == isize::MAX);
@@ -435,14 +435,14 @@ pub fn short(plain: Plain) -> Short {
 };
 
 // -------------------------------------------------------------------------
-// The runtime grant requires the wrapper's private token.
+// The facet crate grant requires the wrapper's private token.
 
 pub(crate) const REJECTED: Fixture = Fixture {
     name: "wasm32_rejected",
     toolchain: Toolchain::Nightly,
     target: Some(TARGET),
     header: "#![no_std]",
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 

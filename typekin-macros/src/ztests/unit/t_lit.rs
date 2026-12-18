@@ -40,7 +40,7 @@ mod tests {
             visibility,
             &LitCfg::default(),
             &messages,
-            crate::zmachinery::rt::base::Rt::proof(None, "IntKin"),
+            crate::zmachinery::facet::base::Facet::proof(None, "IntKin"),
         );
     }
 

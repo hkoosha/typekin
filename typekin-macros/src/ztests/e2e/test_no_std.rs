@@ -5,7 +5,7 @@ use crate::*;
 mod core_only {
     use super::*;
     #[test]
-    fn inline_proofs_need_no_runtime() {
+    fn inline_proofs_need_no_facet() {
         let dir = inline_crate();
         let mut check = fixture_cargo();
         check.current_dir(&dir).args([
@@ -24,8 +24,8 @@ mod core_only {
             "-Zunpretty=expanded",
         ]);
         let output = exe("inline expansion", expand);
-        assert!(!output.contains("typekin::rt::"));
-        assert!(!output.contains("typekin_rt::"));
+        assert!(!output.contains("typekin::facet::"));
+        assert!(!output.contains("typekin_facet::"));
     }
 
     #[test]
@@ -94,8 +94,8 @@ mod with_alloc {
     }
 
     #[test]
-    fn runtime_text_traits_compile_for_a_no_std_alloc_consumer() {
-        assert_compiles(&ALLOC_CHECKED, &RUNTIME_TEXT);
+    fn facet_text_traits_compile_for_a_no_std_alloc_consumer() {
+        assert_compiles(&ALLOC_CHECKED, &FACET_TEXT);
     }
 
     #[test]
@@ -124,32 +124,32 @@ mod without_alloc_and_serde_and_stable {
     }
 
     #[test]
-    fn runtime_traits_compile_in_no_std_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &RUNTIME);
+    fn facet_traits_compile_in_no_std_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &FACET);
     }
 
     #[test]
-    fn runtime_primitives_compile_in_no_std_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &RUNTIME_PRIMITIVES);
+    fn facet_primitives_compile_in_no_std_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &FACET_PRIMITIVES);
     }
 
     #[test]
-    fn runtime_integer_traits_compile_in_no_std_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &RUNTIME_INT);
+    fn facet_integer_traits_compile_in_no_std_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &crate::fx_no_std::FACET_INT);
     }
 
     #[test]
-    fn runtime_float_traits_compile_in_no_std_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &RUNTIME_FLOAT);
+    fn facet_float_traits_compile_in_no_std_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &FACET_FLOAT);
     }
 
     #[test]
-    fn runtime_bitflag_traits_compile_in_no_std_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &RUNTIME_BITFLAG);
+    fn facet_bitflag_traits_compile_in_no_std_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &FACET_BITFLAG);
     }
 
     #[test]
-    fn runtime_serde_helpers_compile_in_no_std_on_stable() {
-        assert_compiles(&STABLE_CHECKED, &RUNTIME_SERDE);
+    fn facet_serde_helpers_compile_in_no_std_on_stable() {
+        assert_compiles(&STABLE_CHECKED, &FACET_SERDE);
     }
 }

@@ -7,7 +7,7 @@ ADR 0038 (the engines' inline source), ADR 0041 (gate M), and the
 
     python3 xscript/macro_cost_bench.py --gate --runs 3
 
-Gate M compares explicit `without = rt` and `with = rt` consumers for the
+Gate M compares explicit `without = external` and `with = external` consumers for the
 seven standard cases and `within100`. Otherwise run inline cases only.
 `--cases` overrides the case list in either mode.
 
@@ -82,12 +82,12 @@ GATE_CASES = (
 )
 
 
-def mode(rt: bool) -> str:
-    return "with = rt" if rt else "without = rt"
+def mode(facet: bool) -> str:
+    return "with = external" if facet else "without = external"
 
 
-def dependency(typekin: Path, rt: bool, *extra: str) -> str:
-    features = ", ".join(f'"{it}"' for it in ("rt", *extra)) if rt else ""
+def dependency(typekin: Path, facet: bool, *extra: str) -> str:
+    features = ", ".join(f'"{it}"' for it in ("facet", *extra)) if facet else ""
     return (
         f'typekin = {{ path = "{typekin / "typekin"}", default-features = false, '
         f'features = [{features}] }}'
@@ -239,17 +239,17 @@ def write_crate(
     typekin: Path,
     case: str,
     opt3: bool,
-    rt: bool,
+    facet: bool,
 ) -> Path:
-    name = f"{case}_{'rt' if rt else 'inline'}"
+    name = f"{case}_{'facet' if facet else 'inline'}"
     crate = work / name
     if crate.exists():
         shutil.rmtree(crate)
     (crate / "src").mkdir(parents=True)
-    extra = ("rt_alloc",) if case == "text100" else ()
-    (crate / "Cargo.toml").write_text(manifest(name, dependency(typekin, rt, *extra), opt3))
+    extra = ("facet_alloc",) if case == "text100" else ()
+    (crate / "Cargo.toml").write_text(manifest(name, dependency(typekin, facet, *extra), opt3))
     shutil.copy(typekin / "Cargo.lock", crate / "Cargo.lock")
-    (crate / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + CASES[case](mode(rt)))
+    (crate / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + CASES[case](mode(facet)))
     return crate
 
 
@@ -276,7 +276,7 @@ def check(command: list[str], env: dict[str, str]) -> tuple[float, ...]:
 
 
 def report(target: Path, cases, runs: int) -> None:
-    """Measure (label, rt, source file) cases, sharing the Cargo dependency cache."""
+    """Measure (label, facet, source file) cases, sharing the Cargo dependency cache."""
     env = dict(os.environ, CARGO_INCREMENTAL="0")
     version = subprocess.check_output(["rustc", f"+{NIGHTLY}", "-V"], text=True).strip()
     print(f"{version}; incremental off; best of {runs}; rustc -Zunpretty=expanded\n")
@@ -286,7 +286,7 @@ def report(target: Path, cases, runs: int) -> None:
         + " |"
     )
     print("| --- " * (len(PASSES) + 4) + "|", flush=True)
-    for label, rt, source in cases:
+    for label, facet, source in cases:
         command = [
             "cargo",
             f"+{NIGHTLY}",
@@ -313,7 +313,7 @@ def report(target: Path, cases, runs: int) -> None:
             source.touch()
             samples.append(check(command, env))
         cells = " | ".join(f"{min(column):.3f}" for column in zip(*samples))
-        variant = "rt" if rt else "inline"
+        variant = "facet" if facet else "inline"
         print(f"| {label} | {variant} | {size} | {cells} |", flush=True)
 
 
@@ -324,7 +324,7 @@ def main() -> None:
     parser.add_argument("--typekin", type=Path, default=ROOT)
     parser.add_argument("--opt3", action="store_true")
     parser.add_argument("--cases", nargs="+", choices=CASES)
-    parser.add_argument("--gate", action="store_true", help="compare inline and rt for ADR 0041")
+    parser.add_argument("--gate", action="store_true", help="compare inline and facet for ADR 0041")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
@@ -332,9 +332,9 @@ def main() -> None:
     typekin = args.typekin.resolve()
     cases = args.cases or (GATE_CASES if args.gate else CASES)
     sources = (
-        (case, rt, write_crate(work, typekin, case, args.opt3, rt) / "src" / "lib.rs")
+        (case, facet, write_crate(work, typekin, case, args.opt3, facet) / "src" / "lib.rs")
         for case in cases
-        for rt in ((False, True) if args.gate else (False,))
+        for facet in ((False, True) if args.gate else (False,))
     )
     report(work / "target", sources, args.runs)
 

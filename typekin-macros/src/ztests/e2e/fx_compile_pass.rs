@@ -2,8 +2,8 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use crate::fx_compile_fail::{
+    FACET_WITHIN_GENERIC_SOURCE,
     REFINE_GENERIC_SOURCE,
-    RT_WITHIN_GENERIC_SOURCE,
     WITHIN_GENERIC_SOURCE,
 };
 use crate::*;
@@ -21,7 +21,7 @@ pub mod net {
 
     pub trait Direction {}
 
-    #[typekin::integral(with = rt)]
+    #[typekin::integral(with = external)]
     pub struct SeqPoint<D: Direction>(u32);
 }
 "#;
@@ -30,11 +30,16 @@ pub mod net {
 /// fixture that depends on it is checked.
 pub(crate) static LITERAL_PROVIDER_CRATE: LazyLock<PathBuf> =
     LazyLock::new(|| {
-        return write_crate("literal_provider", &["rt"], "", LITERAL_PROVIDER);
+        return write_crate(
+            "literal_provider",
+            &["facet"],
+            "",
+            LITERAL_PROVIDER,
+        );
     });
 
-/// Depends on `literal_provider`, a sibling fixture directory; `rt_nightly`
-/// makes the runtime traits `const trait`s, and `konst = nightly` the
+/// Depends on `literal_provider`, a sibling fixture directory; `facet_nightly`
+/// makes the facet traits `const trait`s, and `konst = nightly` the
 /// `TryInto` impls that call them `const`.
 pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
     name: "literal_consumer",
@@ -54,8 +59,8 @@ pub(crate) const LITERAL_CONSUMER: Fixture = Fixture {
         include_str!("machinery/absent.rs"),
     ),
     features: &[
-        "rt_nightly",
-        "rt_alloc",
+        "facet_nightly",
+        "facet_alloc",
     ],
     dependencies: r#"literal_provider = { path = "../literal_provider" }"#,
 };
@@ -102,12 +107,12 @@ pub fn is_percent(percent: Percent, byte: u8) -> bool {
 "#,
 };
 
-pub(crate) const LOCAL_RUNTIME_OPERAND: Case = Case {
+pub(crate) const LOCAL_FACET_OPERAND: Case = Case {
     name: "dependency_operators_coexist_with_a_local_operand",
     source: r#"
 use core::ops::{Add, Sub, SubAssign};
 use literal_provider::net::{Direction, SeqPoint};
-use typekin::rt::{Math, Seal};
+use typekin::facet::{Math, Seal};
 
 pub struct Inbound;
 impl Direction for Inbound {}
@@ -126,14 +131,14 @@ impl<D: Direction> SubAssign<Local> for SeqPoint<D> {
     }
 }
 
-// Even providing the provider's runtime capability for *every* token
+// Even providing the provider's facet capability for *every* token
 // doesn't make this consumer's Local a generated operator operand.
 impl<X> Seal<SeqPoint<Inbound>, X> for Local {
     fn conversion(self) -> u32 { self.0 }
 }
 impl<X> Math<SeqPoint<Inbound>, X> for Local {}
-impl<X> typekin::rt::TryMake<SeqPoint<Inbound>, X> for Local {}
-impl<X> typekin::rt::Make<SeqPoint<Inbound>, X> for Local {}
+impl<X> typekin::facet::TryMake<SeqPoint<Inbound>, X> for Local {}
+impl<X> typekin::facet::Make<SeqPoint<Inbound>, X> for Local {}
 
 pub fn from_local(value: Local) -> SeqPoint<Inbound> {
     return SeqPoint::of(value);
@@ -148,17 +153,17 @@ pub fn distance(mut point: SeqPoint<Inbound>) -> i64 {
 "#,
 };
 
-/// `konst = nightly`: the runtime traits' impls are `const impl`, usable in
+/// `konst = nightly`: the facet traits' impls are `const impl`, usable in
 /// constants and `const fn`s.
-pub(crate) const RUNTIME_CONST: Case = Case {
-    name: "runtime_traits_are_const_under_nightly_konst",
+pub(crate) const FACET_CONST: Case = Case {
+    name: "facet_traits_are_const_under_nightly_konst",
     source: r#"
-use typekin::rt::{Construct, Typekin};
+use typekin::facet::{Construct, Typekin};
 
-#[typekin::integral(domain = 1..=1023, konst = nightly, with = rt)]
+#[typekin::integral(domain = 1..=1023, konst = nightly, with = external)]
 pub struct Port(u16);
 
-#[typekin::integral(konst = nightly, with = rt)]
+#[typekin::integral(konst = nightly, with = external)]
 pub struct Plain(u32);
 
 pub const fn rebuild<T: [const] Typekin>(raw: T::Raw) -> Result<T, T::Error> {
@@ -174,12 +179,12 @@ pub const SEVEN: u32 = Typekin::raw(<Plain as Construct>::construct(7));
 "#,
 };
 
-/// The primitive layer under `rt_nightly`: `const impl`s for the
+/// The primitive layer under `facet_nightly`: `const impl`s for the
 /// primitives.
-pub(crate) const RUNTIME_PRIMITIVES_CONST: Case = Case {
-    name: "runtime_primitives_are_const_with_rt_nightly",
+pub(crate) const FACET_PRIMITIVES_CONST: Case = Case {
+    name: "facet_primitives_are_const_with_facet_nightly",
     source: r#"
-use typekin::rt::num::{Int, TryIntoPrim, UnsignedInt};
+use typekin::facet::num::{Int, TryIntoPrim, UnsignedInt};
 
 pub const fn ones<T: [const] Int>(it: T) -> u32 {
     return it.count_ones();
@@ -202,14 +207,14 @@ pub const NARROW: u8 = narrow(300_u16);
 "#,
 };
 
-/// `konst = nightly`: the runtime's `map` and `try_map` in constants, with
+/// `konst = nightly`: the facet crate's `map` and `try_map` in constants, with
 /// `const` closures.
-pub(crate) const RUNTIME_MAP_CONST: Case = Case {
-    name: "runtime_map_is_const_under_nightly_konst",
+pub(crate) const FACET_MAP_CONST: Case = Case {
+    name: "facet_map_is_const_under_nightly_konst",
     source: r#"
-use typekin::rt::{Map, TryMap, Typekin};
+use typekin::facet::{Map, TryMap, Typekin};
 
-#[typekin::limit(domain = 1..=10, konst = nightly, with = rt)]
+#[typekin::limit(domain = 1..=10, konst = nightly, with = external)]
 pub struct Retries(u8);
 
 const THREE: Retries = match Retries::try_make(3) {
@@ -223,31 +228,31 @@ pub const TOO_MANY: bool = THREE.try_map(const |it| it + 8).is_err();
 };
 
 /// `konst = nightly`: operators, checked forms and friends dispatched
-/// through the runtime in constants.
-pub(crate) const RUNTIME_OPS_CONST: Case = Case {
-    name: "runtime_operators_are_const_under_nightly_konst",
+/// through the facet crate in constants.
+pub(crate) const FACET_OPS_CONST: Case = Case {
+    name: "facet_operators_are_const_under_nightly_konst",
     source: r#"
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
 #[typekin::integral(
     domain = ..=1000,
     konst = nightly,
-    with = rt,
+    with = external,
     friend = _(u8) -> Math,
 )]
 pub struct Level(u16);
 
-#[typekin::integral(domain = -100..=100, konst = nightly, with = rt)]
+#[typekin::integral(domain = -100..=100, konst = nightly, with = external)]
 pub struct Offset(i16);
 
-#[typekin::saturating(domain = 10..=90, konst = nightly, with = rt)]
+#[typekin::saturating(domain = 10..=90, konst = nightly, with = external)]
 pub struct Clamp(u8);
 
 #[typekin::integral(
     domain = 1..=100,
     overlay = checked,
     konst = nightly,
-    with = rt,
+    with = external,
 )]
 pub struct Gauge(u8);
 
@@ -259,7 +264,7 @@ const fn even(value: u8) -> bool {
     valid = even,
     prove = [add, bitand(u8)],
     konst = nightly,
-    with = rt,
+    with = external,
 )]
 pub struct Even(u8);
 
@@ -283,7 +288,7 @@ pub trait Direction {}
 pub struct Inbound;
 impl Direction for Inbound {}
 
-#[typekin::integral(konst = nightly, with = rt)]
+#[typekin::integral(konst = nightly, with = external)]
 pub struct SeqPoint<D: Direction>(u32);
 
 const fn retreat<D: Direction>(mut point: SeqPoint<D>) -> SeqPoint<D> {
@@ -336,14 +341,14 @@ pub const REPORTED: bool = matches!(gauge(60) + gauge(70), Err(Some(130)));
 };
 
 /// `konst = nightly` with `with = nightly`: the float wrapper traits in
-/// constants, `core_float` and the `const` float math, which the runtime
+/// constants, `core_float` and the `const` float math, which the facet
 /// reads from `::core::fNN::math`.
-pub(crate) const RUNTIME_FLOAT_CONST: Case = Case {
-    name: "runtime_float_traits_are_const_under_nightly_konst",
+pub(crate) const FACET_FLOAT_CONST: Case = Case {
+    name: "facet_float_traits_are_const_under_nightly_konst",
     source: r#"
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
-#[typekin::float(domain = 0.0..=1.0, konst = nightly, with = [rt, nightly])]
+#[typekin::float(domain = 0.0..=1.0, konst = nightly, with = [external, nightly])]
 pub struct Fraction(f64);
 
 const fn fraction(raw: f64) -> Fraction {
@@ -357,7 +362,7 @@ pub const FLOOR: f64 = fraction(0.75).floor().raw();
 pub const NEXT: f64 = fraction(0.25).next_up().raw();
 pub const INVERSE: bool = fraction(0.5).checked_recip().is_none();
 
-#[typekin::float(without = rt, domain = 0.0..=1.0)]
+#[typekin::float(without = external, domain = 0.0..=1.0)]
 pub struct Small(f32);
 
 #[typekin::float(konst = nightly, domain = 0.0..=1.0, friend = _(Small) -> Within)]
@@ -373,19 +378,19 @@ const _: () = assert!(Half::try_of(small!(0.75)).is_err());
 
 /// `konst = nightly`: the integer wrapper traits in constants, a validated
 /// default method, a proven override, a conversion, and the counter.
-pub(crate) const RUNTIME_INT_CONST: Case = Case {
-    name: "runtime_integer_traits_are_const_under_nightly_konst",
+pub(crate) const FACET_INT_CONST: Case = Case {
+    name: "facet_integer_traits_are_const_under_nightly_konst",
     source: r#"
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
 #[typekin::integral(
     domain = 1..=1000,
     konst = nightly,
-    with = [rt, core_wrapping],
+    with = [external, core_wrapping],
 )]
 pub struct Load(u16);
 
-#[typekin::counter(domain = 1..=3, konst = nightly, with = rt)]
+#[typekin::counter(domain = 1..=3, konst = nightly, with = external)]
 pub struct Ticket(u8);
 
 const fn load(raw: u16) -> Load {
@@ -407,13 +412,13 @@ pub const LAST: Option<Ticket> = match Ticket::try_make(2) {
 
 /// `konst = nightly`: the text reads of `Text` in constants, through the
 /// `const` `try_construct` that the `const` validation allows.
-pub(crate) const RUNTIME_TEXT_CONST: Case = Case {
-    name: "runtime_text_reads_are_const_under_nightly_konst",
+pub(crate) const FACET_TEXT_CONST: Case = Case {
+    name: "facet_text_reads_are_const_under_nightly_konst",
     source: r#"
-use typekin::rt::prelude::*;
-use typekin::rt::Typekin;
+use typekin::facet::prelude::*;
+use typekin::facet::Typekin;
 
-#[typekin::text(len = ..=8, konst = nightly, with = rt)]
+#[typekin::text(len = ..=8, konst = nightly, with = external)]
 pub struct Note(String);
 
 #[typekin::text(len = 1..=8, konst = nightly)]
@@ -447,12 +452,12 @@ pub const EMPTY: (usize, bool) = empty_length();
 
 /// `konst = nightly`: `FlagEnum` and `FlagSet` in constants; matching
 /// `from_name` in a `const fn` needs `const_cmp`.
-pub(crate) const RUNTIME_BITFLAG_CONST: Case = Case {
-    name: "runtime_bitflag_traits_are_const_under_nightly_konst",
+pub(crate) const FACET_BITFLAG_CONST: Case = Case {
+    name: "facet_bitflag_traits_are_const_under_nightly_konst",
     source: r#"
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
-#[typekin::bitflag(repr = u8, konst = nightly, with = rt)]
+#[typekin::bitflag(repr = u8, konst = nightly, with = external)]
 pub enum Perm {
     Read = 0b001,
     Write = 0b010,
@@ -467,16 +472,16 @@ pub const FLAG: Result<Perm, PermValue> = PermValue::Exec.into_flag();
 };
 
 /// `konst = nightly`: the base traits of a packed record in constants.
-pub(crate) const RUNTIME_PACKED_CONST: Case = Case {
-    name: "runtime_packed_base_traits_are_const_under_nightly_konst",
+pub(crate) const FACET_PACKED_CONST: Case = Case {
+    name: "facet_packed_base_traits_are_const_under_nightly_konst",
     source: r#"
-use typekin::rt::prelude::*;
-use typekin::rt::Typekin;
+use typekin::facet::prelude::*;
+use typekin::facet::Typekin;
 
 #[typekin::integral(domain = 1..=7, konst = nightly, error = InvalidCode)]
 pub struct Code(u8);
 
-#[typekin::integral(domain = ..=3, without = rt)]
+#[typekin::integral(domain = ..=3, without = external)]
 pub struct Channel(u8);
 
 #[typekin::packed(repr = u8, konst = nightly)]
@@ -493,7 +498,7 @@ const _: () = match PackedCode::try_make(38) {
     Err(_) => panic!("valid code rejected"),
 };
 
-#[typekin::packed(repr = u8, konst = nightly, with = rt)]
+#[typekin::packed(repr = u8, konst = nightly, with = external)]
 pub struct Frame {
     #[bit(0)]
     pub on: bool,
@@ -515,21 +520,21 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
             &PUBLIC_LITERAL,
             &PATH_LITERAL_EXPORT,
             &PRIMITIVE_LEFT_OTHER_CRATE,
-            &LOCAL_RUNTIME_OPERAND,
+            &LOCAL_FACET_OPERAND,
             &WITHIN_OTHER_CRATE_SOURCE,
             &WITHIN_GENERIC_UNINSTANTIATED,
-            &RT_WITHIN_GENERIC_UNINSTANTIATED,
+            &FACET_WITHIN_GENERIC_UNINSTANTIATED,
             &REFINE_GENERIC_UNINSTANTIATED,
             &FORBIDDEN_UNSAFE_CONSUMER,
-            &RUNTIME_CONST,
-            &RUNTIME_PRIMITIVES_CONST,
-            &RUNTIME_MAP_CONST,
-            &RUNTIME_OPS_CONST,
-            &RUNTIME_INT_CONST,
-            &RUNTIME_FLOAT_CONST,
-            &RUNTIME_TEXT_CONST,
-            &RUNTIME_BITFLAG_CONST,
-            &RUNTIME_PACKED_CONST,
+            &FACET_CONST,
+            &FACET_PRIMITIVES_CONST,
+            &FACET_MAP_CONST,
+            &FACET_OPS_CONST,
+            &FACET_INT_CONST,
+            &FACET_FLOAT_CONST,
+            &FACET_TEXT_CONST,
+            &FACET_BITFLAG_CONST,
+            &FACET_PACKED_CONST,
         ]),
     );
 });
@@ -584,7 +589,7 @@ pub(crate) const MANIFEST_LINTS: Fixture = Fixture {
     toolchain: Toolchain::Stable,
     target: None,
     header: "",
-    features: &["rt_alloc"],
+    features: &["facet_alloc"],
     dependencies: r#"inherited = { path = "member" }
 
 [lints.rust]
@@ -787,10 +792,10 @@ pub(crate) const WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
     source: WITHIN_GENERIC_SOURCE,
 };
 
-/// The same for an `rt` target, whose proof runs the runtime's check.
-pub(crate) const RT_WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
-    name: "rt_within_generic_target_proves_only_where_instantiated",
-    source: RT_WITHIN_GENERIC_SOURCE,
+/// The same for a `facet` target, whose proof runs the facet crate's check.
+pub(crate) const FACET_WITHIN_GENERIC_UNINSTANTIATED: Case = Case {
+    name: "facet_within_generic_target_proves_only_where_instantiated",
+    source: FACET_WITHIN_GENERIC_SOURCE,
 };
 
 /// The negative control of `test_compile_fail`'s built `refine` case:
@@ -812,7 +817,7 @@ pub(crate) const DEPENDENT_CONST: Fixture = Fixture {
 #![feature(generic_const_parameter_types)]
 #![feature(const_param_ty_trait)]
 ",
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 

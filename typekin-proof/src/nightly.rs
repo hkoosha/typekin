@@ -1,4 +1,4 @@
-//! Const-callable extensions selected by the facade's `rt_nightly` feature.
+//! Const-callable extensions selected by the facade's `facet_nightly` feature.
 //! An ordinary impl in the same graph publishes data without providing a
 //! const constructor. The default argument and proof types are uninhabited.
 

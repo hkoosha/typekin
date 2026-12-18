@@ -532,42 +532,42 @@ mod packed {
 }
 
 #[cfg(test)]
-mod rt {
+mod facet {
     use super::*;
 
     #[test]
-    fn runtime_needs_the_rt_feature() {
-        assert_rejected(&RUNTIME_ABSENT_CHECKED, &RUNTIME_WITHOUT_FEATURE);
+    fn facet_needs_the_facet_feature() {
+        assert_rejected(&FACET_ABSENT_CHECKED, &FACET_WITHOUT_FEATURE);
     }
 
     #[test]
-    fn rt_within_refutes_a_value_outside_the_domain() {
-        assert_rejected(&CHECKED, &RT_WITHIN_OUTSIDE_DOMAIN);
+    fn facet_within_refutes_a_value_outside_the_domain() {
+        assert_rejected(&CHECKED, &FACET_WITHIN_OUTSIDE_DOMAIN);
     }
 
     #[test]
-    fn rt_within_reports_an_opaque_source() {
-        assert_rejected(&CHECKED, &RT_WITHIN_OPAQUE_SOURCE);
+    fn facet_within_reports_an_opaque_source() {
+        assert_rejected(&CHECKED, &FACET_WITHIN_OPAQUE_SOURCE);
     }
 
     #[test]
-    fn rt_within_reports_a_check_over_budget() {
-        assert_rejected(&CHECKED, &RT_WITHIN_OVER_BUDGET);
+    fn facet_within_reports_a_check_over_budget() {
+        assert_rejected(&CHECKED, &FACET_WITHIN_OVER_BUDGET);
     }
 
     #[test]
-    fn rt_rescale_rejects_a_source_with_holes() {
-        assert_rejected(&CHECKED, &RT_RESCALE_HOLEY_SOURCE);
+    fn facet_rescale_rejects_a_source_with_holes() {
+        assert_rejected(&CHECKED, &FACET_RESCALE_HOLEY_SOURCE);
     }
 
     #[test]
-    fn rt_within_refutes_a_generic_target_where_instantiated() {
-        assert_rejected(&BUILT, &RT_WITHIN_GENERIC_TARGET);
+    fn facet_within_refutes_a_generic_target_where_instantiated() {
+        assert_rejected(&BUILT, &FACET_WITHIN_GENERIC_TARGET);
     }
 
     #[test]
-    fn rt_rescale_rejects_a_generic_target_where_instantiated() {
-        assert_rejected(&BUILT, &RT_RESCALE_GENERIC_TARGET);
+    fn facet_rescale_rejects_a_generic_target_where_instantiated() {
+        assert_rejected(&BUILT, &FACET_RESCALE_GENERIC_TARGET);
     }
 }
 

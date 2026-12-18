@@ -71,7 +71,7 @@ type shares, and the mutation model of a `String` text.
 - `String`'s own operations still panic on an index out of bounds or inside a character, with `String`'s message:
   typekin checks its validation and leaves `String`'s own checks to `String` (ADR 0009).
 - The edits and reads exist exactly as far as the owner has them (ADR 0031); there is no flag per method (ADR 0022). In
-  the runtime modes the runtime's traits provide them (ADR 0038, ADR 0041).
+  the facet modes the facet crate's traits provide them (ADR 0038, ADR 0041).
 
 ### Construction and conversions
 

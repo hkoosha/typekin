@@ -7,38 +7,38 @@ pub(crate) const MIRI_SOUND: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "#![feature(pattern_types)]",
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 
-/// The runtime's defaults over the `unsafe` forms: enum storage (U5) read
+/// The facet crate's defaults over the `unsafe` forms: enum storage (U5) read
 /// with the hull assumed (U1), `NonZero` storage (U2), and a bitflag value
-/// on enum storage, built and read only through `typekin::rt`.
-pub(crate) const MIRI_RT_SOUND: Fixture = Fixture {
-    name: "miri_rt_sound",
+/// on enum storage, built and read only through `typekin::facet`.
+pub(crate) const MIRI_FACET_SOUND: Fixture = Fixture {
+    name: "miri_facet_sound",
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 
-pub(crate) const MIRI_RT: Case = Case {
-    name: "rt_paths",
+pub(crate) const MIRI_FACET: Case = Case {
+    name: "facet_paths",
     source: r#"
-use typekin::rt::prelude::*;
-use typekin::rt::Typekin;
+use typekin::facet::prelude::*;
+use typekin::facet::Typekin;
 
-#[typekin::integral(domain = 1..=200, with = rt, storage = enum)]
+#[typekin::integral(domain = 1..=200, with = external, storage = enum)]
 pub struct Level(u8);
 
-#[typekin::integral(domain = 1.., with = [rt, core_wrapping])]
+#[typekin::integral(domain = 1.., with = [external, core_wrapping])]
 pub struct Count(u32);
 
-#[typekin::counter(domain = 1..=100, with = rt)]
+#[typekin::counter(domain = 1..=100, with = external)]
 pub struct Ticket(u8);
 
-#[typekin::bitflag(repr = u8, with = rt, integral = [domain = 0..=7, storage = enum])]
+#[typekin::bitflag(repr = u8, with = external, integral = [domain = 0..=7, storage = enum])]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -46,7 +46,7 @@ pub enum Perm {
 }
 
 #[test]
-fn enum_storage_round_trips_through_the_runtime() {
+fn enum_storage_round_trips_through_the_facet() {
     for raw in u8::MIN..=u8::MAX {
         let level = Level::try_construct(raw).map(Typekin::raw);
         let valid = (1..=200).contains(&raw);
@@ -60,7 +60,7 @@ fn enum_storage_round_trips_through_the_runtime() {
 }
 
 #[test]
-fn non_zero_storage_round_trips_through_the_runtime() {
+fn non_zero_storage_round_trips_through_the_facet() {
     let (zero, five) = (0u32, 5u32);
     assert!(Count::try_construct(zero).is_err());
     let count = Count::try_construct(five).unwrap();
@@ -69,7 +69,7 @@ fn non_zero_storage_round_trips_through_the_runtime() {
 }
 
 #[test]
-fn counter_walks_its_domain_through_the_runtime() {
+fn counter_walks_its_domain_through_the_facet() {
     let mut ticket = Ticket::FIRST;
     let mut steps = 1;
     while let Some(next) = ticket.checked_next() {
@@ -80,7 +80,7 @@ fn counter_walks_its_domain_through_the_runtime() {
 }
 
 #[test]
-fn flag_values_on_enum_storage_through_the_runtime() {
+fn flag_values_on_enum_storage_through_the_facet() {
     for bits in 0..=7u8 {
         let value = PermValue::from_bits_retain(bits);
         assert_eq!(value.complemented().bits(), !bits & 7);
@@ -96,7 +96,7 @@ pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 

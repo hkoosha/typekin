@@ -9,7 +9,7 @@
 // VALUE:   0b00000000_00000000_00000000_00000000;
 // FORMAT:  ^ID......^ ^STATE.^ ^UNUSED^ ^DATA..^
 #[typekin::integral(
-    without = rt,
+    without = external,
     with = human_readable,
     konst = nightly,
     friend = [

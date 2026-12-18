@@ -5,7 +5,7 @@
 - Related: PHILOSOPHY.md "Serde Is an Explicit Call-Site Integration", `typekin-macros/src/zmachinery/zz_lib.rs`
   (`serde_impls`), `typekin-macros/src/integral/impls.rs` (`make_serde`), `typekin-macros/src/text/maker.rs`
   (`make_serde`, `deserialize_body`), `typekin-macros/src/bitflag.rs` (`ekran_serde`, `reject_nested_serde`),
-  `typekin-macros/src/zmachinery/zz_methods_bitflag.rs` (`SerdeRepr`), `typekin-macros/src/ztests/e2e/test_rt_serde.rs`;
+  `typekin-macros/src/zmachinery/zz_methods_bitflag.rs` (`SerdeRepr`), `typekin-macros/src/ztests/e2e/test_facet_serde.rs`;
   ADR 0007, ADR 0022, ADR 0028, ADR 0029, ADR 0031, ADR 0038
 
 ## Context
@@ -39,7 +39,7 @@ invariant.
   second, unvalidated `Deserialize`.
 - **One impl shell, per-family bodies.** `zz_lib::serde_impls` writes the `Serialize`/`Deserialize` impl headers (text,
   bitflag); each family writes its own bodies, since what is read, validated, and reported differs per family. Under
-  `with = rt` the bodies forward to `rt::serde`, except a text's `Deserialize`, which stays generated (ADR 0038).
+  `with = external` the bodies forward to `facet::serde`, except a text's `Deserialize`, which stays generated (ADR 0038).
 
 ## Rejected alternatives
 

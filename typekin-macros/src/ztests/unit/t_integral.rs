@@ -819,8 +819,8 @@ mod tests {
     }
 
     #[test]
-    fn plain_runtime_wrapper_needs_no_generated_prose() {
-        let input = "with = rt";
+    fn plain_facet_wrapper_needs_no_generated_prose() {
+        let input = "with = external";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -1094,7 +1094,7 @@ mod tests {
 
     #[test]
     fn wrapping_arithmetic_uses_wrapping_methods_at_runtime() {
-        let input = "without = rt, konst = none, overlay = wrapping";
+        let input = "without = external, konst = none, overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
@@ -1105,7 +1105,7 @@ mod tests {
 
     #[test]
     fn const_wrapping_arithmetic_uses_wrapping_methods() {
-        let input = "without = rt, konst = nightly, overlay = wrapping";
+        let input = "without = external, konst = nightly, overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
@@ -2190,7 +2190,7 @@ mod tests {
 
     #[test]
     fn track_caller_follows_what_a_body_can_do() {
-        let input = "without = rt, konst = none";
+        let input = "without = external, konst = none";
         let expansion = expansion_of(input);
         let overflowing = head_of(&expansion, "shl");
         let bitwise = head_of(&expansion, "not");

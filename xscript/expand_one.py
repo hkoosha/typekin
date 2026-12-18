@@ -36,7 +36,7 @@ def main() -> int:
     source.add_argument("file", nargs="?", help="a .rs snippet, or - for stdin")
     source.add_argument("--source", help="the snippet itself")
     parser.add_argument("--summary", action="store_true", help="print a summary")
-    parser.add_argument("--serde", action="store_true", help="add `serde` and `rt_serde`")
+    parser.add_argument("--serde", action="store_true", help="add `serde` and `facet_serde`")
     parser.add_argument("--name", default="expand_one", help="scratch crate name")
     arguments = parser.parse_args()
 

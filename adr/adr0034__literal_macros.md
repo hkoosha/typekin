@@ -162,7 +162,7 @@ pub const DRAFT: MyStage = my_stage!("draft");   // a `&'static str` text: a con
 
 - **Where they live** (revised 2026-12-17, ADR 0041). A macro needs per-type `const` functions reachable from a type
   path, and calling a trait's method in a constant needs const trait methods, which are nightly-only:
-  - in the stable modes (the default and `without = rt`) they are methods of the type's carrier, reached through the
+  - in the stable modes (the default and `without = external`) they are methods of the type's carrier, reached through the
     hidden handle `Type::__TYPEKIN` (ADR 0013), which only text types with a literal macro keep;
   - under `konst = nightly` they are `TextKin`'s const methods `literal(&str) -> Option<Self::Proof>` and
     `literal_proven(Self::Proof) -> Self`, the proof type an associated type, and the handle is gone.
@@ -178,7 +178,7 @@ pub const DRAFT: MyStage = my_stage!("draft");   // a `&'static str` text: a con
   keeps only the inline `const` block. The expansion never names the proof type, so a caller needs no import beyond the
   macro. The type is never generic (ADR 0030), so there are no argument forms.
 
-- In the runtime modes the check, the constructor, and the macro stay generated; only their route differs (above).
+- In the facet modes the check, the constructor, and the macro stay generated; only their route differs (above).
 
 ## Evidence
 

@@ -38,16 +38,16 @@ ROOT = Path(__file__).resolve().parents[1]
 FRIENDS = 4
 
 
-def attribute(rt: bool, *keys: str) -> str:
-    if rt:
-        keys = (*keys, "with = rt")
+def attribute(facet: bool, *keys: str) -> str:
+    if facet:
+        keys = (*keys, "with = external")
     args = f"({', '.join(keys)})" if keys else ""
     return f"#[typekin::integral{args}]"
 
 
-def default(index: int, rt: bool) -> str:
+def default(index: int, facet: bool) -> str:
     name = f"T{index}"
-    return f"""{attribute(rt)}
+    return f"""{attribute(facet)}
 pub struct {name}(u32);
 
 #[inline(never)]
@@ -60,11 +60,11 @@ fn use_{index}() -> u64 {{
 """
 
 
-def friends(index: int, rt: bool) -> str:
+def friends(index: int, facet: bool) -> str:
     name = f"T{index}"
     sources = [f"F{index}_{it}" for it in range(FRIENDS)]
     declared = "\n".join(
-        f"{attribute(rt)}\npub struct {it}(u8);\n" for it in sources
+        f"{attribute(facet)}\npub struct {it}(u8);\n" for it in sources
     )
     friend = ", ".join(f"_({it})" for it in sources)
     adds = "\n    ".join(
@@ -72,7 +72,7 @@ def friends(index: int, rt: bool) -> str:
         for k, it in enumerate(sources)
     )
     return f"""{declared}
-{attribute(rt, f"friend = [{friend}]")}
+{attribute(facet, f"friend = [{friend}]")}
 pub struct {name}(u32);
 
 #[inline(never)]
@@ -85,9 +85,9 @@ fn use_{index}() -> u64 {{
 """
 
 
-def generic(index: int, rt: bool) -> str:
+def generic(index: int, facet: bool) -> str:
     name = f"T{index}"
-    return f"""{attribute(rt)}
+    return f"""{attribute(facet)}
 pub struct {name}<D>(u32);
 
 #[inline(never)]
@@ -110,9 +110,9 @@ SHAPES = {
 def source(
     shape: str,
     count: int,
-    rt: bool,
+    facet: bool,
 ) -> str:
-    items = "\n".join(SHAPES[shape](it, rt) for it in range(count))
+    items = "\n".join(SHAPES[shape](it, facet) for it in range(count))
     calls = "\n    ".join(f"total += use_{it}();" for it in range(count))
     return f"""#![allow(dead_code, clippy::needless_return)]
 
@@ -130,9 +130,9 @@ fn main() {{
 def manifest(
     name: str,
     typekin: Path,
-    rt: bool,
+    facet: bool,
 ) -> str:
-    features = ', features = ["rt"]' if rt else ""
+    features = ', features = ["facet"]' if facet else ""
     return f"""[package]
 name = "{name}"
 version = "0.0.0"
@@ -154,15 +154,15 @@ def write_crate(
     typekin: Path,
     shape: str,
     count: int,
-    rt: bool,
+    facet: bool,
 ) -> Path:
     name = f"bench_{shape}_{count}"
     crate = work / name
     if crate.exists():
         shutil.rmtree(crate)
     (crate / "src").mkdir(parents=True)
-    (crate / "Cargo.toml").write_text(manifest(name, typekin, rt))
-    (crate / "src" / "main.rs").write_text(source(shape, count, rt))
+    (crate / "Cargo.toml").write_text(manifest(name, typekin, facet))
+    (crate / "src" / "main.rs").write_text(source(shape, count, facet))
     return crate
 
 
@@ -229,7 +229,7 @@ def main() -> None:
     parser.add_argument("counts", type=int, nargs="+")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--label", default="current")
-    parser.add_argument("--rt", action="store_true", help="use runtime-backed wrappers")
+    parser.add_argument("--facet", action="store_true", help="use facet-backed wrappers")
     parser.add_argument("--typekin", type=Path, default=ROOT)
     args = parser.parse_args()
     work = ROOT / "target" / "rhs_bench" / args.label
@@ -240,7 +240,7 @@ def main() -> None:
     print("| --- | --- | --- | --- | --- | --- | --- |")
     for count in args.counts:
         for shape in SHAPES:
-            crate = write_crate(work, args.typekin.resolve(), shape, count, args.rt)
+            crate = write_crate(work, args.typekin.resolve(), shape, count, args.facet)
             check = timed(work, crate, args.runs, "check")
             release = timed(work, crate, args.runs, "build", "--release")
             binary = work / "target" / "release" / crate.name

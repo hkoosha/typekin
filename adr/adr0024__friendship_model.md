@@ -43,11 +43,11 @@ The target owns relation-to-target construction; each friend only supplies the t
   (`zz_lib::lint_scope`, ADR 0001), so nothing outside can name the traits or add impls; the generic constructors that
   bound on them carry `#[allow(private_bounds)]`.
 
-- **Under `with = rt` the traits are the runtime's** (`rt::Seal<W, Token>`, `rt::TryMake`, `rt::Make`, `rt::Math`, …;
+- **Under `with = external` the traits are the facet crate's** (`facet::Seal<W, Token>`, `facet::TryMake`, `facet::Make`, `facet::Math`, …;
   ADR 0038), generic over the target and a zero-sized `Token` the scope declares instead. Nothing outside can name the
   token, though a downstream type may implement a capability for every token. The relation is the target's
   `Typekin::Raw`. For the target itself and ordinary lossless primitive friends, one `Grant<(Token, Source)>` on the
-  target selects the runtime impls. A custom conversion or constructor keeps its own impls for that source alone.
+  target selects the facet impls. A custom conversion or constructor keeps its own impls for that source alone.
 
 - **Conversions consume.** The seal's method is `fn conversion(self) -> Relation`. There is no blanket `&T`/`&mut T`
   forwarding: a non-`Copy` friend (a text friend producing a `String`) is spent, and allocation stays with the caller.
@@ -164,7 +164,7 @@ The target owns relation-to-target construction; each friend only supplies the t
   (`protocol_trait_used`): a friend holding the capability (built-in friends included), an operator slot dispatching on
   its friends, or `of`/`try_of` for `Make`; so `Within` and `Rescale` traits exist where a friend holds them, and a
   `sequential` type without `Rel` friends has no `{Type}Rel`. The seal is declared where a capability trait or the
-  wrapper's own friendship (`own_friendship`) needs it. Under `rt` the runtime declares every trait and the expansion
+  wrapper's own friendship (`own_friendship`) needs it. Under `external` the facet crate declares every trait and the expansion
   selects the same capabilities by grants or concrete impls. No flag declares or removes a part of the protocol, and
   removing friendship as a whole is not a flag either (ADR 0022).
 
@@ -196,8 +196,8 @@ The target owns relation-to-target construction; each friend only supplies the t
   from the relation to `Result<Target, Error>`, so `try_make` sits beside `make`. Each friend says what its `try_make`
   builds through (`TryMakeWith`): the target's reporting constructor, its own (a `typekin` friend's, so implied checks
   stay skipped, ADR 0025), or `Ok` of what `make` builds (a `Within` friend, whose `make` cannot fail). `Within` and
-  `Rescale` traits never get `try_make`. Under `rt` the two are separate runtime traits, `rt::TryMake` and
-  `rt::Make: rt::TryMake`, whose defaults validate through `try_construct`: friends implement `TryMake` alone under
+  `Rescale` traits never get `try_make`. Under `external` the two are separate facet traits, `facet::TryMake` and
+  `facet::Make: facet::TryMake`, whose defaults validate through `try_construct`: friends implement `TryMake` alone under
   `checked`, both otherwise, and only a `typekin` friend overrides them.
 
 - **Per family.** Integral (with every fixed-overlay entry point, float, and bitflag value types) builds `try_make`
@@ -209,8 +209,8 @@ The target owns relation-to-target construction; each friend only supplies the t
   integral core, which has neither (`Cfg::without_of`, ADR 0029). Text has both as well.
 
 - **Not affected:** standalone `friends` (its `of` calls the user's `of_parts`, which has no rejection), the bitflag
-  root (no `Make`), `packed` (no friend constructors), `Rescale` (no `Make`), and the runtime crate (`of`/`try_of` stay
-  inherent; no runtime trait mirrors them, ADR 0038).
+  root (no `Make`), `packed` (no friend constructors), `Rescale` (no `Make`), and the facet crate (`of`/`try_of` stay
+  inherent; no facet trait mirrors them, ADR 0038).
 
 ### Standalone `friends`
 
@@ -260,14 +260,14 @@ impl Document {
 - **Three emitters stay separate:** the shared `emit_protocol` (integral, float, bitflag), standalone `friends`
   (`emit_friendship`), and text (`make_friendship`). `emit_protocol` puts the conversion on the seal; standalone
   `friends` puts it on each capability. "A single configurable emitter would create a mode matrix over observable
-  expanded code. That is more fragile than the duplication it would remove." Under `rt`, `emit_protocol` and text's
-  emitter implement the runtime's traits (text's `TextMake` becomes `rt::TryMake` and `rt::Make`); standalone `friends`
-  has no runtime.
+  expanded code. That is more fragile than the duplication it would remove." Under `external`, `emit_protocol` and text's
+  emitter implement the facet crate's traits (text's `TextMake` becomes `facet::TryMake` and `facet::Make`); standalone `friends`
+  has no facet.
 - The protocol's constness follows `konst = nightly` (`konst_friendship`, ADR 0010).
 - `emit_protocol`'s `Make` trait provides `make` and `try_make` (`where Self: Sized`): `self` through the seal, then
   `_or_panic` and the reporting constructor (`_try_make` or `_or_err`), where some friend constructs so. That friend's
   impl is `impl __Make for u8 {}`; a `Within` or `typekin` friend (its own constructor) and a range-tested one
-  (`Narrow`) write their methods. Under `rt` the runtime's provided methods play that part (ADR 0038).
+  (`Narrow`) write their methods. Under `external` the facet crate's provided methods play that part (ADR 0038).
 
 ## Evidence
 
@@ -380,8 +380,8 @@ impl Document {
   `try_make`.
 - `Percent == u8` is part of every `int` type, `u8 == Percent` only of one with `with = primitive_left`; a type that
   must not compare with its primitive uses a restricted overlay and declares the friends it wants.
-- A type whose friends and operators never use a capability carries no public trait for it, and under `rt` no impl of
-  the runtime's.
+- A type whose friends and operators never use a capability carries no public trait for it, and under `external` no impl of
+  the facet crate's.
 - The integral/bitflag/float protocol, standalone `friends`, and text differ in where the conversion lives; a change to
   one has to be checked against the others.
 - Several syntax reversals have no recorded reason (`_(T)`, `Self(T)`); do not re-open them without new evidence.

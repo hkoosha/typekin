@@ -272,13 +272,13 @@ pub(crate) enum IntegralName {
     /// `__{Op}Rhs`: the trait a binary operator dispatches its right-hand
     /// sides through.
     RhsTrait(Op),
-    /// The local eligibility traits for runtime binary operators.
+    /// The local eligibility traits for facet binary operators.
     MathRhs,
     BitRhs,
-    /// `__Token`: the zero-sized seal of the runtime's protocol and operators
+    /// `__Token`: the zero-sized seal of the facet crate's protocol and operators
     /// (ADR 0038).
     Token,
-    /// `__Producer`: the runtime's `Produce` of a `produce` callback.
+    /// `__Producer`: the facet crate's `Produce` of a `produce` callback.
     Producer,
     /// `conv_{snake}`: the seal's conversion.
     Conversion,
@@ -559,8 +559,8 @@ pub(crate) enum IntegralFlag {
     MathXor,
     SelfMath,
     SelfBit,
-    /// The runtime traits' impls (ADR 0038).
-    Rt,
+    /// The facet traits' impls (ADR 0038).
+    External,
     /// Every nightly-only item that is no constness (ADR 0010): `Step`
     /// where a step cannot fail, `::core::fNN::math` as the float math
     /// provider, `storage = pattern`, and `funnel_shl`/`funnel_shr`.
@@ -633,7 +633,7 @@ impl Flag for IntegralFlag {
         FlagRow::overlay_on(Self::MathXor, "math_xor"),
         FlagRow::on(Self::SelfMath, "self_math"),
         FlagRow::on(Self::SelfBit, "self_bit"),
-        FlagRow::on(Self::Rt, "rt"),
+        FlagRow::on(Self::External, "external"),
         FlagRow::off(Self::Nightly, "nightly"),
         FlagRow::off(Self::HumanReadable, "human_readable"),
     ];

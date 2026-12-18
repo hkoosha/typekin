@@ -39,15 +39,16 @@ use crate::integral::maker::{
 };
 use crate::integral::overlay::{
     Arithmetic,
+    FacetArith,
     RhsKind,
-    RuntimeArith,
     Slot,
 };
-use crate::zmachinery::rt::base::Rt;
-use crate::zmachinery::rt::rows::MathOps;
+use crate::zmachinery::facet::base::Facet;
+use crate::zmachinery::facet::rows::MathOps;
 use crate::zmachinery::zz_friend::{
     Capability,
     Construction,
+    FacetProtocol,
     Friend,
     Grant,
     Narrow,
@@ -55,7 +56,6 @@ use crate::zmachinery::zz_friend::{
     ProtocolCapability,
     ProtocolFriend,
     Reporting,
-    RuntimeProtocol,
     TryMakeWith,
     any_friend_has,
     emit_protocol,
@@ -619,7 +619,7 @@ impl Maker {
 
     /// How the impls of `slot` take its right-hand side: their generics
     /// (the target's, outside an impl of it, and a friend's `T`), the
-    /// right-hand type, and its raw operand. A runtime capability already
+    /// right-hand type, and its raw operand. A facet capability already
     /// requires the seal; a const conversion still needs its `[const]` bound.
     fn rhs_side(
         &self,
@@ -640,7 +640,7 @@ impl Maker {
             RhsKind::Friend(capability) => {
                 let rhs_ty = &self.ctx.rhs_ty;
                 let friend = self.ctx.friends.bound(*capability);
-                let seal = (is_konst || self.ctx.friends.runtime().is_none())
+                let seal = (is_konst || self.ctx.friends.facet().is_none())
                     .then(|| {
                         let bound = Konst::bound(
                             is_konst,
@@ -696,10 +696,10 @@ impl Maker {
         form: &SlotForm,
         out: &mut CheckedItems<'_>,
     ) {
-        // A default body is selected with its siblings in `rt_slot_group`.
+        // A default body is selected with its siblings in `facet_slot_group`.
         match self.slot_plan(operator, slot).placement {
-            Placement::RuntimeDefault => return,
-            Placement::Inline | Placement::RuntimeOverride => {}
+            Placement::FacetDefault => return,
+            Placement::Inline | Placement::FacetOverride => {}
         }
         let translation = form.translation;
         let is_konst = self.rhs_konst(operator);
@@ -741,15 +741,15 @@ impl Maker {
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.rhs_panics(slot, body, form), Output::Unmarked);
         let mut emit = |side: RhsSide| {
-            let runtime = self.rt_dispatch(operator, &side.ty);
-            let rt_checked = runtime.is_some();
-            let checked =
-                (rt_checked || self.has_checked_form(operator)).then(|| {
+            let facet = self.facet_dispatch(operator, &side.ty);
+            let facet_checked = facet.is_some();
+            let checked = (facet_checked || self.has_checked_form(operator))
+                .then(|| {
                     return self.rhs_checked_method(
                         operator,
                         slot,
                         &side,
-                        rt_checked,
+                        facet_checked,
                         out.helpers,
                     );
                 });
@@ -759,7 +759,7 @@ impl Maker {
                 ty: rhs_ty,
                 raw: rhs,
             } = side;
-            let (signature, lhs) = match &runtime {
+            let (signature, lhs) = match &facet {
                 Some(rhs_path) => {
                     quote_into! { &mut out.tokens =>
                         #konst impl #parameters #rhs_path for #target
@@ -795,10 +795,10 @@ impl Maker {
                 }
             };
         };
-        // The runtime's dispatch takes the right-hand type as a parameter:
-        // an override over every friend `T` would overlap the runtime's
+        // The facet crate's dispatch takes the right-hand type as a parameter:
+        // an override over every friend `T` would overlap the facet crate's
         // impl for a type a downstream crate could add, so it names each.
-        if self.rt_operators() && matches!(slot.rhs, RhsKind::Friend(_)) {
+        if self.facet_operators() && matches!(slot.rhs, RhsKind::Friend(_)) {
             let seal = self.ctx.friends.seal_with_arguments();
             for ty in self.rhs_types(slot) {
                 let (parameters, where_clause) =
@@ -816,30 +816,30 @@ impl Maker {
         }
     }
 
-    /// The dispatch path of a runtime operand, default or overridden.
-    fn rt_dispatch(
+    /// The dispatch path of a facet operand, default or overridden.
+    fn facet_dispatch(
         &self,
         operator: &OpSpec,
         rhs_ty: &TokenStream,
     ) -> Option<TokenStream> {
-        if !self.rt_operators() {
+        if !self.facet_operators() {
             return None;
         }
-        let runtime = self.ctx.friends.runtime()?;
+        let facet = self.ctx.friends.facet()?;
         let name = operator.trait_name;
-        return Some(runtime.path(&format!("{name}Rhs"), rhs_ty));
+        return Some(facet.path(&format!("{name}Rhs"), rhs_ty));
     }
 
-    /// Whether the operators go through the runtime (ADR 0038): in both
-    /// runtime modes except on a `saturating` type under `checked`, whose
+    /// Whether the operators go through the facet crate (ADR 0038): in both
+    /// facet modes except on a `saturating` type under `checked`, whose
     /// operators other than a division cannot fail and so return no
-    /// `Result`, which the runtime's level would.
-    pub(crate) fn rt_operators(&self) -> bool {
+    /// `Result`, which the facet crate's level would.
+    pub(crate) fn facet_operators(&self) -> bool {
         let cfg = &self.ctx.cfg;
         let saturating_reports = cfg.overlay.arithmetic()
             == Arithmetic::Saturating
             && cfg.wide.panic_at.fallible();
-        return self.ctx.friends.runtime().is_some() && !saturating_reports;
+        return self.ctx.friends.facet().is_some() && !saturating_reports;
     }
 
     /// `slot`'s `{Op}Rhs` method of the operator's checked form: the raw
@@ -851,7 +851,7 @@ impl Maker {
         operator: &OpSpec,
         slot: &Slot,
         side: &RhsSide,
-        runtime: bool,
+        facet: bool,
         helpers: &mut OptionHelpers,
     ) -> TokenStream {
         let body = self.compute(OpRef::Checked {
@@ -875,7 +875,7 @@ impl Maker {
             raw: rhs,
             ..
         } = side;
-        let (signature, lhs) = match runtime {
+        let (signature, lhs) = match facet {
             true => (quote! { (self, __rhs: #rhs_ty) }, quote! { self }),
             false => (
                 quote! { (__lhs: #target, __rhs: #rhs_ty) },
@@ -996,13 +996,13 @@ impl Maker {
     /// Only the expansion names these traits. Cover the marker parameters
     /// with the complete wrapper, so `Other<D>` is not a potential operand
     /// just because a downstream crate owns `D` (ADR 0020).
-    fn rt_operand_sets(&self) -> TokenStream {
+    fn facet_operand_sets(&self) -> TokenStream {
         let mut out = TokenStream::new();
-        let runtime = self.ctx.friends.runtime().expect("runtime operator");
-        let aspects = runtime.rt.item("Aspects");
+        let protocol = self.ctx.friends.facet().expect("facet operator");
+        let aspects = protocol.facet.item("Aspects");
         let target = self.target.ty();
         let (parameters, clause) = self.target.external_header(&[], &[]);
-        for (kind, name) in crate::zmachinery::rt::rows::SLOT_GROUPS {
+        for (kind, name) in crate::zmachinery::facet::rows::SLOT_GROUPS {
             // `settle_slots` gives all enabled rows of a kind the same
             // operands. Disabled rows still need a selection in the group.
             let rows = OPS.iter().filter(|row| {
@@ -1017,7 +1017,7 @@ impl Maker {
             // marker. Supertraits on the operand are, including `[const]`.
             let konst = Konst::konst(self.rhs_konst(first));
             let bounds = rows.map(|row| {
-                let path = runtime.path(&row.apply_trait(), &quote! { __W });
+                let path = protocol.path(&row.apply_trait(), &quote! { __W });
                 let bonst = Konst::bonst(self.rhs_konst(row));
                 return quote! { #bonst #path };
             });
@@ -1030,7 +1030,7 @@ impl Maker {
                         #konst impl #parameters #marker<#target> for #ty #clause {}
                     };
                 }
-                self.rt_slot_group(kind, name, slot, &mut out);
+                self.facet_slot_group(kind, name, slot, &mut out);
             }
         }
         return out;
@@ -1038,14 +1038,14 @@ impl Maker {
 
     /// One selector impl per kind and operand group. No impl is needed
     /// when every row is disabled or supplies its own concrete body.
-    fn rt_slot_group(
+    fn facet_slot_group(
         &self,
         kind: OpKind,
         name: &str,
         group: &Slot,
         out: &mut TokenStream,
     ) {
-        let runtime = self.ctx.friends.runtime().expect("runtime operator");
+        let protocol = self.ctx.friends.facet().expect("facet operator");
         let mut choices = TokenStream::new();
         let mut enabled = false;
         let mut is_konst = false;
@@ -1060,16 +1060,16 @@ impl Maker {
             let choice = match slot.map(|it| self.slot_plan(row, it).placement)
             {
                 None => "Disabled",
-                Some(Placement::RuntimeDefault) => {
+                Some(Placement::FacetDefault) => {
                     enabled = true;
                     is_konst |= self.rhs_konst(row);
                     "DefaultBody"
                 }
-                Some(Placement::RuntimeOverride | Placement::Inline) => {
+                Some(Placement::FacetOverride | Placement::Inline) => {
                     "Override"
                 }
             };
-            let choice = runtime.rt.item(choice);
+            let choice = protocol.facet.item(choice);
             let name = format_ident!("{}", row.trait_name);
             quote_into! { &mut choices => type #name = #choice; };
         }
@@ -1082,7 +1082,7 @@ impl Maker {
             ty,
             ..
         } = self.rhs_side(group, is_konst);
-        let path = runtime.path(name, &ty);
+        let path = protocol.path(name, &ty);
         let target = self.target.ty();
         let konst = Konst::konst(is_konst);
         quote_into! { out =>
@@ -1093,7 +1093,7 @@ impl Maker {
     }
 
     /// The same forwarding methods for concrete inline operands and for
-    /// the runtime's eligible operands. Keep all assignments after values.
+    /// the facet crate's eligible operands. Keep all assignments after values.
     pub(crate) fn rhs_forwards(
         &self,
         operator: &OpSpec,
@@ -1184,11 +1184,11 @@ impl Maker {
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
         let capabilities = self.protocol_capabilities();
-        let runtime = self.ctx.friends.runtime().cloned();
-        // Under the runtime's operators the wrapper's own seal is the
+        let facet = self.ctx.friends.facet().cloned();
+        // Under the facet crate's operators the wrapper's own seal is the
         // same-type right-hand side's conversion.
-        let same_slot = runtime.is_some()
-            && self.rt_operators()
+        let same_slot = facet.is_some()
+            && self.facet_operators()
             && OPS.iter().any(|operator| {
                 return self.ctx.cfg.slots.of(operator.op).iter().any(|slot| {
                     return matches!(slot.rhs, RhsKind::Same);
@@ -1202,8 +1202,13 @@ impl Maker {
             .friends
             .iter()
             .filter_map(|friend| {
-                if let Some(rt) = &runtime
-                    && self.rt_grant(rt, friend, &mut own_seal, &mut grants)
+                if let Some(facet) = &facet
+                    && self.facet_grant(
+                        facet,
+                        friend,
+                        &mut own_seal,
+                        &mut grants,
+                    )
                 {
                     return None;
                 }
@@ -1226,11 +1231,11 @@ impl Maker {
             target_conversion,
             construction: Some(self.protocol_construction()),
             konst: self.ctx.cfg.konst_friendship(),
-            runtime,
+            facet,
         });
 
-        let rhs_traits = if self.rt_operators() {
-            self.rt_operand_sets()
+        let rhs_traits = if self.facet_operators() {
+            self.facet_operand_sets()
         }
         else {
             self.make_rhs_traits(visibility)
@@ -1244,9 +1249,9 @@ impl Maker {
     /// One grant replaces a built-in source's seal and default capability
     /// impls. A custom source keeps its entire protocol together: in
     /// particular, no runtime cast can bypass a callback or a fit test.
-    fn rt_grant(
+    fn facet_grant(
         &self,
-        runtime: &RuntimeProtocol,
+        protocol: &FacetProtocol,
         friend: &Friend,
         own_seal: &mut bool,
         out: &mut TokenStream,
@@ -1291,9 +1296,9 @@ impl Maker {
             }
             quote! { #source }
         };
-        let token = &runtime.token;
-        let grant = runtime.rt.item("Grant");
-        let rights = runtime.rt.item("Rights");
+        let token = &protocol.token;
+        let grant = protocol.facet.item("Grant");
+        let rights = protocol.facet.item("Rights");
         let slots = Grant::ALL.map(|slot| match slot {
             Grant::TryMake => friend.has(Capability::Make),
             Grant::Direct(Capability::Make) => {
@@ -1603,43 +1608,43 @@ impl Maker {
         };
     }
 
-    /// The wrapper's runtime aspects and what they need (ADR 0038):
+    /// The wrapper's facet aspects and what they need (ADR 0038):
     /// `Aspects`, `Reported` under `checked`, `Saturation` for saturating
     /// arithmetic, the `produce` callback's `Producer`, and the wrapper's
     /// single `TypekinMath` selection.
-    pub(crate) fn make_rt_operators(
+    pub(crate) fn make_facet_operators(
         &self,
-        runtime: &RuntimeProtocol,
+        protocol: &FacetProtocol,
         operations: MathOps,
     ) -> TokenStream {
-        let rt = &runtime.rt;
-        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
+        let facet = &protocol.facet;
+        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let arithmetic = match self.num {
             Num::Float(_) => None,
             Num::Int(_) => Some(self.ctx.cfg.overlay.arithmetic()),
         };
-        let arith = rt.item(RuntimeArith::of(arithmetic).name);
+        let arith = facet.item(FacetArith::of(arithmetic).name);
         let reports = self.ctx.cfg.wide.panic_at.fallible();
         let level = match reports {
-            true => rt.item("Reports"),
-            false => rt.item("Panics"),
+            true => facet.item("Reports"),
+            false => facet.item("Panics"),
         };
-        let (produce, producer) = self.rt_produce(rt, is_konst);
+        let (produce, producer) = self.facet_produce(facet, is_konst);
         let aspects = self.impl_trait(
             is_konst,
-            rt.item("Aspects"),
+            facet.item("Aspects"),
             quote! {
                 type Arith = #arith;
                 type Level = #level;
                 type Produce = #produce;
             },
         );
-        let reported = reports.then(|| self.rt_reported(rt, is_konst));
+        let reported = reports.then(|| self.facet_reported(facet, is_konst));
         let saturation =
             (arithmetic == Some(Arithmetic::Saturating)).then(|| {
                 return self.impl_trait(
                     false,
-                    rt.item("Saturation"),
+                    facet.item("Saturation"),
                     self.saturation_consts(),
                 );
             });
@@ -1648,16 +1653,16 @@ impl Maker {
                 .iter()
                 .find(|(_, ops)| *ops == operations)
             {
-                Some((name, _)) => rt.item(name),
+                Some((name, _)) => facet.item(name),
                 None => {
-                    let ops = rt.item("MathOps");
+                    let ops = facet.item("MathOps");
                     let flags = operations.flags();
                     quote! { #ops<#(#flags),*> }
                 }
             };
             return self.impl_trait(
                 false,
-                runtime.tokened("TypekinMath"),
+                protocol.tokened("TypekinMath"),
                 quote! { type Operations = #selection; },
             );
         });
@@ -1670,22 +1675,26 @@ impl Maker {
         };
     }
 
-    /// The runtime's `Produce` of the root's `produce`: `Validated`,
+    /// The facet crate's `Produce` of the root's `produce`: `Validated`,
     /// `RawResult`, or the declared `Producer`, whose impl calls the
     /// callback on the raw result.
-    fn rt_produce(
+    fn facet_produce(
         &self,
-        rt: &Rt,
+        facet: &Facet,
         is_konst: bool,
     ) -> (TokenStream, TokenStream) {
         let slot = OPS
             .iter()
             .flat_map(|operator| self.ctx.cfg.slots.of(operator.op))
             .next()
-            .expect("the runtime's operators have a slot");
+            .expect("the facet crate's operators have a slot");
         return match &slot.produce {
-            Produce::Wrapper(_) => (rt.item("Validated"), TokenStream::new()),
-            Produce::Raw { .. } => (rt.item("RawResult"), TokenStream::new()),
+            Produce::Wrapper(_) => {
+                (facet.item("Validated"), TokenStream::new())
+            }
+            Produce::Raw { .. } => {
+                (facet.item("RawResult"), TokenStream::new())
+            }
             Produce::Callback { .. } => {
                 let name = self.ctx.names.get(IntegralName::Producer);
                 let output =
@@ -1695,7 +1704,7 @@ impl Maker {
                     output.produce(quote! { __raw }, &self.no_result());
                 let el = &self.el;
                 let target = &self.ctx.ty;
-                let produce = rt.item("Produce");
+                let produce = facet.item("Produce");
                 let (parameters, where_clause) =
                     self.target.external_header(&[], &[]);
                 let konst = Konst::konst(is_konst);
@@ -1719,11 +1728,11 @@ impl Maker {
         };
     }
 
-    /// The runtime's `Reported`: the error a failing operator returns
+    /// The facet crate's `Reported`: the error a failing operator returns
     /// under `checked`, as `or_err` builds it.
-    fn rt_reported(
+    fn facet_reported(
         &self,
-        rt: &Rt,
+        facet: &Facet,
         is_konst: bool,
     ) -> TokenStream {
         let el = &self.el;
@@ -1753,7 +1762,7 @@ impl Maker {
         };
         return self.impl_trait(
             is_konst,
-            rt.item("Reported"),
+            facet.item("Reported"),
             quote! {
                 type OpError = #failure;
 

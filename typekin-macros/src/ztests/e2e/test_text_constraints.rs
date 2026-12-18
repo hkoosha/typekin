@@ -767,38 +767,38 @@ mod appending {
     }
 }
 
-/// The default runtime's appending edits (`TextEdit`) report what
+/// The default facet's appending edits (`TextEdit`) report what
 /// `try_make` reports on the result, as the inline ones do.
 #[cfg(test)]
-mod appending_rt {
+mod appending_facet {
     use super::*;
 
     #[test]
     fn push_str_past_len_reports_the_length() {
         let (base, appended) = ("Ada", " Lovelace and Charles Babbage");
 
-        let pushed = RtDisplayName::try_from_str(base)
+        let pushed = FacetDisplayName::try_from_str(base)
             .unwrap()
             .try_push_str(appended);
 
-        let made = RtDisplayName::try_from_str(&format!("{base}{appended}"));
+        let made = FacetDisplayName::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
-        assert_eq!(pushed, Err(RtDisplayNameError::Length { length: 32 }));
+        assert_eq!(pushed, Err(FacetDisplayNameError::Length { length: 32 }));
     }
 
     #[test]
     fn push_str_reports_the_first_rejected_character_at_its_offset() {
         let (base, appended) = ("Ada", " L!v?");
 
-        let pushed = RtDisplayName::try_from_str(base)
+        let pushed = FacetDisplayName::try_from_str(base)
             .unwrap()
             .try_push_str(appended);
 
-        let made = RtDisplayName::try_from_str(&format!("{base}{appended}"));
+        let made = FacetDisplayName::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(
             pushed,
-            Err(RtDisplayNameError::Chars {
+            Err(FacetDisplayNameError::Chars {
                 character: '!',
                 offset: 5,
             }),
@@ -809,12 +809,12 @@ mod appending_rt {
     fn generic_push_str_reports_what_try_make_reports() {
         let (base, appended) = ("Ada", " L!v?");
 
-        let pushed = crate::fx_rt_text::appended(
-            RtDisplayName::try_from_str(base).unwrap(),
+        let pushed = crate::fx_facet_text::appended(
+            FacetDisplayName::try_from_str(base).unwrap(),
             appended,
         );
 
-        let made = RtDisplayName::try_from_str(&format!("{base}{appended}"));
+        let made = FacetDisplayName::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
     }
 
@@ -822,13 +822,14 @@ mod appending_rt {
     fn push_reports_forbid() {
         let (base, appended) = ("bin", '/');
 
-        let pushed = RtToolId::try_from_str(base).unwrap().try_push(appended);
+        let pushed =
+            FacetToolId::try_from_str(base).unwrap().try_push(appended);
 
-        let made = RtToolId::try_from_str(&format!("{base}{appended}"));
+        let made = FacetToolId::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(
             pushed,
-            Err(RtToolIdError::Forbid {
+            Err(FacetToolIdError::Forbid {
                 character: '/',
                 offset: 3,
             }),
@@ -839,15 +840,15 @@ mod appending_rt {
     fn push_str_keeps_the_allow_exceptions() {
         let (base, appended) = ("a", "\tb\u{1}");
 
-        let pushed = RtFieldValue::try_from_str(base)
+        let pushed = FacetFieldValue::try_from_str(base)
             .unwrap()
             .try_push_str(appended);
 
-        let made = RtFieldValue::try_from_str(&format!("{base}{appended}"));
+        let made = FacetFieldValue::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(
             pushed,
-            Err(RtFieldValueError::Forbid {
+            Err(FacetFieldValueError::Forbid {
                 character: '\u{1}',
                 offset: 3,
             }),
@@ -858,13 +859,13 @@ mod appending_rt {
     fn push_reports_case() {
         let (base, appended) = ("tok", 'T');
 
-        let pushed = RtToken::try_from_str(base).unwrap().try_push(appended);
+        let pushed = FacetToken::try_from_str(base).unwrap().try_push(appended);
 
-        let made = RtToken::try_from_str(&format!("{base}{appended}"));
+        let made = FacetToken::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(
             pushed,
-            Err(RtTokenError::Case {
+            Err(FacetTokenError::Case {
                 character: 'T',
                 offset: 3,
             }),
@@ -875,15 +876,15 @@ mod appending_rt {
     fn push_str_decodes_characters_above_ascii() {
         let (base, appended) = ("é", "€aß");
 
-        let pushed = RtAccented::try_from_str(base)
+        let pushed = FacetAccented::try_from_str(base)
             .unwrap()
             .try_push_str(appended);
 
-        let made = RtAccented::try_from_str(&format!("{base}{appended}"));
+        let made = FacetAccented::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(
             pushed,
-            Err(RtAccentedError::Chars {
+            Err(FacetAccentedError::Chars {
                 character: 'ß',
                 offset: 6,
             }),
@@ -894,11 +895,11 @@ mod appending_rt {
     fn push_str_accepts_characters_above_ascii() {
         let (base, appended) = ("é", "€a");
 
-        let pushed = RtAccented::try_from_str(base)
+        let pushed = FacetAccented::try_from_str(base)
             .unwrap()
             .try_push_str(appended);
 
-        let made = RtAccented::try_from_str(&format!("{base}{appended}"));
+        let made = FacetAccented::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(pushed.unwrap().as_str(), "é€a");
     }
@@ -907,9 +908,10 @@ mod appending_rt {
     fn push_past_len_under_the_unit_error_rejects_with_unit() {
         let (base, appended) = ("12345678", '9');
 
-        let pushed = RtDigits::try_from_str(base).unwrap().try_push(appended);
+        let pushed =
+            FacetDigits::try_from_str(base).unwrap().try_push(appended);
 
-        let made = RtDigits::try_from_str(&format!("{base}{appended}"));
+        let made = FacetDigits::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(pushed, Err(()));
     }
@@ -918,9 +920,10 @@ mod appending_rt {
     fn push_of_a_rejected_character_under_the_unit_error_rejects_with_unit() {
         let (base, appended) = ("12", 'a');
 
-        let pushed = RtDigits::try_from_str(base).unwrap().try_push(appended);
+        let pushed =
+            FacetDigits::try_from_str(base).unwrap().try_push(appended);
 
-        let made = RtDigits::try_from_str(&format!("{base}{appended}"));
+        let made = FacetDigits::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(pushed, Err(()));
     }
@@ -929,18 +932,18 @@ mod appending_rt {
     fn add_builds_what_try_make_builds() {
         let (base, appended) = ("tok", "-en");
 
-        let added = RtToken::try_from_str(base).unwrap() + appended;
+        let added = FacetToken::try_from_str(base).unwrap() + appended;
 
-        let made = RtToken::try_from_str(&format!("{base}{appended}"));
+        let made = FacetToken::try_from_str(&format!("{base}{appended}"));
         assert_eq!(Ok(added), made);
     }
 
     #[test]
     #[should_panic(
-        expected = "RtToken: text addition result rejected by len, chars, case"
+        expected = "FacetToken: text addition result rejected by len, chars, case"
     )]
     fn add_of_the_other_case_panics() {
-        let token = RtToken::try_from_str("tok").unwrap();
+        let token = FacetToken::try_from_str("tok").unwrap();
 
         let _ = token + "-En";
     }
@@ -950,13 +953,15 @@ mod appending_rt {
         let raw = String::from("A!da Lovelace");
 
         let constructed =
-            <RtDisplayName as typekin::rt::Typekin>::try_construct(raw.clone());
+            <FacetDisplayName as typekin::facet::Typekin>::try_construct(
+                raw.clone(),
+            );
 
-        let made = RtDisplayName::try_from_str(&raw);
+        let made = FacetDisplayName::try_from_str(&raw);
         assert_eq!(constructed, made);
         assert_eq!(
             constructed,
-            Err(RtDisplayNameError::Chars {
+            Err(FacetDisplayNameError::Chars {
                 character: '!',
                 offset: 1,
             }),
@@ -966,15 +971,15 @@ mod appending_rt {
     #[test]
     fn qualified_trait_push_reports_the_offset_in_the_whole_text() {
         let (base, appended) = ("Ada", '!');
-        let name = RtDisplayName::try_from_str(base).unwrap();
+        let name = FacetDisplayName::try_from_str(base).unwrap();
 
-        let pushed = <RtDisplayName as TextEdit>::try_push(name, appended);
+        let pushed = <FacetDisplayName as TextEdit>::try_push(name, appended);
 
-        let made = RtDisplayName::try_from_str(&format!("{base}{appended}"));
+        let made = FacetDisplayName::try_from_str(&format!("{base}{appended}"));
         assert_eq!(pushed, made);
         assert_eq!(
             pushed,
-            Err(RtDisplayNameError::Chars {
+            Err(FacetDisplayNameError::Chars {
                 character: '!',
                 offset: 3,
             }),
@@ -982,8 +987,8 @@ mod appending_rt {
     }
 
     #[test]
-    fn runtime_edits_take_no_raw_string_with_a_checked_prefix() {
-        assert_no_associated_fn!(RtDisplayName, try_construct_appended);
+    fn facet_edits_take_no_raw_string_with_a_checked_prefix() {
+        assert_no_associated_fn!(FacetDisplayName, try_construct_appended);
     }
 }
 
@@ -1060,7 +1065,7 @@ mod domains {
 
     #[test]
     fn character_domain_includes_non_ascii_scalars() {
-        let chars = RtAccented::DOMAIN.chars();
+        let chars = FacetAccented::DOMAIN.chars();
 
         assert_eq!(
             chars,

@@ -1913,7 +1913,7 @@ pub(crate) mod caller_items {
 
         #[typekin::integral(
             domain = 1..=100,
-            with = [serde, rt],
+            with = [serde, external],
             friend = _(u8) -> Math,
         )]
         pub(crate) struct Level(u8);

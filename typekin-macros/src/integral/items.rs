@@ -22,7 +22,7 @@ use crate::integral::flags::{
 };
 use crate::integral::forward::Site;
 use crate::integral::maker::Maker;
-use crate::zmachinery::rt::base::DomainConsts;
+use crate::zmachinery::facet::base::DomainConsts;
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -336,7 +336,7 @@ impl Maker {
         };
     }
 
-    /// Whether `make(raw)` exists, and with it the runtime's `Construct`:
+    /// Whether `make(raw)` exists, and with it the facet crate's `Construct`:
     /// on an unvalidated wrapper whose primitive is a `Make` friend.
     pub(crate) fn makes_raw(&self) -> bool {
         let el_makes = self
@@ -348,7 +348,7 @@ impl Maker {
         return el_makes && !self.ctx.cfg.validation.has_validation();
     }
 
-    /// `make(it)`'s `#[track_caller]` and body, which the runtime's
+    /// `make(it)`'s `#[track_caller]` and body, which the facet crate's
     /// `Construct::construct` shares.
     pub(crate) fn make_body(&self) -> (Option<TokenStream>, TokenStream) {
         let fp_or_panic = &self.ctx.fp_or_panic;
@@ -380,7 +380,7 @@ impl Maker {
 
     pub(crate) fn make_fn_conv_into(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if cfg.const_runtime() || !cfg.flags.has(IntegralFlag::Into) {
+        if cfg.const_facet() || !cfg.flags.has(IntegralFlag::Into) {
             return TokenStream::new();
         }
 
@@ -401,14 +401,14 @@ impl Maker {
     }
 
     /// `try_map`, and `map` where an invalid mapped value may panic: `map`
-    /// returns `Self`, and ingress keeps its own panic message. Under `rt`
-    /// the runtime's `TryMap` and `Map` provide them (`make_rt_forwards`).
+    /// returns `Self`, and ingress keeps its own panic message. Under `external`
+    /// the facet crate's `TryMap` and `Map` provide them (`make_facet_forwards`).
     pub(crate) fn make_map(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
             return TokenStream::new();
         }
 
-        let rt = self.ctx.cfg.rt.as_ref().is_some();
+        let facet = self.ctx.cfg.facet.as_ref().is_some();
         let el = &self.el;
         let raw_fn = &self.ctx.raw_fn;
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Map]);
@@ -416,7 +416,7 @@ impl Maker {
         let bound =
             Konst::bound(is_konst, quote! { ::core::ops::FnOnce(#el) -> #el });
         let callback = generated("__F");
-        let map = self.fixed_form().filter(|_| !rt).map(|_| {
+        let map = self.fixed_form().filter(|_| !facet).map(|_| {
             let mapped = self.construction(
                 quote! { __value },
                 Check::Validate,
@@ -442,7 +442,7 @@ impl Maker {
                 }
             }
         });
-        let try_map = (!rt).then(|| {
+        let try_map = (!facet).then(|| {
             let result = self.construction(
                 quote! { __value },
                 Check::Validate,
@@ -472,9 +472,9 @@ impl Maker {
         };
     }
 
-    /// Whether the runtime's `Map` provides `map` under `rt`: where `map`
+    /// Whether the facet crate's `Map` provides `map` under `external`: where `map`
     /// exists.
-    pub(crate) fn rt_map(&self) -> bool {
+    pub(crate) fn facet_map(&self) -> bool {
         return self.fixed_form().is_some();
     }
 
@@ -642,7 +642,7 @@ impl Maker {
         let cfg = &self.ctx.cfg;
         match self.counter_placement(Site::Inherent) {
             Placement::Inline => {}
-            Placement::RuntimeDefault | Placement::RuntimeOverride => {
+            Placement::FacetDefault | Placement::FacetOverride => {
                 return TokenStream::new();
             }
         }
@@ -957,7 +957,7 @@ impl Maker {
         return self.clamped_into(hulls, value);
     }
 
-    /// The runtime's `Saturation` constants (ADR 0038): the hull the
+    /// The facet crate's `Saturation` constants (ADR 0038): the hull the
     /// saturating arithmetic clamps into, `FLOOR` and `CEILING` at each
     /// pointer width, as `clamped_to_domain` clamps; the raw type's ends
     /// without a domain.
@@ -1145,7 +1145,7 @@ impl Maker {
         };
     }
 
-    /// `try_make(it)`'s `#[track_caller]` and body, which the runtime's
+    /// `try_make(it)`'s `#[track_caller]` and body, which the facet crate's
     /// `Typekin::try_construct` shares.
     pub(crate) fn try_make_body(&self) -> (Option<TokenStream>, TokenStream) {
         return self.try_make_body_by(|| {

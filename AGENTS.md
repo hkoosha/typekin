@@ -28,22 +28,22 @@ implementations, ownership, layout, constness, and runtime cost as API behavior.
 The repository is a Cargo workspace of five crates:
 
 - `typekin/`: the crate users depend on. It re-exports every macro of `typekin-macros`, always `typekin-proof` as
-  `typekin::proof`, and, with its `rt` feature (on by default; it enables the optional `typekin-rt` dependency),
-  `typekin-rt` as `typekin::rt`. `typekin::prelude` holds the runtime prelude (with `rt`) and the traits `IntKin`,
+  `typekin::proof`, and, with its `facet` feature (on by default; it enables the optional `typekin-facet` dependency),
+  `typekin-facet` as `typekin::facet`. `typekin::prelude` holds the facet prelude (with `facet`) and the traits `IntKin`,
   `FloatKin`, and `TextKin` (ADR 0041).
 - `typekin-examples/`: the unpublished package that owns `examples/` and rejects use as a dependency.
 - `typekin-macros/`: the proc-macro crate and its tests. Every `src/`, `build.rs`, and `Cargo.toml` path below is
   relative to it. `build.rs` tracks the `TYPEKIN_NO_UNSAFE` kill switch (below).
 - `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, `nightly` for
-  const trait methods via `rt_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
+  const trait methods via `facet_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
   separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
   `IntDomain`, `FloatDomain`, and `TextDomain` with `Form` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
   `TextKin`, and, `#[doc(hidden)]` as the expansions' interface, the engines (`within`, `rescale`, `implied`: subset
   checks, table walks, budgets, refutation messages, the closure enumeration, the rescale hull and map).
   `typekin-macros` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
   and no expansion carries engine text.
-- `typekin-rt/`: the runtime traits that the runtime modes implement (`no_std`; behind its default feature `traits`); it
-  re-exports `typekin-proof` as `proof`, so `{rt_path}::proof` resolves.
+- `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`); it
+  re-exports `typekin-proof` as `proof`, so `{facet_path}::proof` resolves.
 
 The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), `xscript/`, the
 `justfile`, and `target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/`
@@ -64,23 +64,23 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   domain-decided queries, exponent formatting, `Sum`/`Product`, `make_clamped`), `overlay.rs` and `conv.rs` (the
   integral overlay table `OverlayKind` and `OVERLAYS`, and operator-output conversion), and `cast.rs` (the bodies of the
   fallible `try_into_*` conversions: round trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the
-  runtime's `TryIntoPrim` share them).
+  facet's `TryIntoPrim` share them).
 - `src/text/`: `maker.rs` holds the text entry (`ekran`) and its emitter (`TextMaker`); `cfg.rs` its configuration
   (`TextFlag`, callbacks, `TextValidation`, `Cfg`, `TextName`); `constraints.rs` its declarative constraints (their
   parsing, character sets, and emitted scan); `owner.rs` its owners, `TextOwner`, with every capability that differs
   between them; and `methods.rs` its methods as one table (`TextSite`), in groups (`TextGroup`: every owner's reads, a
-  `String`'s reads, its edits): the inline forwards and the runtime's `Text`, `TextString`, and `TextEdit` defaults are
+  `String`'s reads, its edits): the inline forwards and the facet crate's `Text`, `TextString`, and `TextEdit` defaults are
   instances of it.
 - `src/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation callback it
   hands `integral::maker::ekran_with`, and the fit and `non_zero` proofs.
 - `src/marker_tree.rs`: standalone and embedded marker-tree generation.
-- `src/zmachinery/`: the shared machinery: one `zz_*` module each, and the runtime's `rt/` (its `mod.rs` only declares
+- `src/zmachinery/`: the shared machinery: one `zz_*` module each, and the facet crate's `facet/` (its `mod.rs` only declares
   them).
 - `src/zmachinery/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
 - `src/zmachinery/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_BITS`, `CORE_BYTES`,
   `CORE_MATH`, `CORE_WRAPPING`, `CORE_SATURATING`, `CORE_OVERFLOWING`, `CORE_STRICT` (the integer groups, `INT_TABLES`),
   `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII`): every generated function that calls the primitive function of its own
-  name. The forward emitter and the runtime's primitive layer build the functions from them, and `domain` typing reads
+  name. The forward emitter and the facet crate's primitive layer build the functions from them, and `domain` typing reads
   which functions an expression may apply.
 - `src/zmachinery/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
   implements with its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings`.
@@ -103,18 +103,18 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `src/zmachinery/zz_quote.rs`: typekin's copy of `quote!`, which writes each generated binding with its final name.
 - `src/zmachinery/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
 - `src/zmachinery/zz_methods_bitflag.rs` (the value type's methods, the flag text grammar, and the iterators) serves
-  bitflag and the runtime's `FlagSet` and `rt::flags` the way `src/text/methods.rs` serves text and the runtime's text
+  bitflag and the facet crate's `FlagSet` and `facet::flags` the way `src/text/methods.rs` serves text and the facet crate's text
   traits.
-- `src/zmachinery/rt/`: the runtime of the runtime modes (ADR 0038, ADR 0041). `base.rs` holds its path (`Rt`), the
-  failure kinds whose `FAILURE_*` constants `Typekin` holds (`RUNTIME_FAILURES`), the base trait impl every family
+- `src/zmachinery/facet/`: the shared traits for facet modes (ADR 0038, ADR 0041). `base.rs` holds its path (`Facet`), the
+  failure kinds whose `FAILURE_*` constants `Typekin` holds (`FACET_FAILURES`), the base trait impl every family
   shares (`BaseParts`), and the domain's extremes (`DomainConsts`), from which the published domain's `with_extremes` is
   written; `rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`). `render/`,
-  test-only, renders `typekin-rt/src/zz_gen_*.rs` from typekin's tables: `traits.rs` (the trait modules and the
+  test-only, renders `typekin-facet/src/zz_gen_*.rs` from typekin's tables: `traits.rs` (the trait modules and the
   `FAILURE_*` constants), `ops.rs` (the friend protocol traits, the operator aspects, `{Op}Rhs` and `{Op}Slot`, `Unary`,
-  and `Shift`), `num.rs` (the primitive layer `typekin::rt::num`), `wrap.rs` (the wrapper traits: `CoreBits`, …,
-  `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `flags.rs` (`FlagEnum`, `FlagSet`, `rt::flags`), and
-  `serde.rs` (`rt::serde`); the unit test `src/ztests/unit/t_rt_gen.rs` only compares and fails when they are stale, and
-  `just rt-gen` (`xscript/rt_gen.sh`) renders them in a disposable copy of the workspace, builds and checks the staged
+  and `Shift`), `num.rs` (the primitive layer `typekin::facet::num`), `wrap.rs` (the wrapper traits: `CoreBits`, …,
+  `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `flags.rs` (`FlagEnum`, `FlagSet`, `facet::flags`), and
+  `serde.rs` (`facet::serde`); the unit test `src/ztests/unit/t_facet_gen.rs` only compares and fails when they are stale, and
+  `just facet-gen` (`xscript/facet_gen.sh`) renders them in a disposable copy of the workspace, builds and checks the staged
   set there, and only then copies the changed files in, so a failed run leaves them untouched. Never edit the generated
   modules by hand.
 - `src/domain/`: the `domain` expression language. `syntax.rs` holds its grammar, syntax, and parser; `int.rs` types,
@@ -137,15 +137,15 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - `README.md`: practical public usage documentation. Modify it only when the user explicitly asks to change that README.
 - `PHILOSOPHY.md`: the project's design principles and intentional tradeoffs.
 - `arena/`: investigations and reference material, not the public API contract. It is gitignored.
-- `xscript/`: scripts that ADRs rely on, such as `rt_bench.py` (the measurement gate of ADR 0038),
+- `xscript/`: scripts that ADRs rely on, such as `facet_bench.py` (the measurement gate of ADR 0038),
   `macro_cost_bench.py` (expansion size and compile time; gate M of ADR 0041), and `asm_layout.py` (ADR
-  0040's batched-against-per-case assembly check), and the lanes `rt_gen.sh`, `msrv.sh` (downstream consumers on
-  exactly the `rust-version`, in the default and the no-runtime mode), `compat/mixed.sh` (a graph mixing the three
+  0040's batched-against-per-case assembly check), and the lanes `facet_gen.sh`, `msrv.sh` (downstream consumers on
+  exactly the `rust-version`, in the default and the inline mode), `compat/mixed.sh` (a graph mixing the three
   modes), and `compat/latest_deps.sh` (the newest compatible dependencies, in a copy).
   `KEEP_UP_TO_DATE_BUT_ALSO_DISABLED.gitlab-ci.DISABLED.yml` holds a pipeline for these lanes, disabled: keep it
   current, do not enable it.
 - `justfile`: check, test, lane, and maintenance recipes; only the maintenance ones (`fmt`, `fmt-rust`, `markdown`,
-  `fix`, `fix-all`, `expand`, `rt-gen`) rewrite files.
+  `fix`, `fix-all`, `expand`, `facet-gen`) rewrite files.
 
 ## Development rules
 
@@ -163,7 +163,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   working tree as uncommitted changes and remove the temporary worktrees and branches, so staging and committing stay
   with the user.
 - Keep public documentation practical, concise, and code-first.
-- Preserve the optimized assembly comparison for changes that claim runtime erasure. The full `e2e` test set includes
+- Preserve the optimized assembly comparison for changes that claim facet erasure. The full `e2e` test set includes
   optimized comparisons and unoptimized negative controls; compilation or `#[inline]` alone is not proof.
 - Favor explicit capabilities, ownership, and constness. Reuse shared parsing and emission machinery rather than adding
   parallel syntax or generators.
@@ -189,7 +189,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
     `cargo +nightly check -p typekin-macros` and `lsp reload` before trusting it.
   - **A snippet that is in no file yet:** `just expand-one snippet.rs`, `just expand-one --source '…'`, or `-` for stdin
     (`xscript/expand_one.py`). It compiles the snippet in a scratch crate under `target/typekin-scratch/` that
-    depends on the workspace's `typekin` (with `rt_std`; `--serde` adds `serde` and `rt_serde`) under the `e2e` target's
+    depends on the workspace's `typekin` (with `facet_std`; `--serde` adds `serde` and `facet_serde`) under the `e2e` target's
     crate attributes, and prints rustc's full expansion. `--summary` prints, per generated module, each type's inherent
     items (the type's API and handle, the carrier's helpers), the `use super::*` imports left, and every `__` identifier
     with its count, then the call-site items: the quickest check of the naming and hiding rules. The summary reads
@@ -230,7 +230,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   points, float, text, packed, and the bitflag root, which forwards them to its value type). Every runtime panic is the
   static part alone, never formatted and never carrying the value; code typekin emits writes it with
   `zz_lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting argument in
-  the code. Code in `typekin-rt` panics with `rt::fail(Self::FAILURE_VALUE)` (and the other `FAILURE_*` constants), an
+  the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other `FAILURE_*` constants), an
   `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the call site holds no `Display`
   (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a text callback's reason. The
   error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's tokens
@@ -309,7 +309,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   per-width `with_form` or `with_no_form` why it has none, an 8-bit `with_table`, `with_extremes`, `with_declaration`,
   and under `unsafe_code = allow` the `unsafe` `vouched()`), all of the API domain `domain`, never `refine`; no flag
   withdraws it. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
-  (`{rt_path}::proof` under `rt_path`), so no import is needed and no user inherent item collides, and reads the raw
+  (`{facet_path}::proof` under `facet_path`), so no import is needed and no user inherent item collides, and reads the raw
   value through `raw()`. A target proves each wrapper source in a constant that rustc evaluates by calling the engines
   of `typekin-proof` (`within::int_from_int`, `float_from_float`, `float_from_int`): the source's table against the
   target's own validation when both are const-callable, else the two forms with the shared subset check. Non-generic
@@ -545,7 +545,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Text recognizes `Make` and `typekin` `Make` friends; it compares with itself (derived) and, by `PartialEq<str>` and
   `PartialEq<&str>`, with a string slice on its right (never mirrored: an impl on `str` reaches every `str` comparison
   in the consumer's crate), so a `Rel` friend is an error, and so is a friend without capabilities. Its `TextMake` trait
-  (in a runtime mode, the runtime's `Make` and `TryMake`) has `make_text` (for `of`, panicking) and `try_make_text` (for
+  (in a facet mode, the facet crate's `Make` and `TryMake`) has `make_text` (for `of`, panicking) and `try_make_text` (for
   `try_of`, `try_make`'s error). Bitflag's root friend protocol controls enum-left operations; its nested integral
   friends control value operations and use integral capabilities, `Within` included.
 - Float friends: `Math` implies `Make` only; `Bit` and `Rescale` are rejected. `Within` and `typekin` require an exact
@@ -595,10 +595,10 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - The domain's extremes (ADR 0023; no flag): `DOMAIN.min()` and `DOMAIN.max()` of the published domain, the smallest and
   largest valid value, on every integral and float wrapper (`nominal` and bitflag value types included) where they are
   found, and `DOMAIN.text()` (`ValidationCfg::domain_text()`) beside them where a domain is written, in every mode;
-  there are no inherent `MIN`, `MAX`, or `DOMAIN` constants and no runtime `Bounded` trait. They are built without
+  there are no inherent `MIN`, `MAX`, or `DOMAIN` constants and no facet `Bounded` trait. They are built without
   validation like `FIRST` (integers from the `Within` form per pointer width, the raw type's extremes without a domain;
   floats from `ResolvedFloatDomain::extremes`: the next representable value at an exclusive bound, infinities at open
-  ends and without a domain, `+0.0` over `-0.0`, never NaN), as one `rt::base::DomainConsts` that `with_extremes` is
+  ends and without a domain, `+0.0` over `-0.0`, never NaN), as one `facet::base::DomainConsts` that `with_extremes` is
   written from. Where they cannot be found (callbacks, no form, a float lens or `mul`, NaN only) all three are `None`,
   and nothing is an error: a consumer unwraps in a constant (`const { Port::DOMAIN.min().unwrap() }`) and fails there.
   `text()` never stands without `min()` and `max()`.
@@ -749,7 +749,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (`storage = pattern`, an explicit `with = as_ref` on `NonZero` storage) stay errors as under `deny`, naming
   `TYPEKIN_NO_UNSAFE` when it is the cause. Its cost covers dependencies too: narrow storage loses its enum (`Option`
   may grow), types stop vouching (targets validate at run time), and unchecked reads and arithmetic become checked.
-  Development and certification builds then differ, so CI runs the tests with it set. `typekin-rt` has no `unsafe`, and
+  Development and certification builds then differ, so CI runs the tests with it set. `typekin-facet` has no `unsafe`, and
   `typekin-proof` only declares `vouched()`. A crate-root `#![forbid(unsafe_code)]` is invisible to the macro, so such a
   crate uses the manifest table or the per-type key; changing `[lints]` changes rustc's arguments, so the crate
   re-expands. The bitflag root forwards it to its value type, and on `text`, `packed`, and floats it decides only U8.
@@ -789,8 +789,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   feature that changes it. Callers can explicitly choose `none`, `read`, `stable`, or `nightly`, and nothing else: there
   are no per-group flags (ADR 0010). Internally each generated item belongs to a constness group (`Konsts`, named
   `konst_*` in comments), and its `KonstRow` says whether `stable` enables it; `nightly` enables every group, `none`
-  none. `konst` also picks between the two runtime modes (`nightly` is the nightly mode; ADR 0041), never whether the
-  runtime is used.
+  none. `konst` also picks between the two facet modes (`nightly` is the nightly mode; ADR 0041), never whether the
+  facet is used.
 - `read` (ADR 0010) is `stable` except that nothing calling code the user wrote is `const`, so a callback need not be a
   `const fn`: with `valid` callbacks (text: or `parsed`), `try_make`, `is_valid`, `next` and its relatives, the forwards
   whose result may fail validation (`fails`), the validating helpers, and a text's literal macro lose `const`
@@ -825,88 +825,88 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   (`checked_add`, …) is the fallible form of every operation, as in core, and validates its result. Paths that skip
   validation carry a warning word (`_proven`, `_within`), never `trusted`.
 
-### Three expansion modes; the runtime is the default
+### Three expansion modes; facet traits are the default
 
 - Every integral, float, text, bitflag, and packed declaration expands in one of three modes (ADR 0041), wrapper-wide
   (bitflag: on the root, forwarded to the value type; a packed core embeds it), selected without a new key:
-  - **the runtime, stable const** (the default): implements the traits of `typekin-rt` at `::typekin::rt`, or at
-    `rt_path = PATH`, and forwards to them only where that costs no stable constness: every function `const` on stable
+  - **facet, stable const** (the default): implements the traits of `typekin-facet` at `::typekin::facet`, or at
+    `facet_path = PATH`, and forwards to them only where that costs no stable constness: every function `const` on stable
     in the inline expansion stays inherent and inline (its `Placement` stays `Inline`);
-  - **the runtime, nightly** (`konst = nightly` beside the runtime; `typekin`'s `rt_nightly`): everything through
-    `const` runtime traits (`konst_rt`);
-  - **no runtime** (`without = rt`): the inline expansion, naming no `typekin-rt` item; `rt_path` beside it is an error.
+  - **facet, nightly** (`konst = nightly` beside the facet crate; `typekin`'s `facet_nightly`): everything through
+    `const` facet traits (`konst_facet`);
+  - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item; `facet_path` beside it is an error.
 - `with = nightly` (nightly-only items) is independent of the modes. No Cargo feature changes a declaration's mode:
   feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe_code`,
-  never a mode). A `typekin-macros` feature mirroring `typekin/rt` may only improve the diagnostic when the runtime is
+  never a mode). A `typekin-macros` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
   missing.
 - Every mode depends on `typekin-proof` (compile time only: associated constants and `const fn`s, nothing in the
   binary), so every mode publishes domains and supports every proof: closure proofs, `Within`, `Rescale`, `typekin`
-  friends, packed wrapper fields. Generated code names `::typekin::proof` (`{rt_path}::proof` with `rt_path`), so types
-  of different modes prove each other. No runtime means no runtime forwards, operator dispatch, runtime friend protocol,
+  friends, packed wrapper fields. Generated code names `::typekin::proof` (`{facet_path}::proof` with `facet_path`), so types
+  of different modes prove each other. Inline mode means no facet forwards, operator dispatch, facet friend protocol,
   or `Typekin` trait; their inline versions stay, and the mode needs only `typekin-macros` and `typekin-proof`
   (`typekin` with `default-features = false`).
 - Placement is decided once per row, slot, and counter (`Maker::forward_placement`, `slot_plan`, `counter_placement`,
-  and the `rt_forwards`/`rt_counter`/`rt_map`/`rt_conversions` predicates in `integral/cfg.rs`), by mode: the default
-  moves only what is non-const anyway or has no inline form worth keeping, the nightly mode everything, no runtime
-  nothing. The paragraphs below describe what moves where it moves ("in a runtime mode").
-- `typekin::prelude` re-exports the runtime prelude (with `rt`) and the three `Kin` traits; examples and docs lead with
-  `use typekin::prelude::*;`. Import `typekin::rt::Typekin` explicitly when needed: exporting it in the prelude would
+  and the `facet_forwards`/`facet_counter`/`facet_map`/`facet_conversions` predicates in `integral/cfg.rs`), by mode: the default
+  moves only what is non-const anyway or has no inline form worth keeping, the nightly mode everything, inline mode
+  nothing. The paragraphs below describe what moves where it moves ("in a facet mode").
+- `typekin::prelude` re-exports the facet prelude (with `facet`) and the three `Kin` traits; examples and docs lead with
+  `use typekin::prelude::*;`. Import `typekin::facet::Typekin` explicitly when needed: exporting it in the prelude would
   make the consuming trait method `raw(self)` win over an owned text's borrowing `raw(&self)`.
 - The base trait `Typekin` (`Raw`, `Error`, the `FAILURE_*` message constants, `try_construct`, `raw`) mirrors
   `try_make` and `raw`; `Construct` exists only where `make` does. Impls write their bodies from the storage (the shared
   `try_make_body` and `make_body`), never by calling the public functions. `make`, `of`, `try_make`, and `raw` stay
   inherent `const fn`s.
-- Everything the runtime needs from a type is a public, documented trait item: never `#[doc(hidden)]` or a name that
+- Everything the facet crate needs from a type is a public, documented trait item: never `#[doc(hidden)]` or a name that
   pretends to be internal.
-- `konst_rt` (nightly-only, on in the nightly mode) emits `const impl`; the runtime declares `const trait`s under its
-  `nightly` feature (`rt_nightly` on `typekin`). Stable rejects `const trait` even where a `cfg` removes it, so the
-  runtime holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and loads one. A group the runtime provides is
+- `konst_facet` (nightly-only, on in the nightly mode) emits `const impl`; the facet crate declares `const trait`s under its
+  `nightly` feature (`facet_nightly` on `typekin`). Stable rejects `const trait` even where a `cfg` removes it, so the
+  facet holds each trait in `zz_gen_stable.rs` and `zz_gen_nightly.rs` and loads one. A group the facet crate provides is
   as `const` as its impls.
-- In a runtime mode, a moved function's inherent form is not emitted; its runtime trait (`TryMap`, `Map`, `CoreBits` and
-  the other wrapper row traits of `rt::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an
+- In a facet mode, a moved function's inherent form is not emitted; its facet trait (`TryMap`, `Map`, `CoreBits` and
+  the other wrapper row traits of `facet::rows::ROW_TRAITS`, `TryIntoPrim`, `Counter`) is implemented instead, with an
   empty impl unless a body depends on the domain (a closed row, a lossless target, a `successor_closed` counter
-  overrides with its inline body). The runtime builds only through `try_construct` and panics only through
-  `rt::fail(Self::FAILURE_*)`, so what it cannot express stays inline: the forwards and counter under `checked`
-  (`Cfg::rt_forwards`, `rt_counter`).
-- In a runtime mode, the friend protocol is the runtime's (`Seal`, `TryMake`, `Make`, `Math`, `Bit`, `Rel`, `Within`,
+  overrides with its inline body). The facet crate builds only through `try_construct` and panics only through
+  `facet::fail(Self::FAILURE_*)`, so what it cannot express stays inline: the forwards and counter under `checked`
+  (`Cfg::facet_forwards`, `facet_counter`).
+- In a facet mode, the friend protocol is the facet crate's (`Seal`, `TryMake`, `Make`, `Math`, `Bit`, `Rel`, `Within`,
   `Rescale`), each `<W, Token>` with the item's `Token`, a `pub` zero-sized type in its `const _` scope that nothing
   outside can name (a bitflag root has its own, `FlagToken`): the expansion declares no protocol trait, implements the
-  runtime's for each friend (empty `TryMake`/`Make` unless construction differs: a `typekin` friend's implied checks, a
-  text friend's `make` message), and `of`/`try_of` bound on `rt::Make`/`rt::TryMake` (integral, float, bitflag values,
+  facet's for each friend (empty `TryMake`/`Make` unless construction differs: a `typekin` friend's implied checks, a
+  text friend's `make` message), and `of`/`try_of` bound on `facet::Make`/`facet::TryMake` (integral, float, bitflag values,
   text).
-- In a runtime mode, operators dispatch through the runtime: the wrapper implements `Aspects` (`Arith`: `Primitive`,
+- In a facet mode, operators dispatch through the facet crate: the wrapper implements `Aspects` (`Arith`: `Primitive`,
   `Wrapping`, `Sequential`, `Saturating`, `Float`; `Level`: `Panics` or `Reports` with `Reported`; `Produce`:
   `Validated`, `RawResult`, or a generated `Producer`) and `Saturation`, and each slot is an empty `{Op}Slot<R, Token>`
-  marker, whose one runtime impl of `{Op}Rhs<R, Token>` holds the body; `Unary<Token>` and `Shift<Token>` take the unary
+  marker, whose one facet impl of `{Op}Rhs<R, Token>` holds the body; `Unary<Token>` and `Shift<Token>` take the unary
   operators and shifts. A slot whose body the domain decides (`_proven`, `check_free`, U3) overrides `{Op}Rhs` with the
-  inline body, once per declared friend type, never over a parameter (it would overlap the runtime's impl, E0119); a
+  inline body, once per declared friend type, never over a parameter (it would overlap the facet crate's impl, E0119); a
   domain-decided unary or shift keeps its inline impl. A saturating clamp into a validated `Self` is such a proof. A
   `checked` type with a named error also overrides its binary slots to build that error directly. A `saturating` type
   under `checked` keeps its operators inline. The `core::ops` impls and their assignments stay generated; checked
-  methods on runtime slots come from the prelude. `asm_case_rt_ops.rs` pins their cost.
-- In a runtime mode, every `PartialOrd` impl that is not derived (each `Rel` friend's, the primitive's on the left, a
-  same type that does not derive) keeps only `partial_cmp`, which forwards in one call to the runtime's `Compare<Token>`
+  methods on facet slots come from the prelude. `asm_case_facet_ops.rs` pins their cost.
+- In a facet mode, every `PartialOrd` impl that is not derived (each `Rel` friend's, the primitive's on the left, a
+  same type that does not derive) keeps only `partial_cmp`, which forwards in one call to the facet crate's `Compare<Token>`
   (ADR 0038), with core's default `lt`, `le`, `gt`, and `ge`; a float's write all five on AArch64 and ARM
-  (`impls::explicit_float_order`). Under `without = rt` those impls write all five everywhere.
-- The proof engines are not part of the runtime: every mode calls them in `typekin-proof`, and no expansion carries
+  (`impls::explicit_float_order`). Under `without = external` those impls write all five everywhere.
+- The proof engines are not part of the facet crate: every mode calls them in `typekin-proof`, and no expansion carries
   their text.
-- A row trait (`rt::rows::ROW_TRAITS`) has a gate and a provider: a wrapper implements a gated trait only where its gate
-  holds (`CoreFloatUnordered` without `Ord`, `FloatMathStd` under `math = std`), and float math needs the runtime's
-  `std` feature on stable (`rt_std`) or its `nightly` module, which reads `::core::fNN::math`.
-- Text of every owner implements `Text` (its field as `as_str`; no runtime feature), and a `String` text also
-  `TextString` (its field as `as_string`) and `TextEdit` from the runtime's `alloc` feature (`rt_alloc`);
+- A row trait (`facet::rows::ROW_TRAITS`) has a gate and a provider: a wrapper implements a gated trait only where its gate
+  holds (`CoreFloatUnordered` without `Ord`, `FloatMathStd` under `math = std`), and float math needs the facet crate's
+  `std` feature on stable (`facet_std`) or its `nightly` module, which reads `::core::fNN::math`.
+- Text of every owner implements `Text` (its field as `as_str`; no facet feature), and a `String` text also
+  `TextString` (its field as `as_string`) and `TextEdit` from the facet crate's `alloc` feature (`facet_alloc`);
   `try_construct` is `try_make`'s body, so the edits validate as the inline ones do (appends through
-  `try_construct_appended`, overridden where the inline appends check only what they append). `konst_rt` is off for
+  `try_construct_appended`, overridden where the inline appends check only what they append). `konst_facet` is off for
   owners whose reads or destructor are not `const` (`Box<str>`, `Arc<str>`).
 - A bitflag enum implements `FlagEnum` (its `name`, `items`, `from_name`, and `raw`, moved from its inherent functions,
-  and its Serde failure messages) and its value type `FlagSet`, with the text grammar and iterators in `rt::flags`. The
+  and its Serde failure messages) and its value type `FlagSet`, with the text grammar and iterators in `facet::flags`. The
   variant constants, the root's `core::ops` impls, and the literal macro stay generated; the root's friend protocol is
-  the runtime's, under its own token. The value type has no float conversions, so it keeps its own `try_into_*` and
-  implements no `TryIntoPrim` (`Cfg::rt_conversions`).
-- A packed record's integral core implements `Typekin` (`Cfg::embed_rt` forwards `rt` into an embedded integral, as for
+  the facet crate's, under its own token. The value type has no float conversions, so it keeps its own `try_into_*` and
+  implements no `TryIntoPrim` (`Cfg::facet_conversions`).
+- A packed record's integral core implements `Typekin` (`Cfg::embed_facet` forwards `external` into an embedded integral, as for
   bitflag); everything packed-specific stays generated.
-- With `serde`, the Serde impls of a runtime-mode type forward to `rt::serde` (the runtime's `serde` feature,
-  `rt_serde`, which the consumer enables beside its own `serde`); a text's `Deserialize` stays generated.
+- With `serde`, the Serde impls of a facet-mode type forward to `facet::serde` (the facet crate's `serde` feature,
+  `facet_serde`, which the consumer enables beside its own `serde`); a text's `Deserialize` stays generated.
 
 ## Implementation conventions
 
@@ -1002,9 +1002,9 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   goes through `Maker::construction`, and a computed result through `Maker::constructor`, whose `Constructor` names why
   the value is valid (validated and panicking, reporting, unvalidated, proven, or built directly); and
   `integral::cfg::translate(fails, panic_at, fixed_output)` alone decides whether a form exists and whether a failure is
-  passed on or panics. Where a body lives is a `Placement` (`Inline`, `RuntimeDefault`, `RuntimeOverride`), decided once
+  passed on or panics. Where a body lives is a `Placement` (`Inline`, `FacetDefault`, `FacetOverride`), decided once
   per operator slot by `Maker::slot_plan` (a `SlotPlan` with its `SlotProofs`, memoized per `Maker`), per forward row by
-  `Maker::forward_placement`, and for the counter by `Maker::counter_placement`; the inline impls, the runtime's markers
+  `Maker::forward_placement`, and for the counter by `Maker::counter_placement`; the inline impls, the facet crate's markers
   and overrides, and the checked forms read it. Do not branch on `checked` (`panic_at`) or a proof in an emitter; read
   the slot plan, the `Body`, the `Constructor`, and the `Translation`.
 - Match local style. Explicit `return` is intentional (`needless_return = "allow"`). rustfmt uses an 80-column limit,
@@ -1015,16 +1015,16 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   module at the root level is allowed (`src/text/`, `src/integral/`, `src/foo/`, …); for anything else, creating any
   nested module (a directory, a module file under another module, a `mod` declared from a non-root module, or a
   `#[path]` module) requires the user's approval. The approved levels are `src/integral/`, `src/text/`, `src/domain/`,
-  `src/zmachinery/` with its `rt/` and that one's `render/`, and `src/ztests/`, which holds the tests: `unit/` of
+  `src/zmachinery/` with its `facet/` and that one's `render/`, and `src/ztests/`, which holds the tests: `unit/` of
   `t_*.rs` files, and `e2e/` with its `machinery/` directory of helper modules (tests and fixtures stay directly in
   `src/ztests/e2e`). Inline test modules inside `test_*.rs` files and inline `mod name { … }` blocks that `fx_*.rs`
   files use as scopes for declarations under test (privacy, paths, `scope = …`) are not levels of the tree.
 - A `mod.rs` holds only module declarations (with their attributes) and comments. A directory's own code lives in a
-  child named for what it holds (`integral/maker.rs`, `domain/syntax.rs`, `rt/base.rs`), never in `mod.rs` and never in
+  child named for what it holds (`integral/maker.rs`, `domain/syntax.rs`, `facet/base.rs`), never in `mod.rs` and never in
   a child named after its parent. A crate root is `lib.rs` or `main.rs` (`src/ztests/e2e/main.rs`). Children drop their
   parent's prefix (`integral/cfg.rs`); a part split off a file at the root is named after it with a suffix.
 - `zz_` marks shared machinery, never a macro entry point; the `zz_*` files live in `src/zmachinery/`. Shared machinery
-  (`zz_*` files, `src/domain/`, and `src/zmachinery/rt/` apart from the test-only `render/`) never imports a family
+  (`zz_*` files, `src/domain/`, and `src/zmachinery/facet/` apart from the test-only `render/`) never imports a family
   module; a `zz_*` file that serves one family ends with that family's name (`zz_methods_bitflag`) and imports only that
   family. A module that serves one family with a directory lives in that directory.
 
@@ -1078,7 +1078,7 @@ Test behavior at the layer where it is observable:
   `#[inline(always)]` paths, which other cases in the same crate cannot inline differently: `alwaysinline` ignores
   caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
   copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee
-  shared across cases (core's `Option::expect` behind the runtime's `fail`) can still be specialized differently batched
+  shared across cases (core's `Option::expect` behind the facet crate's `fail`) can still be specialized differently batched
   than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm_layout.py` reports as known.
   LLVM can still merge identical probes of different cases into an alias or a jump, so each case declares its own types
   and gives its probes distinct bodies; merging is not disabled with compiler flags. Panic locations, anonymous
@@ -1157,7 +1157,7 @@ included, into shared functions, which typekin's erasure promise does not cover.
 
 Run a relevant example as a smoke test for the changed macro. On stable, `my_u32_non_const` exercises `konst = none`,
 while `my_u32_stable_const`, `my_tcp`, `my_text`, `my_flag`, `my_f64`, `my_unit`, `my_f32_point`, `my_packed`,
-`my_within`, and `my_rt_yes` exercise the default mode, and `my_rt_no` the no-runtime mode (`without = rt`); the
+`my_within`, and `my_facet_yes` exercise the default mode, and `my_facet_no` the inline mode (`without = external`); the
 nightly-mode example (`konst = nightly`) runs on nightly. Nightly const settings and other unstable features require the
 corresponding feature gates.
 
@@ -1166,7 +1166,7 @@ corresponding feature gates.
 `just compat-mixed`, and `just compat-latest-deps` rewrite nothing; `just expand-one` and `just asm-probe` write only
 under `target/typekin-scratch/`. `just fmt` and `just markdown` format the root, `adr/`, and `arena/` `*.md` files,
 including README: do not run them unless that README change is explicitly requested. `just fmt-rust`, `just fix`, and
-`just expand` format Rust sources only. The root `justfile` does not export `RUSTFLAGS`; `xscript/rt_gen.sh`, the
+`just expand` format Rust sources only. The root `justfile` does not export `RUSTFLAGS`; `xscript/facet_gen.sh`, the
 snippet tools, and fixture builds strip the caller's rustc flags anyway, so nightly-only flags never reach their stable
 commands.
 

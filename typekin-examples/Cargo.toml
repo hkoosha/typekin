@@ -9,15 +9,15 @@ rust-version.workspace = true
 license.workspace = true
 
 [dev-dependencies]
-typekin = { workspace = true, features = ["rt_std"] }
+typekin = { workspace = true, features = ["facet_std"] }
 
 [[example]]
-name = "my_rt_nightly"
-required-features = ["typekin/rt_nightly"]
+name = "my_facet_nightly"
+required-features = ["typekin/facet_nightly"]
 
 [[example]]
-name = "my_rt_nightly_exp"
-required-features = ["typekin/rt_nightly"]
+name = "my_facet_nightly_exp"
+required-features = ["typekin/facet_nightly"]
 
 [lints]
 workspace = true

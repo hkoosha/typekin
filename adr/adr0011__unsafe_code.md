@@ -71,7 +71,7 @@ The places where an invalid value becomes undefined behavior must be known and d
   Its costs are those of `deny` on every type: narrow storage loses its enum, so `Option<T>` may grow; types stop
   vouching (U8), so `Within`, `typekin` friend and `packed` targets validate at run time; unchecked reads and arithmetic
   become checked. Development and certification builds therefore differ, and CI should run the tests with the variable
-  set too. The runtime (`typekin-rt`) contains no `unsafe`, and `typekin-proof` only declares the `unsafe fn vouched`
+  set too. The facet crate (`typekin-facet`) contains no `unsafe`, and `typekin-proof` only declares the `unsafe fn vouched`
   builder, which nothing calls under the switch. It is no Cargo feature and changes no mode (ADR 0041).
 
 - **Where the key is taken.** Integral and its fixed-overlay entry points, the bitflag root, which forwards it to its

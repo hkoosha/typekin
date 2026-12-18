@@ -220,11 +220,11 @@ operand (decided 2026-12-14, Phase 11.4).
 - **The engine is compiled once** (revised 2026-12-17). It lives beside the `Within` subset check in the crate
   `typekin-proof` (module `within`: `closed`, `Op`, `Policy`, `Operand`, `refute_pair`), which every expansion mode
   depends on at compile time only (ADR 0041); emitted code calls it as `::typekin::proof::within::closed` (or through
-  `{rt_path}::proof`) and no expansion carries engine text. `typekin-macros` imports the same functions, so the unit
+  `{facet_path}::proof`) and no expansion carries engine text. `typekin-macros` imports the same functions, so the unit
   sweeps (`t_domain_closure.rs`, `t_domain_prover.rs`) check the code that runs in the constants. Messages stay
   byte-identical (ADR 0007). Until 2026-12-17 the engine was emitted privately into each type (`domain/within_const.rs`,
-  `__typekin_within_closed`, `__typekin_within_row`, `__typekin_within_refute_pair`), and an `rt` type imported it from
-  `typekin::rt::within`.
+  `__typekin_within_closed`, `__typekin_within_row`, `__typekin_within_refute_pair`), and a `facet` type imported it from
+  `typekin::facet::within`.
 
 - **Use.** `Maker::proven` answers yes for every question an entry covers (E29), so the operation builds through
   `_proven` (with its `debug_assert!`) through the same `slot_proven`, `core_fwd_closed` and `has_proven` as typekin's
@@ -248,7 +248,7 @@ pub struct Even(u8);
 ### Every expansion mode
 
 Closure proofs (`proven`, `prove`, `check_free`, structural `Neg`/`abs`, enumeration) need nothing at run time and only
-`typekin-proof` at compile time, so the no-runtime mode (`without = rt`), the default, and `konst = nightly` all have
+`typekin-proof` at compile time, so the inline mode (`without = external`), the default, and `konst = nightly` all have
 them (ADR 0041). The proven value and the `_proven` path are the same in each; only where a forward is placed differs.
 
 ## Evidence
@@ -542,7 +542,7 @@ budget and widening, the obligations, the U3 tokens, and the `prove` diagnostics
 over a lens domain, a domain with a hole, multiples under checked and wrapping arithmetic (`mul(3)`, `mul(4)`), the bit
 operators and `<<` on `mul(16)`, and a domain of 25 pieces; the emitted-code sweep (`test_proof_sweep.rs`) runs
 `mul(4)`, `mul(3)` and `mul(2)` under `int`, `wrapping`, `sequential`, `circular` and `delta`. Enumerated entries over
-callbacks run in `test_domain.rs` (even `u8`, odd `i8`, a `sequential`, a generic and an `rt` type),
+callbacks run in `test_domain.rs` (even `u8`, odd `i8`, a `sequential`, a generic and a `facet` type),
 `test_compile_fail.rs` (three refuted entries, a generic one where instantiated) and `test_miri.rs` (over `NonZero`
 storage).
 
@@ -677,9 +677,9 @@ call per left operand, the right operands collected once) halved it.
   checks (division by zero, `MIN / -1`, the panics of `ilog2`, `isqrt` and `next_power_of_two`) in every build let a
   proof remove those prechecks, and under `unsafe_code = allow` assume a proven divisor nonzero. With rustc's checks
   left to rustc (ADR 0009), typekin adds no such precheck, so there is nothing for a proof to remove.
-- **The enumeration engine emitted into every type, or rendered into `typekin-rt`** (`rt::within`, until 2026-12-17;
+- **The enumeration engine emitted into every type, or rendered into `typekin-facet`** (`facet::within`, until 2026-12-17;
   superseded). The same text was compiled per target, its locals needed `__` names to survive caller globs, and the
-  no-runtime output could not share it; `typekin-proof` holds one compiled copy for every mode (ADR 0026, ADR 0041).
+  inline output could not share it; `typekin-proof` holds one compiled copy for every mode (ADR 0026, ADR 0041).
 
 ## Consequences
 

@@ -21,7 +21,7 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::maker::IntegralTarget;
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_flags::Flag as _;
 use crate::zmachinery::zz_lib::{
     Failure,
@@ -940,18 +940,18 @@ impl StoragePlan {
     pub(crate) fn layout_assertions(
         &self,
         target: &TokenStream,
-        rt: Option<&Rt>,
+        facet: Option<&Facet>,
     ) -> TokenStream {
         let held = self.held();
-        if let Some(rt) = rt {
-            let assert_layout = rt.item("assert_layout");
+        if let Some(facet) = facet {
+            let assert_layout = facet.item("assert_layout");
             return quote! { #assert_layout::<#target, #held>(); };
         }
         return layout_checks(target, &held);
     }
 }
 
-/// The same checks inline and in the runtime's `const fn assert_layout`.
+/// The same checks inline and in the facet crate's `const fn assert_layout`.
 pub(crate) fn layout_checks(
     target: &TokenStream,
     held: &impl quote::ToTokens,

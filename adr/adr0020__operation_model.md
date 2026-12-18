@@ -7,7 +7,7 @@
   `settle_panic_at`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Assign`, `IntegralFlag::of_op`),
   `typekin-macros/src/integral/compute.rs` (`Maker::compute`, `Body`), `typekin-macros/src/integral/maker.rs`
   (`Maker::construction`), `typekin-macros/src/integral/conv.rs` (`Produce`), `typekin-macros/src/integral/friend.rs`
-  (`rhs_impl`, `rhs_forwards`, `rt_operand_sets`, `rt_slot_group`, `slot_dispatches`),
+  (`rhs_impl`, `rhs_forwards`, `facet_operand_sets`, `facet_slot_group`, `slot_dispatches`),
   `typekin-macros/src/integral/impls.rs` (`make_operator`, `impl_rel_friends`), `typekin-macros/examples/my_tcp.rs`,
   `typekin-macros/src/ztests/e2e/test_integral_generic.rs` (`caller_operators`), `xscript/rhs_bench/bench.py`,
   `xscript/macro_cost_bench/bench.py`; ADR 0001, ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0012, ADR 0013, ADR 0014,
@@ -86,10 +86,10 @@ Every generated operation passes through five stages, each with one owner:
 
 - **Decisions are made once.** `Maker::slot_plan(operator, slot)` makes a `SlotPlan`, memoized per `Maker`: its
   `SlotProofs` (the regular result proven, the checked result proven, `sequential`'s check proven impossible, all over
-  the accepted domain) and its `Placement`, where the body lives: `Inline` (no runtime operators), `RuntimeDefault` (the
-  runtime's body, selected by an empty marker; every saturating slot), or `RuntimeOverride` (a per-type override with
+  the accepted domain) and its `Placement`, where the body lives: `Inline` (no facet operators), `FacetDefault` (the
+  facet's body, selected by an empty marker; every saturating slot), or `FacetOverride` (a per-type override with
   the inline body, because a proof or a removed check makes the regular or the checked body the domain's). `compute`
-  reads the proofs; the `{Op}Rhs` impls, the runtime's `Unary`/`Shift` dispatch, the runtime operation selection, the
+  reads the proofs; the `{Op}Rhs` impls, the facet crate's `Unary`/`Shift` dispatch, the facet crate operation selection, the
   checked forms and the proof doc lines read the plan; none asks a proof again. Forward rows have the same three
   placements (`Maker::forward_placement`), and so does the counter (`Maker::counter_placement`). A computed result's
   constructor is a `Constructor` that names why the value is valid: `Panicking` and `Reporting` validate, `Unvalidated`
@@ -99,7 +99,7 @@ Every generated operation passes through five stages, each with one owner:
   after.
 
 - The emission order follows the tables: rows in `OPS` order, each row's slots in slot order, regular form before
-  assignment. Runtime forwards shared by a row follow its slots. See ADR 0001 for what is promised about order.
+  assignment. Facet forwards shared by a row follow its slots. See ADR 0001 for what is promised about order.
 
 ### One root configuration builds every slot
 
@@ -145,12 +145,12 @@ Every generated operation passes through five stages, each with one owner:
   `Value`, and a private trait is rejected where a public wrapper exposes that projection, while a more visible trait
   would put a less visible `Output` into a more visible interface (E0446). The trait and its impls are `const` exactly
   when the operator is.
-- **Under `with = rt` the dispatch traits are the runtime's** (ADR 0038): the wrapper is `Self` and the right-hand type
-  a parameter (`rt::{Op}Rhs<R, Token>`), since the orphan rule rejects the inline shape outside the wrapper's crate. The
-  runtime's default uses the wrapper's aspects (arithmetic, level, output). `MathSlots` and `BitSlots` select a body per
+- **Under `with = external` the dispatch traits are the facet crate's** (ADR 0038): the wrapper is `Self` and the right-hand type
+  a parameter (`facet::{Op}Rhs<R, Token>`), since the orphan rule rejects the inline shape outside the wrapper's crate. The
+  facet's default uses the wrapper's aspects (arithmetic, level, output). `MathSlots` and `BitSlots` select a body per
   operator, independently for same-type and friend slots. A proof that changes either the regular or the checked body
-  gets a concrete `rt::{Op}Rhs` override for each affected operand, never a blanket over the capability: that would
-  overlap the runtime impl and extend the proof to other types. A same-type proof says nothing about a friend.
+  gets a concrete `facet::{Op}Rhs` override for each affected operand, never a blanket over the capability: that would
+  overlap the facet impl and extend the proof to other types. A same-type proof says nothing about a friend.
 
 ### Which operands get an operator
 
@@ -159,13 +159,13 @@ Every generated operation passes through five stages, each with one owner:
   would shadow the impl's `Output` (rust-lang/rust#152409), so a `const` friend's impl instead requires
   `R: [const] Seal`.
 
-- **With runtime dispatch**, the wrapper's crate emits one covered impl per enabled binary operator with operands,
-  regardless of how many friends qualify. The runtime cannot implement a foreign trait for an arbitrary wrapper. For
+- **With facet dispatch**, the wrapper's crate emits one covered impl per enabled binary operator with operands,
+  regardless of how many friends qualify. The facet crate cannot implement a foreign trait for an arbitrary wrapper. For
   example, with paths abbreviated and `Self` output:
 
   ``` rust
-  trait __MathRhs<W: rt::Aspects>:
-      rt::ApplyAdd<W, __Token> + rt::ApplySub<W, __Token> {}
+  trait __MathRhs<W: facet::Aspects>:
+      facet::ApplyAdd<W, __Token> + facet::ApplySub<W, __Token> {}
   impl<D: Direction> __MathRhs<SeqPoint<D>> for SeqPoint<D> {}
   impl<D: Direction> __MathRhs<SeqPoint<D>> for u32 {}
 
@@ -185,9 +185,9 @@ Every generated operation passes through five stages, each with one owner:
   only as needed beside `__Token` in `const _: ()`. Each admits exactly the resolved operands for that capability,
   respecting `self_math` and `self_bit` independently, integer `Math` implying `Bit`, and pointer-width gates. Generic
   `Self` comes through friendship once. A `Make` friend alone does not qualify. Neither a hand-written operator nor a
-  token-generic runtime capability implements the local marker.
+  token-generic facet capability implements the local marker.
 
-  A `where W: SubRhs<Self, Token>` clause on the marker would not be implied at its use sites. Instead the runtime
+  A `where W: SubRhs<Self, Token>` clause on the marker would not be implied at its use sites. Instead the facet
   provides `ApplySub<W, Token>` on the operand, a supertrait that forwards to `W`'s `SubRhs` (ADR 0038). The marker
   lists only enabled rows, with `[const]` supertraits under nightly constness. The runtime checks the dispatch output
   against the wrapper's level and production policy. Each operator still writes `type Output` explicitly, including
@@ -201,22 +201,22 @@ Every generated operation passes through five stages, each with one owner:
   local operand can likewise add `Sub<Local>` and `SubAssign<Local>` for the provider's wrapper.
   **Open operand families are not supported beside the covered impl** (see Evidence).
 
-- This rule applies to runtime-dispatched integer, float and bitflag value operators. `saturating` under `checked` stays
+- This rule applies to facet-dispatched integer, float and bitflag value operators. `saturating` under `checked` stays
   inline (ADR 0038). Shifts by `u32` and unary operators retain their own concrete impls, calling `Shift` or `Unary`
-  where the runtime supplies the body.
+  where the facet crate supplies the body.
 
 - **Comparisons stay concrete**: each `Rel` friend `R` gets its own `PartialEq<R>` and `PartialOrd<R>`
-  (`impl_rel_friends`). A blanket would restrict caller impls; under `rt` the `PartialOrd` bodies forward to the
-  runtime's `Compare` (ADR 0038). A friend type that names the wrapper's generic parameters (a generic wrapper comparing
-  with itself) bounds its impls on `R: Seal + Copy` (`[const] Seal` where they are `const`, the runtime's seal under
-  `rt`), so they exist where those hold. A concrete friend's impls are bounded on `R: Copy` alone: the bound names no
+  (`impl_rel_friends`). A blanket would restrict caller impls; under `external` the `PartialOrd` bodies forward to the
+  facet's `Compare` (ADR 0038). A friend type that names the wrapper's generic parameters (a generic wrapper comparing
+  with itself) bounds its impls on `R: Seal + Copy` (`[const] Seal` where they are `const`, the facet crate's seal under
+  `facet`), so they exist where those hold. A concrete friend's impls are bounded on `R: Copy` alone: the bound names no
   parameter, and for a friend without `Copy` it is false, so the impl is ill-formed and rustc reports only the missing
   `Copy` (beside `assert_copy`'s, ADR 0024) instead of also borrow-checking the body's `*__rhs` ("cannot move out of a
   shared reference"). Its seal bound would hold or fail with the seal impl, so it is left out. What `Rel` means, its
   `Copy` requirement, and the primitive comparing on the left are ADR 0024; same-type comparison is ADR 0019.
 
 - A bitflag enum's own bit operators with its root `Bit` friends (`impl<T: FlagBit + FlagSeal> BitAnd<T> for MyFlag`;
-  under `rt`, `T: rt::Bit<V, Token>` with the root's own token) keep their separate blanket impl (ADR 0028).
+  under `external`, `T: facet::Bit<V, Token>` with the root's own token) keep their separate blanket impl (ADR 0028).
 
 ### `produce`
 
@@ -254,25 +254,25 @@ Every generated operation passes through five stages, each with one owner:
 ### Addition on each backend
 
 The record of `+`, `+=`, and `checked_add` the slot plan was cut over against (2026-12-15), read from rustc's expansion
-of these declarations and pinned by `typekin-macros/src/ztests/e2e/test_rt_paired.rs`, which compares the results and
-errors of the inline and `rt` twins. `Bonus` is `domain = ..=10`; the `rt` twin of each type adds `with = rt`.
+of these declarations and pinned by `typekin-macros/src/ztests/e2e/test_facet_paired.rs`, which compares the results and
+errors of the inline and `facet` twins. `Bonus` is `domain = ..=10`; the `facet` twin of each type adds `with = external`.
 
 - `domain = ..=100, friend = _(Bonus) -> Math`. Inline: `Add<Total>`, `Add<Bonus>`, and `Add<u8>`, output `Total`, a
   validated body that panics with `Total: value not in ..=100`, `AddAssign` for each right-hand type, and an inherent
-  `checked_add` returning `Option<Total>`. `rt`: one covered `Add<__T>` over `rt::AddRhs<__T, Token>` and
-  `AddAssign<__T>`, the runtime's default body (`Placement::RuntimeDefault`) with the same panic, and `checked_add` as
-  the runtime's trait method, returning the same `Option`.
+  `checked_add` returning `Option<Total>`. `facet`: one covered `Add<__T>` over `facet::AddRhs<__T, Token>` and
+  `AddAssign<__T>`, the facet crate's default body (`Placement::FacetDefault`) with the same panic, and `checked_add` as
+  the facet crate's trait method, returning the same `Option`.
 - `overlay = checked, domain = 1..=100`. Inline: `Add<Score>` and `Add<u8>`, output `Result<Score, Option<u8>>`
   (`Err(Some(v))` for an invalid result, `Err(None)` for none), no `AddAssign` (it would have to panic), and
-  `checked_add` returning `Option<Score>`. `rt`: the covered `Add<__T>` with the same `Result`, the level `Reports`, no
+  `checked_add` returning `Option<Score>`. `facet`: the covered `Add<__T>` with the same `Result`, the level `Reports`, no
   `AddAssign`.
 - `domain = 1..=100, produce = u8`. Both: output `u8`, the raw result, never validated as `Self`; no `AddAssign` (the
   output is not `Self`); `checked_add` returning `Option<u8>`.
-- `domain = ..=127, prove = [add]`. Inline: output `Self`, built through `_proven` (`Constructor::Proven`). `rt`: the
-  covered `Add<__T>` with an override per declared right-hand type (`Placement::RuntimeOverride`).
+- `domain = ..=127, prove = [add]`. Inline: output `Self`, built through `_proven` (`Constructor::Proven`). `facet`: the
+  covered `Add<__T>` with an override per declared right-hand type (`Placement::FacetOverride`).
 
-The intentionally different surfaces: an `rt` type has one covered operator impl (ADR 0038, Consequences) and its
-`checked_add` is the runtime's trait method, which the prelude brings into scope; results, errors, and panics agree.
+The intentionally different surfaces: a `facet` type has one covered operator impl (ADR 0038, Consequences) and its
+`checked_add` is the facet crate's trait method, which the prelude brings into scope; results, errors, and panics agree.
 
 ### Limits of covered impls
 
@@ -280,11 +280,11 @@ In separate compiler probes on stable 1.100.1 and nightly 1.102.0 (`a27f10be2`),
 `impl<D: Direction> Sub<D> for W<D>` or `impl<D: Direction, E: Extra> Sub<E> for W<D>` beside concrete `Sub<W<D>>` and
 `Sub<u32>` impls when the generated operands did not satisfy those bounds. Both conflicted with a covered `Sub<R>`
 (E0119), even with the local marker and the dispatch output equality. Wrapping `R` in another local type avoided the
-first conflict, not the second: `E` can be open even on a non-generic wrapper. We accept that restriction for runtime
+first conflict, not the second: `E` can be open even on a non-generic wrapper. We accept that restriction for facet
 dispatch in exchange for a fixed number of operator impls as friends are added. Use inline operators where
 caller-defined open families must coexist with generated operands.
 
-On the default `u32` workload of `xscript/rhs_bench/bench.py --rt`, the expansion has 21 `core::ops` impls instead of
+On the default `u32` workload of `xscript/rhs_bench/bench.py --facet`, the expansion has 21 `core::ops` impls instead of
 37: eight binary operators and eight assignments, four shift forms, and `Not`. It adds two local eligibility traits with
 four impls. The four group impls replace 16 slot impls; each group still names its choice per operation. See ADR 0038
 for whole-expansion measurements, including those selections.
@@ -342,7 +342,7 @@ introduced the concrete impls, operators and comparisons:
 Wall times of three runs on one workstation vary by a few percent; the line counts are exact. The initial move to
 concrete impls cost about 85 lines and no measurable compile time for a default wrapper, up to about 10% more lines and
 4–9% more compile time with several `Math` friends or a generic wrapper, and no runtime cost. These figures compare the
-original blanket with concrete operators and comparisons, not the covered runtime impls.
+original blanket with concrete operators and comparisons, not the covered facet impls.
 
 ### Friend slots without a friend
 
@@ -417,14 +417,14 @@ lines) 107,801 → 94,201. A default integer or bitflag, whose primitive holds `
 - A caller's own concrete `Op<Other>`, `OpAssign<Other>`, `PartialEq<Other>`, and `PartialOrd<Other>` can coexist with
   generated impls, also on a generic wrapper (`test_integral_generic::caller_operators`): typekin generates
   `point - point → offset` while the caller writes `point ± offset` (`examples/my_tcp.rs`, `examples/my_sequence.rs`).
-  An open `Op<E>` or `OpAssign<E>` can conflict with runtime dispatch even when `E` has a user-defined bound.
+  An open `Op<E>` or `OpAssign<E>` can conflict with facet dispatch even when `E` has a user-defined bound.
 - A hand-written operator alone gets no generated `checked_op`, `OpAssign`, `const` impl, `Result` form, or closure
   proof; the caller writes what they need. The checked method requires separate dispatch (ADR 0021).
 - Dimensional arithmetic (`Current * Voltage = Power`) has no declarative form. Hand-written impls widen and scale
   correctly; a declarative design would be a separate feature (output-typed relations computing in the output's
   primitive).
-- Inline, a wrong operand is reported as a missing `Op<R>` impl. With runtime dispatch, diagnostics and rustdoc may show
-  the local eligibility and runtime dispatch bounds; users neither import nor implement the local traits.
+- Inline, a wrong operand is reported as a missing `Op<R>` impl. With facet dispatch, diagnostics and rustdoc may show
+  the local eligibility and facet dispatch bounds; users neither import nor implement the local traits.
 - Two declared friend types that can unify (`Foo<D>` and `Foo<u8>`) overlap in the concrete impls or the local
   eligibility impls; their seal impls already do.
 - A generated assignment requires its operator: the overlay that removes `^` removes `^=`, and `+=` without `+` is not

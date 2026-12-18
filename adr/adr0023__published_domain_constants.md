@@ -5,7 +5,7 @@
 - Date: 2026-11-29 (revised 2026-12-12; 2026-12-17: `MIN`, `MAX`, `DOMAIN` move into the published domain, `Bounded` and
   the `domain_consts` flag removed)
 - Related: `typekin-macros/src/integral/items.rs` (`extremes`), `typekin-macros/src/integral/float.rs` (`float_bounds`),
-  `typekin-macros/src/domain/float.rs` (`ResolvedFloatDomain::extremes`), `typekin-macros/src/zmachinery/rt/base.rs`
+  `typekin-macros/src/domain/float.rs` (`ResolvedFloatDomain::extremes`), `typekin-macros/src/zmachinery/facet/base.rs`
   (`DomainConsts`), `typekin-macros/src/bitflag.rs` (`check_domain_consts`),
   `typekin-macros/src/ztests/e2e/test_domain_consts.rs`; ADR 0001, ADR 0002, ADR 0003, ADR 0004, ADR 0006, ADR 0007, ADR
   0010, ADR 0011, ADR 0012, ADR 0014, ADR 0022, ADR 0026, ADR 0027, ADR 0028, ADR 0029, ADR 0038, ADR 0041
@@ -17,7 +17,7 @@ holds, and keeps a const assertion to catch the two drifting apart. Typekin know
 most domains, its smallest and largest member at expansion: `FIRST` (ADR 0014) already publishes the lowest valid value
 of a counter from the validation's `Within` form (ADR 0026), per pointer width (ADR 0003), built without validation.
 
-Until 2026-12-17 these facts were three inherent constants (`MIN`, `MAX`, `DOMAIN`) plus the runtime's `Bounded` trait
+Until 2026-12-17 these facts were three inherent constants (`MIN`, `MAX`, `DOMAIN`) plus the facet crate's `Bounded` trait
 for generic code. Every type now publishes one domain value through its kind's trait in `typekin-proof` (`IntKin`,
 `FloatKin`; ADR 0026), in every expansion mode (ADR 0041); the extremes are facts about that domain and live in it.
 
@@ -54,14 +54,14 @@ const TEXT: &str = Port::DOMAIN.text().unwrap();    // "1..=1023"
     are the raw type's extremes (an integer's `MIN`/`MAX`, a float's infinities). They return `T` by value and need
     `T: Copy` on those two accessors only, which every integer and float type is (ADR 0019: no flag turns it off).
   - One domain per group of pointer widths where they differ (ADR 0003), as for the form.
-- **Every expansion mode** publishes them (ADR 0041): the domain needs only `typekin-proof`, never `typekin-rt`.
+- **Every expansion mode** publishes them (ADR 0041): the domain needs only `typekin-proof`, never `typekin-facet`.
 - **No flag.** The domain carries the extremes and text whenever typekin can compute them; it is always published, since
   proofs read it. `with = domain_consts` and `without = domain_consts` are unknown flags. `min()` and `max()` are both
   `Some` or both `None`, and `text()` is never `Some` without them: a type with a domain has all three or none, a type
   without one has the extremes or neither.
-- **One owner.** `rt::base::DomainConsts` holds the domain text (where there is a domain) and the least and greatest
+- **One owner.** `facet::base::DomainConsts` holds the domain text (where there is a domain) and the least and greatest
   value per group of pointer widths; integral and float build it once, and the `with_extremes` call is written from its
-  tokens. Nothing else writes them: no inherent constant, no runtime trait.
+  tokens. Nothing else writes them: no inherent constant, no facet trait.
 
 ### Integers
 
@@ -122,9 +122,9 @@ the marker fields.
 
 ## Rejected alternatives
 
-- **Inherent `MIN`/`MAX`/`DOMAIN` and the runtime's `Bounded` trait** (implemented 2026-11-29 to 2026-12-17;
+- **Inherent `MIN`/`MAX`/`DOMAIN` and the facet crate's `Bounded` trait** (implemented 2026-11-29 to 2026-12-17;
   superseded). Three names on every type, colliding with user items and bitflag variants; generic code reached them only
-  through `Bounded` under the runtime and only on types with a domain. The published domain already carries the facts in
+  through `Bounded` under the facet crate and only on types with a domain. The published domain already carries the facts in
   every mode and is bound to the type by its trait (ADR 0026), so the extremes became its accessors.
 - **Keeping inherent `MIN`/`MAX`/`DOMAIN` where found, beside the domain's `Option` accessors.** The same fact published
   twice, under two names that can drift in documentation and review; `const { T::DOMAIN.min().unwrap() }` already turns
@@ -158,6 +158,6 @@ the marker fields.
   consumer's `const { T::DOMAIN.min().unwrap() }` fails to compile there.
 - `with = domain_consts` and `without = domain_consts` are unknown flags.
 - Code that wrote `Port::MIN` writes `Port::DOMAIN.min().unwrap()` (or the fully qualified trait path); generic code
-  bounds on `IntKin`/`FloatKin` instead of `Bounded`, which leaves the runtime (ADR 0038). No compatibility aliases
+  bounds on `IntKin`/`FloatKin` instead of `Bounded`, which leaves the facet crate (ADR 0038). No compatibility aliases
   (AGENTS.md).
 - User items named `MIN`, `MAX`, or `DOMAIN` on a typekin type no longer conflict.

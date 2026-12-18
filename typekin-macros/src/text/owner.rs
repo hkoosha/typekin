@@ -7,7 +7,7 @@ use proc_macro2::TokenStream;
 use syn::Type;
 
 use crate::text::methods::TextGroup;
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_lib::Konsts;
 use crate::zmachinery::zz_quote::quote;
 
@@ -167,9 +167,9 @@ impl TextOwner {
     /// The typed storage tag in a `TextDomain`, also used in patterns.
     pub(crate) fn tag(
         self,
-        rt: Option<&Rt>,
+        facet: Option<&Facet>,
     ) -> TokenStream {
-        let owner = Rt::proof(rt, "TextOwner");
+        let owner = Facet::proof(facet, "TextOwner");
         return match self {
             Self::String => quote! { #owner::String },
             Self::BoxStr => quote! { #owner::BoxStr },
@@ -237,7 +237,7 @@ impl TextOwner {
             | Konsts::Text
             | Konsts::Friendship
             | Konsts::Default
-            | Konsts::Rt => row.const_move != ConstMove::Never,
+            | Konsts::Facet => row.const_move != ConstMove::Never,
             _ => true,
         };
     }

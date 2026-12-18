@@ -79,7 +79,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   core's `TryFrom<Error = Infallible>` for its pair, so the user cannot write a fallible one there (as with ADR 0024's
   friends); `without = into` frees the pair. There is no ingress `TryFrom<P> for Self`; `try_make` is that API.
 - **One lossless cast per target.** Inline, `From<W> for P` calls the wrapper's inherent `const fn into_*`. With
-  `with = rt`, `From<W> for P` does the cast instead. The same per-width selection supplies `Typekin::Conversions`, a
+  `with = external`, `From<W> for P` does the cast instead. The same per-width selection supplies `Typekin::Conversions`, a
   single descriptor for all lossless targets (ADR 0038). For example, `IntoU64: Typekin + Into<u64>` supplies `into_u64`
   by calling `Into::<u64>::into(self)`, which core forwards to `u64::from`. A user-written conversion alone does not opt
   into the name. This selection is independent of `try_into`: `limit` keeps its lossless methods and bitflag values get
@@ -90,7 +90,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   them, ADR 0006; callbacks only reject more). `domain = 0..=9` on `u128` converts into `u8`, `i8` and `f32`. A visible
   field, or a domain without a form, keeps the raw type's conversions.
 - **The other targets are fallible**: `try_into_*` and `TryFrom`, with `Error = ()` (ADR 0007), their bodies in
-  `cast.rs` (round trip, sign, `2^bits` bounds per pointer width), shared with the runtime's `TryIntoPrim` (ADR 0038).
+  `cast.rs` (round trip, sign, `2^bits` bounds per pointer width), shared with the facet crate's `TryIntoPrim` (ADR 0038).
   Float↔integer exactness is ADR 0004.
 - `From<Self> for u8` makes core's blanket `TryFrom` and `TryInto` apply, so overlays without fallible conversions
   (`limit`, ADR 0014) still have them for their lossless targets.
@@ -131,7 +131,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 - **Bit-part accessors** (flag `bit_access`; unsigned reprs only): the parts `byte{i}`, `word{i}`, `dword{i}`,
   `qword{i}`, numbered least-significant first, endian-independent, each behind the pointer widths that have it for
   `usize`. A part as wide as the repr (`byte0` on `u8`) is kept. Like `raw()`, these stay inherent `const fn`s on stable
-  even with `with = rt`, without a prelude import. The block is emitted only when it has a part:
+  even with `with = external`, without a prelude import. The block is emitted only when it has a part:
 
   ``` rust
   let it = My32::make(0xa1_b2_c3_d4);
@@ -185,7 +185,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
   turning `try_make` off took the literal macro and the `Within` table check with it.
 - **A restricted `raw` (`raw = pub(crate) | … | None`).** A crate-private `raw` serves same-crate consumers only, a
   consumer cannot see the setting to report it (rustc's privacy error instead), and every other way the value leaves the
-  type (`core_*` forwards, conversions, formatting, Serde, the runtime's `Typekin::raw`) would need the same
+  type (`core_*` forwards, conversions, formatting, Serde, the facet crate's `Typekin::raw`) would need the same
   restriction. Hiding the number is not what a wrapper is for.
 - **One `core_int` flag for every integer forward** (on by default). Replaced by the groups (2026-12-12): one flag put
   all 107 rows on every default integer, 43 of them `wrapping_*`, `saturating_*`, `overflowing_*`, and `strict_*` forms
@@ -203,7 +203,7 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
     contexts on stable. A trait method is `const`-callable only on nightly (`const_trait_impl`, `const_convert`); an
     inherent `const fn` is the only stable way;
   - for a text, `Into` consumes the owner, while `raw()` lends `&str`.
-- **The runtime's `Typekin::raw`** (`<Src as Typekin>::raw(x)`). It exists only under `with = rt`, and the runtime is
+- **The facet crate's `Typekin::raw`** (`<Src as Typekin>::raw(x)`). It exists only under `with = external`, and the facet crate is
   never a required dependency (ADR 0038), so proofs cannot rely on it; it is also a trait method, `const`-callable only
   on nightly.
 - **Accepting an empty domain with the normal return types** (every construction rejected at run time). Implemented
@@ -212,9 +212,9 @@ are ADR 0020 and ADR 0021; same-type trait impls are ADR 0019.
 ## Consequences
 
 - Chains with a forbidden intermediate panic even when the final value is valid; use `map`/`try_map`.
-- With `with = rt`, import `typekin::rt::prelude::*` (or the target trait) for `x.into_u64()` and its siblings.
-  `u64::from(x)` and `x.into()` need no runtime import. The named lossless conversions are no longer `const` on stable
-  in this mode; use `konst = nightly` with `rt_nightly` for constant calls. `raw()` and bit-part access are unaffected.
+- With `with = external`, import `typekin::facet::prelude::*` (or the target trait) for `x.into_u64()` and its siblings.
+  `u64::from(x)` and `x.into()` need no facet import. The named lossless conversions are no longer `const` on stable
+  in this mode; use `konst = nightly` with `facet_nightly` for constant calls. `raw()` and bit-part access are unaffected.
 - Validation costs a check on every operator, in every build (ADR 0009); README "The Catch" shows a validator that
   compiles to a no-op outside debug builds where the invariant is a development-time diagnostic.
 - Every wrapper exposes its value; there is no opaque wrapper. A type that must not reveal its number is not a typekin

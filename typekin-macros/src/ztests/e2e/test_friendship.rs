@@ -393,7 +393,7 @@ mod pointer_width_64 {
         }
         impl<T> Probe<()> for T {}
         impl<T, Token> Probe<(Token,)> for T where
-            T: typekin::rt::TryMake<crate::fx_rt::Plain, Token>
+            T: typekin::facet::TryMake<crate::fx_facet::Plain, Token>
         {
         }
         let _ = <usize as Probe<_>>::probe;

@@ -22,7 +22,7 @@ use crate::integral::flags::{
 };
 use crate::integral::maker::Maker;
 use crate::integral::proof::Proving;
-use crate::zmachinery::rt::rows::{
+use crate::zmachinery::facet::rows::{
     CORE_ALIASES,
     CoreOps,
     CoreSlot,
@@ -78,7 +78,7 @@ const FORWARDS: [Table; 10] = [
 ];
 
 /// Where a generated function is written: an inherent function, or under
-/// `rt` the override of a runtime trait's default method, whose impl
+/// `external` the override of a facet trait's default method, whose impl
 /// decides its visibility and constness.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Site {
@@ -114,7 +114,7 @@ pub(crate) struct OptionHelpers {
 }
 
 /// A section of emitted methods or impls, recording its helper calls as it
-/// writes them. Runtime defaults emit no body and record no calls.
+/// writes them. Facet defaults emit no body and record no calls.
 pub(crate) struct CheckedItems<'a> {
     pub(crate) tokens: TokenStream,
     pub(crate) helpers: &'a mut OptionHelpers,
@@ -573,17 +573,17 @@ impl Maker {
         };
     }
 
-    /// Bundle the runtime's default map, forward and conversion impls.
+    /// Bundle the facet crate's default map, forward and conversion impls.
     /// A trait with even one proven override keeps its own impl instead.
-    pub(crate) fn make_rt_forwards(
+    pub(crate) fn make_facet_forwards(
         &self,
         helpers: &mut OptionHelpers,
     ) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt.as_ref()
+        let Some(facet) = self.ctx.cfg.facet.as_ref()
         else {
             return TokenStream::new();
         };
-        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
+        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let mut stream = TokenStream::new();
         let mut ops = CoreOps::default();
         let map = self.ctx.cfg.flags.has(IntegralFlag::Map);
@@ -594,17 +594,17 @@ impl Maker {
                     continue;
                 }
                 CoreSlot::Map => {
-                    *enabled = map && self.rt_map();
+                    *enabled = map && self.facet_map();
                     continue;
                 }
                 CoreSlot::TryIntoPrim => {
-                    if !self.ctx.cfg.rt_conversions() {
+                    if !self.ctx.cfg.facet_conversions() {
                         continue;
                     }
-                    (is_konst, self.rt_conversion_overrides())
+                    (is_konst, self.facet_conversion_overrides())
                 }
                 CoreSlot::Forward(it, wrapper) => {
-                    let Some(flag) = self.ctx.cfg.rt_forwards(wrapper.table)
+                    let Some(flag) = self.ctx.cfg.facet_forwards(wrapper.table)
                     else {
                         continue;
                     };
@@ -621,8 +621,8 @@ impl Maker {
                             row,
                             Site::Trait,
                         );
-                        if placement == Placement::RuntimeOverride {
-                            self.rt_overrides(row, flag, &mut overrides);
+                        if placement == Placement::FacetOverride {
+                            self.facet_overrides(row, flag, &mut overrides);
                         }
                     }
                     (is_konst && it.konst, overrides.tokens)
@@ -632,7 +632,7 @@ impl Maker {
             if !*enabled {
                 self.append_trait(
                     konst,
-                    rt.item(slot.name()),
+                    facet.item(slot.name()),
                     overrides,
                     &mut stream,
                 );
@@ -641,16 +641,16 @@ impl Maker {
         if ops != CoreOps::default() {
             let selection = match CORE_ALIASES.iter().find(|(_, it)| *it == ops)
             {
-                Some((name, _)) => rt.item(name),
+                Some((name, _)) => facet.item(name),
                 None => {
-                    let core = rt.item("CoreOps");
+                    let core = facet.item("CoreOps");
                     let flags = ops.0;
                     quote! { #core<#(#flags),*> }
                 }
             };
             self.append_trait(
                 false,
-                rt.item("TypekinCore"),
+                facet.item("TypekinCore"),
                 quote! { type Operations = #selection; },
                 &mut stream,
             );
@@ -659,8 +659,8 @@ impl Maker {
     }
 
     /// An inherent forward and its checked twin stay inline if the group
-    /// has no runtime impl, the row requires `with = nightly`, or a move
-    /// would cost constness. The runtime trait still serves generic code:
+    /// has no facet impl, the row requires `with = nightly`, or a move
+    /// would cost constness. The facet trait still serves generic code:
     /// proofs and domain-decided float queries override its defaults.
     pub(crate) fn forward_placement(
         &self,
@@ -670,14 +670,14 @@ impl Maker {
     ) -> Placement {
         let cfg = &self.ctx.cfg;
         if site == Site::Inherent {
-            if cfg.rt_forwards(table).is_none()
+            if cfg.facet_forwards(table).is_none()
                 || matches!(row.when.gate, Gate::Nightly)
             {
                 return Placement::Inline;
             }
             // Only `read` beside callbacks can distinguish a validating
             // body from a read. Avoid asking for a proof otherwise.
-            if !cfg.const_runtime()
+            if !cfg.const_facet()
                 && (self.fwd_konst(row, true)
                     || (self.fwd_konst(row, false)
                         && !self.forward_fails(row, cfg.wide.panic_at)))
@@ -687,9 +687,9 @@ impl Maker {
         }
         else if self.forward_closed(row) || self.decided_query(row).is_some()
         {
-            return Placement::RuntimeOverride;
+            return Placement::FacetOverride;
         }
-        return Placement::RuntimeDefault;
+        return Placement::FacetDefault;
     }
 
     /// Whether validation exists and `row` is closed over the accepted
@@ -702,10 +702,10 @@ impl Maker {
             && self.core_fwd_closed(row, Proving::Accepted);
     }
 
-    /// The overrides of `row`'s method, a `RuntimeOverride`
+    /// The overrides of `row`'s method, a `FacetOverride`
     /// (`forward_placement`), and of its checked form where the row is
     /// closed.
-    fn rt_overrides(
+    fn facet_overrides(
         &self,
         row: &CoreFwd,
         flag: IntegralFlag,

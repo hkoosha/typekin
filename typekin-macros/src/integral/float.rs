@@ -39,9 +39,9 @@ use crate::integral::flags::{
 };
 use crate::integral::maker::Maker;
 use crate::integral::within::WithinProof;
-use crate::zmachinery::rt::base::{
+use crate::zmachinery::facet::base::{
     DomainConsts,
-    Rt,
+    Facet,
 };
 use crate::zmachinery::zz_forward::{
     CoreFwd,
@@ -172,7 +172,7 @@ impl Maker {
     }
 
     fn float_kind_tokens(&self) -> TokenStream {
-        let kind = Rt::proof(self.ctx.cfg.rt.as_ref(), "FloatKind");
+        let kind = Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatKind");
         return match self.float_kind() {
             FloatKind::F32 => quote! { #kind::F32 },
             FloatKind::F64 => quote! { #kind::F64 },
@@ -185,7 +185,7 @@ impl Maker {
         &self,
         form: &FloatForm,
     ) -> TokenStream {
-        let ty = Rt::proof(self.ctx.cfg.rt.as_ref(), "FloatForm");
+        let ty = Facet::proof(self.ctx.cfg.facet.as_ref(), "FloatForm");
         let kind = self.float_kind_tokens();
         let FloatForm {
             intervals,
@@ -242,8 +242,8 @@ impl Maker {
         extremes: Option<&DomainConsts>,
     ) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        let kin = Rt::proof(cfg.rt.as_ref(), "FloatKin");
-        let domain = Rt::proof(cfg.rt.as_ref(), "FloatDomain");
+        let kin = Facet::proof(cfg.facet.as_ref(), "FloatKin");
+        let domain = Facet::proof(cfg.facet.as_ref(), "FloatDomain");
         let kind = self.float_kind_tokens();
         let shape = self.float_source_shape();
         let extremes = extremes.map(|it| it.builder(Width::ALL[0]));
@@ -344,7 +344,7 @@ impl Maker {
         &self,
         friend: &Friend,
     ) -> TokenStream {
-        let implied = Rt::proof(self.ctx.cfg.rt.as_ref(), "implied");
+        let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
         let path = friend.domain_source_path();
         return quote! { <#path as #implied::Source<_>>::DOMAIN };
     }
@@ -364,7 +364,7 @@ impl Maker {
         friend: &Friend,
     ) -> TokenStream {
         if let Some(Num::Int(primitive)) = friend.domain_primitive() {
-            let implied = Rt::proof(self.ctx.cfg.rt.as_ref(), "implied");
+            let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
             let source = self.int_within_source(friend, Some(primitive));
             return quote! {
                 let __source = &#implied::SourceDomain::Int(#source);
@@ -388,7 +388,7 @@ impl Maker {
         let source = self.float_proof_source(friend);
         let kind = self.float_kind_tokens();
         let head = self.float_within_head(friend);
-        let implied = Rt::proof(self.ctx.cfg.rt.as_ref(), "implied");
+        let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
         let target = match self.float_form() {
             Ok(None) => quote! { #implied::FloatSet::full(#kind) },
             Ok(Some(form)) => {
@@ -449,7 +449,7 @@ impl Maker {
             friend.spelled(),
             self.target.ident.unraw(),
         );
-        let implied = Rt::proof(self.ctx.cfg.rt.as_ref(), "implied");
+        let implied = Facet::proof(self.ctx.cfg.facet.as_ref(), "implied");
         let validation = &self.ctx.cfg.validation;
         let callbacks = validation.callbacks.iter().map(|_| quote! { false });
         let checks = validation

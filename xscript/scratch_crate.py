@@ -59,7 +59,7 @@ def write(
     rewritten only when they change, so cargo reuses its results."""
     directory = SCRATCH / name
     dependencies = 'serde = { version = "1", default-features = false, features = ["alloc", "derive"] }\n'
-    features = '["rt_std", "rt_serde"]' if serde else '["rt_std"]'
+    features = '["facet_std", "facet_serde"]' if serde else '["facet_std"]'
     manifest = f"""[package]
 name = "{name}"
 version = "0.0.0"

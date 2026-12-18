@@ -12,7 +12,7 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
-# Const trait methods for the runtime's nightly mode.
+# Const trait methods for the facet crate's nightly mode.
 nightly = []
 
 [lints]

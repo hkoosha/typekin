@@ -140,7 +140,7 @@ pub(crate) struct DefaultOrPanicShort(String);
 pub(crate) struct DefaultOrPanicSlug(String);
 
 /// `konst = nightly`: a `const impl Default`.
-#[typekin::text(konst = nightly, without = rt)]
+#[typekin::text(konst = nightly, without = external)]
 #[derive(Default)]
 pub(crate) struct NightlyDefaultText(String);
 
@@ -150,7 +150,7 @@ pub(crate) const NIGHTLY_DEFAULT_TEXT: NightlyDefaultText =
 /// `konst = nightly`: the callback of `default_or_panic` runs in a constant.
 #[typekin::text(
     konst = nightly,
-    without = rt,
+    without = external,
     valid = is_short,
     with = default_or_panic,
 )]
@@ -274,7 +274,7 @@ pub(crate) struct NoTraitsText(String);
 #[typekin::text(konst = stable)]
 pub(crate) struct StableKonstText(String);
 
-#[typekin::text(konst = nightly, without = rt)]
+#[typekin::text(konst = nightly, without = external)]
 pub(crate) struct NightlyKonstText(String);
 
 // =============================================================================

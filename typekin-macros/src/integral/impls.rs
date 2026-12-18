@@ -29,11 +29,11 @@ use crate::integral::forward::{
 use crate::integral::items::Miss;
 use crate::integral::maker::Maker;
 use crate::integral::overlay::Slot;
-use crate::zmachinery::rt::base::{
+use crate::zmachinery::facet::base::{
     BaseParts,
     Conversions,
 };
-use crate::zmachinery::rt::rows::MathOps;
+use crate::zmachinery::facet::rows::MathOps;
 use crate::zmachinery::zz_friend::{
     Capability,
     assert_copy,
@@ -81,7 +81,7 @@ struct SlotForms {
     assign: Option<SlotForm>,
 }
 
-/// The public forwards of a binary operator. Runtime slots share an output
+/// The public forwards of a binary operator. Facet slots share an output
 /// and assignment policy, but may differ in panic paths and proofs.
 pub(crate) struct RhsForms {
     pub(crate) output: TokenStream,
@@ -104,7 +104,7 @@ const FMT_TRAITS: [(IntegralFlag, &str); 5] = [
 type Gated = (TokenStream, TokenStream);
 
 /// The targets where a float's `PartialOrd` methods stay written out
-/// rather than derived or forwarded to the runtime (ADR 0019). Core's
+/// rather than derived or forwarded to the facet crate (ADR 0019). Core's
 /// default `ge` goes through `partial_cmp`, which LLVM does not fold back
 /// into one comparison for floats on AArch64 and ARM at opt-levels 1, s,
 /// and z (3 against 8 instructions on AArch64, 5 against 11 on ARMv7).
@@ -423,12 +423,12 @@ impl Maker {
             }
             None => quote! { () },
         };
-        let body = match self.ctx.cfg.rt.as_ref() {
-            // `rt::parse` erases the construction error through `Option`.
+        let body = match self.ctx.cfg.facet.as_ref() {
+            // `facet::parse` erases the construction error through `Option`.
             // For validated input the extra branch survives optimization
             // even at O3 (asm_case_error). Emit the single validation here.
-            Some(rt) if !self.ctx.cfg.validation.has_validation() => {
-                let parse = rt.item("parse");
+            Some(facet) if !self.ctx.cfg.validation.has_validation() => {
+                let parse = facet.item("parse");
                 quote! { return #parse::<Self>(__source).ok_or(#error); }
             }
             _ => {
@@ -470,7 +470,7 @@ impl Maker {
 
     /// `Serialize` as the raw value; `Deserialize` reads the raw value and
     /// validates it, rejecting with the type's `Value` message and the value.
-    /// Under `rt`, both bodies are the runtime's (`rt::serde`).
+    /// Under `external`, both bodies are the facet crate's (`facet::serde`).
     pub(crate) fn make_serde(&self) -> TokenStream {
         if !self.ctx.cfg.flags.has(IntegralFlag::Serde) {
             return TokenStream::new();
@@ -481,9 +481,9 @@ impl Maker {
         let serializer = generated("__S");
         let deserializer = generated("__D");
         let de = lifetime("__de");
-        let (serialized, deserialized) = match self.ctx.cfg.rt.as_ref() {
-            Some(rt) => {
-                let serde = rt.item("serde");
+        let (serialized, deserialized) = match self.ctx.cfg.facet.as_ref() {
+            Some(facet) => {
+                let serde = facet.item("serde");
                 (
                     quote! { return #serde::serialize_raw(self, __serializer); },
                     quote! { return #serde::deserialize_raw(__deserializer); },
@@ -531,11 +531,11 @@ impl Maker {
                 #serialized
             }
         };
-        // Under `rt`, the body is a call that panics nowhere generated.
+        // Under `external`, the body is a call that panics nowhere generated.
         let track_caller = self
             .ctx
             .cfg
-            .rt
+            .facet
             .as_ref()
             .is_none()
             .then(|| self.track_write())
@@ -594,13 +594,13 @@ impl Maker {
             return TokenStream::new();
         }
 
-        // The runtime's lossless extensions call `Into` (through `From`);
+        // The facet crate's lossless extensions call `Into` (through `From`);
         // for fallible conversions `TryFrom` calls `TryIntoPrim` instead.
-        let rt = self.ctx.cfg.rt.as_ref().filter(|_| {
-            return safe || self.ctx.cfg.rt_conversions();
+        let facet = self.ctx.cfg.facet.as_ref().filter(|_| {
+            return safe || self.ctx.cfg.facet_conversions();
         });
-        let is_konst = match rt {
-            Some(_) => self.ctx.cfg.konst_for(&[Konsts::Rt]),
+        let is_konst = match facet {
+            Some(_) => self.ctx.cfg.konst_for(&[Konsts::Facet]),
             None => self.ctx.cfg.konst_for(&konsts),
         };
         // `Self` is the primitive in these impls.
@@ -612,13 +612,13 @@ impl Maker {
             true => quote! { ::core::convert::From<#ty> },
             false => quote! { ::core::convert::TryFrom<#ty> },
         };
-        let provider = match rt {
-            Some(rt) if !safe => rt.item("TryIntoPrim"),
+        let provider = match facet {
+            Some(facet) if !safe => facet.item("TryIntoPrim"),
             _ => quote! { <#ty> },
         };
         let mut stream = TokenStream::new();
         for (target, cfg) in self.cast_targets(safe) {
-            let body = match (safe, rt) {
+            let body = match (safe, facet) {
                 (true, Some(_)) => {
                     let raw = self.ctx.names.get(IntegralName::RawFn);
                     quote! {
@@ -728,15 +728,15 @@ impl Maker {
         );
     }
 
-    /// The runtime's base traits (ADR 0038): `Typekin`, and
-    /// `Construct` where `make` exists; `const impl` by `konst_rt`.
-    pub(crate) fn make_rt(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt.as_ref()
+    /// The facet crate's base traits (ADR 0038): `Typekin`, and
+    /// `Construct` where `make` exists; `const impl` by `konst_facet`.
+    pub(crate) fn make_facet(&self) -> TokenStream {
+        let Some(facet) = self.ctx.cfg.facet.as_ref()
         else {
             return TokenStream::new();
         };
 
-        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
+        let is_konst = self.ctx.cfg.konst_for(&[Konsts::Facet]);
         let el = &self.el;
         let self_raw = &self.self_raw();
         let parts = BaseParts {
@@ -753,8 +753,8 @@ impl Maker {
         };
         let typekin = self.impl_trait(
             is_konst,
-            rt.item("Typekin"),
-            rt.base_items(parts, &self.ctx.messages),
+            facet.item("Typekin"),
+            facet.base_items(parts, &self.ctx.messages),
         );
         if !self.makes_raw() {
             return typekin;
@@ -763,7 +763,7 @@ impl Maker {
         let (track_caller, body) = self.make_body();
         let construct = self.impl_trait(
             is_konst,
-            rt.item("Construct"),
+            facet.item("Construct"),
             quote! {
                 #[inline(always)]
                 #track_caller
@@ -778,11 +778,11 @@ impl Maker {
         };
     }
 
-    /// The runtime's `TryIntoPrim` (`rt_conversions`): its default methods
+    /// The facet crate's `TryIntoPrim` (`facet_conversions`): its default methods
     /// convert the raw value. Where the wrapper's domain makes a target
     /// lossless that the raw type is not, at a pointer width, the method
     /// is overridden there with the plain cast.
-    pub(crate) fn rt_conversion_overrides(&self) -> TokenStream {
+    pub(crate) fn facet_conversion_overrides(&self) -> TokenStream {
         let raw_fn = &self.ctx.raw_fn;
         let mut overrides = TokenStream::new();
         for target in Num::items() {
@@ -805,18 +805,18 @@ impl Maker {
         return overrides;
     }
 
-    /// The runtime's `Counter` (`rt_counter`): its default methods check
+    /// The facet crate's `Counter` (`facet_counter`): its default methods check
     /// and validate `self + 1`. Where the domain's shape proves the sum
     /// valid, the inline bodies override all three.
-    pub(crate) fn make_rt_counter(&self) -> TokenStream {
-        let Some(rt) = self.ctx.cfg.rt.as_ref()
+    pub(crate) fn make_facet_counter(&self) -> TokenStream {
+        let Some(facet) = self.ctx.cfg.facet.as_ref()
         else {
             return TokenStream::new();
         };
         let overrides = match self.counter_placement(Site::Trait) {
             Placement::Inline => return TokenStream::new(),
-            Placement::RuntimeDefault => None,
-            Placement::RuntimeOverride => Some(()),
+            Placement::FacetDefault => None,
+            Placement::FacetOverride => Some(()),
         };
         let overrides = overrides.map(|()| {
             let name =
@@ -839,8 +839,8 @@ impl Maker {
             };
         });
         return self.impl_trait(
-            self.ctx.cfg.konst_for(&[Konsts::Rt]),
-            rt.item("Counter"),
+            self.ctx.cfg.konst_for(&[Konsts::Facet]),
+            facet.item("Counter"),
             overrides.unwrap_or_default(),
         );
     }
@@ -963,8 +963,9 @@ impl Maker {
     /// compares with itself only where it has it).
     pub(crate) fn make_assertions(&self) -> TokenStream {
         let ty = &self.ctx.ty;
-        let mut assertions =
-            self.storage.layout_assertions(ty, self.ctx.cfg.rt.as_ref());
+        let mut assertions = self
+            .storage
+            .layout_assertions(ty, self.ctx.cfg.facet.as_ref());
         for friend in &self.ctx.cfg.friends {
             let path = friend.ty.path();
             if friend.has(Capability::Rel)
@@ -1030,7 +1031,7 @@ impl Maker {
             || (!plain && arithmetic_panics(slot.arithmetic, operator));
     }
 
-    /// Select runtime dispatch and checked extensions together. Binary
+    /// Select facet dispatch and checked extensions together. Binary
     /// forms use `{Op}Rhs` even for proof overrides. A unary or shift
     /// proof instead needs an inherent checked body.
     pub(crate) fn operator_checked_forms(
@@ -1038,8 +1039,7 @@ impl Maker {
         out: &mut CheckedItems<'_>,
         impls: &mut TokenStream,
     ) {
-        let runtime =
-            self.ctx.friends.runtime().filter(|_| self.rt_operators());
+        let facet = self.ctx.friends.facet().filter(|_| self.facet_operators());
         let mut aspects = None;
         let mut operations = MathOps::default();
         for operator in OPS {
@@ -1051,14 +1051,14 @@ impl Maker {
             let checked = self.has_checked_form(operator);
             let default_body = per_wrapper.is_none_or(|slot| {
                 return self.slot_plan(operator, slot).placement
-                    == Placement::RuntimeDefault;
+                    == Placement::FacetDefault;
             });
-            if let Some(runtime) = runtime
+            if let Some(facet) = facet
                 && default_body
             {
                 // Binary slots need Aspects for their output even when
                 // every body is overridden and no checked form is enabled.
-                aspects = Some(runtime);
+                aspects = Some(facet);
                 match operator.kind {
                     OpKind::Unary => operations.unary = true,
                     OpKind::Shift => operations.shift = true,
@@ -1078,8 +1078,8 @@ impl Maker {
                 None => self.rhs_checked_form(operator, &name, &mut out.tokens),
             }
         }
-        if let Some(runtime) = aspects {
-            impls.extend(self.make_rt_operators(runtime, operations));
+        if let Some(facet) = aspects {
+            impls.extend(self.make_facet_operators(facet, operations));
         }
     }
 
@@ -1128,24 +1128,24 @@ impl Maker {
         };
     }
 
-    /// Under the runtime's operators, the per-wrapper trait a unary
+    /// Under the facet crate's operators, the per-wrapper trait a unary
     /// operator or a shift computes through where its slot computes as
-    /// the runtime does: `rt::Unary::<Token>`.
-    fn rt_per_wrapper(
+    /// the facet crate does: `facet::Unary::<Token>`.
+    fn facet_per_wrapper(
         &self,
         operator: &OpSpec,
         slot: &Slot,
     ) -> Option<TokenStream> {
         match self.slot_plan(operator, slot).placement {
-            Placement::RuntimeDefault => {}
-            Placement::Inline | Placement::RuntimeOverride => return None,
+            Placement::FacetDefault => {}
+            Placement::Inline | Placement::FacetOverride => return None,
         }
-        let runtime = self.ctx.friends.runtime()?;
-        let name = runtime.rt.item(match operator.kind {
+        let protocol = self.ctx.friends.facet()?;
+        let name = protocol.facet.item(match operator.kind {
             OpKind::Unary => "Unary",
             _ => "Shift",
         });
-        let token = &runtime.token;
+        let token = &protocol.token;
         return Some(quote! { #name::<#token> });
     }
 
@@ -1187,7 +1187,7 @@ impl Maker {
     }
 
     /// Keep computation and proofs per slot. Inline operators forward per
-    /// operand; runtime operators share one forward across eligible slots.
+    /// operand; facet operators share one forward across eligible slots.
     fn make_operator(
         &self,
         operator: &OpSpec,
@@ -1200,7 +1200,7 @@ impl Maker {
             }
             return;
         }
-        let runtime = self.rt_operators();
+        let facet = self.facet_operators();
         let mut shared: Option<RhsForms> = None;
         for slot in slots {
             let body = self.compute(OpRef::Operator {
@@ -1229,7 +1229,7 @@ impl Maker {
                 output: self
                     .output_of(
                         slot,
-                        !runtime,
+                        !facet,
                         body.fails,
                         forms.value.translation,
                     )
@@ -1243,7 +1243,7 @@ impl Maker {
                     TokenStream::new()
                 },
             };
-            if runtime {
+            if facet {
                 shared = Some(forwards);
             }
             else {
@@ -1333,7 +1333,7 @@ impl Maker {
         let raw_fn = &self.ctx.raw_fn;
         let tokens = &body.tokens;
         let amount = (operator.kind == OpKind::Shift).then(|| quote! { __rhs });
-        let dispatch = self.rt_per_wrapper(operator, slot);
+        let dispatch = self.facet_per_wrapper(operator, slot);
         let result = match (dispatch, slot.produce.is_self()) {
             (Some(dispatch), _) => quote! {
                 return #dispatch::#method(self, #amount);
@@ -1556,10 +1556,10 @@ impl Maker {
 
     /// The forms of one `PartialOrd` impl with `rhs` on the right, each a
     /// `cfg` attribute and the impl's methods: `explicit`, written out
-    /// (`partial_ord_body`); or under `rt`, `partial_cmp` returning
-    /// `forward(compare)`, a call of the runtime's `Compare<Token>`, beside
+    /// (`partial_ord_body`); or under `external`, `partial_cmp` returning
+    /// `forward(compare)`, a call of the facet crate's `Compare<Token>`, beside
     /// core's default `lt`, `le`, `gt`, and `ge`, as the operators forward
-    /// to the runtime. A float keeps `explicit` on the targets of
+    /// to the facet crate. A float keeps `explicit` on the targets of
     /// `explicit_float_order` and forwards elsewhere.
     fn partial_ord_forms(
         &self,
@@ -1567,11 +1567,11 @@ impl Maker {
         explicit: TokenStream,
         forward: impl FnOnce(&TokenStream) -> TokenStream,
     ) -> Vec<Gated> {
-        let Some(runtime) = self.ctx.friends.runtime()
+        let Some(facet) = self.ctx.friends.facet()
         else {
             return vec![(TokenStream::new(), explicit)];
         };
-        let call = forward(&runtime.tokened("Compare"));
+        let call = forward(&facet.tokened("Compare"));
         let forwarded = quote! {
             #[inline(always)]
             fn partial_cmp(

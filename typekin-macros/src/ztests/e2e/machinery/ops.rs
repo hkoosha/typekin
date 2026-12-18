@@ -908,58 +908,66 @@ pub const STORAGE_MATCH_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// The runtime's default methods and a proven override equal
+/// The facet crate's default methods and a proven override equal
 /// the hand-written check and operation.
-pub const RT_INT_OPERATIONS: &[Operation] = &[
+pub const FACET_INT_OPERATIONS: &[Operation] = &[
     Operation::new(
-        "rt wrapping_add",
-        "raw_rt_wrapping_add",
-        "wrapped_rt_wrapping_add",
+        "facet wrapping_add",
+        "raw_facet_wrapping_add",
+        "wrapped_facet_wrapping_add",
     ),
     Operation::new(
-        "rt checked_wrapping_sub",
-        "raw_rt_checked_wrapping_sub",
-        "wrapped_rt_checked_wrapping_sub",
+        "facet checked_wrapping_sub",
+        "raw_facet_checked_wrapping_sub",
+        "wrapped_facet_checked_wrapping_sub",
     ),
     Operation::new(
-        "rt leading_zeros",
-        "raw_rt_leading_zeros",
-        "wrapped_rt_leading_zeros",
-    ),
-    Operation::new("rt midpoint", "raw_rt_midpoint", "wrapped_rt_midpoint"),
-    Operation::new("rt into_i16", "raw_rt_into_i16", "wrapped_rt_into_i16"),
-    Operation::new(
-        "rt try_into_u8",
-        "raw_rt_try_into_u8",
-        "wrapped_rt_try_into_u8",
-    ),
-    Operation::new("rt next", "raw_rt_next", "wrapped_rt_next"),
-    Operation::new(
-        "rt float recip",
-        "raw_rt_float_recip",
-        "wrapped_rt_float_recip",
+        "facet leading_zeros",
+        "raw_facet_leading_zeros",
+        "wrapped_facet_leading_zeros",
     ),
     Operation::new(
-        "rt float sqrt",
-        "raw_rt_float_sqrt",
-        "wrapped_rt_float_sqrt",
+        "facet midpoint",
+        "raw_facet_midpoint",
+        "wrapped_facet_midpoint",
+    ),
+    Operation::new(
+        "facet into_i16",
+        "raw_facet_into_i16",
+        "wrapped_facet_into_i16",
+    ),
+    Operation::new(
+        "facet try_into_u8",
+        "raw_facet_try_into_u8",
+        "wrapped_facet_try_into_u8",
+    ),
+    Operation::new("facet next", "raw_facet_next", "wrapped_facet_next"),
+    Operation::new(
+        "facet float recip",
+        "raw_facet_float_recip",
+        "wrapped_facet_float_recip",
+    ),
+    Operation::new(
+        "facet float sqrt",
+        "raw_facet_float_sqrt",
+        "wrapped_facet_float_sqrt",
     ),
 ];
 
-/// `Rescale`: calling `proof::rescale::map` with and without `rt` gives
+/// `Rescale`: calling `proof::rescale::map` with and without `facet` gives
 /// the same code, and an enum-storage target's map equals a
 /// primitive-storage target's with the steps clamped to the target's span,
 /// its storage range test folded away.
 pub const RESCALE_OPERATIONS: &[Operation] = &[
     Operation::new(
-        "rt rescale half",
-        "raw_rt_rescale_half",
-        "wrapped_rt_rescale_half",
+        "facet rescale half",
+        "raw_facet_rescale_half",
+        "wrapped_facet_rescale_half",
     ),
     Operation::new(
-        "rt rescale wide",
-        "raw_rt_rescale_wide",
-        "wrapped_rt_rescale_wide",
+        "facet rescale wide",
+        "raw_facet_rescale_wide",
+        "wrapped_facet_rescale_wide",
     ),
     Operation::new(
         "rescale enum storage",
@@ -990,84 +998,88 @@ pub const RESCALE_WRITTEN_OPERATIONS: &[Operation] = &[
 
 /// Beyond integers: `FlagSet` defaults equal the hand-written
 /// operation and check.
-pub const RT_KINDS_OPERATIONS: &[Operation] = &[
+pub const FACET_KINDS_OPERATIONS: &[Operation] = &[
     Operation::new(
-        "rt flags union",
-        "raw_rt_flags_union",
-        "wrapped_rt_flags_union",
+        "facet flags union",
+        "raw_facet_flags_union",
+        "wrapped_facet_flags_union",
     ),
     Operation::new(
-        "rt flags known_bits",
-        "raw_rt_flags_known_bits",
-        "wrapped_rt_flags_known_bits",
+        "facet flags known_bits",
+        "raw_facet_flags_known_bits",
+        "wrapped_facet_flags_known_bits",
     ),
     Operation::new(
-        "rt flags from_bits_retain",
-        "raw_rt_flags_retain",
-        "wrapped_rt_flags_retain",
+        "facet flags from_bits_retain",
+        "raw_facet_flags_retain",
+        "wrapped_facet_flags_retain",
     ),
 ];
 
-/// Both runtime modes' operators (ADR 0038): the runtime's `{Op}Rhs` per
+/// Both facet modes' operators (ADR 0038): the facet crate's `{Op}Rhs` per
 /// arithmetic, level, and output equals the hand-written operation and
 /// check at every opt-level.
-pub const RT_OPS_OPERATIONS: &[Operation] = &[
-    Operation::new("rt ops add", "raw_rt_ops_add", "wrapped_rt_ops_add"),
+pub const FACET_OPS_OPERATIONS: &[Operation] = &[
     Operation::new(
-        "rt ops friend add",
-        "raw_rt_ops_friend_add",
-        "wrapped_rt_ops_friend_add",
+        "facet ops add",
+        "raw_facet_ops_add",
+        "wrapped_facet_ops_add",
     ),
     Operation::new(
-        "rt ops checked_mul",
-        "raw_rt_ops_checked_mul",
-        "wrapped_rt_ops_checked_mul",
+        "facet ops friend add",
+        "raw_facet_ops_friend_add",
+        "wrapped_facet_ops_friend_add",
     ),
     Operation::new(
-        "rt ops wrapping sub",
-        "raw_rt_ops_wrapping_sub",
-        "wrapped_rt_ops_wrapping_sub",
+        "facet ops checked_mul",
+        "raw_facet_ops_checked_mul",
+        "wrapped_facet_ops_checked_mul",
     ),
     Operation::new(
-        "rt ops sequential add",
-        "raw_rt_ops_sequential_add",
-        "wrapped_rt_ops_sequential_add",
+        "facet ops wrapping sub",
+        "raw_facet_ops_wrapping_sub",
+        "wrapped_facet_ops_wrapping_sub",
     ),
     Operation::new(
-        "rt ops saturating sub",
-        "raw_rt_ops_saturating_sub",
-        "wrapped_rt_ops_saturating_sub",
+        "facet ops sequential add",
+        "raw_facet_ops_sequential_add",
+        "wrapped_facet_ops_sequential_add",
     ),
     Operation::new(
-        "rt ops float add",
-        "raw_rt_ops_float_add",
-        "wrapped_rt_ops_float_add",
+        "facet ops saturating sub",
+        "raw_facet_ops_saturating_sub",
+        "wrapped_facet_ops_saturating_sub",
     ),
     Operation::new(
-        "rt ops produced mul",
-        "raw_rt_ops_produced_mul",
-        "wrapped_rt_ops_produced_mul",
+        "facet ops float add",
+        "raw_facet_ops_float_add",
+        "wrapped_facet_ops_float_add",
     ),
     Operation::new(
-        "rt ops friend ge",
-        "raw_rt_ops_friend_ge",
-        "wrapped_rt_ops_friend_ge",
+        "facet ops produced mul",
+        "raw_facet_ops_produced_mul",
+        "wrapped_facet_ops_produced_mul",
     ),
     Operation::new(
-        "rt ops float friend ge",
-        "raw_rt_ops_float_friend_ge",
-        "wrapped_rt_ops_float_friend_ge",
+        "facet ops friend ge",
+        "raw_facet_ops_friend_ge",
+        "wrapped_facet_ops_friend_ge",
+    ),
+    Operation::new(
+        "facet ops float friend ge",
+        "raw_facet_ops_float_friend_ge",
+        "wrapped_facet_ops_float_friend_ge",
     ),
 ];
 
 /// `Reports` (the `checked` overlay): equal at opt-levels 1, s, and z; at 2
-/// and 3 the MIR inliner leaves the runtime's layers in a shape for which
+/// and 3 the MIR inliner leaves the facet crate's layers in a shape for which
 /// LLVM selects a `cmov` where the hand-written code branches (ADR 0040).
-pub const RT_OPS_REPORTED_OPERATIONS: &[Operation] = &[
+pub const FACET_OPS_REPORTED_OPERATIONS: &[Operation] = &[
     Operation::new(
-        "rt ops reported add",
-        "raw_rt_ops_reported_add",
-        "wrapped_rt_ops_reported_add",
+        "facet ops reported add",
+        "raw_facet_ops_reported_add",
+        "wrapped_facet_ops_reported_add",
     ),
 ];
 
@@ -1075,8 +1087,13 @@ pub const RT_OPS_REPORTED_OPERATIONS: &[Operation] = &[
 /// LLVM tests the complement of the range (`v - 101 <= 0xff36`, then
 /// branch to the panic) where the hand-written code tests the range
 /// (`v + 100 >= 201`), in as many instructions.
-pub const RT_OPS_SELECTED_OPERATIONS: &[Operation] =
-    &[Operation::new("rt ops shl", "raw_rt_ops_shl", "wrapped_rt_ops_shl")];
+pub const FACET_OPS_SELECTED_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "facet ops shl",
+        "raw_facet_ops_shl",
+        "wrapped_facet_ops_shl",
+    ),
+];
 
 /// A bitflag's `|` under a `valid` callback validates once, on the result:
 /// the enum's (enum on the left) and the value type's (value on the left).

@@ -115,19 +115,19 @@ pub const STORAGE: AsmCase = AsmCase {
     source: include_str!("../asm_case_storage.rs"),
 };
 
-pub const RT_INT: AsmCase = AsmCase {
-    name: "rt_int",
-    source: include_str!("../asm_case_rt_int.rs"),
+pub const FACET_INT: AsmCase = AsmCase {
+    name: "facet_int",
+    source: include_str!("../asm_case_facet_int.rs"),
 };
 
-pub const RT_KINDS: AsmCase = AsmCase {
-    name: "rt_kinds",
-    source: include_str!("../asm_case_rt_kinds.rs"),
+pub const FACET_KINDS: AsmCase = AsmCase {
+    name: "facet_kinds",
+    source: include_str!("../asm_case_facet_kinds.rs"),
 };
 
-pub const RT_OPS: AsmCase = AsmCase {
-    name: "rt_ops",
-    source: include_str!("../asm_case_rt_ops.rs"),
+pub const FACET_OPS: AsmCase = AsmCase {
+    name: "facet_ops",
+    source: include_str!("../asm_case_facet_ops.rs"),
 };
 
 pub const SATURATING: AsmCase = AsmCase {
@@ -151,9 +151,9 @@ pub const PARTIAL_ORD: AsmCase = AsmCase {
 };
 
 /// The cases also compile as ordinary modules of the e2e test binary,
-/// which uses the default runtime. `main_source` sets the same constant
+/// which uses the default facet. `main_source` sets the same constant
 /// for the fixture so raw probes can use the corresponding panic path.
-pub const WITH_RT: bool = true;
+pub const WITH_FACET: bool = true;
 
 /// Every case, before selecting a mode.
 const CASES: [&AsmCase; 21] = [
@@ -171,9 +171,9 @@ const CASES: [&AsmCase; 21] = [
     &ERROR,
     &STEP,
     &STORAGE,
-    &RT_INT,
-    &RT_KINDS,
-    &RT_OPS,
+    &FACET_INT,
+    &FACET_KINDS,
+    &FACET_OPS,
     &SATURATING,
     &FLAG_OPS,
     &TEXT_SCAN,
@@ -181,9 +181,9 @@ const CASES: [&AsmCase; 21] = [
 ];
 
 /// ADR 0040: run the existing comparisons unchanged in each applicable
-/// mode. `partial_ord` has no typekin declarations. The two runtime-only
-/// cases exercise runtime traits directly, including `rt_int`'s comparison
-/// of an inline and a runtime `Rescale` target.
+/// mode. `partial_ord` has no typekin declarations. The two facet-only
+/// cases exercise facet traits directly, including `facet_int`'s comparison
+/// of an inline and a facet `Rescale` target.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum Mode {
     Default,
@@ -205,13 +205,13 @@ impl Mode {
         return match self {
             Self::Default => true,
             Self::Inline => {
-                case.name != RT_INT.name
-                    && case.name != RT_KINDS.name
-                    && case.name != RT_OPS.name
+                case.name != FACET_INT.name
+                    && case.name != FACET_KINDS.name
+                    && case.name != FACET_OPS.name
                     && case.name != PARTIAL_ORD.name
             }
             Self::Nightly => {
-                case.name == RT_OPS.name || case.name == MY_U64_CONST.name
+                case.name == FACET_OPS.name || case.name == MY_U64_CONST.name
             }
         };
     }
@@ -257,9 +257,9 @@ fn alternate_source(
 ) -> String {
     let option = match mode {
         Mode::Inline if case.name == MY_U64_CONST.name => {
-            "without = rt, konst = nightly"
+            "without = external, konst = nightly"
         }
-        Mode::Inline => "without = rt",
+        Mode::Inline => "without = external",
         Mode::Nightly => "konst = nightly",
         Mode::Default => unreachable!(),
     };
@@ -296,7 +296,7 @@ fn alternate_source(
                             panic!("{}: write `without` as a list", case.name);
                         };
                         open = flags.span_open();
-                        insert = "rt";
+                        insert = "external";
                     }
                     let at = open.byte_range().end;
                     source.push_str(&case.source[start..at]);
@@ -312,7 +312,7 @@ fn alternate_source(
     return source;
 }
 
-/// `my_u64_const` and nightly `rt_ops` need the const-trait features,
+/// `my_u64_const` and nightly `facet_ops` need the const-trait features,
 /// `step` the `Step` trait, `storage` pattern types.
 const HEADER: &str = "
 #![feature(const_clone)]
@@ -798,9 +798,9 @@ fn manifest(
 ) -> String {
     let typekin = typekin_crate();
     let features = match mode {
-        Mode::Default => r#"features = ["rt_std"]"#,
+        Mode::Default => r#"features = ["facet_std"]"#,
         Mode::Inline => "default-features = false",
-        Mode::Nightly => r#"features = ["rt_std", "rt_nightly"]"#,
+        Mode::Nightly => r#"features = ["facet_std", "facet_nightly"]"#,
     };
     let level = match opt_level {
         OptLevel::Os | OptLevel::Oz => {
@@ -842,7 +842,7 @@ fn main_source(
     let mut result = String::from(HEADER);
     writeln!(
         result,
-        "pub const WITH_RT: bool = {};",
+        "pub const WITH_FACET: bool = {};",
         mode != Mode::Inline
     )
     .unwrap();

@@ -59,7 +59,7 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   `symmetric_difference`, `complement`/`complemented`, `from_name`, `into_flag`, the known/unknown bit splits
   (`known_bits`, `unknown_bits`, `into_known_bits`, `into_unknown_bits`, `contains_unknown_bits`,
   `try_as_known_bits_only`), and the name and flag iterators. The masks, queries, and iterators read raw bits, the
-  variants' union (`KNOWN`; the runtime's `FlagSet::ALL`), and never build `all()`, which the nested validation may
+  variants' union (`KNOWN`; the facet crate's `FlagSet::ALL`), and never build `all()`, which the nested validation may
   reject. `from_bits` rejects unknown bits and `from_bits_truncate` clears them, each before validating; only what
   builds a value validates, and only that carries `#[track_caller]`.
 - `union`, `intersection`, and `symmetric_difference` stay stable `const fn`s beside the bitwise operators, an exception
@@ -74,7 +74,7 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   `integral = []`: one path, so the value type and `packed` (which embeds integral the same way) see one meaning.
 - The nested configuration uses the default overlay only, so neither `checked` nor `step` (ADR 0008, ADR 0014), and
   rejects `produce`, nested trees, `non_zero`, NonZero storage, and any domain that excludes zero: the empty set is 0.
-  Wrapper-wide keys (`konst`, `unsafe_code`, `noun`, `message`, `rt`, `rt_path`) are set on the root, which forwards
+  Wrapper-wide keys (`konst`, `unsafe_code`, `noun`, `message`, `external`, `facet_path`) are set on the root, which forwards
   them, and are errors in `integral = [..]`; `error = Name` belongs there, since it configures the value type.
 - **No `Neg`**, whatever the sign of `repr`: two's-complement negation has no meaning for a set of flags, whose
   complement is `!`. The nested configuration clears the `Neg` setting of a signed `repr`; operators are settings only
@@ -82,8 +82,8 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   nothing turns it back on.
 - **No `+`, `-`, `*`, `/`, or `%`** (nor their assignments) and **no conversions to `f32` or `f64`** (`into_f*`,
   `try_into_f*`, and their `From`/`TryFrom` impls): a set of flags is no number. The nested configuration clears those
-  presets beside `Neg`, so a `Math` friend in `integral = [..]` grants only `Make`, and under `with = rt` the value type
-  keeps its own `try_into_*` instead of the runtime's `TryIntoPrim`, which converts to every primitive. The bitwise
+  presets beside `Neg`, so a `Math` friend in `integral = [..]` grants only `Make`, and under `with = external` the value type
+  keeps its own `try_into_*` instead of the facet crate's `TryIntoPrim`, which converts to every primitive. The bitwise
   operators and the shifts stay. Of the `core_*` groups the value type keeps only `core_bits`; the others, `core_ascii`
   included, are errors in `integral = [..]`.
 - **`Not` is bitflag's own:** `!value` is `complemented()`, masked to the declared flags, instead of integral's bitwise
@@ -122,11 +122,11 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   no names and bits `{Value}: text not {Enum} names and hex bits`, and bits the nested validation rejects the value
   type's ingress message.
 
-### Constness, literal macro, Serde, and runtime
+### Constness, literal macro, Serde, and facet
 
 - The root's `konst` is the value type's; `konst = read` beside nested callbacks is an error (ADR 0010).
 - The value type's literal macro follows ADR 0034; Serde is the root key `serde = auto | name | value` (ADR 0037);
-  `with = rt` on the root implements the runtime's flag traits (ADR 0038).
+  `with = external` on the root implements the facet crate's flag traits (ADR 0038).
 
 ## Evidence
 

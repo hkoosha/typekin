@@ -1,15 +1,15 @@
 //! Newtypes, capability protocols, and marker hierarchies.
 //!
-//! Import `typekin::prelude::*` for domain traits and runtime methods.
-//! The default `rt` feature enables the shared runtime. For a dependency
-//! with `default-features = false`, use `without = rt` on each declaration.
-//! The macros come from `typekin-macros`; with the `rt` feature,
-// `rt` exists only with the feature, so only then is it a link.
-#![cfg_attr(feature = "rt", doc = "[`rt`]")]
-#![cfg_attr(not(feature = "rt"), doc = "`rt`")]
-//! re-exports `typekin-rt`, the traits that code generated with `rt`
-//! implements. [`proof`] publishes the typed domains and compile-time proof
-//! engines used by generated code, even without the runtime.
+//! Import `typekin::prelude::*` for domain traits and facet methods.
+//! The default `facet` feature enables shared traits. For a dependency
+//! with `default-features = false`, use `without = external` on each declaration.
+//! The macros come from `typekin-macros`; with the `facet` feature,
+// `facet` exists only with the feature, so only then is it a link.
+#![cfg_attr(feature = "facet", doc = "[`facet`]")]
+#![cfg_attr(not(feature = "facet"), doc = "`facet`")]
+//! re-exports `typekin-facet`, the traits generated types implement by
+//! default. [`proof`] publishes the typed domains and compile-time proof
+//! engines used by generated code, even without the facet crate.
 //!
 //! # Compile time
 //!
@@ -29,18 +29,18 @@
 //! once.
 #![no_std]
 
+#[cfg(feature = "facet")]
+pub use typekin_facet as facet;
 pub use typekin_macros::*;
 pub use typekin_proof as proof;
-#[cfg(feature = "rt")]
-pub use typekin_rt as rt;
 
-/// Domain traits in every mode and wrapper methods with the runtime.
+/// Domain traits in every mode and wrapper methods with the facet crate.
 pub mod prelude {
+    #[cfg(feature = "facet")]
+    pub use typekin_facet::prelude::*;
     pub use typekin_proof::{
         FloatKin,
         IntKin,
         TextKin,
     };
-    #[cfg(feature = "rt")]
-    pub use typekin_rt::prelude::*;
 }

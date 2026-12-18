@@ -56,7 +56,7 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::storage::StoragePlan;
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_carrier::path_of;
 use crate::zmachinery::zz_flags::{
     Flag,
@@ -827,7 +827,7 @@ impl Maker {
         field: &Field,
     ) -> TokenStream {
         let ty = &field.ty;
-        let kin = Rt::proof(self.int.rt.as_ref(), "IntKin");
+        let kin = Facet::proof(self.int.facet.as_ref(), "IntKin");
         return quote_spanned! {ty.span()=> <#ty as #kin> };
     }
 
@@ -871,7 +871,8 @@ impl Maker {
         value: TokenStream,
     ) -> TokenStream {
         let message = "typekin packed field invariant violated";
-        let read = if self.int.rt.is_some() && self.int.konst_for(&[Konsts::Rt])
+        let read = if self.int.facet.is_some()
+            && self.int.konst_for(&[Konsts::Facet])
         {
             // A field from a stable expansion in the same graph has no
             // const impl. Its Reader is the field type itself; a nightly
@@ -1402,9 +1403,12 @@ fn integral_cfg(
         ],
     });
     int.hide_in = cfg.hide_in.clone();
-    // `rt` implements the runtime's base trait on the record: its
+    // `external` implements the facet crate's base trait on the record: its
     // `try_construct` is the integral core's `try_make`.
-    int.embed_rt(cfg.flags.has(PackedFlag::Rt), cfg.wide.rt_path.clone())?;
+    int.embed_facet(
+        cfg.flags.has(PackedFlag::External),
+        cfg.wide.facet_path.clone(),
+    )?;
     int.resolve_domain(Num::Int(repr))?;
     return Ok(Box::new(int));
 }
@@ -1419,7 +1423,7 @@ pub(crate) struct Cfg {
     /// `value_name = Ident`: the values struct's name.
     value_name: Option<Ident>,
     /// `konst`, `error` (the error enum of `try_make`), `noun`, `message`,
-    /// `rt_path` (the runtime path unless `without = rt`), and `unsafe_code`
+    /// `facet_path` (the facet path unless `without = external`), and `unsafe_code`
     /// (whether the record vouches for its published domain).
     wide: WrapperWide,
     settings: FlagSettings<PackedFlag>,
@@ -1504,7 +1508,7 @@ impl Cfg {
             Key::Error
             | Key::Noun
             | Key::Message
-            | Key::RtPath
+            | Key::FacetPath
             | Key::UnsafeCode => {
                 return self.wide.parse_attr(key, rest);
             }
@@ -1636,7 +1640,7 @@ pub(crate) enum PackedFlag {
     HumanReadable,
     NonZero,
     Ord,
-    Rt,
+    External,
     Serde,
 }
 
@@ -1649,7 +1653,7 @@ impl Flag for PackedFlag {
         FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Ord, "ord"),
-        FlagRow::on(Self::Rt, "rt"),
+        FlagRow::on(Self::External, "external"),
         FlagRow::off(Self::Serde, "serde"),
     ];
 

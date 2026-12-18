@@ -47,7 +47,7 @@ mod ztests;
 ///   callback (`try_make`, `next`, forwards that validate their
 ///   result), so a callback need not be a `const fn`; `nightly` also the
 ///   trait impls, operators, and friendship (`const_trait_impl` and related
-///   gates), and with the runtime selects its nightly mode (below); `none`
+///   gates), and with the facet crate selects its nightly mode (below); `none`
 ///   nothing
 /// - `valid = PATH | [PATH, ...]`, `domain = SET`, and `error = () | Name`.
 ///   `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
@@ -65,7 +65,7 @@ mod ztests;
 ///   (`konst = nightly` stays separate): the `step` overlay,
 ///   `storage = pattern`, `funnel_shl`/`funnel_shr`, and for floats
 ///   `core::fNN::math`
-/// - `without = rt` and `rt_path = PATH`: the expansion mode (below)
+/// - `without = external` and `facet_path = PATH`: the expansion mode (below)
 /// - `with = human_readable`: omit the reserved `__` prefix where generated
 ///   names keep it: the private module, and names the declaration's own
 ///   identifiers take (`__T` beside `struct W<T>`).
@@ -110,7 +110,7 @@ mod ztests;
 /// overlay's arithmetic apply to every right-hand side; a right-hand type with
 /// an output or arithmetic of its own (`Current * Voltage` giving `Power`) is
 /// written by hand as `impl Mul<Voltage> for Current`, which compiles beside
-/// the generated operators. With the runtime (the default), binary operators
+/// the generated operators. With the facet crate (the default), binary operators
 /// share a generic impl over eligible operands: a concrete `Voltage<D>` still
 /// works, but a caller's open-ended `impl<E: Extra> Mul<E>` can overlap it
 /// (E0119).
@@ -244,27 +244,27 @@ mod ztests;
 ///
 /// Every declaration expands in one of three modes:
 ///
-/// - **The runtime, stable const** (the default): the type implements the
-///   traits of `typekin-rt` at `::typekin::rt` (or at `rt_path = PATH`) and
+/// - **Facet, stable const** (the default): the type implements the
+///   traits of `typekin-facet` at `::typekin::facet` (or at `facet_path = PATH`) and
 ///   forwards to them wherever that costs no constness on stable: every
-///   function that is `const` on stable without the runtime stays an
-///   inherent `const fn`. It needs `typekin`'s `rt` feature, on by default.
-/// - **The runtime, nightly** (`konst = nightly`): everything goes through
-///   `const` runtime traits (`typekin`'s `rt_nightly` feature).
-/// - **No runtime** (`without = rt`): the inline expansion, which names no
-///   `typekin-rt` item; `rt_path` beside it is an error.
+///   function that is `const` on stable without the facet crate stays an
+///   inherent `const fn`. It needs `typekin`'s `facet` feature, on by default.
+/// - **Facet, nightly** (`konst = nightly`): everything goes through
+///   `const` facet traits (`typekin`'s `facet_nightly` feature).
+/// - **Inline** (`without = external`): the inline expansion, which names no
+///   `typekin-facet` item; `facet_path` beside it is an error.
 ///
 /// Every mode publishes the type's domain and supports every proof
 /// (`Within`, `Rescale`, `typekin` friends, packed fields, closure proofs),
 /// so types of different modes prove each other. Import
-/// `typekin::prelude::*` for the runtime traits' methods (named lossless
-/// conversions, runtime-backed checked operators), not `const` on stable,
+/// `typekin::prelude::*` for the facet traits' methods (named lossless
+/// conversions, facet-backed checked operators), not `const` on stable,
 /// and for the domain traits `IntKin`, `FloatKin`, and `TextKin`. `From`,
 /// ordinary operators, and inherent `const fn`s such as `byte0()` need no
-/// import. A forward group the runtime provides has every `checked_*` twin
-/// of its rows, so a runtime wrapper can have a `checked_*` method that the
-/// same wrapper under `without = rt` omits: inline, a twin exists only
-/// where the forward can fail or `with = checked_all` asks. The runtime's
+/// import. A forward group the facet crate provides has every `checked_*` twin
+/// of its rows, so a facet wrapper can have a `checked_*` method that the
+/// same wrapper under `without = external` omits: inline, a twin exists only
+/// where the forward can fail or `with = checked_all` asks. The facet crate's
 /// friend protocols take a token private to the expansion; it limits which
 /// types the wrapper's protocol accepts, not whether their published
 /// domains are trusted, which only the source's domain decides.
@@ -1249,7 +1249,7 @@ pub fn tree(
 ///   names (`name`), or always the raw value (`value`)
 /// - `friend = SPEC | [SPEC, ...]`
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `hash`,
-///   `debug`, `make_value`, and `rt` (on by default), `display`, and
+///   `debug`, `make_value`, and `external` (on by default), `display`, and
 ///   `human_readable` (off by default). Set `human_readable` on the root
 ///   for both the enum and the value type.
 /// - `integral = [INTEGRAL_CONFIGURATION]`
@@ -1320,7 +1320,7 @@ pub fn bitflag(
 ///   vouches for its published domain, its `IntKin` constant's one
 ///   `unsafe`; `deny` lets an `unsafe_code`-forbidding crate declare it
 /// - `with = FLAG | [FLAG, ...]` and `without = FLAG | [FLAG, ...]`: `debug`,
-///   `eq`, `hash`, `values_struct`, and `rt` (on by default), `non_zero`,
+///   `eq`, `hash`, `values_struct`, and `external` (on by default), `non_zero`,
 ///   `ord`, `serde`, and `human_readable` (off by default)
 ///
 /// A field is `bool` (one bit), a fixed-width primitive integer (exactly its

@@ -5,7 +5,7 @@
 - Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`Messages`, `Failure`, `Wording`, `panic_with`, `ErrorChoice`,
   `parse_error`, `reject_needless_error`, `error_derive`, `unit_error`, `Validation`),
   `typekin-macros/src/integral/error.rs`, `typekin-macros/src/text/cfg.rs` (`TextCallback`),
-  `typekin-macros/src/zmachinery/zz_hide.rs` (`Envelope::beside`), `typekin-rt/src/zz_gen_messages.rs`,
+  `typekin-macros/src/zmachinery/zz_hide.rs` (`Envelope::beside`), `typekin-facet/src/zz_gen_messages.rs`,
   `typekin-macros/examples/my_error.rs`, `typekin-macros/src/ztests/e2e/test_messages.rs`,
   `typekin-macros/src/ztests/e2e/test_error.rs`, `typekin-macros/src/ztests/e2e/asm_case_error.rs`; ADR 0008, ADR 0009,
   ADR 0010, ADR 0012, ADR 0013, ADR 0020, ADR 0024, ADR 0025, ADR 0026, ADR 0029, ADR 0032, ADR 0033, ADR 0034, ADR
@@ -83,7 +83,7 @@ constructors are `const` (ADR 0010) and `no_std`.
 - Code typekin emits panics with `zz_lib::panic_with`: `::core::panic!` with the literal as its format string, braces
   escaped. `panic!("{}", "literal")` is not equivalent: it keeps a `<&str as Display>::fmt` argument in the code (the
   domain assembly comparison caught it). The invocation carries typekin's edition (`mixed_site`), so the escapes also
-  hold in a 2015 or 2018 caller. Code in `typekin-rt` panics with the same literals through `rt::fail` (ADR 0038).
+  hold in a 2015 or 2018 caller. Code in `typekin-facet` panics with the same literals through `facet::fail` (ADR 0038).
 - Panics stay where the operation is: operators panic inside the type's `_or_panic`, not at each call site. `translate`
   (ADR 0020) decides only whether a form panics, never what it says.
 - A failure that rustc or `String` checks (overflow under `overflow-checks`, `/ 0`, `MIN / -1`, a text index outside the
@@ -302,7 +302,7 @@ error and captures a backtrace on `?`).
   typekin format consumer text.
 - **Rejecting `noun` and `message` together.** They word different messages, so both together are meaningful.
 - **`noun` in bitflag's `integral = [..]`.** Wrapper-wide settings live on the bitflag root (`konst`, `unsafe_code`,
-  `rt_path`), which the consumer names; its value type is generated.
+  `facet_path`), which the consumer names; its value type is generated.
 - **The enum for `try_into_*`.** It grows `u32 → u8` from 2 to 8 bytes, and a zero-sized error with one message per
   wrapper could not name the target.
 - **A caller-supplied or crate-wide error type.** Callers combine errors with their own `From` impls, where call-site

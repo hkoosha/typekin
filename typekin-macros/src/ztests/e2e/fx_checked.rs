@@ -49,7 +49,7 @@ impl Maybe {
 }
 
 /// `const` checked forms come with `const` operators.
-#[typekin::integral(konst = nightly, without = rt)]
+#[typekin::integral(konst = nightly, without = external)]
 pub(crate) struct ConstSum(u8);
 
 pub(crate) const CONST_SUM: Option<ConstSum> =

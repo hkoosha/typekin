@@ -1,7 +1,7 @@
 //! The value-type methods of `bitflag` as one table, with the bodies of its
 //! text grammar and iterators: a type's inherent functions and generated
-//! helpers are one instance, the runtime's `FlagSet`, `FlagSetNonConst`,
-//! `rt::flags::format`, `rt::flags::parse`, and iterators (ADR 0038) the
+//! helpers are one instance, the facet crate's `FlagSet`, `FlagSetNonConst`,
+//! `facet::flags::format`, `facet::flags::parse`, and iterators (ADR 0038) the
 //! other.
 
 use proc_macro2::{
@@ -20,7 +20,7 @@ use crate::zmachinery::zz_quote::{
 };
 
 /// How a site combines bits: the primitive's operators (a type's own
-/// code), or the runtime's `num::Int` methods at `int`, which generic code
+/// code), or the facet crate's `num::Int` methods at `int`, which generic code
 /// needs.
 pub(crate) struct BitOps {
     pub(crate) int: Option<TokenStream>,
@@ -141,7 +141,7 @@ impl BitOps {
 }
 
 /// One instance of the value-type methods: the inline inherent functions,
-/// or the runtime trait's defaults.
+/// or the facet trait's defaults.
 pub(crate) struct FlagSite {
     /// `pub` inline, nothing in a trait.
     pub(crate) visibility: Option<TokenStream>,
@@ -171,27 +171,27 @@ pub(crate) struct FlagSite {
     pub(crate) iter_flags: TokenStream,
     pub(crate) iter_values: TokenStream,
     /// An iterator over the flag enum's variants: `Flag::iter()`, or the
-    /// runtime's `IterItems`.
+    /// facet's `IterItems`.
     pub(crate) items: TokenStream,
     pub(crate) ops: BitOps,
 }
 
-/// Which parts of the table to write. The runtime supplies every method
+/// Which parts of the table to write. The facet crate supplies every method
 /// to generic callers, even where a concrete type keeps a const method.
 pub(crate) enum FlagMethods<'a> {
-    /// No runtime: all methods are inherent.
+    /// No facet: all methods are inherent.
     Inline,
-    /// Inherent methods alongside the runtime: only the stable const group.
+    /// Inherent methods alongside the facet crate: only the stable const group.
     Stable,
     /// `FlagSet`, with `FlagSetNonConst`'s methods written separately.
     #[cfg_attr(
         not(test),
         allow(
             dead_code,
-            reason = "only the test renderer writes runtime traits"
+            reason = "only the test renderer writes facet traits"
         )
     )]
-    Runtime(&'a mut TokenStream),
+    Facet(&'a mut TokenStream),
 }
 
 impl FlagSite {
@@ -209,7 +209,7 @@ impl FlagSite {
         match target {
             FlagMethods::Inline => self.non_const(&mut methods),
             FlagMethods::Stable => {}
-            FlagMethods::Runtime(out) => self.non_const(out),
+            FlagMethods::Facet(out) => self.non_const(out),
         }
         self.queries(&mut methods);
         self.algebra(&mut methods);
@@ -680,7 +680,7 @@ impl FlagSite {
 }
 
 /// One instance of the flag enum's functions that build its value type:
-/// the inline enum's, or the runtime `FlagEnum`'s defaults.
+/// the inline enum's, or the facet crate `FlagEnum`'s defaults.
 pub(crate) struct EnumSite {
     /// `pub` inline, nothing in a trait.
     pub(crate) visibility: Option<TokenStream>,
@@ -688,7 +688,7 @@ pub(crate) struct EnumSite {
     /// `#[track_caller]` on the functions, which build through
     /// `from_bits_retain`.
     pub(crate) track_caller: Option<TokenStream>,
-    /// Whether each function carries its documentation (the runtime's).
+    /// Whether each function carries its documentation (the facet crate's).
     pub(crate) docs: bool,
     /// Where the value type's functions are: its name, or `<Self::Value as
     /// FlagSet>`.
@@ -897,7 +897,7 @@ const _: () = {
 };
 
 impl ParseFailure {
-    /// The runtime's `Rejection` variant.
+    /// The facet crate's `Rejection` variant.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn variant(self) -> Ident {
         let name = match self {
@@ -916,7 +916,7 @@ pub(crate) const SERDE_FLAGS_EXPECTED: &str =
     "a string of flag names and hexadecimal bits separated by |";
 
 /// A failure of the flag enum's `Deserialize`, worded for the enum (ADR
-/// 0007), and the runtime's `FlagEnum` constant holding its message.
+/// 0007), and the facet crate's `FlagEnum` constant holding its message.
 pub(crate) struct EnumFailure {
     pub(crate) failure: Failure,
     pub(crate) name: &'static str,
@@ -941,7 +941,7 @@ pub(crate) const ENUM_FAILURES: [EnumFailure; 2] = [
 ];
 
 /// How bitflag serde represents the enum and the value type:
-/// `serde = auto | name | value`, the runtime's `FlagRepr`.
+/// `serde = auto | name | value`, the facet crate's `FlagRepr`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SerdeRepr {
     /// `auto`: names in human-readable formats, the raw value otherwise.
@@ -975,7 +975,7 @@ const _: () = {
 };
 
 impl SerdeRepr {
-    /// The runtime's `FlagRepr` variant: the name, capitalized.
+    /// The facet crate's `FlagRepr` variant: the name, capitalized.
     pub(crate) fn variant(self) -> Ident {
         let name = self.name();
         let (first, rest) = name.split_at(1);

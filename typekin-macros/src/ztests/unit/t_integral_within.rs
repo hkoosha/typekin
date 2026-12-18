@@ -221,8 +221,7 @@ mod tokens {
 
     #[test]
     fn make_constructs_through_the_proven_constructor() {
-        let config =
-            "without = rt, domain = ..=255, friend = _(Percent) -> Within";
+        let config = "without = external, domain = ..=255, friend = _(Percent) -> Within";
         let expansion = expanded(config, "pub struct Byte(u16);");
         let start = expansion.find("impl Make for super :: Percent").unwrap();
         let rest = &expansion[start + 1..];
@@ -560,7 +559,7 @@ mod via {
 
     #[test]
     fn make_constructs_through_the_proven_constructor() {
-        let config = "without = rt, domain = ..=255, \
+        let config = "without = external, domain = ..=255, \
             friend = _(Reading) via Percent -> Within";
         let expansion = expanded(config, SOURCE);
         let start = expansion.find("impl Make for super :: Reading").unwrap();

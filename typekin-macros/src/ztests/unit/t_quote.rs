@@ -820,7 +820,8 @@ mod tests {
     /// `__`.
     #[test]
     fn caller_item_named_like_a_generated_trait_keeps_it_reserved() {
-        let attr = "without = rt, domain = 1..=100, friend = _(Make) -> Math";
+        let attr =
+            "without = external, domain = 1..=100, friend = _(Make) -> Math";
         let item = "struct Level(u8);";
         assert_agrees("integral", attr, item);
         let expansion =
@@ -839,7 +840,7 @@ mod tests {
     /// `__T` stays beside `struct W<T>`, and only there.
     #[test]
     fn generic_parameter_named_like_a_generated_one_keeps_it_reserved() {
-        let attr = "without = rt, domain = 1..=100"
+        let attr = "without = external, domain = 1..=100"
             .parse::<TokenStream>()
             .unwrap();
         let expand = |item: &str| {
@@ -917,7 +918,7 @@ mod tests {
     #[test]
     fn readable_names_cover_inline_proof_calls() {
         let attr = quote! {
-            with = human_readable, without = rt, domain = 1..=1000,
+            with = human_readable, without = external, domain = 1..=1000,
             friend = [_(Percent) -> Within, _(Level) -> Rescale],
         };
         let input = quote! { struct Score(u16); };
@@ -926,9 +927,9 @@ mod tests {
     }
 
     #[test]
-    fn readable_names_cover_runtime_imports_and_tokens() {
+    fn readable_names_cover_facet_imports_and_tokens() {
         let attr = quote! {
-            with = [human_readable, rt], domain = 1..=1000,
+            with = [human_readable, external], domain = 1..=1000,
             friend = _(Percent) -> Within,
         };
         let input = quote! { struct Score(u16); };
@@ -938,7 +939,7 @@ mod tests {
 
     #[test]
     fn readable_names_cover_bitflag_iterators_and_nested_core() {
-        let attr = quote! { with = human_readable, without = rt, repr = u8, serde = auto };
+        let attr = quote! { with = human_readable, without = external, repr = u8, serde = auto };
         let input = quote! { enum Mode { Read = 1, Write = 2 } };
         let result = expansion("bitflag", attr, input);
         assert_readable(result.unwrap());

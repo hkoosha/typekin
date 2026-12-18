@@ -131,7 +131,7 @@ impl<'a, D: Direction, const SPACE: u8> Point<'a, D, SPACE> {
     }
 }
 
-#[typekin::integral(konst = nightly, without = rt)]
+#[typekin::integral(konst = nightly, without = external)]
 pub(crate) struct ConstValue<T>(u8);
 
 pub(crate) const CONST_CLONED: ConstValue<NotTraits> = ConstValue::make(7);
@@ -147,7 +147,7 @@ pub(crate) const STABLE_CHECKED: Checked<NotTraits> = match Checked::try_make(4)
 
 #[typekin::integral(
     konst = nightly,
-    without = rt,
+    without = external,
     overlay = circular {},
     friend = Tagged::raw(Tagged<T>) -> Math,
 )]

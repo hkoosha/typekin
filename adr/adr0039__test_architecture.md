@@ -99,19 +99,19 @@ The layer rules above decide where each of these lives; each is an individually 
 - **Domain contents** (fast `e2e`, read through `<T as IntKin>::DOMAIN` and its kind's twins, ADR 0026), per kind and
   shape: hull, holes, `mul`, table, callbacks with their reason, a visible field, `refine`, a packed record's hull, a
   bitflag value, the extremes (ADR 0023); floats: intervals, NaN, zeros; text: values, length, chars, owner.
-  `is_vouched()` under `unsafe_code = allow` and `deny`. Each in the default mode and under `without = rt` where the
+  `is_vouched()` under `unsafe_code = allow` and `deny`. Each in the default mode and under `without = external` where the
   output differs (ADR 0041).
 - **Forgery shapes** (rejection fixtures): a hand-written type minting a vouched domain under `forbid(unsafe_code)`;
   `impl IntKin for Bar` whose `DOMAIN` is an `IntDomain<Foo>` (E0308); a float named as an integer source (`IntKin` not
   implemented).
-- **Across modes**: a `without = rt` target proving from a default-mode source and the reverse, in one crate.
+- **Across modes**: a `without = external` target proving from a default-mode source and the reverse, in one crate.
 - **Float proofs**: `Within` float → float within one primitive kind, the exact widenings (`f32 → f64`, integer → float,
   with the first inexact value as refutation), `typekin` float friends, and the targeted errors for float → integer and
   `f64 → f32` `Within`, `f64 → f32` friends, and float `Rescale`; refutations with their counterexamples (ADR 0004, ADR
   0027).
-- **No runtime**: a `no_std` fixture crate with `typekin = { default-features = false }` declaring every family under
-  `without = rt` with every proof capability compiles, and its expansion names no `typekin-rt` path; `rt_path` beside
-  `without = rt` is a unit-tested rejection.
+- **Inline**: a `no_std` fixture crate with `typekin = { default-features = false }` declaring every family under
+  `without = external` with every proof capability compiles, and its expansion names no `typekin-facet` path; `facet_path` beside
+  `without = external` is a unit-tested rejection.
 - **Engines once**: the unit sweeps (`t_domain_prover.rs`, `t_domain_closure.rs`, `t_domain_within.rs`) and their
   reference evaluators call the engines from `typekin-proof`, the code the generated constants call; float engines get
   exhaustive `f32` sweeps where feasible and sampled `f64` against a reference evaluator. The rendered-engines freshness
@@ -119,7 +119,7 @@ The layer rules above decide where each of these lives; each is an individually 
 - **Cross-version**: an `xscript/compat` lane with two typekin versions sharing one `typekin-proof`, where it can run
   offline; `just compat-mixed` mixes the three modes in one graph.
 - **Constness per mode**: fast-module expectations follow the default mode's stable-const set and the nightly mode's
-  const traits (ADR 0010, ADR 0041); fixtures that relied on the runtime being opt-in name their mode explicitly.
+  const traits (ADR 0010, ADR 0041); fixtures that relied on the facet crate being opt-in name their mode explicitly.
 
 ### Layout and style
 

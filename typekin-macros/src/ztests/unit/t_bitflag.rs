@@ -10,8 +10,9 @@ mod tests {
     use crate::zmachinery::zz_lib::Konsts;
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
-        let configuration =
-            syn::parse_str::<Cfg>("without = rt, konst = none, repr = u8")?;
+        let configuration = syn::parse_str::<Cfg>(
+            "without = external, konst = none, repr = u8",
+        )?;
         let item = syn::parse_str::<ItemEnum>(source)?;
         return ekran(Box::new(configuration), item);
     }
@@ -42,14 +43,17 @@ mod tests {
     }
 
     #[test]
-    fn rejects_disabling_the_runtime_only_for_the_value_type() {
-        let input = "repr = u8, integral = [without = rt]";
+    fn rejects_disabling_the_facet_only_for_the_value_type() {
+        let input = "repr = u8, integral = [without = external]";
         let error = syn::parse_str::<Cfg>(input).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "`rt` belongs on the bitflag root, not in integral = [..]",
+            "`external` belongs on the bitflag root, not in integral = [..]",
         );
-        assert_eq!(error.span().start().column, input.find("rt").unwrap());
+        assert_eq!(
+            error.span().start().column,
+            input.find("external").unwrap()
+        );
     }
 
     #[test]
@@ -683,15 +687,15 @@ mod tests {
     #[test]
     fn raw_identifier_does_not_hide_a_bits_collision() {
         let source = "enum Perm { r#BITS = 1 }";
-        let error = expansion_error("repr = u8, with = rt", source);
+        let error = expansion_error("repr = u8, with = external", source);
 
         assert!(error.to_string().contains("`PermValue::BITS`"));
         assert_eq!(error.span().start().column, source.find("r#BITS").unwrap());
     }
 
     #[test]
-    fn rejects_bits_without_the_runtime_even_with_konst_none() {
-        let input = "repr = u8, without = rt, konst = none";
+    fn rejects_bits_without_the_facet_even_with_konst_none() {
+        let input = "repr = u8, without = external, konst = none";
         let source = "enum Perm { BITS = 1 }";
         let error = expansion_error(input, source);
 

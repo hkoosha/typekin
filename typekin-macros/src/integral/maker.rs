@@ -50,10 +50,10 @@ use crate::integral::storage::{
     storage_plan,
 };
 use crate::integral::within::WithinProof;
-use crate::zmachinery::rt::base::{
+use crate::zmachinery::facet::base::{
     Conversions,
     DomainConsts,
-    Rt,
+    Facet,
 };
 use crate::zmachinery::zz_carrier::{
     Carrier,
@@ -61,8 +61,8 @@ use crate::zmachinery::zz_carrier::{
 };
 use crate::zmachinery::zz_friend::{
     Capability,
+    FacetProtocol,
     Friend,
-    RuntimeProtocol,
 };
 use crate::zmachinery::zz_hide::{
     Envelope,
@@ -163,8 +163,8 @@ pub(crate) fn ekran(
             envelope.declared(),
             &attr.lit,
             &attr.messages(&item.ident, raw),
-            Rt::proof(
-                attr.rt.as_ref(),
+            Facet::proof(
+                attr.facet.as_ref(),
                 match raw {
                     Num::Int(_) => "IntKin",
                     Num::Float(_) => "FloatKin",
@@ -822,7 +822,7 @@ impl syn::visit_mut::VisitMut for TargetSelf {
 }
 
 /// The integral friend protocol's trait names and conversion, from the names
-/// table; in either runtime mode the runtime's traits, under the token.
+/// table; in either facet mode the facet crate's traits, under the token.
 pub(crate) struct FriendTraits {
     seal: Ident,
     make: Ident,
@@ -835,8 +835,8 @@ pub(crate) struct FriendTraits {
     arguments: TokenStream,
     /// `<T as Seal…>::conv_…` or `Seal…::conv_…`.
     conversion_path: TokenStream,
-    /// The runtime's traits, and the target they name.
-    runtime: Option<(RuntimeProtocol, TokenStream)>,
+    /// The facet crate's traits, and the target they name.
+    facet: Option<(FacetProtocol, TokenStream)>,
 }
 
 impl FriendTraits {
@@ -845,9 +845,9 @@ impl FriendTraits {
         arguments: TokenStream,
         rhs_ty: &Ident,
         has_generics: bool,
-        runtime: Option<(RuntimeProtocol, TokenStream)>,
+        facet: Option<(FacetProtocol, TokenStream)>,
     ) -> Self {
-        let (seal, conversion, conversion_path) = match &runtime {
+        let (seal, conversion, conversion_path) = match &facet {
             Some((protocol, ty)) => {
                 let seal = protocol.path("Seal", ty);
                 (
@@ -879,7 +879,7 @@ impl FriendTraits {
             conversion,
             arguments,
             conversion_path,
-            runtime,
+            facet,
         };
     }
 
@@ -887,24 +887,24 @@ impl FriendTraits {
         return &self.seal;
     }
 
-    /// The runtime protocol unless `without = rt`.
-    pub(crate) fn runtime(&self) -> Option<&RuntimeProtocol> {
-        return self.runtime.as_ref().map(|(it, _)| it);
+    /// The facet protocol unless `without = external`.
+    pub(crate) fn facet(&self) -> Option<&FacetProtocol> {
+        return self.facet.as_ref().map(|(it, _)| it);
     }
 
-    /// The runtime's trait `name` for the target under the token.
-    pub(crate) fn runtime_path(
+    /// The facet crate's trait `name` for the target under the token.
+    pub(crate) fn facet_path(
         &self,
         name: &str,
     ) -> Option<TokenStream> {
-        return self.runtime.as_ref().map(|(protocol, ty)| {
+        return self.facet.as_ref().map(|(protocol, ty)| {
             return protocol.path(name, ty);
         });
     }
 
-    /// The seal with its arguments: `#seal #arguments`, or the runtime's.
+    /// The seal with its arguments: `#seal #arguments`, or the facet crate's.
     pub(crate) fn seal_with_arguments(&self) -> TokenStream {
-        if let Some(path) = self.runtime_path("Seal") {
+        if let Some(path) = self.facet_path("Seal") {
             return path;
         }
         let seal = &self.seal;
@@ -940,13 +940,13 @@ impl FriendTraits {
     }
 
     /// `#trait #arguments` for `capability`'s protocol trait, or the
-    /// runtime's.
+    /// facet's.
     pub(crate) fn bound(
         &self,
         capability: Capability,
     ) -> TokenStream {
         if let Some(path) =
-            self.runtime_path(RuntimeProtocol::capability_trait(capability))
+            self.facet_path(FacetProtocol::capability_trait(capability))
         {
             return path;
         }
@@ -955,10 +955,10 @@ impl FriendTraits {
         return quote! { #name #arguments };
     }
 
-    /// What `try_of` bounds on: `Make`, or the runtime's `TryMake`.
+    /// What `try_of` bounds on: `Make`, or the facet crate's `TryMake`.
     pub(crate) fn try_bound(&self) -> TokenStream {
         return self
-            .runtime_path("TryMake")
+            .facet_path("TryMake")
             .unwrap_or_else(|| self.bound(Capability::Make));
     }
 }
@@ -1019,9 +1019,9 @@ impl Ctx {
         let raw = names.get(IntegralName::RawFn);
         let raw_fn = parse_quote! { Self::#raw };
         let rhs_ty = generated("__T");
-        let runtime = cfg.rt.clone().map(|rt| {
-            let protocol = RuntimeProtocol {
-                rt,
+        let facet = cfg.facet.clone().map(|facet| {
+            let protocol = FacetProtocol {
+                facet,
                 token: names.get(IntegralName::Token),
             };
             return (protocol, ty.clone());
@@ -1031,7 +1031,7 @@ impl Ctx {
             arguments,
             &rhs_ty,
             target.has_generics(),
-            runtime,
+            facet,
         );
         let inline_validation = {
             let _reserve = Emission::reserve();
@@ -1759,9 +1759,9 @@ impl Maker {
             self.make_primitive_comparisons(),
             self.make_fmt_exp(),
             self.make_iterator_folds(),
-            self.make_rt(),
-            self.make_rt_forwards(helpers),
-            self.make_rt_counter(),
+            self.make_facet(),
+            self.make_facet_forwards(helpers),
+            self.make_facet_counter(),
         ]
         .into_iter()
         .collect();

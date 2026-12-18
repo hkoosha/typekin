@@ -61,8 +61,8 @@ reaches; `Saturating<T>` storage stops there too and adds nothing over the primi
   validation (ADR 0021).
 - **`Step`** (the `step` overlay beside `with = nightly`, ADR 0014) stops at the domain's ends: a saturating step never
   fails, so `[saturating, step]` is accepted under `checked` too (ADR 0019).
-- `Within` (ADR 0026), `Rescale` (ADR 0027), storage (enum, narrow, niche; ADR 0012), and `rt` (ADR 0038) are unchanged:
-  under `with = rt` the operators stay generated, as under `sequential`.
+- `Within` (ADR 0026), `Rescale` (ADR 0027), storage (enum, narrow, niche; ADR 0012), and `facet` (ADR 0038) are unchanged:
+  under `with = external` the operators stay generated, as under `sequential`.
 
 ``` rust
 #[typekin::saturating(domain = 1..=100)]

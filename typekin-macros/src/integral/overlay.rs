@@ -39,47 +39,47 @@ pub(crate) enum Arithmetic {
     Saturating,
 }
 
-/// One of the runtime's arithmetic types (ADR 0038): the operators of an
-/// `rt` wrapper compute as the one its `Aspects::Arith` names.
-pub(crate) struct RuntimeArith {
+/// One of the facet crate's arithmetic types (ADR 0038): the operators of an
+/// `external` wrapper compute as the one its `Aspects::Arith` names.
+pub(crate) struct FacetArith {
     pub(crate) name: &'static str,
     /// The arithmetic it computes as; `None` for floats, whose one
     /// arithmetic is the operator itself.
     pub(crate) arithmetic: Option<Arithmetic>,
 }
 
-/// The runtime's arithmetic types.
-pub(crate) const RUNTIME_ARITHS: &[RuntimeArith] = &[
-    RuntimeArith {
+/// The facet crate's arithmetic types.
+pub(crate) const FACET_ARITHS: &[FacetArith] = &[
+    FacetArith {
         name: "Primitive",
         arithmetic: Some(Arithmetic::Primitive),
     },
-    RuntimeArith {
+    FacetArith {
         name: "Wrapping",
         arithmetic: Some(Arithmetic::PrimitiveWrapping),
     },
-    RuntimeArith {
+    FacetArith {
         name: "Sequential",
         arithmetic: Some(Arithmetic::Checked),
     },
-    RuntimeArith {
+    FacetArith {
         name: "Saturating",
         arithmetic: Some(Arithmetic::Saturating),
     },
-    RuntimeArith {
+    FacetArith {
         name: "Float",
         arithmetic: None,
     },
 ];
 
-impl RuntimeArith {
-    /// The runtime type of an integer's `arithmetic`, or of a float's
+impl FacetArith {
+    /// The facet type of an integer's `arithmetic`, or of a float's
     /// (`None`).
     pub(crate) fn of(arithmetic: Option<Arithmetic>) -> &'static Self {
-        return RUNTIME_ARITHS
+        return FACET_ARITHS
             .iter()
             .find(|it| it.arithmetic == arithmetic)
-            .expect("every arithmetic has a runtime type");
+            .expect("every arithmetic has a facet type");
     }
 }
 
@@ -570,7 +570,7 @@ pub(crate) enum RhsKind {
     Same,
     /// A raw `u32` amount: a shift's bits.
     Amount,
-    /// Any friend holding the capability, converted by the seal. Runtime
+    /// Any friend holding the capability, converted by the seal. Facet
     /// operators admit these operands through a local eligibility trait.
     Friend(Capability),
     /// Nothing: a unary operator.

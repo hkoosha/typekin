@@ -1,8 +1,8 @@
 # ADR 0014: Integral overlays
 
-- Status: Accepted (partly implemented: the runtime aspects of ADR 0038 are not); the 2026-12-17 revisions (the `rt`
+- Status: Accepted (partly implemented: the facet crate aspects of ADR 0038 are not); the 2026-12-17 revisions (the `external`
   flag on by default; overlays, which renamed profiles and gave them layer semantics): Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `rt` flag on by default, ADR 0041; 2026-12-17: profiles renamed
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `external` flag on by default, ADR 0041; 2026-12-17: profiles renamed
   overlays, each overlay a layer with a say per setting)
 - Related: `typekin-macros/src/integral/overlay.rs` (`Arithmetic`, `OverlaySpec`, `OverlaySpec::primitive`,
   `OverlaySpec::checked`, `OVERLAYS`, `OverlayKind`, `Overlay`, `Overlay::checks`, `Overlays`, `Overlays::step_span`,
@@ -55,11 +55,11 @@ implemented, renames them overlays and makes each one a layer.
   order.
 - **Arithmetic is an aspect an overlay selects, not an overlay.** The selected `Arithmetic` (`Primitive`,
   `PrimitiveWrapping`, `Checked`, `Saturating`) and the `checked` modifier's failure handling are what the operators
-  compute with; under `with = rt` they are the wrapper's runtime aspects (`Arith`, `Level`; ADR 0038), one runtime type
+  compute with; under `with = external` they are the wrapper's facet aspects (`Arith`, `Level`; ADR 0038), one facet type
   per arithmetic and per level. `saturating` the overlay selects `Saturating` the arithmetic, and `sequential` and
-  `counter` both select `Checked`; no runtime item names an overlay's operators. Revised 2026-12-17, not yet
-  implemented: `rt` is on by default (ADR 0041), so every overlay's operators go through these aspects unless the type
-  says `without = rt`; overlays still choose no mode.
+  `counter` both select `Checked`; no facet item names an overlay's operators. Revised 2026-12-17, not yet
+  implemented: `external` is on by default (ADR 0041), so every overlay's operators go through these aspects unless the type
+  says `without = external`; overlays still choose no mode.
 - No overlay given is not `int`: `Overlays` is a `Vec<Overlay>` and `is_default()` means the list is empty. Without an
   overlay the arithmetic is `Primitive` and only typekin's defaults apply. Bitflag's nested `integral = [..]` checks
   `is_default()` and rejects any overlay (`bitflag integral configuration only supports the default overlay`). An
@@ -212,8 +212,8 @@ The groups; the operator, `map`, counter, and clamping flags among them are over
   where `next` fails; `checked_next` returns `None` there (ADR 0021). Neither panics on a failure nor changes its
   signature with `checked`.
 - All three are `const` by the `Value` constness group (ADR 0010), which makes the validating helpers `const` too. Under
-  `with = rt` the runtime's `Counter` trait provides them where it can express them (ADR 0038). Revised 2026-12-17, not
-  yet implemented: with `rt` on by default, the default mode keeps the three inline wherever `konst = stable` makes them
+  `with = external` the facet crate's `Counter` trait provides them where it can express them (ADR 0038). Revised 2026-12-17, not
+  yet implemented: with `external` on by default, the default mode keeps the three inline wherever `konst = stable` makes them
   `const`, and only the nightly mode (`konst = nightly`) moves them to `Counter` (ADR 0041).
 
 ``` rust

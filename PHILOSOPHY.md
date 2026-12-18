@@ -246,7 +246,7 @@ outside its domain by user `unsafe` code becomes undefined behavior rather than 
 restores fully safe generated code.
 
 Keys and levels are not free. Each wrapper-wide key, and each level of one, multiplies with the profiles, `konst`,
-storage, `unsafe_code`, and `rt`, and every combination it opens is API to test and document. A new one therefore needs
+storage, `unsafe_code`, and `external`, and every combination it opens is API to test and document. A new one therefore needs
 a workload the existing ones cannot express; a preference or a hedge is not enough.
 
 Unsupported combinations should fail during macro expansion with a diagnostic at the relevant configuration span. They
@@ -276,23 +276,23 @@ otherwise `no_std` consumer.
 Claims of zero runtime overhead require optimized assembly comparison where an equivalent primitive implementation
 exists. Compilation and `#[inline]` alone are not proof.
 
-## The Expansion Is Self-Sufficient; the Runtime Is Opt-In
+## Shared Traits by Default
 
-By default a type's expansion needs nothing but `core` (and `alloc` or `std` for text): every function is written into
-the consumer's crate. That keeps the generated API readable in one place and free of version coupling, at the price of
-compile time and code size that grow with every type.
+By default, a type implements shared traits from `typekin::facet`. Generic code can use those traits, and the compiler
+checks their default methods once rather than once per generated type. Dispatch is static. The assembly comparisons
+check that optimized calls match the corresponding primitive operations.
 
-`with = rt` trades that for a runtime crate, `typekin::rt`: shared behavior is written once as trait default methods,
-and the type implements the traits. The trade is explicit, as every opt-in is:
+`without = external` generates the implementation locally. It needs `typekin::proof` but not `typekin-facet`. The
+choice belongs to the declaration, not to Cargo feature resolution:
 
-- the consumer enables the runtime (`rt`, and `rt_std`, `rt_alloc`, `rt_serde`, or `rt_nightly` where a type needs
-  them);
-- the runtime's methods are trait methods, in scope through `typekin::rt::prelude`, and `const` only with `rt_nightly`
-  and `konst_rt`; constructors and accessors stay inherent `const fn`s;
-- what the runtime needs from a type is a public, documented trait item, so generic code can build and read any typekin
+- the `facet` Cargo feature makes the shared traits available. `facet_std`, `facet_alloc`, `facet_serde`, and
+  `facet_nightly` provide the corresponding optional functionality;
+- `typekin::prelude::*` brings the trait methods into scope. Stable `const fn`s stay inherent by default; the
+  nightly mode uses `const` traits with `facet_nightly` and `konst = nightly`;
+- what the facet crate needs from a type is a public, documented trait item, so generic code can build and read any typekin
   type through the same validation;
-- validation, storage, proofs, friend protocols, and anything whose shape follows the domain stay generated, and a
-  runtime body must compile to the inline one, which the assembly comparisons check.
+- validation, storage, proofs, and anything whose shape follows the domain stay generated. The macro overrides a
+  default method when a proof lets it omit a check.
 
 ## Constness Is Public API
 

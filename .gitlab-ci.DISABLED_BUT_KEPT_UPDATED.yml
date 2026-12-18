@@ -5,7 +5,7 @@
 # difference fails the job.
 #
 # - fast: format check, clippy, unit tests, the fast e2e set, and the
-#   read-only freshness check of the generated runtime (`just test-fast`).
+#   read-only freshness check of the generated facet (`just test-fast`).
 # - msrv: downstream consumers on exactly `rust-version` (`just msrv`).
 # - no-unsafe: expansion checks and domain/prover sweeps under the build
 #   switch. The baseline also checks downstream builds with it on and off.
@@ -76,8 +76,8 @@ baseline:
   script:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
-    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_rt_nightly --features typekin/rt_nightly
-    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_rt_nightly_exp --features typekin/rt_nightly
+    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_facet_nightly --features typekin/facet_nightly
+    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_facet_nightly_exp --features typekin/facet_nightly
 
 latest-nightly:
   stage: lanes

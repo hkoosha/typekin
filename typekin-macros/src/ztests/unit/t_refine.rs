@@ -484,7 +484,7 @@ mod proofs {
 
     #[test]
     fn bit_or_closed_over_refine_skips_validation() {
-        let input = "without = rt, domain = ..=100, refine = ..=63";
+        let input = "without = external, domain = ..=100, refine = ..=63";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitOrRhs for Pct");
 
@@ -493,7 +493,7 @@ mod proofs {
 
     #[test]
     fn bit_or_proven_over_refine_alone_is_undocumented() {
-        let input = "without = rt, domain = ..=100, refine = ..=63";
+        let input = "without = external, domain = ..=100, refine = ..=63";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitOrRhs for Pct");
 
@@ -502,7 +502,7 @@ mod proofs {
 
     #[test]
     fn bit_and_proven_over_both_is_documented() {
-        let input = "without = rt, domain = ..=100, refine = ..=63";
+        let input = "without = external, domain = ..=100, refine = ..=63";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitAndRhs for Pct");
 
@@ -517,7 +517,7 @@ mod proofs {
 
     #[test]
     fn bit_and_outside_refine_validates_undocumented() {
-        let input = "without = rt, domain = ..=100, refine = 1..=100";
+        let input = "without = external, domain = ..=100, refine = 1..=100";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitAndRhs for Pct");
 
@@ -590,8 +590,7 @@ mod proofs {
 
     #[test]
     fn refine_callbacks_block_a_proof_closed_over_both_domains() {
-        let input =
-            "without = rt, domain = ..=100, refine = [valid = crate::is_even]";
+        let input = "without = external, domain = ..=100, refine = [valid = crate::is_even]";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitAndRhs for Pct");
 

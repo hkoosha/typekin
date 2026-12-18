@@ -105,7 +105,7 @@ Each error is at the member or key value:
   from a byte offset on. `try_push`, `try_push_str`, and `+` call it with the old length: the bytes before were a valid
   text, so they pass every character rule, and the first rejected character of the result, with its offset, lies in the
   appended part. The result and the error are `try_make`'s on the whole value, and building a text by pushes is linear,
-  not quadratic. The runtime's `TextEdit` (ADR 0038) does the same: the generated impl overrides its `try_push` and
+  not quadratic. The facet crate's `TextEdit` (ADR 0038) does the same: the generated impl overrides its `try_push` and
   `try_push_str` with the inline bodies, which consume a valid `self` and measure the old length themselves. No public
   function takes a raw `String` with an offset whose prefix it trusts. The other edits and a visible field rebuild
   through `try_make`.
@@ -195,12 +195,12 @@ value. A target with declarative constraints compares a `typekin` source's facts
 
 ## Evidence
 
-The scan table, the cold report, the appending edits (inline and the runtime's, then through a `try_construct_appended`
+The scan table, the cold report, the appending edits (inline and the facet crate's, then through a `try_construct_appended`
 hook since removed), and the linear `CharList::parse` (2026-12-12) were measured with `xscript/text_bench/bench.py`,
 once on `wt/base10` (commit `3a7f03d`, `git archive` into a scratch directory, label `before`) and once on the change
 (label `after`); its docstring has the commands. rustc 1.102.0-nightly (cb1dc3302 2026-12-11), x86-64 Linux
-(`x86_64-unknown-linux-gnu`, AMD Ryzen 9 9950X3D2, 32 threads). The runtime crate is the default release profile
-(`opt-level = 3`) with `typekin/rt_alloc`; a call's time is the best of 7 batches of 5 000 000 calls, a push's the best
+(`x86_64-unknown-linux-gnu`, AMD Ryzen 9 9950X3D2, 32 threads). The benchmark crate is the default release profile
+(`opt-level = 3`) with `typekin/facet_alloc`; a call's time is the best of 7 batches of 5 000 000 calls, a push's the best
 of 7 loops of 100 000 pushes through an `#[inline(never)]` function (both in ns per call); instructions are the probe
 function's in the release assembly. The compile crates are `cargo check` (dev profile), the median of 5 runs after
 touching `lib.rs` with dependencies built, and the average `#[typekin::text]` expansion (`-Zmacro-stats`).
@@ -216,7 +216,7 @@ touching `lib.rs` with dependencies built, and the average `#[typekin::text]` ex
 +---------------------------------------------------------+--------------+--------------+------------+-----------+
 | `field_push`: inline `try_push`, building 100 000 bytes | 21914.61     | 7.71         | 137        | 146       |
 +---------------------------------------------------------+--------------+--------------+------------+-----------+
-| `rt_field_push`: the same under `with = rt`             | 21629.64     | 7.69         | merged     | 146       |
+| `facet_field_push`: the same under `with = external`             | 21629.64     | 7.69         | merged     | 146       |
 +---------------------------------------------------------+--------------+--------------+------------+-----------+
 
 +-----------------------------------------------+-----------------+----------------+-------------+------------+
@@ -230,18 +230,18 @@ touching `lib.rs` with dependencies built, and the average `#[typekin::text]` ex
 
 - The accepted slug's loop is a table load and a compare per byte instead of a `u128` shift (twelve instructions per
   byte here); its bounds-check and decoding panics leave the hot function, which only the cold report keeps.
-- A push was quadratic: each one rescanned the whole text. It is now constant per push, under `rt` too: the inline and
-  the runtime probes compile to the same 146 instructions (before, LLVM merged the two identical bodies, so
-  `rt_field_push` has no symbol of its own).
+- A push was quadratic: each one rescanned the whole text. It is now constant per push, under `external` too: the inline and
+  the facet crate probes compile to the same 146 instructions (before, LLVM merged the two identical bodies, so
+  `facet_field_push` has no symbol of its own).
 - `big` was quadratic in `CharList::parse` (every member against every other, with fresh sets); `many` stays within the
   run-to-run noise (0.59 to 0.75 s for either), with an expansion 8% larger (the cold report and what is now
   `__typekin_check_from`).
 - Since ingress validates before it allocates (ADR 0030, Evidence), the appends call `__typekin_check_from` on the
   `&str` and build the value after; the two push probes then took 7.31 and 7.21 ns with 130 and 143 instructions, the
   same calls in a different register and block layout, and `many`'s expansion 35 044 B per type.
-- With the runtime's `try_construct_appended` hook removed (2026-12-14; the appends override `try_push` and
+- With the facet crate's `try_construct_appended` hook removed (2026-12-14; the appends override `try_push` and
   `try_push_str` instead), `bench.py` against `c5d6e9c` (`before`) and the change (`after`), rustc 1.102.0-nightly
-  (995a63205 2026-12-14): `rt_field_push` went from 143 to 130 instructions, the inline `field_push`'s count, at 7.28
+  (995a63205 2026-12-14): `facet_field_push` went from 143 to 130 instructions, the inline `field_push`'s count, at 7.28
   and 7.30 ns; every ingress kept its allocation counts (one accepted, none rejected); `many`'s expansion grew from 31
   343 to 32 445 B per type, the `typekin::proof` impls of ADR 0026.
 - Across four runs of each label the instruction counts and expansions were identical; `slug_ok`, `slugn_err`, and the

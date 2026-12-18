@@ -35,13 +35,13 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
 - **Some comparisons are not byte equality.** Below opt-level 2, checked float conversions compare against the same
   check behind one `#[inline(always)]` layer, which changes instruction selection by itself (ADR 0004); a packed
   record's `make`, whose values-struct argument schedules the same instructions differently from plain arguments,
-  compares instruction counts (`assert_not_longer`: typekin's output is never longer; ADR 0029); and a runtime operator
-  (the runtime modes, ADR 0038, ADR 0041) compares instruction counts where rustc's MIR inliner, which runs at
-  opt-levels 2 and 3 only, leaves the runtime's generic bodies to LLVM and the instruction selection differs from the
+  compares instruction counts (`assert_not_longer`: typekin's output is never longer; ADR 0029); and a facet operator
+  (the facet modes, ADR 0038, ADR 0041) compares instruction counts where rustc's MIR inliner, which runs at
+  opt-levels 2 and 3 only, leaves the facet crate's generic bodies to LLVM and the instruction selection differs from the
   raw code. Two more compare against hand-written code beside a byte-equal level: the text scan's `try_make` (ADR 0032)
   matches the hand-written check at 2 and 3, the same check behind `try_make`'s layers at 1 and s, and is not longer at
   z; the inline `Rescale` map (ADR 0027) matches hand-written arithmetic at 1, 2, and 3 and is not longer at s and z,
-  where LLVM orders the same instructions differently. A runtime case writes its raw probes in the runtime's shape
+  where LLVM orders the same instructions differently. A facet case writes its raw probes in the facet crate's shape
   (`fail` with the message, a `match` on the validation), so every other pair stays byte-equal.
 - **The erasure cases pin `unsafe_code = deny`,** as their probes are safe code; the `unsafe` forms and the storage that
   tells LLVM the domain have their own case and controls (`asm_case_storage.rs`; ADR 0011, ADR 0012).
@@ -49,8 +49,8 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
   0034), integer domains (`domain_int`, ADR 0002), error types (`error`, ADR 0007), floats (`my_f32`, `my_f64`,
   `my_unit`, ADR 0004), integers and their overlays (`my_u32`, `my_i32`, `my_sequence`, ADR 0014), the derived same-type
   comparisons (`my_u32`: `<`, `>=`, `cmp`; ADR 0019), `konst = nightly` arithmetic (`my_u64_const`, ADR 0010), packed
-  (`packed`, ADR 0029), the runtime (`rt_int`, `rt_kinds`, and its operators, friend protocols, and `PartialOrd`
-  forwarded to `rt::Compare`, `rt_ops`; ADR 0038) and `Rescale` maps (`rt_int`, ADR 0027), saturation (`saturating`, ADR
+  (`packed`, ADR 0029), the facet crate (`facet_int`, `facet_kinds`, and its operators, friend protocols, and `PartialOrd`
+  forwarded to `facet::Compare`, `facet_ops`; ADR 0038) and `Rescale` maps (`facet_int`, ADR 0027), saturation (`saturating`, ADR
   0016), `Step` under the `step` overlay (`step`, ADR 0014, ADR 0019), storage (`storage`, ADR 0012), bitflag operators
   under a `valid` callback (`flag_ops`, ADR 0028), the text character scan (`text_scan`, ADR 0032), `Within` (`within`,
   ADR 0026), and core's default float `ge` (`partial_ord`, ADR 0019).
@@ -63,15 +63,15 @@ claim needs evidence that rustc and LLVM actually deliver it, at the opt-levels 
 
 ### Coverage per expansion mode (2026-12-17)
 
-The runtime becomes the default expansion (ADR 0041), so the matrix follows the modes:
+The facet crate becomes the default expansion (ADR 0041), so the matrix follows the modes:
 
-- **Default mode** (runtime, stable const): the full matrix. Every case above that does not pin a mode runs in it, and
-  the runtime cases (`asm_case_rt_*`) become the primary ones; opt-levels 1, 2, 3, and s must match, as before. ADR
+- **Default mode** (facet, stable const): the full matrix. Every case above that does not pin a mode runs in it, and
+  the facet crate cases (`asm_case_facet_*`) become the primary ones; opt-levels 1, 2, 3, and s must match, as before. ADR
   0038's recorded "not longer" comparisons stay where they are.
-- **No runtime** (`without = rt`): today's inline cases, each pinning `without = rt`, so the inline expansion keeps its
+- **Inline** (`without = external`): today's inline cases, each pinning `without = external`, so the inline expansion keeps its
   erasure evidence.
-- **Nightly mode** (`konst = nightly` with the runtime): the existing `konst = nightly` case (`my_u64_const`) and the
-  `rt_ops` cases under `konst = nightly`.
+- **Nightly mode** (`konst = nightly` with the facet crate): the existing `konst = nightly` case (`my_u64_const`) and the
+  `facet_ops` cases under `konst = nightly`.
 - **Float proofs** (ADR 0004): float `Within` cases from a source of the same primitive kind compare `of` against the
   bare raw value, and exact widenings (`f32 → f64`, integer → float) against the bare `as` cast, at opt-levels 1, 2, 3,
   and s, with opt-level 0 differing. Floats have no `Rescale`.
@@ -87,7 +87,7 @@ compile time; the code under comparison is unchanged, which these cases confirm 
 - **Opt-level z** is compared too, in its own `opt_level_z` modules (cross: `aarch64_opt_level_z`) in the slow set. Size
   optimizations such as the AArch64 machine outliner move instruction sequences repeated anywhere in a crate,
   hand-written code included, into shared functions, which the erasure promise does not cover; the promise is opt-levels
-  1, 2, 3 and s. With overflow checks on, a runtime operator can also keep a call to core's `#[inline]` operator impl
+  1, 2, 3 and s. With overflow checks on, a facet operator can also keep a call to core's `#[inline]` operator impl
   there (ADR 0038).
 - The comparisons run in the slow set only (`#[cfg(feature = "default")]`, ADR 0039), kept apart from the compile-pass
   and rejection fixtures, and are not changed for unrelated work.
@@ -100,7 +100,7 @@ compile time; the code under comparison is unchanged, which these cases confirm 
   `#[inline(always)]` helper is shared does not matter, and inline items are copied into every codegen unit that uses
   them, so the CGU split does not block inlining. Effects within one case (instruction selection below O2, the extra
   `#[inline(always)]` layer of checked float conversions) look the same batched or not. A non-inline callee shared
-  across cases (core's `Option::expect` behind the runtime's `fail`) can be specialized differently batched than alone,
+  across cases (core's `Option::expect` behind the facet crate's `fail`) can be specialized differently batched than alone,
   by constant propagation into the callee; that changes both probes of a raw/wrapped pair alike, so the comparisons
   hold, and the layout check reports it as known.
 - **Cross-case merging is prevented in the source, not by flags.** LLVM can merge identical probes of different cases
@@ -130,23 +130,23 @@ compile time; the code under comparison is unchanged, which these cases confirm 
 - The batched-against-per-case equivalence check covered 269 probes, 4 targets and 6 levels; it was a throwaway.
   `xscript/asm_layout/check.py` reproduces it (the ignored e2e test `test_asm_layout`, through `compare_layouts`). On
   2026-12-11, with `rustc 1.102.0-nightly (e25a27c33 2026-12-10)`, it covered 382 probes, 4 targets and 6 levels (9168
-  comparisons): AArch64 at z differed in 79 probes (the outliner), and `raw_rt_flags_retain` and
-  `wrapped_rt_flags_retain` (`rt_kinds`) at opt-levels 1, s and z on the host, armv7 and i686 and at 1 and s on AArch64
-  (22 differences, alike within the pair: the shared `Option::expect` above, whose message only `rt_kinds` alone passes
+  comparisons): AArch64 at z differed in 79 probes (the outliner), and `raw_facet_flags_retain` and
+  `wrapped_facet_flags_retain` (`facet_kinds`) at opt-levels 1, s and z on the host, armv7 and i686 and at 1 and s on AArch64
+  (22 differences, alike within the pair: the shared `Option::expect` above, whose message only `facet_kinds` alone passes
   to every call).
 - On 2026-12-13, with `rustc 1.102.0-nightly (fb83c26bd 2026-12-12)` and the cases `flag_ops` and `text_scan` added, it
   covered 426 probes, 4 targets and 6 levels (10224 comparisons): no unexpected difference, 144 known (122 from the
-  outliner at AArch64 z, the rest `rt_flags_retain`'s shared callee as above).
-- The runtime's operators against the inline expansion, per arithmetic and level at every opt-level: ADR 0038 (Evidence,
+  outliner at AArch64 z, the rest `facet_flags_retain`'s shared callee as above).
+- The facet crate's operators against the inline expansion, per arithmetic and level at every opt-level: ADR 0038 (Evidence,
   "Operators and protocols"), including why the MIR inliner treats them differently.
 - On 2026-12-15, with `rustc 1.102.0-nightly (995a63205 2026-12-14)`, a probe pair for a comparison with the primitive
-  as a `Rel` friend without `rt` (`MyU32 >= u32`, whose `PartialOrd<u32>` writes `ge` out as `Self::raw(*self) >= rhs`)
+  as a `Rel` friend without `external` (`MyU32 >= u32`, whose `PartialOrd<u32>` writes `ge` out as `Self::raw(*self) >= rhs`)
   was tried in `my_u32` and dropped. At opt-levels 2 and 3 on the host the wrapped probe compiled to
   `cmp %edi,%esi; setbe %al` where the raw `lhs >= rhs` compiled to `cmp %esi,%edi; setae %al`: the same instructions
   with the operands commuted, so not byte-equal. The pair also failed at 2 and 3 on AArch64 and at 3 on armv7 and i686,
   the levels the cross suites compare there (those diffs were not inspected), and matched at 1 and s. In the same builds
-  the derived same-type `>=` (core's default through `partial_cmp`) and a friend `>=` forwarded to `rt::Compare`
-  (`rt ops friend ge`, `rt_ops`) matched byte for byte at every level they are compared at. Writing a method out is
+  the derived same-type `>=` (core's default through `partial_cmp`) and a friend `>=` forwarded to `facet::Compare`
+  (`facet ops friend ge`, `facet_ops`) matched byte for byte at every level they are compared at. Writing a method out is
   therefore no guarantee of byte equality. The pair was dropped because it covered code the change that added the probes
   left alone; a probe of that shape would compare with `assert_not_longer`.
 

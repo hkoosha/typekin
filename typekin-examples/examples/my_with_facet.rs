@@ -1,0 +1,103 @@
+//! The default mode implements `typekin::facet` traits for generic callers.
+//! Enable `typekin`'s `facet_std` for `std` float math and `String` text,
+//! or just `facet_alloc` for `String` text alone.
+//! The prelude brings in methods like `map`, `checked_add`, and `try_push`.
+//! Stable `const fn`s such as `count_ones` and `next` stay inherent.
+
+use typekin::facet::{
+    Limit,
+    Nominal,
+    Typekin,
+};
+use typekin::prelude::*;
+
+#[typekin::nominal(domain = 1..=1023, with = human_readable)]
+struct Port(u16);
+
+#[typekin::integral(with = human_readable)]
+struct Count(u32);
+
+#[typekin::limit(domain = 1..=10, with = human_readable)]
+struct Retries(u8);
+
+#[typekin::counter(domain = 1..=3, with = human_readable)]
+struct Ticket(u8);
+
+#[typekin::float(domain = 0.0..=1.0, math = std, with = human_readable)]
+struct Share(f64);
+
+#[typekin::text(len = 1..=8, with = human_readable)]
+struct Tag(String);
+
+#[typekin::bitflag(repr = u8, with = [display, human_readable])]
+enum Perm {
+    Read = 0b001,
+    Write = 0b010,
+    Exec = 0b100,
+}
+
+#[typekin::packed(repr = u8, with = human_readable)]
+struct Frame {
+    #[bit(0)]
+    pub(crate) on: bool,
+}
+
+/// Any wrapper from its raw value, through the facet crate alone.
+fn parse<T: Nominal<Raw = u16>>(text: &str) -> Option<T> {
+    let raw = text.parse().ok()?;
+    return T::try_construct(raw).ok();
+}
+
+/// `IntoU64` is available when the wrapper's conversion descriptor
+/// selects `u64` and the ordinary `Into<u64>` conversion exists.
+fn widen<T: IntoU64>(value: T) -> u64 {
+    return value.into_u64();
+}
+
+/// One more, where the type allows it.
+fn retry_once_more<T: Limit<Raw = u8>>(it: T) -> Option<T> {
+    return it.try_map(|raw| raw + 1).ok();
+}
+
+/// The flags of any bitflag value, by name.
+fn names<V: FlagSetNonConst>(value: V) -> Vec<&'static str> {
+    return value.iter_names().map(|(name, _)| name).collect();
+}
+
+fn main() {
+    let http: Port = parse("80").unwrap();
+    let rejected = parse::<Port>("0");
+    // `Construct` exists only where every raw value is valid.
+    let count = Count::construct(3);
+    let retries: Retries = "9".parse().unwrap();
+    let ticket = Ticket::FIRST;
+
+    assert_eq!(http.raw(), 80);
+    assert!(rejected.is_none());
+    assert_eq!(Port::FAILURE_VALUE, "Port: value not in 1..=1023");
+    assert_eq!(retry_once_more(retries).map(Retries::raw), Some(10));
+    assert!(retry_once_more(retries.map(|raw| raw + 1)).is_none());
+    assert_eq!(count.count_ones(), 2);
+    assert_eq!(widen(count), u64::from(count));
+    assert_eq!(count.checked_add(2u32).map(Count::raw), Some(5));
+    assert_eq!(count.try_into_u8(), Ok(3));
+    assert_eq!(ticket.next().raw(), 2);
+    assert_eq!(ticket.next().next().checked_next(), None);
+
+    let share = Share::try_make(0.25).unwrap();
+    assert_eq!(share.sqrt().raw(), 0.5);
+
+    let tag = Tag::try_from_str("facet").unwrap().try_push('!').unwrap();
+    assert_eq!((tag.as_str(), tag.len()), ("facet!", 6));
+    assert!(tag.try_push_str(" too long").is_err());
+
+    let perms = Perm::Read | Perm::Exec;
+    assert_eq!(perms.to_string(), "Read | Exec");
+    assert_eq!(names(perms.complemented()), ["Write"]);
+
+    let frame = Frame::try_construct(1).unwrap();
+    assert!(frame.on());
+    assert!(Frame::try_construct(2).is_err());
+
+    println!("port {}, count {}", http.raw(), count.raw());
+}

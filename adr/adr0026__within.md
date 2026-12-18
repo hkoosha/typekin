@@ -74,7 +74,7 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
   The proof is forced in the friend's seal conversion, which `Make`, `Rel`, and `Math` share. A source the proof cannot
   trust (Trust and soundness, below) is validated there instead.
 - **Every mode.** Domains, proofs, and the engines need only `typekin-proof`, at compile time; so every expansion mode
-  of ADR 0041 (no runtime, the default, nightly) publishes a domain and is a proof source and target, and proofs work
+  of ADR 0041 (inline, the default, nightly) publishes a domain and is a proof source and target, and proofs work
   between types of different modes.
 
 ### The crate `typekin-proof`
@@ -82,11 +82,11 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
 - A workspace member: `#![no_std]`, edition 2024, the workspace's `rust-version`, `#![deny(unsafe_code)]` with the only
   exceptions on the `unsafe fn` declarations of the three `vouched` builders (the lint covers declarations too). It
   holds the domain types, `Form`, `FloatForm`, the text owner tag, the traits, and the engines (below), with their
-  safety contracts and the versioning policy. The `nightly` feature, enabled by `rt_nightly`, selects declarations with
+  safety contracts and the versioning policy. The `nightly` feature, enabled by `facet_nightly`, selects declarations with
   const methods for C1. Feature unification changes which trait declaration is compiled, never a wrapper's mode.
 - `typekin` depends on it always and re-exports it as `typekin::proof`, the three traits also in `typekin::prelude`;
-  `typekin-rt` re-exports it as `proof`, so `{rt_path}::proof` resolves; `typekin-macros` links the engines for its
-  expansion-time decisions. `typekin-rt/src/proof.rs` and `Voucher` go.
+  `typekin-facet` re-exports it as `proof`, so `{facet_path}::proof` resolves; `typekin-macros` links the engines for its
+  expansion-time decisions. `typekin-facet/src/proof.rs` and `Voucher` go.
 - **Cross-version behavior.** The crate is versioned apart from typekin, slowly: it reaches 1.0 early and changes
   additively after. Cargo unifies one major, so every typekin version in a graph shares one set of domain types and
   traits, and a target expanded by one typekin version proves, type-checked, from a source expanded by another. New data
@@ -166,8 +166,8 @@ let low = Port::DOMAIN.min();
   text types. Every mode; no flag withdraws them. A hand-written `impl IntKin for MyType` is allowed and documented; a
   vouched domain is then its author's `unsafe` promise. Generic friends over `S: IntKin` become possible and are not
   part of this decision.
-- **Read fully qualified.** Generated code writes `<Src as ::typekin::proof::IntKin>::DOMAIN` (or `{rt_path}::proof`
-  under `rt_path`): a trait item never clashes with the user's inherent items, needs no import, and resolves through
+- **Read fully qualified.** Generated code writes `<Src as ::typekin::proof::IntKin>::DOMAIN` (or `{facet_path}::proof`
+  under `facet_path`): a trait item never clashes with the user's inherent items, needs no import, and resolves through
   renamed imports, aliases, re-exports, `Self`, and generic sources (`Src::<T>`).
 - **Associated constants of traits are stable** and evaluate in constants on the `rust-version`, so data and trust need
   no nightly feature. Only per-type *functions* called in constants need const trait methods (C1, below). Under
@@ -198,14 +198,14 @@ let low = Port::DOMAIN.min();
   `text_values`, `text_length`, `text_chars`, `text_owner`, the guard `lit_{hash}`) go; `within_read` and text's literal
   functions follow C1. The carrier stays for typekin's own helpers, which the type's own expansion names directly (ADR
   0001).
-- **Inherent `MIN`, `MAX`, `DOMAIN`** move into the domain (ADR 0023), and the runtime's `Bounded` goes (ADR 0038).
+- **Inherent `MIN`, `MAX`, `DOMAIN`** move into the domain (ADR 0023), and the facet crate's `Bounded` goes (ADR 0038).
 
 ### Per-type functions called in constants (C1)
 
 Text's literal check and build, and packed's read of a wrapper field, call a per-type `const fn` from another type's
 expansion. A trait method is const-callable only under the unstable const traits, so:
 
-| Item | Stable modes (default, no runtime) | Nightly mode (`konst = nightly`) |
+| Item | Stable modes (default, inline) | Nightly mode (`konst = nightly`) |
 | --- | --- | --- |
 | Literal macro guard | `const _: () = assert!(<T as IntKin>::DOMAIN.declaration() == HASH);` (`FloatKin`, `TextKin` alike) | the same |
 | Packed field read | Match the result of `<Field>::try_make(value as _)` directly; integer errors are `Copy`. | `IntKin::read(raw) -> Option<Self>` through `FieldReader` for nightly fields, inherent `try_make` for other fields |
@@ -243,7 +243,7 @@ expansion. A trait method is const-callable only under the unstable const traits
   `WITHIN_BUDGET = 65_536` steps, far below rustc's `long_running_const_eval`), the table walk, refutation and
   explanation message builders, the closure-enumeration engine (ADR 0005 E28), `gcd`, and the rescale hull and map (ADR
   0027) are `const fn`s of `typekin-proof` (`within`, `rescale`, `implied`). Generated code calls them in every mode; no
-  engine text is emitted into any expansion, and `rt::within` and `rt::rescale` go (ADR 0038). `typekin-macros`
+  engine text is emitted into any expansion, and `facet::within` and `facet::rescale` go (ADR 0038). `typekin-macros`
   calls the same functions for primitive sources, closure proofs, and its unit sweeps: one compiled source.
   Messages stay byte-identical (ADR 0007). Entry points over domains: `within::int_from_int`, `float_from_float`
   (same primitive kind and `f32 → f64`), `float_from_int`; `rescale::…` (ADR 0027, integers only); `implied::…`
@@ -403,23 +403,23 @@ alternatives".
   original design; the single `const fn` that typekin both compiles and emits replaced it, and now compiles once in
   `typekin-proof`.
 
-- **Engines emitted verbatim into each target, and a rendered copy in `rt::within`/`rt::rescale`.** The design until
+- **Engines emitted verbatim into each target, and a rendered copy in `facet::within`/`facet::rescale`.** The design until
   2026-12-17 (ADR 0038's proof engines): `domain/within_const.rs` and `integral/rescale_const.rs` were compiled into
-  `typekin-macros` and emitted as text, items private, into every target's `const _` scope, and a `with = rt` target
+  `typekin-macros` and emitted as text, items private, into every target's `const _` scope, and a `with = external` target
   imported the rendered copy. Every target paid the text's expansion and compile cost again, and the engines' locals
   kept `__` to survive caller globs. A compile-time crate holds them once.
 
 - **Superseded: a required runtime helper crate for the proof.** "Every helper the const proof needs is emitted at the
-  target site; the runtime is never a required dependency, and under `with = rt` it holds the same file (ADR 0038)."
+  target site; the facet crate is never a required dependency, and under `with = external` it holds the same file (ADR 0038)."
   Superseded on 2026-12-17: `typekin-proof` is a required crate, but a compile-time one, holding nothing in the binary,
-  and not the runtime (ADR 0041).
+  and not the facet crate (ADR 0041).
 
-- **The proof module inside `typekin-rt`** (`typekin-rt/src/proof.rs`, re-exported as `typekin::proof`, the design until
-  2026-12-17). It tied a type that must stay one across typekin versions to the fast-moving runtime: two runtime majors
-  in a graph make every cross-version proof E0308, and the no-runtime mode could not prove.
+- **The proof module inside `typekin-facet`** (`typekin-facet/src/proof.rs`, re-exported as `typekin::proof`, the design until
+  2026-12-17). It tied a type that must stay one across typekin versions to the fast-moving facet: two facet majors
+  in a graph make every cross-version proof E0308, and the inline mode could not prove.
 
-- **Shared runtime traits for proofs** (excluded 2026-12-15). The proof traits live in `typekin-proof`, a compile-time
-  crate, not among the runtime's traits.
+- **Shared facet traits for proofs** (excluded 2026-12-15). The proof traits live in `typekin-proof`, a compile-time
+  crate, not among the facet crate's traits.
 
 - **A construction path of its own for proven values** (`new_unchecked` written into `_within`). `_within` uses the
   storage path every constructor uses, so `unsafe_code` alone decides whether `unsafe` appears, and under
@@ -497,7 +497,7 @@ alternatives".
   could not name another crate's root anyway. A trait is reached through the type itself, with no import.
 
 - **Superseded: a trait linking the type to its proof items** (`<Port as Published>::Proof`). "The trait would have to
-  live in a crate every consumer depends on; the runtime is never a required dependency, and a new required crate would
+  live in a crate every consumer depends on; the facet crate is never a required dependency, and a new required crate would
   be one in all but name." Superseded on 2026-12-17: `typekin-proof` is that required crate, a compile-time one
   versioned for stability across typekin versions (ADR 0041).
 

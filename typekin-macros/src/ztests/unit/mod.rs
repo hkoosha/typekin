@@ -9,6 +9,10 @@ mod t_domain_prover;
 #[cfg(test)]
 mod t_domain_within;
 #[cfg(test)]
+mod t_facet;
+#[cfg(test)]
+mod t_facet_gen;
+#[cfg(test)]
 mod t_float;
 #[cfg(test)]
 mod t_friendship;
@@ -40,10 +44,6 @@ mod t_proof;
 mod t_quote;
 #[cfg(test)]
 mod t_refine;
-#[cfg(test)]
-mod t_rt;
-#[cfg(test)]
-mod t_rt_gen;
 #[cfg(test)]
 mod t_text;
 #[cfg(test)]

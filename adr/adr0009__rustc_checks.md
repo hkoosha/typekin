@@ -113,11 +113,11 @@ does, and every value is valid.
     aside: a `lax` type published no domain (`WITHIN_LAX`, a text's `TEXT_LAX`) and could be no `Within`, `typekin`, or
     `Rescale` source; its lossless conversions followed the raw type; it got no enum storage and no proofs; it forced
     `unsafe_code = deny` (an explicit `allow` was an error); and it was an error beside reporting, which left it nothing
-    to guard. That is a second kind of type with its own exclusions in proofs, storage, friends, and the runtime,
+    to guard. That is a second kind of type with its own exclusions in proofs, storage, friends, and the facet crate,
     against "every value is valid".
   - **`strict`** assumed rustc checks nothing and prechecked every class-A and class-B failure itself, in every build,
     with typekin's messages: `checked_*` per operation, `rhs == 0` before a wrapping division, `n < BITS` before the
-    funnel shifts, text index prechecks with a message of their own, and the runtime's `TextEdit::STRICT` and
+    funnel shifts, text index prechecks with a message of their own, and the facet crate's `TextEdit::STRICT` and
     `Messages::text_index`. Its only effect beyond rustc's checks was a per-type panic on release-build overflow with
     typekin's message, which `overflow-checks`, the `checked` overlay, and `sequential` cover; the precheck machinery
     and its messages stayed only for that. Keeping `strict` alone was rejected for the same reason. It also kept the

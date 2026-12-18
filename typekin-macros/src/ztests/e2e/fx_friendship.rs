@@ -560,14 +560,14 @@ pub(crate) struct Narrow(u8);
 
 /// Unlike the automatic friendship, an explicitly declared `usize` may
 /// construct this wrapper even when it is wider than `u32`.
-#[typekin::integral(with = rt, friend = _(usize) -> Make)]
+#[typekin::integral(with = external, friend = _(usize) -> Make)]
 pub(crate) struct Word(u32);
 
-/// A narrowing override beside a runtime default under `checked`.
+/// A narrowing override beside a facet default under `checked`.
 #[typekin::integral(
     domain = 1..=10,
     overlay = checked,
-    with = rt,
+    with = external,
     friend = [_(i16) -> Make, _(u8) -> Make],
 )]
 pub(crate) struct CheckedNarrow(u8);

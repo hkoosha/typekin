@@ -11,7 +11,7 @@
   `clamp_hulls`), `typekin-macros/src/integral/float.rs` (`float_make_clamped`), `typekin-macros/src/domain/float.rs`
   (`ResolvedFloatDomain::interval`), `typekin-macros/src/integral/cfg.rs` (`Round`),
   `typekin-macros/src/integral/flags.rs` (`CLAMPED`, `NOMINAL_OFF`), `typekin-macros/src/bitflag.rs`
-  (`override_nested`), `typekin-macros/examples/my_rescale.rs`, `typekin-macros/src/ztests/e2e/asm_case_rt_int.rs`,
+  (`override_nested`), `typekin-macros/examples/my_rescale.rs`, `typekin-macros/src/ztests/e2e/asm_case_facet_int.rs`,
   `xscript/rescale_bench/bench.py`; ADR 0004, ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR 0011, ADR 0012, ADR 0014, ADR
   0016, ADR 0019, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0028, ADR 0029, ADR 0038, ADR 0041
 
@@ -65,7 +65,7 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
   quotient at most the target span) multiplies in a `u128` where both spans fit 64 bits and otherwise divides the
   256-bit product in two 64-bit digits, the divisor shifted until its top bit is set, each digit estimated from the
   divisor's high half and corrected at most twice (Knuth's algorithm D; `__typekin_rescale_divide`). The branch depends
-  on constants only, so one path remains, and the helpers are `#[inline(always)]`, so the runtime's copy sees the
+  on constants only, so one path remains, and the helpers are `#[inline(always)]`, so the facet crate's copy sees the
   caller's constants as the inline one does. Nothing in the map can panic (wrapping or bounded operations, divisors that
   are nonzero constants). Where the target's storage tests its hull on release writes (enum storage, and plain narrow
   storage under `unsafe_code = deny`; ADR 0012), its `make` clamps the map's steps to the target's span, which they
@@ -90,7 +90,7 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 - **One engine** (revised 2026-12-17). The map and the hull check live in `typekin-proof` (module `rescale`), compiled
   once and called by every target in every expansion mode (ADR 0041) and by `typekin-macros` at expansion; no expansion
   carries engine text. Until 2026-12-17 they were `integral/rescale_const.rs`, emitted with their items private into
-  each target (the hull only where a source is a wrapper), and an `rt` target imported them from `rt::rescale` (ADR
+  each target (the hull only where a source is a wrapper), and a `facet` target imported them from `facet::rescale` (ADR
   0038).
 
 ### `Rescale` and the rest of the configuration
@@ -143,14 +143,14 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 
 ## Evidence
 
-- **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_rt_int.rs`, rows `RESCALE_OPERATIONS` and
-  `RESCALE_UNCLAMPED_OPERATIONS`, tests `test_rt_asm.rs` `*_rescale_*asm_*` and `test_cross_asm.rs`
+- **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_facet_int.rs`, rows `RESCALE_OPERATIONS` and
+  `RESCALE_UNCLAMPED_OPERATIONS`, tests `test_facet_asm.rs` `*_rescale_*asm_*` and `test_cross_asm.rs`
   `optimized_rescale_aarch64_*`):
   - `Gauge(u8)` (`..=200`, `unsafe_code = allow`, so vouched and unclamped) onto `u8` (`..=100`) and onto a `u128`, the
-    `rt` target against the inline one, match at opt-levels 1, s, and z on x86-64 and at 3 and z on AArch64, and are not
+    `facet` target against the inline one, match at opt-levels 1, s, and z on x86-64 and at 3 and z on AArch64, and are not
     longer at 2 and 3 on x86-64 (the same instructions; LLVM schedules the inline copy's quotient one `mov` longer, as
     it inlines the helpers in another order). Without `#[inline(always)]` on `muldiv` and `wide` both rows differ at 1,
-    s, and z (the `rt` target calls `muldiv`).
+    s, and z (the `facet` target calls `muldiv`).
   - The enum-storage target (`unsafe_code = allow`) matches the primitive-storage target's map followed by `.min(100)`
     at the same levels. Without the clamp it keeps `cmp $0x65; jae` and a panic call: 25 instructions against 21 at 2
     and 3.
@@ -209,7 +209,7 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
   float → integer through the target's `round`, as considered on 2026-12-17 once float wrappers publish a `FloatDomain`.
   Correct float arithmetic for every use case at once is too hard to get right; floats are stored and validated, never
   computed into another float (ADR 0004).
-- **The engine emitted into every target, or rendered into the runtime as `rt::rescale`** (until 2026-12-17;
+- **The engine emitted into every target, or rendered into the facet crate as `facet::rescale`** (until 2026-12-17;
   superseded). Duplicated text and compile cost per target; `typekin-proof` holds one compiled copy (ADR 0026).
 - **A single-value source.** It has no scale to map from; a single-value target is accepted (a constant map).
 - **Clamping opt-in.** Clamping is wanted wherever the domain is one interval.

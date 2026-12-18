@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn dependency_operators_coexist_with_a_local_operand() {
-        assert_compiles(&LITERAL, &LOCAL_RUNTIME_OPERAND);
+        assert_compiles(&LITERAL, &LOCAL_FACET_OPERAND);
     }
 
     #[test]
@@ -75,48 +75,48 @@ mod tests {
     }
 
     #[test]
-    fn runtime_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_CONST);
+    fn facet_traits_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &FACET_CONST);
     }
 
     #[test]
-    fn runtime_primitives_are_const_with_rt_nightly() {
-        assert_compiles(&LITERAL, &RUNTIME_PRIMITIVES_CONST);
+    fn facet_primitives_are_const_with_facet_nightly() {
+        assert_compiles(&LITERAL, &FACET_PRIMITIVES_CONST);
     }
 
     #[test]
-    fn runtime_map_is_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_MAP_CONST);
+    fn facet_map_is_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &FACET_MAP_CONST);
     }
 
     #[test]
-    fn runtime_operators_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_OPS_CONST);
+    fn facet_operators_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &FACET_OPS_CONST);
     }
 
     #[test]
-    fn runtime_integer_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_INT_CONST);
+    fn facet_integer_traits_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &FACET_INT_CONST);
     }
 
     #[test]
-    fn runtime_float_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_FLOAT_CONST);
+    fn facet_float_traits_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &FACET_FLOAT_CONST);
     }
 
     #[test]
-    fn runtime_text_reads_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_TEXT_CONST);
+    fn facet_text_reads_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &FACET_TEXT_CONST);
     }
 
     #[test]
-    fn runtime_bitflag_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_BITFLAG_CONST);
+    fn facet_bitflag_traits_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &FACET_BITFLAG_CONST);
     }
 
     #[test]
-    fn runtime_packed_base_traits_are_const_under_nightly_konst() {
-        assert_compiles(&LITERAL, &RUNTIME_PACKED_CONST);
+    fn facet_packed_base_traits_are_const_under_nightly_konst() {
+        assert_compiles(&LITERAL, &FACET_PACKED_CONST);
     }
 }
 
@@ -135,8 +135,8 @@ mod within {
     }
 
     #[test]
-    fn rt_within_generic_target_proves_only_where_instantiated() {
-        assert_compiles(&LITERAL, &RT_WITHIN_GENERIC_UNINSTANTIATED);
+    fn facet_within_generic_target_proves_only_where_instantiated() {
+        assert_compiles(&LITERAL, &FACET_WITHIN_GENERIC_UNINSTANTIATED);
     }
 }
 

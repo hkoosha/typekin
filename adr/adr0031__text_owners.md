@@ -122,10 +122,10 @@ nightly, and a `String` has only on nightly (`const_destruct`). A `&'static str`
   `` Label: cannot borrow a `String` source for `'static`: Draft ``. The `TextOwnerInto` impl for an owned source panics
   (`typekin text owner invariant violated`), which the check makes unreachable.
 
-### Runtime
+### Facet
 
-In the runtime modes (the default and `konst = nightly`, ADR 0041) every owner implements the runtime's `Typekin` and
-`Text`; a `String` text also `TextString` and `TextEdit` (ADR 0038). Under `without = rt` they are inherent.
+In the facet modes (the default and `konst = nightly`, ADR 0041) every owner implements the facet crate's `Typekin` and
+`Text`; a `String` text also `TextString` and `TextEdit` (ADR 0038). Under `without = external` they are inherent.
 `const impl` of them follows the table's friendship row.
 
 ## Rejected alternatives

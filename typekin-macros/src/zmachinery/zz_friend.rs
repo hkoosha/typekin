@@ -28,7 +28,7 @@ use syn::{
     bracketed,
 };
 
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_hide::anchor_path;
 use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
@@ -905,7 +905,7 @@ pub(crate) struct ProtocolCapability {
     pub(crate) name: Ident,
 }
 
-/// The slots of `Rights` in the runtime. `TryMake` follows `Make` even
+/// The slots of `Rights` in the facet crate. `TryMake` follows `Make` even
 /// where the panicking `Make` impl itself is absent.
 #[derive(Clone, Copy)]
 pub(crate) enum Grant {
@@ -926,28 +926,28 @@ impl Grant {
     pub(crate) fn name(self) -> &'static str {
         return match self {
             Self::TryMake => "TryMake",
-            Self::Direct(it) => RuntimeProtocol::capability_trait(it),
+            Self::Direct(it) => FacetProtocol::capability_trait(it),
         };
     }
 }
 
-/// Where a protocol's traits live under `with = rt` (ADR 0038): the
-/// runtime's, under the item's private token.
+/// Where a protocol's traits live under `with = external` (ADR 0038): the
+/// facet's, under the item's private token.
 #[derive(Clone)]
-pub(crate) struct RuntimeProtocol {
-    pub(crate) rt: Rt,
+pub(crate) struct FacetProtocol {
+    pub(crate) facet: Facet,
     /// The zero-sized type the protocol declares and names in every impl.
     pub(crate) token: Ident,
 }
 
-impl RuntimeProtocol {
-    /// The runtime's trait `name` for `target` under the token.
+impl FacetProtocol {
+    /// The facet crate's trait `name` for `target` under the token.
     pub(crate) fn path(
         &self,
         name: &str,
         target: &dyn ToTokens,
     ) -> TokenStream {
-        let path = self.rt.item(name);
+        let path = self.facet.item(name);
         let token = &self.token;
         return quote! { #path<#target, #token> };
     }
@@ -958,17 +958,17 @@ impl RuntimeProtocol {
         return quote! { pub struct #token; };
     }
 
-    /// The runtime's per-wrapper trait `name` under the token.
+    /// The facet crate's per-wrapper trait `name` under the token.
     pub(crate) fn tokened(
         &self,
         name: &str,
     ) -> TokenStream {
-        let path = self.rt.item(name);
+        let path = self.facet.item(name);
         let token = &self.token;
         return quote! { #path<#token> };
     }
 
-    /// The runtime's trait of `capability`; `Make` is `TryMake` and `Make`.
+    /// The facet crate's trait of `capability`; `Make` is `TryMake` and `Make`.
     pub(crate) fn capability_trait(capability: Capability) -> &'static str {
         return match capability {
             Capability::Make => "Make",
@@ -993,8 +993,8 @@ pub(crate) struct Protocol {
     pub(crate) target_conversion: Option<TokenStream>,
     pub(crate) construction: Option<Construction>,
     pub(crate) konst: bool,
-    /// The runtime's traits under `with = rt`; `None` declares them.
-    pub(crate) runtime: Option<RuntimeProtocol>,
+    /// The facet crate's traits under `with = external`; `None` declares them.
+    pub(crate) facet: Option<FacetProtocol>,
 }
 
 /// What every protocol item repeats: the `const` markers and the split
@@ -1023,13 +1023,13 @@ impl<'a> ProtocolHeader<'a> {
 }
 
 impl Protocol {
-    /// The seal with its arguments: the declared one, or the runtime's.
+    /// The seal with its arguments: the declared one, or the facet crate's.
     fn seal_path(
         &self,
         header: &ProtocolHeader,
     ) -> TokenStream {
-        return match &self.runtime {
-            Some(runtime) => runtime.path("Seal", &self.target),
+        return match &self.facet {
+            Some(facet) => facet.path("Seal", &self.target),
             None => {
                 let seal = &self.seal;
                 let arguments = &header.arguments;
@@ -1038,9 +1038,9 @@ impl Protocol {
         };
     }
 
-    /// The seal's conversion method: the runtime's is `conversion`.
+    /// The seal's conversion method: the facet crate's is `conversion`.
     fn conversion_name(&self) -> Ident {
-        return match &self.runtime {
+        return match &self.facet {
             Some(_) => format_ident!("conversion"),
             None => self.conversion.clone(),
         };
@@ -1106,8 +1106,8 @@ pub(crate) struct EmittedProtocol {
 pub(crate) fn emit_protocol(protocol: Protocol) -> EmittedProtocol {
     let header = ProtocolHeader::new(&protocol);
     let mut out = EmittedProtocol::default();
-    match &protocol.runtime {
-        Some(runtime) => out.tokens = runtime.declaration(),
+    match &protocol.facet {
+        Some(facet) => out.tokens = facet.declaration(),
         None => {
             if protocol.emit_seal {
                 emit_seal_declaration(&protocol, &header, &mut out.tokens);
@@ -1271,12 +1271,12 @@ fn emit_friend_capability(
     capability: Capability,
     out: &mut EmittedProtocol,
 ) {
-    if let Some(runtime) = &protocol.runtime {
-        return emit_runtime_capability(
+    if let Some(facet) = &protocol.facet {
+        return emit_facet_capability(
             protocol,
             header,
             friend,
-            runtime,
+            facet,
             capability,
             out,
         );
@@ -1326,15 +1326,15 @@ fn emit_friend_capability(
     };
 }
 
-/// `friend`'s impls of the runtime's trait of `capability`: `Make` is
+/// `friend`'s impls of the facet crate's trait of `capability`: `Make` is
 /// `TryMake`, and `Make` beside it where `make` exists. A method is
-/// written only where the friend constructs otherwise than the runtime's
+/// written only where the friend constructs otherwise than the facet crate's
 /// default, which validates through `try_construct`.
-fn emit_runtime_capability(
+fn emit_facet_capability(
     protocol: &Protocol,
     header: &ProtocolHeader,
     friend: &ProtocolFriend,
-    runtime: &RuntimeProtocol,
+    facet: &FacetProtocol,
     capability: Capability,
     out: &mut EmittedProtocol,
 ) {
@@ -1348,7 +1348,7 @@ fn emit_runtime_capability(
     let target = &protocol.target;
     let cfg = friend.capability_cfgs.get(&capability);
     let mut implementation = |name: &str, methods: Option<TokenStream>| {
-        let path = runtime.path(name, target);
+        let path = facet.path(name, target);
         quote_into! { &mut out.tokens =>
             #cfg
             #konst impl #parameters #path for #ty
@@ -1359,7 +1359,7 @@ fn emit_runtime_capability(
     };
     let Some(construction) = &protocol.construction
     else {
-        let name = RuntimeProtocol::capability_trait(capability);
+        let name = FacetProtocol::capability_trait(capability);
         return implementation(name, None);
     };
     match capability {
@@ -1401,11 +1401,11 @@ fn emit_runtime_capability(
                     capability,
                 );
             });
-            let name = RuntimeProtocol::capability_trait(capability);
+            let name = FacetProtocol::capability_trait(capability);
             implementation(name, make)
         }
         _ => {
-            let name = RuntimeProtocol::capability_trait(capability);
+            let name = FacetProtocol::capability_trait(capability);
             implementation(name, None)
         }
     };
@@ -1414,7 +1414,7 @@ fn emit_runtime_capability(
 /// Whether `friend`'s `Make::make` is its own: it constructs through its
 /// own constructor (`within`, a `typekin` friend's) or reads its raw value
 /// with a range test (`narrow`). Otherwise the provided one (the trait's,
-/// or under `rt` the runtime's default) constructs.
+/// or under `external` the facet crate's default) constructs.
 fn custom_make(friend: &ProtocolFriend) -> bool {
     return friend.make_with.is_some() || friend.narrow.is_some();
 }

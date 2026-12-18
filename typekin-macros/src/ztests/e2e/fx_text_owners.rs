@@ -111,21 +111,21 @@ pub(crate) const REJECTED: bool = StaticTag::try_make("FTP").is_err();
 /// The empty `&'static str` text in a constant.
 pub(crate) const BLANK: StaticNote = StaticNote::EMPTY;
 
-/// The runtime's traits over each owner.
+/// The facet crate's traits over each owner.
 #[typekin::text(len = 1..=8)]
-pub(crate) struct RtString(String);
+pub(crate) struct FacetString(String);
 
 #[typekin::text(len = 1..=8)]
-pub(crate) struct RtBox(Box<str>);
+pub(crate) struct FacetBox(Box<str>);
 
 #[typekin::text(len = 1..=8)]
-pub(crate) struct RtArc(Arc<str>);
+pub(crate) struct FacetArc(Arc<str>);
 
 #[typekin::text(len = 1..=8)]
-pub(crate) struct RtStatic(&'static str);
+pub(crate) struct FacetStatic(&'static str);
 
-/// The length of any text, through the runtime's `Text` alone.
-pub(crate) fn rt_length<T: typekin::rt::Text>(it: &T) -> usize {
+/// The length of any text, through the facet crate's `Text` alone.
+pub(crate) fn facet_length<T: typekin::facet::Text>(it: &T) -> usize {
     return it.len();
 }
 
@@ -134,19 +134,19 @@ pub(crate) fn rt_length<T: typekin::rt::Text>(it: &T) -> usize {
 #[typekin::text(
     len = ..=8,
     konst = nightly,
-    without = rt,
+    without = external,
     friend = typekin _(StaticTag) -> Make,
 )]
 #[derive(Default)]
 pub(crate) struct NightlyBox(Box<str>);
 
-#[typekin::text(len = 1..=8, konst = nightly, with = serde, without = rt)]
+#[typekin::text(len = 1..=8, konst = nightly, with = serde, without = external)]
 pub(crate) struct NightlyArc(Arc<str>);
 
 #[typekin::text(
     len = ..=8,
     konst = nightly,
-    without = rt,
+    without = external,
     friend = typekin _(StaticTag) -> Make,
 )]
 #[derive(Default)]

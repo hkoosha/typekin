@@ -22,7 +22,7 @@ use crate::integral::cfg::Round;
 use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
 use crate::integral::within::per_width_const;
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -247,7 +247,7 @@ impl Maker {
         let cannot = format!("cannot rescale {} onto {ty}: ", friend.spelled());
         let holes = format!("the domain of {domain} is not one interval");
         let point = format!("the domain of {domain} holds a single value");
-        let rescale = Rt::proof(self.ctx.cfg.rt.as_ref(), "rescale");
+        let rescale = Facet::proof(self.ctx.cfg.facet.as_ref(), "rescale");
         return quote! {
             #rescale::source_hull(&#source, #cannot, #holes, #point)
         };
@@ -276,7 +276,7 @@ impl Maker {
         let value =
             self.domain_source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
-        let rescale = Rt::proof(self.ctx.cfg.rt.as_ref(), "rescale");
+        let rescale = Facet::proof(self.ctx.cfg.facet.as_ref(), "rescale");
         let round = match self.round() {
             Round::HalfAway => quote! { #rescale::Round::HalfAway },
             Round::Floor => quote! { #rescale::Round::Floor },

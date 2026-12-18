@@ -1,7 +1,7 @@
 use crate::*;
 
 /// Saturates at `1..=100`; its own primitive is a `Math` friend.
-#[typekin::saturating(domain = 1..=100, friend = _(u8) -> Math, without = rt)]
+#[typekin::saturating(domain = 1..=100, friend = _(u8) -> Math, without = external)]
 pub(crate) struct Volume(u8);
 
 /// Signed, with `Neg`.
@@ -45,7 +45,7 @@ pub(crate) struct FillNothing(u8);
 pub(crate) struct VolumeNothing(u8);
 
 /// Const operators.
-#[typekin::saturating(konst = nightly, domain = 1..=100, without = rt)]
+#[typekin::saturating(konst = nightly, domain = 1..=100, without = external)]
 pub(crate) struct ConstVolume(u8);
 
 pub(crate) const CONST_LOUD: ConstVolume =
@@ -58,9 +58,9 @@ pub(crate) const CONST_LOUD: ConstVolume =
 )]
 pub(crate) struct Position(u8);
 
-/// The runtime traits beside saturating operators.
+/// The facet traits beside saturating operators.
 #[typekin::saturating(domain = 1..=100)]
-pub(crate) struct RtVolume(u8);
+pub(crate) struct FacetVolume(u8);
 
 pub(crate) fn volume(raw: u8) -> Volume {
     return Volume::try_make(raw).unwrap();

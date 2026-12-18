@@ -549,8 +549,8 @@ mod tests {
     }
 
     #[test]
-    fn enumeration_through_the_runtime() {
-        let six = EnumeratedEvenRt::try_make(6);
+    fn enumeration_through_the_facet() {
+        let six = EnumeratedEvenFacet::try_make(6);
         let mask = 0b10u8;
         assert!(six.is_ok());
         let six = six.unwrap();

@@ -1,6 +1,6 @@
 //! The bodies of the fallible conversions `try_into_{target}`: a value `r`
 //! of one primitive as another, `Ok` only where it survives exactly. The
-//! integral wrappers and the runtime's primitive layer (`rt::render`) emit
+//! integral wrappers and the facet crate's primitive layer (`facet::render`) emit
 //! the same bodies.
 
 use proc_macro2::{

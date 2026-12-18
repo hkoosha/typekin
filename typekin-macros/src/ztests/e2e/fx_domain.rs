@@ -169,7 +169,7 @@ pub(crate) const fn is_large(value: u8) -> bool {
 #[typekin::integral(
     valid = is_even,
     prove = [add, sub, mul, bitand(u8), shl],
-    without = rt,
+    without = external,
 )]
 pub struct EnumeratedEven(u8);
 
@@ -186,6 +186,6 @@ pub struct EnumeratedLarge(u8);
 #[typekin::integral(valid = is_even, prove = bitand(u8))]
 pub struct EnumeratedTagged<T>(u8);
 
-/// The same enumeration with runtime operator dispatch.
+/// The same enumeration with facet operator dispatch.
 #[typekin::integral(valid = is_even, prove = [add, bitand(u8)])]
-pub struct EnumeratedEvenRt(u8);
+pub struct EnumeratedEvenFacet(u8);

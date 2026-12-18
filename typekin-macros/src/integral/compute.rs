@@ -97,16 +97,16 @@ pub(crate) enum OpRef<'a> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Placement {
     /// In the wrapper's own impls, including stable const methods whose
-    /// runtime traits remain available to generic callers.
+    /// facet traits remain available to generic callers.
     Inline,
-    /// The runtime's default body (`{Op}Rhs`, `Unary`, `Shift`), selected
+    /// The facet crate's default body (`{Op}Rhs`, `Unary`, `Shift`), selected
     /// by an empty marker: the body depends on nothing but the wrapper's
     /// aspects.
-    RuntimeDefault,
-    /// Under the runtime, an override with the inline body, per declared
+    FacetDefault,
+    /// Under the facet crate, an override with the inline body, per declared
     /// right-hand type: a proof (`proven`) or a removed check
     /// (`check_free`) makes the regular or the checked body the domain's.
-    RuntimeOverride,
+    FacetOverride,
 }
 
 /// What proofs over the accepted domain decided for one slot: the evidence
@@ -125,7 +125,7 @@ pub(crate) struct SlotProofs {
 
 /// The decisions about one operator slot, made once (`Maker::slot_plan`):
 /// which proofs hold and where the body lives. `compute` writes the body
-/// from it, and every emitter (the inline impls, the runtime's overrides
+/// from it, and every emitter (the inline impls, the facet crate's overrides
 /// and markers, the checked forms) reads it instead of asking again.
 #[derive(Clone, Copy)]
 pub(crate) struct SlotPlan {
@@ -162,9 +162,9 @@ impl Maker {
         site: Site,
     ) -> Placement {
         let cfg = &self.ctx.cfg;
-        if !cfg.rt_counter()
+        if !cfg.facet_counter()
             || (site == Site::Inherent
-                && !cfg.const_runtime()
+                && !cfg.const_facet()
                 && cfg.konst_validating(&[Konsts::Value]))
         {
             return Placement::Inline;
@@ -172,9 +172,9 @@ impl Maker {
         if self.ctx.cfg.validation.has_validation()
             && self.next_proven(Proving::Accepted)
         {
-            return Placement::RuntimeOverride;
+            return Placement::FacetOverride;
         }
-        return Placement::RuntimeDefault;
+        return Placement::FacetDefault;
     }
 
     /// `slot_plan`'s decisions.
@@ -192,7 +192,7 @@ impl Maker {
             ),
             check_free: self.has_check_free(operator, slot),
         };
-        let placement = if !self.rt_operators() {
+        let placement = if !self.facet_operators() {
             Placement::Inline
         }
         // This includes saturation: the clamp proves the result valid.
@@ -200,17 +200,17 @@ impl Maker {
         // O1 or change multiplication's overflow branches at O2 and O3.
         // A named reporting error likewise has a type-specific encoding:
         // construct Invalid/Arithmetic directly instead of round-tripping
-        // the payload through the runtime's option (asm_case_error).
+        // the payload through the facet crate's option (asm_case_error).
         else if proofs.regular
             || proofs.checked
             || proofs.check_free
             || (self.ctx.error.is_some()
                 && self.ctx.cfg.wide.panic_at.fallible())
         {
-            Placement::RuntimeOverride
+            Placement::FacetOverride
         }
         else {
-            Placement::RuntimeDefault
+            Placement::FacetDefault
         };
         return SlotPlan { proofs, placement };
     }
@@ -550,7 +550,7 @@ impl Maker {
         };
     }
 
-    /// A proof that changes the operator body must also select a runtime
+    /// A proof that changes the operator body must also select a facet
     /// override, even for raw outputs that need no validation. `int` only
     /// changes for U3; `sequential` can also use safe wrapping arithmetic.
     pub(crate) fn has_check_free(

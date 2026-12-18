@@ -62,10 +62,10 @@ choices look like simplifiable boilerplate; this records why they are not. The i
   `lt`, `le`, `gt`, and `ge` out:
   - same type, derived: an integer keeps the derive alone; a float derives under `cfg_attr(not(..))` and writes its impl
     under `cfg(..)` of those targets;
-  - under `rt`, the other `PartialOrd` impls (each `Rel` friend, the primitive on the left, a same type that does not
-    derive) forward `partial_cmp` to the runtime's `Compare` (ADR 0038) with core's other defaults; a float's are
+  - under `external`, the other `PartialOrd` impls (each `Rel` friend, the primitive on the left, a same type that does not
+    derive) forward `partial_cmp` to the facet crate's `Compare` (ADR 0038) with core's other defaults; a float's are
     written under `cfg(..)` of those targets and forward under `cfg(not(..))`;
-  - without `rt` those impls write all five methods on every target.
+  - without `external` those impls write all five methods on every target.
 
 - **`Hash`** hashes the raw value (a float's per ADR 0004).
 
@@ -88,7 +88,7 @@ choices look like simplifiable boilerplate; this records why they are not. The i
   one whose required trait is off drops, and is an error where a `with` asks for it (ADR 0022).
 - **Integral and float wrappers are always `Copy` and `Clone`, typekin's** (revised 2026-12-17). Generated code reads
   the value as `Self::raw(*self)` (the formatting impls, comparisons with the primitive, the assignment operators,
-  Serde, the runtime's `Compare`), another type asserts the `Copy` of a `Rel` friend (ADR 0024), and a packed record's
+  Serde, the facet crate's `Compare`), another type asserts the `Copy` of a `Rel` friend (ADR 0024), and a packed record's
   values struct derives `Copy` over its field types (ADR 0029); `Clone` is there as `Copy`'s supertrait. The item and
   its field live in the hidden module (ADR 0013), so no supported shape lets a caller supply them instead.
   `with`/`without = copy` and `clone` are unknown flags there, and an item's own `#[derive(Copy)]` or `#[derive(Clone)]`

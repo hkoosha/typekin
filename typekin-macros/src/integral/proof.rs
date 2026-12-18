@@ -32,7 +32,7 @@ use crate::integral::overlay::{
     RhsKind,
     Slot,
 };
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_forward::{
     CoreFwd,
     Structural,
@@ -278,7 +278,7 @@ impl Maker {
             return TokenStream::new();
         }
         let names = &self.ctx.names;
-        let within = Rt::proof(self.ctx.cfg.rt.as_ref(), "within");
+        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
         let source = self.int_domain(quote! { Self });
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
         let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {

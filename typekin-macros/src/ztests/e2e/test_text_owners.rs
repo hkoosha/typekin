@@ -30,7 +30,7 @@ mod domains {
 
     #[test]
     fn shared_text_publishes_its_owner() {
-        assert_eq!(RtArc::DOMAIN.owner(), TextOwner::ArcStr);
+        assert_eq!(FacetArc::DOMAIN.owner(), TextOwner::ArcStr);
     }
 
     #[test]
@@ -640,22 +640,22 @@ mod allocation {
 }
 
 #[cfg(test)]
-mod runtime {
-    use typekin::rt::Typekin;
+mod facet {
+    use typekin::facet::Typekin;
 
     use super::*;
 
     #[test]
     fn text_reads_every_owner() {
-        let string = RtString::try_from_str("ab").unwrap();
-        let boxed = RtBox::try_from_str("abc").unwrap();
-        let shared = RtArc::try_from_str("abcd").unwrap();
-        let borrowed = RtStatic::try_make("abcde").unwrap();
+        let string = FacetString::try_from_str("ab").unwrap();
+        let boxed = FacetBox::try_from_str("abc").unwrap();
+        let shared = FacetArc::try_from_str("abcd").unwrap();
+        let borrowed = FacetStatic::try_make("abcde").unwrap();
         let lengths = (
-            rt_length(&string),
-            rt_length(&boxed),
-            rt_length(&shared),
-            rt_length(&borrowed),
+            facet_length(&string),
+            facet_length(&boxed),
+            facet_length(&shared),
+            facet_length(&borrowed),
         );
         assert_eq!(lengths, (2, 3, 4, 5));
         assert_eq!(Text::as_str(&borrowed), "abcde");
@@ -663,19 +663,19 @@ mod runtime {
 
     #[test]
     fn string_text_and_edit_only_on_string() {
-        let string = RtString::try_from_str("ab").unwrap();
+        let string = FacetString::try_from_str("ab").unwrap();
         assert_eq!(string.as_string(), "ab");
         assert_eq!(string.try_push('c').unwrap().as_str(), "abc");
-        assert_not_impl!(RtBox: TextString);
-        assert_not_impl!(RtArc: TextEdit);
-        assert_not_impl!(RtStatic: TextString);
+        assert_not_impl!(FacetBox: TextString);
+        assert_not_impl!(FacetArc: TextEdit);
+        assert_not_impl!(FacetStatic: TextString);
     }
 
     #[test]
     fn typekin_raw_is_the_owner() {
-        let shared = RtArc::try_construct(Arc::from("ab")).unwrap();
+        let shared = FacetArc::try_construct(Arc::from("ab")).unwrap();
         let raw: Arc<str> = Typekin::raw(shared);
         assert_eq!(&*raw, "ab");
-        assert!(RtStatic::try_construct("").is_err(), "empty");
+        assert!(FacetStatic::try_construct("").is_err(), "empty");
     }
 }

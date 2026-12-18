@@ -22,7 +22,7 @@ toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 
 [dev-dependencies]
-typekin = { workspace = true, features = ["rt_std", "rt_serde"] }
+typekin = { workspace = true, features = ["facet_std", "facet_serde"] }
 serde = { version = "1", default-features = false, features = ["alloc"] }
 serde_test = "1"
 

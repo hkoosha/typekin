@@ -12,14 +12,14 @@ the change and once on the change, with distinct labels, and compare:
         --typekin /tmp/typekin-before
     python3 xscript/text_bench.py --label after
 
-- `runtime` (binary, release): `try_make` of a 63-byte slug through
+- `facet` (binary, release): `try_make` of a 63-byte slug through
   `chars = [ascii_lowercase, ascii_digit, '-']` on a `&'static str` text
   (no allocation), accepted with `error = ()` and rejected at its last byte
   with `error = Name`; a 66-byte text with characters above ASCII through
   `chars = [ascii_lowercase, 'é', '€']`; and 100 000 `try_push` calls on a
   `String` text with `len` and `forbid`/`allow`, inline (`field_push`) and
-  under `with = rt` through the runtime's `TextEdit` (`rt_field_push`), each
-  an `#[inline(never)]` push (needs `typekin/rt_alloc`). Each call is timed
+  under `with = external` through the facet crate's `TextEdit` (`facet_field_push`), each
+  an `#[inline(never)]` push (needs `typekin/facet_alloc`). Each call is timed
   as the best of 7 batches of 5 000 000 (a push: the best of 7 loops), in
   nanoseconds per call. Then the release assembly of each probe function
   (x86-64 Intel syntax, `--emit asm`): its instructions, labels and
@@ -51,12 +51,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-RUNTIME = r"""#![allow(dead_code, clippy::needless_return)]
+FACET = r"""#![allow(dead_code, clippy::needless_return)]
 
 use std::hint::black_box;
 use std::time::Instant;
 
-use typekin::rt::TextEdit as _;
+use typekin::facet::TextEdit as _;
 
 #[typekin::text(chars = [ascii_lowercase, ascii_digit, '-'])]
 pub struct Slug(&'static str);
@@ -70,8 +70,8 @@ pub struct Acc(&'static str);
 #[typekin::text(len = ..=100000, forbid = ascii_control, allow = '\t', error = FieldError)]
 pub struct Field(String);
 
-#[typekin::text(len = ..=100000, forbid = ascii_control, allow = '\t', error = RtFieldError, with = rt)]
-pub struct RtField(String);
+#[typekin::text(len = ..=100000, forbid = ascii_control, allow = '\t', error = FacetFieldError, with = external)]
+pub struct FacetField(String);
 
 #[inline(never)]
 pub fn slug_ok(value: &'static str) -> bool {
@@ -92,7 +92,7 @@ pub fn field_push(field: Field, pushed: char) -> Result<Field, FieldError> {
 }
 
 #[inline(never)]
-pub fn rt_field_push(field: RtField, pushed: char) -> Result<RtField, RtFieldError> {
+pub fn facet_field_push(field: FacetField, pushed: char) -> Result<FacetField, FacetFieldError> {
     return field.try_push(pushed);
 }
 
@@ -142,19 +142,19 @@ fn main() {
     let mut best = f64::MAX;
     for _ in 0..7 {
         let start = Instant::now();
-        let mut field = RtField::try_make(String::new()).unwrap();
+        let mut field = FacetField::try_make(String::new()).unwrap();
         for index in 0..100_000u32 {
             let pushed = if index % 7 == 0 { '\t' } else { 'x' };
-            field = rt_field_push(field, black_box(pushed)).unwrap();
+            field = facet_field_push(field, black_box(pushed)).unwrap();
         }
         black_box(field.into_inner().len());
         best = best.min(start.elapsed().as_nanos() as f64 / 100_000.0);
     }
-    println!("rt_field_push {best:.2}");
+    println!("facet_field_push {best:.2}");
 }
 """
 
-PROBES = ["slug_ok", "slugn_err", "acc_ok", "field_push", "rt_field_push"]
+PROBES = ["slug_ok", "slugn_err", "acc_ok", "field_push", "facet_field_push"]
 
 INGRESS = r"""#![allow(dead_code, clippy::needless_return)]
 
@@ -415,13 +415,13 @@ def instructions(
     )
     # The newest: a rerun under the same label leaves the previous one.
     asm = max(
-        (work / "target").glob("release/**/text_bench_runtime*.s"),
+        (work / "target").glob("release/**/text_bench_facet*.s"),
         key=lambda it: it.stat().st_mtime,
     )
     lines = asm.read_text().splitlines()
     counts = {}
     for probe in PROBES:
-        label = re.compile(rf"^_\S*text_bench_runtime{len(probe)}{probe}:$")
+        label = re.compile(rf"^_\S*text_bench_facet{len(probe)}{probe}:$")
         start = next(
             (index for index, it in enumerate(lines) if label.match(it)), None
         )
@@ -449,17 +449,17 @@ def main() -> None:
     typekin = args.typekin.resolve()
     work = ROOT / "target" / "text_bench" / args.label
 
-    runtime = write_crate(
-        work, typekin, "runtime", "main.rs", RUNTIME, '"rt_alloc"'
+    facet = write_crate(
+        work, typekin, "facet", "main.rs", FACET, '"facet_alloc"'
     )
-    cargo(work, runtime, "build", "--release")
+    cargo(work, facet, "build", "--release")
     output = subprocess.run(
-        [str(work / "target" / "release" / "text_bench_runtime")],
+        [str(work / "target" / "release" / "text_bench_facet")],
         check=True,
         capture_output=True,
         text=True,
     ).stdout
-    counts = instructions(work, runtime)
+    counts = instructions(work, facet)
     print("| probe | ns per call | instructions |")
     print("| --- | --- | --- |")
     for line in output.splitlines():

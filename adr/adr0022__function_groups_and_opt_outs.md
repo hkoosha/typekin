@@ -1,8 +1,8 @@
 # ADR 0022: Function groups and opt-outs
 
-- Status: Accepted (implemented); the 2026-12-17 revisions (the `rt` flag on by default; integral and float `Copy` and
+- Status: Accepted (implemented); the 2026-12-17 revisions (the `external` flag on by default; integral and float `Copy` and
   `Clone` always typekin's): Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `rt` flag on by default, ADR 0041; overlays' settings instead of
+- Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `external` flag on by default, ADR 0041; overlays' settings instead of
   preset flags; the integral and float `copy` and `clone` flags removed, ADR 0019)
 - Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagSettings::parse`),
   `typekin-macros/src/zmachinery/zz_lib.rs` (`Form`, `check_attributes`, `ItemAttr`, `take_derive`, `derive_attr`,
@@ -21,7 +21,7 @@
 Callers need to leave parts of the generated API out: a derive they implement by hand, a group of `core` forwards whose
 methods they want to write themselves, a conversion trait. Every opt-out has to stay sound, so turning something off
 cannot break code typekin itself generates. And each opt-out is configuration surface: it has to be parsed, layered
-through overlays, checked against what the configuration generates, and kept consistent with the runtime (ADR 0038).
+through overlays, checked against what the configuration generates, and kept consistent with the facet crate (ADR 0038).
 Which items exist at all is already the overlays' to say (ADR 0014); a flag beside them is only worth having where it
 expresses something an overlay does not.
 
@@ -34,10 +34,10 @@ expresses something an overlay does not.
   turns off (the list and what each impl does: ADR 0019). A trait flag holds the trait's inherent functions: `into` is
   `From<Self> for P` and every `into_*`, `try_into` is `TryFrom<Self> for P` and every `try_into_*` (ADR 0018).
 
-- **The `rt` flag is on by default** (revised 2026-12-17; ADR 0041). Like the derives, it is a flag `without` turns off:
-  `without = rt` selects the self-sufficient expansion, and `with = rt` states the default. It moves groups, never
-  removes them: a group the runtime provides keeps its flag, and a runtime trait brings all its methods (ADR 0038).
-  Before the revision `rt` was off by default and `with = rt` opted in.
+- **The `external` flag is on by default** (revised 2026-12-17; ADR 0041). Like the derives, it is a flag `without` turns off:
+  `without = external` selects the self-sufficient expansion, and `with = external` states the default. It moves groups, never
+  removes them: a group the facet crate provides keeps its flag, and a facet trait brings all its methods (ADR 0038).
+  Before the revision `facet` was off by default and `with = external` opted in.
 
 - **Single items have no switch.** `of`, `try_of`, `make`, `try_make`, `_or_panic`, `raw` and the layout assertions
   exist wherever the type has them (ADR 0018); no flag names one. A caller trims the API by overlay (`nominal`, `limit`,
@@ -79,7 +79,7 @@ expresses something an overlay does not.
 - An operator's `checked_*` form follows its operator, which the overlay decides, and `checked_all` (ADR 0021); a
   forward's `checked_*` form follows its group.
 
-- Text generates the `String`/`str` methods its owner has (`TextOwner`, ADR 0031), and none under `rt` (ADR 0038),
+- Text generates the `String`/`str` methods its owner has (`TextOwner`, ADR 0031), and none under `external` (ADR 0038),
   without a flag of their own.
 
 - `with`/`without` take only a family's user flags (`FlagSettings::parse`, `Flag::of`). Any other name is "unknown flag"
@@ -97,7 +97,7 @@ expresses something an overlay does not.
   sets, and how a later overlay with a say overrides an earlier one, is ADR 0014.
 
 - **Generated code never calls a public function a flag can remove.** `Deref`, `AsRef`, `Debug`, `Hash`, `Eq`/`Ord`,
-  `FromStr`, Serde, the operators and the runtime impls read the raw value or the field (the runtime's bodies are
+  `FromStr`, Serde, the operators and the facet impls read the raw value or the field (the facet crate's bodies are
   written from the storage, ADR 0038), so turning any group off still compiles. The one forward a trait impl makes is to
   the inherent functions its own flag holds (`From::from` to `into_*`).
 
@@ -190,9 +190,9 @@ current.
   `checked_` form, each operator's checked form, and every text method could be removed one by one, a few hundred names
   in all. Each removal had to be keyed by form and name (`Forward`, `Removals`, `FlagGrammar`; `fn_try_push` was the
   `Try` form of `push`), layered through overlay bodies, checked against what the configuration generates ("`fn_floor`
-  removes nothing: no generated function `floor`"), refused with `with` (opt-out only), and refused under `rt`, where a
-  runtime trait brings all its methods. The owner's review kept the group flags and dropped the per-function names: a
-  group flag gives the same escape (turn the group off, write what you keep), which the runtime already imposed, and the
+  removes nothing: no generated function `floor`"), refused with `with` (opt-out only), and refused under `external`, where a
+  facet trait brings all its methods. The owner's review kept the group flags and dropped the per-function names: a
+  group flag gives the same escape (turn the group off, write what you keep), which the facet crate already imposed, and the
   three diagnostics had nothing left to check.
 - **Switches for single items**: `fn_make`, `fn_try_make`, `fn_or_panic`, `fn_conv_of`, `fn_conv_into`,
   `fn_conv_try_into_lossless`, `fn_conv_try_into_lossy`, `assertions`, and a `repr` flag in every family that let the

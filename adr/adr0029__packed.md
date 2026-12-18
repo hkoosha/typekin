@@ -1,9 +1,9 @@
 # ADR 0029: Packed records
 
 - Status: Accepted (implemented); the 2026-12-17 revision (fields read through `IntKin`, engines in `typekin-proof`, the
-  runtime by default): Accepted (implemented)
+  facet by default): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: unvouched wrapper fields masked and validated; 2026-12-15:
-  `unsafe_code` accepted; 2026-12-17: field domains read through `IntKin`, field reads per expansion mode, `rt` on, the
+  `unsafe_code` accepted; 2026-12-17: field domains read through `IntKin`, field reads per expansion mode, `external` on, the
   `unsafe_code` default per crate)
 - Related: `typekin-macros/src/packed.rs` (`Cfg`, `Maker`, `PackedFlag`, `PackedName`, `fit_proof`, `non_zero_proof`,
   `integral_cfg`, `reject_integral_flags`), `typekin-macros/src/integral/maker.rs` (`ekran_with`),
@@ -100,7 +100,7 @@ pub struct PageHeader {
   the getter panics on `None` with "typekin packed field invariant violated". Where the window implies the domain
   (`Version`), optimization removes the check; otherwise (`PageId`'s `1..` in 8 bits) one compare and a cold,
   unreachable panic remain. The read (revised 2026-12-17, ADR 0041) is, in the stable modes (the default and
-  `without = rt`), the field type's public API: `match Field::try_make(raw as _) { Ok(it) => Some(it), Err(_) => None }`
+  `without = external`), the field type's public API: `match Field::try_make(raw as _) { Ok(it) => Some(it), Err(_) => None }`
   (integer errors are `Copy`, so dropping one in a `const fn` is accepted; checked when implemented); under
   `konst = nightly` the const trait method `IntKin::read(raw) -> Option<Self>`. Until 2026-12-17 it was the field type's
   `within_read`, inherent and then a carrier method behind `__TYPEKIN`.
@@ -131,10 +131,10 @@ pub struct PageHeader {
 ### Configuration
 
 - Keys: `repr`, `konst`, `value_name`, `error = Name` (the error of `try_make`; ADR 0007), `noun`, `message`,
-  `with`/`without`, and `rt_path`. The record is hidden like every typekin item, and the re-exports cover the record and
+  `with`/`without`, and `facet_path`. The record is hidden like every typekin item, and the re-exports cover the record and
   its values struct (ADR 0013).
 - Flags: `debug`, `eq`, `hash`, `values_struct` on (`without = values_struct` removes the struct with `make` and
-  `fields`); `rt` on (the expansion mode, embedded in the integral core; `without = rt` for no runtime, ADR 0041; until
+  `fields`); `external` on (the expansion mode, embedded in the integral core; `without = external` for inline mode, ADR 0041; until
   2026-12-17 off); `non_zero`, `ord` (needs `eq`; orders by the raw value), and `serde` (the raw integer) off. The item
   may derive `Debug`, `PartialEq`/`Eq`, `Hash`, or `PartialOrd`/`Ord` itself only where typekin's flag is off;
   `#[repr]`, `Clone`, and `Copy` are always typekin's.
@@ -151,7 +151,7 @@ pub struct PageHeader {
   the hull of its claimed bits, `0..=` their mask, since unclaimed bits are zero, so it fits any window that holds its
   highest claimed bit. It has no `of`, and its raw integer gets no built-in friend capability (`Cfg::primitive` is
   empty; ADR 0024): the raw integer is no field value. Its domain carries no extremes (`min()`, `max()`, `text()`; ADR
-  0023). In the runtime modes the core implements `Typekin`; everything packed-specific stays generated (ADR 0038, ADR
+  0023). In the facet modes the core implements `Typekin`; everything packed-specific stays generated (ADR 0038, ADR
   0041).
 
 ## Evidence

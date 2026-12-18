@@ -8,7 +8,7 @@ use crate::*;
 
 /// A display name: a length range and allowed characters.
 #[typekin::text(
-    without = rt,
+    without = external,
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
     error = DisplayNameError,
@@ -18,7 +18,7 @@ pub(crate) struct DisplayName(String);
 
 /// An identifier from an external tool: printable ASCII without `/` or `"`.
 #[typekin::text(
-    without = rt,
+    without = external,
     len = 1..,
     chars = ascii_graphic,
     forbid = ['/', '"'],
@@ -33,7 +33,7 @@ pub(crate) struct DeviceText(String);
 
 /// A header-like value: no control characters except tab.
 #[typekin::text(
-    without = rt,
+    without = external,
     forbid = ascii_control,
     allow = '\t',
     error = FieldValueError,
@@ -42,7 +42,7 @@ pub(crate) struct FieldValue(String);
 
 /// A lower-case token.
 #[typekin::text(
-    without = rt,
+    without = external,
     len = 1..,
     chars = [ascii_alphanumeric, '-'],
     case = lower,
@@ -56,7 +56,7 @@ pub(crate) struct Shout(String);
 
 /// A member above ASCII: the scan decodes characters above ASCII.
 #[typekin::text(
-    without = rt,
+    without = external,
     chars = [ascii_lowercase, 'é', '€'],
     error = AccentedError,
 )]
@@ -69,7 +69,7 @@ pub(crate) struct Pair(String);
 /// `konst = nightly`: validation and `try_make` are `const`.
 #[typekin::text(
     konst = nightly,
-    without = rt,
+    without = external,
     len = 1..=4,
     chars = [ascii_digit, '€'],
     error = ConstPinError,
@@ -77,7 +77,7 @@ pub(crate) struct Pair(String);
 pub(crate) struct ConstPin(String);
 
 /// The default `error = ()`.
-#[typekin::text(len = 1..=8, chars = ascii_digit, with = serde, without = rt)]
+#[typekin::text(len = 1..=8, chars = ascii_digit, with = serde, without = external)]
 pub(crate) struct Digits(String);
 
 pub(crate) fn not_admin(value: &str) -> bool {
@@ -114,7 +114,7 @@ pub(crate) struct PinCode(String);
     len = 1..=8,
     chars = ascii_lowercase,
     unsafe_code = allow,
-    without = rt,
+    without = external,
 )]
 pub(crate) struct Word(String);
 
@@ -161,7 +161,7 @@ pub(crate) struct Hue(String);
     len = 1..=8,
     chars = ascii_lowercase,
     friend = typekin _(Hue) -> Make,
-    without = rt,
+    without = external,
 )]
 pub(crate) struct Tint(String);
 
@@ -271,47 +271,47 @@ pub(crate) fn denied_word_outside(text: &str) -> DeniedWord {
     };
 }
 
-/// `DisplayName` in the default mode: the runtime's `TextEdit` appends.
+/// `DisplayName` in the default mode: the facet crate's `TextEdit` appends.
 #[typekin::text(
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
-    error = RtDisplayNameError,
+    error = FacetDisplayNameError,
 )]
-pub(crate) struct RtDisplayName(String);
+pub(crate) struct FacetDisplayName(String);
 
 /// `ToolId` in the default mode.
 #[typekin::text(
     len = 1..,
     chars = ascii_graphic,
     forbid = ['/', '"'],
-    error = RtToolIdError,
+    error = FacetToolIdError,
 )]
-pub(crate) struct RtToolId(String);
+pub(crate) struct FacetToolId(String);
 
 /// `FieldValue` in the default mode.
 #[typekin::text(
     forbid = ascii_control,
     allow = '\t',
-    error = RtFieldValueError,
+    error = FacetFieldValueError,
 )]
-pub(crate) struct RtFieldValue(String);
+pub(crate) struct FacetFieldValue(String);
 
 /// `Token` in the default mode.
 #[typekin::text(
     len = 1..,
     chars = [ascii_alphanumeric, '-'],
     case = lower,
-    error = RtTokenError,
+    error = FacetTokenError,
 )]
-pub(crate) struct RtToken(String);
+pub(crate) struct FacetToken(String);
 
 /// `Accented` in the default mode.
 #[typekin::text(
     chars = [ascii_lowercase, 'é', '€'],
-    error = RtAccentedError,
+    error = FacetAccentedError,
 )]
-pub(crate) struct RtAccented(String);
+pub(crate) struct FacetAccented(String);
 
 /// `Digits` in the default mode.
 #[typekin::text(len = 1..=8, chars = ascii_digit)]
-pub(crate) struct RtDigits(String);
+pub(crate) struct FacetDigits(String);

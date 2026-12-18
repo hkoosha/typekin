@@ -5,7 +5,7 @@ members = [
     "typekin-examples",
     "typekin-macros",
     "typekin-proof",
-    "typekin-rt",
+    "typekin-facet",
 ]
 
 [workspace.package]
@@ -27,7 +27,7 @@ typekin = { version = "=0.18.0", path = "typekin" }
 typekin-macros = { version = "=0.18.0", path = "typekin-macros", default-features = false }
 # Proof domains are shared across compatible versions of the facade.
 typekin-proof = { version = "0.1.0", path = "typekin-proof" }
-typekin-rt = { version = "=0.18.0", path = "typekin-rt", default-features = false }
+typekin-facet = { version = "=0.18.0", path = "typekin-facet", default-features = false }
 
 [workspace.lints.clippy]
 needless_return = "allow"

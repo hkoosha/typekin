@@ -30,9 +30,9 @@ use crate::domain::within::{
 };
 use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
-use crate::zmachinery::rt::base::{
+use crate::zmachinery::facet::base::{
     DomainConsts,
-    Rt,
+    Facet,
 };
 use crate::zmachinery::zz_friend::{
     Capability,
@@ -90,10 +90,10 @@ impl Maker {
         extremes: Option<&DomainConsts>,
     ) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        let rt = cfg.rt.as_ref();
+        let facet = cfg.facet.as_ref();
         let el = &self.el;
         let signed = self.repr().is_signed();
-        let domain = Rt::proof(rt, "IntDomain");
+        let domain = Facet::proof(facet, "IntDomain");
         let table = self.within_table();
         let ty = &self.target.ident;
         let hash = declaration(ty);
@@ -118,9 +118,9 @@ impl Maker {
         let constants = by_width(values).into_iter().map(|(cfg, value)| {
             quote! { #cfg const DOMAIN: #domain<Self> = #value; }
         });
-        let nightly = rt.is_some() && cfg.konst_for(&[Konsts::Rt]);
+        let nightly = facet.is_some() && cfg.konst_for(&[Konsts::Facet]);
         let read = nightly.then(|| {
-            let reader = Rt::proof(rt, "FieldReader");
+            let reader = Facet::proof(facet, "FieldReader");
             let body = self.construction(
                 quote! { __value },
                 Check::Validate,
@@ -138,7 +138,7 @@ impl Maker {
         });
         return self.impl_trait(
             nightly,
-            Rt::proof(rt, "IntKin"),
+            Facet::proof(facet, "IntKin"),
             quote! {
                 #(#constants)*
                 #read
@@ -152,7 +152,7 @@ impl Maker {
         &self,
         source: impl ToTokens,
     ) -> TokenStream {
-        let kin = Rt::proof(self.ctx.cfg.rt.as_ref(), "IntKin");
+        let kin = Facet::proof(self.ctx.cfg.facet.as_ref(), "IntKin");
         return quote! { <#source as #kin>::DOMAIN };
     }
 
@@ -184,7 +184,7 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        let form = Rt::proof(cfg.rt.as_ref(), "Form");
+        let form = Facet::proof(cfg.facet.as_ref(), "Form");
         return quote! { .with_form(#form::new #data) };
     }
 
@@ -748,7 +748,7 @@ impl Maker {
             }
             false => quote! { (false, __value as ::core::primitive::u128) },
         };
-        let within = Rt::proof(self.ctx.cfg.rt.as_ref(), "within");
+        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
         let checks = escapes.each_ref().map(|form| {
             if form.pieces.is_empty() {
                 return TokenStream::new();
@@ -823,7 +823,7 @@ impl Maker {
         else {
             return self.int_domain(friend.domain_source_path());
         };
-        let domain = Rt::proof(self.ctx.cfg.rt.as_ref(), "IntDomain");
+        let domain = Facet::proof(self.ctx.cfg.facet.as_ref(), "IntDomain");
         let signed = source.is_signed();
         return quote! {
             #domain::<()>::new(#signed, #source::BITS).with_table(&[true; 256])
@@ -842,7 +842,7 @@ impl Maker {
         }
         let source = self.int_within_source(friend, primitive);
         let raw = self.int_raw();
-        let within = Rt::proof(self.ctx.cfg.rt.as_ref(), "within");
+        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
         let ProofTexts {
             range,
             domain,
@@ -903,7 +903,7 @@ impl Maker {
         else {
             self.validate_call(&quote! { __value }).into_token_stream()
         };
-        let within = Rt::proof(self.ctx.cfg.rt.as_ref(), "within");
+        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
         let el = &self.el;
         return quote! {
             let mut __values = __table;
@@ -1113,7 +1113,7 @@ impl Maker {
     ) -> TokenStream {
         let source = self.int_domain(friend.domain_source_path());
         let raw = self.int_raw();
-        let within = Rt::proof(self.ctx.cfg.rt.as_ref(), "within");
+        let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
         let validation = &self.ctx.cfg.validation;
         let callbacks = validation.callbacks.len();
         let conjuncts = validation

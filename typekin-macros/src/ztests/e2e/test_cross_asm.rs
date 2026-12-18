@@ -309,20 +309,20 @@ mod aarch64 {
     }
 
     #[test]
-    fn optimized_rt_aarch64_level3() {
+    fn optimized_facet_aarch64_level3() {
         assert_cross(
-            &RT_INT,
+            &FACET_INT,
             AARCH64,
             OptLevel::O3,
             Expect::Match,
-            RT_INT_OPERATIONS,
+            FACET_INT_OPERATIONS,
         );
     }
 
     #[test]
     fn optimized_rescale_aarch64_level3() {
         assert_cross(
-            &RT_INT,
+            &FACET_INT,
             AARCH64,
             OptLevel::O3,
             Expect::Match,
@@ -333,7 +333,7 @@ mod aarch64 {
     #[test]
     fn optimized_rescale_written_aarch64_level3() {
         assert_cross(
-            &RT_INT,
+            &FACET_INT,
             AARCH64,
             OptLevel::O3,
             Expect::Match,
@@ -342,24 +342,24 @@ mod aarch64 {
     }
 
     #[test]
-    fn optimized_rt_kinds_aarch64_level3() {
+    fn optimized_facet_kinds_aarch64_level3() {
         assert_cross(
-            &RT_KINDS,
+            &FACET_KINDS,
             AARCH64,
             OptLevel::O3,
             Expect::Match,
-            RT_KINDS_OPERATIONS,
+            FACET_KINDS_OPERATIONS,
         );
     }
 
     #[test]
-    fn optimized_rt_ops_aarch64_level3() {
+    fn optimized_facet_ops_aarch64_level3() {
         assert_cross(
-            &RT_OPS,
+            &FACET_OPS,
             AARCH64,
             OptLevel::O3,
             Expect::Match,
-            RT_OPS_OPERATIONS,
+            FACET_OPS_OPERATIONS,
         );
     }
 }
@@ -489,20 +489,20 @@ mod aarch64_opt_level_z {
     }
 
     #[test]
-    fn optimized_rt_aarch64_level_z() {
+    fn optimized_facet_aarch64_level_z() {
         assert_cross(
-            &RT_INT,
+            &FACET_INT,
             AARCH64,
             OptLevel::Oz,
             Expect::Match,
-            RT_INT_OPERATIONS,
+            FACET_INT_OPERATIONS,
         );
     }
 
     #[test]
     fn optimized_rescale_aarch64_level_z() {
         assert_cross(
-            &RT_INT,
+            &FACET_INT,
             AARCH64,
             OptLevel::Oz,
             Expect::Match,
@@ -513,7 +513,7 @@ mod aarch64_opt_level_z {
     #[test]
     fn optimized_rescale_written_aarch64_level_z() {
         assert_cross(
-            &RT_INT,
+            &FACET_INT,
             AARCH64,
             OptLevel::Oz,
             Expect::Match,
@@ -522,13 +522,13 @@ mod aarch64_opt_level_z {
     }
 
     #[test]
-    fn optimized_rt_kinds_aarch64_level_z() {
+    fn optimized_facet_kinds_aarch64_level_z() {
         assert_cross(
-            &RT_KINDS,
+            &FACET_KINDS,
             AARCH64,
             OptLevel::Oz,
             Expect::Match,
-            RT_KINDS_OPERATIONS,
+            FACET_KINDS_OPERATIONS,
         );
     }
 

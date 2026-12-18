@@ -160,8 +160,8 @@ fix-all:
   cargo +nightly fmt
 
 [group("build")]
-rt-gen:
-  xscript/rt_gen.sh
+facet-gen:
+  xscript/facet_gen.sh
 
 # ==============================================================================
 

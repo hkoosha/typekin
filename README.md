@@ -8,9 +8,9 @@ the validated graph through an ordinary safe path, generated construction and tr
 invariant. Friendship is an infallible contract, not an expected-failure conversion mechanism. If conversion failure is
 expected, Rust's `TryFrom` or `TryInto` is likely better suited.
 
-By default, generated code implements the shared runtime traits of `typekin::rt` (see [Runtime traits](#runtime-traits))
+By default, generated types implement the traits in `typekin::facet` (see [Facet traits](#facet-traits))
 and publishes its domain through `typekin::proof`, the compile-time-only crate every expansion names (see
-[Proofs between types](#proofs-between-types)); `without = rt` makes an expansion self-contained beyond
+[Proofs between types](#proofs-between-types)); `without = external` makes an expansion self-contained beyond
 `typekin::proof`. Optimized assembly comparisons for covered integral and float operations verify that wrapper code
 matches primitive equivalents after inlining. The annotated type is re-exported where it is declared, so additional
 inherent implementations and derives remain available (see [Hiding](#hiding)). Currently, Typekin provides:
@@ -35,6 +35,18 @@ inherent implementations and derives remain available (see [Hiding](#hiding)). C
 
 Working examples are available in the repository's [examples](typekin-examples/examples) directory. This crate makes no
 backward-compatibility guarantees before version 1.0.0.
+
+## Workspace crates
+
+Add `typekin` to your `Cargo.toml`. You don't need to depend on the other workspace crates directly.
+
+| Crate              | Role                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `typekin`          | Re-exports the macros, `typekin::proof`, and, by default, `typekin::facet`.             |
+| `typekin-macros`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
+| `typekin-proof`    | Defines domains and checks proofs at compile time, even with `without = external`.      |
+| `typekin-facet`    | Provides shared traits and methods for generated types. The `facet` feature enables it. |
+| `typekin-examples` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |
 
 ## Examples
 
@@ -942,7 +954,7 @@ Omitted node visibility inherits its parent; a top-level node inherits the seal'
 where it differs, such as `pub(crate) In`.
 
 The runnable [TCP sequence example](typekin-examples/examples/my_tcp.rs) models directional sequence points and offsets,
-including typed `SND.NXT`, `RCV.NXT`, and `SND.UNA` state. Run `cargo +stable run -p typekin-macros --example my_tcp`.
+including typed `SND.NXT`, `RCV.NXT`, and `SND.UNA` state. Run `cargo +stable run -p typekin-examples --example my_tcp`.
 It demonstrates sequence arithmetic and stream separation, not a TCP transport.
 
 `precedes` is only valid inside `circular`; it defaults to `true`. `delta` always omits it, while `int`, `sequential`,
@@ -1382,7 +1394,7 @@ proc macro and its dependencies are optimized once.
 ## Reference: wrapper-wide keys
 
 These keys set policy for a whole wrapper rather than its values: whether generated code may use `unsafe`, how the value
-is stored, which generated items are `const`, and whether the shared runtime traits are implemented.
+is stored, which generated items are `const`, and whether the shared facet traits are implemented.
 
 ### Generated `unsafe` code
 
@@ -1433,7 +1445,7 @@ manifest, then `allow`). A per-type `unsafe_code = allow` is overridden, not an 
 requests that exist only with `unsafe` (`storage = pattern`, an explicit `with = as_ref` on `NonZero` storage) remain
 errors, naming `TYPEKIN_NO_UNSAFE`. It changes no declaration's mode. The cost is yours to choose: narrow storage loses
 its enum, so `Option<W>` may grow; types stop vouching, so `Within` targets, `typekin` friends, and packed fields
-validate at run time; unchecked reads and arithmetic become checked. The runtime contains no `unsafe`, and
+validate at run time; unchecked reads and arithmetic become checked. The facet crate contains no `unsafe`, and
 `typekin::proof` only declares the `unsafe` `vouched()` builder, which nothing calls under the switch.
 
 ### Storage
@@ -1481,9 +1493,9 @@ const trait implementations and nightly-only integer operations as well. For int
 makes checked construction, raw value access, and core integer and float methods const. A `checked_op` form is `const`
 exactly when its operator is, so it needs `konst = nightly`. For packed records, it also makes `make`, `fields`, the
 getters, and the setters const. For text, it enables const read-only accessors; `nightly` additionally enables supported
-owned construction and conversion. `konst` is the only constness setting. Beside the runtime (the default),
-`konst = nightly` selects the nightly mode and needs `typekin`'s `rt_nightly` feature (see
-[Runtime traits](#runtime-traits)).
+owned construction and conversion. `konst` is the only constness setting. Beside the facet crate (the default),
+`konst = nightly` selects the nightly mode and needs `typekin`'s `facet_nightly` feature (see
+[Facet traits](#facet-traits)).
 
 Full integral const generation requires `konst = nightly`. Until the relevant const features stabilize, it remains
 nightly-only. These gates are sufficient for the integral example below:
@@ -1544,26 +1556,28 @@ const fn ones(it: Even) -> u32 {
 }
 ```
 
-### Runtime traits
+### Facet traits
 
-Every declaration takes one of three modes; none needs a new key, and no Cargo feature changes a declaration's mode:
+The `external` macro flag tells Typekin to implement shared traits from `typekin::facet`. It is on by default. These
+traits use static dispatch and can inline into the caller. The `facet` Cargo feature makes the traits available; it
+does not select a declaration's mode.
 
-| Mode                      | Selected by       | What it is                                                        |
-|---------------------------|-------------------|-------------------------------------------------------------------|
-| Runtime, stable (default) | nothing           | forwards to `typekin::rt` wherever that costs no stable constness |
-| Runtime, nightly          | `konst = nightly` | everything through `const` runtime traits (`rt_nightly` feature)  |
-| No runtime                | `without = rt`    | the self-contained expansion; names no `typekin::rt` item         |
+| Mode                    | Selected by          | What it is                                                        |
+| ----------------------- | -------------------- | ----------------------------------------------------------------- |
+| Facet, stable (default) | nothing              | Forwards to `typekin::facet` without losing stable const methods. |
+| Facet, nightly          | `konst = nightly`    | Uses `const` facet traits (requires `facet_nightly`).             |
+| Inline                  | `without = external` | Generates methods locally without referring to `typekin::facet`.  |
 
-With the runtime, `integral` (and its entry points), `float`, `text`, `bitflag`, and `packed` implement the shared
-traits of `typekin::rt`, so generic code can build and read any typekin wrapper and the shared code compiles once
-instead of per type. It needs the `typekin` crate's `rt` feature, on by default (`rt_std` for float math, `rt_alloc` for
-`String` text, `rt_serde` beside `with = serde`, `rt_nightly` for the nightly mode); a default-mode declaration without
-it fails at `::typekin::rt`. The no-runtime mode needs only `typekin = { version = "…", default-features = false }`.
+With `external`, `integral` (and its entry points), `float`, `text`, `bitflag`, and `packed` implement shared traits.
+Generic code can build and read any of these wrappers. The `facet` Cargo feature is enabled by default. Enable
+`facet_std` for float math, `facet_alloc` for `String` text, `facet_serde` beside `with = serde`, and `facet_nightly`
+for the nightly mode. With `default-features = false` and no `facet` feature, use `without = external` on each
+declaration. This mode still uses `typekin::proof`.
 Types in every mode prove from and befriend each other.
 
 ```rust
 use typekin::prelude::*;
-use typekin::rt::Nominal;
+use typekin::facet::Nominal;
 
 #[typekin::nominal(domain = 1..=1023)]
 pub struct Port(u16);
@@ -1571,7 +1585,7 @@ pub struct Port(u16);
 #[typekin::integral(domain = ..=100)]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = ..=100, without = rt)]
+#[typekin::integral(domain = ..=100, without = external)]
 pub struct Standalone(u8);
 
 /// Any wrapper over a `u16`, from text.
@@ -1587,15 +1601,15 @@ fn main() {
     assert_eq!(half.checked_add(half), None);
     // Inherent and `const` in every mode:
     assert_eq!(half.count_ones(), 1);
-    // An inherent method, no runtime involved:
+    // An inherent method on an inline wrapper:
     assert_eq!(Standalone::try_make(64).unwrap().checked_add(5u8).map(Standalone::raw), Some(69));
 }
 ```
 
 The catch, and the rule that limits it: in the default mode every function that `konst = stable` makes `const` stays an
-inherent `const fn`, so the default mode is as `const` on stable as `without = rt`. `make`, `try_make`, `raw`, the
+inherent `const fn`, so the default mode is as `const` on stable as `without = external`. `make`, `try_make`, `raw`, the
 `core_*` forwards, the lossless conversions, bit-part access, and a counter's `next` stay where they are. What is not
 `const` on stable anyway (`map`, the `checked_*` forms, a text's edits, a bitflag's set algebra) becomes trait methods,
 which callers bring into scope with `use typekin::prelude::*`; operators keep their syntax and need no import. The
-nightly mode moves everything to `const` runtime traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and
-`TextKin`. `rt_path = PATH` names another crate providing the same items; beside `without = rt` it is an error.
+nightly mode moves everything to `const` facet traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and
+`TextKin`. `facet_path = PATH` names another crate providing the same items; beside `without = external` it is an error.

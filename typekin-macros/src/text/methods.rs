@@ -1,10 +1,10 @@
 //! The text family's methods (ADR 0038, phase 7; ADR 0031): the reads of
 //! every owner (`as_str` … `is_empty`), a `String`'s own reads (`capacity`,
 //! `into_bytes`), and its consuming checked edits (`try_push` …
-//! `try_pop`), written once for both sites. A type without `rt` gets them as
+//! `try_pop`), written once for both sites. A type without `external` gets them as
 //! inherent functions (`text/maker.rs`), as far as its owner has them.
-//! `typekin-rt` holds them as the default methods of `Text`, `TextString`,
-//! and `TextEdit` (`rt::render`). The stable runtime mode also keeps the
+//! `typekin-facet` holds them as the default methods of `Text`, `TextString`,
+//! and `TextEdit` (`facet::render`). The stable facet mode also keeps the
 //! borrowed reads inherent wherever they are const (ADR 0041).
 
 use proc_macro2::{
@@ -23,7 +23,7 @@ use crate::zmachinery::zz_quote::{
 };
 use crate::zmachinery::zz_values::FnName;
 
-/// The runtime trait a method belongs to.
+/// The facet trait a method belongs to.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum TextGroup {
     /// `as_str`, which `Text` requires.
@@ -138,7 +138,7 @@ impl TextSite {
     }
 
     /// The appending edits alone, for a wrapper that overrides the
-    /// runtime's defaults with its own `appended` rebuild.
+    /// facet's defaults with its own `appended` rebuild.
     pub(crate) fn appends(
         &self,
         name: impl Fn(Form, FnName) -> Ident,

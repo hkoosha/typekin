@@ -39,7 +39,7 @@ pub const fn precedes(self, that: Self) -> bool {
 }
 ```
 
-It is `const` by the `Value` constness group (ADR 0010), and it stays generated under `with = rt` (ADR 0038).
+It is `const` by the `Value` constness group (ADR 0010), and it stays generated under `with = external` (ADR 0038).
 
 ### Points and offsets
 

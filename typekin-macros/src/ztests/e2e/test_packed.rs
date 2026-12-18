@@ -634,16 +634,16 @@ mod traits {
     };
 
     #[test]
-    fn default_records_support_runtime_construction() {
+    fn default_records_support_facet_construction() {
         let raw = GAPPED_SAMPLE.raw();
-        let this = <Gapped as typekin::rt::Typekin>::try_construct(raw);
+        let this = <Gapped as typekin::facet::Typekin>::try_construct(raw);
 
         assert_eq!(this, Ok(GAPPED_SAMPLE), "{raw:#06x}");
     }
 
     #[test]
-    fn inline_records_do_not_implement_the_runtime_trait() {
-        assert_not_impl!(Slack: typekin::rt::Typekin);
+    fn inline_records_do_not_implement_the_facet_trait() {
+        assert_not_impl!(Slack: typekin::facet::Typekin);
     }
 
     #[test]
@@ -802,7 +802,7 @@ mod constness {
     }
 
     #[test]
-    fn nightly_without_runtime_reads_a_stable_field_in_const_code() {
+    fn nightly_without_facet_reads_a_stable_field_in_const_code() {
         const RAW: u16 = 0x2001;
         const ELEVEN: Eleven = match ElevenHolder::try_make(RAW) {
             Ok(record) => record.eleven(),

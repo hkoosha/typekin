@@ -162,7 +162,7 @@ pub(crate) struct PlainStretch(u32);
 /// Const operators passing the enum on.
 #[typekin::integral(
     konst = nightly,
-    without = rt,
+    without = external,
     overlay = checked,
     domain = 1..=100,
     error = ConstScoreError,

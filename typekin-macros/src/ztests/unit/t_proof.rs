@@ -99,8 +99,7 @@ mod tests {
 
     #[test]
     fn same_type_only_proof_skips_validation_for_the_same_type() {
-        let input =
-            "without = rt, with = proven, domain = 1..=1023 | 49_152..=65_535";
+        let input = "without = external, with = proven, domain = 1..=1023 | 49_152..=65_535";
         let expansion = proven_expansion_of(input, N::U016);
         let same = impl_body(&expansion, "BitOrRhs for Percent");
         let friend = impl_body(&expansion, "BitOrRhs for __T");
@@ -128,7 +127,7 @@ mod tests {
 
     #[test]
     fn proven_checked_method_skips_validation() {
-        let input = "without = rt, domain = ..=100";
+        let input = "without = external, domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
         let body = impl_body(&expansion, "RemRhs for Percent");
 
@@ -136,7 +135,7 @@ mod tests {
     }
 
     #[test]
-    fn runtime_mixed_overrides_keep_both_option_constructors() {
+    fn facet_mixed_overrides_keep_both_option_constructors() {
         // Addition cannot overflow, but its result may exceed the domain.
         // Checked subtraction, when it has a result, stays in the domain.
         let input = "overlay = sequential, domain = ..=100, konst = nightly";
@@ -152,8 +151,8 @@ mod tests {
     }
 
     #[test]
-    fn runtime_proven_only_overrides_omit_the_validating_constructor() {
-        // Here addition can overflow and uses the runtime default.
+    fn facet_proven_only_overrides_omit_the_validating_constructor() {
+        // Here addition can overflow and uses the facet default.
         let input = "overlay = sequential, domain = ..=200, konst = nightly";
         let expansion = proven_expansion_of(input, N::U008);
 
@@ -163,7 +162,7 @@ mod tests {
     }
 
     #[test]
-    fn runtime_defaults_need_neither_option_constructor() {
+    fn facet_defaults_need_neither_option_constructor() {
         let input = "overlay = sequential, without = proven, domain = 10..=90, konst = nightly";
         let expansion = proven_expansion_of(input, N::U008);
 
@@ -199,7 +198,7 @@ mod tests {
 
     #[test]
     fn wider_integers_prove_by_default() {
-        let input = "without = rt, domain = ..=100";
+        let input = "without = external, domain = ..=100";
         let expansion = proven_expansion_of(input, N::U016);
         let body = impl_body(&expansion, "RemRhs for Percent");
 
@@ -208,7 +207,7 @@ mod tests {
 
     #[test]
     fn lens_domain_proves_a_wide_type() {
-        let input = "without = rt, domain = abs in ..=1000";
+        let input = "without = external, domain = abs in ..=1000";
         let expansion = proven_expansion_of(input, N::I032);
         let body = impl_body(&expansion, "RemRhs for Percent");
 
@@ -256,7 +255,7 @@ mod tests {
 
     #[test]
     fn default_work_covers_eight_intervals() {
-        let body = sequential_add("without = rt,", EIGHT_INTERVALS);
+        let body = sequential_add("without = external,", EIGHT_INTERVALS);
 
         assert!(body.contains("wrapping_add"), "{body}");
         assert!(!body.contains("checked_add"), "{body}");
@@ -264,7 +263,7 @@ mod tests {
 
     #[test]
     fn widened_intervals_still_fit() {
-        let body = sequential_add("without = rt,", NINE_INTERVALS);
+        let body = sequential_add("without = external,", NINE_INTERVALS);
 
         assert!(body.contains("wrapping_add"), "{body}");
         assert!(!body.contains("checked_add"), "{body}");
@@ -272,7 +271,7 @@ mod tests {
 
     /// The same-type `&` of `MASKS` under `flags`.
     fn masks_bitand(flags: &str) -> String {
-        let input = format!("without = rt, {flags} domain = {MASKS}");
+        let input = format!("without = external, {flags} domain = {MASKS}");
         let expansion = proven_expansion_of(&input, N::U016);
         return regular_form(&expansion, "BitAndRhs for Percent").to_string();
     }
@@ -303,7 +302,8 @@ mod tests {
 
     #[test]
     fn opting_out_keeps_the_check() {
-        let body = sequential_add("without = [rt, proven],", EIGHT_INTERVALS);
+        let body =
+            sequential_add("without = [external, proven],", EIGHT_INTERVALS);
 
         assert!(body.contains("checked_add"), "{body}");
     }
@@ -320,7 +320,8 @@ mod tests {
 
     #[test]
     fn proven_addition_is_unchecked_when_unsafe_is_allowed() {
-        let input = "without = rt, overlay = sequential, domain = ..=1000";
+        let input =
+            "without = external, overlay = sequential, domain = ..=1000";
         let expansion = proven_expansion_of(input, N::U016);
         let body = regular_form(&expansion, "AddRhs for Percent");
 
@@ -333,7 +334,7 @@ mod tests {
 
     #[test]
     fn int_addition_proven_to_fit_is_unchecked_when_unsafe_is_allowed() {
-        let input = "without = rt, domain = ..=1000";
+        let input = "without = external, domain = ..=1000";
         let expansion = proven_expansion_of(input, N::U016);
         let body = regular_form(&expansion, "AddRhs for Percent");
 
@@ -345,7 +346,7 @@ mod tests {
 
     #[test]
     fn int_addition_stays_the_operator_when_unsafe_is_denied() {
-        let input = "without = rt, domain = ..=1000, unsafe_code = deny";
+        let input = "without = external, domain = ..=1000, unsafe_code = deny";
         let expansion = proven_expansion_of(input, N::U016);
         let body = regular_form(&expansion, "AddRhs for Percent");
 
@@ -355,7 +356,7 @@ mod tests {
 
     #[test]
     fn eight_bit_integers_opt_out_of_proofs() {
-        let input = "without = [rt, proven], domain = ..=100";
+        let input = "without = [external, proven], domain = ..=100";
         let expansion = proven_expansion_of(input, N::U008);
         let body = impl_body(&expansion, "RemRhs for Percent");
 
@@ -572,7 +573,7 @@ mod tests {
 
     #[test]
     fn prove_enumerates_callbacks_of_an_eight_bit_type() {
-        let input = "without = rt, valid = crate::is_valid, prove = div";
+        let input = "without = external, valid = crate::is_valid, prove = div";
         let expansion = proven_expansion_of(input, N::I008);
         let body = impl_body(&expansion, "DivRhs for Percent");
 
@@ -588,7 +589,7 @@ mod tests {
 
     #[test]
     fn enumeration_covers_only_the_listed_right_hand_side() {
-        let input = "without = rt, valid = crate::is_valid, prove = div";
+        let input = "without = external, valid = crate::is_valid, prove = div";
         let expansion = proven_expansion_of(input, N::U008);
         let friend = impl_body(&expansion, "DivRhs for __T");
 
@@ -600,7 +601,8 @@ mod tests {
 
     #[test]
     fn enumeration_of_a_primitive_right_hand_side_covers_the_same_type() {
-        let input = "without = rt, valid = crate::is_valid, prove = div(u8)";
+        let input =
+            "without = external, valid = crate::is_valid, prove = div(u8)";
         let expansion = proven_expansion_of(input, N::U008);
         let same = impl_body(&expansion, "DivRhs for Percent");
 
@@ -620,7 +622,7 @@ mod tests {
 
     #[test]
     fn unlisted_operations_of_an_enumerable_type_validate() {
-        let input = "without = rt, valid = crate::is_valid, prove = div";
+        let input = "without = external, valid = crate::is_valid, prove = div";
         let expansion = proven_expansion_of(input, N::U008);
         let body = impl_body(&expansion, "RemRhs for Percent");
 

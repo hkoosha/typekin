@@ -1,5 +1,5 @@
 //! Arithmetic on a primitive no other case uses. The assembly harness
-//! adds `konst = nightly` in the inline and nightly-runtime builds.
+//! adds `konst = nightly` in the inline and nightly-facet builds.
 
 #[typekin::integral]
 pub struct MyU64Const(u64);

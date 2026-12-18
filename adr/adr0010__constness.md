@@ -43,7 +43,7 @@ nightly constness, or nightly constness without them.
   - `nightly` makes every group `const`;
   - `read` enables what `stable` does, except functions that call code the user wrote (below).
 - `Konsts` is an enum of groups, not two classes (stable or not): operator rows use the groups (`Math`, `Bit`) beyond
-  constness, and the text owner and runtime rules refine single groups.
+  constness, and the text owner and facet rules refine single groups.
 
 ### `read`
 
@@ -70,7 +70,7 @@ nightly constness, or nightly constness without them.
   unvalidated `make` and `try_make`, which call `_or_panic` directly rather than through the `Make` friend.
 - What typekin itself rules out still holds under every level:
   - a text owner turns off what it cannot make `const` (`TextOwner::allows`, ADR 0031);
-  - a group the runtime provides follows its trait impls: `const impl` of the runtime traits (`konst_rt`) is on under
+  - a group the facet crate provides follows its trait impls: `const impl` of the facet traits (`konst_facet`) is on under
     `nightly` only (ADR 0038);
   - friendship is `const` exactly when every nightly group is (`konst_friendship` is `konst = nightly`).
 - `map`/`try_map` are `const` only under `nightly`: a const `map` needs `[const] FnOnce` + `Destruct`.
@@ -84,21 +84,21 @@ nightly constness, or nightly constness without them.
 
 ### Constness per expansion mode
 
-Revised 2026-12-17 (ADR 0041). The runtime becomes the default, and the three expansion modes differ in where groups
+Revised 2026-12-17 (ADR 0041). The facet crate becomes the default, and the three expansion modes differ in where groups
 live, not in what `konst` means:
 
-- **No runtime** (`without = rt`): today's inline expansion; every group follows `konst` as above.
-- **Default** (runtime, `konst = stable` or below): every function that `konst = stable` makes `const` in the inline
-  expansion stays inherent and inline, so a default type has exactly the stable-const set of a `without = rt` one. Only
-  rows that are non-const anyway move into runtime traits; `konst_rt` stays off.
-- **Nightly** (runtime and `konst = nightly`, needing `rt_nightly`): every row goes through a `const` runtime trait
-  (`konst_rt`), with the gates below.
+- **Inline** (`without = external`): today's inline expansion; every group follows `konst` as above.
+- **Default** (facet, `konst = stable` or below): every function that `konst = stable` makes `const` in the inline
+  expansion stays inherent and inline, so a default type has exactly the stable-const set of a `without = external` one. Only
+  rows that are non-const anyway move into facet traits; `konst_facet` stays off.
+- **Nightly** (facet and `konst = nightly`, needing `facet_nightly`): every row goes through a `const` facet trait
+  (`konst_facet`), with the gates below.
 - Proofs and domains are `const` in every mode: they are associated constants and `const fn`s of `typekin-proof` (ADR
   0026), whatever `konst` says.
 
 ### Nightly gates
 
-A type that needs any nightly group `const` (a `const` `Default`, `const` operators, `const impl` of the runtime traits)
+A type that needs any nightly group `const` (a `const` `Default`, `const` operators, `const impl` of the facet traits)
 takes `konst = nightly` and the gates every nightly group needs: `const_trait_impl`, `const_cmp`, `const_ops`,
 `const_convert`, `const_clone`, `const_destruct`, `derive_const`, plus `const_default` where a `Default` is generated.
 
@@ -125,18 +125,18 @@ family and `mul_add` `const`, `sqrt` and its relatives not) follows it (ADR 0004
 ## Rejected alternatives
 
 - **`konst = true | false`.** `true` meant nightly-only, so there was no way to ask for stable const.
-- **The runtime default moving stable-const functions into non-const traits** (what `with = rt` under `konst = stable`
-  does, ADR 0038): with the runtime as the default it would silently drop stable constness for every user. The default
+- **The facet default moving stable-const functions into non-const traits** (what `with = external` under `konst = stable`
+  does, ADR 0038): with the facet crate as the default it would silently drop stable constness for every user. The default
   mode keeps them inline (ADR 0041).
-- **Per-group `konst_*` flags** (about 35: `konst_add`, `konst_math`, `konst_try_make`, `konst_rt`, …, in families under
+- **Per-group `konst_*` flags** (about 35: `konst_add`, `konst_math`, `konst_try_make`, `konst_facet`, …, in families under
   the master, each defaulting to the level above, e.g. `konst = none, with = [konst_math], without = [konst_add]`).
   Implemented first and removed (`4e43d51`). Their only use was mixed constness, one nightly group `const` on an
   otherwise stable type or one stable group off, and each had to be resolved, layered through overlays, kept in
-  agreement with the runtime (an explicit `konst_*` that disagreed with `konst_rt` was an error), checked against a text
+  agreement with the facet crate (an explicit `konst_*` that disagreed with `konst_facet` was an error), checked against a text
   owner (a `konst_*` the owner could not make `const` was an error), forwarded into a bitflag's nested integral (a
   conflicting nested setting was an error), and named in `packed`'s rejections. Removing them removed those diagnostics
   with them.
-- **Keeping a few overrides** (`konst_default`, `konst_rt`). They are the most useful ones, but each still needs the
+- **Keeping a few overrides** (`konst_default`, `konst_facet`). They are the most useful ones, but each still needs the
   layering and agreement checks; `konst = nightly` already enables them.
 - **`without = konst_try_make` for a non-`const` callback.** It covered half the case: `none` was then the only answer
   and took `const` from every read, which `read` keeps.

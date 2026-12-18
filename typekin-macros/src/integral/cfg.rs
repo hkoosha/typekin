@@ -42,7 +42,7 @@ use crate::integral::overlay::{
 };
 use crate::integral::proof::ProveItem;
 use crate::marker_tree;
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagSettings,
@@ -419,8 +419,8 @@ pub(crate) fn translate(
 
 /// The settings that hold for a whole wrapper: `konst`, the `checked`
 /// overlay's `panic_at`, `error`, `unsafe_code`, `storage`, the failure
-/// messages' `noun` and `message`, `Rescale`'s `round`, and the runtime's
-/// `rt_path`.
+/// messages' `noun` and `message`, `Rescale`'s `round`, and the facet crate's
+/// `facet_path`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
@@ -439,8 +439,8 @@ pub(crate) struct WrapperWide {
     /// `round = ...` with the span of its value; `None` is the default,
     /// `half_away`.
     pub(crate) round: Option<(Round, Span)>,
-    /// `rt_path = PATH`: where to find the runtime traits.
-    pub(crate) rt_path: Option<Path>,
+    /// `facet_path = PATH`: where to find the facet traits.
+    pub(crate) facet_path: Option<Path>,
 }
 
 impl WrapperWide {
@@ -461,7 +461,7 @@ impl WrapperWide {
                 self.storage = Some(zz::parse_spanned_choice(rest)?)
             }
             Key::Round => self.round = Some(zz::parse_spanned_choice(rest)?),
-            Key::RtPath => self.rt_path = Some(rest.parse()?),
+            Key::FacetPath => self.facet_path = Some(rest.parse()?),
             _ => return Ok(false),
         }
 
@@ -570,9 +570,9 @@ pub(crate) struct Cfg {
     /// The `Within` source form when validation is a generated callback,
     /// holding every value the type can hold: packed's claimed bits.
     pub(crate) source_form: Option<crate::domain::within::Form>,
-    /// The runtime this wrapper implements (ADR 0038, ADR 0041), at
-    /// `rt_path` or `::typekin::rt`.
-    pub(crate) rt: Option<Rt>,
+    /// The facet crate this wrapper implements (ADR 0038, ADR 0041), at
+    /// `facet_path` or `::typekin::facet`.
+    pub(crate) facet: Option<Facet>,
 }
 
 impl Cfg {
@@ -623,38 +623,39 @@ impl Cfg {
     }
 
     /// An integral another family embeds (a bitflag's value type, a packed
-    /// record) takes the outer `rt` and `rt_path`.
-    pub(crate) fn embed_rt(
+    /// record) takes the outer `external` and `facet_path`.
+    pub(crate) fn embed_facet(
         &mut self,
-        rt: bool,
-        rt_path: Option<Path>,
+        facet: bool,
+        facet_path: Option<Path>,
     ) -> syn::Result<()> {
-        self.wide.rt_path = rt_path;
-        self.flags.set(IntegralFlag::Rt, rt);
-        return self.settle_rt();
+        self.wide.facet_path = facet_path;
+        self.flags.set(IntegralFlag::External, facet);
+        return self.settle_facet();
     }
 
-    /// Resolve the runtime after flag layers or embedding have settled.
-    fn settle_rt(&mut self) -> syn::Result<()> {
-        let enabled = self.flags.has(IntegralFlag::Rt);
-        self.rt = Rt::of(enabled, self.wide.rt_path.as_ref())?;
+    /// Resolve the facet crate after flag layers or embedding have settled.
+    fn settle_facet(&mut self) -> syn::Result<()> {
+        let enabled = self.flags.has(IntegralFlag::External);
+        self.facet = Facet::of(enabled, self.wide.facet_path.as_ref())?;
         return Ok(());
     }
 
-    /// Only the nightly runtime can replace an inherent `const fn`.
-    pub(crate) fn const_runtime(&self) -> bool {
-        return self.rt.is_some() && self.konst_for(&[Konsts::Rt]);
+    /// Only the nightly facet can replace an inherent `const fn`.
+    pub(crate) fn const_facet(&self) -> bool {
+        return self.facet.is_some() && self.konst_for(&[Konsts::Facet]);
     }
 
     /// `BITS` follows the always-const reads of `core_bits`.
     pub(crate) fn inherent_bits(&self) -> bool {
         return self.flags.has(IntegralFlag::CoreBits)
-            && !(self.rt_inline_bodies() && self.konst_for(&[Konsts::Rt]));
+            && !(self.facet_inline_bodies()
+                && self.konst_for(&[Konsts::Facet]));
     }
 
-    /// The flag granting `table`'s runtime traits. Stable const methods
+    /// The flag granting `table`'s facet traits. Stable const methods
     /// also stay inherent, row by row, beside the generic impls.
-    pub(crate) fn rt_forwards(
+    pub(crate) fn facet_forwards(
         &self,
         table: Table,
     ) -> Option<IntegralFlag> {
@@ -665,37 +666,37 @@ impl Cfg {
             return None;
         }
         let flag = IntegralFlag::of_table(table);
-        return (self.rt_inline_bodies() && self.flags.has(flag))
+        return (self.facet_inline_bodies() && self.flags.has(flag))
             .then_some(flag);
     }
 
     /// `TryIntoPrim` needs every target, unlike bitflag value types.
-    /// Its methods remain available to generic callers in both runtime
-    /// modes; only the const runtime replaces the inherent conversions.
-    pub(crate) fn rt_conversions(&self) -> bool {
-        return self.rt.is_some()
+    /// Its methods remain available to generic callers in both facet
+    /// modes; only the const facet replaces the inherent conversions.
+    pub(crate) fn facet_conversions(&self) -> bool {
+        return self.facet.is_some()
             && self.flags.has(IntegralFlag::TryInto)
             && self.flags.has(IntegralFlag::IntoFloat);
     }
 
     pub(crate) fn inherent_try_into(&self) -> bool {
         return self.flags.has(IntegralFlag::TryInto)
-            && !(self.rt_conversions() && self.konst_for(&[Konsts::Rt]));
+            && !(self.facet_conversions() && self.konst_for(&[Konsts::Facet]));
     }
 
     /// Whether all three successor operations support `Counter`'s fixed
     /// signatures. Stable const successors stay inherent as well.
-    pub(crate) fn rt_counter(&self) -> bool {
-        return self.rt_inline_bodies()
+    pub(crate) fn facet_counter(&self) -> bool {
+        return self.facet_inline_bodies()
             && self.flags.has(IntegralFlag::FnNext)
             && self.flags.has(IntegralFlag::FnSaturatingNext)
             && self.flags.has(IntegralFlag::FnCheckedNext);
     }
 
-    /// `rt` where the generated bodies are the runtime's default methods:
+    /// `external` where the generated bodies are the facet crate's default methods:
     /// no `checked` (at `nothing`, failures are results).
-    fn rt_inline_bodies(&self) -> bool {
-        return self.rt.is_some() && !self.wide.panic_at.fallible();
+    fn facet_inline_bodies(&self) -> bool {
+        return self.facet.is_some() && !self.wide.panic_at.fallible();
     }
 
     /// Whether same-type `==` is a derived `PartialEq`, so that constants
@@ -1233,7 +1234,7 @@ impl Cfg {
         self.check_kind_settings()?;
         self.resolve_layers();
         self.settle_flags()?;
-        self.settle_rt()?;
+        self.settle_facet()?;
         return self.check_denied();
     }
 

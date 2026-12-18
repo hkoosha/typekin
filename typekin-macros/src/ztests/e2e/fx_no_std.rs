@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use crate::*;
 
-/// An independent Cargo graph: no other consumer can enable the runtime.
+/// An independent Cargo graph: no other consumer can enable the facet crate.
 pub(crate) fn inline_crate() -> std::path::PathBuf {
     return write_crate("no_std_inline", &[], "", INLINE);
 }
@@ -13,25 +13,25 @@ extern crate alloc;
 
 use typekin::prelude::*;
 
-#[typekin::integral(without = rt, domain = ..=127, prove = bitand)]
+#[typekin::integral(without = external, domain = ..=127, prove = bitand)]
 pub struct Code(u8);
 
-#[typekin::integral(without = rt, domain = ..=255, friend = _(Code) -> Within)]
+#[typekin::integral(without = external, domain = ..=255, friend = _(Code) -> Within)]
 pub struct Byte(u16);
 
-#[typekin::integral(without = rt, domain = ..=100, friend = _(Code) -> Rescale)]
+#[typekin::integral(without = external, domain = ..=100, friend = _(Code) -> Rescale)]
 pub struct Share(u16);
 
-#[typekin::integral(without = rt, domain = 1..=127, friend = typekin _(Code) -> Make)]
+#[typekin::integral(without = external, domain = 1..=127, friend = typekin _(Code) -> Make)]
 pub struct Positive(u8);
 
-#[typekin::float(without = rt, domain = 0.0..=127.0, friend = _(Code) -> Within)]
+#[typekin::float(without = external, domain = 0.0..=127.0, friend = _(Code) -> Within)]
 pub struct Amount(f32);
 
-#[typekin::bitflag(without = rt, repr = u8)]
+#[typekin::bitflag(without = external, repr = u8)]
 pub enum Mode { Ready = 1 }
 
-#[typekin::packed(without = rt, repr = u16)]
+#[typekin::packed(without = external, repr = u16)]
 pub struct Header {
     #[bits(0..7)]
     pub code: Code,
@@ -39,10 +39,10 @@ pub struct Header {
     pub mode: ModeValue,
 }
 
-#[typekin::text(without = rt, std = false, len = 1..=5)]
+#[typekin::text(without = external, std = false, len = 1..=5)]
 pub struct Tag(&'static str);
 
-#[typekin::text(without = rt, std = false, len = 1.., friend = typekin _(Tag) -> Make)]
+#[typekin::text(without = external, std = false, len = 1.., friend = typekin _(Tag) -> Make)]
 pub struct Label(&'static str);
 
 const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 127);
@@ -66,7 +66,7 @@ pub(crate) const CORE: Fixture = Fixture {
 #![no_std]
 #![feature(core_float_math)]
 ",
-    features: &["rt_nightly"],
+    features: &["facet_nightly"],
     dependencies: "",
 };
 
@@ -298,7 +298,7 @@ pub(crate) const ALLOC: Fixture = Fixture {
 
 extern crate alloc;
 ",
-    features: &["rt_alloc"],
+    features: &["facet_alloc"],
     dependencies: "",
 };
 
@@ -384,14 +384,14 @@ pub fn port(value: &PortText) -> u16 {
 };
 
 /// The text traits over `alloc`'s `String`, in a `no_std` crate with the
-/// runtime's `alloc` and without its `std`.
-pub(crate) const RUNTIME_TEXT: Case = Case {
-    name: "runtime_text_traits_compile_for_a_no_std_alloc_consumer",
+/// facet's `alloc` and without its `std`.
+pub(crate) const FACET_TEXT: Case = Case {
+    name: "facet_text_traits_compile_for_a_no_std_alloc_consumer",
     source: r#"
 use alloc::string::String;
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
-#[typekin::text(std = false, len = 1..=8, with = rt)]
+#[typekin::text(std = false, len = 1..=8, with = external)]
 pub struct Tag(String);
 
 pub fn tagged(tag: Tag) -> Result<Tag, ()> {
@@ -405,21 +405,21 @@ pub fn length(tag: &Tag) -> usize {
 };
 
 /// `Box<str>`, `Arc<str>`, and `&'static str` text over `alloc` (ADR 0031),
-/// a `typekin` friend across owners, and the runtime's `Text` over each.
+/// a `typekin` friend across owners, and the facet crate's `Text` over each.
 pub(crate) const TEXT_OWNERS: Case = Case {
     name: "text_owners_compile_for_a_no_std_alloc_consumer",
     source: r#"
 use alloc::boxed::Box;
 use alloc::sync::Arc;
-use typekin::rt::Text;
+use typekin::facet::Text;
 
-#[typekin::text(std = false, len = 1..=8, chars = ascii_lowercase, with = rt)]
+#[typekin::text(std = false, len = 1..=8, chars = ascii_lowercase, with = external)]
 pub struct Code(&'static str);
 
-#[typekin::text(std = false, len = 1..=8, friend = typekin _(Code) -> Make, with = rt)]
+#[typekin::text(std = false, len = 1..=8, friend = typekin _(Code) -> Make, with = external)]
 pub struct BoxCode(Box<str>);
 
-#[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError, with = rt)]
+#[typekin::text(std = false, domain = {"tcp", "udp"}, error = ProtoError, with = external)]
 pub struct Proto(Arc<str>);
 
 pub const HTTP: Code = code!("http");
@@ -445,7 +445,7 @@ pub(crate) static ALLOC_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &TEXT,
             &TEXT_ERROR,
             &TEXT_CONSTRAINTS,
-            &RUNTIME_TEXT,
+            &FACET_TEXT,
             &TEXT_OWNERS,
         ]),
     );
@@ -464,8 +464,8 @@ pub(crate) const SERDE: Fixture = Fixture {
 extern crate alloc;
 ",
     features: &[
-        "rt_alloc",
-        "rt_serde",
+        "facet_alloc",
+        "facet_serde",
     ],
     dependencies: r#"serde = { version = "1", default-features = false, features = ["alloc"] }"#,
 };
@@ -509,8 +509,8 @@ pub(crate) const STABLE: Fixture = Fixture {
     target: None,
     header: "#![no_std]",
     features: &[
-        "rt",
-        "rt_serde",
+        "facet",
+        "facet_serde",
     ],
     dependencies: r#"serde = { version = "1", default-features = false }"#,
 };
@@ -535,16 +535,16 @@ pub fn transform<'a, T: ?Sized, const SPACE: u8>(raw: u32) -> u32 {
 "#,
 };
 
-/// The runtime traits on stable: plain impls, in a `no_std` crate.
-pub(crate) const RUNTIME: Case = Case {
-    name: "runtime_traits_compile_in_no_std_on_stable",
+/// The facet traits on stable: plain impls, in a `no_std` crate.
+pub(crate) const FACET: Case = Case {
+    name: "facet_traits_compile_in_no_std_on_stable",
     source: r#"
-use typekin::rt::{Construct, Typekin};
+use typekin::facet::{Construct, Typekin};
 
-#[typekin::integral(domain = 1..=1023, with = rt)]
+#[typekin::integral(domain = 1..=1023, with = external)]
 pub struct Port(u16);
 
-#[typekin::integral(with = rt)]
+#[typekin::integral(with = external)]
 pub struct Plain(u32);
 
 pub fn rebuild<T: Typekin>(raw: T::Raw) -> Result<T, T::Error> {
@@ -562,10 +562,10 @@ pub fn plain(raw: u32) -> u32 {
 };
 
 /// The primitive layer on stable, in a `no_std` crate.
-pub(crate) const RUNTIME_PRIMITIVES: Case = Case {
-    name: "runtime_primitives_compile_in_no_std_on_stable",
+pub(crate) const FACET_PRIMITIVES: Case = Case {
+    name: "facet_primitives_compile_in_no_std_on_stable",
     source: r#"
-use typekin::rt::num::{Int, TryIntoPrim, UnsignedIntNonConst};
+use typekin::facet::num::{Int, TryIntoPrim, UnsignedIntNonConst};
 
 pub fn ones<T: Int>(it: T) -> u32 {
     return it.count_ones();
@@ -582,26 +582,26 @@ pub fn carry<T: UnsignedIntNonConst>(it: T) -> (T, bool) {
 };
 
 /// The integer wrapper traits on stable, in a `no_std` crate: the forwards,
-/// the conversions, and the counter use the runtime, the proofs use
+/// the conversions, and the counter use the facet crate, the proofs use
 /// `typekin-proof`.
-pub(crate) const RUNTIME_INT: Case = Case {
-    name: "runtime_integer_traits_compile_in_no_std_on_stable",
+pub(crate) const FACET_INT: Case = Case {
+    name: "facet_integer_traits_compile_in_no_std_on_stable",
     source: r#"
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
-#[typekin::integral(domain = 1..=1000, with = rt)]
+#[typekin::integral(domain = 1..=1000, with = external)]
 pub struct Load(u16);
 
-#[typekin::integral(domain = 97..=122, with = [rt, core_ascii])]
+#[typekin::integral(domain = 97..=122, with = [external, core_ascii])]
 pub struct Lower(u8);
 
-#[typekin::counter(domain = 1.., with = rt)]
+#[typekin::counter(domain = 1.., with = external)]
 pub struct Ticket(u32);
 
-#[typekin::integral(domain = ..=1000, with = rt, friend = _(Load) -> Within)]
+#[typekin::integral(domain = ..=1000, with = external, friend = _(Load) -> Within)]
 pub struct Wide(u32);
 
-#[typekin::integral(domain = ..=1000, with = rt, friend = _(Lower) -> Rescale)]
+#[typekin::integral(domain = ..=1000, with = external, friend = _(Lower) -> Rescale)]
 pub struct Scaled(u16);
 
 pub fn ones<T: CoreBits>(it: T) -> u32 {
@@ -635,16 +635,16 @@ pub fn scale(letter: Lower) -> Scaled {
 };
 
 /// The float wrapper traits on stable, in a `no_std` crate without the
-/// runtime's `std`: `core_float` and the conversions, no float math.
-pub(crate) const RUNTIME_FLOAT: Case = Case {
-    name: "runtime_float_traits_compile_in_no_std_on_stable",
+/// facet's `std`: `core_float` and the conversions, no float math.
+pub(crate) const FACET_FLOAT: Case = Case {
+    name: "facet_float_traits_compile_in_no_std_on_stable",
     source: r#"
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
-#[typekin::float(domain = 0.0..=1.0, with = rt)]
+#[typekin::float(domain = 0.0..=1.0, with = external)]
 pub struct Ratio(f64);
 
-#[typekin::float(with = rt)]
+#[typekin::float(with = external)]
 pub struct Reading(f32);
 
 pub fn inverse(ratio: Ratio) -> Option<Ratio> {
@@ -662,13 +662,13 @@ pub fn whole(ratio: Ratio) -> Option<u8> {
 };
 
 /// `FlagEnum` and `FlagSet` on stable, in a `no_std` crate: the text
-/// grammar and the iterators come from the runtime.
-pub(crate) const RUNTIME_BITFLAG: Case = Case {
-    name: "runtime_bitflag_traits_compile_in_no_std_on_stable",
+/// grammar and the iterators come from the facet crate.
+pub(crate) const FACET_BITFLAG: Case = Case {
+    name: "facet_bitflag_traits_compile_in_no_std_on_stable",
     source: r#"
-use typekin::rt::prelude::*;
+use typekin::facet::prelude::*;
 
-#[typekin::bitflag(repr = u8, with = [rt, display], integral = [with = from_str])]
+#[typekin::bitflag(repr = u8, with = [external, display], integral = [with = from_str])]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -688,15 +688,15 @@ pub fn parsed(text: &str) -> Option<PermValue> {
 "#,
 };
 
-/// `rt::serde` on stable, in a `no_std` crate without `alloc`: the Serde
+/// `facet::serde` on stable, in a `no_std` crate without `alloc`: the Serde
 /// impls of an integer and a bitflag forward to it.
-pub(crate) const RUNTIME_SERDE: Case = Case {
-    name: "runtime_serde_helpers_compile_in_no_std_on_stable",
+pub(crate) const FACET_SERDE: Case = Case {
+    name: "facet_serde_helpers_compile_in_no_std_on_stable",
     source: r#"
-#[typekin::integral(domain = 1..=1023, with = [rt, serde])]
+#[typekin::integral(domain = 1..=1023, with = [external, serde])]
 pub struct Port(u16);
 
-#[typekin::bitflag(repr = u8, with = rt, serde = auto)]
+#[typekin::bitflag(repr = u8, with = external, serde = auto)]
 pub enum Perm {
     Read = 1,
     Write = 2,
@@ -713,12 +713,12 @@ pub(crate) static STABLE_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
         &STABLE,
         &cases(&[
             &GENERIC,
-            &RUNTIME,
-            &RUNTIME_PRIMITIVES,
-            &RUNTIME_INT,
-            &RUNTIME_FLOAT,
-            &RUNTIME_BITFLAG,
-            &RUNTIME_SERDE,
+            &FACET,
+            &FACET_PRIMITIVES,
+            &FACET_INT,
+            &FACET_FLOAT,
+            &FACET_BITFLAG,
+            &FACET_SERDE,
         ]),
     );
 });

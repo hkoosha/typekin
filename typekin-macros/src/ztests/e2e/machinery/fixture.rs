@@ -69,7 +69,7 @@ pub struct Fixture {
     pub target: Option<&'static str>,
     /// Crate-level lines before the cases: `#![...]` and `extern crate`.
     pub header: &'static str,
-    /// Features of `typekin`: `rt` for `typekin::rt`.
+    /// Features of `typekin`: `facet` for `typekin::facet`.
     pub features: &'static [&'static str],
     /// `[dependencies]` lines besides `typekin`.
     pub dependencies: &'static str,

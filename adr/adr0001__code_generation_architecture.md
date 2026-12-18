@@ -4,7 +4,7 @@
 - Date: 2026-11-04 (revised 2026-12-13; 2026-12-15: names inside the hidden module unprefixed, private helpers on the
   carrier; 2026-12-17: `typekin-proof`, engines compiled once, the carrier for typekin's own helpers only; overlays'
   settings instead of preset flags)
-- Related: `typekin/`, `typekin-macros/`, `typekin-rt/`, `typekin-proof/`; `typekin-macros/src/lib.rs` (`expand`,
+- Related: `typekin/`, `typekin-macros/`, `typekin-facet/`, `typekin-proof/`; `typekin-macros/src/lib.rs` (`expand`,
   `expand_hideable`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`,
   `KonstRow`, `derive_attr`, `inlines_validation`), `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `Flag::of`,
   `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`, `typekin-macros/src/integral/maker.rs` (`ekran`, `validate`,
@@ -31,33 +31,33 @@ order differed from site to site while being treated as public output.
 ### Crates and modules
 
 - **Four crates** (2026-12-17). `typekin` is the crate users depend on: it re-exports every macro of `typekin-macros`,
-  `typekin-proof` as `typekin::proof`, and, with its `rt` feature (default on), `typekin-rt` as `typekin::rt`;
-  `typekin::prelude` holds the runtime prelude and the three `Kin` traits (ADR 0041). `typekin-macros` is the proc-macro
-  crate with its tests and examples. `typekin-rt` holds the runtime traits generated code implements (ADR 0038).
+  `typekin-proof` as `typekin::proof`, and, with its `facet` feature (default on), `typekin-facet` as `typekin::facet`;
+  `typekin::prelude` holds the facet prelude and the three `Kin` traits (ADR 0041). `typekin-macros` is the proc-macro
+  crate with its tests and examples. `typekin-facet` holds the facet traits generated code implements (ADR 0038).
   `typekin-proof` (`no_std`, `nightly` for C1, versioned apart and slowly) holds the domain types, the
   `IntKin`/`FloatKin`/`TextKin` traits, and the proof engines; every expansion mode depends on it, at compile time only
   (ADR 0026).
 - **Engines compiled once.** The proof engines (the subset check, table walk, message builders, closure enumeration,
   rescale hull and map) are `const fn`s of `typekin-proof`: generated code calls them, and `typekin-macros` calls the
   same functions for its expansion-time decisions and unit sweeps. No engine text is emitted into an expansion or
-  rendered into the runtime (ADR 0026, ADR 0038).
+  rendered into the facet crate (ADR 0026, ADR 0038).
 - **Entry points are thin.** `src/lib.rs` holds the `#[proc_macro_attribute]` entry points and their rustdoc, nothing
   else. Each one follows the family-local shape: parse the configuration and the item, validate them, and emit the item
   and the generated code through the shared machinery (integral may rewrite storage and append marker fields).
 - **A family split into parts, and an engine several families share, is a directory.** The approved levels are
-  `src/integral/`, `src/text/`, `src/domain/`, `src/zmachinery/` (with `rt/` and its test-only `render/`), and
+  `src/integral/`, `src/text/`, `src/domain/`, `src/zmachinery/` (with `facet/` and its test-only `render/`), and
   `src/ztests/` (`unit/`, and `e2e/` with its `machinery/`; ADR 0039). A new generator family may add its own directory
   at the root; any other new level (a directory, a module file under another module, a `mod` declared from a non-root
   module, a `#[path]` module) needs the user's approval. A family without parts stays one file at the root
   (`src/bitflag.rs`, `src/packed.rs`, `src/friendship.rs`, `src/marker_tree.rs`).
 - **`mod.rs` declares, a named child holds the code.** A `mod.rs` holds only module declarations (with their attributes)
   and comments. A directory's own code lives in a child named for what it holds (`integral/maker.rs`,
-  `domain/syntax.rs`, `rt/base.rs`), never in `mod.rs` and never in a child named after its parent. Children drop their
+  `domain/syntax.rs`, `facet/base.rs`), never in `mod.rs` and never in a child named after its parent. Children drop their
   parent's prefix (`integral/cfg.rs`, not `integral/integral_cfg.rs`); a part split off a root file is named after it
   with a suffix. The float emitters are `integral::float` (`integral/float.rs`), a child of `integral` that sees its
   private items.
 - **`zz_` marks shared machinery,** never a macro entry point; the `zz_*` files live in `src/zmachinery/`. Shared
-  machinery (`zz_*`, `src/domain/`, and `src/zmachinery/rt/` apart from `render/`) never imports a family module. A
+  machinery (`zz_*`, `src/domain/`, and `src/zmachinery/facet/` apart from `render/`) never imports a family module. A
   `zz_*` file that serves one family without a directory ends with that family's name (`zz_methods_bitflag`) and imports
   only that family; a module that serves a family with a directory lives in it.
 
@@ -170,7 +170,7 @@ iterate the tables; no per-site list or order array is kept beside one.
 
 - **Operations, forwards and overlays are rows.** `OpSpec` rows in `OPS` (the operators), `CoreFwd` rows in the integer
   group tables (`CORE_BITS`, …, `CORE_STRICT`), `CORE_FLOAT`, `FLOAT_MATH`, `CORE_ASCII` (every generated function that
-  calls the primitive function of its own name, shared by the integral and float forwards, the runtime's primitive
+  calls the primitive function of its own name, shared by the integral and float forwards, the facet crate's primitive
   layer, and `domain` typing), and one `OverlaySpec` per overlay in `OVERLAYS`. How a row becomes generated code (slots,
   `Maker::compute`, construction, `translate`) is ADR 0020.
 

@@ -30,10 +30,10 @@ mod tests {
     }
 
     #[test]
-    fn runtime_paths_are_sound_on_valid_values() {
-        let checked = miri(&MIRI_RT_SOUND, &cases(&[&MIRI_RT]));
+    fn facet_paths_are_sound_on_valid_values() {
+        let checked = miri(&MIRI_FACET_SOUND, &cases(&[&MIRI_FACET]));
 
-        assert_compiles(&checked, &MIRI_RT);
+        assert_compiles(&checked, &MIRI_FACET);
     }
 
     #[test]

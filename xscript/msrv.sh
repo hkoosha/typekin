@@ -3,8 +3,8 @@
 # crate (its own manifest and lock, so a dev-dependency of the workspace
 # cannot lend it a feature), checked with exactly the toolchain the
 # workspace declares as `rust-version`. One consumer per feature set: inline
-# (no runtime), the core-only runtime, the runtime with `alloc` and `std`,
-# and the runtime's Serde helpers beside the consumer's own `serde`.
+# (no facet), the core-only facet, the facet crate with `alloc` and `std`,
+# and the facet crate's Serde helpers beside the consumer's own `serde`.
 #
 # Usage: xscript/msrv.sh [TOOLCHAIN]   (default: the `rust-version`)
 # Needs the toolchain installed (`rustup toolchain install 1.97`) and the
@@ -25,29 +25,29 @@ target="$root/target/msrv"
 
 cargo "+$toolchain" check --offline --locked --manifest-path "$root/Cargo.toml" -p typekin-proof
 
-# `RT` selects the inline expansion or leaves the default unchanged.
+# `FACET` selects the inline expansion or leaves the default unchanged.
 common='
 use typekin::prelude::*;
 
-#[typekin::integral(domain = 1..=1023 RT)]
+#[typekin::integral(domain = 1..=1023 FACET)]
 pub struct Port(u16);
 
-#[typekin::integral(domain = ..=100 RT)]
+#[typekin::integral(domain = ..=100 FACET)]
 pub struct Percent(u8);
 
-#[typekin::integral(domain = ..=255, friend = _(Percent) -> Within RT)]
+#[typekin::integral(domain = ..=255, friend = _(Percent) -> Within FACET)]
 pub struct Byte(u16);
 
-#[typekin::float(domain = 0.0..=1.0 RT)]
+#[typekin::float(domain = 0.0..=1.0 FACET)]
 pub struct Ratio(f64);
 
-#[typekin::bitflag(repr = u8 RT)]
+#[typekin::bitflag(repr = u8 FACET)]
 pub enum Perm {
     Read = 1,
     Write = 2,
 }
 
-#[typekin::packed(repr = u16 RT)]
+#[typekin::packed(repr = u16 FACET)]
 pub struct Header {
     #[bits(0..7)]
     pub share: Percent,
@@ -55,7 +55,7 @@ pub struct Header {
     pub count: u8,
 }
 
-#[typekin::text(len = 1..=8, chars = ascii_lowercase RT)]
+#[typekin::text(len = 1..=8, chars = ascii_lowercase FACET)]
 pub struct Tag(&'"'"'static str);
 
 const _: () = assert!(Port::DOMAIN.min().unwrap().raw() == 1);
@@ -72,7 +72,7 @@ pub fn use_them(port: Port, percent: Percent) -> (u16, u16, f64) {
 }
 '
 alloc='
-#[typekin::text(len = 1..=8, chars = ascii_lowercase RT)]
+#[typekin::text(len = 1..=8, chars = ascii_lowercase FACET)]
 pub struct Name(String);
 
 pub fn named(name: Name) -> usize {
@@ -87,9 +87,9 @@ pub struct Served(u16);
 # consumer NAME FEATURES DEPENDENCIES SOURCES [INLINE]
 consumer() {
     local name="$1" features="$2" dependencies="$3" sources="$4"
-    local rt='' defaults=true
+    local facet='' defaults=true
     if [[ "${5:-}" == inline ]]; then
-        rt=', without = rt'
+        facet=', without = external'
         defaults=false
     fi
     local dir="$work/$name"
@@ -108,7 +108,7 @@ publish = false
 typekin = { path = "$root/typekin", default-features = $defaults, features = [$features] }
 $dependencies
 EOF
-    printf '%s\n' "$sources" | sed "s/ RT)/$rt)/g" > "$dir/src/lib.rs"
+    printf '%s\n' "$sources" | sed "s/ FACET)/$facet)/g" > "$dir/src/lib.rs"
     echo "== $name on $toolchain"
     (cd "$dir" &&
         cargo "+$toolchain" generate-lockfile --offline --quiet &&
@@ -116,8 +116,8 @@ EOF
 }
 
 consumer inline '' '' "$common" inline
-consumer rt '' '' "$common"
-consumer rt_alloc_std '"rt_alloc", "rt_std"' '' "$common$alloc"
-consumer rt_serde '"rt_serde"' \
+consumer facet '' '' "$common"
+consumer facet_alloc_std '"facet_alloc", "facet_std"' '' "$common$alloc"
+consumer facet_serde '"facet_serde"' \
     'serde = { version = "1", default-features = false }' "$serde"
 echo "every consumer compiled on $toolchain"

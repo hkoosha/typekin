@@ -32,7 +32,7 @@ use crate::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_carrier::{
     Carrier,
     items_name,
@@ -47,11 +47,11 @@ use crate::zmachinery::zz_flags::{
 use crate::zmachinery::zz_friend::{
     BITFLAG_ROOT,
     Capability,
+    FacetProtocol,
     Friend,
     Protocol,
     ProtocolCapability,
     ProtocolFriend,
-    RuntimeProtocol,
     TryMakeWith,
     upsert_friend,
 };
@@ -244,7 +244,7 @@ fn lit_macro(
             declared,
             &int.lit,
             &maker.messages,
-            Rt::proof(int.rt.as_ref(), "IntKin"),
+            Facet::proof(int.facet.as_ref(), "IntKin"),
         )?)),
         true => Ok(None),
         false => {
@@ -354,7 +354,7 @@ impl Maker {
         let raw = quote! { #vl::raw };
         let value_text = Self::override_nested(&mut cfg);
         // The value type's text is names and hex bits: its messages, and its
-        // integral impls' (the runtime's `FAILURE_SYNTAX`), say so.
+        // integral impls' (the facet crate's `FAILURE_SYNTAX`), say so.
         cfg.int.syntax = Some(format!("{} names and hex bits", ty.unraw()));
         let messages = cfg.int.messages(&vl, Num::Int(repr));
         let enum_messages =
@@ -543,14 +543,14 @@ impl Maker {
             let ty_impl = self.ekran_ty_impl();
             let ty_impls = self.ekran_ty_impls();
             let iter_impl = self.ekran_iter();
-            let rt_flags = self.make_rt_flags();
-            let rt_imports = self.rt_imports();
+            let facet_flags = self.make_facet_flags();
+            let facet_imports = self.facet_imports();
             let friends = self.ekran_friendship();
             let vl_display = self.vl_display_impl();
             let (from_str, parse_error) = self.ekran_from_str(&validation);
             let serde_impls = self.ekran_serde(&validation);
             let before = quote! {
-                #rt_imports
+                #facet_imports
 
                 #known
             };
@@ -567,7 +567,7 @@ impl Maker {
 
                 #iter_impl
 
-                #rt_flags
+                #facet_flags
 
                 #friends
 
@@ -673,12 +673,12 @@ impl Maker {
     }
 
     /// The enum and set share the value group. Keep its stable const
-    /// functions inherent even when the runtime also supplies them. With
-    /// const traits, or no const functions, the runtime alone suffices.
+    /// functions inherent even when the facet crate also supplies them. With
+    /// const traits, or no const functions, the facet crate alone suffices.
     fn inline_values(&self) -> bool {
-        return self.cfg.int.rt.is_none()
+        return self.cfg.int.facet.is_none()
             || (self.konst.value.is_some()
-                && !self.cfg.int.konst_for(&[Konsts::Rt]));
+                && !self.cfg.int.konst_for(&[Konsts::Facet]));
     }
 
     /// Variant constants are always inherent, even with const traits.
@@ -686,7 +686,7 @@ impl Maker {
         let vl = &self.vl;
         let named = self.vl_named_values();
         let methods = self.inline_values().then(|| {
-            let target = match self.cfg.int.rt {
+            let target = match self.cfg.int.facet {
                 None => FlagMethods::Inline,
                 Some(_) => FlagMethods::Stable,
             };
@@ -828,15 +828,15 @@ impl Maker {
 
     /// The body of a `Display` for flag bits: the names of the flags the bits
     /// hold joined by ` | `, then the remaining bits in hexadecimal; under
-    /// `rt`, `rt::flags::format`. Shared by `Display for #vl`
+    /// `external`, `facet::flags::format`. Shared by `Display for #vl`
     /// (`self.bits()`) and `SerdeFlagValue` (`self.0.bits()`).
     fn flag_format_body(
         &self,
         bits: TokenStream,
     ) -> TokenStream {
         let ty = &self.ty;
-        if let Some(rt) = self.cfg.int.rt.as_ref() {
-            let flags = rt.item("flags");
+        if let Some(facet) = self.cfg.int.facet.as_ref() {
+            let flags = facet.item("flags");
             return quote! {
                 return #flags::format::<#ty>(#bits, __formatter);
             };
@@ -851,8 +851,8 @@ impl Maker {
     }
 
     /// The body that parses `source`, `|`-separated flag names and
-    /// hexadecimal bits, into `bits`; under `rt`, through
-    /// `rt::flags::parse`. Shared by `FromStr for #vl` and
+    /// hexadecimal bits, into `bits`; under `external`, through
+    /// `facet::flags::parse`. Shared by `FromStr for #vl` and
     /// `SerdeFlagValueVisitor::visit_str`; `fail` builds the error of a
     /// failure: `Syntax` where the text is no names and bits, `Value` where
     /// the nested validation rejects them. The body ends by validating
@@ -871,9 +871,9 @@ impl Maker {
             zz::OnInvalid::Err(fail(Failure::Value)),
             ok,
         );
-        let parts = match self.cfg.int.rt.as_ref() {
-            Some(rt) => {
-                let flags = rt.item("flags");
+        let parts = match self.cfg.int.facet.as_ref() {
+            Some(facet) => {
+                let flags = facet.item("flags");
                 let rejected = fail(Failure::Syntax);
                 quote! {
                     let __bits = match #flags::parse::<#ty>(__source) {
@@ -993,8 +993,8 @@ impl Maker {
     }
 
     /// Bitflag serde: the name and value helpers, then `Serialize` and
-    /// `Deserialize` for the enum and the value type; under `rt`, the four
-    /// impls forward to `rt::serde`, which holds the helpers.
+    /// `Deserialize` for the enum and the value type; under `external`, the four
+    /// impls forward to `facet::serde`, which holds the helpers.
     fn ekran_serde(
         &self,
         validation: &zz::Validation,
@@ -1003,8 +1003,10 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        let (bodies, helpers) = match self.cfg.int.rt.as_ref() {
-            Some(rt) => (self.rt_serde_bodies(rt, repr), TokenStream::new()),
+        let (bodies, helpers) = match self.cfg.int.facet.as_ref() {
+            Some(facet) => {
+                (self.facet_serde_bodies(facet, repr), TokenStream::new())
+            }
             None => {
                 let flag_value = self.serde_flag_value();
                 let visitors = self.serde_visitors(validation);
@@ -1036,14 +1038,14 @@ impl Maker {
         };
     }
 
-    /// Under `rt`, the bodies of `serialize` and `deserialize` for the enum
-    /// and the value type: `rt::serde` with the representation `repr`.
-    fn rt_serde_bodies(
+    /// Under `external`, the bodies of `serialize` and `deserialize` for the enum
+    /// and the value type: `facet::serde` with the representation `repr`.
+    fn facet_serde_bodies(
         &self,
-        rt: &Rt,
+        facet: &Facet,
         repr: SerdeRepr,
     ) -> [(TokenStream, TokenStream); 2] {
-        let serde = rt.item("serde");
+        let serde = facet.item("serde");
         let variant = repr.variant();
         let repr = quote! { #serde::FlagRepr::#variant };
         return [
@@ -1289,10 +1291,10 @@ impl Maker {
 
     // ---------------------------------
 
-    /// Iteration is not const on stable. With the runtime, the iterators
+    /// Iteration is not const on stable. With the facet crate, the iterators
     /// and their constructors live on `FlagEnumNonConst`.
     fn ty_iterators(&self) -> TokenStream {
-        if self.cfg.int.rt.as_ref().is_some() {
+        if self.cfg.int.facet.as_ref().is_some() {
             return TokenStream::new();
         }
         let vl = &self.vl;
@@ -1353,28 +1355,29 @@ impl Maker {
         let visibility = inherent.then(|| quote! { pub });
         let must_use = inherent.then(|| quote! { #[must_use] });
         let konst = self.konst.value.as_ref().filter(|_| inherent);
-        let from_name = (!inherent || self.cfg.int.rt.is_none()).then(|| {
-            let from_konst =
-                self.konst.conversion.as_ref().filter(|_| inherent);
-            let arms = self.items.iter().map(|it| {
-                let name = it.unraw().to_string();
+        let from_name =
+            (!inherent || self.cfg.int.facet.is_none()).then(|| {
+                let from_konst =
+                    self.konst.conversion.as_ref().filter(|_| inherent);
+                let arms = self.items.iter().map(|it| {
+                    let name = it.unraw().to_string();
+                    return quote! {
+                        #name => ::core::option::Option::Some(#ty::#it),
+                    };
+                });
                 return quote! {
-                    #name => ::core::option::Option::Some(#ty::#it),
+                    #must_use
+                    #[inline(always)]
+                    #visibility #from_konst fn from_name(
+                        __name: &::core::primitive::str,
+                    ) -> ::core::option::Option<Self> {
+                        return match __name {
+                            #(#arms)*
+                            _ => ::core::option::Option::None,
+                        };
+                    }
                 };
             });
-            return quote! {
-                #must_use
-                #[inline(always)]
-                #visibility #from_konst fn from_name(
-                    __name: &::core::primitive::str,
-                ) -> ::core::option::Option<Self> {
-                    return match __name {
-                        #(#arms)*
-                        _ => ::core::option::Option::None,
-                    };
-                }
-            };
-        });
         if !inherent && self.inline_values() {
             return quote! {
                 #[inline(always)]
@@ -1572,12 +1575,12 @@ impl Maker {
     ) {
         let ty = &self.ty;
         let value = &self.vl;
-        let (seal, bit_capability, conversion) = match self.root_runtime() {
-            Some(runtime) => {
-                let seal = runtime.path("Seal", value);
+        let (seal, bit_capability, conversion) = match self.root_facet() {
+            Some(facet) => {
+                let seal = facet.path("Seal", value);
                 (
                     seal.clone(),
-                    runtime.path("Bit", value),
+                    facet.path("Bit", value),
                     quote! { <__T as #seal>::conversion },
                 )
             }
@@ -1692,7 +1695,7 @@ impl Maker {
     // ---------------------------------
 
     fn ekran_iter(&self) -> TokenStream {
-        if self.cfg.int.rt.as_ref().is_some() {
+        if self.cfg.int.facet.as_ref().is_some() {
             return TokenStream::new();
         }
         let ty = &self.ty;
@@ -1757,21 +1760,21 @@ impl Maker {
         };
     }
 
-    /// Under `rt`, the runtime's traits for the enum (`FlagEnum`, whose
+    /// Under `external`, the facet crate's traits for the enum (`FlagEnum`, whose
     /// required items are the inline enum's and its failure messages, and
     /// `FlagEnumNonConst`) and for the value type (`FlagSet`, whose `ALL`
     /// is `KNOWN`, and `FlagSetNonConst`); the value type's integral impls
     /// bring `Typekin`. `FlagEnum` and `FlagSet` are `const impl` by
-    /// `konst_rt`.
-    fn make_rt_flags(&self) -> TokenStream {
-        let Some(rt) = self.cfg.int.rt.as_ref()
+    /// `konst_facet`.
+    fn make_facet_flags(&self) -> TokenStream {
+        let Some(facet) = self.cfg.int.facet.as_ref()
         else {
             return TokenStream::new();
         };
         let ty = &self.ty;
         let vl = &self.vl;
         let el = &self.el;
-        let konst = Konst::konst(self.cfg.int.konst_for(&[Konsts::Rt]));
+        let konst = Konst::konst(self.cfg.int.konst_for(&[Konsts::Facet]));
         let [
             flag_enum,
             flag_enum_non_const,
@@ -1783,7 +1786,7 @@ impl Maker {
             "FlagSet",
             "FlagSetNonConst",
         ]
-        .map(|it| rt.item(it));
+        .map(|it| facet.item(it));
         let required = self.ty_required(false);
         let failures = ENUM_FAILURES.iter().map(|it| {
             let name = format_ident!("{}", it.name);
@@ -1812,20 +1815,20 @@ impl Maker {
         };
     }
 
-    /// Under `rt`, the runtime's flag traits in scope for the generated
+    /// Under `external`, the facet crate's flag traits in scope for the generated
     /// code, which calls their methods.
-    fn rt_imports(&self) -> TokenStream {
-        let Some(rt) = self.cfg.int.rt.as_ref()
+    fn facet_imports(&self) -> TokenStream {
+        let Some(facet) = self.cfg.int.facet.as_ref()
         else {
             return TokenStream::new();
         };
         let inline = self.inline_values();
         let flag_enum = (!inline || self.value_text.from_str).then(|| {
-            let path = rt.item("FlagEnum");
+            let path = facet.item("FlagEnum");
             return quote! { use #path as _; };
         });
         let flag_set = (!inline).then(|| {
-            let path = rt.item("FlagSet");
+            let path = facet.item("FlagSet");
             return quote! { use #path as _; };
         });
         return quote! {
@@ -1843,10 +1846,10 @@ impl Maker {
             .iter()
             .map(|friend| self.protocol_friend(friend))
             .vec();
-        let runtime = self.root_runtime();
-        // The runtime's traits name a `Typekin` target: the value type the
+        let facet = self.root_facet();
+        // The facet crate's traits name a `Typekin` target: the value type the
         // friends convert into.
-        let target = match &runtime {
+        let target = match &facet {
             Some(_) => &self.vl,
             None => &self.ty,
         };
@@ -1868,18 +1871,18 @@ impl Maker {
             target_conversion: None,
             construction: None,
             konst: self.cfg.int.konst_friendship(),
-            runtime,
+            facet,
         })
         .tokens;
     }
 
-    /// The root protocol under `rt`: the runtime's traits for the
+    /// The root protocol under `external`: the facet crate's traits for the
     /// value type, under the root's own token, apart from the value type's
     /// (ADR 0038).
-    fn root_runtime(&self) -> Option<RuntimeProtocol> {
-        return self.cfg.int.rt.clone().map(|rt| {
-            return RuntimeProtocol {
-                rt,
+    fn root_facet(&self) -> Option<FacetProtocol> {
+        return self.cfg.int.facet.clone().map(|facet| {
+            return FacetProtocol {
+                facet,
                 token: self.names.get(BitflagName::Token),
             };
         });
@@ -1956,7 +1959,7 @@ pub(crate) struct Cfg {
     pub(crate) int: Box<integral::cfg::Cfg>,
     pub(crate) tree: Option<marker_tree::Cfg>,
     repr: Option<N>,
-    /// `konst`, `unsafe_code`, `noun`, `message`, and `rt_path`, forwarded
+    /// `konst`, `unsafe_code`, `noun`, `message`, and `facet_path`, forwarded
     /// to the value type.
     wide: WrapperWide,
     settings: FlagSettings<BitFlag>,
@@ -2035,9 +2038,11 @@ impl Parse for Cfg {
         this.int.const_validation_required = true;
         // The nested integral emits into the root's module, hidden or not.
         this.int.hide_in = this.hide_in.clone();
-        // The root's `rt` and `rt_path` are the value type's.
-        this.int
-            .embed_rt(this.bit.has(BitFlag::Rt), this.wide.rt_path.take())?;
+        // The root's `external` and `facet_path` are the value type's.
+        this.int.embed_facet(
+            this.bit.has(BitFlag::External),
+            this.wide.facet_path.take(),
+        )?;
 
         return Ok(this);
     }
@@ -2069,7 +2074,7 @@ impl Cfg {
             | Key::UnsafeCode
             | Key::Noun
             | Key::Message
-            | Key::RtPath => return self.wide.parse_attr(attr, rest),
+            | Key::FacetPath => return self.wide.parse_attr(attr, rest),
             Key::Repr => {
                 let repr: Ident = rest.parse()?;
                 self.repr = N::of(&repr.to_string());
@@ -2132,9 +2137,10 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
         }
         _ => {}
     }
-    if let Some((_, span)) = int.explicit_flag(IntegralFlag::Rt) {
-        return span
-            .fail("`rt` belongs on the bitflag root, not in integral = [..]");
+    if let Some((_, span)) = int.explicit_flag(IntegralFlag::External) {
+        return span.fail(
+            "`external` belongs on the bitflag root, not in integral = [..]",
+        );
     }
     if let Some((_, span)) = int.explicit_flag(IntegralFlag::HumanReadable) {
         return span.fail(
@@ -2203,7 +2209,7 @@ pub(crate) enum BitflagName {
     BitTrait,
     /// `conv_{snake}`: the seal's conversion.
     Conversion,
-    /// `__FlagToken`: the root protocol's seal under `with = rt` (ADR 0038).
+    /// `__FlagToken`: the root protocol's seal under `with = external` (ADR 0038).
     Token,
     /// `{Enum}Value`: the value type; `value_name` chooses it.
     Value,
@@ -2255,7 +2261,7 @@ pub(crate) enum BitFlag {
     MakeValue,
     Display,
     HumanReadable,
-    Rt,
+    External,
 }
 
 impl Flag for BitFlag {
@@ -2265,7 +2271,7 @@ impl Flag for BitFlag {
         FlagRow::on(Self::MakeValue, "make_value"),
         FlagRow::off(Self::Display, "display"),
         FlagRow::off(Self::HumanReadable, "human_readable"),
-        FlagRow::on(Self::Rt, "rt"),
+        FlagRow::on(Self::External, "external"),
     ];
 
     fn index(self) -> u32 {

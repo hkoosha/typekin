@@ -31,7 +31,7 @@ use crate::integral::cfg::UnsafeCode;
 use crate::marker_tree;
 use crate::text::constraints::Constraints;
 use crate::text::owner::alloc_path;
-use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_carrier::{
     HANDLE,
     items_name,
@@ -89,9 +89,9 @@ pub(crate) enum TextFlag {
     /// The literal macro (`zz_lit`): `name!("lit")`, checked at compile
     /// time. Its default is `Cfg::lit_macro`'s.
     LitMacro,
-    /// The runtime traits (ADR 0038). Stable const reads stay inherent
-    /// alongside them; `without = rt` keeps every method inherent.
-    Rt,
+    /// The facet traits (ADR 0038). Stable const reads stay inherent
+    /// alongside them; `without = external` keeps every method inherent.
+    External,
     Serde,
 }
 
@@ -105,7 +105,7 @@ impl Flag for TextFlag {
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
-        FlagRow::on(Self::Rt, "rt"),
+        FlagRow::on(Self::External, "external"),
         FlagRow::off(Self::Serde, "serde"),
     ];
 
@@ -272,8 +272,8 @@ pub(crate) struct Cfg {
     pub(crate) error: zz::ErrorChoice,
     /// `noun = "..."` and `message = "..."`.
     pub(crate) wording: zz::Wording,
-    /// The runtime at `rt_path = PATH` or `::typekin::rt`, unless disabled.
-    pub(crate) rt: Option<Rt>,
+    /// The facet crate at `facet_path = PATH` or `::typekin::facet`, unless disabled.
+    pub(crate) facet: Option<Facet>,
     /// `unsafe_code = allow | deny`: whether the type vouches for its
     /// published domain; text writes no other `unsafe`.
     pub(crate) unsafe_code: UnsafeCode,
@@ -413,12 +413,12 @@ impl Cfg {
         return (!parts.is_empty()).then(|| parts.join(" or "));
     }
 
-    /// `rt_path` only selects a path; `without = rt` disables the runtime.
-    fn settle_rt(
+    /// `facet_path` only selects a path; `without = external` disables the facet crate.
+    fn settle_facet(
         &mut self,
         path: Option<&Path>,
     ) -> syn::Result<()> {
-        self.rt = Rt::of(self.flags.has(TextFlag::Rt), path)?;
+        self.facet = Facet::of(self.flags.has(TextFlag::External), path)?;
         return Ok(());
     }
 
@@ -547,7 +547,7 @@ impl Cfg {
             written: Written::default(),
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
-            rt: None,
+            facet: None,
             unsafe_code: UnsafeCode::default(),
             lit: LitCfg::default(),
         };
@@ -581,7 +581,7 @@ impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::new(Konst::default(), true);
         this.written = Written::of(input);
-        let mut rt_path = None;
+        let mut facet_path = None;
 
         zz::parse_inner(input, zz::Site::Text, |attr, rest| {
             match attr {
@@ -618,7 +618,7 @@ impl Parse for Cfg {
                 Key::Tree => {
                     this.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
-                Key::RtPath => rt_path = Some(rest.parse::<Path>()?),
+                Key::FacetPath => facet_path = Some(rest.parse::<Path>()?),
                 Key::LitName | Key::LitPath => {
                     return this.lit.parse_attr(attr, rest);
                 }
@@ -631,7 +631,7 @@ impl Parse for Cfg {
         })?;
         this.settings.apply(&mut this.flags);
         this.constraints.check()?;
-        this.settle_rt(rt_path.as_ref())?;
+        this.settle_facet(facet_path.as_ref())?;
 
         return Ok(this);
     }
@@ -642,7 +642,7 @@ impl Parse for Cfg {
 pub(crate) enum TextName {
     /// `__TextMake`: the friend protocol's trait.
     MakeTrait,
-    /// `__Token`: the runtime friend protocol's seal (ADR 0038).
+    /// `__Token`: the facet friend protocol's seal (ADR 0038).
     Token,
     /// `EMPTY`: the empty text a consumed `#[derive(Default)]` builds.
     EmptyConst,

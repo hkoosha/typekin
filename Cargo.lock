@@ -131,9 +131,9 @@ dependencies = [
 name = "typekin"
 version = "0.18.0"
 dependencies = [
+ "typekin-facet",
  "typekin-macros",
  "typekin-proof",
- "typekin-rt",
 ]
 
 [[package]]
@@ -141,6 +141,14 @@ name = "typekin-examples"
 version = "0.18.0"
 dependencies = [
  "typekin",
+]
+
+[[package]]
+name = "typekin-facet"
+version = "0.18.0"
+dependencies = [
+ "serde",
+ "typekin-proof",
 ]
 
 [[package]]
@@ -160,14 +168,6 @@ dependencies = [
 [[package]]
 name = "typekin-proof"
 version = "0.1.0"
-
-[[package]]
-name = "typekin-rt"
-version = "0.18.0"
-dependencies = [
- "serde",
- "typekin-proof",
-]
 
 [[package]]
 name = "unicode-ident"

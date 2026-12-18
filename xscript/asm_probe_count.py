@@ -10,7 +10,7 @@ The e2e assembly tests build one host crate per opt-level under
 from the repository root:
 
     cargo +nightly test --locked --test e2e -- \
-        test_rt_asm test_flag_ops_asm test_text_scan_asm
+        test_facet_asm test_flag_ops_asm test_text_scan_asm
     python3 xscript/asm_probe_count.py \
         raw_rescale_written wrapped_rescale_primitive \
         --calls grant_valid

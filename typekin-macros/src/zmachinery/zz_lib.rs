@@ -179,7 +179,7 @@ pub(crate) fn parse_spanned_choice<T: Named>(
 
 /// The constness groups of generated items. Only `konst = none | stable |
 /// nightly` chooses among them (ADR 0010): a group is `const` where the
-/// master enables it, unless an owner (text) or the runtime (`konst_rt`)
+/// master enables it, unless an owner (text) or the facet crate (`konst_facet`)
 /// rules it out. Comments name a group `konst_{name}`.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konsts {
@@ -208,9 +208,9 @@ pub(crate) enum Konsts {
     PartialEq,
     PartialOrd,
     Rem,
-    /// The impls of the runtime traits (`with = rt`, ADR 0038): `const impl`
+    /// The impls of the facet traits (`with = external`, ADR 0038): `const impl`
     /// needs nightly.
-    Rt,
+    Facet,
     Shl,
     Shr,
     Sub,
@@ -277,7 +277,7 @@ impl Konsts {
         KonstRow::nightly(Self::PartialEq),
         KonstRow::nightly(Self::PartialOrd),
         KonstRow::nightly(Self::Rem),
-        KonstRow::nightly(Self::Rt),
+        KonstRow::nightly(Self::Facet),
         KonstRow::nightly(Self::Shl),
         KonstRow::nightly(Self::Shr),
         KonstRow::nightly(Self::Sub),
@@ -2415,7 +2415,7 @@ pub(crate) enum Key {
     Relation,
     Repr,
     Round,
-    RtPath,
+    FacetPath,
     Scope,
     Seal,
     Serde,
@@ -2456,7 +2456,7 @@ impl Named for Key {
         (Self::Relation, "relation"),
         (Self::Repr, "repr"),
         (Self::Round, "round"),
-        (Self::RtPath, "rt_path"),
+        (Self::FacetPath, "facet_path"),
         (Self::Scope, "scope"),
         (Self::Seal, "seal"),
         (Self::Serde, "serde"),
@@ -2524,8 +2524,8 @@ const REJECTIONS: &[(Site, Key, &str)] = &[
     ),
     (
         Site::Nested,
-        Key::RtPath,
-        "rt_path belongs on the bitflag root, not in integral = [..]",
+        Key::FacetPath,
+        "facet_path belongs on the bitflag root, not in integral = [..]",
     ),
     (
         Site::Nested,

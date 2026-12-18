@@ -175,7 +175,7 @@ pub(crate) struct PositiveSign(f64);
 
 #[typekin::integral(
     konst = nightly,
-    without = rt,
+    without = external,
     overlay = checked,
     domain = 1..=100,
 )]

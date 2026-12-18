@@ -306,7 +306,7 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         konst = nightly,
-        without = rt,
+        without = external,
         overlay = step,
         with = nightly,
     )]
@@ -446,7 +446,7 @@ pub(crate) mod shadowed {
         High = 2,
     }
 
-    #[typekin::bitflag(repr = u16, konst = nightly, without = rt)]
+    #[typekin::bitflag(repr = u16, konst = nightly, without = external)]
     pub(crate) enum Mode {
         Fast = 1,
         Safe = 2,
@@ -556,13 +556,13 @@ pub(crate) mod shadowed_text {
 
     #[typekin::text(
         konst = nightly,
-        without = rt,
+        without = external,
         valid = is_short,
         with = default_or_panic,
     )]
     pub(crate) struct Short(String);
 
-    #[typekin::text(konst = nightly, without = rt)]
+    #[typekin::text(konst = nightly, without = external)]
     #[derive(Default)]
     pub(crate) struct Plain(String);
 

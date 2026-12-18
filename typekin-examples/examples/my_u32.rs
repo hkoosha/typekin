@@ -9,7 +9,7 @@
 
 #[typekin::integral(
     konst = nightly,
-    without = rt,
+    without = external,
     overlay = step,
     with = [nightly, human_readable],
     friend = MyFriend::my_conv(MyFriend) -> Make,

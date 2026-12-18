@@ -141,7 +141,7 @@ pub(crate) struct Eleven {
 }
 
 /// `Eleven` in an 11-bit window, which its claimed bits prove.
-#[typekin::packed(repr = u16, konst = nightly, without = rt)]
+#[typekin::packed(repr = u16, konst = nightly, without = external)]
 pub(crate) struct ElevenHolder {
     #[bits(5..16)]
     pub(crate) eleven: Eleven,
@@ -156,7 +156,7 @@ pub(crate) struct Trit(u8);
 
 /// An 8-bit record whose hull, `0..=7`, needs 3 bits, while its values,
 /// `1..=3`, need 2.
-#[typekin::packed(repr = u8, without = rt)]
+#[typekin::packed(repr = u8, without = external)]
 pub(crate) struct Slack {
     #[bits(0..3)]
     pub(crate) trit: Trit,
@@ -192,7 +192,7 @@ pub(crate) struct Sign(i16);
 #[typekin::integral(domain = 1..=0x7fff_ffff_ffff_ffff_ffff_ffff_ffff_ffff)]
 pub(crate) struct Magnitude(u128);
 
-#[typekin::packed(repr = u128, without = rt, with = non_zero)]
+#[typekin::packed(repr = u128, without = external, with = non_zero)]
 pub(crate) struct WideRecord {
     #[bit(127)]
     pub(crate) sign: Sign,
@@ -262,11 +262,11 @@ pub(crate) fn hidden_secret_after(
     return (hidden.secret(), secret);
 }
 
-#[typekin::integral(konst = nightly, without = rt, domain = 1..=5)]
+#[typekin::integral(konst = nightly, without = external, domain = 1..=5)]
 pub(crate) struct NightlyLevel(u8);
 
 /// Generated traits are `const` under `konst = nightly`.
-#[typekin::packed(repr = u8, konst = nightly, without = rt)]
+#[typekin::packed(repr = u8, konst = nightly, without = external)]
 pub(crate) struct NightlyRecord {
     #[bits(0..3)]
     pub(crate) level: NightlyLevel,

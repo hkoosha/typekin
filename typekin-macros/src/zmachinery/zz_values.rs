@@ -895,7 +895,7 @@ impl OpSpec {
         return self.symbol.parse().expect("an operator symbol is a token");
     }
 
-    /// The operand-side view of the runtime dispatch, shared by its
+    /// The operand-side view of the facet dispatch, shared by its
     /// declaration and the local eligibility supertraits.
     pub(crate) fn apply_trait(&self) -> String {
         return format!("Apply{}", self.trait_name);

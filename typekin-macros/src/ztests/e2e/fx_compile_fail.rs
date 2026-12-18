@@ -3,14 +3,14 @@ use std::sync::LazyLock;
 use crate::fx_compile_pass::LITERAL_PROVIDER_CRATE;
 use crate::*;
 
-/// Depends on `literal_provider`, a sibling fixture directory; `rt` for the
-/// cases of `rt` targets.
+/// Depends on `literal_provider`, a sibling fixture directory; `facet` for the
+/// cases of `facet` targets.
 pub(crate) const REJECTED: Fixture = Fixture {
     name: "rejected",
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &["rt_std"],
+    features: &["facet_std"],
     dependencies: r#"literal_provider = { path = "../literal_provider" }"#,
 };
 
@@ -83,10 +83,10 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &RESCALE_POINT_SOURCE,
             &RESCALE_GRANTS_NO_MAKE,
             &RESCALE_GENERIC_TARGET_CHECKED,
-            &RT_WITHIN_OUTSIDE_DOMAIN,
-            &RT_WITHIN_OPAQUE_SOURCE,
-            &RT_WITHIN_OVER_BUDGET,
-            &RT_RESCALE_HOLEY_SOURCE,
+            &FACET_WITHIN_OUTSIDE_DOMAIN,
+            &FACET_WITHIN_OPAQUE_SOURCE,
+            &FACET_WITHIN_OVER_BUDGET,
+            &FACET_RESCALE_HOLEY_SOURCE,
             &PACKED_FIELD_TOO_WIDE,
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
@@ -102,13 +102,13 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 
 /// Built, not checked: constants used only by generic code are evaluated
 /// where it is instantiated (a generic target's proofs of friends that
-/// mention its parameters). `rt` for the cases of `rt` targets.
+/// mention its parameters). `facet` for the cases of `facet` targets.
 pub(crate) const REJECTED_BUILT: Fixture = Fixture {
     name: "rejected_built",
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 
@@ -120,8 +120,8 @@ pub(crate) static BUILT: LazyLock<Checked> = LazyLock::new(|| {
             &REFINE_GENERIC,
             &PROVE_ENUMERATION_GENERIC,
             &RESCALE_GENERIC_TARGET,
-            &RT_WITHIN_GENERIC_TARGET,
-            &RT_RESCALE_GENERIC_TARGET,
+            &FACET_WITHIN_GENERIC_TARGET,
+            &FACET_RESCALE_GENERIC_TARGET,
         ]),
     );
 });
@@ -189,7 +189,7 @@ pub(crate) const SWITCH_REJECTIONS: Fixture = Fixture {
     toolchain: Toolchain::Stable,
     target: None,
     header: "",
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 
@@ -509,7 +509,7 @@ pub(crate) static COHERENCE: LazyLock<Checked> = LazyLock::new(|| {
             toolchain: Toolchain::Nightly,
             target: None,
             header: "",
-            features: &["rt"],
+            features: &["facet"],
             dependencies: "",
         },
         &rejections(&[&BARE_MARKER_OPERAND]),
@@ -1319,38 +1319,38 @@ pub struct Carried<D>(u8);
 };
 
 // -------------------------------------------------------------------------
-// An `rt` target runs the same `Within` check and `Rescale` hull as an
+// A `facet` target runs the same `Within` check and `Rescale` hull as an
 // inline target, with the same messages.
 
-pub(crate) const RT_WITHIN_OUTSIDE_DOMAIN: Rejection = Rejection {
-    name: "rt_within_refutes_a_value_outside_the_domain",
+pub(crate) const FACET_WITHIN_OUTSIDE_DOMAIN: Rejection = Rejection {
+    name: "facet_within_refutes_a_value_outside_the_domain",
     expected: "Byte not within Positive: value not in 1..: 0",
     source: r#"
 #[typekin::integral(domain = ..=255)]
 pub struct Byte(u16);
 
-#[typekin::integral(domain = 1.., with = rt, friend = _(Byte) -> Within)]
+#[typekin::integral(domain = 1.., with = external, friend = _(Byte) -> Within)]
 pub struct Positive(u16);
 "#,
 };
 
-pub(crate) const RT_WITHIN_OPAQUE_SOURCE: Rejection = Rejection {
-    name: "rt_within_reports_an_opaque_source",
+pub(crate) const FACET_WITHIN_OPAQUE_SOURCE: Rejection = Rejection {
+    name: "facet_within_reports_an_opaque_source",
     expected: "cannot prove Wide within Narrow: the domain of Wide uses count_ones, which is opaque to subdomain proofs",
     source: r#"
 #[typekin::integral(
     domain = count_ones in {3},
-    with = rt,
+    with = external,
 )]
 pub struct Wide(u64);
 
-#[typekin::integral(with = rt, friend = _(Wide) -> Within)]
+#[typekin::integral(with = external, friend = _(Wide) -> Within)]
 pub struct Narrow(u64);
 "#,
 };
 
-pub(crate) const RT_WITHIN_OVER_BUDGET: Rejection = Rejection {
-    name: "rt_within_reports_a_check_over_budget",
+pub(crate) const FACET_WITHIN_OVER_BUDGET: Rejection = Rejection {
+    name: "facet_within_reports_a_check_over_budget",
     expected: "cannot prove Big within Spread: steps above the subdomain proof budget of 65536: 101909",
     source: r#"
 #[typekin::integral(domain = mul(997))]
@@ -1358,32 +1358,32 @@ pub struct Big(u64);
 
 #[typekin::integral(
     domain = rem_euclid(1009) in ..100,
-    with = rt,
+    with = external,
     friend = _(Big) -> Within,
 )]
 pub struct Spread(u64);
 "#,
 };
 
-pub(crate) const RT_RESCALE_HOLEY_SOURCE: Rejection = Rejection {
-    name: "rt_rescale_rejects_a_source_with_holes",
+pub(crate) const FACET_RESCALE_HOLEY_SOURCE: Rejection = Rejection {
+    name: "facet_rescale_rejects_a_source_with_holes",
     expected: "cannot rescale Sparse onto Percent: the domain of Sparse is not one interval",
     source: r#"
-#[typekin::integral(domain = ..=10 | 20..=30, with = rt)]
+#[typekin::integral(domain = ..=10 | 20..=30, with = external)]
 pub struct Sparse(u8);
 
-#[typekin::integral(domain = ..=100, with = rt, friend = _(Sparse) -> Rescale)]
+#[typekin::integral(domain = ..=100, with = external, friend = _(Sparse) -> Rescale)]
 pub struct Percent(u8);
 "#,
 };
 
-pub(crate) const RT_WITHIN_GENERIC_SOURCE: &str = r#"
+pub(crate) const FACET_WITHIN_GENERIC_SOURCE: &str = r#"
 #[typekin::integral(domain = ..=100)]
 pub struct Tagged<D>(u16);
 
 #[typekin::integral(
     domain = ..=50,
-    with = rt,
+    with = external,
     friend = _(Tagged<D>) -> Within,
 )]
 pub struct Half<D>(u16);
@@ -1391,19 +1391,19 @@ pub struct Half<D>(u16);
 pub struct In;
 
 #[unsafe(no_mangle)]
-pub fn rt_half(tagged: Tagged<In>) -> Half<In> {
+pub fn facet_half(tagged: Tagged<In>) -> Half<In> {
     return Half::of(tagged);
 }
 "#;
 
-pub(crate) const RT_WITHIN_GENERIC_TARGET: Rejection = Rejection {
-    name: "rt_within_refutes_a_generic_target_where_instantiated",
+pub(crate) const FACET_WITHIN_GENERIC_TARGET: Rejection = Rejection {
+    name: "facet_within_refutes_a_generic_target_where_instantiated",
     expected: "Tagged<D> not within Half: value not in ..=50: 51",
-    source: RT_WITHIN_GENERIC_SOURCE,
+    source: FACET_WITHIN_GENERIC_SOURCE,
 };
 
-pub(crate) const RT_RESCALE_GENERIC_TARGET: Rejection = Rejection {
-    name: "rt_rescale_rejects_a_generic_target_where_instantiated",
+pub(crate) const FACET_RESCALE_GENERIC_TARGET: Rejection = Rejection {
+    name: "facet_rescale_rejects_a_generic_target_where_instantiated",
     expected: "cannot rescale Sparse<D> onto Carried: the domain of Sparse<D> is not one interval",
     source: r#"
 #[typekin::integral(domain = ..=10 | 20..=30)]
@@ -1411,13 +1411,13 @@ pub struct Sparse<D>(u8);
 
 #[typekin::integral(
     domain = ..=100,
-    with = rt,
+    with = external,
     friend = _(Sparse<D>) -> Rescale,
 )]
 pub struct Carried<D>(u8);
 
 #[unsafe(no_mangle)]
-pub fn rt_carried(sparse: Sparse<u8>) -> Carried<u8> {
+pub fn facet_carried(sparse: Sparse<u8>) -> Carried<u8> {
     return Carried::rescale(sparse);
 }
 "#,
@@ -1595,13 +1595,13 @@ pub struct Record {
 };
 
 // -------------------------------------------------------------------------
-// rt
+// facet
 
-/// Depends on `typekin` without `rt`, so `typekin::rt` is absent. Its own
+/// Depends on `typekin` without `facet`, so `typekin::facet` is absent. Its own
 /// crate: rustc stops after a name it cannot resolve, before the checks
 /// the other rejections need.
-pub(crate) const RUNTIME_ABSENT: Fixture = Fixture {
-    name: "runtime_absent",
+pub(crate) const FACET_ABSENT: Fixture = Fixture {
+    name: "facet_absent",
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
@@ -1609,21 +1609,18 @@ pub(crate) const RUNTIME_ABSENT: Fixture = Fixture {
     dependencies: "",
 };
 
-pub(crate) const RUNTIME_WITHOUT_FEATURE: Rejection = Rejection {
-    name: "runtime_needs_the_rt_feature",
-    expected: "could not find `rt` in `typekin`",
+pub(crate) const FACET_WITHOUT_FEATURE: Rejection = Rejection {
+    name: "facet_needs_the_facet_feature",
+    expected: "could not find `facet` in `typekin`",
     source: r#"
 #[typekin::integral]
 pub struct Port(u16);
 "#,
 };
 
-pub(crate) static RUNTIME_ABSENT_CHECKED: LazyLock<Checked> =
+pub(crate) static FACET_ABSENT_CHECKED: LazyLock<Checked> =
     LazyLock::new(|| {
-        return check(
-            &RUNTIME_ABSENT,
-            &rejections(&[&RUNTIME_WITHOUT_FEATURE]),
-        );
+        return check(&FACET_ABSENT, &rejections(&[&FACET_WITHOUT_FEATURE]));
     });
 
 // -------------------------------------------------------------------------
@@ -1637,7 +1634,7 @@ pub(crate) const ERROR_OUTSIDE_CASES: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: r#"pub const OUTSIDE: u8 = "text";"#,
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 
@@ -1648,7 +1645,7 @@ pub(crate) const ERROR_IN_ANOTHER_FILE: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "mod other;",
-    features: &["rt"],
+    features: &["facet"],
     dependencies: "",
 };
 

@@ -1,10 +1,10 @@
 # ADR 0008: The `checked` overlay
 
-- Status: Accepted (implemented); the 2026-12-17 revision (the `rt` flag on by default): Accepted (implemented)
-- Date: 2026-11-06 (revised 2026-12-10; 2026-12-17: the `rt` flag on by default, ADR 0041)
+- Status: Accepted (implemented); the 2026-12-17 revision (the `external` flag on by default): Accepted (implemented)
+- Date: 2026-11-06 (revised 2026-12-10; 2026-12-17: the `external` flag on by default, ADR 0041)
 - Related: `typekin-macros/src/integral/overlay.rs` (`OverlayKind::Checked`, `OverlaySpec::checked`, `Overlay::checks`),
   `typekin-macros/src/integral/cfg.rs` (`PanicAt`, `PanicAt::fallible`, `translate`, `Cfg::resolve`, `settle_panic_at`,
-  `settle_proven`, `settle_step`, `rt_inline_bodies`), `typekin-macros/src/integral/compute.rs` (`Maker::compute`,
+  `settle_proven`, `settle_step`, `facet_inline_bodies`), `typekin-macros/src/integral/compute.rs` (`Maker::compute`,
   `reported`, `forward_fails`), `typekin-macros/src/integral/items.rs` (`_or_err`, `or_panic_fn`),
   `typekin-macros/src/integral/maker.rs` (`fixed_form`), `typekin-macros/src/integral/friend.rs` (`emitted_trait`),
   `typekin-macros/src/integral/float.rs` (`float_make_clamped`), `typekin-macros/examples/my_panic_at.rs`,
@@ -153,8 +153,8 @@ and how they compute (ADR 0014).
 - Still in the expansion under `checked`, and unreachable: the `NonZero` storage arm after validation, compile-time
   layout, literal, and `Within` assertions, `_within`'s `debug_assert!`, and the integer `partial_cmp(..).unwrap()`
   (infallible).
-- The runtime traits' default bodies assume a type that may panic; under `checked` the generated bodies stay inline
-  (`rt_inline_bodies`), and the runtime's `Map` is not implemented (ADR 0038). Revised 2026-12-17: the `rt` flag is on
-  by default (ADR 0041), so this holds for every `checked` type without `without = rt`.
+- The facet traits' default bodies assume a type that may panic; under `checked` the generated bodies stay inline
+  (`facet_inline_bodies`), and the facet crate's `Map` is not implemented (ADR 0038). Revised 2026-12-17: the `external` flag is on
+  by default (ADR 0041), so this holds for every `checked` type without `without = external`.
 - `PanicAt` stays as the internal value every emitter reads; no code branches on the overlay itself, so a new emitter
   asks `translate` (ADR 0020).

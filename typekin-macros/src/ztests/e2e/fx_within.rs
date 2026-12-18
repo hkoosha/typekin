@@ -95,7 +95,7 @@ pub(crate) struct Score(u16);
 
 #[typekin::integral(
     konst = nightly,
-    without = rt,
+    without = external,
     domain = ..=255,
     friend = _(Percent) -> Within,
 )]
