@@ -1,7 +1,6 @@
 # ADR 0001: Code-generation architecture
 
-- Status: Accepted (implemented; the 2026-12-17 revision (four crates, engines compiled once, the handle only for the C1
-  fallback) is not yet implemented)
+- Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-13; 2026-12-15: names inside the hidden module unprefixed, private helpers on the
   carrier; 2026-12-17: `typekin-proof`, engines compiled once, the carrier for typekin's own helpers only; overlays'
   settings instead of preset flags)
@@ -31,18 +30,17 @@ order differed from site to site while being treated as public output.
 
 ### Crates and modules
 
-- **Four crates** (2026-12-17, not yet implemented; until then three, without `typekin-proof`). `typekin` is the crate
+- **Four crates** (2026-12-17). `typekin` is the crate
   users depend on: it re-exports every macro of `typekin-macros`, `typekin-proof` as `typekin::proof`, and, with its
   `rt` feature (default on), `typekin-rt` as `typekin::rt`; `typekin::prelude` holds the runtime prelude and the three
   `Kin` traits (ADR 0041). `typekin-macros` is the proc-macro crate with its tests and examples. `typekin-rt` holds the
-  runtime traits generated code implements (ADR 0038). `typekin-proof` (`no_std`, no features, versioned apart and
+  runtime traits generated code implements (ADR 0038). `typekin-proof` (`no_std`, `nightly` for C1, versioned apart and
   slowly) holds the domain types, the `IntKin`/`FloatKin`/`TextKin` traits, and the proof engines; every expansion mode
   depends on it, at compile time only (ADR 0026).
 - **Engines compiled once.** The proof engines (the subset check, table walk, message builders, closure enumeration,
   rescale hull and map) are `const fn`s of `typekin-proof`: generated code calls them, and `typekin-macros` calls the
   same functions for its expansion-time decisions and unit sweeps. No engine text is emitted into an expansion or
-  rendered into the runtime (ADR 0026, ADR 0038). Until the revision they live in `domain/within_const.rs` and
-  `integral/rescale_const.rs`, compiled into `typekin-macros` and emitted verbatim.
+  rendered into the runtime (ADR 0026, ADR 0038).
 - **Entry points are thin.** `src/lib.rs` holds the `#[proc_macro_attribute]` entry points and their rustdoc, nothing
   else. Each one follows the family-local shape: parse the configuration and the item, validate them, and emit the item
   and the generated code through the shared machinery (integral may rewrite storage and append marker fields).
@@ -145,7 +143,7 @@ iterate the tables; no per-site list or order array is kept beside one.
   generic parameters, so generic proof constants stay associated constants. Its bodies name the type `Type::<Args>`
   (turbofish, valid in type and expression position) where the type's own impls write `Self`.
 
-  Since the 2026-12-17 revision (not yet implemented) the carrier holds typekin's own helpers only, and the type's own
+  Since the 2026-12-17 revision the carrier holds typekin's own helpers only, and the type's own
   expansion names it directly: what other expansions read is the type's `IntKin`, `FloatKin`, or `TextKin` impl (ADR
   0026), and the handle remains only for the C1 fallback, a text type with a literal macro outside `konst = nightly`,
   whose `literal` and `literal_proven` other expansions reach through it. The literal guard becomes the domain's

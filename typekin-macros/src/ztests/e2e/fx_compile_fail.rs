@@ -10,7 +10,7 @@ pub(crate) const REJECTED: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &["rt"],
+    features: &["rt_std"],
     dependencies: r#"literal_provider = { path = "../literal_provider" }"#,
 };
 
@@ -19,6 +19,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
     return check(
         &REJECTED,
         &rejections(&[
+            &ABSENT_EXTREME,
             &HIDDEN_TUPLE_CONSTRUCTION,
             &HIDDEN_FIELD_ACCESS,
             &HIDDEN_FN_LOCAL_VALIDATOR,
@@ -66,8 +67,14 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &WITHIN_OF_UNDER_CHECKED,
             &WITHIN_GENERIC_TARGET_CHECKED,
             &WITHIN_UNVOUCHED_UNDER_CHECKED,
-            &WITHIN_SOURCE_WITHOUT_HANDLE,
-            &WITHIN_BORROWED_VOUCHER,
+            &WITHIN_SOURCE_WITHOUT_DOMAIN,
+            &FOREIGN_DOMAIN,
+            &FORBIDDEN_VOUCH,
+            &FLOAT_AS_INTEGER,
+            &FLOAT_NARROWING,
+            &INTEGER_INEXACT,
+            &FLOAT_OUTSIDE,
+            &IMPLIED_INEXACT,
             &REFINE_CALLBACK_OUTSIDE_DOMAIN,
             &REFINE_NON_CONST_CALLBACK,
             &PROVE_ENUMERATION_REFUTED,
@@ -83,6 +90,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &PACKED_FIELD_TOO_WIDE,
             &PACKED_SIGNED_FIELD_TOO_WIDE,
             &PACKED_NON_ZERO_UNPROVEN,
+            &PACKED_UNVOUCHED_ZERO,
             &PACKED_NON_CONST_FIELD,
             &PACKED_PACKED_FIELD_TOO_WIDE,
             &PACKED_PLAIN_ENUM_FIELD,
@@ -117,6 +125,19 @@ pub(crate) static BUILT: LazyLock<Checked> = LazyLock::new(|| {
         ]),
     );
 });
+
+pub(crate) const ABSENT_EXTREME: Rejection = Rejection {
+    name: "absent_extreme_fails_const_unwrap",
+    expected: "called `Option::unwrap()` on a `None` value",
+    source: r#"
+use typekin::proof::IntKin;
+
+#[typekin::integral(domain = count_ones in {3})]
+struct Sparse(u16);
+
+const _: Sparse = Sparse::DOMAIN.min().unwrap();
+"#,
+};
 
 // -------------------------------------------------------------------------
 // Hiding
@@ -162,6 +183,53 @@ pub fn local() {
 
 // -------------------------------------------------------------------------
 // Generated `unsafe`: reported at the type's name (ADR 0011)
+
+pub(crate) const SWITCH_REJECTIONS: Fixture = Fixture {
+    name: "unsafe_switch_rejections",
+    toolchain: Toolchain::Stable,
+    target: None,
+    header: "",
+    features: &["rt"],
+    dependencies: "",
+};
+
+pub(crate) const SWITCH_PATTERN: Rejection = Rejection {
+    name: "switch_rejects_pattern",
+    expected: "needs `unsafe_code = allow`, but TYPEKIN_NO_UNSAFE=1",
+    source: "
+#[typekin::integral(
+    domain = 1..=100,
+    storage = pattern,
+    with = nightly,
+    unsafe_code = allow,
+)]
+pub struct Level(u8);
+",
+};
+
+pub(crate) const SWITCH_AS_REF: Rejection = Rejection {
+    name: "switch_rejects_nonzero_as_ref",
+    expected: "needs `unsafe_code = allow`, but TYPEKIN_NO_UNSAFE=1",
+    source: "
+#[typekin::integral(
+    domain = 1..,
+    with = as_ref,
+    unsafe_code = allow,
+)]
+pub struct Count(u32);
+",
+};
+
+pub(crate) static SWITCH_ERRORS: LazyLock<Checked> = LazyLock::new(|| {
+    return check_with_env(
+        &SWITCH_REJECTIONS,
+        &rejections(&[
+            &SWITCH_PATTERN,
+            &SWITCH_AS_REF,
+        ]),
+        &[("TYPEKIN_NO_UNSAFE", Some("1"))],
+    );
+});
 
 /// Enum storage built by `transmute` (U5).
 pub(crate) const FORBIDDEN_DEFAULT_UNSAFE: Rejection = Rejection {
@@ -268,14 +336,13 @@ pub fn raw() -> u8 {
 // -------------------------------------------------------------------------
 // Friends
 
-/// `of` is bounded by the generated, private `Make` protocol, which no
-/// in-crate assertion can name.
+/// The generated token limits `of` to the target's own grants.
 pub(crate) const FRIEND_DIRECTION: Rejection = Rejection {
     name: "friend_construction_cannot_change_direction",
-    expected: "the trait bound `Mark<Inbound>: __mark::_::Make<Outbound>` is not satisfied",
+    expected: "the trait bound `Mark<Outbound>: Grant<(__mark::_::Token, Mark<Inbound>)>` is not satisfied",
     source: r#"
 #[typekin::integral(
-    profile = [circular, point],
+    overlay = [circular, point],
     tree = Lane {
         Inbound,
         Outbound,
@@ -442,7 +509,7 @@ pub(crate) static COHERENCE: LazyLock<Checked> = LazyLock::new(|| {
             toolchain: Toolchain::Nightly,
             target: None,
             header: "",
-            features: &[],
+            features: &["rt"],
             dependencies: "",
         },
         &rejections(&[&BARE_MARKER_OPERAND]),
@@ -454,20 +521,15 @@ pub(crate) static COHERENCE: LazyLock<Checked> = LazyLock::new(|| {
 
 pub(crate) const LITERAL_SAME_NAMED_TYPE: Rejection = Rejection {
     name: "literal_rejects_a_same_named_type_at_the_call_site",
-    expected: "no associated function or constant named `__TYPEKIN`",
+    expected: "assertion failed",
     source: r#"
 pub mod net {
     #[typekin::integral(domain = 1..)]
     pub struct Port(u16);
 }
 
+#[typekin::integral(domain = 1.., without = lit_macro)]
 pub struct Port(u16);
-
-impl Port {
-    pub const fn try_make(raw: u16) -> Result<Self, u16> {
-        return Ok(Self(raw));
-    }
-}
 
 pub fn wrong() -> Port {
     return net::port!(443);
@@ -656,7 +718,6 @@ pub(crate) const SQRT_DOMAIN_NOT_CONST: Rejection = Rejection {
     konst = stable,
     math = std,
     domain = sqrt in ..=2.0,
-    without = domain_consts,
 )]
 pub struct Root(f64);
 "#,
@@ -713,7 +774,7 @@ const fn is_odd(raw: i8) -> bool {
     return raw % 2 != 0;
 }
 
-#[typekin::integral(domain = -50..=50, valid = is_odd, without = domain_consts)]
+#[typekin::integral(domain = -50..=50, valid = is_odd)]
 pub struct Odd(i8);
 
 const fn not_seven(raw: i16) -> bool {
@@ -733,7 +794,7 @@ pub(crate) const WITHIN_OPAQUE_SOURCE: Rejection = Rejection {
     name: "within_reports_an_opaque_source",
     expected: "cannot prove Wide within Narrow: the domain of Wide uses count_ones, which is opaque to subdomain proofs",
     source: r#"
-#[typekin::integral(domain = count_ones in {3}, without = domain_consts)]
+#[typekin::integral(domain = count_ones in {3})]
 pub struct Wide(u64);
 
 #[typekin::integral(friend = _(Wide) -> Within)]
@@ -778,17 +839,16 @@ pub struct Positive(u16);
 "#,
 };
 
-/// A `typekin` friend that is no typekin type has no published domain and
-/// no `raw`.
+/// A `raw()` method alone supplies no evidence of the source's domain.
 pub(crate) const TYPEKIN_FRIEND_UNPUBLISHED: Rejection = Rejection {
     name: "typekin_friend_needs_the_source_constants",
-    expected: "found for struct `Plain`",
+    expected: "IntKin",
     source: r#"
 pub struct Plain(u8);
 
-impl From<Plain> for u16 {
-    fn from(it: Plain) -> u16 {
-        return u16::from(it.0);
+impl Plain {
+    pub fn raw(self) -> u8 {
+        return self.0;
     }
 }
 
@@ -870,7 +930,7 @@ pub struct Small(u32);
 /// values cannot be invalid; the others go through `try_of`.
 pub(crate) const WITHIN_OF_UNDER_CHECKED: Rejection = Rejection {
     name: "checked_of_takes_only_within_friends",
-    expected: "__Within` is not satisfied",
+    expected: "the trait bound `Raw: Within<Whole, Token>` is not satisfied",
     source: r#"
 #[derive(Clone, Copy)]
 pub struct Raw(pub u8);
@@ -883,7 +943,7 @@ pub fn raw_of(it: Raw) -> u8 {
 pub struct Half(u8);
 
 #[typekin::integral(
-    profile = checked,
+    overlay = checked,
     domain = ..=100,
     friend = [_(Half) -> Within, raw_of(Raw) -> Make],
 )]
@@ -946,7 +1006,7 @@ pub(crate) const WITHIN_UNVOUCHED_UNDER_CHECKED: Rejection = Rejection {
 pub struct Level(u8);
 
 #[typekin::integral(
-    profile = checked,
+    overlay = checked,
     domain = ..=100,
     friend = _(Level) -> Within,
 )]
@@ -954,11 +1014,9 @@ pub struct Whole(u8);
 "#,
 };
 
-/// A type that publishes a domain without a handle cannot be a `Within`
-/// source at all.
-pub(crate) const WITHIN_SOURCE_WITHOUT_HANDLE: Rejection = Rejection {
-    name: "within_rejects_a_source_without_a_handle",
-    expected: "no associated function or constant named `__TYPEKIN`",
+pub(crate) const WITHIN_SOURCE_WITHOUT_DOMAIN: Rejection = Rejection {
+    name: "within_rejects_a_source_without_a_domain",
+    expected: "IntKin",
     source: r#"
 pub struct LookAlike(pub u8);
 
@@ -973,10 +1031,8 @@ pub struct Capped(u8);
 "#,
 };
 
-/// A look-alike's handle cannot vouch with a genuine type's voucher: the
-/// target binds the voucher to the source it names.
-pub(crate) const WITHIN_BORROWED_VOUCHER: Rejection = Rejection {
-    name: "within_rejects_a_voucher_of_another_type",
+pub(crate) const FOREIGN_DOMAIN: Rejection = Rejection {
+    name: "a_domain_is_bound_to_its_owner",
     expected: "mismatched types",
     source: r#"
 #[typekin::integral(domain = ..=100)]
@@ -984,42 +1040,84 @@ pub struct Percent(u8);
 
 pub struct LookAlike(pub u8);
 
-pub struct LookAlikeItems;
-
-impl LookAlike {
-    pub const __TYPEKIN: LookAlikeItems = LookAlikeItems;
-
-    pub const fn raw(self) -> u8 {
-        return self.0;
-    }
+impl typekin::proof::IntKin for LookAlike {
+    const DOMAIN: typekin::proof::IntDomain<Self> =
+        <Percent as typekin::proof::IntKin>::DOMAIN;
 }
+"#,
+};
 
-impl LookAlikeItems {
-    pub const fn within_raw(&self) -> (bool, u32) {
-        return Percent::__TYPEKIN.within_raw();
-    }
+pub(crate) const FORBIDDEN_VOUCH: Rejection = Rejection {
+    name: "safe_code_cannot_mint_trust",
+    expected: "usage of an `unsafe` block",
+    source: r#"
+#![forbid(unsafe_code)]
+use typekin::proof::{IntDomain, IntKin};
 
-    pub const fn within_form(
-        &self,
-    ) -> Option<(u128, &'static [(u128, bool, u128, bool, u128)])> {
-        return Percent::__TYPEKIN.within_form();
-    }
-
-    pub const fn within_no_form(&self) -> &'static str {
-        return Percent::__TYPEKIN.within_no_form();
-    }
-
-    pub const fn within_table(&self) -> Option<[bool; 256]> {
-        return Percent::__TYPEKIN.within_table();
-    }
-
-    pub const fn voucher(&self) -> Option<typekin::proof::Voucher<Percent>> {
-        return Percent::__TYPEKIN.voucher();
-    }
+pub struct Byte(u8);
+impl IntKin for Byte {
+    const DOMAIN: IntDomain<Self> = unsafe { IntDomain::new(false, 8).vouched() };
 }
+"#,
+};
 
-#[typekin::integral(domain = ..=100, friend = _(LookAlike) -> Within)]
-pub struct Capped(u8);
+pub(crate) const FLOAT_AS_INTEGER: Rejection = Rejection {
+    name: "integer_targets_require_an_integer_source",
+    expected: "IntKin",
+    source: r#"
+#[typekin::float]
+pub struct Fraction(f32);
+
+#[typekin::integral(friend = _(Fraction) -> Within)]
+pub struct Count(u32);
+"#,
+};
+
+pub(crate) const FLOAT_NARROWING: Rejection = Rejection {
+    name: "within_rejects_a_narrower_float_kind",
+    expected: "an `f64` to `f32` conversion rounds",
+    source: r#"
+#[typekin::float(domain = 0.0..=1.0)]
+pub struct Wide(f64);
+
+#[typekin::float(friend = _(Wide) -> Within)]
+pub struct Narrow(f32);
+"#,
+};
+
+pub(crate) const INTEGER_INEXACT: Rejection = Rejection {
+    name: "float_within_reports_the_first_inexact_integer",
+    expected: "value not exactly representable: 16777217",
+    source: r#"
+#[typekin::integral(domain = ..=16777218)]
+pub struct Count(u32);
+
+#[typekin::float(friend = _(Count) -> Within)]
+pub struct Amount(f32);
+"#,
+};
+
+pub(crate) const FLOAT_OUTSIDE: Rejection = Rejection {
+    name: "float_within_identifies_an_excluded_zero",
+    expected: "value outside the target domain: -0.0",
+    source: r#"
+#[typekin::float(domain = 0.0..=1.0)]
+pub struct Both(f32);
+
+#[typekin::float(domain = is_sign_positive & 0.0.., friend = _(Both) -> Within)]
+pub struct Positive(f64);
+"#,
+};
+
+pub(crate) const IMPLIED_INEXACT: Rejection = Rejection {
+    name: "implied_checks_do_not_allow_rounding",
+    expected: "value not exactly representable: 9007199254740993",
+    source: r#"
+#[typekin::integral(domain = ..=9007199254740994)]
+pub struct Stamp(u64);
+
+#[typekin::float(domain = 1.0.., friend = typekin _(Stamp) -> Make)]
+pub struct Time(f64);
 "#,
 };
 
@@ -1039,7 +1137,6 @@ const fn is_even(raw: u8) -> bool {
 #[typekin::integral(
     domain = ..=100,
     refine = [domain = ..=200, valid = is_even],
-    without = domain_consts,
 )]
 pub struct Wide(u8);
 "#,
@@ -1058,7 +1155,6 @@ fn is_odd_at_runtime(raw: u8) -> bool {
     konst = none,
     domain = 2..=100,
     refine = [domain = ..=50, valid = is_odd_at_runtime],
-    without = domain_consts,
 )]
 pub struct Odd(u8);
 "#,
@@ -1076,7 +1172,6 @@ const fn is_negative(raw: i8) -> bool {
 #[typekin::integral(
     domain = -50..=50,
     refine = [domain = -100..=0, valid = is_negative],
-    without = domain_consts,
 )]
 pub struct Tagged<D>(i8);
 
@@ -1177,7 +1272,7 @@ pub struct Percent(u8);
 /// `Rescale` grants no `Make`: `of` would cast the source, not scale it.
 pub(crate) const RESCALE_GRANTS_NO_MAKE: Rejection = Rejection {
     name: "rescale_friend_takes_no_of",
-    expected: "the trait bound `u64: rescale_friend_takes_no_of::__percent::_::Make` is not satisfied",
+    expected: "the trait bound `Percent: Grant<(Token, u64)>` is not satisfied",
     source: r#"
 #[typekin::integral(domain = ..=100, friend = _(u64) -> Rescale)]
 pub struct Percent(u8);
@@ -1224,8 +1319,8 @@ pub struct Carried<D>(u8);
 };
 
 // -------------------------------------------------------------------------
-// rt engines: an `rt` target runs the runtime's `Within` check and
-// `Rescale` hull, with the same messages.
+// An `rt` target runs the same `Within` check and `Rescale` hull as an
+// inline target, with the same messages.
 
 pub(crate) const RT_WITHIN_OUTSIDE_DOMAIN: Rejection = Rejection {
     name: "rt_within_refutes_a_value_outside_the_domain",
@@ -1246,7 +1341,6 @@ pub(crate) const RT_WITHIN_OPAQUE_SOURCE: Rejection = Rejection {
 #[typekin::integral(
     domain = count_ones in {3},
     with = rt,
-    without = domain_consts,
 )]
 pub struct Wide(u64);
 
@@ -1420,16 +1514,45 @@ pub struct Outer {
 "#,
 };
 
+pub(crate) const PACKED_UNVOUCHED_ZERO: Rejection = Rejection {
+    name: "packed_nonzero_needs_trusted_evidence",
+    expected: "cannot prove non_zero for Frame: no field vouched for excludes zero",
+    source: r#"
+#[typekin::integral(domain = 1.., unsafe_code = deny)]
+pub struct Byte(u8);
+
+#[typekin::packed(repr = u8, with = non_zero)]
+pub struct Frame {
+    #[bits(0..8)]
+    pub byte: Byte,
+}
+"#,
+};
+
 /// A field type that is no typekin integer type: rustc reports the items it
 /// lacks at the field.
 pub(crate) const PACKED_PLAIN_ENUM_FIELD: Rejection = Rejection {
     name: "packed_reports_a_plain_enum_field_at_the_field",
-    expected: "found for enum `Mode`",
+    expected: "IntKin",
     source: r#"
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mode {
     Off,
     On,
+}
+
+impl Mode {
+    pub const fn raw(self) -> u8 {
+        return self as u8;
+    }
+
+    pub const fn try_make(value: u8) -> Result<Self, u8> {
+        return match value {
+            0 => Ok(Self::Off),
+            1 => Ok(Self::On),
+            _ => Err(value),
+        };
+    }
 }
 
 #[typekin::packed(repr = u8)]
@@ -1442,7 +1565,7 @@ pub struct Record {
 
 pub(crate) const PACKED_FLOAT_WRAPPER_FIELD: Rejection = Rejection {
     name: "packed_reports_a_float_wrapper_field_at_the_field",
-    expected: "found for struct `RatioItems`",
+    expected: "IntKin",
     source: r#"
 #[typekin::float]
 pub struct Ratio(f32);
@@ -1490,7 +1613,7 @@ pub(crate) const RUNTIME_WITHOUT_FEATURE: Rejection = Rejection {
     name: "runtime_needs_the_rt_feature",
     expected: "could not find `rt` in `typekin`",
     source: r#"
-#[typekin::integral(with = rt)]
+#[typekin::integral]
 pub struct Port(u16);
 "#,
 };
@@ -1514,7 +1637,7 @@ pub(crate) const ERROR_OUTSIDE_CASES: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: r#"pub const OUTSIDE: u8 = "text";"#,
-    features: &[],
+    features: &["rt"],
     dependencies: "",
 };
 
@@ -1525,7 +1648,7 @@ pub(crate) const ERROR_IN_ANOTHER_FILE: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "mod other;",
-    features: &[],
+    features: &["rt"],
     dependencies: "",
 };
 

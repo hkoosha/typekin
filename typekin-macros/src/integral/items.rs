@@ -44,7 +44,6 @@ use crate::zmachinery::zz_quote::{
     quote,
     quote_into,
 };
-use crate::zmachinery::zz_runner::MkErr;
 use crate::zmachinery::zz_values::{
     Int,
     IntTy,
@@ -381,7 +380,7 @@ impl Maker {
 
     pub(crate) fn make_fn_conv_into(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        if cfg.rt.is_some() || !cfg.flags.has(IntegralFlag::Into) {
+        if cfg.const_runtime() || !cfg.flags.has(IntegralFlag::Into) {
             return TokenStream::new();
         }
 
@@ -480,8 +479,7 @@ impl Maker {
     }
 
     pub(crate) fn make_fn_conv_try_into_lossless(&self) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::TryInto) || cfg.rt_conversions() {
+        if !self.ctx.cfg.inherent_try_into() {
             return TokenStream::new();
         }
 
@@ -503,8 +501,7 @@ impl Maker {
     }
 
     pub(crate) fn make_fn_conv_try_into_lossy(&self) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::TryInto) || cfg.rt_conversions() {
+        if !self.ctx.cfg.inherent_try_into() {
             return TokenStream::new();
         }
 
@@ -530,7 +527,7 @@ impl Maker {
     }
 
     pub(crate) fn make_precedes(&self) -> TokenStream {
-        if !self.ctx.cfg.profile.emits_precedes() {
+        if !self.ctx.cfg.overlay.emits_precedes() {
             return TokenStream::new();
         }
 
@@ -616,38 +613,18 @@ impl Maker {
         ));
     }
 
-    /// `DOMAIN`, the domain as written, where there is one, and `MIN` and
-    /// `MAX`, the smallest and the largest valid value, built without
-    /// validation (integers at each pointer width that has them, as
-    /// `FIRST`; without a domain the raw type's extremes, a float's
-    /// infinities); `None` where the flag is off or, by default, `MIN` and
-    /// `MAX` are not found at expansion (`valid` callbacks, a domain
-    /// without a form or bounds). An explicit `with = domain_consts` is an
-    /// error there.
-    pub(crate) fn domain_consts(&self) -> syn::Result<Option<DomainConsts>> {
-        if !self.ctx.cfg.flags.has(IntegralFlag::DomainConsts) {
-            return Ok(None);
+    /// The least and greatest accepted values, where known at expansion.
+    pub(crate) fn domain_consts(&self) -> Option<DomainConsts> {
+        if !self.ctx.cfg.validation.callbacks.is_empty() {
+            return None;
         }
-
-        let validation = &self.ctx.cfg.validation;
-        let explicit =
-            match self.ctx.cfg.explicit_flag(IntegralFlag::DomainConsts) {
-                Some((true, span)) => Some(span),
-                _ => None,
-            };
-        let consts = match (self.num, validation.callbacks.is_empty()) {
-            (Num::Int(_), _) => self.int_bounds(),
-            (Num::Float(_), true) => self.float_bounds(),
-            (Num::Float(_), false) => {
-                Err(Opaque::callbacks(&validation.callbacks).cause())
-            }
-        };
-        return match (consts, explicit) {
-            (Ok(consts), _) => Ok(Some(consts)),
-            (Err(cause), Some(span)) => {
-                span.fail(DomainConsts::refusal(&cause))
-            }
-            (Err(_), None) => Ok(None),
+        return match self.num {
+            Num::Int(_) => Some(DomainConsts::new(
+                self.written_domain(),
+                self.extremes().ok()?,
+                |value| self.construct_self(self.extreme_tokens(value)),
+            )),
+            Num::Float(_) => self.float_bounds().ok(),
         };
     }
 
@@ -659,39 +636,11 @@ impl Maker {
         .then(|| validation.domain_text());
     }
 
-    /// The inherent `DOMAIN`, `MIN`, and `MAX` of `consts`.
-    pub(crate) fn make_domain_consts(
-        &self,
-        consts: Option<&DomainConsts>,
-    ) -> TokenStream {
-        let Some(consts) = consts
-        else {
-            return TokenStream::new();
-        };
-        let names = &self.ctx.names;
-        return consts.inherent(
-            &names.get(IntegralName::DomainConst),
-            &names.get(IntegralName::MinConst),
-            &names.get(IntegralName::MaxConst),
-        );
-    }
-
-    /// An integer type's `MIN` and `MAX` at each pointer width that has
-    /// them, or why validation has no form.
-    fn int_bounds(&self) -> Result<DomainConsts, String> {
-        let extremes = self.extremes().map_err(|why| why.cause())?;
-        return Ok(DomainConsts::new(
-            self.written_domain(),
-            extremes,
-            |value| self.construct_self(self.extreme_tokens(value)),
-        ));
-    }
-
     /// `next`, `saturating_next`, and `checked_next` as inherent functions,
-    /// except where the runtime's `Counter` provides them (`rt_counter`).
+    /// except where `Counter` provides them without losing constness.
     pub(crate) fn make_counter(&self) -> TokenStream {
         let cfg = &self.ctx.cfg;
-        match self.counter_placement() {
+        match self.counter_placement(Site::Inherent) {
             Placement::Inline => {}
             Placement::RuntimeDefault | Placement::RuntimeOverride => {
                 return TokenStream::new();
@@ -1166,7 +1115,7 @@ impl Maker {
     /// in const items (`validation_konst`); a float domain's functions need
     /// not be const (`math`), so a float's only where a const item runs it:
     /// a const validating function, or `proven`.
-    fn is_valid_konst(&self) -> bool {
+    pub(crate) fn is_valid_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return match self.num {
             Num::Int(_) => self.validation_konst(),

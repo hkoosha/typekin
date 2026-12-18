@@ -3,11 +3,10 @@
 //! bit 0 least significant.
 //!
 //! A window holds the low bits of its field's raw value; a read restores
-//! the raw value as `as` widens it. Every field value is valid for its type,
-//! and rustc proves at compile time that each wrapper field's values fit its
-//! window, so `make` and the `with_*` setters never validate; only raw
-//! ingress (`try_make`, Serde) does. Unclaimed bits are always zero, which
-//! keeps the representation canonical: raw equality is field equality.
+//! the raw value as `as` widens it. Rustc proves each wrapper field's
+//! published domain fits its window. `make` and the `with_*` setters trust
+//! vouched fields; unvouched ones require masking and validation. Unclaimed
+//! bits are always zero, so raw equality is field equality.
 //!
 //! The integral core (`try_make`, `raw`, comparisons, `Hash`, Serde, and the
 //! `Within` source items) comes from `integral::maker::ekran_with`, validated by one
@@ -46,7 +45,6 @@ use crate::domain::within::{
     Form,
     Opaque,
     Piece,
-    emit_messages,
 };
 use crate::integral::cfg::{
     NonZeroPolicy,
@@ -58,14 +56,8 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::storage::StoragePlan;
-use crate::zmachinery::rt::engines::{
-    Part,
-    WITHIN,
-};
-use crate::zmachinery::zz_carrier::{
-    path_of,
-    vouched,
-};
+use crate::zmachinery::rt::base::Rt;
+use crate::zmachinery::zz_carrier::path_of;
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagRow,
@@ -171,14 +163,6 @@ const TEXT: &str = "String";
 const INTEGRAL_FNS: [&str; 2] = [
     "raw",
     "try_make",
-];
-
-/// The integral core every packed record keeps: storage and layout, raw
-/// ingress and access. The `Within` source items and the friend protocol
-/// parts it uses come without a flag.
-const CORE: &[IntegralFlag] = &[
-    IntegralFlag::Clone,
-    IntegralFlag::Copy,
 ];
 
 /// The integral flags each packed flag turns on.
@@ -836,24 +820,15 @@ impl Maker {
         return quote_spanned! {span=> <#ty>::#item };
     }
 
-    /// `<Type>::__TYPEKIN.item(arguments)` of a wrapper field: what its
-    /// type publishes under `key` through its handle, spanned at the
-    /// field's type, so a type without the handle or the item (a float
-    /// wrapper) fails at the field.
-    fn published(
+    /// Bind a published domain or nightly reader to the field's own type.
+    /// A missing `IntKin` implementation is reported at that type.
+    fn field_kin(
         &self,
         field: &Field,
-        key: IntegralName,
-        arguments: TokenStream,
     ) -> TokenStream {
         let ty = &field.ty;
-        let span = ty.span();
-        let mut handle = self.integral.get(IntegralName::Handle);
-        handle.set_span(handle.span().located_at(span));
-        let mut item = self.integral.get(key);
-        item.set_span(item.span().located_at(span));
-        let handle = quote_spanned! {span=> <#ty>::#handle };
-        return quote! { #handle.#item(#arguments) };
+        let kin = Rt::proof(self.int.rt.as_ref(), "IntKin");
+        return quote_spanned! {ty.span()=> <#ty as #kin> };
     }
 
     /// A wrapper field's raw value from its bits of `raw`, as its
@@ -866,10 +841,9 @@ impl Maker {
         let bits = self.bits(field, raw);
         let pad = Self::amount(repr_bits(self.repr) - field.window.width());
         let signed = self.repr.signed();
-        let raw_type =
-            self.published(field, IntegralName::WithinRaw, TokenStream::new());
+        let kin = self.field_kin(field);
         return quote! {
-            if #raw_type.0 {
+            if #kin::DOMAIN.signed() {
                 (((#bits << #pad) as #signed) >> #pad) as _
             }
             else {
@@ -878,36 +852,53 @@ impl Maker {
         };
     }
 
-    /// Whether `field`'s type vouches for its published domain
-    /// (`typekin::proof::Voucher`), as a `const` boolean: the window
-    /// proofs and `make`'s trust in its values hold only then. Spanned at
-    /// the field's type, as `published` is.
-    fn vouched(
+    /// The public constructor checks raw ingress and, on stable, reads a
+    /// field. The error is `Copy` even when it is a named error enum.
+    fn try_field(
+        field: &Field,
+        value: TokenStream,
+    ) -> TokenStream {
+        let try_make =
+            Self::field_item(field, Ident::new("try_make", Span::call_site()));
+        return quote! { #try_make(#value) };
+    }
+
+    /// A getter rechecks the field's bits. Match the stable `Result`
+    /// directly rather than converting it to an `Option` first.
+    fn read_field(
         &self,
         field: &Field,
+        value: TokenStream,
     ) -> TokenStream {
-        let ty = &field.ty;
-        let span = ty.span();
-        let mut handle = self.integral.get(IntegralName::Handle);
-        handle.set_span(handle.span().located_at(span));
-        let mut voucher = self.integral.get(IntegralName::VoucherFn);
-        voucher.set_span(voucher.span().located_at(span));
-        return vouched(
-            self.int.rt.as_ref(),
-            quote! { #ty },
-            &handle,
-            &voucher,
-        );
+        let message = "typekin packed field invariant violated";
+        let read = if self.int.rt.is_some() && self.int.konst_for(&[Konsts::Rt])
+        {
+            // A field from a stable expansion in the same graph has no
+            // const impl. Its Reader is the field type itself; a nightly
+            // field's Reader forwards to the const IntKin method.
+            let kin = self.field_kin(field);
+            quote! { <#kin::Reader>::try_make(#value) }
+        }
+        else {
+            Self::try_field(field, value)
+        };
+        return crate::zmachinery::zz_lib::unwrap_or_panic(read, message);
     }
 
     /// Whether every wrapper field's type vouches for its published domain.
+    /// Evaluate the policy here and in `encode` at compile time: a pair of
+    /// domain accessor calls per field can keep `make` from inlining in MIR,
+    /// leaving LLVM to unpack the values struct before shifting the fields.
     fn all_vouched(&self) -> TokenStream {
         let vouched = self
             .fields
             .iter()
             .filter(|it| matches!(it.shape, Shape::Wrapper))
-            .map(|it| self.vouched(it));
-        return quote! { (true #(&& #vouched)*) };
+            .map(|field| {
+                let kin = self.field_kin(field);
+                return quote! { #kin::DOMAIN.is_vouched() };
+            });
+        return quote! { const { true #(&& #vouched)* } };
     }
 
     /// `value`, a valid value of `field`'s type, in place in the raw type.
@@ -933,17 +924,12 @@ impl Maker {
                     field,
                     self.integral.get(IntegralName::RawFn),
                 );
-                let raw_type = self.published(
-                    field,
-                    IntegralName::WithinRaw,
-                    TokenStream::new(),
-                );
-                let vouched = self.vouched(field);
+                let kin = self.field_kin(field);
                 let ones = Self::mask(ones(field.window.width()));
                 quote! {
                     ({
                         let __bits = #raw(#value) as #el;
-                        if #raw_type.0 || !#vouched {
+                        if const { #kin::DOMAIN.signed() || !#kin::DOMAIN.is_vouched() } {
                             __bits & #ones
                         }
                         else {
@@ -1074,13 +1060,10 @@ impl Maker {
             .iter()
             .filter(|it| matches!(it.shape, Shape::Wrapper))
             .map(|field| {
-                let try_make = Self::field_item(
-                    field,
-                    Ident::new("try_make", Span::call_site()),
-                );
                 let value = self.wrapper_raw(field, &raw);
+                let check = Self::try_field(field, value);
                 return quote! {
-                    if #try_make(#value).is_err() {
+                    if #check.is_err() {
                         return false;
                     }
                 };
@@ -1125,8 +1108,7 @@ impl Maker {
     }
 
     /// `#[track_caller]` for a function that reads `fields`: a wrapper
-    /// field's getter re-checks its bits through the field type's
-    /// `within_read` (validation) and panics on `None`.
+    /// field's getter re-checks its bits and panics on invalid input.
     fn track_read<'a>(
         fields: impl IntoIterator<Item = &'a Field>
     ) -> Option<TokenStream> {
@@ -1197,13 +1179,8 @@ impl Maker {
             Shape::Primitive(_) => quote! { return (__raw >> #lo) as #ty; },
             Shape::Wrapper => {
                 let value = self.wrapper_raw(field, &raw);
-                let read =
-                    self.published(field, IntegralName::WithinReadFn, value);
-                let value = crate::zmachinery::zz_lib::fail_on_none(
-                    read,
-                    "typekin packed field invariant violated",
-                );
-                quote! { return #value; }
+                let read = self.read_field(field, value);
+                quote! { return #read; }
             }
         };
         let track_caller = Self::track_read([field]);
@@ -1284,44 +1261,19 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Proofs
 
-    /// The shared check's message helpers and the step that finds a member
-    /// outside a window, with the subset check for the `non_zero` proof,
-    /// then one fit proof per wrapper field and the `non_zero` proof, each a
+    /// One fit proof per wrapper field and the `non_zero` proof, each a
     /// constant rustc evaluates during `cargo check`.
     fn ekran_proofs(&self) -> TokenStream {
-        let fits = self
+        let mut fits = self
             .fields
             .iter()
             .filter(|it| matches!(it.shape, Shape::Wrapper))
             .map(|field| self.fit_proof(field))
-            .collect::<Vec<_>>();
-        if fits.is_empty() {
-            return TokenStream::new();
+            .collect::<TokenStream>();
+        if !fits.is_empty() {
+            fits.extend(self.non_zero_proof());
         }
-
-        let non_zero = self.non_zero_proof();
-        let parts: &[Part] = match non_zero {
-            Some(_) => &[
-                Part::Messages,
-                Part::Outside,
-                Part::Subset,
-            ],
-            None => &[
-                Part::Messages,
-                Part::Outside,
-            ],
-        };
-        let check = WITHIN.inline(parts);
-        let messages = emit_messages();
-        return quote! {
-            #check
-
-            #messages
-
-            #(#fits)*
-
-            #non_zero
-        };
+        return fits;
     }
 
     /// Every value of a wrapper field fits its window: its raw type is at
@@ -1332,119 +1284,13 @@ impl Maker {
         &self,
         field: &Field,
     ) -> TokenStream {
-        let raw_type =
-            self.published(field, IntegralName::WithinRaw, TokenStream::new());
-        let width = field.window.width();
-        let w = Self::amount(width);
-        let texts = FitTexts::new(self, field);
-        let check = self.fit_table(field, &texts);
-        let wide = &texts.wide;
+        let kin = self.field_kin(field);
+        let width = Self::amount(field.window.width());
+        let FitTexts { head, wide, cannot } = FitTexts::new(self, field);
         return quote! {
-            const _: () = {
-                let (__signed, __bits): (::core::primitive::bool, ::core::primitive::u32) = #raw_type;
-                if __bits < #w {
-                    within_refute(#wide, (false, __bits as ::core::primitive::u128));
-                }
-                if __bits > #w {
-                    #check
-                }
-            };
-        };
-    }
-
-    /// A window narrower than 8 bits checks the field type's 8-bit table,
-    /// which is exact, where it publishes one; otherwise its form.
-    fn fit_table(
-        &self,
-        field: &Field,
-        texts: &FitTexts,
-    ) -> TokenStream {
-        let width = field.window.width();
-        let form = self.fit_form(field, texts);
-        if width >= 8 {
-            return form;
-        }
-
-        let table = self.published(
-            field,
-            IntegralName::WithinTable,
-            TokenStream::new(),
-        );
-        let head = &texts.head;
-        let half = 1i16 << (width - 1);
-        let (signed_min, signed_max) = (-half, half - 1);
-        let unsigned_max = (1i16 << width) - 1;
-        return quote! {
-            match #table {
-                ::core::option::Option::Some(__table @ _) => {
-                    let (lo, hi): (::core::primitive::i16, ::core::primitive::i16) = if __signed {
-                        (#signed_min, #signed_max)
-                    }
-                    else {
-                        (0, #unsigned_max)
-                    };
-                    let mut __index = 0usize;
-                    while __index < 256 {
-                        let __value: ::core::primitive::i16 = if __signed {
-                            __index as ::core::primitive::i16 - 128
-                        }
-                        else {
-                            __index as ::core::primitive::i16
-                        };
-                        if __table[__index] && (__value < lo || __value > hi) {
-                            within_refute(
-                                #head,
-                                (__value < 0, __value.unsigned_abs() as ::core::primitive::u128),
-                            );
-                        }
-                        __index += 1;
-                    }
-                }
-                ::core::option::Option::None => #form,
-            }
-        };
-    }
-
-    /// The field type's form lies in the window's range, else why it has
-    /// none.
-    fn fit_form(
-        &self,
-        field: &Field,
-        texts: &FitTexts,
-    ) -> TokenStream {
-        let form =
-            self.published(field, IntegralName::WithinForm, TokenStream::new());
-        let why = self.published(
-            field,
-            IntegralName::WithinNoForm,
-            TokenStream::new(),
-        );
-        let width = field.window.width();
-        let FitTexts { head, cannot, .. } = texts;
-        let half = ones(width - 1) + 1;
-        let (signed_min, signed_max) = (
-            Literal::u128_suffixed(half),
-            Literal::u128_suffixed(half - 1),
-        );
-        let unsigned_max = Literal::u128_suffixed(ones(width));
-        return quote! {
-            match #form {
-                ::core::option::Option::Some(__source @ _) => {
-                    let (__min, __max): (WithinValue, WithinValue) =
-                        if __signed {
-                            ((true, #signed_min), (false, #signed_max))
-                        }
-                        else {
-                            ((false, 0u128), (false, #unsigned_max))
-                        };
-                    if let ::core::option::Option::Some(__outside @ _) =
-                        within_outside(__source, __min, __max)
-                    {
-                        within_refute(#head, __outside)
-                    }
-                }
-                ::core::option::Option::None => within_explain(#cannot, #why),
-            }
+            const _: () = #kin::DOMAIN.assert_window(
+                #width, (#head, #wide, #cannot),
+            );
         };
     }
 
@@ -1461,41 +1307,8 @@ impl Maker {
             .iter()
             .filter(|it| matches!(it.shape, Shape::Wrapper))
             .map(|field| {
-                let raw_type = self.published(
-                    field,
-                    IntegralName::WithinRaw,
-                    TokenStream::new(),
-                );
-                let form = self.published(
-                    field,
-                    IntegralName::WithinForm,
-                    TokenStream::new(),
-                );
-                let table = self.published(
-                    field,
-                    IntegralName::WithinTable,
-                    TokenStream::new(),
-                );
-                let vouched = self.vouched(field);
-                return quote! {
-                    #vouched && match #table {
-                        ::core::option::Option::Some(__table @ _) => {
-                            !__table[if #raw_type.0 { 128 } else { 0 }]
-                        }
-                        ::core::option::Option::None => match #form {
-                            ::core::option::Option::Some(__form @ _) => ::core::matches!(
-                                within_subset(
-                                    (1, &[(0, false, 0, false, 0)]),
-                                    __form,
-                                    (false, 0),
-                                    (false, 0),
-                                ),
-                                WithinVerdict::Domain(..)
-                            ),
-                            ::core::option::Option::None => false,
-                        },
-                    }
-                };
+                let kin = self.field_kin(field);
+                return quote! { #kin::DOMAIN.vouches_non_zero() };
             });
         let message = format!(
             "cannot prove non_zero for {}: no field vouched for excludes zero",
@@ -1545,7 +1358,7 @@ impl FitTexts {
     }
 }
 
-/// The integral core's configuration: `CORE` and the forwarded flags,
+/// The integral core's configuration: only the forwarded flags,
 /// validated by the generated callback `valid`, and `NonZero` storage that
 /// validation also checks, so `try_make` rejects zero whatever the `non_zero`
 /// proof says. Unclaimed bits are zero, so every value lies in
@@ -1559,7 +1372,7 @@ fn integral_cfg(
     let mut int = integral::cfg::Cfg::without_konst();
     int.validation.callbacks = vec![parse_quote! { #valid }];
     int.resolve()?;
-    int.flags = IntegralFlags::of(CORE);
+    int.flags = IntegralFlags::of(&[]);
     // The record's raw integer is no friend: it is no field value.
     int.primitive = &[];
     int.without_of = true;
@@ -1606,7 +1419,7 @@ pub(crate) struct Cfg {
     /// `value_name = Ident`: the values struct's name.
     value_name: Option<Ident>,
     /// `konst`, `error` (the error enum of `try_make`), `noun`, `message`,
-    /// `rt_path` (where `with = rt` finds the runtime), and `unsafe_code`
+    /// `rt_path` (the runtime path unless `without = rt`), and `unsafe_code`
     /// (whether the record vouches for its published domain).
     wide: WrapperWide,
     settings: FlagSettings<PackedFlag>,
@@ -1836,7 +1649,7 @@ impl Flag for PackedFlag {
         FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Ord, "ord"),
-        FlagRow::off(Self::Rt, "rt"),
+        FlagRow::on(Self::Rt, "rt"),
         FlagRow::off(Self::Serde, "serde"),
     ];
 

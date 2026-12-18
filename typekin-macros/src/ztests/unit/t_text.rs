@@ -620,7 +620,7 @@ mod typekin_friends {
 
         assert_eq!(
             this.unwrap_err().to_string(),
-            "`via` friends need an integer target",
+            "`via` friends need an integer or float target",
             "{input}",
         );
     }

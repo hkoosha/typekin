@@ -1,5 +1,5 @@
 //! The closure proofs against the code `Maker::compute` emits: every
-//! operator of `u8` and `i8` wrappers under each arithmetic profile, over
+//! operator of `u8` and `i8` wrappers under each arithmetic overlay, over
 //! every operand pair, in a build whose `debug_assert!`s run and whose
 //! arithmetic wraps.
 

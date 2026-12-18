@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use typekin::prelude::*;
+
 /// Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and
 /// `Hash` are generated. Queries the domain decides, such as `is_nan` and
 /// `is_finite`, return constants.
@@ -28,9 +30,9 @@ fn main() {
     assert_eq!(Unit::try_make(-0.0).unwrap(), Unit::try_make(0.0).unwrap());
 
     // The domain as constants: its smallest and largest valid values.
-    assert_eq!(Unit::MIN.raw(), 0.0);
-    assert_eq!(Unit::MAX.raw(), 1.0);
-    assert_eq!(Unit::DOMAIN, "0.0..=1.0");
+    assert_eq!(Unit::DOMAIN.min().unwrap().raw(), 0.0);
+    assert_eq!(Unit::DOMAIN.max().unwrap().raw(), 1.0);
+    assert_eq!(Unit::DOMAIN.text().unwrap(), "0.0..=1.0");
 
     println!("{half:.2} {quarter}");
 }

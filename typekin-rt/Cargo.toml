@@ -13,12 +13,11 @@ categories.workspace = true
 
 [features]
 default = ["traits"]
-# The runtime traits: everything but `proof`, which compiles without a
-# feature (every typekin expansion needs it; `typekin` always re-exports it).
+# The traits generated wrappers implement in runtime modes.
 traits = []
 # The traits as `const trait`s, for `konst = nightly`'s `const impl`; the
 # float math through `::core::fNN::math`.
-nightly = ["traits"]
+nightly = ["traits", "typekin-proof/nightly"]
 # `String`: the `String` text traits, `TextString` and `TextEdit`.
 alloc = ["traits"]
 # `std`'s float methods: the float math on stable, and `math = std`'s.
@@ -27,6 +26,7 @@ std = ["alloc"]
 serde = ["traits", "dep:serde"]
 
 [dependencies]
+typekin-proof.workspace = true
 serde = { version = "1", default-features = false, optional = true }
 
 [lints]

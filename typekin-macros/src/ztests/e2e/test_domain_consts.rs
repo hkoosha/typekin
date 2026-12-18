@@ -1,6 +1,9 @@
-//! `MIN`, `MAX`, and `DOMAIN`: the smallest and the largest valid value
-//! and the domain as written, published where typekin finds them at
-//! expansion, and absent where it cannot or is told not to.
+//! Accepted extremes and text belong to the published domain.
+
+use typekin::proof::{
+    FloatKin,
+    IntKin,
+};
 
 use crate::fx_domain_consts::*;
 use crate::*;
@@ -11,48 +14,51 @@ mod integer {
 
     #[test]
     fn single_interval_publishes_its_ends() {
-        let min = Retries::MIN.raw();
-        let max = Retries::MAX.raw();
+        let min = Retries::DOMAIN.min().unwrap().raw();
+        let max = Retries::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, 1);
         assert_eq!(max, 10);
-        assert_eq!(Retries::DOMAIN, "1..=10");
+        assert_eq!(Retries::DOMAIN.text().unwrap(), "1..=10");
     }
 
     #[test]
     fn union_publishes_its_outer_ends() {
-        let min = Gear::MIN.raw();
-        let max = Gear::MAX.raw();
+        let min = Gear::DOMAIN.min().unwrap().raw();
+        let max = Gear::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, 2);
         assert_eq!(max, 9);
-        assert_eq!(Gear::DOMAIN, "2..=4 | 8..10");
+        assert_eq!(Gear::DOMAIN.text().unwrap(), "2..=4 | 8..10");
     }
 
     #[test]
     fn holes_at_the_hull_ends_move_the_extremes_inward() {
-        let min = Holey::MIN.raw();
-        let max = Holey::MAX.raw();
+        let min = Holey::DOMAIN.min().unwrap().raw();
+        let max = Holey::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, 1);
         assert_eq!(max, 99);
-        assert_eq!(Holey::DOMAIN, "0..=100 & !{0} & !{100} & !mul(7)");
+        assert_eq!(
+            Holey::DOMAIN.text().unwrap(),
+            "0..=100 & !{0} & !{100} & !mul(7)"
+        );
     }
 
     #[test]
     fn signed_domain_publishes_a_negative_min() {
-        let min = Celsius::MIN.raw();
-        let max = Celsius::MAX.raw();
+        let min = Celsius::DOMAIN.min().unwrap().raw();
+        let max = Celsius::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, -40);
         assert_eq!(max, 125);
-        assert_eq!(Celsius::DOMAIN, "-40..=125");
+        assert_eq!(Celsius::DOMAIN.text().unwrap(), "-40..=125");
     }
 
     #[test]
     fn unbounded_end_is_the_raw_extreme() {
-        let min = Negative::MIN.raw();
-        let max = Negative::MAX.raw();
+        let min = Negative::DOMAIN.min().unwrap().raw();
+        let max = Negative::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, i8::MIN);
         assert_eq!(max, -1);
@@ -60,10 +66,22 @@ mod integer {
 
     #[test]
     fn min_and_max_are_members() {
-        let retries = (Retries::MIN.raw(), Retries::MAX.raw());
-        let gear = (Gear::MIN.raw(), Gear::MAX.raw());
-        let holey = (Holey::MIN.raw(), Holey::MAX.raw());
-        let celsius = (Celsius::MIN.raw(), Celsius::MAX.raw());
+        let retries = (
+            Retries::DOMAIN.min().unwrap().raw(),
+            Retries::DOMAIN.max().unwrap().raw(),
+        );
+        let gear = (
+            Gear::DOMAIN.min().unwrap().raw(),
+            Gear::DOMAIN.max().unwrap().raw(),
+        );
+        let holey = (
+            Holey::DOMAIN.min().unwrap().raw(),
+            Holey::DOMAIN.max().unwrap().raw(),
+        );
+        let celsius = (
+            Celsius::DOMAIN.min().unwrap().raw(),
+            Celsius::DOMAIN.max().unwrap().raw(),
+        );
 
         assert!(Retries::try_make(retries.0).is_ok(), "{retries:?}");
         assert!(Retries::try_make(retries.1).is_ok(), "{retries:?}");
@@ -77,8 +95,8 @@ mod integer {
 
     #[test]
     fn neighbors_outside_the_extremes_are_rejected() {
-        let below = Holey::MIN.raw() - 1;
-        let above = Holey::MAX.raw() + 1;
+        let below = Holey::DOMAIN.min().unwrap().raw() - 1;
+        let above = Holey::DOMAIN.max().unwrap().raw() + 1;
 
         assert_eq!(Holey::try_make(below).map(Holey::raw), Err(below));
         assert_eq!(Holey::try_make(above).map(Holey::raw), Err(above));
@@ -86,27 +104,27 @@ mod integer {
 
     #[test]
     fn constants_are_usable_in_const_items() {
-        const LOW: Retries = Retries::MIN;
-        const TEXT: &str = Retries::DOMAIN;
+        const LOW: Retries = Retries::DOMAIN.min().unwrap();
+        const TEXT: &str = Retries::DOMAIN.text().unwrap();
 
-        assert_eq!(LOW, Retries::MIN);
+        assert_eq!(LOW, Retries::DOMAIN.min().unwrap());
         assert_eq!(TEXT.len(), 6);
     }
 
     #[test]
     fn generic_wrapper_publishes_them() {
-        let min = Tagged::<str>::MIN.raw();
-        let max = Tagged::<str>::MAX.raw();
+        let min = Tagged::<str>::DOMAIN.min().unwrap().raw();
+        let max = Tagged::<str>::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, 1);
         assert_eq!(max, 9);
-        assert_eq!(Tagged::<str>::DOMAIN, "1..=9");
+        assert_eq!(Tagged::<str>::DOMAIN.text().unwrap(), "1..=9");
     }
 
     #[test]
     fn safe_storage_publishes_them() {
-        let min = DeniedDigit::MIN.raw();
-        let max = DeniedDigit::MAX.raw();
+        let min = DeniedDigit::DOMAIN.min().unwrap().raw();
+        let max = DeniedDigit::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, 1);
         assert_eq!(max, 9);
@@ -114,8 +132,8 @@ mod integer {
 
     #[test]
     fn visible_field_publishes_them() {
-        let min = Visible::MIN.0;
-        let max = Visible::MAX.0;
+        let min = Visible::DOMAIN.min().unwrap().0;
+        let max = Visible::DOMAIN.max().unwrap().0;
 
         assert_eq!(min, 0);
         assert_eq!(max, 7);
@@ -123,31 +141,34 @@ mod integer {
 
     #[test]
     fn counter_min_is_first() {
-        let min = Ticket::MIN;
-        let max = Ticket::MAX.raw();
+        let min = Ticket::DOMAIN.min().unwrap();
+        let max = Ticket::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, Ticket::FIRST);
         assert_eq!(max, u64::MAX);
     }
 
     #[test]
-    fn nominal_publishes_them_on_request() {
-        let min = Port::MIN;
-        let max = Port::MAX;
+    fn nominal_publishes_them() {
+        let min = Port::DOMAIN.min().unwrap();
+        let max = Port::DOMAIN.max().unwrap();
 
         assert_eq!(min, Port::try_make(1).unwrap());
         assert_eq!(max, Port::try_make(1023).unwrap());
-        assert_eq!(Port::DOMAIN, "1..=1023");
+        assert_eq!(Port::DOMAIN.text().unwrap(), "1..=1023");
     }
 
     #[test]
-    fn bitflag_value_type_publishes_them_on_request() {
-        let min = ModeValue::MIN.raw();
-        let max = ModeValue::MAX.raw();
+    fn bitflag_value_type_publishes_them() {
+        let min = <ModeValue as IntKin>::DOMAIN.min().unwrap().raw();
+        let max = <ModeValue as IntKin>::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, 0);
-        assert_eq!(max, 3);
-        assert_eq!(ModeValue::DOMAIN, "0..=3");
+        assert_eq!(max, 7);
+        assert_eq!(<ModeValue as IntKin>::DOMAIN.text(), Some("0..=7"));
+        assert_eq!(ModeValue::MIN.raw(), 1);
+        assert_eq!(ModeValue::MAX.raw(), 2);
+        assert_eq!(ModeValue::DOMAIN.raw(), 4);
     }
 }
 
@@ -158,8 +179,8 @@ mod pointer_width_64 {
 
     #[test]
     fn usize_max_follows_the_pointer_width() {
-        let min = Capacity::MIN.raw();
-        let max = Capacity::MAX.raw();
+        let min = Capacity::DOMAIN.min().unwrap().raw();
+        let max = Capacity::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, 1);
         assert_eq!(max, 4_294_967_296);
@@ -173,8 +194,8 @@ mod unvalidated {
 
     #[test]
     fn unsigned_publishes_the_raw_extremes() {
-        let min = Plain::MIN.raw();
-        let max = Plain::MAX.raw();
+        let min = Plain::DOMAIN.min().unwrap().raw();
+        let max = Plain::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, u8::MIN);
         assert_eq!(max, u8::MAX);
@@ -182,8 +203,8 @@ mod unvalidated {
 
     #[test]
     fn signed_publishes_the_raw_extremes() {
-        let min = PlainSigned::MIN.raw();
-        let max = PlainSigned::MAX.raw();
+        let min = PlainSigned::DOMAIN.min().unwrap().raw();
+        let max = PlainSigned::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, i16::MIN);
         assert_eq!(max, i16::MAX);
@@ -191,8 +212,8 @@ mod unvalidated {
 
     #[test]
     fn usize_publishes_the_host_extremes() {
-        let min = PlainSize::MIN.raw();
-        let max = PlainSize::MAX.raw();
+        let min = PlainSize::DOMAIN.min().unwrap().raw();
+        let max = PlainSize::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, usize::MIN);
         assert_eq!(max, usize::MAX);
@@ -200,8 +221,8 @@ mod unvalidated {
 
     #[test]
     fn float_publishes_the_infinities() {
-        let min = PlainFloat::MIN.raw();
-        let max = PlainFloat::MAX.raw();
+        let min = PlainFloat::DOMAIN.min().unwrap().raw();
+        let max = PlainFloat::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, f64::NEG_INFINITY);
         assert_eq!(max, f64::INFINITY);
@@ -209,74 +230,50 @@ mod unvalidated {
 }
 
 #[cfg(test)]
-// The absence checks name constants (`MIN`) where a function would go.
-#[allow(non_snake_case)]
 mod absence {
     use super::*;
-    use crate::assert_no_associated_fn;
+    use crate::fx_refine::{
+        EvenPct,
+        Pct,
+        PositivePct,
+    };
 
     #[test]
-    fn without_domain_consts_publishes_none() {
-        assert_no_associated_fn!(Quiet, MIN);
-        assert_no_associated_fn!(Quiet, MAX);
-        assert_no_associated_fn!(Quiet, DOMAIN);
+    fn unwritten_domains_have_no_text() {
+        assert_eq!(Plain::DOMAIN.text(), None);
+        assert_eq!(PlainFloat::DOMAIN.text(), None);
     }
 
     #[test]
-    fn no_domain_publishes_no_domain() {
-        assert_no_associated_fn!(Plain, DOMAIN);
-        assert_no_associated_fn!(PlainSigned, DOMAIN);
-        assert_no_associated_fn!(PlainSize, DOMAIN);
-        assert_no_associated_fn!(PlainFloat, DOMAIN);
+    fn refinement_uses_accepted_values_not_the_api_hull() {
+        assert_eq!(Pct::DOMAIN.max().unwrap().raw(), 63);
+        assert_eq!(Pct::DOMAIN.text(), Some("..=63"));
+        assert_eq!(PositivePct::DOMAIN.min().unwrap().raw(), 1);
     }
 
     #[test]
-    fn without_domain_consts_publishes_none_without_a_domain() {
-        assert_no_associated_fn!(PlainQuiet, MIN);
-        assert_no_associated_fn!(PlainQuiet, MAX);
-        assert_no_associated_fn!(PlainQuiet, DOMAIN);
-    }
-
-    #[test]
-    fn callback_without_a_domain_publishes_none() {
-        assert_no_associated_fn!(PlainOdd, MIN);
-        assert_no_associated_fn!(PlainOdd, MAX);
-        assert_no_associated_fn!(PlainOdd, DOMAIN);
-    }
-
-    #[test]
-    fn callback_publishes_none_by_default() {
-        assert_no_associated_fn!(Odd, MIN);
-        assert_no_associated_fn!(Odd, MAX);
-        assert_no_associated_fn!(Odd, DOMAIN);
-    }
-
-    #[test]
-    fn domain_without_a_form_publishes_none_by_default() {
-        assert_no_associated_fn!(Sparse, MIN);
-        assert_no_associated_fn!(Sparse, MAX);
-        assert_no_associated_fn!(Sparse, DOMAIN);
-    }
-
-    #[test]
-    fn float_lens_publishes_none_by_default() {
-        assert_no_associated_fn!(Magnitude, MIN);
-        assert_no_associated_fn!(Magnitude, MAX);
-        assert_no_associated_fn!(Magnitude, DOMAIN);
-    }
-
-    #[test]
-    fn bitflag_value_type_publishes_none_by_default() {
-        assert_no_associated_fn!(AccessValue, MIN);
-        assert_no_associated_fn!(AccessValue, MAX);
-        assert_no_associated_fn!(AccessValue, DOMAIN);
-    }
-
-    #[test]
-    fn nominal_publishes_none_by_default() {
-        assert_no_associated_fn!(Socket, MIN);
-        assert_no_associated_fn!(Socket, MAX);
-        assert_no_associated_fn!(Socket, DOMAIN);
+    fn callbacks_and_opaque_forms_have_no_extremes_or_text() {
+        assert!(Odd::DOMAIN.min().is_none());
+        assert!(Odd::DOMAIN.max().is_none());
+        assert_eq!(Odd::DOMAIN.text(), None);
+        assert!(PlainOdd::DOMAIN.min().is_none());
+        assert!(PlainOdd::DOMAIN.max().is_none());
+        assert_eq!(PlainOdd::DOMAIN.text(), None);
+        assert!(EvenPct::DOMAIN.min().is_none());
+        assert!(EvenPct::DOMAIN.max().is_none());
+        assert_eq!(EvenPct::DOMAIN.text(), None);
+        assert!(Sparse::DOMAIN.min().is_none());
+        assert!(Sparse::DOMAIN.max().is_none());
+        assert_eq!(Sparse::DOMAIN.text(), None);
+        assert!(Magnitude::DOMAIN.min().is_none());
+        assert!(Magnitude::DOMAIN.max().is_none());
+        assert_eq!(Magnitude::DOMAIN.text(), None);
+        assert!(HalfSteps::DOMAIN.min().is_none());
+        assert!(HalfSteps::DOMAIN.max().is_none());
+        assert_eq!(HalfSteps::DOMAIN.text(), None);
+        assert!(Missing::DOMAIN.min().is_none());
+        assert!(Missing::DOMAIN.max().is_none());
+        assert_eq!(Missing::DOMAIN.text(), None);
     }
 }
 
@@ -286,29 +283,29 @@ mod float {
 
     #[test]
     fn closed_interval_publishes_its_ends() {
-        let min = Ratio::MIN.raw();
-        let max = Ratio::MAX.raw();
+        let min = Ratio::DOMAIN.min().unwrap().raw();
+        let max = Ratio::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, 0.0);
         assert!(min.is_sign_positive(), "{min}");
         assert_eq!(max, 1.0);
-        assert_eq!(Ratio::DOMAIN, "0.0..=1.0");
+        assert_eq!(Ratio::DOMAIN.text().unwrap(), "0.0..=1.0");
     }
 
     #[test]
     fn half_open_interval_publishes_the_value_below_its_end() {
-        let max = Fraction::MAX.raw();
+        let max = Fraction::DOMAIN.max().unwrap().raw();
 
-        assert_eq!(Fraction::MIN.raw(), 0.0);
+        assert_eq!(Fraction::DOMAIN.min().unwrap().raw(), 0.0);
         assert_eq!(max, 1.0_f64.next_down());
         assert!(Fraction::try_make(max).is_ok(), "{max}");
-        assert_eq!(Fraction::DOMAIN, "0.0..1.0");
+        assert_eq!(Fraction::DOMAIN.text().unwrap(), "0.0..1.0");
     }
 
     #[test]
     fn half_open_f32_interval_steps_in_f32() {
-        let min = Signal::MIN.raw();
-        let max = Signal::MAX.raw();
+        let min = Signal::DOMAIN.min().unwrap().raw();
+        let max = Signal::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, -1.0);
         assert_eq!(max, 1.0_f32.next_down());
@@ -317,16 +314,16 @@ mod float {
 
     #[test]
     fn excluded_zero_publishes_the_least_subnormal() {
-        let min = Positive::MIN.raw();
+        let min = Positive::DOMAIN.min().unwrap().raw();
 
         assert_eq!(min, f64::from_bits(1));
         assert!(Positive::try_make(min).is_ok(), "{min}");
-        assert_eq!(Positive::MAX.raw(), 1.0);
+        assert_eq!(Positive::DOMAIN.max().unwrap().raw(), 1.0);
     }
 
     #[test]
     fn unbounded_end_publishes_infinity() {
-        let max = Distance::MAX.raw();
+        let max = Distance::DOMAIN.max().unwrap().raw();
 
         assert_eq!(max, f64::INFINITY);
         assert!(Distance::try_make(max).is_ok(), "{max}");
@@ -334,8 +331,8 @@ mod float {
 
     #[test]
     fn domain_admitting_nan_publishes_the_infinities() {
-        let min = NotHalf::MIN.raw();
-        let max = NotHalf::MAX.raw();
+        let min = NotHalf::DOMAIN.min().unwrap().raw();
+        let max = NotHalf::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, f64::NEG_INFINITY);
         assert_eq!(max, f64::INFINITY);
@@ -343,8 +340,8 @@ mod float {
 
     #[test]
     fn f32_normal_min_is_min_positive() {
-        let min = NormalPositive::MIN.raw();
-        let max = NormalPositive::MAX.raw();
+        let min = NormalPositive::DOMAIN.min().unwrap().raw();
+        let max = NormalPositive::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, f32::MIN_POSITIVE);
         assert!(NormalPositive::try_make(min).is_ok(), "{min}");
@@ -353,8 +350,8 @@ mod float {
 
     #[test]
     fn negative_zero_alone_is_the_max() {
-        let min = NegativeZeroToMinusOne::MIN.raw();
-        let max = NegativeZeroToMinusOne::MAX.raw();
+        let min = NegativeZeroToMinusOne::DOMAIN.min().unwrap().raw();
+        let max = NegativeZeroToMinusOne::DOMAIN.max().unwrap().raw();
 
         assert_eq!(min, -1.0);
         assert_eq!(max, 0.0);

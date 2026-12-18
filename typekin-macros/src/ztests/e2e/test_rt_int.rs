@@ -1,4 +1,5 @@
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
+use typekin::rt::Typekin;
 
 use crate::fx_rt_int::*;
 use crate::*;
@@ -11,7 +12,8 @@ mod forwards {
     fn valid_result_builds() {
         let (lhs, rhs) =
             (Load::try_make(500).unwrap(), Load::try_make(400).unwrap());
-        assert_eq!(lhs.wrapping_add(rhs).raw(), 900, "{lhs:?} + {rhs:?}");
+        let sum = CoreWrapping::wrapping_add(lhs, rhs);
+        assert_eq!(sum.raw(), 900, "{lhs:?} + {rhs:?}");
     }
 
     #[test]
@@ -19,13 +21,13 @@ mod forwards {
     fn invalid_result_panics_with_the_result_message() {
         let (lhs, rhs) =
             (Load::try_make(600).unwrap(), Load::try_make(600).unwrap());
-        let _ = lhs.wrapping_add(rhs);
+        let _ = CoreWrapping::wrapping_add(lhs, rhs);
     }
 
     #[test]
     fn raw_result_passes_through() {
         let load = Load::try_make(7).unwrap();
-        assert_eq!(load.count_ones(), 3, "{load:?}");
+        assert_eq!(CoreBits::count_ones(load), 3, "{load:?}");
     }
 
     #[test]
@@ -35,60 +37,64 @@ mod forwards {
             Load::try_make(300).unwrap(),
             Load::try_make(600).unwrap(),
         );
-        assert_eq!(lhs.checked_wrapping_add(small).map(Load::raw), Some(900));
-        assert_eq!(lhs.checked_wrapping_add(large), None);
+        let sum = CoreWrapping::checked_wrapping_add(lhs, small);
+        assert_eq!(sum.map(Load::raw), Some(900));
+        assert_eq!(CoreWrapping::checked_wrapping_add(lhs, large), None);
     }
 
     #[test]
     fn generated_checked_form_rejects_where_the_primitive_panics() {
         let (lhs, zero) =
             (Count::try_make(7).unwrap(), Count::try_make(0).unwrap());
-        assert_eq!(lhs.checked_wrapping_rem(zero), None, "{lhs:?} % 0");
+        let rem = CoreWrapping::checked_wrapping_rem(lhs, zero);
+        assert_eq!(rem, None, "{lhs:?} % 0");
     }
 
     #[test]
     fn option_result_is_none_for_an_invalid_value() {
         let (small, large) =
             (Load::try_make(300).unwrap(), Load::try_make(600).unwrap());
-        assert_eq!(small.checked_next_power_of_two().map(Load::raw), Some(512));
-        assert_eq!(large.checked_next_power_of_two(), None, "{large:?}");
+        let power = <Load as UnsignedCoreMath>::checked_next_power_of_two;
+        assert_eq!(power(small).map(Load::raw), Some(512));
+        assert_eq!(power(large), None, "{large:?}");
     }
 
     #[test]
     fn pair_result_validates_its_value() {
         let (lhs, rhs) =
             (Load::try_make(300).unwrap(), Load::try_make(400).unwrap());
-        let (sum, overflowed) = lhs.overflowing_add(rhs);
+        let (sum, overflowed) = CoreOverflowing::overflowing_add(lhs, rhs);
         assert_eq!((sum.raw(), overflowed), (700, false));
     }
 
     #[test]
     fn associated_function_builds_the_wrapper() {
         let count = Count::try_make(0x1234_5678).unwrap();
-        assert_eq!(Count::from_be(count.to_be()), count);
+        assert_eq!(CoreBytes::from_be(CoreBytes::to_be(count)), count);
     }
 
     #[test]
     fn closed_row_builds_without_failing() {
         let (lhs, rhs) =
             (Load::try_make(1).unwrap(), Load::try_make(1000).unwrap());
-        assert_eq!(lhs.midpoint(rhs).raw(), 500, "{lhs:?} {rhs:?}");
+        let middle = CoreMath::midpoint(lhs, rhs);
+        assert_eq!(middle.raw(), 500, "{lhs:?} {rhs:?}");
     }
 
     #[test]
     fn signed_rows_are_the_signed_trait() {
         let offset = Offset::try_make(-5).unwrap();
         is_signed_groups::<Offset>();
-        assert!(offset.is_negative(), "{offset:?}");
-        assert_eq!(offset.abs().raw(), 5);
-        assert_eq!(offset.signum().raw(), -1);
+        assert!(SignedCoreMath::is_negative(offset), "{offset:?}");
+        assert_eq!(SignedCoreMath::abs(offset).raw(), 5);
+        assert_eq!(SignedCoreMath::signum(offset).raw(), -1);
     }
 
     #[test]
     fn unsigned_rows_are_the_unsigned_traits() {
         let load = Load::try_make(512).unwrap();
         is_unsigned_groups::<Load>();
-        assert!(load.is_power_of_two(), "{load:?}");
+        assert!(UnsignedCoreBits::is_power_of_two(load), "{load:?}");
     }
 
     #[test]
@@ -115,22 +121,23 @@ mod ascii {
         let (digit, letter) =
             (Byte::try_make(b'7').unwrap(), Byte::try_make(b'q').unwrap());
         is_core_ascii::<Byte>();
-        assert!(digit.is_ascii_digit(), "{digit:?}");
-        assert!(!letter.is_ascii_digit(), "{letter:?}");
+        assert!(CoreAscii::is_ascii_digit(digit), "{digit:?}");
+        assert!(!CoreAscii::is_ascii_digit(letter), "{letter:?}");
     }
 
     #[test]
     fn borrowed_argument_compares() {
         let (lower, upper) =
             (Byte::try_make(b'q').unwrap(), Byte::try_make(b'Q').unwrap());
-        assert!(lower.eq_ignore_ascii_case(&upper), "{lower:?} {upper:?}");
+        let equal = CoreAscii::eq_ignore_ascii_case(lower, &upper);
+        assert!(equal, "{lower:?} {upper:?}");
     }
 
     #[test]
     #[should_panic(expected = "Lower: operation result not in 97..=122")]
     fn case_conversion_validates() {
         let letter = Lower::try_make(b'q').unwrap();
-        let _ = letter.to_ascii_uppercase();
+        let _ = CoreAscii::to_ascii_uppercase(letter);
     }
 }
 
@@ -141,7 +148,7 @@ mod conversions {
     #[test]
     fn lossless_conversion_through_the_prelude_and_a_generic_bound() {
         let value = Count::make(u32::MAX);
-        assert_eq!(value.into_u64(), u64::from(u32::MAX));
+        assert_eq!(IntoU64::into_u64(value), u64::from(u32::MAX));
         assert_eq!(to_u64(value), u64::from(u32::MAX));
     }
 
@@ -170,7 +177,7 @@ mod conversions {
             return value.into_i8();
         }
 
-        let value = Percent::MAX;
+        let value = Percent::DOMAIN.max().unwrap();
         assert_eq!(signed(value), 100);
         assert_eq!(value.into_f32(), 100.0);
         assert_eq!(value.into_usize(), 100);
@@ -181,7 +188,7 @@ mod conversions {
         #[typekin::limit(domain = ..=500, with = rt)]
         struct Quantity(u128);
 
-        let value = Quantity::MAX;
+        let value = Quantity::DOMAIN.max().unwrap();
         assert_eq!(value.into_u16(), 500);
         assert_eq!(value.into_i16(), 500);
         assert_eq!(value.into_f32(), 500.0);
@@ -194,7 +201,7 @@ mod conversions {
         #[typekin::limit(domain = ..=255, with = rt)]
         struct Octet(u128);
 
-        let value = Octet::MAX;
+        let value = Octet::DOMAIN.max().unwrap();
         assert_eq!(value.into_u8(), u8::MAX);
         assert_eq!(u8::from(value), u8::MAX);
         assert_eq!(Into::<u8>::into(value), u8::MAX);
@@ -258,7 +265,7 @@ mod conversions {
     #[test]
     fn narrow_domain_converts_every_value() {
         let small = Small::try_make(200).unwrap();
-        assert_eq!(small.try_into_u8(), Ok(200), "{small:?}");
+        assert_eq!(TryIntoPrim::try_into_u8(small), Ok(200), "{small:?}");
     }
 
     #[test]
@@ -292,35 +299,35 @@ mod counter {
     fn next_builds_the_successor() {
         let ticket = Ticket::try_make(1).unwrap();
         is_counter::<Ticket>();
-        assert_eq!(ticket.next().raw(), 2, "{ticket:?}");
+        assert_eq!(Counter::next(ticket).raw(), 2, "{ticket:?}");
     }
 
     #[test]
     #[should_panic(expected = "Ticket: operation result not in 1..=3")]
     fn next_panics_past_the_domain() {
         let ticket = Ticket::try_make(3).unwrap();
-        let _ = ticket.next();
+        let _ = Counter::next(ticket);
     }
 
     #[test]
     fn saturating_next_stays_at_the_domain_end() {
         let ticket = Ticket::try_make(3).unwrap();
-        assert_eq!(ticket.saturating_next(), ticket);
+        assert_eq!(Counter::saturating_next(ticket), ticket);
     }
 
     #[test]
     fn checked_next_is_none_at_the_domain_end() {
         let (first, last) =
             (Ticket::try_make(1).unwrap(), Ticket::try_make(3).unwrap());
-        assert_eq!(first.checked_next().map(Ticket::raw), Some(2));
-        assert_eq!(last.checked_next(), None, "{last:?}");
+        assert_eq!(Counter::checked_next(first).map(Ticket::raw), Some(2));
+        assert_eq!(Counter::checked_next(last), None, "{last:?}");
     }
 
     #[test]
     #[should_panic(expected = "Serial: arithmetic overflow")]
     fn next_panics_on_overflow() {
         let serial = Serial::try_make(u8::MAX).unwrap();
-        let _ = serial.next();
+        let _ = Counter::next(serial);
     }
 
     #[test]
@@ -329,9 +336,9 @@ mod counter {
             Serial::try_make(254).unwrap(),
             Serial::try_make(u8::MAX).unwrap(),
         );
-        assert_eq!(before.next(), last);
-        assert_eq!(last.saturating_next(), last);
-        assert_eq!(last.checked_next(), None, "{last:?}");
+        assert_eq!(Counter::next(before), last);
+        assert_eq!(Counter::saturating_next(last), last);
+        assert_eq!(Counter::checked_next(last), None, "{last:?}");
     }
 }
 
@@ -350,26 +357,16 @@ mod inline {
 }
 
 #[cfg(test)]
-mod bounded {
+mod extremes {
     use super::*;
 
     #[test]
-    fn publishes_the_domain_through_the_runtime() {
-        let (min, max) = span::<Load>();
-        assert_eq!((min, max), (1, 1000));
-        assert_eq!(<Load as Bounded>::DOMAIN, "1..=1000");
-    }
+    fn publishes_the_accepted_domain_with_rt() {
+        let domain = Load::DOMAIN;
 
-    #[test]
-    fn holds_the_inherent_constants() {
-        assert_eq!(<Offset as Bounded>::MIN, Offset::MIN);
-        assert_eq!(<Offset as Bounded>::MAX, Offset::MAX);
-        assert_eq!(<Offset as Bounded>::DOMAIN, Offset::DOMAIN);
-    }
-
-    #[test]
-    fn no_domain_is_not_bounded() {
-        assert_not_impl!(Count: Bounded);
+        assert_eq!(domain.min().unwrap().raw(), 1);
+        assert_eq!(domain.max().unwrap().raw(), 1000);
+        assert_eq!(domain.text(), Some("1..=1000"));
     }
 }
 
@@ -387,21 +384,49 @@ mod inherent {
     }
 
     #[test]
-    fn forwards_are_no_inherent_methods_under_rt() {
-        assert_no_method!(Load, count_ones);
-        assert_no_method!(Load, checked_wrapping_add);
-        assert_no_method!(Byte, is_ascii_digit);
+    fn stable_forwards_are_inherent_and_const() {
+        const fn double(load: Load) -> Option<Load> {
+            return load.checked_wrapping_add(load);
+        }
+        const fn ones(load: Load) -> u32 {
+            return load.count_ones();
+        }
+        const fn digit(byte: Byte) -> bool {
+            return byte.is_ascii_digit();
+        }
+
+        let load = Load::try_make(7).unwrap();
+        assert_eq!(ones(load), 3);
+        assert_eq!(double(load).map(Load::raw), Some(14));
+        assert_eq!(double(Load::try_make(501).unwrap()), None);
+        assert!(digit(Byte::make(b'7')));
     }
 
     #[test]
-    fn conversions_are_no_inherent_methods_under_rt() {
-        assert_no_method!(Load, try_into_u8);
-        assert_no_method!(Count, into_u64);
+    fn non_const_ascii_escape_needs_its_trait() {
+        assert_no_method!(Byte, escape_ascii);
     }
 
     #[test]
-    fn counter_is_no_inherent_methods_under_rt() {
-        assert_no_method!(Ticket, next);
-        assert_no_method!(Ticket, checked_next);
+    fn named_conversions_are_inherent_and_const() {
+        const WIDE: u64 = Count::make(u32::MAX).into_u64();
+        const fn narrow(load: Load) -> Result<u8, ()> {
+            return load.try_into_u8();
+        }
+
+        assert_eq!(WIDE, u64::from(u32::MAX));
+        assert_eq!(narrow(Load::try_make(256).unwrap()), Err(()));
+    }
+
+    #[test]
+    fn counter_methods_are_inherent_and_const() {
+        const SECOND: Ticket = Ticket::FIRST.next();
+        const LAST: Ticket = SECOND.next();
+        const PAST: Option<Ticket> = LAST.checked_next();
+        const CAPPED: Ticket = LAST.saturating_next();
+
+        assert_eq!(SECOND.raw(), 2);
+        assert_eq!(PAST, None);
+        assert_eq!(CAPPED.raw(), 3);
     }
 }

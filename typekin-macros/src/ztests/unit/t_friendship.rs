@@ -173,7 +173,7 @@ mod typekin_friends {
 
         assert_eq!(
             this.unwrap_err().to_string(),
-            "`typekin` friends need an integer or text target",
+            "`typekin` friends need an integer, float, or text target",
             "{it}",
         );
     }
@@ -186,7 +186,7 @@ mod typekin_friends {
 
         assert_eq!(
             this.unwrap_err().to_string(),
-            "`via` friends need an integer target",
+            "`via` friends need an integer or float target",
             "{it}",
         );
     }

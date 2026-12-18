@@ -33,7 +33,7 @@ pub mod slow_asserts {
         Build,
         Operation,
         OptLevel,
-        build,
+        builds,
     };
 
     /// What a case's raw/wrapped probe pairs must show at one opt-level.
@@ -56,9 +56,10 @@ pub mod slow_asserts {
         expect: Expect,
         operations: &[Operation],
     ) {
-        let build = build(case, None, opt_level);
-        build.run(case);
-        assert_expectation(&build, case, expect, operations);
+        for build in builds(case, None, opt_level) {
+            build.run(case);
+            assert_expectation(&build, case, expect, operations);
+        }
     }
 
     /// `assert_ok` for a cross-target object, which is compiled but never
@@ -70,8 +71,9 @@ pub mod slow_asserts {
         expect: Expect,
         operations: &[Operation],
     ) {
-        let build = build(case, Some(target), opt_level);
-        assert_expectation(&build, case, expect, operations);
+        for build in builds(case, Some(target), opt_level) {
+            assert_expectation(&build, case, expect, operations);
+        }
     }
 
     fn assert_expectation(
@@ -119,7 +121,16 @@ pub mod slow_asserts {
         opt_level: OptLevel,
         operations: &[Operation],
     ) {
-        let build = build(case, None, opt_level);
+        for build in builds(case, None, opt_level) {
+            assert_length(&build, case, operations);
+        }
+    }
+
+    fn assert_length(
+        build: &Build,
+        case: &AsmCase,
+        operations: &[Operation],
+    ) {
         build.run(case);
         build.assert_isolated(case, operations);
 

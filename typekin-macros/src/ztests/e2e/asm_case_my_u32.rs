@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 #[typekin::integral]
 pub struct MyU32(u32);
 

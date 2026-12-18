@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 #[typekin::float(math = std)]
 pub struct MyF64(f64);
 

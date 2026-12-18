@@ -1,3 +1,8 @@
+use typekin::proof::{
+    IntDomain,
+    IntKin,
+};
+
 use crate::*;
 
 #[typekin::integral(domain = ..=100)]
@@ -31,7 +36,7 @@ pub(crate) const fn is_odd(raw: i8) -> bool {
 }
 
 /// An 8-bit source whose callback only its table captures.
-#[typekin::integral(domain = -50..=50, valid = is_odd, without = domain_consts)]
+#[typekin::integral(domain = -50..=50, valid = is_odd)]
 pub(crate) struct Odd(i8);
 
 pub(crate) const fn is_wide_odd(raw: i32) -> bool {
@@ -43,7 +48,6 @@ pub(crate) const fn is_wide_odd(raw: i32) -> bool {
     domain = -60..=60,
     valid = is_wide_odd,
     friend = _(Odd) -> Within,
-    without = domain_consts,
 )]
 pub(crate) struct WideOdd(i32);
 
@@ -91,6 +95,7 @@ pub(crate) struct Score(u16);
 
 #[typekin::integral(
     konst = nightly,
+    without = rt,
     domain = ..=255,
     friend = _(Percent) -> Within,
 )]
@@ -312,29 +317,41 @@ pub(crate) struct Reach(u8);
 #[typekin::integral(
     domain = ..=7,
     valid = admitted,
-    without = domain_consts,
     friend = typekin _(Reach) -> Make,
 )]
 pub(crate) struct Indexed(u8);
+
+/// Public construction through the field bypasses validation.
+#[typekin::integral(domain = ..=100)]
+pub(crate) struct Open(pub u8);
+
+#[typekin::integral(domain = count_ones in {3})]
+pub(crate) struct OpaqueBits(u64);
+
+#[typekin::integral(konst = none, valid = is_odd)]
+pub(crate) struct RuntimeOdd(i8);
+
+#[typekin::integral(domain = 1..=100, refine = 10..=20)]
+pub(crate) struct Refined(u8);
 
 /// The domain `LookAlike` copies.
 #[typekin::integral(domain = 1..=100)]
 pub(crate) struct Centile(u8);
 
-/// A hand-written type that publishes `Centile`'s domain (`1..=100`)
-/// through a handle of its own, but whose `raw` returns whatever it holds:
-/// its `voucher()` is `None`, so targets validate it.
+/// A hand-written type that copies `Centile`'s form and table (`1..=100`)
+/// but can hold anything. Copying the data cannot copy the promise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct LookAlike(pub(crate) u8);
 
-/// `LookAlike`'s carrier, which forwards `Centile`'s published items.
-pub(crate) struct LookAlikeItems;
-
-/// The type of a published `within_form()`.
-type WithinForm = Option<(u128, &'static [(u128, bool, u128, bool, u128)])>;
+impl IntKin for LookAlike {
+    const DOMAIN: IntDomain<Self> = IntDomain::new(false, u8::BITS)
+        .with_form(Centile::DOMAIN.form().unwrap())
+        .with_table(Centile::DOMAIN.table().unwrap());
+}
 
 impl LookAlike {
-    pub(crate) const __TYPEKIN: LookAlikeItems = LookAlikeItems;
+    // A reader that uses the inherent constant would trust the wrong type.
+    pub(crate) const DOMAIN: IntDomain<Centile> = Centile::DOMAIN;
 
     pub(crate) const fn raw(self) -> u8 {
         return self.0;
@@ -345,40 +362,6 @@ impl LookAlike {
             true => Ok(Self(value)),
             false => Err(value),
         };
-    }
-}
-
-impl LookAlikeItems {
-    pub(crate) const fn within_raw(&self) -> (bool, u32) {
-        return Centile::__TYPEKIN.within_raw();
-    }
-
-    pub(crate) const fn within_form(&self) -> WithinForm {
-        return Centile::__TYPEKIN.within_form();
-    }
-
-    pub(crate) const fn within_no_form(&self) -> &'static str {
-        return Centile::__TYPEKIN.within_no_form();
-    }
-
-    pub(crate) const fn within_table(&self) -> Option<[bool; 256]> {
-        return Centile::__TYPEKIN.within_table();
-    }
-
-    pub(crate) const fn within_read(
-        &self,
-        value: u8,
-    ) -> Option<LookAlike> {
-        return match LookAlike::try_make(value) {
-            Ok(it) => Some(it),
-            Err(_) => None,
-        };
-    }
-
-    pub(crate) const fn voucher(
-        &self
-    ) -> Option<typekin::proof::Voucher<LookAlike>> {
-        return None;
     }
 }
 

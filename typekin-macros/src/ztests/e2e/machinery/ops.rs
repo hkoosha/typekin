@@ -566,6 +566,26 @@ pub const WITHIN_OPERATIONS: &[Operation] = &[
     ),
 ];
 
+/// Same-kind float `Within` is an identity; both exact widenings are
+/// bare casts. Give these their own level-0 negative control.
+pub const WITHIN_FLOAT_OPERATIONS: &[Operation] = &[
+    Operation::new(
+        "within f32 to f32",
+        "raw_within_same",
+        "wrapped_within_same",
+    ),
+    Operation::new(
+        "within f32 to f64",
+        "raw_within_wider",
+        "wrapped_within_wider",
+    ),
+    Operation::new(
+        "within exact i32 to f32",
+        "raw_within_exact",
+        "wrapped_within_exact",
+    ),
+];
+
 /// Validated friends of the same pairs: the checks stay.
 pub const WITHIN_CONTROL_OPERATIONS: &[Operation] = &[
     Operation::new(
@@ -888,7 +908,7 @@ pub const STORAGE_MATCH_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `with = rt`: the runtime's default methods and a proven override equal
+/// The runtime's default methods and a proven override equal
 /// the hand-written check and operation.
 pub const RT_INT_OPERATIONS: &[Operation] = &[
     Operation::new(
@@ -926,8 +946,8 @@ pub const RT_INT_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `Rescale`: the runtime's map (`rt::rescale`) equals the inline
-/// expansion's copy, and an enum-storage target's map equals a
+/// `Rescale`: calling `proof::rescale::map` with and without `rt` gives
+/// the same code, and an enum-storage target's map equals a
 /// primitive-storage target's with the steps clamped to the target's span,
 /// its storage range test folded away.
 pub const RESCALE_OPERATIONS: &[Operation] = &[
@@ -958,7 +978,7 @@ pub const RESCALE_UNCLAMPED_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `Rescale`: the inline map equals hand-written arithmetic of the same
+/// `Rescale`: the shared map equals hand-written arithmetic of the same
 /// map, `u128` product, quotient, and remainder rounded half up.
 pub const RESCALE_WRITTEN_OPERATIONS: &[Operation] = &[
     Operation::new(
@@ -968,7 +988,7 @@ pub const RESCALE_WRITTEN_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `with = rt` beyond integers: `FlagSet` defaults equal the hand-written
+/// Beyond integers: `FlagSet` defaults equal the hand-written
 /// operation and check.
 pub const RT_KINDS_OPERATIONS: &[Operation] = &[
     Operation::new(
@@ -988,7 +1008,7 @@ pub const RT_KINDS_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `with = rt` operators (ADR 0038): the runtime's `{Op}Rhs` per
+/// Both runtime modes' operators (ADR 0038): the runtime's `{Op}Rhs` per
 /// arithmetic, level, and output equals the hand-written operation and
 /// check at every opt-level.
 pub const RT_OPS_OPERATIONS: &[Operation] = &[
@@ -1040,7 +1060,7 @@ pub const RT_OPS_OPERATIONS: &[Operation] = &[
     ),
 ];
 
-/// `Reports` (the `checked` profile): equal at opt-levels 1, s, and z; at 2
+/// `Reports` (the `checked` overlay): equal at opt-levels 1, s, and z; at 2
 /// and 3 the MIR inliner leaves the runtime's layers in a shape for which
 /// LLVM selects a `cmov` where the hand-written code branches (ADR 0040).
 pub const RT_OPS_REPORTED_OPERATIONS: &[Operation] = &[

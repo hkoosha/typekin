@@ -407,7 +407,7 @@ mod expand {
     };
 
     use super::oracle;
-    use crate::integral::profile::ProfileKind;
+    use crate::integral::overlay::OverlayKind;
     use crate::zmachinery::zz_hide::{
         HideCfg,
         Hideable,
@@ -469,18 +469,18 @@ mod expand {
                 syn::parse2::<text::cfg::Cfg>,
                 text::maker::ekran,
             ),
-            profile => {
-                let profile = ProfileKind::of(profile)
-                    .unwrap_or_else(|| panic!("no family {profile}"));
-                let kind = crate::profile_kind(profile, &item)?;
+            overlay => {
+                let overlay = OverlayKind::of(overlay)
+                    .unwrap_or_else(|| panic!("no family {overlay}"));
+                let kind = crate::overlay_kind(overlay, &item)?;
                 hideable(
                     attr,
                     item,
                     move |attr| {
                         let parser = |input: ParseStream| {
-                            return integral::cfg::Cfg::parse_kind_with_profile(
+                            return integral::cfg::Cfg::parse_kind_with_overlay(
                                 input,
-                                profile,
+                                overlay,
                                 kind,
                             );
                         };
@@ -820,7 +820,7 @@ mod tests {
     /// `__`.
     #[test]
     fn caller_item_named_like_a_generated_trait_keeps_it_reserved() {
-        let attr = "domain = 1..=100, friend = _(Make) -> Math";
+        let attr = "without = rt, domain = 1..=100, friend = _(Make) -> Math";
         let item = "struct Level(u8);";
         assert_agrees("integral", attr, item);
         let expansion =
@@ -839,7 +839,9 @@ mod tests {
     /// `__T` stays beside `struct W<T>`, and only there.
     #[test]
     fn generic_parameter_named_like_a_generated_one_keeps_it_reserved() {
-        let attr = "domain = 1..=100".parse::<TokenStream>().unwrap();
+        let attr = "without = rt, domain = 1..=100"
+            .parse::<TokenStream>()
+            .unwrap();
         let expand = |item: &str| {
             let item = item.parse::<TokenStream>().unwrap();
             let expansion = expansion("integral", attr.clone(), item);
@@ -890,8 +892,7 @@ mod tests {
         );
     }
 
-    /// Every identifier typekin writes drops its `__`, but the handle,
-    /// which other expansions name.
+    /// Only stable text literal macros need a handle.
     fn assert_readable(tokens: TokenStream) {
         for token in tokens {
             match token {
@@ -914,9 +915,9 @@ mod tests {
     }
 
     #[test]
-    fn readable_names_cover_inline_proof_engines() {
+    fn readable_names_cover_inline_proof_calls() {
         let attr = quote! {
-            with = human_readable, domain = 1..=1000,
+            with = human_readable, without = rt, domain = 1..=1000,
             friend = [_(Percent) -> Within, _(Level) -> Rescale],
         };
         let input = quote! { struct Score(u16); };
@@ -937,7 +938,7 @@ mod tests {
 
     #[test]
     fn readable_names_cover_bitflag_iterators_and_nested_core() {
-        let attr = quote! { with = human_readable, repr = u8, serde = auto };
+        let attr = quote! { with = human_readable, without = rt, repr = u8, serde = auto };
         let input = quote! { enum Mode { Read = 1, Write = 2 } };
         let result = expansion("bitflag", attr, input);
         assert_readable(result.unwrap());

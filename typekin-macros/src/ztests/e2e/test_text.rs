@@ -4,6 +4,7 @@ use serde_test::{
     assert_de_tokens_error,
     assert_tokens,
 };
+use typekin::prelude::*;
 
 use crate::fx_text::*;
 use crate::*;

@@ -2,7 +2,7 @@
 //! named like a generic parameter or a protocol trait;
 //! callbacks named like a local; lowercase constants, statics, and unit
 //! structs, and a primitive's alias, in scope, also where literal macros are
-//! declared and called and beside the proof engines of `Within` and
+//! declared and called and beside the proof calls of `Within` and
 //! `Rescale` targets; and an `error = Name` named like a generic parameter or
 //! a protocol trait. Each row's module holds one declaration per family, and
 //! compiling is its main assertion.
@@ -22,7 +22,7 @@ pub(crate) mod wrapper_t {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -41,7 +41,7 @@ pub(crate) mod wrapper_t {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -100,7 +100,7 @@ pub(crate) mod wrapper_i {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -119,7 +119,7 @@ pub(crate) mod wrapper_i {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -178,7 +178,7 @@ pub(crate) mod wrapper_e {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -197,7 +197,7 @@ pub(crate) mod wrapper_e {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -256,7 +256,7 @@ pub(crate) mod wrapper_a {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -275,7 +275,7 @@ pub(crate) mod wrapper_a {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -334,7 +334,7 @@ pub(crate) mod wrapper_f {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -353,7 +353,7 @@ pub(crate) mod wrapper_f {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -412,7 +412,7 @@ pub(crate) mod wrapper_bit {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -431,7 +431,7 @@ pub(crate) mod wrapper_bit {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -490,7 +490,7 @@ pub(crate) mod wrapper_make {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -509,7 +509,7 @@ pub(crate) mod wrapper_make {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -568,7 +568,7 @@ pub(crate) mod wrapper_math {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -587,7 +587,7 @@ pub(crate) mod wrapper_math {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -646,7 +646,7 @@ pub(crate) mod wrapper_rel {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -665,7 +665,7 @@ pub(crate) mod wrapper_rel {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -724,7 +724,7 @@ pub(crate) mod wrapper_seal {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -743,7 +743,7 @@ pub(crate) mod wrapper_seal {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -802,7 +802,7 @@ pub(crate) mod wrapper_add_rhs {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -821,7 +821,7 @@ pub(crate) mod wrapper_add_rhs {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -880,7 +880,7 @@ pub(crate) mod wrapper_text_make {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -899,7 +899,7 @@ pub(crate) mod wrapper_text_make {
 
     pub(crate) mod checked_float {
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -954,7 +954,6 @@ pub(crate) mod callback_value {
 
         #[typekin::integral(
             domain = 1..=100,
-            without = domain_consts,
             valid = value, with = serde,
             friend = _(u16) -> Make,
         )]
@@ -967,9 +966,8 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
-            without = domain_consts,
             valid = value, with = serde,
             friend = _(u16) -> Make,
         )]
@@ -983,7 +981,6 @@ pub(crate) mod callback_value {
 
         #[typekin::float(
             domain = 0.0..=1.0,
-            without = domain_consts,
             valid = value, with = serde,
             friend = _(f32) -> Math,
         )]
@@ -996,9 +993,8 @@ pub(crate) mod callback_value {
         }
 
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
-            without = domain_consts,
             valid = value, with = serde,
             friend = _(f32) -> Math,
         )]
@@ -1052,7 +1048,6 @@ pub(crate) mod callback_bits {
 
         #[typekin::integral(
             domain = 1..=100,
-            without = domain_consts,
             valid = bits, with = serde,
             friend = _(u16) -> Make,
         )]
@@ -1065,9 +1060,8 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
-            without = domain_consts,
             valid = bits, with = serde,
             friend = _(u16) -> Make,
         )]
@@ -1081,7 +1075,6 @@ pub(crate) mod callback_bits {
 
         #[typekin::float(
             domain = 0.0..=1.0,
-            without = domain_consts,
             valid = bits, with = serde,
             friend = _(f32) -> Math,
         )]
@@ -1094,9 +1087,8 @@ pub(crate) mod callback_bits {
         }
 
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
-            without = domain_consts,
             valid = bits, with = serde,
             friend = _(f32) -> Math,
         )]
@@ -1158,7 +1150,7 @@ pub(crate) mod const_raw {
         pub(crate) const raw: u8 = 3;
 
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -1181,7 +1173,7 @@ pub(crate) mod const_raw {
         pub(crate) const raw: u8 = 3;
 
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -1250,7 +1242,7 @@ pub(crate) mod const_it {
         pub(crate) const it: u8 = 3;
 
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -1273,7 +1265,7 @@ pub(crate) mod const_it {
         pub(crate) const it: u8 = 3;
 
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -1342,7 +1334,7 @@ pub(crate) mod static_raw {
         pub(crate) static raw: u8 = 3;
 
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -1365,7 +1357,7 @@ pub(crate) mod static_raw {
         pub(crate) static raw: u8 = 3;
 
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -1434,7 +1426,7 @@ pub(crate) mod struct_value {
         pub(crate) struct value;
 
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -1457,7 +1449,7 @@ pub(crate) mod struct_value {
         pub(crate) struct value;
 
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -1526,7 +1518,7 @@ pub(crate) mod type_u8 {
         pub(crate) type u8 = u16;
 
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u16) -> Make,
@@ -1549,7 +1541,7 @@ pub(crate) mod type_u8 {
         pub(crate) type u8 = u16;
 
         #[typekin::float(
-            profile = checked,
+            overlay = checked,
             domain = 0.0..=1.0,
             with = serde,
             friend = _(f32) -> Math,
@@ -1610,7 +1602,7 @@ pub(crate) mod error_f {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             error = F,
             friend = _(u16) -> Make,
@@ -1624,7 +1616,7 @@ pub(crate) mod error_f {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(profile = checked, domain = 0.0..=1.0, error = F, with = serde)]
+        #[typekin::float(overlay = checked, domain = 0.0..=1.0, error = F, with = serde)]
         pub(crate) struct Level(f64);
     }
 
@@ -1670,7 +1662,7 @@ pub(crate) mod error_t {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             error = T,
             friend = _(u16) -> Make,
@@ -1684,7 +1676,7 @@ pub(crate) mod error_t {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(profile = checked, domain = 0.0..=1.0, error = T, with = serde)]
+        #[typekin::float(overlay = checked, domain = 0.0..=1.0, error = T, with = serde)]
         pub(crate) struct Level(f64);
     }
 
@@ -1730,7 +1722,7 @@ pub(crate) mod error_seal {
 
     pub(crate) mod checked {
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             error = Seal,
             friend = _(u16) -> Make,
@@ -1744,7 +1736,7 @@ pub(crate) mod error_seal {
     }
 
     pub(crate) mod checked_float {
-        #[typekin::float(profile = checked, domain = 0.0..=1.0, error = Seal, with = serde)]
+        #[typekin::float(overlay = checked, domain = 0.0..=1.0, error = Seal, with = serde)]
         pub(crate) struct Level(f64);
     }
 
@@ -1860,8 +1852,7 @@ pub(crate) mod literal_scope {
 }
 
 /// `Within` and `Rescale` targets beside lowercase constants, a static, and
-/// a unit struct named like the locals of the proof engines they emit
-/// (`domain/within_const.rs`, `integral/rescale_const.rs`), and beside
+/// a unit struct named like locals in their proofs, and beside
 /// `type u8 = u16` and `type u128 = u64`.
 pub(crate) mod engine_scope {
     pub(crate) mod source {
@@ -1907,7 +1898,7 @@ pub(crate) mod engine_scope {
 
 /// Caller items named like the names typekin writes without `__` inside the
 /// hidden module (`Seal`, `Make`, `Token`, `AddRhs`, `T`, the bindings
-/// `value` and `raw`, a proof engine's `WithinValue`) beside wrappers whose
+/// `value` and `raw`, the proof engine's `Verdict`) beside wrappers whose
 /// attribute and item name none of them: no caller name reaches the module,
 /// so the generated names meet none of them.
 pub(crate) mod caller_items {
@@ -1938,7 +1929,7 @@ pub(crate) mod caller_items {
         pub(crate) static raw: u8 = 3;
 
         #[typekin::integral(
-            profile = checked,
+            overlay = checked,
             domain = 1..=100,
             with = serde,
             friend = _(u8) -> Math,
@@ -1967,7 +1958,7 @@ pub(crate) mod caller_items {
         pub(crate) trait Seal {}
         pub(crate) trait Make {}
         pub(crate) struct Token;
-        pub(crate) struct WithinValue;
+        pub(crate) struct Verdict;
         pub(crate) const value: u8 = 3;
         pub(crate) static raw: u8 = 3;
 

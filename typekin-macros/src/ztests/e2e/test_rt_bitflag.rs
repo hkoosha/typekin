@@ -5,7 +5,8 @@ use serde_test::{
     assert_de_tokens_error,
     assert_tokens,
 };
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
+use typekin::rt::Typekin;
 
 use crate::fx_rt_bitflag::*;
 use crate::*;
@@ -17,17 +18,17 @@ mod enum_traits {
     #[test]
     fn required_items_describe_the_variants() {
         let flag = Perm::Write;
-        assert_eq!(flag.name(), "Write");
-        assert_eq!(flag.raw(), 0b010);
-        assert_eq!(Perm::items().len(), 3);
+        assert_eq!(FlagEnum::name(flag), "Write");
+        assert_eq!(FlagEnum::raw(flag), 0b010);
+        assert_eq!(<Perm as FlagEnum>::items().len(), 3);
         assert!(Perm::from_name("Exec").is_some(), "Exec");
         assert!(Perm::from_name("exec").is_none(), "exec");
     }
 
     #[test]
     fn all_holds_every_variant() {
-        assert_eq!(Perm::all().bits(), 0b111);
-        assert_eq!(Perm::all_unknown().bits(), !0b111);
+        assert_eq!(<Perm as FlagEnum>::all().bits(), 0b111);
+        assert_eq!(<Perm as FlagEnum>::all_unknown().bits(), !0b111);
     }
 
     #[test]
@@ -64,49 +65,53 @@ mod set_traits {
         assert_not_impl!(Targets: typekin::rt::Supports<f32>);
         assert_not_impl!(Targets: typekin::rt::Supports<f64>);
         let value = PermValue::from_bits_retain(u8::MAX);
-        assert_eq!(value.into_u16(), u16::from(u8::MAX));
+        assert_eq!(IntoU16::into_u16(value), u16::from(u8::MAX));
     }
 
     #[test]
     fn known_and_unknown_bits_split() {
-        let value = PermValue::from_bits_retain(0b1001);
-        assert_eq!(value.known_bits(), 0b001);
-        assert_eq!(value.unknown_bits(), 0b1000);
-        assert!(value.contains_unknown_bits(), "{value:?}");
-        assert_eq!(PermValue::from_bits_truncate(0b1001).bits(), 0b001);
-        assert!(PermValue::from_bits(0b1001).is_none(), "unknown bit");
+        let value = <PermValue as FlagSet>::from_bits_retain(0b1001);
+        assert_eq!(FlagSet::known_bits(value), 0b001);
+        assert_eq!(FlagSet::unknown_bits(value), 0b1000);
+        assert!(FlagSet::contains_unknown_bits(value), "{value:?}");
+        let known = <PermValue as FlagSet>::from_bits_truncate(0b1001);
+        assert_eq!(FlagSet::bits(known), 0b001);
+        let unknown = <PermValue as FlagSet>::from_bits(0b1001);
+        assert!(unknown.is_none(), "unknown bit");
     }
 
     #[test]
     fn set_algebra_combines_bits() {
-        let (read, write) = (Perm::Read.into_value(), Perm::Write.into_value());
-        let both = read.union(write);
-        assert_eq!(both.bits(), 0b011);
-        assert_eq!(both.intersection(read), read);
-        assert_eq!(both.difference(read), write);
-        assert_eq!(both.symmetric_difference(read), write);
-        assert_eq!(both.complemented().bits(), 0b100);
+        let read = FlagEnum::into_value(Perm::Read);
+        let write = FlagEnum::into_value(Perm::Write);
+        let both = FlagSet::union(read, write);
+        assert_eq!(FlagSet::bits(both), 0b011);
+        assert_eq!(FlagSet::intersection(both, read), read);
+        assert_eq!(FlagSet::difference(both, read), write);
+        assert_eq!(FlagSet::symmetric_difference(both, read), write);
+        assert_eq!(FlagSet::complemented(both).bits(), 0b100);
         assert!(both.contains(Perm::Write), "{both:?}");
-        assert!(!both.is_all(), "{both:?}");
+        assert!(!FlagSet::is_all(both), "{both:?}");
     }
 
     #[test]
     fn mutating_methods_edit_in_place() {
-        let mut value = PermValue::empty();
-        value.insert(Perm::Exec.into_value());
-        value.set(Perm::Read.into_value(), true);
+        let mut value = <PermValue as FlagSet>::empty();
+        FlagSet::insert(&mut value, Perm::Exec.into_value());
+        FlagSet::set(&mut value, Perm::Read.into_value(), true);
         assert_eq!(value.bits(), 0b101);
-        value.toggle(Perm::Exec.into_value());
+        FlagSet::toggle(&mut value, Perm::Exec.into_value());
         assert_eq!(value.bits(), 0b001);
-        value.clear();
-        assert!(value.is_empty(), "{value:?}");
+        FlagSet::clear(&mut value);
+        assert!(FlagSet::is_empty(value), "{value:?}");
     }
 
     #[test]
     fn into_flag_finds_a_single_variant() {
         let (one, two) = (Perm::Exec.into_value(), PermValue::all());
-        assert!(matches!(one.into_flag(), Ok(Perm::Exec)), "{one:?}");
-        assert_eq!(two.into_flag().unwrap_err(), two);
+        let flag = FlagSet::into_flag(one);
+        assert!(matches!(flag, Ok(Perm::Exec)), "{one:?}");
+        assert_eq!(FlagSet::into_flag(two).unwrap_err(), two);
     }
 
     #[test]
@@ -168,7 +173,7 @@ mod set_traits {
     #[should_panic(expected = "SmallValue: value not in 0..=3")]
     fn from_bits_retain_validates() {
         let bits = 0b100;
-        let _ = SmallValue::from_bits_retain(bits);
+        let _ = <SmallValue as FlagSet>::from_bits_retain(bits);
     }
 }
 
@@ -236,20 +241,16 @@ mod text {
 }
 
 #[cfg(test)]
-mod bounded {
+mod extremes {
     use super::*;
-    use crate::fx_rt_int::span;
 
     #[test]
-    fn domain_consts_publish_the_domain_through_the_runtime() {
-        let (min, max) = span::<SmallValue>();
-        assert_eq!((min, max), (0, 3));
-        assert_eq!(<SmallValue as Bounded>::DOMAIN, "0..=3");
-    }
+    fn publishes_the_accepted_domain_with_rt() {
+        let domain = SmallValue::DOMAIN;
 
-    #[test]
-    fn a_value_type_without_domain_consts_is_not_bounded() {
-        assert_not_impl!(PermValue: Bounded);
+        assert_eq!(domain.min().unwrap().raw(), 0);
+        assert_eq!(domain.max().unwrap().raw(), 3);
+        assert_eq!(domain.text(), Some("0..=3"));
     }
 }
 
@@ -260,15 +261,25 @@ mod inherent {
     use crate::*;
 
     #[test]
-    fn set_methods_are_no_inherent_methods_under_rt() {
-        assert_no_method!(PermValue, union);
-        assert_no_method!(PermValue, known_bits);
-        assert_no_associated_fn!(PermValue, empty);
+    fn set_algebra_is_inherent_and_const() {
+        const EMPTY: PermValue = PermValue::empty();
+        const READ: PermValue = EMPTY.union(PermValue::Read);
+        const KNOWN: u8 = READ.known_bits();
+
+        assert_eq!(KNOWN, 0b001);
     }
 
     #[test]
-    fn enum_functions_are_no_inherent_functions_under_rt() {
-        assert_no_associated_fn!(Perm, items);
+    fn enum_items_are_inherent_and_const() {
+        const FLAGS: &[Perm] = Perm::items();
+
+        assert_eq!(FLAGS[1].name(), "Write");
+    }
+
+    #[test]
+    fn non_const_flag_functions_need_their_traits() {
+        assert_no_method!(PermValue, iter_known_flags);
+        assert_no_associated_fn!(Perm, iter);
         assert_no_associated_fn!(Perm, from_name);
     }
 

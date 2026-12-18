@@ -1,18 +1,18 @@
 #[typekin::integral(
     with = human_readable,
     konst = none,
-    profile = checked,
+    overlay = checked,
     domain = 1..=100,
 )]
 struct Percent(u8);
 
-#[typekin::integral(konst = none, profile = checked, with = human_readable)]
+#[typekin::integral(konst = none, overlay = checked, with = human_readable)]
 struct Count(u8);
 
 #[typekin::integral(
     with = human_readable,
     konst = none,
-    profile = checked,
+    overlay = checked,
     domain = ..=1000,
     friend = _(Percent) -> Within,
 )]

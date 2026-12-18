@@ -7,20 +7,21 @@
 # - fast: format check, clippy, unit tests, the fast e2e set, and the
 #   read-only freshness check of the generated runtime (`just test-fast`).
 # - msrv: downstream consumers on exactly `rust-version` (`just msrv`).
+# - no-unsafe: expansion checks and domain/prover sweeps under the build
+#   switch. The baseline also checks downstream builds with it on and off.
 # - baseline: the whole suite (fixture crates, Miri, host and cross
 #   assembly) on the pinned nightly, outer and nested commands alike
 #   (`just test-baseline`). Moving `BASELINE` is a deliberate baseline update.
-# - compatibility: the latest nightly, a feature graph mixing `rt` with
-#   `rt_nightly`, and the newest compatible dependencies; a signal, so a
+# - compatibility: the latest nightly, three modes and two facade versions
+#   sharing one proof crate, and the newest dependencies; a signal, so a
 #   failure there does not fail the pipeline.
 
 variables:
   BASELINE: nightly-2026-12-14
   CARGO_HOME: $CI_PROJECT_DIR/.cargo
   TARGETS: wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu
-  # As the `justfile` exports them, so a job builds what `just` builds.
+  # Match the justfile: stable consumers cannot accept nightly rustc flags.
   RUST_BACKTRACE: full
-  RUSTFLAGS: -Zmacro-backtrace
 
 default:
   image: rust:latest
@@ -48,7 +49,7 @@ fast:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" fmt -- --check
     - cargo "+$TYPEKIN_NIGHTLY" clippy --locked --workspace --all-targets -- -D warnings
-    - cargo "+$TYPEKIN_NIGHTLY" test --locked -p typekin-macros --no-default-features
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked --no-default-features
 
 msrv:
   stage: lanes
@@ -58,6 +59,16 @@ msrv:
     - rustup toolchain install "$msrv" --profile minimal
     - xscript/msrv/check.sh
 
+no-unsafe:
+  stage: lanes
+  variables:
+    TYPEKIN_NIGHTLY: $BASELINE
+    TYPEKIN_NO_UNSAFE: "1"
+  script:
+    - *nightly
+    # The ordinary storage and assembly fixtures require unsafe-only APIs.
+    - cargo "+$TYPEKIN_NIGHTLY" test --locked -p typekin-macros --lib -- no_unsafe t_domain_
+
 baseline:
   stage: lanes
   variables:
@@ -65,6 +76,7 @@ baseline:
   script:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
+    - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-macros --example my_rt_nightly --features typekin/rt_nightly
 
 latest-nightly:
   stage: lanes

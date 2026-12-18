@@ -1,6 +1,6 @@
 # ADR 0010: Constness (`konst`) and the `nightly` flag
 
-- Status: Accepted (implemented); the 2026-12-17 revision (constness per expansion mode): Accepted (not yet implemented)
+- Status: Accepted (implemented); the 2026-12-17 revision (constness per expansion mode): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10; 2026-12-17: constness per expansion mode, ADR 0041)
 - Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`Konst`, `Konst::enables`, `Konst::read_skips`, `Konsts`,
   `KonstRow`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Gate::Nightly`), `typekin-macros/src/integral/cfg.rs`
@@ -84,7 +84,7 @@ nightly constness, or nightly constness without them.
 
 ### Constness per expansion mode
 
-Revised 2026-12-17, not yet implemented (ADR 0041). The runtime becomes the default, and the three expansion modes
+Revised 2026-12-17 (ADR 0041). The runtime becomes the default, and the three expansion modes
 differ in where groups live, not in what `konst` means:
 
 - **No runtime** (`without = rt`): today's inline expansion; every group follows `konst` as above.

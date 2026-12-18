@@ -1,7 +1,7 @@
-//! `konst = nightly` arithmetic on a primitive no other case uses, so its
-//! probes cannot merge with `my_u32`'s.
+//! Arithmetic on a primitive no other case uses. The assembly harness
+//! adds `konst = nightly` in the inline and nightly-runtime builds.
 
-#[typekin::integral(konst = nightly)]
+#[typekin::integral]
 pub struct MyU64Const(u64);
 
 #[unsafe(no_mangle)]

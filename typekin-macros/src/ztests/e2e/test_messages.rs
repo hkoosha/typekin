@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 use crate::fx_messages::*;
 use crate::*;
 
@@ -297,7 +299,7 @@ mod wording {
     }
 
     #[test]
-    fn fixed_profile_noun_words_the_error() {
+    fn fixed_overlay_noun_words_the_error() {
         let raw = 11;
         let error = BatchSize::try_make(raw).unwrap_err();
         assert_eq!(error.to_string(), "batch size not in 1..=10: 11", "{raw}");

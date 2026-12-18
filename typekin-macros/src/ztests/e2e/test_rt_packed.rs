@@ -1,4 +1,5 @@
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
+use typekin::rt::Typekin;
 
 use crate::fx_rt_packed::*;
 use crate::*;

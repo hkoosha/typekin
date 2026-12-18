@@ -245,7 +245,7 @@ mod module_scope {
     }
 }
 
-/// `try_of` beside `of` without the `checked` profile.
+/// `try_of` beside `of` without the `checked` overlay.
 #[cfg(test)]
 mod try_of {
     use super::*;

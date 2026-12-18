@@ -20,6 +20,7 @@ use crate::zmachinery::zz_methods_bitflag::{
     BitOps,
     ENUM_FAILURES,
     EnumSite,
+    FlagMethods,
     FlagSite,
     IterKind,
     ParseFailure,
@@ -185,7 +186,7 @@ fn flag_set(variant: Variant) -> TokenStream {
         ops: BitOps { int: Some(int) },
     };
     let mut non_const = TokenStream::new();
-    let set = site.methods(Some(&mut non_const));
+    let set = site.methods(FlagMethods::Runtime(&mut non_const));
     let trait_doc =
         doc("A bitflag's value type: a set of flags of `Flag`, with \
         unknown bits, validated through `try_construct`.");
@@ -206,7 +207,7 @@ fn flag_set(variant: Variant) -> TokenStream {
         }
 
         #non_const_doc
-        pub trait FlagSetNonConst: FlagSet + ::core::cmp::PartialEq {
+        pub trait FlagSetNonConst: FlagSet {
             #non_const
         }
     };

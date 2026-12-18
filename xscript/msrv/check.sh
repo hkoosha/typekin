@@ -10,9 +10,7 @@
 # Needs the toolchain installed (`rustup toolchain install 1.97`) and the
 # registry cache filled (it runs offline); it fails, never skips, otherwise.
 set -euo pipefail
-# The `justfile` exports nightly-only flags (`-Zmacro-backtrace`); this lane is
-# stable.
-unset RUSTFLAGS
+unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
@@ -25,8 +23,12 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 target="$root/target/msrv"
 
-# Declarations every consumer compiles; `RT` is `, with = rt` or empty.
+cargo "+$toolchain" check --offline --locked --manifest-path "$root/Cargo.toml" -p typekin-proof
+
+# `RT` selects the inline expansion or leaves the default unchanged.
 common='
+use typekin::prelude::*;
+
 #[typekin::integral(domain = 1..=1023 RT)]
 pub struct Port(u16);
 
@@ -53,8 +55,13 @@ pub struct Header {
     pub count: u8,
 }
 
-#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+#[typekin::text(len = 1..=8, chars = ascii_lowercase RT)]
 pub struct Tag(&'"'"'static str);
+
+const _: () = assert!(Port::DOMAIN.min().unwrap().raw() == 1);
+const _: u32 = percent!(10).into_u32();
+const _: u32 = port!(10).count_ones();
+const _: usize = tag!("tag").as_str().len();
 
 pub fn use_them(port: Port, percent: Percent) -> (u16, u16, f64) {
     let byte = Byte::of(percent);
@@ -73,14 +80,18 @@ pub fn named(name: Name) -> usize {
 }
 '
 serde='
-#[typekin::integral(domain = 1..=1023, with = [rt, serde])]
+#[typekin::integral(domain = 1..=1023, with = serde)]
 pub struct Served(u16);
 '
 
-# consumer NAME FEATURES DEPENDENCIES PRELUDE SOURCES RT
+# consumer NAME FEATURES DEPENDENCIES SOURCES [INLINE]
 consumer() {
-    local name="$1" features="$2" dependencies="$3" prelude="$4" sources="$5"
-    local rt="$6"
+    local name="$1" features="$2" dependencies="$3" sources="$4"
+    local rt='' defaults=true
+    if [[ "${5:-}" == inline ]]; then
+        rt=', without = rt'
+        defaults=false
+    fi
     local dir="$work/$name"
     mkdir -p "$dir/src"
     cat > "$dir/Cargo.toml" <<EOF
@@ -94,20 +105,19 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = { path = "$root/typekin", features = [$features] }
+typekin = { path = "$root/typekin", default-features = $defaults, features = [$features] }
 $dependencies
 EOF
-    printf '%s\n%s\n' "$prelude" "$sources" | sed "s/ RT)/$rt)/g" > "$dir/src/lib.rs"
+    printf '%s\n' "$sources" | sed "s/ RT)/$rt)/g" > "$dir/src/lib.rs"
     echo "== $name on $toolchain"
     (cd "$dir" &&
         cargo "+$toolchain" generate-lockfile --offline --quiet &&
         CARGO_TARGET_DIR="$target/$name" cargo "+$toolchain" check --offline --locked --quiet)
 }
 
-consumer inline '' '' '' "$common" ''
-consumer rt '"rt"' '' '' "$common" ', with = rt'
-consumer rt_alloc_std '"rt_alloc", "rt_std"' '' 'use typekin::rt::prelude::*;' \
-    "$common$alloc" ', with = rt'
+consumer inline '' '' "$common" inline
+consumer rt '' '' "$common"
+consumer rt_alloc_std '"rt_alloc", "rt_std"' '' "$common$alloc"
 consumer rt_serde '"rt_serde"' \
-    'serde = { version = "1", default-features = false }' '' "$serde" ''
+    'serde = { version = "1", default-features = false }' "$serde"
 echo "every consumer compiled on $toolchain"

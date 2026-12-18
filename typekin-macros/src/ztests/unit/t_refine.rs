@@ -484,7 +484,7 @@ mod proofs {
 
     #[test]
     fn bit_or_closed_over_refine_skips_validation() {
-        let input = "domain = ..=100, refine = ..=63";
+        let input = "without = rt, domain = ..=100, refine = ..=63";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitOrRhs for Pct");
 
@@ -493,7 +493,7 @@ mod proofs {
 
     #[test]
     fn bit_or_proven_over_refine_alone_is_undocumented() {
-        let input = "domain = ..=100, refine = ..=63";
+        let input = "without = rt, domain = ..=100, refine = ..=63";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitOrRhs for Pct");
 
@@ -502,7 +502,7 @@ mod proofs {
 
     #[test]
     fn bit_and_proven_over_both_is_documented() {
-        let input = "domain = ..=100, refine = ..=63";
+        let input = "without = rt, domain = ..=100, refine = ..=63";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitAndRhs for Pct");
 
@@ -517,7 +517,7 @@ mod proofs {
 
     #[test]
     fn bit_and_outside_refine_validates_undocumented() {
-        let input = "domain = ..=100, refine = 1..=100";
+        let input = "without = rt, domain = ..=100, refine = 1..=100";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitAndRhs for Pct");
 
@@ -560,7 +560,7 @@ mod proofs {
     #[test]
     fn prove_rejects_refine_callbacks() {
         let input = "domain = ..=100, refine = [valid = crate::is_even], \
-            without = domain_consts, prove = bitand";
+            prove = bitand";
         let expansion = expansion_of(input);
         assert!(expansion.is_err(), "{input}");
 
@@ -590,8 +590,8 @@ mod proofs {
 
     #[test]
     fn refine_callbacks_block_a_proof_closed_over_both_domains() {
-        let input = "domain = ..=100, refine = [valid = crate::is_even], \
-            without = domain_consts";
+        let input =
+            "without = rt, domain = ..=100, refine = [valid = crate::is_even]";
         let expansion = expanded(input);
         let body = impl_body(&expansion, "BitAndRhs for Pct");
 
@@ -601,8 +601,7 @@ mod proofs {
 
     #[test]
     fn refine_callbacks_leave_the_published_form() {
-        let input = "domain = ..=100, refine = [valid = crate::is_even], \
-            without = domain_consts";
+        let input = "domain = ..=100, refine = [valid = crate::is_even]";
         let expansion = expanded(input);
 
         assert!(
@@ -612,18 +611,8 @@ mod proofs {
     }
 
     #[test]
-    fn domain_consts_drop_beside_refine_callbacks() {
-        let input = "domain = ..=100, refine = [valid = is_even]";
-        let expansion = expanded(input);
-
-        assert!(!expansion.contains("pub const DOMAIN"), "{expansion}");
-        assert!(!expansion.contains("pub const MIN"), "{expansion}");
-    }
-
-    #[test]
     fn proof_runs_for_values_outside_domain() {
-        let input = "domain = 2..=100, refine = [domain = ..=50, valid = f], \
-            without = domain_consts";
+        let input = "domain = 2..=100, refine = [domain = ..=50, valid = f]";
         let expansion = expanded(input);
 
         assert!(expansion.contains(PROOF), "{input}: {expansion}");
@@ -638,8 +627,7 @@ mod proofs {
 
     #[test]
     fn no_proof_for_a_set_inside_domain() {
-        let input = "domain = ..=100, refine = [domain = ..=50, valid = f], \
-            without = domain_consts";
+        let input = "domain = ..=100, refine = [domain = ..=50, valid = f]";
         let expansion = expanded(input);
 
         assert!(!expansion.contains(PROOF), "{input}: {expansion}");

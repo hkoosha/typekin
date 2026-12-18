@@ -1,14 +1,10 @@
-//! The runtime traits (`with = rt`, ADR 0038): where they are found, the
+//! The runtime traits (ADR 0038, ADR 0041): where they are found, the
 //! failure messages they carry, the body of the base trait's impl that
-//! every family shares, and the published domain constants (`MIN`, `MAX`,
-//! `DOMAIN`) the inherent items and `Bounded` are both written from.
+//! every family shares, and the published domain's extremes.
 
 use std::sync::LazyLock;
 
-use proc_macro2::{
-    Ident,
-    TokenStream,
-};
+use proc_macro2::TokenStream;
 use quote::format_ident;
 use syn::Path;
 
@@ -26,7 +22,6 @@ use crate::zmachinery::zz_values::{
     Num,
     Width,
     by_width_grouped,
-    pointer_width_cfg,
 };
 
 /// One of the base trait's failure constants: the failure kind whose literal
@@ -161,101 +156,44 @@ pub(crate) struct BaseParts<'a> {
     pub(crate) raw_body: TokenStream,
 }
 
-/// `MIN`, `MAX`, and `DOMAIN` (ADR 0023): the domain as written, where
-/// there is one, and, per group of pointer widths that has them, the least
-/// and the greatest valid value, built without validation. The inherent
-/// constants and the runtime's `Bounded` are both written from it, so they
-/// hold the same tokens.
+/// The accepted domain's extremes and text (ADR 0023). A width with
+/// no accepted value contributes no builder call.
 pub(crate) struct DomainConsts {
-    /// The domain as written; `None` without a domain.
-    domain: Option<String>,
-    /// `(cfg, least)` per group of pointer widths with the same least.
-    least: Vec<(TokenStream, TokenStream)>,
-    /// `(cfg, greatest)` per group of pointer widths with the same
-    /// greatest.
-    greatest: Vec<(TokenStream, TokenStream)>,
-    /// The `cfg` of the pointer widths that have bounds; `None` for none.
-    widths: Option<TokenStream>,
+    builders: [TokenStream; Width::COUNT],
 }
 
 impl DomainConsts {
-    /// Why an explicit `with = domain_consts` cannot publish `MIN` and
-    /// `MAX`: `cause`, then the remedy. Without it the constants are left
-    /// out.
-    pub(crate) fn refusal(cause: &str) -> String {
-        return format!(
-            "`MIN` and `MAX` need the smallest and the largest valid value at \
-            expansion time, but {cause}; replace `with = domain_consts` by \
-            `without = domain_consts`"
-        );
-    }
-
-    /// The constants of `domain` (`None` without one), with the least and
-    /// the greatest valid value at each pointer width (`None` where nothing
-    /// is valid there), each written by `build` once per distinct value.
+    /// Build each distinct pair only once, without validation.
     pub(crate) fn new<T: Copy + PartialEq>(
         domain: Option<String>,
         hulls: [Option<(T, T)>; Width::COUNT],
         build: impl Fn(T) -> TokenStream,
     ) -> Self {
-        let widths = pointer_width_cfg(|width| hulls[width.index()].is_some());
-        let grouped = |values| {
-            return by_width_grouped(values)
-                .into_iter()
-                .filter_map(|(cfg, value)| Some((cfg, build(value?))))
-                .collect();
-        };
-        return Self {
-            domain,
-            least: grouped(hulls.map(|it| it.map(|(least, _)| least))),
-            greatest: grouped(hulls.map(|it| it.map(|(_, greatest)| greatest))),
-            widths,
-        };
+        let text = domain.as_deref().unwrap_or_default();
+        let mut builders = Width::ALL.map(|_| TokenStream::new());
+        for (index, hull) in hulls.iter().enumerate() {
+            let Some((least, greatest)) = *hull
+            else {
+                continue;
+            };
+            builders[index] =
+                match hulls[..index].iter().position(|it| it == hull) {
+                    Some(previous) => builders[previous].clone(),
+                    None => {
+                        let min = build(least);
+                        let max = build(greatest);
+                        quote! { .with_extremes(#min, #max, #text) }
+                    }
+                };
+        }
+        return Self { builders };
     }
 
-    /// `MIN` and `MAX`, each behind its pointer widths.
-    fn bounds(
+    pub(crate) fn builder(
         &self,
-        visibility: TokenStream,
-        min: &Ident,
-        max: &Ident,
+        width: Width,
     ) -> TokenStream {
-        let least = self.least.iter().map(|(cfg, value)| {
-            return quote! {
-                #cfg
-                #visibility const #min: Self = #value;
-            };
-        });
-        let greatest = self.greatest.iter().map(|(cfg, value)| {
-            return quote! {
-                #cfg
-                #visibility const #max: Self = #value;
-            };
-        });
-        return quote! {
-            #(#least)*
-            #(#greatest)*
-        };
-    }
-
-    /// The inherent constants, under the family's names: `DOMAIN` only
-    /// where there is a domain.
-    pub(crate) fn inherent(
-        &self,
-        domain: &Ident,
-        min: &Ident,
-        max: &Ident,
-    ) -> TokenStream {
-        let text = self.domain.as_ref().map(|text| {
-            return quote! {
-                pub const #domain: &'static ::core::primitive::str = #text;
-            };
-        });
-        let bounds = self.bounds(quote! { pub }, min, max);
-        return quote! {
-            #text
-            #bounds
-        };
+        return self.builders[width.index()].clone();
     }
 }
 
@@ -266,8 +204,8 @@ impl Rt {
         };
     }
 
-    /// The runtime of `with = rt` (`enabled`), at `path` (`rt_path`) or
-    /// `::typekin::rt`; `rt_path` without `with = rt` is an error at it.
+    /// Resolve the runtime at `rt_path` or `::typekin::rt`. Only the
+    /// explicit inline mode has no runtime to redirect.
     pub(crate) fn of(
         enabled: bool,
         path: Option<&Path>,
@@ -275,25 +213,23 @@ impl Rt {
         if let Some(path) = path
             && !enabled
         {
-            return path.fail("`rt_path` needs `with = rt`");
+            return path
+                .fail("`rt_path` needs the runtime; remove `without = rt`");
         }
         return Ok(enabled.then(|| Self::new(path)));
     }
 
-    /// `name` in `typekin-rt`'s feature-free `proof` module, which every
-    /// expansion reaches (the one exception to an optional runtime, ADR
-    /// 0038): through the runtime's path under `rt` (`runtime`), else
-    /// through `typekin`'s re-export, `::typekin::proof`. Both name one
-    /// type, so `rt` and inline types prove each other.
+    /// An item of `typekin-proof`. A custom `rt_path` provides its own
+    /// re-export; otherwise all modes use `::typekin::proof` directly.
     pub(crate) fn proof(
         runtime: Option<&Self>,
         name: &str,
     ) -> TokenStream {
         let name = format_ident!("{name}");
-        return match runtime {
-            Some(runtime) => {
-                let module = runtime.item("proof");
-                quote! { #module::#name }
+        return match runtime.and_then(|rt| rt.path.as_ref()) {
+            Some(path) => {
+                let path = anchor_path(path);
+                quote! { #path::proof::#name }
             }
             None => quote! { ::typekin::proof::#name },
         };
@@ -385,35 +321,6 @@ impl Rt {
             fn raw(self) -> #raw {
                 #raw_body
             }
-        };
-    }
-
-    /// The runtime's `Bounded` over `consts`, at the pointer widths that
-    /// have bounds, where there is a domain (the trait requires `DOMAIN`):
-    /// `header(path, items)` writes the family's impl of the trait at
-    /// `path`. Never a `const impl`: the trait has no function.
-    pub(crate) fn bounded(
-        &self,
-        consts: &DomainConsts,
-        header: impl FnOnce(TokenStream, TokenStream) -> TokenStream,
-    ) -> TokenStream {
-        let (Some(widths), Some(text)) = (&consts.widths, &consts.domain)
-        else {
-            return TokenStream::new();
-        };
-        let bounds = consts.bounds(
-            TokenStream::new(),
-            &format_ident!("MIN"),
-            &format_ident!("MAX"),
-        );
-        let items = quote! {
-            const DOMAIN: &'static ::core::primitive::str = #text;
-            #bounds
-        };
-        let implementation = header(self.item("Bounded"), items);
-        return quote! {
-            #widths
-            #implementation
         };
     }
 }

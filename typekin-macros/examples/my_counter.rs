@@ -5,7 +5,7 @@
 struct ControlRevision(u64);
 
 #[typekin::integral(
-    profile = [counter, checked],
+    overlay = [counter, checked],
     domain = ..=3,
     with = human_readable,
 )]

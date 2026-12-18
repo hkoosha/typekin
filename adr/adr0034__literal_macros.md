@@ -1,7 +1,7 @@
 # ADR 0034: Literal macros
 
 - Status: Accepted (implemented); the 2026-12-17 revision (the guard by declaration hash, text's literal functions per
-  expansion mode): Accepted (not yet implemented)
+  expansion mode): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the guard compares the published domain's declaration hash; text's
   check and constructor through the handle in the stable modes, through `TextKin` under `konst = nightly`)
 - Related: `typekin-macros/src/zmachinery/zz_lit.rs` (`LitMacro`, `LitCfg::resolve`, `path_export`, `hash_of`),

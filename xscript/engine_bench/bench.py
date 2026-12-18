@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The ADR 0038 measurement of the proof engines' emission: what the
-`Within` check and the `Rescale` arithmetic (`rt::engines`) cost a
-consumer's `cargo check` when every target emits them.
+"""The ADR 0038 measurement of consumer `cargo check` cost for `Within`
+and `Rescale`: compare targets that used to emit the engines with targets
+calling the shared engines in `typekin-proof`.
 
 For each shape it writes a library crate of N targets under
 `target/engine_bench/<label>/`, against the typekin at `--typekin` (default:

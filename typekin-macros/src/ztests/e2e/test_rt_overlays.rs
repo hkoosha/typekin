@@ -1,9 +1,6 @@
-use typekin::rt::{
-    Map,
-    TryMap,
-};
+use typekin::prelude::*;
 
-use crate::fx_rt_profiles::*;
+use crate::fx_rt_overlays::*;
 use crate::*;
 
 #[cfg(test)]
@@ -73,7 +70,7 @@ mod map {
 /// Without the runtime's traits in scope: what remains inherent.
 #[cfg(test)]
 mod inherent {
-    use crate::fx_rt_profiles::*;
+    use crate::fx_rt_overlays::*;
     use crate::*;
 
     #[test]

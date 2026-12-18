@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ADR 0038 gate: the same crate built without and with `with = rt`.
+"""The ADR 0038 gate: the same crate built `without = rt` and `with = rt`.
 
 Three workloads (`--workload`):
 - `integer` (default): N integer wrappers cycling through `SHAPES`, the
@@ -12,12 +12,17 @@ Three workloads (`--workload`):
   types.
 
 For each workload and N it writes two binary crates under `target/rt_bench/`
-that differ only in `with = rt`, the prelude import, and the `typekin`
-features the declarations need (`rt` and `rt_alloc`/`rt_serde`), sharing one
-target directory so that typekin itself is built once. Every type is used by
-`main`, through `black_box`, so a release build keeps what each type needs.
+that differ only in the explicit mode, the prelude import, and the `typekin`
+features the declarations need (`rt` and `rt_alloc`/`rt_serde`). Every type
+is used by `main`, through `black_box`, so a release build keeps what each
+type needs.
 
-Measured per crate:
+For ADR 0041 gate M use `python3 xscript/rt_bench/bench.py --gate 13`.
+This skips release builds and uses the macro_cost_bench driver and its shared
+Cargo target: full-crate expansion bytes (`-Zunpretty=expanded`), check wall
+time and pass timings, best of `--runs`, incremental compilation off.
+
+Without `--gate`, measured per crate:
 - cold: `cargo build --release` in a fresh target directory, dependencies
   included (one run; `--cold` turns it on);
 - warm: `cargo check` and `cargo build --release` wall time after touching
@@ -36,19 +41,23 @@ import platform
 import shutil
 import statistics
 import subprocess
+import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from macro_cost_bench import bench as macro_cost  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "target" / "rt_bench"
 
-# (macro, raw type, domain or None): the declarations cycle through these.
+# (overlay or None, raw type, domain or None): cycle through these.
 SHAPES = [
-    ("integral", "u32", None),
-    ("integral", "u16", "1..=1000"),
-    ("integral", "i32", "-100..=100"),
-    ("integral", "u8", "..=100"),
-    ("integral", "u64", "1.."),
+    (None, "u32", None),
+    (None, "u16", "1..=1000"),
+    (None, "i32", "-100..=100"),
+    (None, "u8", "..=100"),
+    (None, "u64", "1.."),
     ("sequential", "u32", "1..=1000000"),
     ("sequential", "i64", None),
     ("wrapping", "u16", None),
@@ -62,28 +71,28 @@ SHAPES = [
 
 def declaration(index: int, rt: bool) -> str:
     """One wrapper and a function that uses it."""
-    macro, raw, domain = SHAPES[index % len(SHAPES)]
-    keys = []
+    overlay, raw, domain = SHAPES[index % len(SHAPES)]
+    keys = [macro_cost.mode(rt)]
+    if overlay is not None:
+        keys.append(f"overlay = {overlay}")
     if domain is not None:
         keys.append(f"domain = {domain}")
-    if rt:
-        keys.append("with = rt")
-    attribute = f"#[typekin::{macro}({', '.join(keys)})]"
+    attribute = f"#[typekin::integral({', '.join(keys)})]"
     name = f"T{index}"
     uses = [
         f"let it = {name}::try_make(black_box(1 as {raw})).ok()?;",
         "let mut sum = it.try_into_u8().is_ok() as u64;",
     ]
-    # Restricted profiles do not expose the bit forwards. Use a checked
+    # Restricted overlays do not expose the bit forwards. Use a checked
     # operator on validated integers without opting into extra forward groups.
-    if macro in ("integral", "wrapping"):
+    if overlay in (None, "wrapping"):
         uses.append("sum += it.count_ones() as u64;")
         uses.append("sum += it.leading_zeros() as u64;")
-    if macro == "integral" and domain is not None:
+    if overlay is None and domain is not None:
         uses.append(
             "sum += it.checked_add(black_box(it)).is_some() as u64;"
         )
-    if macro == "counter":
+    if overlay == "counter":
         uses.append("sum += it.checked_next().is_some() as u64;")
     body = "\n    ".join(uses)
     return f"""{attribute}
@@ -99,14 +108,14 @@ fn use_{index}() -> Option<u64> {{
 
 def mixed_declaration(index: int, rt: bool) -> str:
     """One declaration of the mixed workload and a function that uses it."""
-    with_rt = ", with = rt" if rt else ""
+    mode = macro_cost.mode(rt)
     name = f"M{index}"
     kind = index % 5
     if kind == 0:
-        return f"""#[typekin::integral(domain = 1..=1000{with_rt})]
+        return f"""#[typekin::integral({mode}, domain = 1..=1000)]
 pub struct {name}(u16);
 
-#[typekin::integral(domain = ..=100{with_rt}, friend = _({name}) -> Math)]
+#[typekin::integral({mode}, domain = ..=100, friend = _({name}) -> Math)]
 pub struct {name}Off(u16);
 
 #[inline(never)]
@@ -118,7 +127,7 @@ fn use_{index}() -> Option<u64> {{
 }}
 """
     if kind == 1:
-        return f"""#[typekin::text(len = 1..=16, chars = ascii_lowercase{with_rt})]
+        return f"""#[typekin::text({mode}, len = 1..=16, chars = ascii_lowercase)]
 pub struct {name}(String);
 
 #[inline(never)]
@@ -130,7 +139,7 @@ fn use_{index}() -> Option<u64> {{
 }}
 """
     if kind == 2:
-        return f"""#[typekin::bitflag(repr = u8{with_rt})]
+        return f"""#[typekin::bitflag({mode}, repr = u8)]
 pub enum {name} {{
     Read = 1,
     Write = 2,
@@ -144,7 +153,7 @@ fn use_{index}() -> Option<u64> {{
 }}
 """
     if kind == 3:
-        return f"""#[typekin::float(domain = 0.0..=1.0{with_rt})]
+        return f"""#[typekin::float({mode}, domain = 0.0..=1.0)]
 pub struct {name}(f64);
 
 #[inline(never)]
@@ -153,8 +162,8 @@ fn use_{index}() -> Option<u64> {{
     return Some((it.raw() * 100.0) as u64);
 }}
 """
-    serde_with = "with = [rt, serde]" if rt else "with = serde"
-    return f"""#[typekin::integral(domain = 1..=1023, {serde_with})]
+    serde_mode = "with = [rt, serde]" if rt else f"{mode}, with = serde"
+    return f"""#[typekin::integral(domain = 1..=1023, {serde_mode})]
 pub struct {name}(u16);
 
 #[inline(never)]
@@ -261,14 +270,8 @@ fn main() {{
 
 
 def manifest(name: str, rt: bool, workload: str = "integer") -> str:
-    features = ""
-    serde = ""
-    if workload != "integer":
-        serde = 'serde = "1"'
-        if rt:
-            features = ', features = ["rt", "rt_alloc", "rt_serde"]'
-    elif rt:
-        features = ', features = ["rt"]'
+    extra = () if workload == "integer" else ("rt_alloc", "rt_serde")
+    serde = 'serde = "1"' if workload != "integer" else ""
     return f"""[package]
 name = "{name}"
 version = "0.0.0"
@@ -278,7 +281,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{ROOT / 'typekin'}"{features} }}
+{macro_cost.dependency(ROOT, rt, *extra)}
 {serde}
 
 [profile.release]
@@ -294,18 +297,16 @@ def write_crate(count: int, rt: bool, workload: str = "integer") -> Path:
         shutil.rmtree(crate)
     (crate / "src").mkdir(parents=True)
     (crate / "Cargo.toml").write_text(manifest(name, rt, workload))
+    shutil.copy(ROOT / "Cargo.lock", crate / "Cargo.lock")
     (crate / "src" / "main.rs").write_text(source(count, rt, workload))
     return crate
-
-
-NIGHTLY = os.environ.get("TYPEKIN_NIGHTLY", "nightly")
 
 
 def cargo(crate: Path, *args: str, target: Path = WORK / "target") -> float:
     """Wall time of one cargo command in `crate`."""
     command = [
         "cargo",
-        f"+{NIGHTLY}",
+        f"+{macro_cost.NIGHTLY}",
         *args,
         "--offline",
         "--quiet",
@@ -365,7 +366,6 @@ def cold(crate: Path) -> float:
 
 def measure(count: int, rt: bool, runs: int, workload: str, with_cold: bool) -> dict:
     crate = write_crate(count, rt, workload)
-    shutil.copy(ROOT / "Cargo.lock", crate / "Cargo.lock")
     cold_build = cold(crate) if with_cold else None
     check = timed(crate, runs, "check")
     release = timed(crate, runs, "build", "--release")
@@ -389,8 +389,25 @@ def main() -> None:
     parser.add_argument(
         "--workload", choices=["integer", "small", "mixed"], default="integer"
     )
-    parser.add_argument("--cold", action="store_true")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--cold", action="store_true")
+    options.add_argument("--gate", action="store_true", help="check and expansion only (ADR 0041)")
     args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be positive")
+    counts = [SMALL] if args.workload == "small" else args.counts
+    if args.gate:
+        cases = (
+            (
+                f"{args.workload}{count}",
+                rt,
+                write_crate(count, rt, args.workload) / "src" / "main.rs",
+            )
+            for count in counts
+            for rt in (False, True)
+        )
+        macro_cost.report(macro_cost.WORK / "current" / "target", cases, args.runs)
+        return
     revision = subprocess.run(
         ["git", "describe", "--always", "--dirty"],
         cwd=ROOT,
@@ -398,7 +415,7 @@ def main() -> None:
         text=True,
     ).stdout.strip()
     rustc = subprocess.run(
-        ["rustc", f"+{NIGHTLY}", "-vV"], capture_output=True, text=True
+        ["rustc", f"+{macro_cost.NIGHTLY}", "-vV"], capture_output=True, text=True
     ).stdout
     version = rustc.splitlines()[0]
     llvm = next(
@@ -416,7 +433,6 @@ def main() -> None:
         "expansion lines |"
     )
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
-    counts = [SMALL] if args.workload == "small" else args.counts
     for count in counts:
         for rt in (False, True):
             it = measure(count, rt, args.runs, args.workload, args.cold)

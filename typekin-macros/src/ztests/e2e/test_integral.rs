@@ -6,6 +6,7 @@ use serde_test::{
     assert_de_tokens_error,
     assert_tokens,
 };
+use typekin::prelude::*;
 
 use crate::fx_integral::*;
 use crate::*;
@@ -50,7 +51,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_supports_step() {
+    fn wrapping_overlay_supports_step() {
         let values = (WrappingRangeValue::make(253)
             ..WrappingRangeValue::make(u8::MAX))
             .map(WrappingRangeValue::raw)
@@ -173,7 +174,7 @@ mod tests {
     }
 
     #[test]
-    fn nightly_without_the_step_profile_adds_no_step() {
+    fn nightly_without_the_step_overlay_adds_no_step() {
         crate::assert_not_impl!(NightlyWithoutStep: core::iter::Step);
     }
 
@@ -338,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn circular_profile_uses_wrapping_arithmetic_and_half_range_precedence() {
+    fn circular_overlay_uses_wrapping_arithmetic_and_half_range_precedence() {
         assert_eq!(
             (CircularSequence::make(u8::MAX) + CircularSequence::make(1)).raw(),
             0,
@@ -370,7 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn delta_profile_uses_circular_arithmetic_without_serial_precedence() {
+    fn delta_overlay_uses_circular_arithmetic_without_serial_precedence() {
         let maximum = DeltaSequence::make(u8::MAX);
         let one = DeltaSequence::make(1);
         let zero = maximum + one;
@@ -381,7 +382,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_wraps_and_orders_linearly() {
+    fn wrapping_overlay_wraps_and_orders_linearly() {
         let maximum = WrappingSequence::make(u8::MAX);
         let wrapped = maximum + WrappingSequence::make(1);
         assert_eq!(wrapped.raw(), 0);
@@ -399,7 +400,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_supports_combined_non_zero_storage() {
+    fn wrapping_overlay_supports_combined_non_zero_storage() {
         let value = WrappingNonZero::try_make(2).unwrap();
         assert_eq!(value.raw(), 2);
         assert_eq!(
@@ -419,7 +420,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_composes_with_enum_storage() {
+    fn wrapping_overlay_composes_with_enum_storage() {
         let lhs = WrappingDigit::try_make(4).unwrap();
         let rhs = WrappingDigit::try_make(5).unwrap();
 
@@ -428,7 +429,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_composes_with_niche_storage() {
+    fn wrapping_overlay_composes_with_niche_storage() {
         let lhs = WrappingNiche::try_make(40).unwrap();
         let rhs = WrappingNiche::try_make(50).unwrap();
 
@@ -437,19 +438,19 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_keeps_a_visible_field() {
+    fn wrapping_overlay_keeps_a_visible_field() {
         let sum = VisibleWrapping(250) + VisibleWrapping::make(10);
 
         assert_eq!(sum.0, 4);
     }
 
     #[test]
-    fn wrapping_profile_retains_const_arithmetic() {
+    fn wrapping_overlay_retains_const_arithmetic() {
         assert_eq!(CONST_WRAPPING_RESULT.raw(), 0);
     }
 
     #[test]
-    fn sequential_profile_panics_on_overflow() {
+    fn sequential_overlay_panics_on_overflow() {
         assert_panics(|| {
             let _ =
                 SequentialCounter::make(u8::MAX) + SequentialCounter::make(1);
@@ -464,9 +465,9 @@ mod tests {
     }
 
     #[test]
-    fn profile_list_uses_the_last_arithmetic_policy() {
-        let lhs = LayeredProfiles::make(200);
-        let rhs = LayeredProfiles::make(100);
+    fn overlay_list_uses_the_last_arithmetic_policy() {
+        let lhs = LayeredOverlays::make(200);
+        let rhs = LayeredOverlays::make(100);
         let sum = lhs + rhs;
 
         assert_eq!(sum.raw(), 44);
@@ -491,9 +492,10 @@ mod tests {
     }
 
     #[test]
-    fn integral_copy_traits_can_be_supplied_manually() {
+    fn integral_debug_can_be_supplied_by_derive() {
+        let value = ManuallyDerivedIntegral::make(7);
         accepts_copy::<ManuallyDerivedIntegral>();
-        assert_eq!(ManuallyDerivedIntegral::make(7).raw(), 7);
+        assert_eq!(format!("{value:?}"), "ManuallyDerivedIntegral(7)");
     }
 
     #[test]
@@ -2107,7 +2109,7 @@ mod tests {
 
     #[test]
     fn lint_attributes_are_accepted_on_the_item_and_its_field() {
-        assert_eq!(LintedDigit::MAX.raw(), 9);
+        assert_eq!(LintedDigit::DOMAIN.max().unwrap().raw(), 9);
     }
 
     #[test]
@@ -2167,6 +2169,15 @@ mod tests {
     }
 
     #[test]
+    fn without_partial_eq_drops_all_comparisons() {
+        assert_not_impl!(WithoutPartialEq: PartialEq);
+        assert_not_impl!(WithoutPartialEq: Eq);
+        assert_not_impl!(WithoutPartialEq: PartialOrd);
+        assert_not_impl!(WithoutPartialEq: Ord);
+        assert_not_impl!(WithoutPartialEq: PartialOrd<u8>);
+    }
+
+    #[test]
     fn without_eq_drops_ord() {
         let lower = WithoutEq::make(2);
         let higher = WithoutEq::make(3);
@@ -2205,37 +2216,37 @@ mod tests {
     }
 
     #[test]
-    fn point_profile_has_no_point_addition() {
+    fn point_overlay_has_no_point_addition() {
         assert_not_impl!(PointOnly: core::ops::Add<PointOnly>);
     }
 
     #[test]
-    fn point_profile_has_no_point_addition_assignment() {
+    fn point_overlay_has_no_point_addition_assignment() {
         assert_not_impl!(PointOnly: core::ops::AddAssign<PointOnly>);
     }
 
     #[test]
-    fn point_profile_has_no_primitive_subtraction() {
+    fn point_overlay_has_no_primitive_subtraction() {
         assert_not_impl!(PointOnly: core::ops::Sub<u8>);
     }
 
     #[test]
-    fn point_profile_has_no_core_integer_helpers() {
+    fn point_overlay_has_no_core_integer_helpers() {
         assert_no_method!(PointOnly, count_ones);
     }
 
     #[test]
-    fn circular_profile_has_no_linear_ordering() {
+    fn circular_overlay_has_no_linear_ordering() {
         assert_not_impl!(CircularSequence: core::cmp::Ord);
     }
 
     #[test]
-    fn circular_profile_has_no_primitive_arithmetic() {
+    fn circular_overlay_has_no_primitive_arithmetic() {
         assert_not_impl!(CircularSequence: core::ops::Add<u8>);
     }
 
     #[test]
-    fn circular_profile_has_no_core_integer_helpers() {
+    fn circular_overlay_has_no_core_integer_helpers() {
         assert_no_method!(CircularSequence, count_ones);
     }
 
@@ -2406,7 +2417,7 @@ mod pointer_width_16_or_32 {
 }
 
 #[cfg(test)]
-mod profiles {
+mod overlays {
     use super::*;
 
     #[test]
@@ -2418,7 +2429,7 @@ mod profiles {
     }
 
     #[test]
-    fn delta_profile_body_applies_its_settings() {
+    fn delta_overlay_body_applies_its_settings() {
         let value = DeltaBodyExtended::make(0b1011);
 
         assert_eq!(value.count_ones(), 3);
@@ -2426,19 +2437,19 @@ mod profiles {
     }
 
     #[test]
-    fn int_profile_keeps_integral_defaults() {
-        let lhs = IntProfile::make(5);
-        let rhs = IntProfile::make(3);
+    fn int_overlay_keeps_integral_defaults() {
+        let lhs = IntOverlay::make(5);
+        let rhs = IntOverlay::make(3);
 
         assert_eq!((lhs + rhs).raw(), 8);
         assert_eq!((lhs - rhs).raw(), 2);
         assert_eq!((lhs | rhs).raw(), 7);
         assert_eq!(lhs.cmp(&rhs), Ordering::Greater);
-        assert_no_method!(IntProfile, precedes);
+        assert_no_method!(IntOverlay, precedes);
     }
 
     #[test]
-    fn default_profile_is_linear_without_precedes() {
+    fn default_overlay_is_linear_without_precedes() {
         let lhs = FullyGenerated::make(1);
         let rhs = FullyGenerated::make(2);
 
@@ -2447,17 +2458,17 @@ mod profiles {
     }
 
     #[test]
-    fn empty_profile_list_keeps_integral_defaults() {
-        let lhs = EmptyProfileList::make(5);
-        let rhs = EmptyProfileList::make(3);
+    fn empty_overlay_list_keeps_integral_defaults() {
+        let lhs = EmptyOverlayList::make(5);
+        let rhs = EmptyOverlayList::make(3);
 
         assert_eq!((lhs + rhs).raw(), 8);
         assert_eq!(lhs.cmp(&rhs), Ordering::Greater);
-        assert_no_method!(EmptyProfileList, precedes);
+        assert_no_method!(EmptyOverlayList, precedes);
     }
 
     #[test]
-    fn bare_profile_preserves_following_root_flags() {
+    fn bare_overlay_preserves_following_root_flags() {
         let zero = BareCircularWithCoreBits::make(0);
         let one = BareCircularWithCoreBits::make(1);
 
@@ -2466,9 +2477,9 @@ mod profiles {
     }
 
     #[test]
-    fn bare_profiles_mix_with_configured_profiles() {
-        let zero = BareMixedProfiles::make(0);
-        let one = BareMixedProfiles::make(1);
+    fn bare_overlays_mix_with_configured_overlays() {
+        let zero = BareMixedOverlays::make(0);
+        let one = BareMixedOverlays::make(1);
         let difference = zero - one;
 
         assert_eq!(difference.raw(), u8::MAX);
@@ -2477,7 +2488,7 @@ mod profiles {
     }
 
     #[test]
-    fn point_profile_keeps_subtraction_and_linear_ordering() {
+    fn point_overlay_keeps_subtraction_and_linear_ordering() {
         let lhs = PointOnly::make(5);
         let rhs = PointOnly::make(3);
         let difference = lhs - rhs;
@@ -2487,22 +2498,22 @@ mod profiles {
     }
 
     #[test]
-    fn point_profile_has_no_multiplication() {
+    fn point_overlay_has_no_multiplication() {
         assert_not_impl!(PointOnly: core::ops::Mul<PointOnly>);
     }
 
     #[test]
-    fn point_profile_has_no_self_bitwise_operations() {
+    fn point_overlay_has_no_self_bitwise_operations() {
         assert_not_impl!(PointOnly: core::ops::BitOr<PointOnly>);
     }
 
     #[test]
-    fn point_profile_has_no_primitive_comparison() {
+    fn point_overlay_has_no_primitive_comparison() {
         assert_not_impl!(PointOnly: core::cmp::PartialEq<u8>);
     }
 
     #[test]
-    fn point_profile_preserves_circular_policy() {
+    fn point_overlay_preserves_circular_policy() {
         let zero = CircularPoint::make(0);
         let one = CircularPoint::make(1);
         let difference = zero - one;
@@ -2514,7 +2525,61 @@ mod profiles {
     }
 
     #[test]
-    fn point_profile_preserves_delta_policy() {
+    fn circular_restores_the_addition_and_negation_removed_by_point() {
+        let last = PointCircular::make(i8::MAX);
+        let one = PointCircular::make(1);
+        let first = last + one;
+
+        assert_eq!(first.raw(), i8::MIN);
+        assert_eq!((-first).raw(), i8::MIN);
+        assert!(last.precedes(first));
+        assert_not_impl!(PointCircular: PartialOrd);
+        assert_not_impl!(PointCircular: core::ops::Mul<PointCircular>);
+    }
+
+    #[test]
+    fn sequential_restores_addition_and_keeps_counter_steps() {
+        let first = SequentialWithCounter::FIRST;
+        let one = first.next();
+        let two = one + one;
+
+        assert_eq!(two.raw(), 2);
+        assert_eq!(two - one, one);
+        assert_eq!(one.checked_next(), Some(two));
+        assert_not_impl!(SequentialWithCounter: core::ops::Mul<SequentialWithCounter>);
+    }
+
+    #[test]
+    fn int_restores_operators_and_order_but_not_nominal_conversions() {
+        let lhs = NumericId::make(6);
+        let rhs = NumericId::make(3);
+
+        assert_eq!((lhs * rhs).raw(), 18);
+        assert_eq!((lhs | rhs).raw(), 7);
+        assert_eq!((rhs + 1u16).raw(), 4);
+        assert_eq!(lhs.cmp(&rhs), Ordering::Greater);
+        assert!(lhs > 5u16);
+        assert_eq!(lhs.count_ones(), 2);
+        assert_not_impl!(NumericId: core::convert::Into<u32>);
+        assert_not_impl!(NumericId: core::convert::TryInto<u8>);
+        assert_not_impl!(NumericId: core::fmt::LowerHex);
+        assert_no_method!(NumericId, map);
+        assert_no_method!(NumericId, into_u32);
+    }
+
+    #[test]
+    fn only_resolved_circularity_can_conflict_with_a_counter() {
+        let last = WrappingWithCounter::make(u8::MAX);
+        let first = WrappingWithCounter::FIRST;
+
+        assert_eq!(last + 1u8, first);
+        assert_eq!(last.checked_next(), None);
+        assert!(first < last);
+        assert_no_method!(WrappingWithCounter, precedes);
+    }
+
+    #[test]
+    fn point_overlay_preserves_delta_policy() {
         let zero = DeltaPoint::make(0);
         let one = DeltaPoint::make(1);
         let difference = zero - one;
@@ -2542,7 +2607,7 @@ mod profiles {
     }
 
     #[test]
-    fn point_profile_resets_earlier_overrides() {
+    fn point_overlay_resets_earlier_overrides() {
         let lhs = PointResetsCoreBits::make(5);
         let rhs = PointResetsCoreBits::make(3);
         let difference = lhs - rhs;
@@ -2552,7 +2617,7 @@ mod profiles {
     }
 
     #[test]
-    fn nominal_profile_keeps_construction_equality_and_hash() {
+    fn nominal_overlay_keeps_construction_equality_and_hash() {
         let code = NominalCode::make(443);
         let other = NominalCode::make(80);
         let codes = std::collections::HashSet::from([
@@ -2568,7 +2633,7 @@ mod profiles {
     }
 
     #[test]
-    fn nominal_profile_has_no_arithmetic_operators() {
+    fn nominal_overlay_has_no_arithmetic_operators() {
         assert_not_impl!(NominalCode: core::ops::Add<NominalCode>);
         assert_not_impl!(NominalCode: core::ops::Sub<NominalCode>);
         assert_not_impl!(NominalCode: core::ops::Mul<NominalCode>);
@@ -2577,25 +2642,25 @@ mod profiles {
     }
 
     #[test]
-    fn nominal_profile_has_no_bitwise_operators() {
+    fn nominal_overlay_has_no_bitwise_operators() {
         assert_not_impl!(NominalCode: core::ops::BitOr<NominalCode>);
         assert_not_impl!(NominalCode: core::ops::Not);
         assert_not_impl!(NominalCode: core::ops::Shl<u32>);
     }
 
     #[test]
-    fn nominal_profile_has_no_linear_ordering() {
+    fn nominal_overlay_has_no_linear_ordering() {
         assert_not_impl!(NominalCode: core::cmp::PartialOrd);
         assert_not_impl!(NominalCode: core::cmp::Ord);
     }
 
     #[test]
-    fn nominal_profile_has_no_primitive_comparison() {
+    fn nominal_overlay_has_no_primitive_comparison() {
         assert_not_impl!(NominalCode: core::cmp::PartialEq<u16>);
     }
 
     #[test]
-    fn nominal_profile_has_no_conversions() {
+    fn nominal_overlay_has_no_conversions() {
         assert_not_impl!(NominalCode: core::convert::Into<u32>);
         assert_not_impl!(NominalCode: core::convert::TryInto<u8>);
         assert_not_impl!(NominalCode: core::convert::AsRef<u16>);
@@ -2605,33 +2670,33 @@ mod profiles {
     }
 
     #[test]
-    fn nominal_profile_has_no_numeric_methods() {
+    fn nominal_overlay_has_no_numeric_methods() {
         assert_no_method!(NominalCode, map);
         assert_no_method!(NominalCode, count_ones);
         assert_no_method!(NominalCode, byte0);
     }
 
     #[test]
-    fn nominal_profile_has_no_radix_formatting() {
+    fn nominal_overlay_has_no_radix_formatting() {
         assert_not_impl!(NominalCode: core::fmt::LowerHex);
         assert_not_impl!(NominalCode: core::fmt::Binary);
         assert_not_impl!(NominalCode: core::fmt::Display);
     }
 
     #[test]
-    fn nominal_profile_accepts_display() {
+    fn nominal_overlay_accepts_display() {
         let port = NominalDisplayed::make(8080);
 
         assert_eq!(port.to_string(), "8080");
     }
 
     #[test]
-    fn signed_nominal_profile_has_no_neg() {
+    fn signed_nominal_overlay_has_no_neg() {
         assert_not_impl!(NominalSigned: core::ops::Neg);
     }
 
     #[test]
-    fn validated_nominal_profile_validates_construction() {
+    fn validated_nominal_overlay_validates_construction() {
         let rejected = NominalWords::try_make(4);
         let accepted = NominalWords::try_make(5);
 
@@ -2768,7 +2833,7 @@ mod profiles {
     }
 
     #[test]
-    fn counter_profile_keeps_linear_ordering() {
+    fn counter_overlay_keeps_linear_ordering() {
         let first = CounterId::FIRST;
         let second = first.next();
 
@@ -2777,7 +2842,7 @@ mod profiles {
     }
 
     #[test]
-    fn counter_profile_has_no_arithmetic_operators() {
+    fn counter_overlay_has_no_arithmetic_operators() {
         assert_not_impl!(CounterId: core::ops::Add<CounterId>);
         assert_not_impl!(CounterId: core::ops::Sub<CounterId>);
         assert_not_impl!(CounterId: core::ops::Add<u64>);
@@ -2788,18 +2853,18 @@ mod profiles {
     }
 
     #[test]
-    fn signed_counter_profile_has_no_neg() {
+    fn signed_counter_overlay_has_no_neg() {
         assert_not_impl!(CounterSigned: core::ops::Neg);
     }
 
     #[test]
-    fn counter_profile_has_no_primitive_comparison() {
+    fn counter_overlay_has_no_primitive_comparison() {
         assert_not_impl!(CounterId: core::cmp::PartialEq<u64>);
         assert_not_impl!(CounterId: core::cmp::PartialOrd<u64>);
     }
 
     #[test]
-    fn counter_profile_has_no_core_int_methods() {
+    fn counter_overlay_has_no_core_int_methods() {
         assert_no_method!(CounterId, checked_add);
         assert_no_method!(CounterId, count_ones);
     }
@@ -2814,7 +2879,7 @@ mod profiles {
     }
 
     #[test]
-    fn counter_api_layers_over_another_profile() {
+    fn counter_api_layers_over_another_overlay() {
         let first = CountedLimit::FIRST;
         let one = CountedLimit::make(1);
         let last = CountedLimit::make(u8::MAX);
@@ -2827,7 +2892,7 @@ mod profiles {
     }
 
     #[test]
-    fn limit_profile_compares_with_its_primitive() {
+    fn limit_overlay_compares_with_its_primitive() {
         let limit = PayloadLimit::try_make(1024).unwrap();
         let longer = 2048usize;
         let equal = 1024usize;
@@ -2839,7 +2904,7 @@ mod profiles {
     }
 
     #[test]
-    fn limit_profile_compares_with_its_primitive_on_the_left() {
+    fn limit_overlay_compares_with_its_primitive_on_the_left() {
         let limit = PayloadLimit::try_make(1024).unwrap();
         let longer = 2048usize;
         let equal = 1024usize;
@@ -2850,7 +2915,7 @@ mod profiles {
     }
 
     #[test]
-    fn limit_profile_keeps_linear_ordering() {
+    fn limit_overlay_keeps_linear_ordering() {
         let low = PayloadLimit::try_make(512).unwrap();
         let high = PayloadLimit::try_make(1024).unwrap();
 
@@ -2859,7 +2924,7 @@ mod profiles {
     }
 
     #[test]
-    fn limit_profile_keeps_lossless_conversions() {
+    fn limit_overlay_keeps_lossless_conversions() {
         let limit = PayloadLimit::try_make(65535).unwrap();
         let wide: u128 = limit.into();
 
@@ -2868,14 +2933,14 @@ mod profiles {
     }
 
     #[test]
-    fn limit_profile_has_no_fallible_conversions() {
+    fn limit_overlay_has_no_fallible_conversions() {
         assert_no_method!(PayloadLimit, try_into_u16);
         assert_no_method!(PayloadLimit, try_into_u64);
         assert_not_impl!(PayloadLimit: core::convert::TryInto<u8>);
     }
 
     #[test]
-    fn limit_profile_has_no_arithmetic_operators() {
+    fn limit_overlay_has_no_arithmetic_operators() {
         assert_not_impl!(PayloadLimit: core::ops::Add<PayloadLimit>);
         assert_not_impl!(PayloadLimit: core::ops::Sub<usize>);
         assert_not_impl!(PayloadLimit: core::ops::Mul<usize>);
@@ -2887,19 +2952,19 @@ mod profiles {
     }
 
     #[test]
-    fn signed_limit_profile_has_no_neg() {
+    fn signed_limit_overlay_has_no_neg() {
         assert_not_impl!(SignedLimit: core::ops::Neg);
     }
 
     #[test]
-    fn limit_profile_has_no_core_int_methods() {
+    fn limit_overlay_has_no_core_int_methods() {
         assert_no_method!(PayloadLimit, checked_mul);
         assert_no_method!(PayloadLimit, saturating_add);
         assert_no_method!(PayloadLimit, count_ones);
     }
 
     #[test]
-    fn limit_profile_validates_construction() {
+    fn limit_overlay_validates_construction() {
         let zero = PayloadLimit::try_make(0);
         let above = PayloadLimit::try_make(65536);
         let literal = payload_limit!(65535);
@@ -2910,7 +2975,7 @@ mod profiles {
     }
 
     #[test]
-    fn limit_profile_restores_fallible_conversions_with_with() {
+    fn limit_overlay_restores_fallible_conversions_with_with() {
         let limit = ConvertibleLimit::make(300);
         let narrow: Result<u8, ()> = limit.try_into();
 
@@ -2919,7 +2984,7 @@ mod profiles {
     }
 
     #[test]
-    fn circular_profile_wraps_subtraction_assignment() {
+    fn circular_overlay_wraps_subtraction_assignment() {
         let mut assigned = CircularSequence::make(0);
         assigned -= CircularSequence::make(1);
 
@@ -2927,19 +2992,19 @@ mod profiles {
     }
 
     #[test]
-    fn circular_profile_has_no_multiplication() {
+    fn circular_overlay_has_no_multiplication() {
         assert_not_impl!(CircularSequence: core::ops::Mul<CircularSequence>);
     }
 
     #[test]
-    fn circular_profile_has_no_bitwise_operations() {
+    fn circular_overlay_has_no_bitwise_operations() {
         assert_not_impl!(
             CircularSequence: core::ops::BitAnd<CircularSequence>
         );
     }
 
     #[test]
-    fn delta_profile_wraps_assignments() {
+    fn delta_overlay_wraps_assignments() {
         let mut added = DeltaSequence::make(u8::MAX);
         added += DeltaSequence::make(1);
         let mut subtracted = DeltaSequence::make(0);
@@ -2950,27 +3015,27 @@ mod profiles {
     }
 
     #[test]
-    fn delta_profile_has_no_precedes_method() {
+    fn delta_overlay_has_no_precedes_method() {
         assert_no_method!(DeltaSequence, precedes);
     }
 
     #[test]
-    fn delta_profile_has_no_multiplication() {
+    fn delta_overlay_has_no_multiplication() {
         assert_not_impl!(DeltaSequence: core::ops::Mul<DeltaSequence>);
     }
 
     #[test]
-    fn delta_profile_has_no_linear_ordering() {
+    fn delta_overlay_has_no_linear_ordering() {
         assert_not_impl!(DeltaSequence: core::cmp::Ord);
     }
 
     #[test]
-    fn delta_profile_has_no_core_integer_helpers() {
+    fn delta_overlay_has_no_core_integer_helpers() {
         assert_no_method!(DeltaSequence, count_ones);
     }
 
     #[test]
-    fn sequential_profile_keeps_linear_ordering() {
+    fn sequential_overlay_keeps_linear_ordering() {
         let lhs = SequentialCounter::make(1);
         let rhs = SequentialCounter::make(2);
 
@@ -2979,19 +3044,19 @@ mod profiles {
     }
 
     #[test]
-    fn sequential_profile_has_no_multiplication() {
+    fn sequential_overlay_has_no_multiplication() {
         assert_not_impl!(SequentialCounter: core::ops::Mul<SequentialCounter>);
     }
 
     #[test]
-    fn sequential_profile_has_no_self_bitwise_operations() {
+    fn sequential_overlay_has_no_self_bitwise_operations() {
         assert_not_impl!(
             SequentialCounter: core::ops::BitXor<SequentialCounter>
         );
     }
 
     #[test]
-    fn wrapping_profile_keeps_bitwise_and_core_integer_methods() {
+    fn wrapping_overlay_keeps_bitwise_and_core_integer_methods() {
         let lhs = WrappingSequence::make(0b1100);
         let rhs = WrappingSequence::make(0b1010);
         let bits = lhs ^ rhs;
@@ -3001,22 +3066,22 @@ mod profiles {
     }
 
     #[test]
-    fn root_flags_override_profile_body_regardless_of_attribute_order() {
-        let root_first = RootCoreBitsBeforeProfile::make(0b1011);
-        let profile_first = ProfileBeforeRootCoreBits::make(0b1011);
+    fn root_flags_override_overlay_body_regardless_of_attribute_order() {
+        let root_first = RootCoreBitsBeforeOverlay::make(0b1011);
+        let overlay_first = OverlayBeforeRootCoreBits::make(0b1011);
 
         assert_eq!(root_first.count_ones(), 3);
-        assert_eq!(profile_first.count_ones(), 3);
+        assert_eq!(overlay_first.count_ones(), 3);
     }
 
     #[test]
-    fn profile_list_applies_profiles_in_order() {
-        let value = OrderedProfiles::make(0b1011);
+    fn overlay_list_applies_overlays_in_order() {
+        let value = OrderedOverlays::make(0b1011);
 
         assert_eq!(value.count_ones(), 3);
-        assert_not_impl!(OrderedProfiles: core::ops::Mul<OrderedProfiles>);
-        assert_no_method!(OrderedProfiles, precedes);
-        assert_no_method!(OrderedProfiles, byte0);
+        assert_not_impl!(OrderedOverlays: core::ops::Mul<OrderedOverlays>);
+        assert_no_method!(OrderedOverlays, precedes);
+        assert_no_method!(OrderedOverlays, byte0);
     }
 }
 

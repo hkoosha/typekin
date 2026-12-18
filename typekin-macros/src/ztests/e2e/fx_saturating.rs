@@ -1,7 +1,7 @@
 use crate::*;
 
 /// Saturates at `1..=100`; its own primitive is a `Math` friend.
-#[typekin::saturating(domain = 1..=100, friend = _(u8) -> Math)]
+#[typekin::saturating(domain = 1..=100, friend = _(u8) -> Math, without = rt)]
 pub(crate) struct Volume(u8);
 
 /// Signed, with `Neg`.
@@ -37,15 +37,15 @@ pub(crate) struct Tenths(u8);
 pub(crate) struct Fill(u8);
 
 /// Admits zero; nothing panics.
-#[typekin::integral(profile = [saturating, checked], domain = 0..=100)]
+#[typekin::integral(overlay = [saturating, checked], domain = 0..=100)]
 pub(crate) struct FillNothing(u8);
 
 /// Excludes zero; nothing panics, and no division can fail.
-#[typekin::integral(profile = [saturating, checked], domain = 1..=100)]
+#[typekin::integral(overlay = [saturating, checked], domain = 1..=100)]
 pub(crate) struct VolumeNothing(u8);
 
 /// Const operators.
-#[typekin::saturating(konst = nightly, domain = 1..=100)]
+#[typekin::saturating(konst = nightly, domain = 1..=100, without = rt)]
 pub(crate) struct ConstVolume(u8);
 
 pub(crate) const CONST_LOUD: ConstVolume =
@@ -53,13 +53,13 @@ pub(crate) const CONST_LOUD: ConstVolume =
 
 /// `point` after `saturating` keeps the saturating arithmetic.
 #[typekin::integral(
-    profile = [saturating, point],
+    overlay = [saturating, point],
     domain = 1..=100,
 )]
 pub(crate) struct Position(u8);
 
 /// The runtime traits beside saturating operators.
-#[typekin::saturating(domain = 1..=100, with = rt)]
+#[typekin::saturating(domain = 1..=100)]
 pub(crate) struct RtVolume(u8);
 
 pub(crate) fn volume(raw: u8) -> Volume {

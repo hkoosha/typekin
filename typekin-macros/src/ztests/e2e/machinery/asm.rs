@@ -1,7 +1,7 @@
 //! The assembly fixture crate. Every `asm_case_*.rs` is one of its modules;
-//! one crate is built per target and opt-level, once per test run, under
-//! [`fixture_root`], and each test compares its own case's probes
-//! symbol by symbol.
+//! one crate is built per target, opt-level and expansion mode under
+//! [`fixture_root`]. Keeping modes in separate crates prevents LLVM merging
+//! a probe with its twin. Each test compares its own case symbol by symbol.
 //!
 //! A probe is an `#[unsafe(no_mangle)]`, `#[inline(never)]` function whose
 //! parameters keep its inputs opaque to the optimizer. Probe names are unique
@@ -23,6 +23,8 @@ use std::sync::{
     Mutex,
     OnceLock,
 };
+
+use proc_macro2::TokenTree;
 
 use crate::{
     Operation,
@@ -148,7 +150,12 @@ pub const PARTIAL_ORD: AsmCase = AsmCase {
     source: include_str!("../asm_case_partial_ord.rs"),
 };
 
-/// Every case; each build holds all of them.
+/// The cases also compile as ordinary modules of the e2e test binary,
+/// which uses the default runtime. `main_source` sets the same constant
+/// for the fixture so raw probes can use the corresponding panic path.
+pub const WITH_RT: bool = true;
+
+/// Every case, before selecting a mode.
 const CASES: [&AsmCase; 21] = [
     &MY_U32,
     &MY_U64_CONST,
@@ -172,8 +179,141 @@ const CASES: [&AsmCase; 21] = [
     &TEXT_SCAN,
     &PARTIAL_ORD,
 ];
-/// Crate attributes; `my_u64_const` needs the const-trait features, `step`
-/// the `Step` trait, `storage` pattern types.
+
+/// ADR 0040: run the existing comparisons unchanged in each applicable
+/// mode. `partial_ord` has no typekin declarations. The two runtime-only
+/// cases exercise runtime traits directly, including `rt_int`'s comparison
+/// of an inline and a runtime `Rescale` target.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum Mode {
+    Default,
+    Inline,
+    Nightly,
+}
+
+const MODES: [Mode; 3] = [
+    Mode::Default,
+    Mode::Inline,
+    Mode::Nightly,
+];
+
+impl Mode {
+    fn covers(
+        self,
+        case: &AsmCase,
+    ) -> bool {
+        return match self {
+            Self::Default => true,
+            Self::Inline => {
+                case.name != RT_INT.name
+                    && case.name != RT_KINDS.name
+                    && case.name != RT_OPS.name
+                    && case.name != PARTIAL_ORD.name
+            }
+            Self::Nightly => {
+                case.name == RT_OPS.name || case.name == MY_U64_CONST.name
+            }
+        };
+    }
+
+    fn cases(self) -> impl Iterator<Item = &'static AsmCase> {
+        return CASES.into_iter().filter(move |case| self.covers(case));
+    }
+
+    fn source(
+        self,
+        case: &AsmCase,
+    ) -> &str {
+        // Parse once per alternate case, not per target and opt-level.
+        static ALTERNATES: LazyLock<HashMap<(Mode, &str), String>> =
+            LazyLock::new(|| {
+                let mut sources = HashMap::new();
+                for mode in [
+                    Mode::Inline,
+                    Mode::Nightly,
+                ] {
+                    for case in mode.cases() {
+                        sources.insert(
+                            (mode, case.name),
+                            alternate_source(case, mode),
+                        );
+                    }
+                }
+                return sources;
+            });
+        return match self {
+            Self::Default => case.source,
+            _ => &ALTERNATES[&(self, case.name)],
+        };
+    }
+}
+
+/// Insert the mode at the parsed attribute's argument list (or the
+/// existing `without = [...]` list). Copy every other byte verbatim: in
+/// particular, never rewrite a probe, a literal or a comment.
+fn alternate_source(
+    case: &AsmCase,
+    mode: Mode,
+) -> String {
+    let option = match mode {
+        Mode::Inline if case.name == MY_U64_CONST.name => {
+            "without = rt, konst = nightly"
+        }
+        Mode::Inline => "without = rt",
+        Mode::Nightly => "konst = nightly",
+        Mode::Default => unreachable!(),
+    };
+    let file = syn::parse_file(case.source).unwrap();
+    let mut source = String::with_capacity(case.source.len());
+    let mut start = 0;
+    for item in file.items {
+        let attrs = match item {
+            syn::Item::Struct(it) => it.attrs,
+            syn::Item::Enum(it) => it.attrs,
+            _ => continue,
+        };
+        for attr in attrs {
+            let path = attr.path();
+            if path.segments.len() != 2 || path.segments[0].ident != "typekin" {
+                continue;
+            }
+            match attr.meta {
+                syn::Meta::Path(path) => {
+                    let at = path.segments[1].ident.span().byte_range().end;
+                    source.push_str(&case.source[start..at]);
+                    write!(source, "({option})").unwrap();
+                    start = at;
+                }
+                syn::Meta::List(list) => {
+                    let mut open = list.delimiter.span().open();
+                    let mut insert = option;
+                    let mut args = list.tokens.into_iter();
+                    if mode == Mode::Inline && args.any(|it| {
+                        matches!(it, TokenTree::Ident(id) if id == "without")
+                    }) {
+                        let Some(TokenTree::Group(flags)) = args.nth(1)
+                        else {
+                            panic!("{}: write `without` as a list", case.name);
+                        };
+                        open = flags.span_open();
+                        insert = "rt";
+                    }
+                    let at = open.byte_range().end;
+                    source.push_str(&case.source[start..at]);
+                    write!(source, "{insert}, ").unwrap();
+                    start = at;
+                }
+                syn::Meta::NameValue(_) => unreachable!(),
+            };
+        }
+    }
+    assert_ne!(start, 0, "no typekin declarations in {}", case.name);
+    source.push_str(&case.source[start..]);
+    return source;
+}
+
+/// `my_u64_const` and nightly `rt_ops` need the const-trait features,
+/// `step` the `Step` trait, `storage` pattern types.
 const HEADER: &str = "
 #![feature(const_clone)]
 #![feature(const_cmp)]
@@ -234,15 +374,25 @@ fn owner(symbol: &str) -> Option<&'static str> {
 }
 
 type Builds = HashMap<
-    (Option<&'static str>, OptLevel, Option<&'static str>),
+    (Mode, Option<&'static str>, OptLevel, Option<&'static str>),
     Arc<OnceLock<Arc<Build>>>,
 >;
 
-/// The build holding `case` for `target` (the host when `None`) at
-/// `opt_level`: every case shares it, except where the build holds `case`
-/// alone (`outlines`). The first caller builds it; concurrent callers wait
-/// for it.
-pub fn build(
+/// Each mode's build holding `case`. The first caller builds it;
+/// concurrent callers wait. Only `outlines` requires a case on its own.
+pub fn builds(
+    case: &'static AsmCase,
+    target: Option<&'static str>,
+    opt_level: OptLevel,
+) -> impl Iterator<Item = Arc<Build>> {
+    return MODES
+        .into_iter()
+        .filter(move |mode| mode.covers(case))
+        .map(move |mode| build(mode, case, target, opt_level));
+}
+
+fn build(
+    mode: Mode,
     case: &'static AsmCase,
     target: Option<&'static str>,
     opt_level: OptLevel,
@@ -254,17 +404,20 @@ pub fn build(
         BUILDS
             .lock()
             .unwrap()
-            .entry((target, opt_level, alone))
+            .entry((mode, target, opt_level, alone))
             .or_default(),
     );
     let build = cell.get_or_init(|| {
-        let mut name = crate_name(target, opt_level);
+        let mut name = crate_name(mode, target, opt_level);
         let build = match alone {
             Some(it) => {
                 write!(name, "_{it}").unwrap();
-                Build::new(&name, &[case], target, opt_level)
+                Build::new(&name, mode, &[case], target, opt_level)
             }
-            None => Build::new(&name, &CASES, target, opt_level),
+            None => {
+                let cases = mode.cases().collect::<Vec<_>>();
+                Build::new(&name, mode, &cases, target, opt_level)
+            }
         };
         return Arc::new(build);
     });
@@ -287,11 +440,17 @@ fn outlines(
 /// The batched crate of `target` (the host when `None`) at `opt_level`; a
 /// crate holding one case alone appends `_<case>`.
 fn crate_name(
+    mode: Mode,
     target: Option<&str>,
     opt_level: OptLevel,
 ) -> String {
+    let suffix = match mode {
+        Mode::Default => "",
+        Mode::Inline => "_inline",
+        Mode::Nightly => "_nightly",
+    };
     return format!(
-        "asm_{}_o{}",
+        "asm_{}_o{}{suffix}",
         target.unwrap_or("host").replace('-', "_"),
         opt_level.cargo_value()
     );
@@ -323,9 +482,18 @@ pub struct LayoutComparison {
 pub fn compare_layouts(
     target: Option<&str>,
     opt_level: OptLevel,
+) -> [LayoutComparison; 3] {
+    return MODES.map(|mode| compare_mode(mode, target, opt_level));
+}
+
+fn compare_mode(
+    mode: Mode,
+    target: Option<&str>,
+    opt_level: OptLevel,
 ) -> LayoutComparison {
-    let name = crate_name(target, opt_level);
-    let batched = Build::new(&name, &CASES, target, opt_level);
+    let name = crate_name(mode, target, opt_level);
+    let cases = mode.cases().collect::<Vec<_>>();
+    let batched = Build::new(&name, mode, &cases, target, opt_level);
     // The crates of single cases share one target directory, so the
     // dependencies build once.
     let alone_root = fixture_root().join(format!("{name}_alone"));
@@ -336,11 +504,12 @@ pub fn compare_layouts(
         compared: 0,
         differences: Vec::new(),
     };
-    for case in CASES {
+    for case in cases {
         let alone = Build::new_in(
             &format!("{name}_{}", case.name),
             &alone_root.join(case.name),
             &alone_root.join("target"),
+            mode,
             &[case],
             target,
             opt_level,
@@ -407,18 +576,25 @@ impl Build {
     /// builds it for `target` (the host when `None`) at `opt_level`. A cross
     /// target is compiled to one relocatable object and never linked, so it
     /// needs no cross linker or target C library.
-    pub fn new(
+    fn new(
         name: &str,
+        mode: Mode,
         cases: &[&AsmCase],
         target: Option<&str>,
         opt_level: OptLevel,
     ) -> Self {
-        let directory = fixture_root().join(name);
-        let target_dir = directory.join("target");
+        let root = fixture_root();
+        let directory = root.join(name);
+        // The mode-specific binaries have distinct names, but Cargo can
+        // reuse the macro and proof crates across modes at this level.
+        let target_dir = root
+            .join(crate_name(Mode::Default, target, opt_level))
+            .join("target");
         return Self::new_in(
             name,
             &directory,
             &target_dir,
+            mode,
             cases,
             target,
             opt_level,
@@ -431,17 +607,18 @@ impl Build {
         name: &str,
         directory: &Path,
         target_dir: &Path,
+        mode: Mode,
         cases: &[&AsmCase],
         target: Option<&str>,
         opt_level: OptLevel,
     ) -> Self {
         write_if_changed(
             &directory.join("Cargo.toml"),
-            &manifest(name, opt_level),
+            &manifest(name, mode, opt_level),
         );
         write_if_changed(
             &directory.join("src").join("main.rs"),
-            &main_source(cases),
+            &main_source(mode, cases),
         );
         seed_lock(directory);
 
@@ -478,7 +655,7 @@ impl Build {
         exe("build_asm_fixture", command);
 
         let label = format!(
-            "{} at opt-level {}",
+            "{mode:?} {} at opt-level {}",
             target.unwrap_or("host"),
             opt_level.cargo_value()
         );
@@ -616,9 +793,15 @@ impl Build {
 
 fn manifest(
     name: &str,
+    mode: Mode,
     opt_level: OptLevel,
 ) -> String {
     let typekin = typekin_crate();
+    let features = match mode {
+        Mode::Default => r#"features = ["rt_std"]"#,
+        Mode::Inline => "default-features = false",
+        Mode::Nightly => r#"features = ["rt_std", "rt_nightly"]"#,
+    };
     let level = match opt_level {
         OptLevel::Os | OptLevel::Oz => {
             format!("\"{}\"", opt_level.cargo_value())
@@ -635,7 +818,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{}", features = ["rt_std"] }}
+typekin = {{ path = "{}", {features} }}
 
 [profile.release]
 opt-level = {level}
@@ -652,10 +835,20 @@ panic = "abort"
 
 /// One module per case, and a `main` running the case its first argument
 /// names.
-fn main_source(cases: &[&AsmCase]) -> String {
+fn main_source(
+    mode: Mode,
+    cases: &[&AsmCase],
+) -> String {
     let mut result = String::from(HEADER);
+    writeln!(
+        result,
+        "pub const WITH_RT: bool = {};",
+        mode != Mode::Inline
+    )
+    .unwrap();
     for case in cases {
-        write!(result, "\nmod {} {{\n{}}}\n", case.name, case.source).unwrap();
+        let source = mode.source(case);
+        write!(result, "\nmod {} {{\n{source}}}\n", case.name).unwrap();
     }
     result.push_str(
         "

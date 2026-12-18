@@ -1,7 +1,14 @@
+use typekin::proof::{
+    TextDomain,
+    TextKin,
+    TextOwner,
+};
+
 use crate::*;
 
 /// A display name: a length range and allowed characters.
 #[typekin::text(
+    without = rt,
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
     error = DisplayNameError,
@@ -11,6 +18,7 @@ pub(crate) struct DisplayName(String);
 
 /// An identifier from an external tool: printable ASCII without `/` or `"`.
 #[typekin::text(
+    without = rt,
     len = 1..,
     chars = ascii_graphic,
     forbid = ['/', '"'],
@@ -25,6 +33,7 @@ pub(crate) struct DeviceText(String);
 
 /// A header-like value: no control characters except tab.
 #[typekin::text(
+    without = rt,
     forbid = ascii_control,
     allow = '\t',
     error = FieldValueError,
@@ -33,6 +42,7 @@ pub(crate) struct FieldValue(String);
 
 /// A lower-case token.
 #[typekin::text(
+    without = rt,
     len = 1..,
     chars = [ascii_alphanumeric, '-'],
     case = lower,
@@ -45,7 +55,11 @@ pub(crate) struct Token(String);
 pub(crate) struct Shout(String);
 
 /// A member above ASCII: the scan decodes characters above ASCII.
-#[typekin::text(chars = [ascii_lowercase, 'é', '€'], error = AccentedError)]
+#[typekin::text(
+    without = rt,
+    chars = [ascii_lowercase, 'é', '€'],
+    error = AccentedError,
+)]
 pub(crate) struct Accented(String);
 
 /// An exclusive length range.
@@ -55,6 +69,7 @@ pub(crate) struct Pair(String);
 /// `konst = nightly`: validation and `try_make` are `const`.
 #[typekin::text(
     konst = nightly,
+    without = rt,
     len = 1..=4,
     chars = [ascii_digit, '€'],
     error = ConstPinError,
@@ -62,7 +77,7 @@ pub(crate) struct Pair(String);
 pub(crate) struct ConstPin(String);
 
 /// The default `error = ()`.
-#[typekin::text(len = 1..=8, chars = ascii_digit, with = serde)]
+#[typekin::text(len = 1..=8, chars = ascii_digit, with = serde, without = rt)]
 pub(crate) struct Digits(String);
 
 pub(crate) fn not_admin(value: &str) -> bool {
@@ -95,7 +110,12 @@ pub(crate) struct PinCode(String);
 // `typekin` friends between declarative types.
 
 /// A source: short lower-case words.
-#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
+#[typekin::text(
+    len = 1..=8,
+    chars = ascii_lowercase,
+    unsafe_code = allow,
+    without = rt,
+)]
 pub(crate) struct Word(String);
 
 /// Every `Word` is a `Phrase`: its construction skips validation.
@@ -141,6 +161,7 @@ pub(crate) struct Hue(String);
     len = 1..=8,
     chars = ascii_lowercase,
     friend = typekin _(Hue) -> Make,
+    without = rt,
 )]
 pub(crate) struct Tint(String);
 
@@ -162,12 +183,24 @@ pub(crate) struct OpenHue(pub String);
 )]
 pub(crate) struct Sentence(String);
 
-/// Would imply a private `OpenHue`'s domain.
+/// A literal superset of `Hue`, but not of the writable `OpenHue`.
 #[typekin::text(
     domain = {"red", "green", "blue"},
-    friend = typekin _(OpenHue) -> Make,
+    friend = [typekin _(Hue) -> Make, typekin _(OpenHue) -> Make],
 )]
 pub(crate) struct Paint(String);
+
+/// The field can hold any text, but ingress still requires `green`.
+#[typekin::text(domain = {"green"}, friend = typekin _(Hue) -> Make)]
+pub(crate) struct OpenPaint(pub String);
+
+/// Literals with two-, three- and four-byte Unicode scalars.
+#[typekin::text(domain = {"é", "€", "𐀀"})]
+pub(crate) struct Symbols(&'static str);
+
+/// The last scalar in `Symbols` is just outside the allowed set.
+#[typekin::text(chars = ['é', '€', '𐀁'], friend = typekin _(Symbols) -> Make)]
+pub(crate) struct OtherSymbols(&'static str);
 
 /// An `OpenWord` whose field was written outside its constraints.
 pub(crate) fn written_word(text: &str) -> OpenWord {
@@ -201,44 +234,20 @@ pub(crate) fn hue_outside(text: &str) -> Hue {
     };
 }
 
-/// A hand-written look-alike of `Word`: the same published items, through
-/// a handle of its own, and `into_inner`, but its `voucher()` is `None`, so
-/// its value can be anything.
+/// A hand-written type that claims `Word`'s shape but makes no unsafe
+/// promise. The target must check its actual text.
 pub(crate) struct WordLookalike(pub(crate) String);
 
-/// `WordLookalike`'s carrier, which forwards `Word`'s published items.
-pub(crate) struct WordLookalikeItems;
-
 impl WordLookalike {
-    pub const __TYPEKIN: WordLookalikeItems = WordLookalikeItems;
-
     pub const fn into_inner(self) -> String {
         return self.0;
     }
 }
 
-impl WordLookalikeItems {
-    pub const fn text_values(&self) -> Option<&'static [&'static str]> {
-        return Word::__TYPEKIN.text_values();
-    }
-
-    pub const fn text_length(&self) -> (u64, u64) {
-        return Word::__TYPEKIN.text_length();
-    }
-
-    pub const fn text_chars(&self) -> &'static [(u32, u32)] {
-        return Word::__TYPEKIN.text_chars();
-    }
-
-    pub const fn text_owner(&self) -> u8 {
-        return Word::__TYPEKIN.text_owner();
-    }
-
-    pub const fn voucher(
-        &self
-    ) -> Option<typekin::proof::Voucher<WordLookalike>> {
-        return None;
-    }
+impl TextKin for WordLookalike {
+    const DOMAIN: TextDomain<Self> = TextDomain::new(TextOwner::String)
+        .with_length(1, 8)
+        .with_chars(Word::DOMAIN.chars());
 }
 
 /// `Word` under `unsafe_code = deny`: it does not vouch for its domain.
@@ -262,52 +271,47 @@ pub(crate) fn denied_word_outside(text: &str) -> DeniedWord {
     };
 }
 
-/// `DisplayName` under `with = rt`: the runtime's `TextEdit` appends.
+/// `DisplayName` in the default mode: the runtime's `TextEdit` appends.
 #[typekin::text(
     len = 3..=30,
     chars = [ascii_alphanumeric, ' ', '-', '_'],
     error = RtDisplayNameError,
-    with = rt,
 )]
 pub(crate) struct RtDisplayName(String);
 
-/// `ToolId` under `with = rt`.
+/// `ToolId` in the default mode.
 #[typekin::text(
     len = 1..,
     chars = ascii_graphic,
     forbid = ['/', '"'],
     error = RtToolIdError,
-    with = rt,
 )]
 pub(crate) struct RtToolId(String);
 
-/// `FieldValue` under `with = rt`.
+/// `FieldValue` in the default mode.
 #[typekin::text(
     forbid = ascii_control,
     allow = '\t',
     error = RtFieldValueError,
-    with = rt,
 )]
 pub(crate) struct RtFieldValue(String);
 
-/// `Token` under `with = rt`.
+/// `Token` in the default mode.
 #[typekin::text(
     len = 1..,
     chars = [ascii_alphanumeric, '-'],
     case = lower,
     error = RtTokenError,
-    with = rt,
 )]
 pub(crate) struct RtToken(String);
 
-/// `Accented` under `with = rt`.
+/// `Accented` in the default mode.
 #[typekin::text(
     chars = [ascii_lowercase, 'é', '€'],
     error = RtAccentedError,
-    with = rt,
 )]
 pub(crate) struct RtAccented(String);
 
-/// `Digits` under `with = rt`.
-#[typekin::text(len = 1..=8, chars = ascii_digit, with = rt)]
+/// `Digits` in the default mode.
+#[typekin::text(len = 1..=8, chars = ascii_digit)]
 pub(crate) struct RtDigits(String);

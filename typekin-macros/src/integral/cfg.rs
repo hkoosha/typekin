@@ -1,8 +1,13 @@
-use std::collections::BTreeSet;
+use std::collections::{
+    BTreeMap,
+    BTreeSet,
+};
 use std::fmt::{
     Debug,
     Formatter,
 };
+use std::path::PathBuf;
+use std::sync::Mutex;
 
 use proc_macro2::{
     Ident,
@@ -14,6 +19,10 @@ use syn::parse::{
     Parse,
     ParseStream,
 };
+use toml_edit::{
+    Document,
+    Item,
+};
 
 use crate::domain::float::MathProvider;
 use crate::integral::conv::Produce;
@@ -22,11 +31,11 @@ use crate::integral::flags::{
     IntegralFlags,
 };
 use crate::integral::impls::explicit_float_order;
-use crate::integral::profile::{
+use crate::integral::overlay::{
     Arithmetic,
-    Profile,
-    ProfileKind,
-    Profiles,
+    Overlay,
+    OverlayKind,
+    Overlays,
     RhsKind,
     Slot,
     Slots,
@@ -102,7 +111,7 @@ const COMPARISONS: [IntegralFlag; 4] = [
 ];
 
 /// What generated code may still panic on: `Nothing` under the `checked`
-/// profile, else `Anything`.
+/// overlay, else `Anything`.
 /// At `nothing`, an operation that could fail returns
 /// `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`): `Some(raw)`
 /// for an invalid result, `None` when there is no result (division by zero,
@@ -146,8 +155,7 @@ impl PanicAt {
 }
 
 /// `unsafe_code = allow | deny`: whether generated code may use `unsafe`
-/// where it buys an optimization no safe form gives (ADR 0011). `allow` is
-/// the default, except for floats.
+/// where it buys an optimization no safe form gives (ADR 0011).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UnsafeCode {
     Allow,
@@ -174,6 +182,127 @@ const _: () = {
         index += 1;
     }
 };
+
+impl UnsafeCode {
+    /// The build switch overrides even an explicit `allow`. Only `build.rs`
+    /// reads the variable: Cargo tracks it there, not during expansion.
+    pub(crate) const DISABLED: bool = cfg!(typekin_no_unsafe);
+
+    fn resolve(written: Option<Self>) -> Self {
+        if Self::DISABLED {
+            return Self::Deny;
+        }
+        if let Some(policy) = written {
+            return policy;
+        }
+        let Some(directory) = std::env::var_os("CARGO_MANIFEST_DIR")
+        else {
+            return Self::Allow;
+        };
+
+        // Parse once per declaring package, not per type. rustc expands
+        // one crate, but other macro hosts can serve several packages.
+        static DEFAULTS: Mutex<BTreeMap<PathBuf, UnsafeCode>> =
+            Mutex::new(BTreeMap::new());
+        let mut defaults = DEFAULTS.lock().unwrap();
+        return *defaults
+            .entry(directory.into())
+            .or_insert_with_key(|path| Self::from_manifest(path));
+    }
+
+    fn from_manifest(directory: &std::path::Path) -> Self {
+        let Some(package) = manifest(directory)
+        else {
+            return Self::Allow;
+        };
+        let Some(lints) = package.get("lints")
+        else {
+            return Self::Allow;
+        };
+        if lints.get("workspace").and_then(Item::as_bool) != Some(true) {
+            return Self::from_lints(lints);
+        }
+
+        // A package can be its own workspace root, name a root outside
+        // its ancestors, or inherit from the nearest enclosing workspace.
+        if let Some(workspace) = package.get("workspace") {
+            return Self::from_workspace(workspace);
+        }
+        if let Some(path) = package
+            .get("package")
+            .and_then(|it| it.get("workspace"))
+            .and_then(Item::as_str)
+        {
+            let root = manifest(&directory.join(path));
+            if let Some(workspace) =
+                root.as_ref().and_then(|it| it.get("workspace"))
+            {
+                return Self::from_workspace(workspace);
+            }
+        }
+        else {
+            for ancestor in directory.ancestors().skip(1) {
+                if let Some(root) = manifest(ancestor)
+                    && let Some(workspace) = root.get("workspace")
+                {
+                    return Self::from_workspace(workspace);
+                }
+            }
+        }
+        panic!(
+            "cannot find the workspace lints for {}",
+            directory.display()
+        );
+    }
+
+    fn from_workspace(workspace: &Item) -> Self {
+        return workspace.get("lints").map_or(Self::Allow, Self::from_lints);
+    }
+
+    /// Cargo accepts a level or a table with `level` and `priority`.
+    fn from_lints(lints: &Item) -> Self {
+        let Some(lint) = lints
+            .get("rust")
+            .and_then(|rust| rust.get(Key::UnsafeCode.name()))
+        else {
+            return Self::Allow;
+        };
+        let level = lint.get("level").unwrap_or(lint).as_str();
+        return if level == Some(Self::Allow.name()) {
+            Self::Allow
+        }
+        else {
+            Self::Deny
+        };
+    }
+}
+
+fn manifest(directory: &std::path::Path) -> Option<Document<String>> {
+    let path = directory.join("Cargo.toml");
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return None;
+        }
+        Err(error) => panic!("cannot read {}: {error}", path.display()),
+    };
+    let document = Document::parse(text).unwrap_or_else(|error| {
+        panic!("cannot parse {}: {error}", path.display())
+    });
+    return Some(document);
+}
+
+impl Default for UnsafeCode {
+    fn default() -> Self {
+        return Self::resolve(None);
+    }
+}
+
+impl Parse for UnsafeCode {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        return Ok(Self::resolve(Some(zz::parse_choice(input)?)));
+    }
+}
 
 /// `round = half_away | floor | ceil`: how a `Rescale` friend's value
 /// rounds where it falls between two integers of the target.
@@ -289,20 +418,19 @@ pub(crate) fn translate(
 }
 
 /// The settings that hold for a whole wrapper: `konst`, the `checked`
-/// profile's `panic_at`, `error`, `unsafe_code`, `storage`, the failure
+/// overlay's `panic_at`, `error`, `unsafe_code`, `storage`, the failure
 /// messages' `noun` and `message`, `Rescale`'s `round`, and the runtime's
 /// `rt_path`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
     /// What generated code may still panic on: `Nothing` under the
-    /// `checked` profile, else `Anything` (no key sets it).
+    /// `checked` overlay, else `Anything` (no key sets it).
     pub(crate) panic_at: PanicAt,
     /// `error = ...`: the error type of fallible results.
     pub(crate) error: zz::ErrorChoice,
-    /// `unsafe_code = ...` with the span of its value; `None` is the
-    /// default (`unsafe_code()`).
-    pub(crate) unsafe_code: Option<(UnsafeCode, Span)>,
+    /// The resolved policy, including the build switch and crate default.
+    pub(crate) unsafe_code: UnsafeCode,
     /// `storage = ...` with the span of its value; `None` lets typekin
     /// choose.
     pub(crate) storage: Option<(Storage, Span)>,
@@ -311,7 +439,7 @@ pub(crate) struct WrapperWide {
     /// `round = ...` with the span of its value; `None` is the default,
     /// `half_away`.
     pub(crate) round: Option<(Round, Span)>,
-    /// `rt_path = PATH`: where `with = rt` finds the runtime traits.
+    /// `rt_path = PATH`: where to find the runtime traits.
     pub(crate) rt_path: Option<Path>,
 }
 
@@ -328,9 +456,7 @@ impl WrapperWide {
             Key::Noun | Key::Message => {
                 return self.wording.parse_attr(attr, rest);
             }
-            Key::UnsafeCode => {
-                self.unsafe_code = Some(zz::parse_spanned_choice(rest)?);
-            }
+            Key::UnsafeCode => self.unsafe_code = rest.parse()?,
             Key::Storage => {
                 self.storage = Some(zz::parse_spanned_choice(rest)?)
             }
@@ -342,14 +468,9 @@ impl WrapperWide {
         return Ok(true);
     }
 
-    /// Whether generated code may use `unsafe`: as written, else `allow`.
-    pub(crate) fn unsafe_code(&self) -> UnsafeCode {
-        return self.unsafe_code.map_or(UnsafeCode::Allow, |(it, _)| it);
-    }
-
     /// Takes the constness, `unsafe_code`, and wording of the `outer`
     /// family this wrapper is nested in. `panic_at` stays: no outer family
-    /// has a `checked` profile; so does `error`.
+    /// has a `checked` overlay; so does `error`.
     pub(crate) fn embed(
         &mut self,
         outer: &Self,
@@ -399,7 +520,7 @@ pub(crate) struct Cfg {
     pub(crate) without_of: bool,
     /// The capabilities the wrapper's own primitive gets without being
     /// declared a friend: `Math`, `Bit` (integers), and `Rel`, as the
-    /// profiles leave them. A declared friend adds to them.
+    /// overlays leave them. A declared friend adds to them.
     pub(crate) primitive: &'static [Capability],
     root: FlagSettings<IntegralFlag>,
     /// The first explicit `with` settlement turned off, and why
@@ -414,7 +535,7 @@ pub(crate) struct Cfg {
     pub(crate) flags: IntegralFlags,
     pub(crate) non_zero: NonZeroPolicy,
     pub(crate) ty_out: Produce,
-    pub(crate) profile: Profiles,
+    pub(crate) overlay: Overlays,
     /// Every operator's slots, built after resolving friendships.
     pub(crate) slots: Slots,
     /// Set by bitflag, whose named values are `const` items built through
@@ -449,7 +570,7 @@ pub(crate) struct Cfg {
     /// The `Within` source form when validation is a generated callback,
     /// holding every value the type can hold: packed's claimed bits.
     pub(crate) source_form: Option<crate::domain::within::Form>,
-    /// The runtime this wrapper implements (`with = rt`, ADR 0038), at
+    /// The runtime this wrapper implements (ADR 0038, ADR 0041), at
     /// `rt_path` or `::typekin::rt`.
     pub(crate) rt: Option<Rt>,
 }
@@ -509,49 +630,61 @@ impl Cfg {
         rt_path: Option<Path>,
     ) -> syn::Result<()> {
         self.wide.rt_path = rt_path;
-        if rt {
-            self.flags.set(IntegralFlag::Rt, true);
-        }
+        self.flags.set(IntegralFlag::Rt, rt);
         return self.settle_rt();
     }
 
-    /// The runtime this wrapper implements (`with = rt`, ADR 0038).
-    /// `rt_path` only says where `with = rt` finds the runtime.
+    /// Resolve the runtime after flag layers or embedding have settled.
     fn settle_rt(&mut self) -> syn::Result<()> {
         let enabled = self.flags.has(IntegralFlag::Rt);
         self.rt = Rt::of(enabled, self.wide.rt_path.as_ref())?;
-        if !enabled {
-            return Ok(());
-        }
         return Ok(());
     }
 
-    /// The flag moving `table`'s forwards into the runtime's
-    /// traits: those of its flag (`core_bits`, …, `core_ascii`, `core_float`,
-    /// `float_math`), where the traits' default bodies are the inline ones
-    /// (without `checked`). Elsewhere they stay inline.
+    /// Only the nightly runtime can replace an inherent `const fn`.
+    pub(crate) fn const_runtime(&self) -> bool {
+        return self.rt.is_some() && self.konst_for(&[Konsts::Rt]);
+    }
+
+    /// `BITS` follows the always-const reads of `core_bits`.
+    pub(crate) fn inherent_bits(&self) -> bool {
+        return self.flags.has(IntegralFlag::CoreBits)
+            && !(self.rt_inline_bodies() && self.konst_for(&[Konsts::Rt]));
+    }
+
+    /// The flag granting `table`'s runtime traits. Stable const methods
+    /// also stay inherent, row by row, beside the generic impls.
     pub(crate) fn rt_forwards(
         &self,
         table: Table,
     ) -> Option<IntegralFlag> {
+        // `FloatMath: CoreFloat`. Turning off the latter must neither
+        // re-enable its API nor silently drop the former's non-const rows.
+        if table == Table::FloatMath && !self.flags.has(IntegralFlag::CoreFloat)
+        {
+            return None;
+        }
         let flag = IntegralFlag::of_table(table);
         return (self.rt_inline_bodies() && self.flags.has(flag))
             .then_some(flag);
     }
 
-    /// Whether `rt` moves the `try_into_*` conversions into the runtime's
-    /// `TryIntoPrim`: a type with `try_into` and every target, so not one
-    /// without `into_float`. They never panic, so no setting changes their
-    /// bodies.
+    /// `TryIntoPrim` needs every target, unlike bitflag value types.
+    /// Its methods remain available to generic callers in both runtime
+    /// modes; only the const runtime replaces the inherent conversions.
     pub(crate) fn rt_conversions(&self) -> bool {
-        return self.flags.has(IntegralFlag::Rt)
+        return self.rt.is_some()
             && self.flags.has(IntegralFlag::TryInto)
             && self.flags.has(IntegralFlag::IntoFloat);
     }
 
-    /// Whether `rt` moves `next`, `saturating_next`, and `checked_next`
-    /// into the runtime's `Counter`: all three, where its default bodies
-    /// are the inline ones.
+    pub(crate) fn inherent_try_into(&self) -> bool {
+        return self.flags.has(IntegralFlag::TryInto)
+            && !(self.rt_conversions() && self.konst_for(&[Konsts::Rt]));
+    }
+
+    /// Whether all three successor operations support `Counter`'s fixed
+    /// signatures. Stable const successors stay inherent as well.
     pub(crate) fn rt_counter(&self) -> bool {
         return self.rt_inline_bodies()
             && self.flags.has(IntegralFlag::FnNext)
@@ -562,8 +695,7 @@ impl Cfg {
     /// `rt` where the generated bodies are the runtime's default methods:
     /// no `checked` (at `nothing`, failures are results).
     fn rt_inline_bodies(&self) -> bool {
-        return self.flags.has(IntegralFlag::Rt)
-            && !self.wide.panic_at.fallible();
+        return self.rt.is_some() && !self.wide.panic_at.fallible();
     }
 
     /// Whether same-type `==` is a derived `PartialEq`, so that constants
@@ -701,7 +833,7 @@ impl Cfg {
     ) -> syn::Result<()> {
         let level = Level {
             flags: self.flags,
-            arithmetic: self.profile.arithmetic(),
+            arithmetic: self.overlay.arithmetic(),
             produce: &self.ty_out,
         };
         let operands = |flag, capability| {
@@ -755,7 +887,7 @@ impl Cfg {
         return self
             .root
             .flag(flag)
-            .or_else(|| self.profile.explicit_flag(flag));
+            .or_else(|| self.overlay.explicit_flag(flag));
     }
 
     /// The span of an explicit setting of `flag`, else the call site.
@@ -826,24 +958,18 @@ impl Cfg {
                 }
             }
             Kind::Float => {
-                if let Some((_, span)) = self.wide.unsafe_code {
-                    return span.fail(
-                        "float types generate no `unsafe` code; remove \
-                        `unsafe_code`",
-                    );
-                }
                 if let Some(refine) = &self.validation.refine {
                     return refine.span.fail(
                         "`refine` requires an integer type; narrow the float \
                         `domain` itself",
                     );
                 }
-                if let Some(profile) =
-                    self.profile.iter().find(|it| !it.accepts_float())
+                if let Some(overlay) =
+                    self.overlay.iter().find(|it| !it.accepts_float())
                 {
-                    return profile.span().fail(
+                    return overlay.span().fail(
                         "float types support only the int, point, and \
-                        checked profiles",
+                        checked overlays",
                     );
                 }
                 if let Some((storage, span)) = self.wide.storage
@@ -867,15 +993,20 @@ impl Cfg {
     }
 
     /// Float kind defaults, applied after the struct defaults and before
-    /// profiles. Totality flags start on and are settled after the user's
+    /// overlays. Totality flags start on and are settled after the user's
     /// flags (`apply_float_totality`).
     fn apply_float_defaults(&mut self) {
-        self.flags.clear(IntegralFlag::INT_ONLY_FLAGS);
         for &flag in IntegralFlag::FLOAT_DEFAULT_ON {
             self.flags.set(flag, true);
         }
-        self.flags
-            .set(IntegralFlag::FloatMath, self.math != MathProvider::Core);
+        let nightly = matches!(
+            self.explicit_flag(IntegralFlag::Nightly),
+            Some((true, _))
+        );
+        self.flags.set(
+            IntegralFlag::FloatMath,
+            nightly || self.math != MathProvider::Core,
+        );
     }
 
     /// `Eq`, `Ord`, `Hash`, and `_cmp` need a domain that rejects NaN. They
@@ -930,7 +1061,7 @@ impl Cfg {
         zz::reject_needless_error(
             &self.wide.error,
             rejects,
-            "a `domain`, a `valid` callback, or the `checked` profile",
+            "a `domain`, a `valid` callback, or the `checked` overlay",
         )?;
         return Ok(());
     }
@@ -1000,12 +1131,12 @@ impl Cfg {
         if self.wide.panic_at.fallible() {
             if let Some(item) = self.prove.first() {
                 return item.name.fail(
-                    "the `checked` profile validates every result and takes \
+                    "the `checked` overlay validates every result and takes \
                     no `prove`",
                 );
             }
             self.deny_flags(IntegralFlag::PROOFS, |_| {
-                return "the `checked` profile validates every result and \
+                return "the `checked` overlay validates every result and \
                     takes no closure proofs"
                     .to_string();
             });
@@ -1095,7 +1226,7 @@ impl Cfg {
     }
 
     pub(crate) fn resolve(&mut self) -> syn::Result<()> {
-        if self.profile.iter().any(Profile::checks) {
+        if self.overlay.iter().any(Overlay::checks) {
             self.wide.panic_at = PanicAt::Nothing;
         }
         self.resolve_non_zero()?;
@@ -1108,7 +1239,7 @@ impl Cfg {
 
     /// The `non_zero` storage policy: inferred from the domain unless
     /// `without = non_zero` suppresses it. Only packed requires it, after
-    /// resolution; `with = non_zero`, at the root or in a profile, is an
+    /// resolution; `with = non_zero`, at the root or in an overlay, is an
     /// error.
     fn resolve_non_zero(&mut self) -> syn::Result<()> {
         let flag = IntegralFlag::NonZero;
@@ -1117,7 +1248,7 @@ impl Cfg {
             .flag(flag)
             .into_iter()
             .chain(
-                self.profile
+                self.overlay
                     .iter()
                     .filter_map(|it| it.settings().flag(flag)),
             )
@@ -1135,8 +1266,8 @@ impl Cfg {
         return Ok(());
     }
 
-    /// The flag layers in order: defaults, kind defaults, each profile
-    /// (preset, then its settings), then the root settings.
+    /// The flag layers in order: defaults, kind defaults, each overlay
+    /// (its says, then its body), then the root settings.
     fn resolve_layers(&mut self) {
         self.flags = IntegralFlags::default();
         match self.kind {
@@ -1148,7 +1279,7 @@ impl Cfg {
             }
             Kind::Float => self.apply_float_defaults(),
         }
-        self.primitive = match self.kind {
+        let all: &'static [Capability] = match self.kind {
             Kind::Int => &[
                 Capability::Math,
                 Capability::Bit,
@@ -1159,38 +1290,35 @@ impl Cfg {
                 Capability::Rel,
             ],
         };
-        for profile in self.profile.iter() {
-            profile.apply(&mut self.flags);
-            profile.settings().apply(&mut self.flags);
-            if let Some(primitive) = profile.primitive() {
-                self.primitive = primitive;
-            }
+        self.primitive = all;
+        for overlay in self.overlay.iter() {
+            overlay.apply(&mut self.flags, &mut self.primitive, all);
         }
         self.root.apply(&mut self.flags);
     }
 
     /// What the layered flags rule out: float totality, linear ordering and
-    /// the counter API on circular profiles, a trait whose required trait
+    /// the counter API on circular overlays, a trait whose required trait
     /// is off (`REQUIRES`), `range`, and assignment under `produce`.
     fn settle_flags(&mut self) -> syn::Result<()> {
         if self.kind == Kind::Float {
+            // `int` restores the integer flag groups too; they have no
+            // float surface. Explicit requests were checked above.
+            self.flags.clear(IntegralFlag::INT_ONLY_FLAGS);
             self.apply_float_totality();
         }
 
-        if self.profile.is_circular() {
-            // Only a listed profile turns the counter API on.
-            if IntegralFlag::COUNTER.iter().any(|it| self.flags.has(*it))
-                && let Some(counter) =
-                    self.profile.turning_on(IntegralFlag::COUNTER)
-            {
-                return counter.fail(
+        if self.overlay.is_circular() {
+            if IntegralFlag::COUNTER.iter().any(|it| self.flags.has(*it)) {
+                let span = self.overlay.conflict_span(&[OverlayKind::Counter]);
+                return span.fail(
                     "the counter API steps through a linear order, which \
-                    circular profiles lack; remove this profile or the \
-                    circular one",
+                    circular overlays lack; remove `counter` or the circular \
+                    overlay",
                 );
             }
             self.deny_flags(IntegralFlag::ORDERING, |_| {
-                return "circular profiles do not support linear ordering"
+                return "circular overlays do not support linear ordering"
                     .to_string();
             });
             // No linear order to clamp into.
@@ -1201,10 +1329,6 @@ impl Cfg {
             self.flags.unmet(IntegralFlag::REQUIRES)
         {
             self.deny_flags(&[flag], |_| needs(flag, needed));
-        }
-
-        if self.profile.arithmetic() == Arithmetic::Saturating {
-            self.flags.clear(IntegralFlag::UNSATURATED);
         }
 
         self.settle_nightly()?;
@@ -1240,9 +1364,6 @@ impl Cfg {
                 );
             }
             self.math = MathProvider::Nightly;
-            if self.explicit_flag(IntegralFlag::FloatMath).is_none() {
-                self.flags.set(IntegralFlag::FloatMath, true);
-            }
         }
         if self.math == MathProvider::Core {
             self.deny_flags(&[IntegralFlag::FloatMath], |flag| {
@@ -1256,44 +1377,49 @@ impl Cfg {
         return Ok(());
     }
 
-    /// The `step` profile: `Step` (the preset flag `range`) on a linear
+    /// The `step` overlay: `Step` (the overlay-only flag `range`) on a linear
     /// integer under `with = nightly`, without callbacks, whose step cannot
     /// report failure (`Step::forward` cannot return what the `checked`
-    /// profile reports). `Maker::plan_step` checks that the domain is one
-    /// interval. Without the profile there is no `Step`.
+    /// overlay reports). `Maker::plan_step` checks that the domain is one
+    /// interval. Without the overlay there is no `Step`.
     fn settle_step(&mut self) -> syn::Result<()> {
-        let Some(span) = self.profile.step_span()
+        let Some(span) = self.overlay.step_span()
         else {
             return Ok(());
         };
         if !self.flags.has(IntegralFlag::Nightly) {
             return span.fail(
-                "the `step` profile implements the nightly `Step`; add \
+                "the `step` overlay implements the nightly `Step`; add \
                 `with = nightly`",
             );
         }
-        if self.profile.is_circular() {
-            return span.fail(
-                "the `step` profile needs linear values; circular profiles \
+        if self.overlay.is_circular() {
+            let conflict = self.overlay.conflict_span(&[OverlayKind::Step]);
+            return conflict.fail(
+                "the `step` overlay needs linear values; circular overlays \
                 wrap around",
             );
         }
         if let Some(callback) = self.validation.callbacks.first() {
             return callback.fail(
-                "the `step` profile steps through the domain, which a \
+                "the `step` overlay steps through the domain, which a \
                 `valid` callback leaves unknown",
             );
         }
-        let arithmetic = self.profile.arithmetic();
+        let arithmetic = self.overlay.arithmetic();
         let fails = match arithmetic {
             Arithmetic::Checked | Arithmetic::Primitive => true,
             Arithmetic::Saturating => false,
             Arithmetic::PrimitiveWrapping => self.validation.has_validation(),
         };
         if fails && self.wide.panic_at.fallible() {
-            return span.fail(
-                "the `step` profile cannot report failure; the `checked` \
-                profile reports a step past the domain or the type, which \
+            let conflict = self.overlay.conflict_span(&[
+                OverlayKind::Step,
+                OverlayKind::Checked,
+            ]);
+            return conflict.fail(
+                "the `step` overlay cannot report failure; the `checked` \
+                overlay reports a step past the domain or the type, which \
                 `Step::forward` cannot return",
             );
         }
@@ -1301,27 +1427,27 @@ impl Cfg {
         return Ok(());
     }
 
-    /// What the `checked` profile rules out: assignment operators, which
+    /// What the `checked` overlay rules out: assignment operators, which
     /// cannot report failure, `float_math`, and the panicking
     /// `default_or_panic`.
     fn settle_panic_at(&mut self) {
         self.deny_flags(&[IntegralFlag::FloatMath], |flag| {
             return format!(
                 "{} returns `Self` from results it would have to panic on; \
-                the `checked` profile leaves it out",
+                the `checked` overlay leaves it out",
                 flag.name(),
             );
         });
         self.deny_flags(&[IntegralFlag::DefaultOrPanic], |flag| {
             return format!(
                 "{} panics when validation rejects the default, which the \
-                `checked` profile rules out",
+                `checked` overlay rules out",
                 flag.name(),
             );
         });
         self.deny_flags(&[IntegralFlag::Assign], |flag| {
             return format!(
-                "{} cannot report failure; the `checked` profile removes \
+                "{} cannot report failure; the `checked` overlay removes \
                 assignment operators",
                 flag.name(),
             );
@@ -1445,7 +1571,7 @@ impl Cfg {
                     self.prove = zz::one_or_list::<ProveItem>(rest)?.collect();
                 }
                 Key::Produce => self.ty_out = rest.parse()?,
-                Key::Profile => self.profile = rest.parse()?,
+                Key::Overlay => self.overlay = rest.parse()?,
                 _ => return Ok(false),
             };
 
@@ -1454,11 +1580,11 @@ impl Cfg {
     }
 
     #[cfg(test)]
-    pub(crate) fn parse_with_profile(
+    pub(crate) fn parse_with_overlay(
         input: ParseStream,
-        profile: ProfileKind,
+        overlay: OverlayKind,
     ) -> syn::Result<Self> {
-        return Self::parse_kind_with_profile(input, profile, Kind::Int);
+        return Self::parse_kind_with_overlay(input, overlay, Kind::Int);
     }
 
     /// `#[typekin::float]` configuration: the kind is fixed before any
@@ -1474,18 +1600,18 @@ impl Cfg {
         return Ok(this);
     }
 
-    pub(crate) fn parse_kind_with_profile(
+    pub(crate) fn parse_kind_with_overlay(
         input: ParseStream,
-        profile: ProfileKind,
+        overlay: OverlayKind,
         kind: Kind,
     ) -> syn::Result<Self> {
         let mut this = Self {
-            profile: Profiles::one(Profile::from_name(profile)),
+            overlay: Overlays::one(Overlay::from_name(overlay)),
             kind,
             ..Default::default()
         };
         this.written = Written::of(input);
-        this.parse_attrs(input, Site::FixedProfile)?;
+        this.parse_attrs(input, Site::FixedOverlay)?;
         this.resolve()?;
         return Ok(this);
     }

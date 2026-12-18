@@ -39,7 +39,7 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::forward::OptionHelpers;
-use crate::integral::profile::Slot;
+use crate::integral::overlay::Slot;
 use crate::integral::proof::{
     Enumeration,
     ProofMemo,
@@ -53,6 +53,7 @@ use crate::integral::within::WithinProof;
 use crate::zmachinery::rt::base::{
     Conversions,
     DomainConsts,
+    Rt,
 };
 use crate::zmachinery::zz_carrier::{
     Carrier,
@@ -116,9 +117,7 @@ const UNSUPPORTED_FLOATS: [&str; 2] = [
 ];
 
 /// What an integral item may write itself, with the flag of typekin's own.
-const ITEM_ATTRS: [(ItemAttr, IntegralFlag); 8] = [
-    (ItemAttr::Derive(StdTrait::Clone), IntegralFlag::Clone),
-    (ItemAttr::Derive(StdTrait::Copy), IntegralFlag::Copy),
+const ITEM_ATTRS: [(ItemAttr, IntegralFlag); 6] = [
     (ItemAttr::Derive(StdTrait::Debug), IntegralFlag::Debug),
     (ItemAttr::Derive(StdTrait::Eq), IntegralFlag::Eq),
     (ItemAttr::Derive(StdTrait::Hash), IntegralFlag::Hash),
@@ -164,6 +163,13 @@ pub(crate) fn ekran(
             envelope.declared(),
             &attr.lit,
             &attr.messages(&item.ident, raw),
+            Rt::proof(
+                attr.rt.as_ref(),
+                match raw {
+                    Num::Int(_) => "IntKin",
+                    Num::Float(_) => "FloatKin",
+                },
+            ),
         )?),
         false => None,
     };
@@ -172,22 +178,13 @@ pub(crate) fn ekran(
         &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
         &attr.storage_comparisons(),
     );
-    let (impl_generics, where_clause) = target.impl_header(&[], &[]);
-    let target_ty = target.ty();
     let manual_copy_clone = manual_copy_clone(&attr, &target);
     let markers = &target.const_markers;
     let const_markers = quote! { #(#markers)* };
 
     let maker = Maker::new_target(target, attr, storage)?;
     let carrier = maker.ekran_carrier();
-    let lit_guard = lit.as_ref().map(|lit| {
-        return lit.guard(
-            &impl_generics,
-            maker.carrier.ty(),
-            &target_ty,
-            &where_clause,
-        );
-    });
+    let lit_guard = lit.as_ref().map(|lit| lit.guard());
     item.attrs.extend(maker.type_docs());
     let beside = envelope.beside();
     let errors = maker.ekran_errors(&beside);
@@ -226,12 +223,10 @@ fn declaration_attributes(
 ) -> TokenStream {
     let repr = repr_transparent();
     let derived = cfg.derives_copy_clone(target.has_generics());
-    let derive_copy: Option<TokenStream> = (cfg.flags.has(IntegralFlag::Copy)
-        && derived)
-        .then(|| derive_attr(quote! { ::core::marker::Copy }));
-    let derive_clone: Option<TokenStream> =
-        (cfg.flags.has(IntegralFlag::Clone) && derived)
-            .then(|| cfg.wide.konst.derive(quote! { ::core::clone::Clone }));
+    let derive_copy =
+        derived.then(|| derive_attr(quote! { ::core::marker::Copy }));
+    let derive_clone =
+        derived.then(|| cfg.wide.konst.derive(quote! { ::core::clone::Clone }));
     let comparisons = cfg.derive_comparisons(target.has_generics());
     return quote! { #repr #derive_copy #derive_clone #comparisons };
 }
@@ -372,40 +367,34 @@ fn manual_copy_clone(
     cfg: &Cfg,
     target: &IntegralTarget,
 ) -> TokenStream {
+    if cfg.derives_copy_clone(target.has_generics()) {
+        return TokenStream::new();
+    }
     let (impl_generics, where_clause) = target.impl_header(&[], &[]);
     let target_ty = target.ty();
-    let manual = !cfg.derives_copy_clone(target.has_generics());
     // Outside the lint scope, so they carry its lints themselves.
     let allows = lint_allows(NUMERIC_LINTS);
-    let manual_copy =
-        (cfg.flags.has(IntegralFlag::Copy) && manual).then(|| {
-            quote! {
-                #allows
-                impl #impl_generics ::core::marker::Copy for #target_ty
-                #where_clause
-                {}
+    let konst = Konst::konst(matches!(cfg.wide.konst, Konst::Nightly));
+    let value = target.construct_storage(quote! { self.0 });
+    // A derive would bound the generic parameters by `Clone`; clippy
+    // still asks for one whenever they are `Copy`.
+    return quote! {
+        #allows
+        impl #impl_generics ::core::marker::Copy for #target_ty
+        #where_clause
+        {}
+
+        #allows
+        #[allow(clippy::expl_impl_clone_on_copy)]
+        #konst impl #impl_generics ::core::clone::Clone for #target_ty
+        #where_clause
+        {
+            #[inline(always)]
+            fn clone(&self) -> Self {
+                return #value;
             }
-        });
-    let manual_clone =
-        (cfg.flags.has(IntegralFlag::Clone) && manual).then(|| {
-            let konst = Konst::konst(matches!(cfg.wide.konst, Konst::Nightly));
-            let value = target.construct_storage(quote! { self.0 });
-            // A derive would bound the generic parameters by `Clone`; clippy
-            // still asks for one whenever they are `Copy`.
-            quote! {
-                #allows
-                #[allow(clippy::expl_impl_clone_on_copy)]
-                #konst impl #impl_generics ::core::clone::Clone for #target_ty
-                #where_clause
-                {
-                    #[inline(always)]
-                    fn clone(&self) -> Self {
-                        return #value;
-                    }
-                }
-            }
-        });
-    return quote! { #manual_copy #manual_clone };
+        }
+    };
 }
 
 /// The integral core of a type another family declares (a bitflag value
@@ -833,7 +822,7 @@ impl syn::visit_mut::VisitMut for TargetSelf {
 }
 
 /// The integral friend protocol's trait names and conversion, from the names
-/// table; under `with = rt` the runtime's traits, under the token.
+/// table; in either runtime mode the runtime's traits, under the token.
 pub(crate) struct FriendTraits {
     seal: Ident,
     make: Ident,
@@ -846,7 +835,7 @@ pub(crate) struct FriendTraits {
     arguments: TokenStream,
     /// `<T as Seal…>::conv_…` or `Seal…::conv_…`.
     conversion_path: TokenStream,
-    /// The runtime's traits (`with = rt`), and the target they name.
+    /// The runtime's traits, and the target they name.
     runtime: Option<(RuntimeProtocol, TokenStream)>,
 }
 
@@ -898,7 +887,7 @@ impl FriendTraits {
         return &self.seal;
     }
 
-    /// The runtime protocol under `with = rt`.
+    /// The runtime protocol unless `without = rt`.
     pub(crate) fn runtime(&self) -> Option<&RuntimeProtocol> {
         return self.runtime.as_ref().map(|(it, _)| it);
     }
@@ -1096,7 +1085,7 @@ pub(crate) struct Maker {
     /// `None` where no slot saturates or there is no domain.
     pub(crate) saturation: Option<[(Int, Int); Width::COUNT]>,
     /// The hull `Step` stops at at each pointer width; `None` without the
-    /// `step` profile or without a domain.
+    /// `step` overlay or without a domain.
     pub(crate) step_hulls: Option<[(Int, Int); Width::COUNT]>,
     /// The closure proofs already run.
     pub(crate) proofs: ProofMemo,
@@ -1104,7 +1093,7 @@ pub(crate) struct Maker {
     pub(crate) plans: crate::integral::compute::PlanMemo,
     /// The `prove` entries rustc proves by enumeration.
     pub(crate) enumerations: Vec<Enumeration>,
-    /// The carrier and its handle (ADR 0026).
+    /// The carrier of private helpers (ADR 0026).
     pub(crate) carrier: Carrier,
 }
 
@@ -1119,7 +1108,6 @@ impl Maker {
         let ctx = Ctx::new(&target, cfg, &storage, el);
         let carrier = Carrier::new(
             ctx.names.get(IntegralName::Items),
-            ctx.names.get(IntegralName::Handle),
             target.ident.clone(),
             target.external_generics(),
         );
@@ -1672,18 +1660,15 @@ impl Maker {
     }
 
     /// The inherent items: the `core` constants and forwards in their impl
-    /// blocks, the block of the rest of the API and the handle, the
-    /// carrier's published and private items, and the bit-access block.
+    /// blocks, the rest of the API, private helpers, and bit access.
     fn ekran_items(
         &self,
-        domain_consts: Option<&DomainConsts>,
         try_make_friend: TokenStream,
         mut helpers: OptionHelpers,
         impls: &mut TokenStream,
     ) -> syn::Result<TokenStream> {
         let core_bits = self.make_core_bits();
         let forwards = self.make_forwards(&mut helpers, impls);
-        let domain_consts = self.make_domain_consts(domain_consts);
         let first = self.make_first()?;
         let make_clamped = self.make_make_clamped();
         let from_f64_clamped = self.make_from_f64_clamped();
@@ -1697,13 +1682,11 @@ impl Maker {
             self.make_fn_conv_try_into_lossless(),
             self.make_fn_conv_try_into_lossy(),
             self.make_precedes(),
-            domain_consts,
             first,
             self.make_counter(),
             make_clamped,
             from_f64_clamped,
             self.make_fn_make_try(),
-            self.carrier.handle(),
         ];
         let private = [
             self.make_is_valid(),
@@ -1715,7 +1698,6 @@ impl Maker {
             self.make_rescaled(),
             self.make_typekin_friends(),
             self.make_within_proofs(),
-            self.make_within_check(),
             self.make_refine_proof(),
             self.make_closure_proofs(),
             self.make_rescale_hulls(),
@@ -1726,9 +1708,8 @@ impl Maker {
         let ty = &self.ctx.ty;
         let impl_generics = &self.ctx.impl_generics;
         let where_clause = &self.ctx.where_clause;
-        let published = self.make_within_source();
         let private = self.carrier.body(quote! { #(#private)* });
-        let carrier = self.carrier.items(quote! { #published #private });
+        let carrier = self.carrier.items(private);
         return Ok(quote! {
             #core_bits
             #forwards
@@ -1756,6 +1737,10 @@ impl Maker {
         helpers: &mut OptionHelpers,
     ) -> TokenStream {
         return [
+            match self.num {
+                Num::Int(_) => self.make_within_source(domain_consts),
+                Num::Float(_) => self.make_float_source(domain_consts),
+            },
             self.make_as_ref(),
             self.make_from_str(),
             self.make_serde(),
@@ -1775,7 +1760,6 @@ impl Maker {
             self.make_fmt_exp(),
             self.make_iterator_folds(),
             self.make_rt(),
-            self.make_rt_bounded(domain_consts),
             self.make_rt_forwards(helpers),
             self.make_rt_counter(),
         ]
@@ -1799,19 +1783,14 @@ impl Maker {
         visibility: &Visibility,
     ) -> syn::Result<TokenStream> {
         self.check_prove()?;
-        let domain_consts = self.domain_consts()?;
+        let domain_consts = self.domain_consts();
         let declarations = self.ekran_declarations();
         let (protocol, try_make_friend) = self.ekran_friendship(visibility);
         // Emit the impl bodies first: their proof overrides can call either
         // Option helper. Keep the helper definitions on the carrier.
         let mut helpers = OptionHelpers::default();
         let mut impls = self.ekran_impls(domain_consts.as_ref(), &mut helpers);
-        let items = self.ekran_items(
-            domain_consts.as_ref(),
-            try_make_friend,
-            helpers,
-            &mut impls,
-        )?;
+        let items = self.ekran_items(try_make_friend, helpers, &mut impls)?;
 
         return Ok(quote! {
             #declarations

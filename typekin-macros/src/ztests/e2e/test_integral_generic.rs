@@ -2,6 +2,8 @@
 
 use core::marker::PhantomData;
 
+use typekin::prelude::*;
+
 use crate::fx_integral_generic::{
     Checked,
     *,
@@ -91,7 +93,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_preserves_generic_arithmetic() {
+    fn wrapping_overlay_preserves_generic_arithmetic() {
         let maximum = Wrapped::<NotTraits>::make(u8::MAX);
         let one = Wrapped::<NotTraits>::make(1);
         let result = maximum + one;
@@ -102,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_lends_its_raw_value() {
+    fn wrapping_overlay_lends_its_raw_value() {
         let raw = 7;
         let value = Wrapped::<NotTraits>::make(raw);
 

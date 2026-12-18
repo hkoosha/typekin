@@ -3,10 +3,10 @@ use crate::*;
 #[typekin::integral(konst = none)]
 pub struct Signed(i32);
 
-#[typekin::integral(konst = none, profile = sequential)]
+#[typekin::integral(konst = none, overlay = sequential)]
 pub struct Checked(i32);
 
-#[typekin::integral(konst = none, profile = circular)]
+#[typekin::integral(konst = none, overlay = circular)]
 pub struct Turn(i8);
 
 #[typekin::integral(konst = none, domain = 0..=10)]

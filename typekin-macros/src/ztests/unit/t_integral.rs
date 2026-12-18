@@ -12,7 +12,7 @@ mod tests {
         ekran,
         ekran_with,
     };
-    use crate::integral::profile::ProfileKind;
+    use crate::integral::overlay::OverlayKind;
     use crate::integral::storage::StoragePlan;
     use crate::zmachinery::zz_lib::{
         Konst,
@@ -77,12 +77,12 @@ mod tests {
         return expansion.unwrap().to_string();
     }
 
-    fn profile_config(
-        profile: ProfileKind,
+    fn overlay_config(
+        overlay: OverlayKind,
         input: &str,
     ) -> syn::Result<Cfg> {
         let parser = |input: syn::parse::ParseStream| {
-            return Cfg::parse_with_profile(input, profile);
+            return Cfg::parse_with_overlay(input, overlay);
         };
 
         return parser.parse_str(input);
@@ -102,74 +102,74 @@ mod tests {
     }
 
     #[test]
-    fn fixed_profile_parser_rejects_profile_override() {
-        let input = "konst = none, profile = wrapping";
-        let this = profile_config(ProfileKind::Delta, input);
+    fn fixed_overlay_parser_rejects_overlay_override() {
+        let input = "konst = none, overlay = wrapping";
+        let this = overlay_config(OverlayKind::Delta, input);
         let error = this.unwrap_err();
 
-        assert_eq!(error.to_string(), "profile is selected by this macro");
+        assert_eq!(error.to_string(), "overlay is selected by this macro");
         assert_eq!(error.span().start().line, 1, "{input}");
         assert_eq!(
             error.span().start().column,
-            input.find("profile").unwrap(),
+            input.find("overlay").unwrap(),
             "{input}",
         );
     }
 
     #[test]
-    fn circular_profile_parser_treats_precedes_as_unknown() {
+    fn circular_overlay_parser_treats_precedes_as_unknown() {
         let input = "precedes = true";
-        let this = profile_config(ProfileKind::Circular, input);
+        let this = overlay_config(OverlayKind::Circular, input);
         let error = this.unwrap_err();
 
         assert_eq!(error.to_string(), "unknown attribute");
     }
 
     #[test]
-    fn nominal_profile_rejects_a_float_field() {
+    fn nominal_overlay_rejects_a_float_field() {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
         assert!(tokens.is_ok(), "{source}");
-        let this = crate::profile_kind(ProfileKind::Nominal, &tokens.unwrap());
+        let this = crate::overlay_kind(OverlayKind::Nominal, &tokens.unwrap());
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "the nominal profile requires an integer value field",
+            "the nominal overlay requires an integer value field",
         );
     }
 
     #[test]
-    fn counter_profile_rejects_a_float_field() {
+    fn counter_overlay_rejects_a_float_field() {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
         assert!(tokens.is_ok(), "{source}");
-        let this = crate::profile_kind(ProfileKind::Counter, &tokens.unwrap());
+        let this = crate::overlay_kind(OverlayKind::Counter, &tokens.unwrap());
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "the counter profile requires an integer value field",
+            "the counter overlay requires an integer value field",
         );
     }
 
     #[test]
-    fn limit_profile_rejects_a_float_field() {
+    fn limit_overlay_rejects_a_float_field() {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
         assert!(tokens.is_ok(), "{source}");
-        let this = crate::profile_kind(ProfileKind::Limit, &tokens.unwrap());
+        let this = crate::overlay_kind(OverlayKind::Limit, &tokens.unwrap());
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "the limit profile requires an integer value field",
+            "the limit overlay requires an integer value field",
         );
     }
 
     #[test]
     fn counter_rejects_a_callback_at_the_callback() {
-        let input = "profile = counter, valid = is_odd";
+        let input = "overlay = counter, valid = is_odd";
         let config = parse_test_config(input);
         let item = syn::parse_str::<syn::ItemStruct>("struct Odd(u8);");
         assert!(item.is_ok(), "{input}");
@@ -190,8 +190,7 @@ mod tests {
 
     #[test]
     fn counter_rejects_an_opaque_domain_at_the_domain() {
-        let input = "profile = counter, without = domain_consts, \
-            domain = count_ones in {3}";
+        let input = "overlay = counter, domain = count_ones in {3}";
         let config = parse_test_config(input);
         let item = syn::parse_str::<syn::ItemStruct>("struct Three(u16);");
         assert!(item.is_ok(), "{input}");
@@ -211,62 +210,20 @@ mod tests {
     }
 
     #[test]
-    fn domain_consts_reject_a_callback_at_the_flag() {
-        let input = "domain = 1..=9, valid = is_odd, with = domain_consts";
-        let error = item_failure(input, "struct Odd(u8);");
+    fn domain_constants_are_not_a_flag() {
+        for input in [
+            "with = domain_consts",
+            "without = domain_consts",
+        ] {
+            let error = syn::parse_str::<Cfg>(input).unwrap_err();
 
-        assert_eq!(
-            error.to_string(),
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but `valid = is_odd` is opaque; replace \
-            `with = domain_consts` by `without = domain_consts`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("domain_consts").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_an_opaque_domain_at_the_flag() {
-        let input = "with = domain_consts, domain = count_ones in {3}";
-        let error = item_failure(input, "struct Three(u16);");
-
-        assert_eq!(
-            error.to_string(),
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain uses `count_ones`; replace \
-            `with = domain_consts` by `without = domain_consts`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("domain_consts").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn domain_consts_opt_out_accepts_callbacks() {
-        let input = "domain = 1..=9, valid = is_odd, without = domain_consts";
-        let expansion = item_expansion(input, "struct Odd(u8);").to_string();
-
-        assert!(!expansion.contains("pub const DOMAIN"), "{expansion}");
-        assert!(!expansion.contains("pub const MIN"), "{expansion}");
-    }
-
-    #[test]
-    fn domain_consts_max_follows_each_pointer_width() {
-        let input = "domain = 1..=4_294_967_296, without = non_zero";
-        let expansion = item_expansion(input, "struct Big(usize);").to_string();
-        let narrow = "# [cfg (any (target_pointer_width = \"16\" , \
-            target_pointer_width = \"32\"))] pub const MAX : Self = Self \
-            (:: core :: primitive :: usize :: MAX) ;";
-        let wide = "# [cfg (target_pointer_width = \"64\")] pub const MAX : \
-            Self = Self (4294967296) ;";
-
-        assert!(expansion.contains(narrow), "{expansion}");
-        assert!(expansion.contains(wide), "{expansion}");
+            assert_eq!(error.to_string(), "unknown flag", "{input}");
+            assert_eq!(
+                error.span().start().column,
+                input.find("domain_consts").unwrap(),
+                "{input}",
+            );
+        }
     }
 
     #[test]
@@ -324,8 +281,8 @@ mod tests {
     }
 
     #[test]
-    fn rejects_with_non_zero_in_a_profile() {
-        let input = "without = non_zero, profile = int { with = non_zero }";
+    fn rejects_with_non_zero_in_an_overlay() {
+        let input = "without = non_zero, overlay = int { with = non_zero }";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
         let error = this.err().unwrap();
@@ -662,6 +619,18 @@ mod tests {
     }
 
     #[test]
+    fn no_unsafe_switch_controls_even_explicit_allow() {
+        let input = "domain = 1..=1000, unsafe_code = allow";
+        let source = "struct Count(u32);";
+        let expansion = item_expansion(input, source);
+        let blocks = unsafe_blocks(expansion);
+
+        // The ordinary build uses unchecked reads and writes and vouches
+        // for the domain. The certification build must remove every block.
+        assert_eq!(blocks == 0, cfg!(typekin_no_unsafe), "{input}");
+    }
+
+    #[test]
     fn default_non_zero_storage_borrows_by_a_pointer_cast() {
         let input = "domain = 1.., with = as_ref";
         let source = "struct Code(u32);";
@@ -689,13 +658,14 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_step_calls_no_unsafe_code_beside_the_voucher() {
-        let input = "profile = [wrapping {}, step], with = nightly";
+    fn wrapping_step_calls_no_unsafe_code_beside_vouching() {
+        let input = "overlay = [wrapping {}, step], with = nightly";
         let source = "struct Code(u8);";
         let expansion = item_expansion(input, source);
 
-        // The one block mints the type's voucher (U8).
-        assert_eq!(unsafe_blocks(expansion), 1, "{input}");
+        // Only vouching for the published domain (U8) needs a block.
+        let expected = usize::from(!cfg!(typekin_no_unsafe));
+        assert_eq!(unsafe_blocks(expansion), expected, "{input}");
     }
 
     #[test]
@@ -797,7 +767,7 @@ mod tests {
 
     #[test]
     fn domain_doc_preserves_holes_under_checked() {
-        let input = "profile = checked, domain = 1..=1000 & !{5}";
+        let input = "overlay = checked, domain = 1..=1000 & !{5}";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -820,7 +790,7 @@ mod tests {
 
     #[test]
     fn domain_doc_names_the_callbacks() {
-        let input = "domain = 1.., valid = is_even, without = domain_consts";
+        let input = "domain = 1.., valid = is_even";
         let source = "struct Code(u32);";
         let expansion = item_expansion(input, source).to_string();
 
@@ -1102,8 +1072,8 @@ mod tests {
     }
 
     #[test]
-    fn bare_profiles_require_separators() {
-        let input = "profile = [circular point]";
+    fn bare_overlays_require_separators() {
+        let input = "overlay = [circular point]";
         let this = syn::parse_str::<Cfg>(input);
         let error = this.unwrap_err();
 
@@ -1111,9 +1081,9 @@ mod tests {
     }
 
     #[test]
-    fn point_profile_preserves_circular_ordering_restriction() {
+    fn point_overlay_preserves_circular_ordering_restriction() {
         let input = "
-            profile = [circular {}, point {}],
+            overlay = [circular {}, point {}],
             with = ord
         ";
         let this = syn::parse_str::<Cfg>(input);
@@ -1124,7 +1094,7 @@ mod tests {
 
     #[test]
     fn wrapping_arithmetic_uses_wrapping_methods_at_runtime() {
-        let input = "konst = none, profile = wrapping";
+        let input = "without = rt, konst = none, overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
@@ -1135,7 +1105,7 @@ mod tests {
 
     #[test]
     fn const_wrapping_arithmetic_uses_wrapping_methods() {
-        let input = "konst = nightly, profile = wrapping";
+        let input = "without = rt, konst = nightly, overlay = wrapping";
         let expansion = expansion_of(input);
 
         assert!(
@@ -1177,13 +1147,13 @@ mod tests {
 
     #[test]
     fn rejects_assignment_when_operations_report_failure() {
-        let input = "konst = none, profile = checked, with = assign";
+        let input = "konst = none, overlay = checked, with = assign";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "assign cannot report failure; the `checked` profile removes assignment operators",
+            "assign cannot report failure; the `checked` overlay removes assignment operators",
         );
     }
 
@@ -1202,7 +1172,7 @@ mod tests {
     }
 
     #[test]
-    fn nested_integral_configuration_uses_profile_parser() {
+    fn nested_integral_configuration_uses_overlay_parser() {
         struct Nested(Cfg);
 
         impl syn::parse::Parse for Nested {
@@ -1213,22 +1183,22 @@ mod tests {
             }
         }
 
-        let input = "profile = circular { with = core_bits }";
+        let input = "overlay = circular { with = core_bits }";
         let this = syn::parse_str::<Nested>(input);
         assert!(this.is_ok(), "{input}");
         let config = this.unwrap().0;
 
-        assert!(config.profile.is_circular());
-        assert!(config.profile.emits_precedes());
+        assert!(config.overlay.is_circular());
+        assert!(config.overlay.emits_precedes());
     }
 
     #[test]
-    fn rejects_unknown_profile() {
-        let input = "profile = affine {}";
+    fn rejects_unknown_overlay() {
+        let input = "overlay = affine {}";
         let error = syn::parse_str::<Cfg>(input)
-            .expect_err("unknown profiles should be rejected");
+            .expect_err("unknown overlays should be rejected");
 
-        assert_eq!(error.to_string(), "unknown profile");
+        assert_eq!(error.to_string(), "unknown overlay");
     }
 
     #[test]
@@ -1294,9 +1264,9 @@ mod tests {
     }
 
     #[test]
-    fn rejects_linear_ordering_in_circular_profile() {
+    fn rejects_linear_ordering_in_circular_overlay() {
         let input = "
-            profile = circular {},
+            overlay = circular {},
             with = [ord]
         ";
         let error = syn::parse_str::<Cfg>(input)
@@ -1304,7 +1274,7 @@ mod tests {
 
         assert_eq!(
             error.to_string(),
-            "circular profiles do not support linear ordering",
+            "circular overlays do not support linear ordering",
         );
     }
 
@@ -1318,6 +1288,23 @@ mod tests {
         assert_eq!(
             error.span().start().column,
             input.find("ord").unwrap(),
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn rejects_partial_ord_without_partial_eq() {
+        let input = "with = partial_ord, without = partial_eq";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "`partial_ord` needs `partial_eq`; remove both",
+        );
+        assert_eq!(
+            error.span().start().column,
+            input.find("partial_ord").unwrap(),
             "{input}",
         );
     }
@@ -1351,30 +1338,30 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_counter_profile_that_a_circular_one_clears() {
-        let input = "profile = [counter, circular]";
+    fn rejects_counter_with_circular_arithmetic_at_the_later_overlay() {
+        let input = "overlay = [counter, circular]";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
         assert_eq!(
             error.to_string(),
             "the counter API steps through a linear order, which circular \
-            profiles lack; remove this profile or the circular one",
+            overlays lack; remove `counter` or the circular overlay",
         );
         assert_eq!(
             error.span().start().column,
-            input.find("counter").unwrap(),
+            input.find("circular").unwrap(),
             "{input}",
         );
     }
 
     #[test]
-    fn rejects_a_repeated_profile() {
-        let input = "profile = [checked, sequential, checked]";
+    fn rejects_a_repeated_overlay() {
+        let input = "overlay = [checked, sequential, checked]";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
-        assert_eq!(error.to_string(), "duplicated profile");
+        assert_eq!(error.to_string(), "duplicated overlay");
         assert_eq!(
             error.span().start().column,
             input.rfind("checked").unwrap(),
@@ -1451,7 +1438,7 @@ mod tests {
 
     #[test]
     fn reports_ord_without_partial_ord_at_the_request() {
-        let input = "profile = nominal, with = ord";
+        let input = "overlay = nominal, with = ord";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
 
@@ -1464,15 +1451,15 @@ mod tests {
     }
 
     #[test]
-    fn step_profile_needs_with_nightly() {
-        let input = "profile = step";
+    fn step_overlay_needs_with_nightly() {
+        let input = "overlay = step";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "the `step` profile implements the nightly `Step`; add \
+            "the `step` overlay implements the nightly `Step`; add \
             `with = nightly`",
         );
         assert_eq!(
@@ -1483,34 +1470,33 @@ mod tests {
     }
 
     #[test]
-    fn step_profile_rejects_circular_profiles() {
-        let input = "profile = [circular, step], with = nightly";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_err(), "{input}");
-        let error = this.unwrap_err();
+    fn rejects_circular_steps_at_the_later_overlay() {
+        for (input, at) in [
+            ("overlay = [circular, step], with = nightly", "step"),
+            ("overlay = [step, delta, point], with = nightly", "delta"),
+        ] {
+            let parsed = syn::parse_str::<Cfg>(input);
+            let error = parsed.unwrap_err();
 
-        assert_eq!(
-            error.to_string(),
-            "the `step` profile needs linear values; circular profiles wrap \
-            around",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("step").unwrap(),
-            "{input}",
-        );
+            assert_eq!(
+                error.to_string(),
+                "the `step` overlay needs linear values; circular overlays \
+                wrap around",
+                "{input}",
+            );
+            assert_eq!(error.span().start().column, input.find(at).unwrap());
+        }
     }
-
     #[test]
-    fn step_profile_rejects_a_callback_at_the_callback() {
-        let input = "profile = step, with = nightly, valid = is_even";
+    fn step_overlay_rejects_a_callback_at_the_callback() {
+        let input = "overlay = step, with = nightly, valid = is_even";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "the `step` profile steps through the domain, which a `valid` \
+            "the `step` overlay steps through the domain, which a `valid` \
             callback leaves unknown",
         );
         assert_eq!(
@@ -1521,41 +1507,41 @@ mod tests {
     }
 
     #[test]
-    fn step_profile_rejects_a_domain_with_a_hole() {
-        let input = "profile = step, with = nightly, domain = ..10 | 20..";
+    fn step_overlay_rejects_a_domain_with_a_hole() {
+        let input = "overlay = step, with = nightly, domain = ..10 | 20..";
         let source = "struct Code(u8);";
         let error = item_failure(input, source);
 
         assert_eq!(
             error.to_string(),
-            "the `step` profile steps through a domain that is one interval \
+            "the `step` overlay steps through a domain that is one interval \
             at every pointer width, but the domain is not one interval",
         );
     }
 
     #[test]
-    fn step_profile_rejects_checked_overflow() {
-        let input = "profile = [step, checked], with = nightly";
+    fn step_overlay_rejects_checked_overflow() {
+        let input = "overlay = [step, checked], with = nightly";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "the `step` profile cannot report failure; the `checked` profile \
+            "the `step` overlay cannot report failure; the `checked` overlay \
             reports a step past the domain or the type, which \
             `Step::forward` cannot return",
         );
         assert_eq!(
             error.span().start().column,
-            input.find("step").unwrap(),
+            input.find("checked").unwrap(),
             "{input}",
         );
     }
 
     #[test]
-    fn step_profile_rejects_a_checked_wrapping_domain() {
-        let input = "profile = [wrapping, step, checked], with = nightly, \
+    fn step_overlay_rejects_a_checked_wrapping_domain() {
+        let input = "overlay = [wrapping, step, checked], with = nightly, \
             domain = 1..=100";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -1563,14 +1549,14 @@ mod tests {
         assert!(
             this.unwrap_err()
                 .to_string()
-                .starts_with("the `step` profile cannot report failure"),
+                .starts_with("the `step` overlay cannot report failure"),
             "{input}",
         );
     }
 
     #[test]
-    fn step_profile_accepts_checked_wrapping_without_a_domain() {
-        let input = "profile = [wrapping, step, checked], with = nightly";
+    fn step_overlay_accepts_checked_wrapping_without_a_domain() {
+        let input = "overlay = [wrapping, step, checked], with = nightly";
         let this = syn::parse_str::<Cfg>(input);
 
         assert!(this.is_ok(), "{input}");
@@ -1595,7 +1581,21 @@ mod tests {
     }
 
     #[test]
-    fn preset_flags_are_unknown() {
+    fn copy_and_clone_are_unknown_flags() {
+        for (input, at) in [
+            ("without = copy", "copy"),
+            ("with = clone", "clone"),
+        ] {
+            let parsed = syn::parse_str::<Cfg>(input);
+            let error = parsed.unwrap_err();
+
+            assert_eq!(error.to_string(), "unknown flag", "{input}");
+            assert_eq!(error.span().start().column, input.find(at).unwrap());
+        }
+    }
+
+    #[test]
+    fn overlay_only_flags_are_unknown() {
         let input = "with = math_add";
         let this = syn::parse_str::<Cfg>(input);
         assert!(this.is_err(), "{input}");
@@ -1629,7 +1629,7 @@ mod tests {
 
     #[test]
     fn rejects_assign_without_a_binary_operator() {
-        let input = "profile = nominal, with = assign";
+        let input = "overlay = nominal, with = assign";
         let config = parse_test_config(input);
         let item = syn::parse_str::<syn::ItemStruct>("struct Code(u32);");
         assert!(item.is_ok(), "{input}");
@@ -1650,7 +1650,7 @@ mod tests {
 
     #[test]
     fn rejects_assign_when_no_friend_can_take_the_operator() {
-        let input = "profile = point, without = self_math, with = assign";
+        let input = "overlay = point, without = self_math, with = assign";
         let source = "struct Stamp(u32);";
         let error = item_failure(input, source);
 
@@ -1713,7 +1713,7 @@ mod tests {
         assert_eq!(
             error,
             "`error = PlainError` needs something to reject: a `domain`, a \
-            `valid` callback, or the `checked` profile",
+            `valid` callback, or the `checked` overlay",
         );
     }
 
@@ -2190,7 +2190,7 @@ mod tests {
 
     #[test]
     fn track_caller_follows_what_a_body_can_do() {
-        let input = "konst = none";
+        let input = "without = rt, konst = none";
         let expansion = expansion_of(input);
         let overflowing = head_of(&expansion, "shl");
         let bitwise = head_of(&expansion, "not");
@@ -2213,7 +2213,7 @@ mod tests {
         let input = "konst = none, unsafe_code = deny, domain = 1..";
         let non_zero = item_expansion(input, source).to_string();
         let fallible = "konst = none, unsafe_code = deny, domain = 1.., \
-            profile = checked";
+            overlay = checked";
         let reporting = item_expansion(fallible, source).to_string();
         let enumerated = "konst = none, domain = 1..=10";
         let enum_storage = item_expansion(enumerated, source).to_string();
@@ -2237,7 +2237,7 @@ mod tests {
 
     #[test]
     fn primitive_left_rejects_a_primitive_without_rel_at_the_flag() {
-        let input = "profile = sequential, with = primitive_left";
+        let input = "overlay = sequential, with = primitive_left";
         let error = item_failure(input, "struct Ticket(u16);");
 
         assert_eq!(
@@ -2347,8 +2347,8 @@ mod tests {
     }
 
     #[test]
-    fn default_or_panic_rejects_the_checked_profile() {
-        let input = "konst = none, profile = checked, valid = is_small, \
+    fn default_or_panic_rejects_the_checked_overlay() {
+        let input = "konst = none, overlay = checked, valid = is_small, \
             with = default_or_panic";
         let parsed = syn::parse_str::<Cfg>(input);
         let error = parsed.unwrap_err();
@@ -2356,7 +2356,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "default_or_panic panics when validation rejects the default, \
-            which the `checked` profile rules out",
+            which the `checked` overlay rules out",
         );
     }
 
@@ -2390,7 +2390,7 @@ mod tests {
 
     #[test]
     fn saturating_rejects_holes_at_the_domain() {
-        let input = "profile = saturating, domain = 1..=10 | 20..=30";
+        let input = "overlay = saturating, domain = 1..=10 | 20..=30";
         let failure = item_failure(input, "struct Level(u8);");
 
         assert_eq!(
@@ -2403,7 +2403,7 @@ mod tests {
 
     #[test]
     fn saturating_rejects_multiples_at_the_domain() {
-        let input = "profile = saturating, domain = mul(5)";
+        let input = "overlay = saturating, domain = mul(5)";
         let failure = item_failure(input, "struct Level(u8);");
 
         assert_eq!(
@@ -2416,7 +2416,7 @@ mod tests {
 
     #[test]
     fn saturating_rejects_a_lens_at_the_domain() {
-        let input = "profile = saturating, domain = count_ones in {3}";
+        let input = "overlay = saturating, domain = count_ones in {3}";
         let failure = item_failure(input, "struct Level(u16);");
 
         assert_eq!(
@@ -2429,7 +2429,7 @@ mod tests {
 
     #[test]
     fn saturating_rejects_a_callback_at_the_callback() {
-        let input = "profile = saturating, domain = 1..=100, valid = is_odd";
+        let input = "overlay = saturating, domain = 1..=100, valid = is_odd";
         let failure = item_failure(input, "struct Level(u8);");
 
         assert_eq!(
@@ -2443,7 +2443,7 @@ mod tests {
     #[test]
     fn saturating_rejects_a_refine_with_holes_at_the_refine() {
         let input =
-            "profile = saturating, domain = 0..=100, refine = 1..=10 | 20..=30";
+            "overlay = saturating, domain = 0..=100, refine = 1..=10 | 20..=30";
         let failure = item_failure(input, "struct Level(u8);");
 
         assert_eq!(
@@ -2455,43 +2455,43 @@ mod tests {
     }
 
     #[test]
-    fn saturating_profile_rejects_a_float_field() {
+    fn saturating_overlay_rejects_a_float_field() {
         let source = "struct Ratio(f64);";
         let tokens = source.parse::<proc_macro2::TokenStream>();
         assert!(tokens.is_ok(), "{source}");
         let this =
-            crate::profile_kind(ProfileKind::Saturating, &tokens.unwrap());
+            crate::overlay_kind(OverlayKind::Saturating, &tokens.unwrap());
         let error = this.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "the saturating profile requires an integer value field",
+            "the saturating overlay requires an integer value field",
         );
     }
 
     #[test]
-    fn float_rejects_the_saturating_profile() {
+    fn float_rejects_the_saturating_overlay() {
         let failure = syn::parse::Parser::parse_str(
             Cfg::parse_float,
-            "profile = saturating",
+            "overlay = saturating",
         )
         .unwrap_err();
 
         assert_eq!(
             failure.to_string(),
-            "float types support only the int, point, and checked profiles",
+            "float types support only the int, point, and checked overlays",
         );
     }
 
     #[test]
-    fn float_rejects_the_step_profile_at_its_name() {
-        let input = "profile = step, with = nightly";
+    fn float_rejects_the_step_overlay_at_its_name() {
+        let input = "overlay = step, with = nightly";
         let failure =
             syn::parse::Parser::parse_str(Cfg::parse_float, input).unwrap_err();
 
         assert_eq!(
             failure.to_string(),
-            "float types support only the int, point, and checked profiles",
+            "float types support only the int, point, and checked overlays",
         );
         assert_eq!(
             failure.span().start().column,
@@ -2501,7 +2501,7 @@ mod tests {
     }
 }
 
-/// The storage a profile selects: the value field's type, which a consumer
+/// The storage an overlay selects: the value field's type, which a consumer
 /// cannot name, read from the unhidden expansion.
 #[cfg(test)]
 mod storage_type {
@@ -2548,16 +2548,16 @@ mod storage_type {
     }
 
     #[test]
-    fn wrapping_profile_keeps_the_primitive() {
-        let config = "konst = none, profile = wrapping {}";
+    fn wrapping_overlay_keeps_the_primitive() {
+        let config = "konst = none, overlay = wrapping {}";
         let storage = storage_of(config, "struct Sequence(u8);");
 
         assert_eq!(storage, "u8", "{config}");
     }
 
     #[test]
-    fn wrapping_profile_takes_non_zero_storage() {
-        let config = "konst = none, profile = wrapping {}, domain = 1..";
+    fn wrapping_overlay_takes_non_zero_storage() {
+        let config = "konst = none, overlay = wrapping {}, domain = 1..";
         let storage = storage_of(config, "struct Sequence(u8);");
 
         assert_eq!(storage, ":: core :: num :: NonZeroU8", "{config}");
@@ -2699,6 +2699,22 @@ mod item_attributes {
     }
 
     #[test]
+    fn rejects_copy_and_clone_derives() {
+        for name in [
+            "Clone",
+            "Copy",
+        ] {
+            let source = format!("#[derive({name})] struct Port(u16);");
+            let error = error_at(&source, name);
+            assert_eq!(
+                error,
+                format!("typekin types do not support `#[derive({name})]`"),
+                "{source}",
+            );
+        }
+    }
+
+    #[test]
     fn rejects_a_derive_of_what_typekin_generates() {
         let source = "#[derive(core::fmt::Debug)] struct Port(u16);";
         let error = error_at(source, "core");
@@ -2776,7 +2792,7 @@ mod primitive_friends {
     #[test]
     fn rejects_a_narrowing_friend_without_an_invalid_variant() {
         let config =
-            "profile = checked, error = AError, friend = _(u64) -> Make";
+            "overlay = checked, error = AError, friend = _(u64) -> Make";
         let error = error(config, "struct A(u8);");
 
         assert_eq!(

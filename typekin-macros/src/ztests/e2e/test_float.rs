@@ -11,8 +11,11 @@ use std::hash::{
     Hasher,
 };
 
+use typekin::prelude::*;
+
 use crate::fx_float::{
     Checked,
+    CoreMath,
     *,
 };
 use crate::{
@@ -507,7 +510,171 @@ mod parsing_formatting_serde {
 }
 
 #[cfg(test)]
-mod friends_constness_profiles {
+mod proofs {
+    use typekin::proof::{
+        FloatKin,
+        FloatKind,
+    };
+
+    use super::*;
+
+    #[test]
+    fn published_bounds_keep_the_f32_endpoint_open() {
+        let domain = Sample::DOMAIN;
+        let form = domain.form().unwrap();
+        let one = u64::from(1.0_f32.to_bits());
+
+        assert_eq!(domain.kind(), FloatKind::F32);
+        assert_eq!(form.intervals(), &[(0, true, one, false)]);
+        assert!(domain.admits_neg_zero());
+        assert!(domain.admits_pos_zero());
+        assert!(!domain.admits_nan());
+    }
+
+    #[test]
+    fn a_visible_field_publishes_every_raw_value() {
+        let domain = ExposedUnit::DOMAIN;
+        let raw = typekin::proof::FloatDomain::<()>::new(FloatKind::F64);
+
+        assert_eq!(domain.form(), raw.form());
+    }
+
+    #[test]
+    fn an_opaque_source_publishes_its_known_exclusions() {
+        let callback = Checked::DOMAIN;
+        let multiple = Quarters::DOMAIN;
+
+        assert!(callback.form().is_none());
+        assert!(callback.no_form().contains("is_not_one"));
+        assert!(!callback.admits_nan());
+        assert!(multiple.form().is_none());
+        assert!(multiple.no_form().contains("mul"));
+        assert!(!multiple.admits_nan());
+    }
+
+    #[test]
+    fn same_kind_and_via_widening_preserve_the_zero_sign() {
+        let raw = -0.0_f32;
+        let sample = Sample::try_make(raw);
+        assert!(sample.is_ok(), "{raw}");
+        let sample = sample.unwrap();
+
+        let same = Reading32::of(sample);
+        let widened = Reading64::of(Packet(sample));
+
+        assert_eq!(same.raw().to_bits(), raw.to_bits());
+        assert_eq!(widened.raw().to_bits(), f64::from(raw).to_bits());
+        assert!(!Reading64::DOMAIN.is_vouched());
+    }
+
+    #[test]
+    fn widening_keeps_subnormals_infinities_and_nan() {
+        for raw in [
+            f32::from_bits(1),
+            f32::NEG_INFINITY,
+            f32::INFINITY,
+        ] {
+            let sample = Small::make(raw);
+            let widened = WideSample::of(sample);
+
+            assert_eq!(widened.raw(), f64::from(raw), "{raw}");
+        }
+        const NAN: WideSample = WideSample::of(f32::NAN);
+        assert!(NAN.raw().is_nan());
+    }
+
+    #[test]
+    fn primitive_integers_convert_without_rounding() {
+        let narrow = u16::MAX;
+        let wide = i32::MIN;
+
+        let single = Reading32::of(narrow);
+        let double = WideSample::of(wide);
+
+        assert_eq!(single.raw(), f32::from(narrow), "{narrow}");
+        assert_eq!(double.raw(), f64::from(wide), "{wide}");
+    }
+
+    #[test]
+    fn residue_proof_allows_an_exact_large_integer() {
+        let raw = 33_554_430;
+        let ticks = EvenTicks::try_make(raw);
+        assert!(ticks.is_ok(), "{raw}");
+
+        let reading = Reading32::try_of(ticks.unwrap()).map(Reading32::raw);
+
+        assert_eq!(reading, Ok(33_554_430.0), "{raw}");
+    }
+
+    #[test]
+    fn checked_within_uses_a_callback_on_primitive_and_wrapper_tables() {
+        let raw = 10;
+        let digit = Digit::try_make(raw);
+        assert!(digit.is_ok(), "{raw}");
+        let byte = u8::MAX;
+
+        let source = ByteValue::of(digit.unwrap());
+        let primitive = ByteValue::of(byte);
+
+        assert_eq!(source.raw(), f32::from(raw), "{raw}");
+        assert_eq!(primitive.raw(), f32::from(byte), "{byte}");
+    }
+
+    #[test]
+    #[should_panic(expected = "Reading64: value not in 0.0..=1.0")]
+    fn within_validates_an_unvouched_float() {
+        let outside = Report(2.0);
+        let _ = Reading64::of(outside);
+    }
+
+    #[test]
+    fn typekin_validates_even_an_implied_check_for_an_unvouched_source() {
+        let outside = Report(2.0);
+
+        let reading = Selected::try_of(outside);
+
+        assert_eq!(reading.unwrap_err(), 2.0, "{outside:?}");
+    }
+
+    #[test]
+    fn via_keeps_unproven_conjuncts_and_runs_callbacks_last() {
+        for raw in [
+            0.5_f32,
+            0.375,
+            0.25,
+            0.0625,
+        ] {
+            let sample = Sample::try_make(raw);
+            assert!(sample.is_ok(), "{raw}");
+            let packet = Packet(sample.unwrap());
+
+            let value = Selected::try_of(packet).map(Selected::raw);
+
+            let expected = if raw == 0.375 {
+                Ok(f64::from(raw))
+            }
+            else {
+                Err(f64::from(raw))
+            };
+            assert_eq!(value, expected, "{raw}");
+        }
+    }
+
+    #[test]
+    fn integer_math_friend_checks_only_the_final_construction() {
+        let one = Short::make(1);
+        let four = Short::make(4);
+
+        let rejected = Measured::<()>::try_of(four);
+        let sum = Measured::<()>::of(one) + four;
+
+        assert_eq!(rejected.unwrap_err(), 4.0);
+        assert_eq!(sum.raw(), 5.0);
+    }
+}
+
+#[cfg(test)]
+mod friends_constness_overlays {
     use super::*;
 
     #[test]
@@ -1247,7 +1414,7 @@ mod nan_freeness {
 }
 
 #[cfg(test)]
-mod flags_profiles_math_friends {
+mod flags_overlays_math_friends {
     use super::*;
 
     #[test]
@@ -1263,6 +1430,11 @@ mod flags_profiles_math_friends {
     #[test]
     fn float_math_can_be_disabled() {
         crate::assert_no_method!(StdWithoutFloatMath, sqrt);
+    }
+
+    #[test]
+    fn nightly_math_defaults_do_not_override_point() {
+        crate::assert_no_method!(NightlyPoint, sqrt);
     }
 
     #[test]
@@ -1306,9 +1478,9 @@ mod flags_profiles_math_friends {
     }
 
     #[test]
-    fn int_profile_keeps_float_operations() {
-        let lhs = IntProfile::make(1.5);
-        let rhs = IntProfile::make(2.0);
+    fn int_overlay_keeps_float_operations() {
+        let lhs = IntOverlay::make(1.5);
+        let rhs = IntOverlay::make(2.0);
 
         let sum = lhs + rhs;
         let negated = -lhs;
@@ -1319,17 +1491,17 @@ mod flags_profiles_math_friends {
     }
 
     #[test]
-    fn point_profile_subtracts_points_only() {
-        let start = PointProfile::make(1.5);
-        let end = PointProfile::make(4.0);
+    fn point_overlay_subtracts_points_only() {
+        let start = PointOverlay::make(1.5);
+        let end = PointOverlay::make(4.0);
 
         let difference = end - start;
 
         assert_eq!(difference.raw(), 2.5);
-        crate::assert_not_impl!(PointProfile: core::ops::Add<PointProfile>);
-        crate::assert_not_impl!(PointProfile: core::ops::Neg);
-        crate::assert_not_impl!(PointProfile: core::iter::Sum);
-        crate::assert_no_method!(PointProfile, is_nan);
+        crate::assert_not_impl!(PointOverlay: core::ops::Add<PointOverlay>);
+        crate::assert_not_impl!(PointOverlay: core::ops::Neg);
+        crate::assert_not_impl!(PointOverlay: core::iter::Sum);
+        crate::assert_no_method!(PointOverlay, is_nan);
     }
 
     #[test]

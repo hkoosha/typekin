@@ -4,32 +4,32 @@ use typekin::rt::{
 };
 
 /// Unvalidated: `make` exists, and with it `Construct`.
-#[typekin::integral(with = rt)]
+#[typekin::integral]
 pub(crate) struct Plain(u32);
 
-#[typekin::integral(domain = 1..=1023, with = rt)]
+#[typekin::integral(domain = 1..=1023)]
 pub(crate) struct Port(u16);
 
-#[typekin::integral(domain = 1..=10, error = RetryError, with = rt)]
+#[typekin::integral(domain = 1..=10, error = RetryError)]
 pub(crate) struct Retry(u8);
 
-#[typekin::integral(domain = 1..=10, noun = "retry limit", with = rt)]
+#[typekin::integral(domain = 1..=10, noun = "retry limit")]
 pub(crate) struct RetryLimit(u8);
 
 /// Enum storage: `raw` decodes.
-#[typekin::integral(domain = ..=100, with = rt, storage = enum)]
+#[typekin::integral(domain = ..=100, storage = enum)]
 pub(crate) struct Percent(u8);
 
-#[typekin::float(domain = 0.0..=1.0, with = rt)]
+#[typekin::float(domain = 0.0..=1.0)]
 pub(crate) struct Ratio(f64);
 
-#[typekin::nominal(with = rt)]
+#[typekin::nominal]
 pub(crate) struct EchoId(u16);
 
-#[typekin::integral(with = rt)]
+#[typekin::integral]
 pub(crate) struct Tagged<T>(u32);
 
-#[typekin::integral(domain = 1..=1023)]
+#[typekin::integral(domain = 1..=1023, without = rt)]
 pub(crate) struct WithoutRt(u16);
 
 /// The runtime under another path.
@@ -37,7 +37,7 @@ pub(crate) mod kin {
     pub(crate) use typekin::rt::*;
 }
 
-#[typekin::integral(domain = 1.., with = rt, rt_path = crate::fx_rt::kin)]
+#[typekin::integral(domain = 1.., rt_path = crate::fx_rt::kin)]
 pub(crate) struct Elsewhere(u8);
 
 /// `self::` is this module's, as written, although hiding moves the

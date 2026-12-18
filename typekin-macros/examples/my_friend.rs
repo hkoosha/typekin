@@ -8,11 +8,16 @@
 
 // VALUE:   0b00000000_00000000_00000000_00000000;
 // FORMAT:  ^ID......^ ^STATE.^ ^UNUSED^ ^DATA..^
-#[typekin::integral(with = human_readable, konst = nightly, friend = [
-    id_to_header(PageId) -> [Math, Rel],
-    state_to_header(PageState) -> [Math, Rel],
-    PageData::to_header(PageData) -> [Math, Rel],
-])]
+#[typekin::integral(
+    without = rt,
+    with = human_readable,
+    konst = nightly,
+    friend = [
+        id_to_header(PageId) -> [Math, Rel],
+        state_to_header(PageState) -> [Math, Rel],
+        PageData::to_header(PageData) -> [Math, Rel],
+    ],
+)]
 struct PageHeader(u32);
 
 #[derive(Copy, Clone)]

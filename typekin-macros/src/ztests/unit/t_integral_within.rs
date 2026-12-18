@@ -4,10 +4,6 @@
 #[cfg(test)]
 mod expand {
     use syn::ItemStruct;
-    use syn::parse::{
-        Parse,
-        ParseStream,
-    };
 
     use crate::integral::cfg::Cfg;
     use crate::integral::maker::ekran;
@@ -39,21 +35,6 @@ mod expand {
         return expansion.unwrap_err().to_string();
     }
 
-    /// A float configuration, parsed for its errors.
-    struct FloatCfg;
-
-    impl Parse for FloatCfg {
-        fn parse(input: ParseStream) -> syn::Result<Self> {
-            return Cfg::parse_float(input).map(|_| Self);
-        }
-    }
-
-    pub(crate) fn float_error(config: &str) -> String {
-        let this = syn::parse_str::<FloatCfg>(config);
-        assert!(this.is_err(), "{config}");
-        return this.err().unwrap().to_string();
-    }
-
     /// The text from `start` up to the next `# [inline (always)]`.
     pub(crate) fn body_from<'a>(
         expansion: &'a str,
@@ -73,10 +54,7 @@ mod expand {
 /// One test per `Within` diagnostic typekin reports during expansion.
 #[cfg(test)]
 mod diagnostics {
-    use super::expand::{
-        error,
-        float_error,
-    };
+    use super::expand::error;
 
     #[test]
     fn explicit_conversion_is_rejected() {
@@ -107,19 +85,11 @@ mod diagnostics {
     }
 
     #[test]
-    fn float_target_is_rejected() {
-        let config = "friend = _(u8) -> Within";
-        let error = float_error(config);
-
-        assert_eq!(error, "`Within` supports integer wrappers only");
-    }
-
-    #[test]
     fn float_source_is_rejected() {
         let config = "friend = _(f32) -> Within";
         let error = error(config, "pub struct Byte(u64);");
 
-        assert_eq!(error, "`Within` supports integer sources only");
+        assert_eq!(error, "`Within` cannot convert a float to an integer");
     }
 
     #[test]
@@ -251,7 +221,8 @@ mod tokens {
 
     #[test]
     fn make_constructs_through_the_proven_constructor() {
-        let config = "domain = ..=255, friend = _(Percent) -> Within";
+        let config =
+            "without = rt, domain = ..=255, friend = _(Percent) -> Within";
         let expansion = expanded(config, "pub struct Byte(u16);");
         let start = expansion.find("impl Make for super :: Percent").unwrap();
         let rest = &expansion[start + 1..];
@@ -265,27 +236,27 @@ mod tokens {
     }
 
     #[test]
-    fn wrapper_source_emits_the_subset_check() {
+    fn wrapper_source_calls_the_shared_domain_check() {
         let config = "domain = ..=255, friend = _(Percent) -> Within";
         let expansion = expanded(config, "pub struct Byte(u16);");
 
         assert!(
-            expansion.contains("const fn within_subset"),
+            expansion.contains("proof :: within :: int_from_int"),
             "{config}: {expansion}"
         );
     }
 
     #[test]
-    fn refine_proof_emits_no_subset_check() {
+    fn refine_proof_needs_no_subset_check() {
         let config = "domain = ..=100, refine = [domain = ..=200, valid = odd]";
         let expansion = expanded(config, "pub struct Byte(u16);");
 
         assert!(
-            expansion.contains("const fn within_refute"),
+            expansion.contains("proof :: within :: refute"),
             "{config}: {expansion}"
         );
         assert!(
-            !expansion.contains("within_subset"),
+            !expansion.contains("proof :: within :: int_from_int"),
             "{config}: {expansion}"
         );
     }
@@ -350,85 +321,13 @@ mod tokens {
     }
 
     #[test]
-    fn source_publishes_its_form() {
-        let config = "domain = ..=100";
-        let expansion = expanded(config, "pub struct Percent(u8);");
-
-        assert!(
-            expansion.contains(
-                "pub const fn within_form (& self) -> :: core :: option :: \
-                Option < (:: core :: primitive :: u128 , & 'static [(:: core \
-                :: primitive :: u128 , :: core :: primitive :: bool , :: core \
-                :: primitive :: u128 , :: core :: primitive :: bool , :: core \
-                :: primitive :: u128)] ,) > { return :: core :: option :: \
-                Option :: Some ((1u128 , & [(0u128 , false , 0u128 , false , \
-                100u128)])) ; }"
-            ),
-            "{config}: {expansion}"
-        );
-    }
-
-    #[test]
     fn pointer_sized_source_publishes_a_form_per_width() {
         let config = "domain = ..=1_000 | 4_294_967_296..";
         let expansion = expanded(config, "pub struct Index(usize);");
 
         assert_eq!(
-            expansion.matches("pub const fn within_form").count(),
+            expansion.matches("const DOMAIN :").count(),
             3,
-            "{config}: {expansion}"
-        );
-    }
-
-    #[test]
-    fn opaque_source_publishes_its_reason() {
-        let config = "domain = count_ones in {3}, without = domain_consts";
-        let expansion = expanded(config, "pub struct Wide(u64);");
-
-        assert!(
-            expansion.contains(
-                "pub const fn within_no_form (& self) -> & 'static :: core :: \
-                primitive :: str { return \
-                \"the domain of Wide uses count_ones, which is opaque to \
-                subdomain proofs\" ; }"
-            ),
-            "{config}: {expansion}"
-        );
-    }
-
-    #[test]
-    fn visible_field_source_publishes_every_value() {
-        let config = "domain = ..=100";
-        let expansion = expanded(config, "pub struct Percent(pub u8);");
-
-        assert!(
-            expansion.contains(
-                "Some ((1u128 , & [(0u128 , false , 0u128 , false , 255u128)]))"
-            ),
-            "{config}: {expansion}"
-        );
-        assert!(
-            expansion.contains(
-                "within_table (& self) -> :: core :: option :: Option < \
-                [:: core :: primitive :: bool ; \
-                256] > { return :: core :: option :: Option :: Some ([true ; \
-                256]) ; }"
-            ),
-            "{config}: {expansion}"
-        );
-    }
-
-    #[test]
-    fn non_const_callback_source_publishes_no_table() {
-        let config = "konst = none, valid = is_odd";
-        let expansion = expanded(config, "pub struct Odd(u8);");
-
-        assert!(
-            expansion.contains(
-                "within_table (& self) -> :: core :: option :: Option < \
-                [:: core :: primitive :: bool ; \
-                256] > { return :: core :: option :: Option :: None ; }"
-            ),
             "{config}: {expansion}"
         );
     }
@@ -440,7 +339,6 @@ mod typekin_diagnostics {
     use super::expand::{
         error,
         expansion,
-        float_error,
     };
 
     const SOURCE: &str = "pub struct Byte(u16);";
@@ -503,14 +401,6 @@ mod typekin_diagnostics {
     }
 
     #[test]
-    fn float_friend_is_rejected() {
-        let config = "friend = typekin _(Small) -> Make";
-        let error = float_error(config);
-
-        assert_eq!(error, "`typekin` friends need an integer or text target");
-    }
-
-    #[test]
     fn conversion_path_named_typekin_is_no_marker() {
         let config = "friend = typekin::small(Small) -> Make";
         let expansion = expansion(config, SOURCE);
@@ -526,7 +416,6 @@ mod via {
     use super::expand::{
         error,
         expanded,
-        float_error,
     };
 
     const SOURCE: &str = "pub struct Byte(u16);";
@@ -613,7 +502,7 @@ mod via {
         let config = "friend = _(Reading) via f32 -> Within";
         let error = error(config, SOURCE);
 
-        assert_eq!(error, "`Within` supports integer sources only");
+        assert_eq!(error, "`Within` cannot convert a float to an integer");
     }
 
     #[test]
@@ -662,14 +551,6 @@ mod via {
     }
 
     #[test]
-    fn float_target_is_rejected() {
-        let config = "friend = _(Reading) via Percent -> Make";
-        let error = float_error(config);
-
-        assert_eq!(error, "`via` friends need an integer target");
-    }
-
-    #[test]
     fn missing_via_type_is_rejected() {
         let config = "friend = _(Reading) via -> Within";
         let error = error(config, SOURCE);
@@ -679,8 +560,8 @@ mod via {
 
     #[test]
     fn make_constructs_through_the_proven_constructor() {
-        let config =
-            "domain = ..=255, friend = _(Reading) via Percent -> Within";
+        let config = "without = rt, domain = ..=255, \
+            friend = _(Reading) via Percent -> Within";
         let expansion = expanded(config, SOURCE);
         let start = expansion.find("impl Make for super :: Reading").unwrap();
         let rest = &expansion[start + 1..];
@@ -705,23 +586,6 @@ mod via {
                 convert :: Into < super :: Percent >> :: into (self)) as :: \
                 core :: primitive :: u16"
             ),
-            "{config}: {expansion}"
-        );
-    }
-
-    #[test]
-    fn proof_reads_the_via_type() {
-        let config =
-            "domain = ..=255, friend = _(Reading) via Percent -> Within";
-        let expansion = expanded(config, SOURCE);
-
-        assert!(
-            expansion
-                .contains("< super :: Percent > :: __TYPEKIN . within_form ()"),
-            "{config}: {expansion}"
-        );
-        assert!(
-            !expansion.contains("Reading > :: __TYPEKIN"),
             "{config}: {expansion}"
         );
     }

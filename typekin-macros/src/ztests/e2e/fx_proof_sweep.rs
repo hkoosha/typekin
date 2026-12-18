@@ -9,7 +9,7 @@ pub(crate) const PROOF_SWEEP: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &[],
+    features: &["rt"],
     dependencies: "",
 };
 

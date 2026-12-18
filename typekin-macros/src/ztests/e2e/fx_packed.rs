@@ -141,7 +141,7 @@ pub(crate) struct Eleven {
 }
 
 /// `Eleven` in an 11-bit window, which its claimed bits prove.
-#[typekin::packed(repr = u16)]
+#[typekin::packed(repr = u16, konst = nightly, without = rt)]
 pub(crate) struct ElevenHolder {
     #[bits(5..16)]
     pub(crate) eleven: Eleven,
@@ -156,7 +156,7 @@ pub(crate) struct Trit(u8);
 
 /// An 8-bit record whose hull, `0..=7`, needs 3 bits, while its values,
 /// `1..=3`, need 2.
-#[typekin::packed(repr = u8)]
+#[typekin::packed(repr = u8, without = rt)]
 pub(crate) struct Slack {
     #[bits(0..3)]
     pub(crate) trit: Trit,
@@ -181,6 +181,30 @@ pub(crate) struct NonZeroRecord {
     pub(crate) id: Id,
     #[bits(0..8)]
     pub(crate) data: u8,
+}
+
+/// A one-bit signed field. Its named error must be droppable in a const
+/// getter, and its unvouched domain cannot establish `non_zero`.
+#[typekin::integral(domain = -1..=0, error = SignError, unsafe_code = deny)]
+pub(crate) struct Sign(i16);
+
+/// Proves `non_zero` and fills exactly the other 127 bits.
+#[typekin::integral(domain = 1..=0x7fff_ffff_ffff_ffff_ffff_ffff_ffff_ffff)]
+pub(crate) struct Magnitude(u128);
+
+#[typekin::packed(repr = u128, without = rt, with = non_zero)]
+pub(crate) struct WideRecord {
+    #[bit(127)]
+    pub(crate) sign: Sign,
+    #[bits(0..127)]
+    pub(crate) magnitude: Magnitude,
+}
+
+/// Reading the whole raw type must not compute `1 << 128`.
+#[typekin::packed(repr = u128)]
+pub(crate) struct Whole {
+    #[bits(0..128)]
+    pub(crate) wide: WideRecord,
 }
 
 #[typekin::packed(repr = u16, with = serde)]
@@ -238,11 +262,11 @@ pub(crate) fn hidden_secret_after(
     return (hidden.secret(), secret);
 }
 
-#[typekin::integral(konst = nightly, domain = 1..=5)]
+#[typekin::integral(konst = nightly, without = rt, domain = 1..=5)]
 pub(crate) struct NightlyLevel(u8);
 
 /// Generated traits are `const` under `konst = nightly`.
-#[typekin::packed(repr = u8, konst = nightly)]
+#[typekin::packed(repr = u8, konst = nightly, without = rt)]
 pub(crate) struct NightlyRecord {
     #[bits(0..3)]
     pub(crate) level: NightlyLevel,

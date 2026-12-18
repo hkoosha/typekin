@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "typekin",
     "typekin-macros",
+    "typekin-proof",
     "typekin-rt",
 ]
 
@@ -23,8 +24,8 @@ typekin = { version = "=0.18.0", path = "typekin" }
 # tests, and `typekin` enabling it would turn them on under
 # `--no-default-features`.
 typekin-macros = { version = "=0.18.0", path = "typekin-macros", default-features = false }
-# Without `default`: `typekin` always depends on the runtime for its
-# feature-free `proof` module, and its `rt` feature turns `traits` on.
+# Proof domains are shared across compatible versions of the facade.
+typekin-proof = { version = "0.1.0", path = "typekin-proof" }
 typekin-rt = { version = "=0.18.0", path = "typekin-rt", default-features = false }
 
 [workspace.lints.clippy]

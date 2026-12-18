@@ -11,10 +11,11 @@ use crate::integral::cfg::{
     Translation,
 };
 use crate::integral::flags::IntegralFlag;
+use crate::integral::forward::Site;
 use crate::integral::maker::Maker;
-use crate::integral::profile::{
+use crate::integral::overlay::{
     Arithmetic,
-    ProfileKind,
+    OverlayKind,
     Slot,
 };
 use crate::integral::proof::Proving;
@@ -80,9 +81,9 @@ pub(crate) enum OpRef<'a> {
     /// by `count`.
     Step(&'a Ident),
     /// `Step::forward` or `Step::backward`, by this name: the raw `start`
-    /// stepped by `count`, overflowing as the profile's arithmetic does.
+    /// stepped by `count`, overflowing as the overlay's arithmetic does.
     /// `int` follows the primitive's own (a panic under `overflow-checks`,
-    /// a wrap otherwise), the wrapping profiles wrap, `sequential` panics
+    /// a wrap otherwise), the wrapping overlays wrap, `sequential` panics
     /// with its `overflow` message, and `saturating` stops at the raw
     /// type's end (`forward`: its maximum). Where `checked` would report
     /// that overflow, `range` is rejected (`Cfg::settle`).
@@ -92,16 +93,15 @@ pub(crate) enum OpRef<'a> {
     Next { saturating: bool },
 }
 
-/// Where an operator slot's body lives (ADR 0038).
+/// Where an operator, a forward or a counter body lives (ADR 0038).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Placement {
-    /// In the wrapper's own impls: the operators do not go through the
-    /// runtime (`Maker::rt_operators`).
+    /// In the wrapper's own impls, including stable const methods whose
+    /// runtime traits remain available to generic callers.
     Inline,
     /// The runtime's default body (`{Op}Rhs`, `Unary`, `Shift`), selected
     /// by an empty marker: the body depends on nothing but the wrapper's
-    /// aspects. Saturating slots always are: they clamp into the hull
-    /// either way, and the runtime's validation of a clamped value folds.
+    /// aspects.
     RuntimeDefault,
     /// Under the runtime, an override with the inline body, per declared
     /// right-hand type: a proof (`proven`) or a removed check
@@ -118,8 +118,8 @@ pub(crate) struct SlotProofs {
     pub(crate) regular: bool,
     /// The checked form's `Self` result is valid (`checked_slot_proven`).
     pub(crate) checked: bool,
-    /// `sequential`'s overflow check is impossible on valid operands
-    /// (`has_check_free`): the body computes without it.
+    /// `sequential` drops its overflow check or `int` uses U3: the
+    /// operation cannot overflow on valid operands (`has_check_free`).
     pub(crate) check_free: bool,
 }
 
@@ -154,12 +154,19 @@ impl Maker {
         return plan;
     }
 
-    /// Where `next`, `saturating_next`, and `checked_next` live: inline
-    /// unless the runtime's `Counter` provides them (`Cfg::rt_counter`),
-    /// where a successor the domain proves valid (`next_proven`) overrides
-    /// the runtime's defaults with the inline bodies.
-    pub(crate) fn counter_placement(&self) -> Placement {
-        if !self.ctx.cfg.rt_counter() {
+    /// `Counter` can replace the inherent forms only when doing so keeps
+    /// their constness. Generic callers still get the trait, including
+    /// overrides when the domain proves a successor valid.
+    pub(crate) fn counter_placement(
+        &self,
+        site: Site,
+    ) -> Placement {
+        let cfg = &self.ctx.cfg;
+        if !cfg.rt_counter()
+            || (site == Site::Inherent
+                && !cfg.const_runtime()
+                && cfg.konst_validating(&[Konsts::Value]))
+        {
             return Placement::Inline;
         }
         if self.ctx.cfg.validation.has_validation()
@@ -188,10 +195,18 @@ impl Maker {
         let placement = if !self.rt_operators() {
             Placement::Inline
         }
-        else if slot.arithmetic == Arithmetic::Saturating {
-            Placement::RuntimeDefault
-        }
-        else if proofs.regular || proofs.checked || proofs.check_free {
+        // This includes saturation: the clamp proves the result valid.
+        // Revalidating it in the default body can leave a panic path at
+        // O1 or change multiplication's overflow branches at O2 and O3.
+        // A named reporting error likewise has a type-specific encoding:
+        // construct Invalid/Arithmetic directly instead of round-tripping
+        // the payload through the runtime's option (asm_case_error).
+        else if proofs.regular
+            || proofs.checked
+            || proofs.check_free
+            || (self.ctx.error.is_some()
+                && self.ctx.cfg.wide.panic_at.fallible())
+        {
             Placement::RuntimeOverride
         }
         else {
@@ -228,7 +243,7 @@ impl Maker {
     /// as its row says. A fold is a float's: it never panics and no proof
     /// covers it. A step is the raw type's own checked or overflowing one,
     /// whatever the arithmetic; only validation could reject it. `next` is
-    /// `+ 1` with checked arithmetic, whatever the profile's, panicking or
+    /// `+ 1` with checked arithmetic, whatever the overlay's, panicking or
     /// reporting overflow as `sequential` does; `saturating_next`'s sum is
     /// an `Option` at every level, and only validation can reject it.
     pub(crate) fn compute(
@@ -243,17 +258,17 @@ impl Maker {
                 if slot.arithmetic == Arithmetic::Saturating {
                     return self.saturated(spec, Self::slot_rhs(spec, slot));
                 }
-                let proven = self.slot_plan(spec, slot).proofs.regular;
+                let proofs = self.slot_plan(spec, slot).proofs;
                 let validates = validated && slot.produce.is_self();
                 let (tokens, panics) = self.operator(
                     spec,
                     slot.arithmetic,
                     level,
-                    Some(Self::slot_rhs(spec, slot)),
+                    proofs.check_free,
                 );
                 Body {
                     tokens,
-                    fails: level.fallible() || (validates && !proven),
+                    fails: level.fallible() || (validates && !proofs.regular),
                     panics,
                 }
             }
@@ -269,7 +284,7 @@ impl Maker {
                     spec,
                     slot.arithmetic,
                     PanicAt::Nothing,
-                    None,
+                    false,
                 );
                 Body {
                     tokens,
@@ -341,7 +356,7 @@ impl Maker {
                 let reports = saturating || level.fallible();
                 let tokens = match reports {
                     true => checked(spec),
-                    false => self.panicking(Arithmetic::Checked, spec, None),
+                    false => self.panicking(Arithmetic::Checked, spec, false),
                 };
                 Body {
                     tokens,
@@ -377,7 +392,7 @@ impl Maker {
     /// checks such input, a row whose primitive function panics (`ilog*`),
     /// which then has no result. A raw result is never invalid, and an
     /// unvalidated `Self` is not either, with or without `checked`.
-    fn forward_fails(
+    pub(crate) fn forward_fails(
         &self,
         row: &CoreFwd,
         level: PanicAt,
@@ -394,14 +409,13 @@ impl Maker {
 
     /// `spec` on the raw `lhs` (and `rhs`), and whether that can panic. Bit
     /// operators cannot fail and floats never panic: both are the raw
-    /// operator at every level. `rhs`: what a proof about the right-hand
-    /// side ranges over, where one may remove a check.
+    /// operator at every level. `check_free` is the slot's overflow proof.
     fn operator(
         &self,
         spec: &OpSpec,
         arithmetic: Arithmetic,
         level: PanicAt,
-        rhs: Option<Rhs>,
+        check_free: bool,
     ) -> (TokenStream, bool) {
         let plain =
             spec.family == Konsts::Bit || matches!(self.num, Num::Float(_));
@@ -414,7 +428,7 @@ impl Maker {
         }
         return match level.fallible() {
             false => (
-                self.panicking(arithmetic, spec, rhs),
+                self.panicking(arithmetic, spec, check_free),
                 arithmetic_panics(arithmetic, spec),
             ),
             true => self.reported(arithmetic, spec, level),
@@ -492,7 +506,7 @@ impl Maker {
         };
         return validation.fail_at(format!(
             "`{}` clamps into the domain, but {cause}",
-            ProfileKind::Saturating.name(),
+            OverlayKind::Saturating.name(),
         ));
     }
 
@@ -500,29 +514,21 @@ impl Maker {
     /// arithmetic does. rustc checks the raw and wrapping operators;
     /// `sequential` checks with its own `checked_*`, failing with
     /// `DivisionByZero` on a zero divisor and `Overflow` otherwise
-    /// (`MIN / -1` included), except where a proof over `rhs` shows that
-    /// check never fails (`check_free`). `int`'s raw operator becomes
-    /// `sequential`'s unchecked form (`unproven`) under the same proof.
+    /// (`MIN / -1` included), except where a proof shows that check
+    /// never fails. `int` uses the same proof for U3.
     fn panicking(
         &self,
         arithmetic: Arithmetic,
         spec: &OpSpec,
-        rhs: Option<Rhs>,
+        check_free: bool,
     ) -> TokenStream {
-        if arithmetic == Arithmetic::Primitive
-            && let Some(rhs) = rhs
-            && self.fits(spec, rhs)
-            && let Some(unchecked) = self.unproven(spec)
-        {
-            return unchecked;
+        if check_free {
+            return self.unproven(spec).unwrap_or_else(|| {
+                computed(Arithmetic::PrimitiveWrapping, spec)
+            });
         }
         if arithmetic != Arithmetic::Checked {
             return computed(arithmetic, spec);
-        }
-        if let Some(rhs) = rhs
-            && let Some(free) = self.check_free(spec, rhs)
-        {
-            return free;
         }
         let overflow = self.message(Failure::Overflow);
         if !is_division(spec) {
@@ -544,39 +550,25 @@ impl Maker {
         };
     }
 
-    /// Whether `slot`'s operator drops `sequential`'s check by a proof
-    /// (`check_free`): its body is then the domain's.
+    /// A proof that changes the operator body must also select a runtime
+    /// override, even for raw outputs that need no validation. `int` only
+    /// changes for U3; `sequential` can also use safe wrapping arithmetic.
     pub(crate) fn has_check_free(
         &self,
         spec: &OpSpec,
         slot: &Slot,
     ) -> bool {
-        return slot.arithmetic == Arithmetic::Checked
-            && !self.ctx.cfg.wide.panic_at.fallible()
-            && self.check_free(spec, Self::slot_rhs(spec, slot)).is_some();
-    }
-
-    /// `spec` without `sequential`'s check, where an obligation (ADR 0005
-    /// E13) shows it cannot fail on valid operands, `rhs` ranging as a
-    /// proof says: the wrapping operation then computes the exact result.
-    /// `sequential` has no division to prove. Under `unsafe_code = allow`,
-    /// the proven operation tells LLVM so (`unproven`). `None` without such
-    /// a proof.
-    fn check_free(
-        &self,
-        spec: &OpSpec,
-        rhs: Rhs,
-    ) -> Option<TokenStream> {
-        let wrapping = computed(Arithmetic::PrimitiveWrapping, spec);
-        let signed = matches!(self.num, Num::Int(it) if it.is_signed());
-        return match spec.op {
-            Op::Add | Op::Sub | Op::Mul => self
-                .fits(spec, rhs)
-                .then(|| self.unproven(spec).unwrap_or(wrapping)),
-            Op::Neg => self
-                .obligation(|it, _| signed && it.excludes_in(|ty| ty.min))
-                .then_some(wrapping),
-            _ => None,
+        return match slot.arithmetic {
+            Arithmetic::Checked if spec.op == Op::Neg => {
+                matches!(self.num, Num::Int(it) if it.is_signed())
+                    && self.obligation(|it, _| it.excludes_in(|ty| ty.min))
+            }
+            Arithmetic::Checked => self.fits(spec, Self::slot_rhs(spec, slot)),
+            Arithmetic::Primitive => {
+                self.ctx.cfg.generates_unsafe(self.num)
+                    && self.fits(spec, Self::slot_rhs(spec, slot))
+            }
+            Arithmetic::PrimitiveWrapping | Arithmetic::Saturating => false,
         };
     }
 
@@ -636,7 +628,7 @@ impl Maker {
     /// where `level` reports a failure instead of panicking; and whether the
     /// expression can still panic. `sequential` always checks; `int` checks
     /// division (zero and `MIN / -1`) and overflow at `nothing`; the wrapping
-    /// profiles only have division by zero to check. A failure `level` leaves
+    /// overlays only have division by zero to check. A failure `level` leaves
     /// to panic is `panicking`'s.
     fn reported(
         &self,
@@ -666,13 +658,13 @@ impl Maker {
             return (guarded, false);
         }
         return (
-            some(self.panicking(arithmetic, spec, None)),
+            some(self.panicking(arithmetic, spec, false)),
             arithmetic_panics(arithmetic, spec),
         );
     }
 
     /// `Step::forward` or `Step::backward` (`direction`; `forward` says
-    /// which) on the raw `start` and `count`, as the root profile's
+    /// which) on the raw `start` and `count`, as the root overlay's
     /// arithmetic overflows, and whether that can panic: `sequential`
     /// checks first, and `saturating` stops at the raw type's end.
     fn step_or_panic(
@@ -684,7 +676,7 @@ impl Maker {
         let start = self.storage.extract(quote! { __start.0 });
         let step = quote! { <#el as ::core::iter::Step> };
         let checked = format_ident!("{}_checked", direction);
-        return match self.ctx.cfg.profile.arithmetic() {
+        return match self.ctx.cfg.overlay.arithmetic() {
             Arithmetic::PrimitiveWrapping => {
                 let overflowing = format_ident!("{}_overflowing", direction);
                 (quote! { #step::#overflowing(#start, __count).0 }, false)

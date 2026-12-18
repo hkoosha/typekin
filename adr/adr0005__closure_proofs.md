@@ -1,7 +1,7 @@
 # ADR 0005: Closure proofs
 
 - Status: Accepted (implemented); the 2026-12-17 revision (the enumeration engine in `typekin-proof`, closure proofs in
-  every expansion mode): Accepted (not yet implemented)
+  every expansion mode): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-13: congruences, known bits, `<<`, the work budget and widening; 2026-12-14:
   enumeration over callbacks, the Phase 11 measurements; 2026-12-17: the enumeration engine compiled once in
   `typekin-proof`, closure proofs in every expansion mode)

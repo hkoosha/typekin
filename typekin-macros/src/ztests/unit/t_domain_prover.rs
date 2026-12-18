@@ -2316,23 +2316,17 @@ mod full_wide {
 }
 
 /// The enumeration engine that proves `prove` entries over `valid`
-/// callbacks (`within_const`'s closure part): one operation of
-/// `within_row` against the reference on every operand of `u8`
-/// and `i8`, and `within_closed` against a search of every
+/// callbacks: one operation of `within::row` against the reference on
+/// every operand of `u8` and `i8`, and `within::closed` against a search of every
 /// operand pair over fixed and sampled validation tables.
 #[cfg(test)]
 mod enumeration {
+    use typekin_proof::within;
+
     use super::machinery::*;
     use crate::domain::closure::{
         ClosureOp,
         Policy,
-    };
-    use crate::domain::within_const::{
-        WithinOp,
-        WithinOperand,
-        WithinPolicy,
-        within_closed,
-        within_row,
     };
     use crate::zmachinery::zz_values::{
         Int,
@@ -2340,35 +2334,35 @@ mod enumeration {
     };
 
     /// The engine's name of `op`.
-    fn engine_op(op: ClosureOp) -> WithinOp {
+    fn engine_op(op: ClosureOp) -> within::Op {
         return match op {
-            ClosureOp::Add => WithinOp::Add,
-            ClosureOp::Sub => WithinOp::Sub,
-            ClosureOp::Mul => WithinOp::Mul,
-            ClosureOp::Div => WithinOp::Div,
-            ClosureOp::Rem => WithinOp::Rem,
-            ClosureOp::DivEuclid => WithinOp::DivEuclid,
-            ClosureOp::RemEuclid => WithinOp::RemEuclid,
-            ClosureOp::BitAnd => WithinOp::BitAnd,
-            ClosureOp::BitOr => WithinOp::BitOr,
-            ClosureOp::BitXor => WithinOp::BitXor,
-            ClosureOp::Shr => WithinOp::Shr,
-            ClosureOp::UnboundedShr => WithinOp::UnboundedShr,
-            ClosureOp::Shl => WithinOp::Shl,
-            ClosureOp::UnboundedShl => WithinOp::UnboundedShl,
-            ClosureOp::Neg => WithinOp::Neg,
-            ClosureOp::Not => WithinOp::Not,
-            ClosureOp::Abs => WithinOp::Abs,
-            ClosureOp::Midpoint => WithinOp::Midpoint,
-            ClosureOp::Isqrt => WithinOp::Isqrt,
+            ClosureOp::Add => within::Op::Add,
+            ClosureOp::Sub => within::Op::Sub,
+            ClosureOp::Mul => within::Op::Mul,
+            ClosureOp::Div => within::Op::Div,
+            ClosureOp::Rem => within::Op::Rem,
+            ClosureOp::DivEuclid => within::Op::DivEuclid,
+            ClosureOp::RemEuclid => within::Op::RemEuclid,
+            ClosureOp::BitAnd => within::Op::BitAnd,
+            ClosureOp::BitOr => within::Op::BitOr,
+            ClosureOp::BitXor => within::Op::BitXor,
+            ClosureOp::Shr => within::Op::Shr,
+            ClosureOp::UnboundedShr => within::Op::UnboundedShr,
+            ClosureOp::Shl => within::Op::Shl,
+            ClosureOp::UnboundedShl => within::Op::UnboundedShl,
+            ClosureOp::Neg => within::Op::Neg,
+            ClosureOp::Not => within::Op::Not,
+            ClosureOp::Abs => within::Op::Abs,
+            ClosureOp::Midpoint => within::Op::Midpoint,
+            ClosureOp::Isqrt => within::Op::Isqrt,
         };
     }
 
-    fn engine_policy(policy: Policy) -> WithinPolicy {
+    fn engine_policy(policy: Policy) -> within::Policy {
         return match policy {
-            Policy::Checked => WithinPolicy::Checked,
-            Policy::Wrapping => WithinPolicy::Wrapping,
-            Policy::Saturating => WithinPolicy::Saturating,
+            Policy::Checked => within::Policy::Checked,
+            Policy::Wrapping => within::Policy::Wrapping,
+            Policy::Saturating => within::Policy::Saturating,
         };
     }
 
@@ -2383,7 +2377,7 @@ mod enumeration {
         rhs: i32,
     ) -> Option<i32> {
         let rejected = [false; 256];
-        return within_row(
+        return within::row(
             &engine_op(op),
             &engine_policy(policy),
             signed,
@@ -2416,12 +2410,12 @@ mod enumeration {
     }
 
     impl Operand {
-        fn engine(self) -> WithinOperand {
+        fn engine(self) -> within::Operand {
             return match self {
-                Self::Valid => WithinOperand::Valid,
-                Self::Every => WithinOperand::Every,
-                Self::Amount => WithinOperand::Amount,
-                Self::Unary => WithinOperand::Unary,
+                Self::Valid => within::Operand::Valid,
+                Self::Every => within::Operand::Every,
+                Self::Amount => within::Operand::Amount,
+                Self::Unary => within::Operand::Unary,
             };
         }
     }
@@ -2546,7 +2540,7 @@ mod enumeration {
             for policy in POLICIES {
                 let (op, operand) = operation;
                 let expected = searched(table, signed, operation, policy);
-                let actual = within_closed(
+                let actual = within::closed(
                     table,
                     signed,
                     engine_op(op),

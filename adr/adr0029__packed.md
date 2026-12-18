@@ -1,7 +1,7 @@
 # ADR 0029: Packed records
 
 - Status: Accepted (implemented); the 2026-12-17 revision (fields read through `IntKin`, engines in `typekin-proof`, the
-  runtime by default): Accepted (not yet implemented)
+  runtime by default): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: unvouched wrapper fields masked and validated; 2026-12-15:
   `unsafe_code` accepted; 2026-12-17: field domains read through `IntKin`, field reads per expansion mode, `rt` on, the
   `unsafe_code` default per crate)

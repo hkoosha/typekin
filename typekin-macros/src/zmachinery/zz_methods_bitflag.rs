@@ -176,19 +176,42 @@ pub(crate) struct FlagSite {
     pub(crate) ops: BitOps,
 }
 
+/// Which parts of the table to write. The runtime supplies every method
+/// to generic callers, even where a concrete type keeps a const method.
+pub(crate) enum FlagMethods<'a> {
+    /// No runtime: all methods are inherent.
+    Inline,
+    /// Inherent methods alongside the runtime: only the stable const group.
+    Stable,
+    /// `FlagSet`, with `FlagSetNonConst`'s methods written separately.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "only the test renderer writes runtime traits"
+        )
+    )]
+    Runtime(&'a mut TokenStream),
+}
+
 impl FlagSite {
-    /// The inline impl's methods, in order. The runtime splits the iterators
-    /// and generic `contains` off into `FlagSetNonConst`.
     pub(crate) fn methods(
         &self,
-        mut non_const: Option<&mut TokenStream>,
+        target: FlagMethods<'_>,
     ) -> TokenStream {
         let mut methods = TokenStream::new();
         self.construction(&mut methods);
         self.known_bits(&mut methods);
-        self.names(&mut methods);
-        self.iteration(non_const.as_deref_mut().unwrap_or(&mut methods));
-        self.queries(non_const, &mut methods);
+        if !matches!(target, FlagMethods::Stable) {
+            self.name_conversion(&mut methods);
+        }
+        self.flag_conversion(&mut methods);
+        match target {
+            FlagMethods::Inline => self.non_const(&mut methods),
+            FlagMethods::Stable => {}
+            FlagMethods::Runtime(out) => self.non_const(out),
+        }
+        self.queries(&mut methods);
         self.algebra(&mut methods);
         self.operations(&mut methods);
         return methods;
@@ -330,21 +353,17 @@ impl FlagSite {
         };
     }
 
-    /// `from_name` and `into_flag`: between flag names, flags and values.
-    fn names(
+    /// `from_name`: the enum's string match needs nightly for `const`.
+    fn name_conversion(
         &self,
         out: &mut TokenStream,
     ) {
-        let (visibility, konst, track_caller, flag) = (
+        let (visibility, from_konst, track_caller, flag) = (
             &self.visibility,
-            &self.konst,
+            &self.konst_conversion,
             &self.track_caller,
             &self.flag,
         );
-        let from_konst = &self.konst_conversion;
-        let same = self
-            .ops
-            .eq(&quote! { __flag.raw() }, &quote! { self.bits() });
         quote_into! { out =>
             #[must_use]
             #[inline(always)]
@@ -359,7 +378,20 @@ impl FlagSite {
                     ::core::option::Option::None => ::core::option::Option::None,
                 };
             }
+        };
+    }
 
+    /// `into_flag`: a search by raw bits, const on stable.
+    fn flag_conversion(
+        &self,
+        out: &mut TokenStream,
+    ) {
+        let (visibility, konst, flag) =
+            (&self.visibility, &self.konst, &self.flag);
+        let same = self
+            .ops
+            .eq(&quote! { __flag.raw() }, &quote! { self.bits() });
+        quote_into! { out =>
             #[inline(always)]
             #visibility #konst fn into_flag(self) -> ::core::result::Result<#flag, Self> {
                 let __items = #flag::items();
@@ -375,6 +407,26 @@ impl FlagSite {
                 }
 
                 return ::core::result::Result::Err(self);
+            }
+        };
+    }
+
+    /// The iterators and generic `contains` (`Into`), never const on stable.
+    fn non_const(
+        &self,
+        out: &mut TokenStream,
+    ) {
+        self.iteration(out);
+        let (visibility, track_caller) = (&self.visibility, &self.track_caller);
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #track_caller
+            #visibility fn contains<__T>(self, __that: __T) -> ::core::primitive::bool
+            where
+                __T: ::core::convert::Into<Self>,
+            {
+                return self.contains_all(__that.into());
             }
         };
     }
@@ -445,11 +497,9 @@ impl FlagSite {
     /// `is_empty` … `contains_all`.
     fn queries(
         &self,
-        non_const: Option<&mut TokenStream>,
         out: &mut TokenStream,
     ) {
-        let (visibility, konst, track_caller) =
-            (&self.visibility, &self.konst, &self.track_caller);
+        let (visibility, konst) = (&self.visibility, &self.konst);
         let known = &self.known;
         let (this, that) = (quote! { self.bits() }, quote! { __that.bits() });
         let empty = self.ops.is_zero(&this);
@@ -482,19 +532,7 @@ impl FlagSite {
             #visibility #konst fn intersects(self, __that: Self) -> ::core::primitive::bool {
                 return #intersects;
             }
-        };
-        quote_into! { non_const.unwrap_or(out) =>
-            #[must_use]
-            #[inline(always)]
-            #track_caller
-            #visibility fn contains<__T>(self, __that: __T) -> ::core::primitive::bool
-            where
-                __T: ::core::convert::Into<Self>,
-            {
-                return self.contains_all(__that.into());
-            }
-        };
-        quote_into! { out =>
+
             #[must_use]
             #[inline(always)]
             #visibility #konst fn contains_all(self, __that: Self) -> ::core::primitive::bool {

@@ -19,8 +19,8 @@ pub(crate) struct FlagRow<F> {
     pub(crate) flag: F,
     pub(crate) name: &'static str,
     pub(crate) on: bool,
-    /// Whether `with`/`without` may name it; a preset flag is the profiles'
-    /// alone.
+    /// Whether `with`/`without` may name it. Overlay-only flags are not
+    /// accepted by the parser.
     pub(crate) user: bool,
 }
 
@@ -51,8 +51,8 @@ impl<F> FlagRow<F> {
         };
     }
 
-    /// A preset flag, on by default: only the profiles turn it off.
-    pub(crate) const fn preset_on(
+    /// An overlay-only flag, on by default.
+    pub(crate) const fn overlay_on(
         flag: F,
         name: &'static str,
     ) -> Self {
@@ -64,8 +64,8 @@ impl<F> FlagRow<F> {
         };
     }
 
-    /// A preset flag, off by default: only the profiles turn it on.
-    pub(crate) const fn preset_off(
+    /// An overlay-only flag, off by default.
+    pub(crate) const fn overlay_off(
         flag: F,
         name: &'static str,
     ) -> Self {
@@ -92,7 +92,7 @@ pub(crate) trait Flag: Copy + Ord + 'static {
         return Self::ROWS[self.index() as usize].name;
     }
 
-    /// The flag `with`/`without` names `name`; a preset flag is none.
+    /// The flag `with`/`without` names `name`; never an overlay-only flag.
     fn of(name: &str) -> Option<Self> {
         return Self::ROWS
             .iter()

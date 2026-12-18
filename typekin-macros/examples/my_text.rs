@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use typekin::prelude::*;
+
 #[typekin::text(
     with = human_readable,
     std = true,

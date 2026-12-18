@@ -9,7 +9,7 @@ pub struct Delay(u32);
 
 #[typekin::integral(
     konst = none,
-    profile = checked,
+    overlay = checked,
     domain = ..=1000,
     error = GaugeError,
     unsafe_code = deny,

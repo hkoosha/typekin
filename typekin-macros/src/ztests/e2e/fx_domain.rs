@@ -29,7 +29,6 @@ pub struct SmallNotSeven(i8);
 
 #[typekin::integral(
     domain = (count_ones in {1}) | (rem_euclid(16) in {3}),
-    without = domain_consts,
 )]
 pub struct Bits(u8);
 
@@ -72,7 +71,7 @@ pub struct AbsBand(i32);
 #[typekin::integral(domain = ..=70_000)]
 pub struct PointerLimit(usize);
 
-#[typekin::integral(domain = count_ones in {1}, without = domain_consts)]
+#[typekin::integral(domain = count_ones in {1})]
 pub struct SingleBit(u16);
 
 /// The values with three to five binary digits above the leading one.
@@ -91,7 +90,7 @@ pub struct OutsideTwoToSeven(u8);
 #[typekin::integral(domain = abs_diff(5) in !mul(3))]
 pub struct OffThree(u8);
 
-#[typekin::integral(domain = count_zeros in {16}, without = domain_consts)]
+#[typekin::integral(domain = count_zeros in {16})]
 pub struct SixteenZeros(usize);
 
 #[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
@@ -101,7 +100,7 @@ pub(crate) const fn is_even(value: u8) -> bool {
     return value % 2 == 0;
 }
 
-#[typekin::integral(domain = ..=100, valid = is_even, without = domain_consts)]
+#[typekin::integral(domain = ..=100, valid = is_even)]
 pub struct EvenPercent(u8);
 
 #[typekin::integral(
@@ -167,7 +166,11 @@ pub(crate) const fn is_large(value: u8) -> bool {
 /// Even values under a callback, opaque to typekin's proofs: wrapped sums,
 /// differences, products, `&` with any `u8`, and `<<` stay even, which
 /// rustc proves by enumeration (ADR 0005).
-#[typekin::integral(valid = is_even, prove = [add, sub, mul, bitand(u8), shl])]
+#[typekin::integral(
+    valid = is_even,
+    prove = [add, sub, mul, bitand(u8), shl],
+    without = rt,
+)]
 pub struct EnumeratedEven(u8);
 
 /// Odd values: products and negations stay odd.
@@ -183,6 +186,6 @@ pub struct EnumeratedLarge(u8);
 #[typekin::integral(valid = is_even, prove = bitand(u8))]
 pub struct EnumeratedTagged<T>(u8);
 
-/// The runtime's enumeration, imported.
-#[typekin::integral(valid = is_even, prove = [add, bitand(u8)], with = rt)]
+/// The same enumeration with runtime operator dispatch.
+#[typekin::integral(valid = is_even, prove = [add, bitand(u8)])]
 pub struct EnumeratedEvenRt(u8);

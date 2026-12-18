@@ -1,7 +1,7 @@
 # ADR 0039: Test architecture
 
 - Status: Accepted (implemented); the 2026-12-17 revision (tests for published domains, expansion modes, and float
-  proofs): Accepted (not yet implemented)
+  proofs): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10; 2026-12-14: JSON diagnostic attribution, fixture root, lock seeding, nightly
   toolchain; 2026-12-17: domain, mode, and cross-mode tests, engines tested from `typekin-proof`)
 - Related: `typekin-macros/src/ztests/e2e/main.rs`, `typekin-macros/src/ztests/e2e/` (`test_*.rs`, `fx_*.rs`),

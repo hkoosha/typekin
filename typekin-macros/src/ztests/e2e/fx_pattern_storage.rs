@@ -49,6 +49,7 @@ pub(crate) const READING: Reading = match Reading::try_make(7) {
     storage = pattern,
     with = nightly,
     konst = nightly,
+    without = rt,
 )]
 pub(crate) struct Konstant(u32);
 

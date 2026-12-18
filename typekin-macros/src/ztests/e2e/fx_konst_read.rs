@@ -22,7 +22,6 @@ pub(crate) fn short(text: &str) -> bool {
     valid = even,
     domain = 0..100,
     with = core_bits,
-    without = domain_consts,
     error = EvenError,
 )]
 pub(crate) struct Even(u32);
@@ -32,7 +31,6 @@ pub(crate) struct Even(u32);
     valid = even_step,
     domain = -50..=50,
     with = core_bits,
-    without = domain_consts,
 )]
 pub(crate) struct Step(i32);
 
@@ -41,7 +39,6 @@ pub(crate) struct Step(i32);
     valid = not_half,
     domain = -1.0..=1.0,
     with = core_float,
-    without = domain_consts,
 )]
 pub(crate) struct Unit(f64);
 

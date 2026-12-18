@@ -3,6 +3,8 @@ use crate::*;
 
 #[cfg(test)]
 mod tests {
+    use typekin::prelude::*;
+
     use super::*;
 
     #[test]

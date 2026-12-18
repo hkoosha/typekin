@@ -7,6 +7,7 @@ use proc_macro2::TokenStream;
 use syn::Type;
 
 use crate::text::methods::TextGroup;
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_lib::Konsts;
 use crate::zmachinery::zz_quote::quote;
 
@@ -161,6 +162,20 @@ impl TextOwner {
     /// The owner as written in a field: `Box<str>`.
     pub(crate) fn name(self) -> &'static str {
         return self.row().name;
+    }
+
+    /// The typed storage tag in a `TextDomain`, also used in patterns.
+    pub(crate) fn tag(
+        self,
+        rt: Option<&Rt>,
+    ) -> TokenStream {
+        let owner = Rt::proof(rt, "TextOwner");
+        return match self {
+            Self::String => quote! { #owner::String },
+            Self::BoxStr => quote! { #owner::BoxStr },
+            Self::ArcStr => quote! { #owner::ArcStr },
+            Self::StaticStr => quote! { #owner::StaticStr },
+        };
     }
 
     /// Whether it is a `String`, with what only a `String` has: `capacity`,

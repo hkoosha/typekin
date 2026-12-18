@@ -1,39 +1,26 @@
-//! The carrier and its handle (ADR 0026, ADR 0001): every hidden type's
-//! items for other expansions, and for typekin's own code, hang off one
-//! zero-sized struct, `{Type}Items`, declared in the hidden module beside
-//! the item. The type gets one associated item for it, the handle
-//! `__TYPEKIN`, a `#[doc(hidden)] pub const` of the carrier: another
-//! expansion reads `<Source>::__TYPEKIN.within_table()` however the source
-//! was imported, and the carrier's items cost the type no names.
+//! Private generated helpers live on a zero-sized `{Type}Items` beside
+//! the item in its hidden module (ADR 0001). Only a stable text literal
+//! macro needs a public handle to that carrier (ADR 0026).
 //!
 //! The carrier has the item's generic parameters and bounds; a
 //! `PhantomData<fn() -> (…)>` of its type and lifetime parameters adds no
 //! auto-trait or variance constraint. Its bodies write the type as
 //! `Type::<Args>` where the type's own impls write `Self`
 //! ([`Carrier::body`]).
-//!
-//! Trust is a token: a source's `voucher()` returns
-//! `typekin::proof::Voucher<Source>`, which only an `unsafe` call mints, and
-//! a target binds it to the source it names ([`vouched`]).
 
 use proc_macro2::{
     Ident,
     TokenStream,
     TokenTree,
 };
-use quote::ToTokens;
 use syn::{
     GenericParam,
     Generics,
 };
 
-use crate::zmachinery::rt::base::Rt;
-use crate::zmachinery::zz_lib::unsafe_block;
 use crate::zmachinery::zz_quote::quote;
 
-/// The handle's name, `__TYPEKIN`, in every family's names table: the one
-/// associated item typekin adds to a type beyond its API, and what every
-/// other expansion spells to reach the carrier.
+/// Stable text literal macros call the carrier through this handle.
 pub(crate) const HANDLE: &str = "__TYPEKIN";
 
 /// The carrier's name for the type named `ty`: `{Type}Items`.
@@ -60,26 +47,18 @@ pub(crate) fn path_of(
 /// `Self` written as the type.
 pub(crate) struct Carrier {
     name: Ident,
-    handle: Ident,
     ty: Ident,
     generics: Generics,
 }
 
 impl Carrier {
-    /// The carrier `name` of `ty` (with `generics`, free of `Self`),
-    /// reached through `handle`.
+    /// The carrier `name` of `ty` (with `generics`, free of `Self`).
     pub(crate) fn new(
         name: Ident,
-        handle: Ident,
         ty: Ident,
         generics: Generics,
     ) -> Self {
-        return Self {
-            name,
-            handle,
-            ty,
-            generics,
-        };
+        return Self { name, ty, generics };
     }
 
     /// The carrier's type as code beside the item names it: through the
@@ -137,20 +116,16 @@ impl Carrier {
         };
     }
 
-    /// The handle, for the type's inherent impl.
-    pub(crate) fn handle(&self) -> TokenStream {
-        let handle = &self.handle;
+    /// Text wrappers are not generic: the carrier is a unit struct.
+    pub(crate) fn handle(
+        &self,
+        handle: &Ident,
+    ) -> TokenStream {
         let ty = self.ty();
         let name = &self.name;
-        let phantom = self
-            .generics
-            .params
-            .iter()
-            .any(|it| !matches!(it, GenericParam::Const(_)))
-            .then(|| quote! { (::core::marker::PhantomData) });
         return quote! {
             #[doc(hidden)]
-            pub const #handle: #ty = self::#name #phantom;
+            pub const #handle: #ty = self::#name;
         };
     }
 
@@ -191,37 +166,6 @@ impl Carrier {
     ) -> TokenStream {
         return replace_self(body, &self.target());
     }
-
-    /// `voucher()`: under `unsafe_code = allow` (`vouches`) the token that
-    /// the type's published domain holds its values, minted at the type's
-    /// name (U8, ADR 0011), so a `#![forbid(unsafe_code)]` crate is told
-    /// there; else `None`.
-    pub(crate) fn voucher(
-        &self,
-        name: &Ident,
-        runtime: Option<&Rt>,
-        vouches: bool,
-    ) -> TokenStream {
-        let voucher = Rt::proof(runtime, "Voucher");
-        let target = self.target();
-        let value = match vouches {
-            true => {
-                let minted =
-                    unsafe_block(self.ty.span(), quote! { #voucher::new() });
-                quote! { ::core::option::Option::Some(#minted) }
-            }
-            false => quote! { ::core::option::Option::None },
-        };
-        return quote! {
-            #[must_use]
-            #[inline(always)]
-            pub const fn #name(
-                &self,
-            ) -> ::core::option::Option<#voucher<#target>> {
-                return #value;
-            }
-        };
-    }
 }
 
 /// `tokens` with every `Self` identifier written as `target`.
@@ -253,35 +197,4 @@ fn replace_self(
             };
         })
         .collect();
-}
-
-/// `<source>::__TYPEKIN.method(arguments)`: what `source` publishes
-/// through its handle `handle`, with `method`'s span.
-pub(crate) fn read(
-    source: impl ToTokens,
-    handle: &Ident,
-    method: &Ident,
-    arguments: TokenStream,
-) -> TokenStream {
-    return quote! { <#source>::#handle.#method(#arguments) };
-}
-
-/// Whether `source` vouches for what it publishes, as a `const` boolean
-/// rustc decides: its handle's `voucher` (`method`) bound to a voucher of
-/// `source` itself, so a look-alike can hand out no other type's, and
-/// must write `unsafe` to mint its own.
-pub(crate) fn vouched(
-    runtime: Option<&Rt>,
-    source: impl ToTokens,
-    handle: &Ident,
-    method: &Ident,
-) -> TokenStream {
-    let voucher = Rt::proof(runtime, "Voucher");
-    let read = read(&source, handle, method, TokenStream::new());
-    return quote! {
-        {
-            let __voucher: ::core::option::Option<#voucher<#source>> = #read;
-            __voucher.is_some()
-        }
-    };
 }

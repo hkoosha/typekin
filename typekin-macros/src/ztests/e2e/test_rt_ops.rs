@@ -1,4 +1,4 @@
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
 use typekin::rt::{
     Arith,
     Sequential,
@@ -285,7 +285,7 @@ mod produce {
     fn reported_operator_preserves_a_generic_callback_output() {
         #[typekin::integral(
             with = rt,
-            profile = checked,
+            overlay = checked,
             produce = Self::convert(_) -> T,
         )]
         struct Count<T: From<u8>>(u8);
@@ -340,7 +340,7 @@ mod friends {
     fn checked_construction_keeps_validation_on_a_widening_friend() {
         #[typekin::integral(
             with = rt,
-            profile = checked,
+            overlay = checked,
             domain = ..=100,
             friend = _(u8) -> Make,
         )]
@@ -624,7 +624,7 @@ mod inherent {
     #[test]
     fn saturating_under_checked_keeps_its_inherent_form() {
         #[typekin::integral(
-            profile = [saturating, checked],
+            overlay = [saturating, checked],
             domain = ..=100,
             with = rt,
         )]

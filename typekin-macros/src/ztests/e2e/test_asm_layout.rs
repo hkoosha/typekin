@@ -46,7 +46,7 @@ mod layout {
                 .collect::<Vec<_>>();
             return handles
                 .into_iter()
-                .map(|it| it.join().unwrap())
+                .flat_map(|it| it.join().unwrap())
                 .collect::<Vec<_>>();
         });
 
@@ -87,10 +87,11 @@ mod layout {
             }
         }
         let compared = comparisons.iter().map(|it| it.compared).sum::<usize>();
+        let declared = comparisons.iter().map(|it| it.declared).sum::<usize>();
         println!(
             "{} probes, {} targets, {} levels: {compared} comparisons, {} \
              unexpected differences, {known} known",
-            comparisons[0].declared,
+            declared / (targets.len() * levels.len()),
             targets.len(),
             levels.len(),
             unexpected.len()

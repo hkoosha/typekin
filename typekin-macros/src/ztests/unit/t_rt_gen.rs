@@ -14,7 +14,6 @@ mod tests {
     };
     use quote::ToTokens as _;
 
-    use crate::zmachinery::rt::render::engines::engines;
     use crate::zmachinery::rt::render::num::num;
     use crate::zmachinery::rt::render::traits::{
         Variant,
@@ -223,11 +222,6 @@ mod tests {
     #[test]
     fn runtime_nightly_primitives_are_current() {
         assert_current("zz_gen_num_nightly.rs", num(Variant::Nightly));
-    }
-
-    #[test]
-    fn runtime_engines_are_current() {
-        assert_current("zz_gen_engines.rs", engines());
     }
 
     /// Every row of `table` is a method of exactly one row trait in the

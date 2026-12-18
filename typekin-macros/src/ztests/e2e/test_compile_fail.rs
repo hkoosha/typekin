@@ -7,6 +7,16 @@ use crate::fx_compile_fail::*;
 use crate::*;
 
 #[cfg(test)]
+mod extremes {
+    use super::*;
+
+    #[test]
+    fn absent_extreme_fails_const_unwrap() {
+        assert_rejected(&CHECKED, &ABSENT_EXTREME);
+    }
+}
+
+#[cfg(test)]
 mod hiding {
     use super::*;
 
@@ -29,6 +39,56 @@ mod hiding {
 #[cfg(test)]
 mod generated_unsafe {
     use super::*;
+    use crate::fx_compile_pass::{
+        SWITCH_DEFAULT,
+        SWITCH_ON,
+        check_switch,
+    };
+
+    /// Negative control for the switch fixture. Changing only the build
+    /// environment must re-expand the same source under the crate lint.
+    #[test]
+    fn unsetting_switch_restores_unsafe_at_the_type_name() {
+        assert_compiles(&SWITCH_ON, &SWITCH_DEFAULT);
+        let checked = check_switch(None);
+        let rejected = Rejection {
+            name: SWITCH_DEFAULT.name,
+            source: SWITCH_DEFAULT.source,
+            expected: "usage of an `unsafe` block",
+        };
+        assert_rejected_at(&checked, &rejected, "struct Count");
+    }
+
+    #[test]
+    fn switch_rejects_invalid_values_at_build_time() {
+        let checked = check_switch(Some("0"));
+        assert_build_failure(&checked, "TYPEKIN_NO_UNSAFE must be unset or 1");
+    }
+
+    /// Negative control: the same crate with a valid switch must not
+    /// satisfy the build-failure assertion.
+    #[test]
+    #[should_panic(expected = "fixture compiled")]
+    fn valid_switch_fails_the_build_failure_assertion() {
+        assert_build_failure(
+            &SWITCH_ON,
+            "TYPEKIN_NO_UNSAFE must be unset or 1",
+        );
+    }
+
+    #[test]
+    fn switch_rejects_pattern_storage() {
+        assert_rejected_at(
+            &SWITCH_ERRORS,
+            &SWITCH_PATTERN,
+            "storage = pattern",
+        );
+    }
+
+    #[test]
+    fn switch_rejects_explicit_nonzero_borrow() {
+        assert_rejected_at(&SWITCH_ERRORS, &SWITCH_AS_REF, "with = as_ref");
+    }
 
     #[test]
     fn forbidden_unsafe_code_rejects_default_unsafe() {
@@ -295,13 +355,43 @@ mod within {
     }
 
     #[test]
-    fn within_rejects_a_source_without_a_handle() {
-        assert_rejected(&CHECKED, &WITHIN_SOURCE_WITHOUT_HANDLE);
+    fn within_rejects_a_source_without_a_domain() {
+        assert_rejected(&CHECKED, &WITHIN_SOURCE_WITHOUT_DOMAIN);
     }
 
     #[test]
-    fn within_rejects_a_voucher_of_another_type() {
-        assert_rejected(&CHECKED, &WITHIN_BORROWED_VOUCHER);
+    fn a_domain_is_bound_to_its_owner() {
+        assert_rejected(&CHECKED, &FOREIGN_DOMAIN);
+    }
+
+    #[test]
+    fn safe_code_cannot_mint_trust() {
+        assert_rejected(&CHECKED, &FORBIDDEN_VOUCH);
+    }
+
+    #[test]
+    fn integer_targets_require_an_integer_source() {
+        assert_rejected(&CHECKED, &FLOAT_AS_INTEGER);
+    }
+
+    #[test]
+    fn within_rejects_a_narrower_float_kind() {
+        assert_rejected(&CHECKED, &FLOAT_NARROWING);
+    }
+
+    #[test]
+    fn float_within_reports_the_first_inexact_integer() {
+        assert_rejected(&CHECKED, &INTEGER_INEXACT);
+    }
+
+    #[test]
+    fn float_within_identifies_an_excluded_zero() {
+        assert_rejected(&CHECKED, &FLOAT_OUTSIDE);
+    }
+
+    #[test]
+    fn implied_checks_do_not_allow_rounding() {
+        assert_rejected(&CHECKED, &IMPLIED_INEXACT);
     }
 }
 
@@ -392,6 +482,11 @@ mod packed {
     #[test]
     fn packed_cannot_prove_non_zero_when_every_field_admits_zero() {
         assert_rejected(&CHECKED, &PACKED_NON_ZERO_UNPROVEN);
+    }
+
+    #[test]
+    fn nonzero_needs_trusted_evidence() {
+        assert_rejected(&CHECKED, &PACKED_UNVOUCHED_ZERO);
     }
 
     #[test]

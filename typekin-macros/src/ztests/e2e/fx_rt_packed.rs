@@ -5,7 +5,7 @@ use typekin::rt::Typekin;
 pub(crate) struct Gauge(u8);
 
 /// A record under `rt`, with unclaimed bits (3..7).
-#[typekin::packed(repr = u8, with = rt)]
+#[typekin::packed(repr = u8)]
 pub(crate) struct Frame {
     #[bits(0..3)]
     pub(crate) gauge: Gauge,
@@ -14,7 +14,7 @@ pub(crate) struct Frame {
 }
 
 /// A named error.
-#[typekin::packed(repr = u8, error = PacketError, with = rt)]
+#[typekin::packed(repr = u8, error = PacketError)]
 pub(crate) struct Packet {
     #[bits(0..3)]
     pub(crate) gauge: Gauge,

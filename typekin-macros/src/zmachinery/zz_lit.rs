@@ -14,9 +14,9 @@
 //! `macro_rules!` made path-addressable by a `use`; a `pub` type needs
 //! `#[macro_export]`, under a mangled name re-exported beside the type. A
 //! macro body names items unhygienically, so the expansion names the type as
-//! written (`Port`, resolved at the call site), and a guard method of its
-//! carrier, reached through its handle, rejects a different type of the
-//! same name. With `lit_path` it names `$crate::…` instead, a check beside
+//! written (`Port`, resolved at the call site). The domain's declaration
+//! hash rejects a different type of the same name. With `lit_path` the
+//! macro names `$crate::…` instead, a check beside
 //! the type proves the path names it, and the export name follows the path
 //! (ADR 0034).
 
@@ -171,6 +171,7 @@ pub(crate) struct LitMacro {
     /// The `#[macro_export]` name of a `pub` type's macro.
     exported: Option<Ident>,
     anchor: Anchor,
+    kin: TokenStream,
     /// The type as the expansion names it: `Port` or `$crate::net::Port`.
     path: TokenStream,
     generic: bool,
@@ -184,20 +185,17 @@ pub(crate) struct LitMacro {
     /// declaration's hash: the value may name a constant of the caller's
     /// (`port!(VALUE)`), which a fixed name would shadow.
     konst: Ident,
-    /// The const constructor the expansion calls: `try_make`, or a text's
-    /// literal check, a method of its handle.
+    /// The const constructor the expansion calls.
     constructor: Ident,
-    /// The handle's method that turns the proof `constructor` returns
-    /// into the value; `None` where `constructor` returns the value.
-    build: Option<Ident>,
+    /// A text literal's proof-to-owner constructor and whether the
+    /// checker and constructor are reached through the nightly trait.
+    build: Option<(Ident, bool)>,
 }
 
 /// What ties the expansion to the annotated type.
 enum Anchor {
-    /// The type as written, resolved at the call site: the expansion calls
-    /// a guard method only this type's carrier has, through its handle, so
-    /// a same-named type fails.
-    Guard(Ident),
+    /// The declaration hash of the type named at the call site.
+    Guard(u64),
     /// `lit_path`: the expansion names `$crate::…`, and a check beside the
     /// type proves that the path names it.
     Path(Path),
@@ -304,6 +302,7 @@ impl LitMacro {
         visibility: &Visibility,
         lit: &LitCfg,
         messages: &Messages,
+        kin: TokenStream,
     ) -> syn::Result<Self> {
         check_name(ty, lit.name.as_ref())?;
         let mut names = Names::default();
@@ -312,13 +311,11 @@ impl LitMacro {
         }
         let name = names.resolve(ty.clone()).get(LitMacroName);
 
-        let hash = hash_of(ty);
+        let declaration = declaration(ty);
+        let hash = format!("{declaration:016x}");
         let (anchor, path) = match &lit.path {
             Some(path) => (Anchor::Path(path.clone()), crate_path(path)?),
-            None => {
-                let guard = generated(&format!("lit_{hash}"));
-                (Anchor::Guard(guard), ty.to_token_stream())
-            }
+            None => (Anchor::Guard(declaration), ty.to_token_stream()),
         };
         let exported = match (visibility, &anchor) {
             (Visibility::Public(_), Anchor::Path(path)) => {
@@ -344,6 +341,7 @@ impl LitMacro {
             name,
             exported,
             anchor,
+            kin,
             path,
             generic: !generics.params.is_empty(),
             defaults,
@@ -354,17 +352,17 @@ impl LitMacro {
         });
     }
 
-    /// Check a text literal with the handle's `check`, a `const fn(&self,
-    /// &'static str) -> Option<Proof>`, then turn the proof into its owner
-    /// with the handle's `build`.
+    /// Check a text literal in a constant, then build its owner from the
+    /// proof through the stable handle or the nightly `TextKin` methods.
     pub(crate) fn building_with(
         mut self,
         check: Ident,
         build: Ident,
+        nightly: bool,
     ) -> Self {
         assert!(!self.generic, "a built literal's type is not generic");
         self.constructor = check;
-        self.build = Some(build);
+        self.build = Some((build, nightly));
         return self;
     }
 
@@ -373,35 +371,12 @@ impl LitMacro {
         return &self.name;
     }
 
-    /// What ties the expansion to this type, beside it: an inherent `impl`
-    /// of the type's carrier (`impl_generics`, `carrier`, `where_clause`
-    /// its header) with the guard method the expansion calls through the
-    /// handle, or under `lit_path` the check that the path names this
-    /// type, a function in an anonymous constant that returns its
-    /// argument, a value of the path's type, as this type. A generic
-    /// type's guard takes the built value, a `ty`, from which its
-    /// arguments are inferred.
-    pub(crate) fn guard(
-        &self,
-        impl_generics: impl ToTokens,
-        carrier: impl ToTokens,
-        ty: impl ToTokens,
-        where_clause: impl ToTokens,
-    ) -> TokenStream {
+    /// A `lit_path` must name the annotated type, even without a call.
+    pub(crate) fn guard(&self) -> TokenStream {
         // Outside the type's lint scope; the caller's generics as written.
         let allow = lint_allows(&[ScopeLint::MultipleBoundLocations]);
         return match &self.anchor {
-            Anchor::Guard(guard) => {
-                let value = self.generic.then(|| quote! { , _: &#ty });
-                quote! {
-                    #allow
-                    impl #impl_generics #carrier #where_clause {
-                        #[doc(hidden)]
-                        #[inline(always)]
-                        pub const fn #guard(&self #value) {}
-                    }
-                }
-            }
+            Anchor::Guard(_) => TokenStream::new(),
             Anchor::Path(path) => {
                 let own = &self.ty;
                 let (impl_generics, ty_generics, where_clause) =
@@ -421,17 +396,26 @@ impl LitMacro {
         };
     }
 
-    /// The guard call through the type's handle, where there is a guard;
-    /// a generic type's passes `__value`, the built value.
+    /// An inferred generic argument cannot be named in an item. Infer it
+    /// from the constructed value inside the literal's constant instead.
     fn guard_call(&self) -> Option<TokenStream> {
-        let Anchor::Guard(guard) = &self.anchor
+        let Anchor::Guard(hash) = &self.anchor
         else {
             return None;
         };
         let ty = &self.path;
-        let handle = generated(HANDLE);
-        let value = self.generic.then(|| quote! { &__value });
-        return Some(quote! { #ty::#handle.#guard(#value); });
+        let kin = &self.kin;
+        if self.generic {
+            return Some(quote! {
+                const fn __declaration<__T: #kin + ::core::marker::Copy>(_: &__T) -> ::core::primitive::u64 {
+                    return <__T as #kin>::DOMAIN.declaration();
+                }
+                ::core::assert!(__declaration(&__value) == #hash);
+            });
+        }
+        return Some(quote! {
+            const _: () = ::core::assert!(<#ty as #kin>::DOMAIN.declaration() == #hash);
+        });
     }
 
     /// The macro and the `use` that makes it path-addressable in its module.
@@ -483,8 +467,8 @@ impl LitMacro {
     fn arms(&self) -> TokenStream {
         let ty = &self.path;
         let constructor = &self.constructor;
-        if let Some(build) = &self.build {
-            return self.built_arms(build);
+        if let Some((build, nightly)) = &self.build {
+            return self.built_arms(build, *nightly);
         }
         let konst = &self.konst;
         let item = |ty_tokens: TokenStream, call: TokenStream| {
@@ -549,17 +533,31 @@ impl LitMacro {
     fn built_arms(
         &self,
         build: &Ident,
+        nightly: bool,
     ) -> TokenStream {
         let ty = &self.path;
-        let handle = generated(HANDLE);
         let constructor = &self.constructor;
+        let (check, build) = if nightly {
+            let kin = &self.kin;
+            (
+                quote! { <#ty as #kin>::#constructor },
+                quote! { <#ty as #kin>::#build },
+            )
+        }
+        else {
+            let handle = generated(HANDLE);
+            (
+                quote! { #ty::#handle.#constructor },
+                quote! { #ty::#handle.#build },
+            )
+        };
         let guard = self.guard_call();
         let failure = self.failure();
         let allow = lint_allows(&[ScopeLint::RedundantPattern]);
         let proof = quote! {
             {
                 #allow
-                let __proof = match #ty::#handle.#constructor($value) {
+                let __proof = match #check($value) {
                     ::core::option::Option::Some(__proof @ _) => __proof,
                     ::core::option::Option::None => #failure,
                 };
@@ -567,7 +565,7 @@ impl LitMacro {
             }
         };
         let value = quote! {
-            let __value = #ty::#handle.#build(const { #proof });
+            let __value = #build(const { #proof });
             #guard
             __value
         };
@@ -705,7 +703,7 @@ fn path_export(
 /// guards. The file is relative to the crate's manifest directory, so the
 /// names are the same in every checkout; they change whenever the
 /// declaration moves.
-fn hash_of(ty: &Ident) -> String {
+pub(crate) fn declaration(ty: &Ident) -> u64 {
     let span = ty.span();
     let start = span.start();
     let file = manifest_relative(&span.file());
@@ -715,7 +713,7 @@ fn hash_of(ty: &Ident) -> String {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
-    return format!("{hash:016x}");
+    return hash;
 }
 
 /// `file` as rustc names it (relative to its working directory, or

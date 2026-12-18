@@ -18,6 +18,10 @@
 use std::cell::OnceCell;
 
 use proc_macro2::TokenStream;
+use typekin_proof::within::{
+    self,
+    gcd,
+};
 
 use crate::domain::int::{
     Bound,
@@ -30,12 +34,6 @@ use crate::domain::within::{
     MAX_PIECES,
     first_member,
     last_member,
-};
-use crate::domain::within_const::{
-    WithinPiece,
-    WithinVerdict,
-    within_gcd,
-    within_subset,
 };
 use crate::zmachinery::zz_values::{
     Int,
@@ -967,7 +965,7 @@ impl Congruence {
             true => x1.checked_sub(x2),
             false => x1.checked_add(x2),
         };
-        return Self::of(within_gcd(m1, m2), value);
+        return Self::of(gcd(m1, m2), value);
     }
 
     /// E18: `a · b` modulo `gcd(m₁m₂, m₁x₂, m₂x₁)` for members `x₁`, `x₂`;
@@ -988,7 +986,7 @@ impl Congruence {
             else {
                 return ANY;
             };
-            modulus = within_gcd(modulus, product);
+            modulus = gcd(modulus, product);
         }
         return Self::of(modulus, x1.checked_mul(x2));
     }
@@ -1018,7 +1016,7 @@ impl Congruence {
     ) -> Self {
         let ((m1, x1), (m2, x2)) = (self.pair(), that.pair());
         let apart = x1.checked_sub(x2).expect("type values fit").magnitude();
-        let modulus = within_gcd(within_gcd(m1, m2), apart);
+        let modulus = gcd(gcd(m1, m2), apart);
         return Self::of(modulus, Some(x1));
     }
 }
@@ -1073,7 +1071,7 @@ impl Part {
     fn within(
         self,
         form: &Form,
-        target: &OnceCell<Vec<WithinPiece>>,
+        target: &OnceCell<Vec<within::Piece>>,
         ty: IntTy,
     ) -> bool {
         if !form.contains(self.lo) || !form.contains(self.hi) {
@@ -1124,13 +1122,13 @@ impl Part {
             ),
         ];
         return matches!(
-            within_subset(
+            within::subset(
                 (source_modulus, &piece),
                 (form.modulus, target.get_or_init(|| form.data())),
                 value(ty.min),
                 value(ty.max),
             ),
-            WithinVerdict::Proven
+            within::Verdict::Proven
         );
     }
 

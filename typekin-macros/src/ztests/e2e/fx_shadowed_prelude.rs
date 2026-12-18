@@ -296,7 +296,7 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         konst = none,
-        profile = checked,
+        overlay = checked,
         domain = ..=1000,
         error = GaugeError,
         with = serde,
@@ -304,7 +304,12 @@ pub(crate) mod shadowed {
     )]
     pub(crate) struct Gauge(u16);
 
-    #[typekin::integral(konst = nightly, profile = step, with = nightly)]
+    #[typekin::integral(
+        konst = nightly,
+        without = rt,
+        overlay = step,
+        with = nightly,
+    )]
     #[derive(Default)]
     pub(crate) struct Nightly(u32);
 
@@ -326,7 +331,7 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         konst = none,
-        profile = checked,
+        overlay = checked,
         domain = -1000..=1000,
     )]
     pub(crate) struct Total(i32);
@@ -345,7 +350,7 @@ pub(crate) mod shadowed {
 
     #[typekin::integral(
         konst = none,
-        profile = [circular, point],
+        overlay = [circular, point],
         produce = Self::into_offset(_) -> SeqOffset<D>,
         friend = Self::offset_raw(SeqOffset<D>) -> Math,
     )]
@@ -378,7 +383,7 @@ pub(crate) mod shadowed {
     #[typekin::counter(domain = 1..=3)]
     pub(crate) struct Retry(u8);
 
-    #[typekin::integral(profile = [counter, checked], domain = ..=3)]
+    #[typekin::integral(overlay = [counter, checked], domain = ..=3)]
     pub(crate) struct Attempt(u8);
 
     #[typekin::limit(domain = 1..=65535)]
@@ -404,7 +409,7 @@ pub(crate) mod shadowed {
 
     #[typekin::float(
         konst = none,
-        profile = checked,
+        overlay = checked,
         domain = !is_nan,
         error = MetersError,
         friend = _(u16) -> Math,
@@ -441,7 +446,7 @@ pub(crate) mod shadowed {
         High = 2,
     }
 
-    #[typekin::bitflag(repr = u16, konst = nightly)]
+    #[typekin::bitflag(repr = u16, konst = nightly, without = rt)]
     pub(crate) enum Mode {
         Fast = 1,
         Safe = 2,
@@ -551,12 +556,13 @@ pub(crate) mod shadowed_text {
 
     #[typekin::text(
         konst = nightly,
+        without = rt,
         valid = is_short,
         with = default_or_panic,
     )]
     pub(crate) struct Short(String);
 
-    #[typekin::text(konst = nightly)]
+    #[typekin::text(konst = nightly, without = rt)]
     #[derive(Default)]
     pub(crate) struct Plain(String);
 

@@ -13,12 +13,12 @@ impl MyFriend {
     }
 }
 
+const LHS: MyU32 = MyU32::make(0b1101);
+const ONES: u32 = LHS.count_ones();
+
 fn main() {
-    let lhs = 0b1101u32;
-    let rhs = 0b0110u32;
+    assert_eq!(ONES, 3);
+    let rhs = MyU32::of(0b0110u32);
 
-    let lhs = MyU32::of(lhs);
-    let rhs = MyU32::of(rhs);
-
-    println!("{}", (lhs + rhs).raw());
+    println!("{}", (LHS + rhs).raw());
 }

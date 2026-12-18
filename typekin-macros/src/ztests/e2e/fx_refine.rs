@@ -23,7 +23,7 @@ pub(crate) struct Percent(u8);
 #[typekin::integral(domain = ..=1000, refine = ..=100)]
 pub(crate) struct Permille(u16);
 
-/// A fixed-profile entry point: `FIRST` and `next` follow `refine`.
+/// A fixed-overlay entry point: `FIRST` and `next` follow `refine`.
 #[typekin::counter(domain = ..=100, refine = 10..=50)]
 pub(crate) struct Ticket(u8);
 
@@ -43,7 +43,6 @@ pub(crate) const fn is_even(raw: u8) -> bool {
     domain = ..=100,
     refine = ..=50,
     valid = is_even,
-    without = domain_consts,
 )]
 pub(crate) struct EvenPct(u8);
 
@@ -66,7 +65,6 @@ pub(crate) const fn is_prime(raw: u8) -> bool {
 #[typekin::integral(
     domain = 2..=100,
     refine = [valid = is_prime],
-    without = domain_consts,
 )]
 pub(crate) struct Prime(u8);
 
@@ -75,7 +73,6 @@ pub(crate) struct Prime(u8);
 #[typekin::integral(
     domain = 2..=100,
     refine = [domain = ..=50, valid = is_prime],
-    without = domain_consts,
 )]
 pub(crate) struct SmallPrime(u8);
 
@@ -95,7 +92,6 @@ pub(crate) const fn below_ten(raw: u8) -> bool {
 #[typekin::integral(
     domain = ..=63,
     refine = [valid = below_ten],
-    without = domain_consts,
 )]
 pub(crate) struct Digit(u8);
 
@@ -104,7 +100,6 @@ pub(crate) struct Digit(u8);
 #[typekin::integral(
     domain = ..=100,
     refine = [domain = 1..=100, valid = is_prime],
-    without = domain_consts,
     storage = default,
 )]
 pub(crate) struct NonZeroPrime(u8);
@@ -117,7 +112,6 @@ pub(crate) const fn is_natural(raw: i16) -> bool {
 #[typekin::integral(
     domain = 0..=100,
     refine = [domain = -300..=50, valid = is_natural],
-    without = domain_consts,
 )]
 pub(crate) struct Natural(i16);
 
@@ -129,7 +123,6 @@ pub(crate) const fn is_small(raw: u32) -> bool {
 #[typekin::integral(
     domain = ..=100,
     refine = [domain = ..=65_636, valid = is_small],
-    without = domain_consts,
 )]
 pub(crate) struct Bounded(u32);
 
@@ -137,7 +130,6 @@ pub(crate) struct Bounded(u32);
 #[typekin::integral(
     domain = 2..=100,
     refine = [domain = ..=50, valid = is_prime],
-    without = domain_consts,
 )]
 pub(crate) struct TaggedPrime<T>(u8);
 
@@ -151,7 +143,6 @@ pub(crate) fn is_even_at_runtime(raw: u8) -> bool {
     konst = none,
     domain = ..=100,
     refine = [domain = ..=50, valid = is_even_at_runtime],
-    without = domain_consts,
 )]
 pub(crate) struct RuntimeEven(u8);
 
@@ -180,6 +171,5 @@ pub(crate) const fn at_most_fifty(raw: u8) -> bool {
     domain = ..=100,
     valid = at_most_fifty,
     refine = [domain = ..=200, valid = is_even],
-    without = domain_consts,
 )]
 pub(crate) struct EvenFifty(u8);

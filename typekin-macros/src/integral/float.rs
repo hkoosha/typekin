@@ -4,16 +4,29 @@ use proc_macro2::{
     TokenStream,
 };
 use quote::format_ident;
+use syn::ext::IdentExt as _;
 use syn::{
     GenericParam,
     Lifetime,
     LifetimeParam,
     Path,
 };
+use typekin_proof::implied::{
+    FloatSet,
+    FloatVerdict,
+    float_from_float,
+    float_from_int,
+};
+use typekin_proof::{
+    FloatKind,
+    IntDomain,
+};
 
+use crate::domain::float::FloatForm;
 use crate::domain::within::Opaque;
 use crate::integral::cfg::{
     Translation,
+    UnsafeCode,
     translate,
 };
 use crate::integral::compute::{
@@ -25,10 +38,18 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::maker::Maker;
-use crate::zmachinery::rt::base::DomainConsts;
+use crate::integral::within::WithinProof;
+use crate::zmachinery::rt::base::{
+    DomainConsts,
+    Rt,
+};
 use crate::zmachinery::zz_forward::{
     CoreFwd,
     InDomain,
+};
+use crate::zmachinery::zz_friend::{
+    Capability,
+    Friend,
 };
 use crate::zmachinery::zz_lib::{
     Check,
@@ -38,15 +59,20 @@ use crate::zmachinery::zz_lib::{
     Konsts,
     OnInvalid,
     Output,
+    panic_with,
+    unsafe_block,
 };
+use crate::zmachinery::zz_lit;
 use crate::zmachinery::zz_quote::{
     generated,
     lifetime,
     quote,
 };
+use crate::zmachinery::zz_runner::MkErr as _;
 use crate::zmachinery::zz_values::{
     F,
     FnName,
+    N,
     Num,
     Op,
     OpSpec,
@@ -97,8 +123,361 @@ impl Fold<'_> {
     }
 }
 
+/// A primitive's proof kind, at expansion and in the emitted constant.
+fn proof_kind(float: F) -> FloatKind {
+    return match float {
+        F::F032 => FloatKind::F32,
+        F::F064 => FloatKind::F64,
+    };
+}
+
+/// Pointer-sized sources must work at every supported width. Name the
+/// first failing width only if it changes the verdict.
+fn primitive_verdict(
+    source: Num,
+    target: FloatSet<'_>,
+) -> (FloatVerdict, Option<Width>) {
+    let int = match source {
+        Num::Int(int) => int,
+        Num::Float(float) => {
+            let source = FloatSet::full(proof_kind(float));
+            return (float_from_float(source, target), None);
+        }
+    };
+    let verdict = |width| {
+        let bits = int.bits_for_pointer_width(width) as u32;
+        let raw = IntDomain::<()>::new(int.is_signed(), bits);
+        let form = raw.form().expect("a primitive has its full form");
+        return float_from_int(form.as_tuple(), target);
+    };
+    if !matches!(int, N::USIZ | N::ISIZ) {
+        return (verdict(Width::W16), None);
+    }
+    let verdicts = Width::ALL.map(verdict);
+    let first = verdicts[0];
+    if verdicts.iter().all(|it| *it == first) {
+        return (first, None);
+    }
+    let i = verdicts.iter().position(|it| !it.is_proven()).unwrap();
+    return (verdicts[i], Some(Width::ALL[i]));
+}
+
 impl Maker {
-    /// A float type's `MIN` and `MAX`, the least and the greatest valid
+    fn float_kind(&self) -> FloatKind {
+        let Num::Float(float) = self.num
+        else {
+            unreachable!("a float proof has a float target");
+        };
+        return proof_kind(float);
+    }
+
+    fn float_kind_tokens(&self) -> TokenStream {
+        let kind = Rt::proof(self.ctx.cfg.rt.as_ref(), "FloatKind");
+        return match self.float_kind() {
+            FloatKind::F32 => quote! { #kind::F32 },
+            FloatKind::F64 => quote! { #kind::F64 },
+        };
+    }
+
+    /// The same exact endpoints, including open ends, for a published form
+    /// and for the target of a proof.
+    fn float_form_tokens(
+        &self,
+        form: &FloatForm,
+    ) -> TokenStream {
+        let ty = Rt::proof(self.ctx.cfg.rt.as_ref(), "FloatForm");
+        let kind = self.float_kind_tokens();
+        let FloatForm {
+            intervals,
+            nan,
+            neg_zero,
+            pos_zero,
+        } = form;
+        let intervals = intervals.iter().map(|(lo, left, hi, right)| {
+            return quote! { (#lo, #left, #hi, #right) };
+        });
+        return quote! {
+            #ty::new(#kind, &[#(#intervals),*], #nan, #neg_zero, #pos_zero)
+        };
+    }
+
+    /// Every raw value without a domain; no exact form with callbacks.
+    fn float_form(&self) -> Result<Option<FloatForm>, String> {
+        let validation = &self.ctx.cfg.validation;
+        if !validation.callbacks.is_empty() {
+            let why = Opaque::callbacks(&validation.callbacks);
+            return Err(why.describe(&self.target.ident.unraw().to_string()));
+        }
+        return validation.float_domain().map(|it| it.form()).transpose();
+    }
+
+    /// A visible field can hold any value, independently of ingress. Even
+    /// an opaque private domain may exclude NaN or one of the two zeros.
+    fn float_source_shape(&self) -> TokenStream {
+        let cfg = &self.ctx.cfg;
+        if !cfg.owns_value() {
+            return TokenStream::new();
+        }
+        return match self.float_form() {
+            Ok(None) => TokenStream::new(),
+            Ok(Some(form)) => {
+                let form = self.float_form_tokens(&form);
+                quote! { .with_form(#form) }
+            }
+            Err(why) => {
+                let flags = cfg.validation.float_domain().map(|domain| {
+                    let nan = domain.admits_nan();
+                    let negative = domain.admits_zero(true);
+                    let positive = domain.admits_zero(false);
+                    quote! { .with_flags(#nan, #negative, #positive) }
+                });
+                quote! { .with_no_form(#why) #flags }
+            }
+        };
+    }
+
+    /// `FloatKin` publishes the API domain in every mode (ADR 0026).
+    pub(crate) fn make_float_source(
+        &self,
+        extremes: Option<&DomainConsts>,
+    ) -> TokenStream {
+        let cfg = &self.ctx.cfg;
+        let kin = Rt::proof(cfg.rt.as_ref(), "FloatKin");
+        let domain = Rt::proof(cfg.rt.as_ref(), "FloatDomain");
+        let kind = self.float_kind_tokens();
+        let shape = self.float_source_shape();
+        let extremes = extremes.map(|it| it.builder(Width::ALL[0]));
+        let declaration = zz_lit::declaration(&self.target.ident);
+        let builder = quote! {
+            #domain::new(#kind) #shape #extremes .with_declaration(#declaration)
+        };
+        let value = match cfg.wide.unsafe_code {
+            UnsafeCode::Deny => builder,
+            // SAFETY (U8): the wrapper enforces the published domain on
+            // every ingress, or publishes every value of the raw type.
+            UnsafeCode::Allow => {
+                let promise = unsafe_block(
+                    self.target.ident.span(),
+                    quote! { __domain.vouched() },
+                );
+                quote! { { let __domain = #builder; #promise } }
+            }
+        };
+        return self.impl_trait(
+            false,
+            kin,
+            quote! { const DOMAIN: #domain<Self> = #value; },
+        );
+    }
+
+    fn float_within_head(
+        &self,
+        friend: &Friend,
+    ) -> String {
+        return format!(
+            "{} not within {}: ",
+            friend.spelled(),
+            self.target.ident.unraw(),
+        );
+    }
+
+    /// Primitive proofs run here. An opaque target may still be checked
+    /// exhaustively against an 8-bit table by rustc, like an integer target.
+    pub(crate) fn plan_float_within(
+        &self,
+        friend: &Friend,
+        index: usize,
+    ) -> syn::Result<WithinProof> {
+        let Some(source) = friend.domain_primitive()
+        else {
+            return Ok(WithinProof::Compiled {
+                index,
+                primitive: None,
+            });
+        };
+        let capability = friend
+            .capability(Capability::Within)
+            .expect("a `Within` friend");
+        let kind = self.float_kind();
+        let form = self.float_form();
+        let target = match &form {
+            Ok(Some(form)) => FloatSet::new(
+                kind,
+                &form.intervals,
+                form.nan,
+                form.neg_zero,
+                form.pos_zero,
+            ),
+            _ => FloatSet::full(kind),
+        };
+        let (verdict, width) = primitive_verdict(source, target);
+        if !verdict.is_proven() {
+            let head = self.float_within_head(friend);
+            let message = match width {
+                Some(width) => {
+                    format!("{head}{verdict} at {width}-bit pointer width")
+                }
+                None => format!("{head}{verdict}"),
+            };
+            return capability.fail(message);
+        }
+        if let Err(why) = form {
+            if let Num::Int(primitive @ (N::U008 | N::I008)) = source
+                && self.is_valid_konst()
+            {
+                return Ok(WithinProof::Compiled {
+                    index,
+                    primitive: Some(primitive),
+                });
+            }
+            return capability.fail(format!(
+                "cannot prove {} within {}: {why}",
+                friend.spelled(),
+                self.target.ident.unraw(),
+            ));
+        }
+        return Ok(WithinProof::Expanded);
+    }
+
+    /// The sealed marker selects `IntKin` or `FloatKin` by inference.
+    fn float_friend_domain(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let implied = Rt::proof(self.ctx.cfg.rt.as_ref(), "implied");
+        let path = friend.domain_source_path();
+        return quote! { <#path as #implied::Source<_>>::DOMAIN };
+    }
+
+    pub(crate) fn float_source_vouched(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let domain = self.float_friend_domain(friend);
+        return quote! { #domain.is_vouched() };
+    }
+
+    /// Neither an unvouched form nor a lie about the primitive type can
+    /// justify rounding a raw value before validation sees it.
+    fn float_proof_source(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        if let Some(Num::Int(primitive)) = friend.domain_primitive() {
+            let implied = Rt::proof(self.ctx.cfg.rt.as_ref(), "implied");
+            let source = self.int_within_source(friend, Some(primitive));
+            return quote! {
+                let __source = &#implied::SourceDomain::Int(#source);
+            };
+        }
+        let path = friend.domain_source_path();
+        let raw = self.ctx.names.get(IntegralName::RawFn);
+        let domain = self.float_friend_domain(friend);
+        return quote! {
+            let __source = &#domain;
+            __source.check_raw(<#path>::#raw);
+        };
+    }
+
+    /// The proof constant's body. A form proof also checks exactness; for
+    /// an unvouched source exactness must hold over its whole raw type.
+    pub(crate) fn float_within_proof(
+        &self,
+        friend: &Friend,
+    ) -> TokenStream {
+        let source = self.float_proof_source(friend);
+        let kind = self.float_kind_tokens();
+        let head = self.float_within_head(friend);
+        let implied = Rt::proof(self.ctx.cfg.rt.as_ref(), "implied");
+        let target = match self.float_form() {
+            Ok(None) => quote! { #implied::FloatSet::full(#kind) },
+            Ok(Some(form)) => {
+                let form = self.float_form_tokens(&form);
+                quote! { #implied::FloatSet::from_form(#form) }
+            }
+            Err(why) => {
+                let table = self.float_table_proof(friend, &head, &why);
+                return quote! {
+                    #source
+                    __source.prove_exact(#kind).require(#head);
+                    #table
+                };
+            }
+        };
+        return quote! {
+            #source
+            if !__source.is_vouched() {
+                __source.prove_exact(#kind).require(#head);
+            }
+            __source.prove(#target).require(#head);
+        };
+    }
+
+    fn float_table_proof(
+        &self,
+        friend: &Friend,
+        head: &str,
+        why: &str,
+    ) -> TokenStream {
+        let panic = panic_with(&format!("{head}{why}"));
+        if !self.is_valid_konst() {
+            return quote! { #panic };
+        }
+        let outside = format!("{head}value outside the target domain: ");
+        let walk = self.within_table_walk(friend, &outside);
+        return quote! {
+            let ::core::option::Option::Some(__table @ _) = __source.table()
+            else {
+                #panic
+            };
+            #walk
+        };
+    }
+
+    /// F5: prove even a `Make`-only cast exact. A callback or an opaque
+    /// conjunct stays checked; either leaves the other proofs independent.
+    pub(crate) fn float_typekin_implied(
+        &self,
+        index: usize,
+        friend: &Friend,
+    ) -> TokenStream {
+        let name = self.ctx.names.get(IntegralName::TypekinImplied(index));
+        let source = self.float_proof_source(friend);
+        let kind = self.float_kind_tokens();
+        let head = format!(
+            "typekin friend {} -> {}: ",
+            friend.spelled(),
+            self.target.ident.unraw(),
+        );
+        let implied = Rt::proof(self.ctx.cfg.rt.as_ref(), "implied");
+        let validation = &self.ctx.cfg.validation;
+        let callbacks = validation.callbacks.iter().map(|_| quote! { false });
+        let checks = validation
+            .float_domain()
+            .into_iter()
+            .flat_map(|domain| domain.conjunct_forms())
+            .map(|form| {
+                let Ok(form) = form
+                else {
+                    return quote! { false };
+                };
+                let form = self.float_form_tokens(&form);
+                return quote! {
+                    __source.prove(#implied::FloatSet::from_form(#form)).is_proven()
+                };
+            });
+        return quote! {
+            const #name: &'static [::core::primitive::bool] = &{
+                #source
+                __source.prove_exact(#kind).require(#head);
+                [#(#callbacks,)* #(#checks),*]
+            };
+        };
+    }
+}
+
+impl Maker {
+    /// A float type's extremes, the least and the greatest valid
     /// number (the infinities without a domain), built without validation;
     /// or why they are not found at expansion.
     pub(crate) fn float_bounds(&self) -> Result<DomainConsts, String> {
@@ -162,7 +541,7 @@ impl Maker {
         };
         if self.fixed_form().is_none() {
             return Err(
-                "panics on NaN, which the `checked` profile leaves out"
+                "panics on NaN, which the `checked` overlay leaves out"
                     .to_string(),
             );
         }

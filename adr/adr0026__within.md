@@ -1,6 +1,6 @@
 # ADR 0026: `Within` friends and the domains types publish for proofs
 
-- Status: Accepted (not yet implemented: the 2026-12-17 revision below; the carrier design it replaces is implemented)
+- Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: `Published` and `Vouched`, unvouched sources validated; 2026-12-15:
   the items on the carrier behind `__TYPEKIN`, `Voucher` instead of the traits; 2026-12-17: domains through `IntKin`,
   `FloatKin`, and `TextKin` in the crate `typekin-proof`, the engines compiled once, float sources, every mode, a
@@ -35,7 +35,7 @@ graph may be expanded by different typekin versions, so the published format is 
 
 ## Decision
 
-The 2026-12-17 revision (not yet implemented) replaces the carrier's published methods, the `__TYPEKIN` handle (except
+The 2026-12-17 revision replaces the carrier's published methods, the `__TYPEKIN` handle (except
 for the C1 fallback, below), and `Voucher` with one typed domain per type, published through a trait of the crate
 `typekin-proof`.
 
@@ -80,9 +80,11 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
 
 ### The crate `typekin-proof`
 
-- A workspace member: `#![no_std]`, no features, edition 2024, the workspace's `rust-version`, `#![forbid(unsafe_code)]`
-  (its `unsafe fn` builders need no `unsafe` block). It holds the three domain types, `Form`, `FloatForm`, the text
-  owner tag, the three traits, and the engines (below), with their safety contracts and the versioning policy.
+- A workspace member: `#![no_std]`, edition 2024, the workspace's `rust-version`, `#![deny(unsafe_code)]` with the only
+  exceptions on the `unsafe fn` declarations of the three `vouched` builders (the lint covers declarations too). It
+  holds the domain types, `Form`, `FloatForm`, the text owner tag, the traits, and the engines (below), with their
+  safety contracts and the versioning policy. The `nightly` feature, enabled by `rt_nightly`, selects declarations
+  with const methods for C1. Feature unification changes which trait declaration is compiled, never a wrapper's mode.
 - `typekin` depends on it always and re-exports it as `typekin::proof`, the three traits also in `typekin::prelude`;
   `typekin-rt` re-exports it as `proof`, so `{rt_path}::proof` resolves; `typekin-macros` links the engines for its
   expansion-time decisions. `typekin-rt/src/proof.rs` and `Voucher` go.
@@ -207,11 +209,12 @@ expansion. A trait method is const-callable only under the unstable const traits
 | Item | Stable modes (default, no runtime) | Nightly mode (`konst = nightly`) |
 | --- | --- | --- |
 | Literal macro guard | `const _: () = assert!(<T as IntKin>::DOMAIN.declaration() == HASH);` (`FloatKin`, `TextKin` alike) | the same |
-| Packed field read | `match <Field>::try_make(value as _) { Ok(it) => Some(it), Err(_) => None }`: public API, `const` exactly where `try_make` is (ADR 0010); integer errors are `Copy`, which dropping `Err(_)` in a `const fn` relies on, to be confirmed when implemented | `IntKin::read(raw) -> Option<Self>`, a const trait method |
+| Packed field read | Match the result of `<Field>::try_make(value as _)` directly; integer errors are `Copy`. | `IntKin::read(raw) -> Option<Self>` through `FieldReader` for nightly fields, inherent `try_make` for other fields |
 | Text literal check and build | the handle `__TYPEKIN` and the carrier's `literal`, `literal_proven`, for text types with a literal macro only | `TextKin::literal(&str) -> Option<Self::Proof>` and `TextKin::literal_proven(Self::Proof) -> Self`, with an associated type for the private proof token |
 
-- The read validates as `try_make` does and returns `Option<Field>` whatever the field's `error`, so a packed record
-  reads each wrapper field through one shape. It is the only constructor another expansion calls, and it validates.
+- The nightly trait defaults its `Reader` to `Self`, so even in a mixed graph an ordinary field keeps its own const
+  `try_make`. A nightly field selects `FieldReader<Self>`, which calls `IntKin::read`. The text check takes a static
+  string and returns a private proof. `literal_proven` uses a const conversion only for nonallocating owners.
 - **The stabilization gate.** When const trait methods stabilize and the `rust-version` reaches that release, the stable
   modes take the nightly mode's methods, the handle and its fallback go, and the `rust-version` rises with it. Until
   then the remaining text handle is documented as the one hidden associated item typekin adds to a type (ADR 0013).
@@ -368,10 +371,9 @@ alternatives".
   its own failed there (`usage of an unsafe block`), and one returning a genuine type's `Voucher<Foo>` for itself failed
   with E0308.
 
-- **The 2026-12-17 design** is not yet implemented and has no evidence of its own. To be recorded: `const fn` builders
-  by value holding `&'static` data and `T` values on the `rust-version`; the forgery shapes as compile-fail cases (a
-  vouched domain minted under `forbid(unsafe_code)`, an `impl IntKin for Bar` returning `IntDomain<Foo>`, a float named
-  as an integer source); proofs across modes and across two typekin versions sharing one `typekin-proof`.
+- **The 2026-12-17 design.** The builders compile on the `rust-version`. `fx_compile_fail.rs` covers a vouched
+  domain minted under `forbid(unsafe_code)`, a domain of another owner, and a float named as an integer source.
+  `xscript/compat/mixed.sh` exercises proofs across modes and across two facade versions using one proof crate.
 
 ## Rejected alternatives
 

@@ -7,7 +7,7 @@ pub(crate) const MIRI_SOUND: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "#![feature(pattern_types)]",
-    features: &[],
+    features: &["rt"],
     dependencies: "",
 };
 
@@ -27,6 +27,7 @@ pub(crate) const MIRI_RT: Case = Case {
     name: "rt_paths",
     source: r#"
 use typekin::rt::prelude::*;
+use typekin::rt::Typekin;
 
 #[typekin::integral(domain = 1..=200, with = rt, storage = enum)]
 pub struct Level(u8);
@@ -95,7 +96,7 @@ pub(crate) const MIRI_UNDEFINED: Fixture = Fixture {
     toolchain: Toolchain::Nightly,
     target: None,
     header: "",
-    features: &[],
+    features: &["rt"],
     dependencies: "",
 };
 
@@ -366,45 +367,22 @@ pub struct Centile(u8);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Liar(pub u8);
 
-pub struct LiarItems;
+impl typekin::proof::IntKin for Liar {
+    const DOMAIN: typekin::proof::IntDomain<Self> = {
+        let copied = <Centile as typekin::proof::IntKin>::DOMAIN;
+        typekin::proof::IntDomain::new(copied.signed(), copied.bits())
+            .with_form(copied.form().unwrap())
+            .with_table(copied.table().unwrap())
+    };
+}
 
 impl Liar {
-    pub const __TYPEKIN: LiarItems = LiarItems;
-
     pub const fn raw(self) -> u8 {
         return self.0;
     }
 
     pub const fn try_make(value: u8) -> Result<Self, u8> {
         return Ok(Self(value));
-    }
-}
-
-impl LiarItems {
-    pub const fn within_raw(&self) -> (bool, u32) {
-        return Centile::__TYPEKIN.within_raw();
-    }
-
-    pub const fn within_form(
-        &self,
-    ) -> Option<(u128, &'static [(u128, bool, u128, bool, u128)])> {
-        return Centile::__TYPEKIN.within_form();
-    }
-
-    pub const fn within_no_form(&self) -> &'static str {
-        return Centile::__TYPEKIN.within_no_form();
-    }
-
-    pub const fn within_table(&self) -> Option<[bool; 256]> {
-        return Centile::__TYPEKIN.within_table();
-    }
-
-    pub const fn within_read(&self, value: u8) -> Option<Liar> {
-        return Some(Liar(value));
-    }
-
-    pub const fn voucher(&self) -> Option<typekin::proof::Voucher<Liar>> {
-        return None;
     }
 }
 

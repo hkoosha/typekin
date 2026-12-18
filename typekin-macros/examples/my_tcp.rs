@@ -2,7 +2,7 @@
 /// the point, an output of its own, so it is written by hand below.
 #[typekin::integral(
     with = human_readable,
-    profile = [circular, point],
+    overlay = [circular, point],
     tree = Direction {
         In,
         Out,

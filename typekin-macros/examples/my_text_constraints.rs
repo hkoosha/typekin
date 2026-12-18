@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 #[typekin::text(
     with = human_readable,
     len = 3..=30,

@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 #[typekin::bitflag(
     repr = u128,
     value_name = MyFlags,
@@ -32,7 +34,7 @@ fn main() {
     println!("{}", lhs & rhs);
     println!("{}", lhs);
 
-    for x in MyFlag::items() {
+    for x in MyFlag::iter() {
         println!("{}", x.name());
     }
 

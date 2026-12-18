@@ -86,8 +86,8 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         doc("A typekin wrapper: a raw value that construction validates."),
         doc(""),
         doc(
-            "Every runtime trait builds on it. typekin implements it with \
-            `with = rt`; a hand-written impl must validate in \
+            "Every runtime trait builds on it. typekin implements it unless \
+            `without = rt` is set; a hand-written impl must validate in \
             `try_construct` exactly what the type promises.",
         ),
     ];
@@ -113,17 +113,6 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
         ),
     ];
     let construct_fn_doc = doc("`__raw` as the wrapper.");
-    let bounded_doc = [
-        doc("The published domain of a wrapper (ADR 0023)."),
-        doc(""),
-        doc(
-            "typekin implements it where the type publishes `MIN`, `MAX`, \
-            and `DOMAIN` (flag `domain_consts`), with the same constants.",
-        ),
-    ];
-    let min_doc = doc("The least valid value.");
-    let max_doc = doc("The greatest valid value.");
-    let domain_doc = doc("The domain as written.");
     let map = map_traits(variant);
     let markers = markers();
     let (wrappers, wrapper_names) =
@@ -134,11 +123,9 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
     let (ops, checked_names) = crate::zmachinery::rt::render::ops::ops(variant);
     let layout = layout_checks(&quote! { W }, &quote! { Storage });
     let base = [
-        "Bounded",
         "Construct",
         "Map",
         "TryMap",
-        "Typekin",
     ]
     .map(|it| (format_ident!("{it}"), None));
     let (gated, mut prelude): (Vec<_>, Vec<_>) = base
@@ -224,18 +211,6 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
             fn construct(__raw: Self::Raw) -> Self;
         }
 
-        // Constants only: a `const trait` adds nothing, so both modules
-        // declare a plain trait and its impls are never `const impl`.
-        #(#bounded_doc)*
-        pub trait Bounded: Typekin {
-            #min_doc
-            const MIN: Self;
-            #max_doc
-            const MAX: Self;
-            #domain_doc
-            const DOMAIN: &'static ::core::primitive::str;
-        }
-
         #map
 
         #markers
@@ -276,12 +251,14 @@ pub(crate) fn traits(variant: Variant) -> TokenStream {
             return __T::try_construct(__raw).ok();
         }
 
-        /// The runtime traits whose methods a wrapper's callers use, for
-        /// `use typekin::rt::prelude::*`.
+        /// Runtime traits re-exported by `typekin::prelude::*`.
         ///
-        /// With `rt`, named lossless conversions and checked operator
-        /// extensions need their traits in scope and are not `const` on
-        /// stable Rust. Bit-part access remains inherent and `const`.
+        /// Import the prelude for checked operator extensions, mapping and
+        /// non-const forwards. Stable const methods remain inherent in the
+        /// default mode, including named conversions and bit-part access.
+        /// Import `typekin::rt::Typekin` explicitly for generic base-trait
+        /// operations. Its consuming `raw(self)` would otherwise shadow the
+        /// inherent `raw(&self)` that lends an owned text as `&str`.
         pub mod prelude {
             #(#gated)*
             pub use super::{
@@ -316,7 +293,7 @@ fn map_traits(variant: Variant) -> TokenStream {
     let map_doc = [
         doc("A wrapper whose `map` may panic on an invalid result."),
         doc(""),
-        doc("Not implemented under the `checked` profile."),
+        doc("Not implemented under the `checked` overlay."),
     ];
     let map_fn_doc = doc("`function` of the raw value, validated: the type's \
         `map`. Panics with `FAILURE_MAP` on an invalid result.");
@@ -351,8 +328,8 @@ fn map_traits(variant: Variant) -> TokenStream {
     };
 }
 
-/// Profiles as bounds, implemented for every type that has their
-/// capabilities: a wrapper of a richer profile is also one of a poorer.
+/// Overlays as bounds, implemented for every type that has their
+/// capabilities: a wrapper of a richer overlay is also one of a poorer.
 fn markers() -> TokenStream {
     let nominal_doc = doc("What `#[typekin::nominal]` gives: construction, \
         the raw value, identity, and `Debug`.");

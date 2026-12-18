@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 #[typekin::integral(
     with = human_readable,
     konst = none,
@@ -21,6 +23,7 @@ fn main() {
     let lhs = MyU32::of(lhs);
     let rhs = MyU32::of(rhs);
     let largest = MyU32::of(u32::MAX);
+    assert_eq!(largest.checked_add(rhs), None);
     #[cfg(target_pointer_width = "64")]
     assert_eq!(largest.into_isize(), u32::MAX as isize);
     #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]

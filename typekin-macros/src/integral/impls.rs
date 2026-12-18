@@ -28,11 +28,10 @@ use crate::integral::forward::{
 };
 use crate::integral::items::Miss;
 use crate::integral::maker::Maker;
-use crate::integral::profile::Slot;
+use crate::integral::overlay::Slot;
 use crate::zmachinery::rt::base::{
     BaseParts,
     Conversions,
-    DomainConsts,
 };
 use crate::zmachinery::rt::rows::MathOps;
 use crate::zmachinery::zz_friend::{
@@ -192,7 +191,7 @@ impl Maker {
         return match self.interval_hulls() {
             Ok(hulls) => Ok(Some(hulls)),
             Err(cause) => validation.fail_at(format!(
-                "the `step` profile steps through a domain that is one \
+                "the `step` overlay steps through a domain that is one \
                 interval at every pointer width, but {cause}"
             )),
         };
@@ -240,7 +239,7 @@ impl Maker {
 
     /// `Step`'s methods in one direction (`forward`, else `backward`),
     /// each a step by a count: the checked and overflowing ones, then the
-    /// one that overflows as the profile's arithmetic does. `Step` fixes
+    /// one that overflows as the overlay's arithmetic does. `Step` fixes
     /// their outputs: `None` where a step could fail and may not panic.
     /// With the hulls of a validated domain, the checked step is `None`
     /// past the domain, and the overflowing one stops at its end there,
@@ -293,7 +292,7 @@ impl Maker {
                 let clamped = self.clamped_into(
                     hulls,
                     quote! {
-                        if overflowed {
+                        if __overflowed {
                             #end
                         }
                         else {
@@ -303,7 +302,7 @@ impl Maker {
                 );
                 let built = self.construction_paired(
                     quote! { __raw },
-                    quote! { overflowed || __raw != __value },
+                    quote! { __overflowed || __raw != __value },
                 );
                 let checked_body = quote! {
                     let ::core::option::Option::Some(__value) = #stepped
@@ -313,7 +312,7 @@ impl Maker {
                     #valid
                 };
                 let overflowing_body = quote! {
-                    let (__value, overflowed) = #wrapped;
+                    let (__value, __overflowed) = #wrapped;
                     let __raw = #clamped;
                     #built
                 };
@@ -345,8 +344,8 @@ impl Maker {
                     };
                 };
                 let overflowing_body = quote! {
-                    let (__value, overflowed) = #wrapped;
-                    return (#constructed, overflowed);
+                    let (__value, __overflowed) = #wrapped;
+                    return (#constructed, __overflowed);
                 };
                 (checked_body, overflowing_body, track(panics))
             }
@@ -425,11 +424,14 @@ impl Maker {
             None => quote! { () },
         };
         let body = match self.ctx.cfg.rt.as_ref() {
-            Some(rt) => {
+            // `rt::parse` erases the construction error through `Option`.
+            // For validated input the extra branch survives optimization
+            // even at O3 (asm_case_error). Emit the single validation here.
+            Some(rt) if !self.ctx.cfg.validation.has_validation() => {
                 let parse = rt.item("parse");
                 quote! { return #parse::<Self>(__source).ok_or(#error); }
             }
-            None => {
+            _ => {
                 let result = self.construction(
                     quote! { __value },
                     Check::Validate,
@@ -726,7 +728,7 @@ impl Maker {
         );
     }
 
-    /// The runtime's base traits (`with = rt`, ADR 0038): `Typekin`, and
+    /// The runtime's base traits (ADR 0038): `Typekin`, and
     /// `Construct` where `make` exists; `const impl` by `konst_rt`.
     pub(crate) fn make_rt(&self) -> TokenStream {
         let Some(rt) = self.ctx.cfg.rt.as_ref()
@@ -776,21 +778,6 @@ impl Maker {
         };
     }
 
-    /// The runtime's `Bounded` (ADR 0038), where `MIN`, `MAX`, and
-    /// `DOMAIN` are published: the same constants as the inherent ones.
-    pub(crate) fn make_rt_bounded(
-        &self,
-        consts: Option<&DomainConsts>,
-    ) -> TokenStream {
-        let (Some(rt), Some(consts)) = (self.ctx.cfg.rt.as_ref(), consts)
-        else {
-            return TokenStream::new();
-        };
-        return rt.bounded(consts, |path, items| {
-            return self.impl_trait(false, path, items);
-        });
-    }
-
     /// The runtime's `TryIntoPrim` (`rt_conversions`): its default methods
     /// convert the raw value. Where the wrapper's domain makes a target
     /// lossless that the raw type is not, at a pointer width, the method
@@ -826,7 +813,7 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        let overrides = match self.counter_placement() {
+        let overrides = match self.counter_placement(Site::Trait) {
             Placement::Inline => return TokenStream::new(),
             Placement::RuntimeDefault => None,
             Placement::RuntimeOverride => Some(()),

@@ -13,7 +13,7 @@ pub(crate) struct Count(u64);
 #[typekin::integral(domain = ..=100, refine = ..=63)]
 pub(crate) struct Refined(u8);
 
-#[typekin::integral(domain = ..=100, profile = checked)]
+#[typekin::integral(domain = ..=100, overlay = checked)]
 pub(crate) struct Reporting(u8);
 
 #[typekin::integral(domain = ..=10 | 20..=30)]
@@ -23,7 +23,7 @@ pub(crate) const fn is_small(raw: u8) -> bool {
     return raw < 10;
 }
 
-#[typekin::integral(domain = ..=100, valid = is_small, without = domain_consts)]
+#[typekin::integral(domain = ..=100, valid = is_small)]
 pub(crate) struct Called(u8);
 
 #[typekin::integral]
@@ -62,5 +62,5 @@ pub(crate) struct NotHalf(f64);
 #[typekin::float(konst = none)]
 pub(crate) struct Meters(f64);
 
-#[typekin::float(domain = 0.0..=1.0, profile = checked)]
+#[typekin::float(domain = 0.0..=1.0, overlay = checked)]
 pub(crate) struct ReportingUnit(f64);

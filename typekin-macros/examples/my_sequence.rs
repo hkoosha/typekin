@@ -11,7 +11,7 @@ trait MakerSeal {}
 #[typekin::integral(
     with = human_readable,
     konst = none,
-    profile = [circular, point],
+    overlay = [circular, point],
     produce = Self::into_offset(_) -> SeqOffset<D>,
 )]
 struct SeqPoint<D: Direction>(u32);

@@ -1,0 +1,19 @@
+[package]
+name = "typekin-proof"
+description = "Compile-time domains and proofs shared by typekin expansions"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+# Const trait methods for the runtime's nightly mode.
+nightly = []
+
+[lints]
+workspace = true

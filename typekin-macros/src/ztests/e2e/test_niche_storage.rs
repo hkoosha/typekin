@@ -7,6 +7,8 @@ use std::hash::{
     RandomState,
 };
 
+use typekin::prelude::*;
+
 use crate::fx_niche_storage::*;
 use crate::*;
 

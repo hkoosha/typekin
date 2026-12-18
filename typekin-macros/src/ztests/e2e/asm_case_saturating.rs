@@ -19,7 +19,7 @@ pub struct SatVolume(u8);
 /// `SatVolume` on primitive storage in safe code.
 #[typekin::saturating(
     domain = 1..=100,
-    without = non_zero,
+    without = [non_zero],
     unsafe_code = deny,
 )]
 pub struct SafeSatVolume(u8);

@@ -17,7 +17,7 @@ use crate::integral::compute::{
     is_division,
     raw_operator,
 };
-use crate::integral::profile::{
+use crate::integral::overlay::{
     Arithmetic,
     RUNTIME_ARITHS,
     RuntimeArith,
@@ -464,7 +464,7 @@ fn aspects(variant: Variant) -> TokenStream {
         .map(|it| quote! { where W::OpError: #it, });
     return quote! {
         /// How an `rt` wrapper's operators compute (ADR 0038): one runtime
-        /// type per arithmetic, per level, and per output, never per profile.
+        /// type per arithmetic, per level, and per output, never per overlay.
         pub #konst trait Aspects: #typekin {
             /// How the raw values combine: `Primitive`, `Wrapping`,
             /// `Sequential`, `Saturating`, or `Float`.
@@ -517,7 +517,7 @@ fn aspects(variant: Variant) -> TokenStream {
             }
         }
 
-        /// A wrapper whose operators report failure (the `checked` profile,
+        /// A wrapper whose operators report failure (the `checked` overlay,
         /// ADR 0008): the error a failing operator returns.
         pub #konst trait Reported: #typekin {
             /// `Option<Raw>`, or the enum of `error = Name`.
@@ -1019,7 +1019,7 @@ impl CheckedExtensions {
         let konst = variant.konst();
         let name = format_ident!("Checked{}", spec.trait_name);
         let trait_doc = doc(&format!(
-            "The `{}` method for `{}`. Import `typekin::rt::prelude::*` \
+            "The `{}` method for `{}`. Import `typekin::prelude::*` \
             to call it. It is not `const` on stable Rust.",
             spec.checked.name(),
             spec.symbol,

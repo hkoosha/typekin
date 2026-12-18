@@ -1,14 +1,14 @@
-//! `with = rt`: the runtime's default methods (`CoreWrapping`, `TryIntoPrim`,
-//! `Counter`, `CoreFloat`, `FloatMath`) inline into the code a hand-written
-//! check gives, and a proven override into the bare operation; its `Rescale`
-//! map (`rt::rescale`) into the code the inline expansion's copy gives, and
-//! that copy into the hand-written arithmetic of the same map. The
+//! Exercise the default runtime's methods explicitly: method syntax could
+//! instead pick a stable-const inherent method. They must inline into the
+//! hand-written check, and a proven override into the bare operation. `Rescale`
+//! calls `proof::rescale` in both modes; the same code should result, and
+//! match the hand-written arithmetic of the same map. The
 //! runtime panics through `Option::expect` with the type's message
 //! (the runtime's `fail`), written out here; the probes that panic take their
 //! caller's location (`#[track_caller]`, so the Rust ABI). The code stays safe
 //! (`unsafe_code = deny`) on primitive storage: the domains admit zero. The
 //! exceptions: `Gauge`, the `Rescale` source, keeps `unsafe_code = allow`,
-//! so it vouches for its hull (`typekin::proof::Voucher`) and its targets
+//! so its `IntDomain` vouches for its hull and its targets
 //! map without clamping; and `GaugeEnum`, an enum-storage `Rescale` target,
 //! whose map equals `GaugeHalf`'s with the steps clamped, which
 //! `GaugeHalf`'s lacks.
@@ -18,19 +18,19 @@
     reason = "raw probes are written as the generated code they are compared with"
 )]
 
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
 
 #[typekin::integral(
     domain = ..=1000,
     unsafe_code = deny,
-    with = [rt, core_wrapping],
+    with = core_wrapping,
 )]
 pub struct Level(u16);
 
-#[typekin::counter(domain = ..=1000, unsafe_code = deny, with = rt)]
+#[typekin::counter(domain = ..=1000, unsafe_code = deny)]
 pub struct Turn(u16);
 
-#[typekin::float(domain = 0.0..=1.0, math = std, with = rt)]
+#[typekin::float(domain = 0.0..=1.0, math = std)]
 pub struct Share(f64);
 
 /// Vouches for its hull (`unsafe_code = allow`, the default).
@@ -40,6 +40,7 @@ pub struct Gauge(u8);
 #[typekin::integral(
     domain = ..=100,
     unsafe_code = deny,
+    without = rt,
     friend = _(Gauge) -> Rescale,
 )]
 pub struct GaugeHalf(u8);
@@ -47,15 +48,18 @@ pub struct GaugeHalf(u8);
 #[typekin::integral(
     domain = ..=100,
     unsafe_code = deny,
-    with = rt,
     friend = _(Gauge) -> Rescale,
 )]
 pub struct RtGaugeHalf(u8);
 
-#[typekin::integral(unsafe_code = deny, friend = _(Gauge) -> Rescale)]
+#[typekin::integral(
+    unsafe_code = deny,
+    without = rt,
+    friend = _(Gauge) -> Rescale,
+)]
 pub struct GaugeWide(u128);
 
-#[typekin::integral(unsafe_code = deny, with = rt, friend = _(Gauge) -> Rescale)]
+#[typekin::integral(unsafe_code = deny, friend = _(Gauge) -> Rescale)]
 pub struct RtGaugeWide(u128);
 
 /// Enum storage (`unsafe_code = allow`): the map's result lies in the hull,
@@ -91,7 +95,7 @@ pub fn wrapped_rt_wrapping_add(
     lhs: Level,
     rhs: Level,
 ) -> u16 {
-    return lhs.wrapping_add(rhs).raw();
+    return CoreWrapping::wrapping_add(lhs, rhs).raw();
 }
 
 #[unsafe(no_mangle)]
@@ -113,7 +117,7 @@ pub fn wrapped_rt_checked_wrapping_sub(
     lhs: Level,
     rhs: Level,
 ) -> Option<u16> {
-    return lhs.checked_wrapping_sub(rhs).map(Level::raw);
+    return CoreWrapping::checked_wrapping_sub(lhs, rhs).map(Level::raw);
 }
 
 #[unsafe(no_mangle)]
@@ -125,7 +129,7 @@ pub fn raw_rt_leading_zeros(it: u16) -> u32 {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub fn wrapped_rt_leading_zeros(it: Level) -> u32 {
-    return it.leading_zeros();
+    return CoreBits::leading_zeros(it);
 }
 
 #[unsafe(no_mangle)]
@@ -143,7 +147,7 @@ pub fn wrapped_rt_midpoint(
     lhs: Level,
     rhs: Level,
 ) -> u16 {
-    return lhs.midpoint(rhs).raw();
+    return CoreMath::midpoint(lhs, rhs).raw();
 }
 
 #[unsafe(no_mangle)]
@@ -155,7 +159,7 @@ pub fn raw_rt_into_i16(it: u16) -> i16 {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub fn wrapped_rt_into_i16(it: Level) -> i16 {
-    return it.into_i16();
+    return IntoI16::into_i16(it);
 }
 
 #[unsafe(no_mangle)]
@@ -171,7 +175,7 @@ pub fn raw_rt_try_into_u8(it: u16) -> Result<u8, ()> {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub fn wrapped_rt_try_into_u8(it: Level) -> Result<u8, ()> {
-    return it.try_into_u8();
+    return TryIntoPrim::try_into_u8(it);
 }
 
 #[unsafe(no_mangle)]
@@ -192,7 +196,7 @@ pub fn raw_rt_next(it: u16) -> u16 {
 #[inline(never)]
 #[track_caller]
 pub fn wrapped_rt_next(it: Turn) -> u16 {
-    return it.next().raw();
+    return Counter::next(it).raw();
 }
 
 #[unsafe(no_mangle)]
@@ -210,7 +214,7 @@ pub fn raw_rt_float_recip(it: f64) -> f64 {
 #[inline(never)]
 #[track_caller]
 pub fn wrapped_rt_float_recip(it: Share) -> f64 {
-    return it.recip().raw();
+    return CoreFloat::recip(it).raw();
 }
 
 #[unsafe(no_mangle)]
@@ -228,7 +232,7 @@ pub fn raw_rt_float_sqrt(it: f64) -> f64 {
 #[inline(never)]
 #[track_caller]
 pub fn wrapped_rt_float_sqrt(it: Share) -> f64 {
-    return it.sqrt().raw();
+    return FloatMathNonConst::sqrt(it).raw();
 }
 
 #[unsafe(no_mangle)]
@@ -269,11 +273,7 @@ pub fn wrapped_rescale_primitive(it: Gauge) -> u8 {
 pub fn raw_rescale_written(it: Gauge) -> u8 {
     let product = u128::from(it.raw()) * 100;
     let (quotient, remainder) = (product / 200, product % 200);
-    let steps = match remainder >= 200 - remainder {
-        true => quotient + 1,
-        false => quotient,
-    };
-    return steps as u8;
+    return (quotient + u128::from(remainder >= 200 - remainder)) as u8;
 }
 
 /// A primitive-storage target's map with its steps clamped to the target's

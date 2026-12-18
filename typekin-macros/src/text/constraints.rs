@@ -1,7 +1,7 @@
 //! Text's declarative constraints, `len`, `chars`, `forbid`, `allow`, and
 //! `case` (ADR 0032), and `parsed = T` (ADR 0033): their grammar, the
-//! character sets typekin computes at expansion, and the checks, the
-//! published constants, and the implication test it emits from them.
+//! character sets typekin computes at expansion, and the checks and
+//! domain builders it emits from them.
 //!
 //! A text's characters pass when they lie in its accepted set: `chars` (every
 //! character without it), minus what `forbid` lists and `allow` does not,
@@ -1243,95 +1243,24 @@ impl Constraints {
         });
     }
 
-    /// The inclusive length bounds a text's values have, as published in
-    /// `text_length() -> (u64, u64)`: a bound above a 32-bit `usize::MAX`
-    /// stays as written.
-    pub(crate) fn published_length(&self) -> TokenStream {
-        let (lo, hi) = match &self.len {
-            Some(len) => (len.lo, len.hi),
-            None => (0, None),
-        };
-        let lo = proc_macro2::Literal::u64_suffixed(lo);
-        let hi = match hi {
-            Some(hi) => {
-                proc_macro2::Literal::u64_suffixed(hi).into_token_stream()
-            }
-            None => {
-                quote! { ::core::primitive::usize::MAX as ::core::primitive::u64 }
-            }
-        };
-        return quote! { (#lo, #hi) };
-    }
-
-    /// The characters a text's values hold, as published in
-    /// `text_chars() -> &[(u32, u32)]`.
-    pub(crate) fn published_chars(&self) -> TokenStream {
-        return self
-            .accepted()
-            .map_or_else(|| CharSet::full().published(), CharSet::published);
-    }
-
-    /// Whether the published length and characters of `source` lie in
-    /// these constraints, as a constant expression; `true` for what is
-    /// unconstrained here. `length` and `chars` are the source's
-    /// published constants.
-    pub(crate) fn implied_shape(
-        &self,
-        length: &TokenStream,
-        chars: &TokenStream,
-    ) -> TokenStream {
+    /// The `TextDomain` builders for the declarative constraints. Leave
+    /// missing facts at their unrestricted defaults. A length bound above
+    /// a 32-bit `usize::MAX` stays as written.
+    pub(crate) fn domain_builders(&self) -> TokenStream {
         let length = self.len.as_ref().map(|len| {
-            let lo = (len.lo > 0).then(|| {
-                let lo = proc_macro2::Literal::u64_suffixed(len.lo);
-                return quote! { #lo <= #length.0 };
-            });
-            let hi = len.hi.map(|hi| {
-                let hi = proc_macro2::Literal::u64_suffixed(hi);
-                return quote! { #length.1 <= #hi };
-            });
-            return lo
-                .into_iter()
-                .chain(hi)
-                .reduce(|left, right| quote! { #left && #right })
-                .expect("`len` admits not every length");
-        });
-        let chars = self.accepted().map(|accepted| {
-            let accepted = accepted.published();
-            return quote! {
-                {
-                    // Each source range lies in one target range: the
-                    // target's are maximal, so their union holds it only
-                    // then.
-                    const fn covered(
-                        __source: &[(::core::primitive::u32, ::core::primitive::u32)],
-                        __target: &[(::core::primitive::u32, ::core::primitive::u32)],
-                    ) -> ::core::primitive::bool {
-                        let mut __index = 0;
-                        while __index < __source.len() {
-                            let (lo, hi) = __source[__index];
-                            let mut __inner = 0;
-                            let mut __found = false;
-                            while __inner < __target.len() {
-                                if __target[__inner].0 <= lo && hi <= __target[__inner].1 {
-                                    __found = true;
-                                }
-                                __inner += 1;
-                            }
-                            if !__found {
-                                return false;
-                            }
-                            __index += 1;
-                        }
-                        return true;
-                    }
-                    covered(#chars, #accepted)
-                }
+            let lo = len.lo;
+            let hi = match len.hi {
+                Some(hi) => hi.into_token_stream(),
+                None => quote! {
+                    ::core::primitive::usize::MAX as ::core::primitive::u64
+                },
             };
+            return quote! { .with_length(#lo, #hi) };
         });
-        return length
-            .into_iter()
-            .chain(chars)
-            .reduce(|left, right| quote! { (#left) && (#right) })
-            .unwrap_or_else(|| quote! { true });
+        let chars = self.accepted().map(|set| {
+            let ranges = set.published();
+            return quote! { .with_chars(#ranges) };
+        });
+        return quote! { #length #chars };
     }
 }

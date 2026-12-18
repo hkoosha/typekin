@@ -188,20 +188,19 @@ pub(crate) const INTEGRAL: CapabilityPolicy = CapabilityPolicy {
     via: None,
 };
 
-/// Float root friends: floats have no bitwise operations, so `Math`
-/// implies `Make` only and `Bit` is rejected.
+/// Float root friends: `Math` and `Within` imply `Make`. Floats have no
+/// bitwise operations or exact `Rescale`.
 pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
     accepts: INTEGRAL_ACCEPTS,
     defaults: &[Capability::Math],
-    implies: &[(Capability::Math, &[Capability::Make])],
+    implies: &[
+        (Capability::Math, &[Capability::Make]),
+        (Capability::Within, &[Capability::Make]),
+    ],
     rejects: &[
         (
             Capability::Bit,
             "the Bit capability requires an integer type",
-        ),
-        (
-            Capability::Within,
-            "`Within` supports integer wrappers only",
         ),
         (
             Capability::Rescale,
@@ -210,8 +209,8 @@ pub(crate) const FLOAT: CapabilityPolicy = CapabilityPolicy {
     ],
     unknown: "unknown capability",
     empty: INTEGRAL_EMPTY,
-    typekin: Some("`typekin` friends need an integer or text target"),
-    via: Some(VIA_TARGET),
+    typekin: None,
+    via: None,
 };
 
 /// Text friends: `Make`, with a conversion or `typekin` from a text source.
@@ -562,8 +561,9 @@ fn parse_typekin_marker(input: ParseStream) -> syn::Result<Option<Ident>> {
 /// type it converts through.
 const VIA_KEYWORD: &str = "via";
 
-/// Why a site other than an integer target rejects `via`.
-pub(crate) const VIA_TARGET: &str = "`via` friends need an integer target";
+/// Why a nonnumeric site rejects `via`.
+pub(crate) const VIA_TARGET: &str =
+    "`via` friends need an integer or float target";
 
 /// `via Type` after the source, if written.
 fn parse_via(input: ParseStream) -> syn::Result<Option<Path>> {
@@ -600,7 +600,7 @@ pub(crate) fn any_friend_has(
     return friends.iter().any(|friend| friend.has(capability));
 }
 
-/// `via` friends of an integer target: the friend converts into the `via`
+/// `via` friends of a numeric target: the friend converts into the `via`
 /// type with `Into`, so `via` names the conversion and an explicit one is
 /// an error; a primitive friend has its own domain; and the `via` type's
 /// domain is read by `Within` or by a `typekin` friend's `Make`.
@@ -666,7 +666,7 @@ pub(crate) fn check_within(friends: &BTreeSet<Friend>) -> syn::Result<()> {
     return Ok(());
 }
 
-/// `typekin` friends of an integer target: a typekin wrapper whose
+/// `typekin` friends of a numeric target: a typekin wrapper whose
 /// published domain `Make` reads. A primitive's domain is its whole type,
 /// a conversion other than the source's raw value says nothing about the
 /// result, `Within` already reads the domain, and without `Make` there is

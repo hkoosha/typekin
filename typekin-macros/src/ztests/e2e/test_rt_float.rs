@@ -1,4 +1,4 @@
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
 
 use crate::fx_rt_float::*;
 use crate::*;
@@ -11,35 +11,35 @@ mod core_float {
     fn valid_result_builds() {
         let ratio = Ratio::try_make(0.25).unwrap();
         is_core_float::<Ratio>();
-        assert!(ratio.next_up().raw() > 0.25, "{ratio:?}");
+        assert!(CoreFloat::next_up(ratio).raw() > 0.25, "{ratio:?}");
     }
 
     #[test]
     #[should_panic(expected = "Ratio: operation result not in")]
     fn invalid_result_panics_with_the_result_message() {
         let ratio = Ratio::try_make(0.5).unwrap();
-        let _ = ratio.recip();
+        let _ = CoreFloat::recip(ratio);
     }
 
     #[test]
     fn checked_form_rejects_an_invalid_result() {
         let (half, one) =
             (Ratio::try_make(0.5).unwrap(), Ratio::try_make(1.0).unwrap());
-        assert_eq!(half.checked_recip(), None, "{half:?}");
-        assert_eq!(one.checked_recip().map(Ratio::raw), Some(1.0));
+        assert_eq!(CoreFloat::checked_recip(half), None, "{half:?}");
+        assert_eq!(CoreFloat::checked_recip(one).map(Ratio::raw), Some(1.0));
     }
 
     #[test]
     fn raw_results_pass_through() {
         let ratio = Ratio::try_make(0.5).unwrap();
-        assert_eq!(ratio.to_bits(), 0.5f64.to_bits());
-        assert_eq!(ratio.classify(), core::num::FpCategory::Normal);
+        assert_eq!(CoreFloat::to_bits(ratio), 0.5f64.to_bits());
+        assert_eq!(CoreFloat::classify(ratio), core::num::FpCategory::Normal);
     }
 
     #[test]
     fn decided_query_answers() {
         let ratio = Ratio::try_make(0.5).unwrap();
-        assert!(!ratio.is_nan(), "{ratio:?}");
+        assert!(!CoreFloat::is_nan(ratio), "{ratio:?}");
     }
 
     #[test]
@@ -52,8 +52,8 @@ mod core_float {
     fn widening_preserves_the_exact_f32_value() {
         let raw = 0.1_f32;
         let value = Unit::try_make(raw).unwrap();
-        assert_eq!(value.into_f64(), f64::from(raw));
-        assert_eq!(value.into_f32(), raw);
+        assert_eq!(IntoF64::into_f64(value), f64::from(raw));
+        assert_eq!(IntoF32::into_f32(value), raw);
         assert_not_impl!(Unit: IntoU32);
         assert_not_impl!(Reading: IntoF32);
     }
@@ -61,8 +61,8 @@ mod core_float {
     #[test]
     fn f32_rows_follow_the_raw_type() {
         let unit = Unit::try_make(-0.5).unwrap();
-        assert_eq!(unit.abs().raw(), 0.5);
-        assert_eq!(unit.signum().raw(), -1.0);
+        assert_eq!(CoreFloat::abs(unit).raw(), 0.5);
+        assert_eq!(CoreFloat::signum(unit).raw(), -1.0);
     }
 }
 
@@ -75,8 +75,8 @@ mod unordered {
     fn wrapper_without_ord_takes_the_runtime_ones() {
         let (low, high) = (Reading::make(1.0), Reading::make(2.0));
         is_unordered::<Reading>();
-        assert_eq!(low.max(high).raw(), 2.0);
-        assert_eq!(low.min(high).raw(), 1.0);
+        assert_eq!(CoreFloatUnordered::max(low, high).raw(), 2.0);
+        assert_eq!(CoreFloatUnordered::min(low, high).raw(), 1.0);
     }
 
     #[test]
@@ -99,7 +99,7 @@ mod float_math {
         let fraction = Fraction::try_make(0.25).unwrap();
         is_float_math_std::<Fraction>();
         assert_eq!(fraction.sqrt().raw(), 0.5);
-        assert_eq!(fraction.round().raw(), 0.0);
+        assert_eq!(FloatMath::round(fraction).raw(), 0.0);
     }
 
     #[test]
@@ -135,26 +135,22 @@ mod conversions {
     fn try_into_converts_an_exact_value() {
         let (one, half) =
             (Ratio::try_make(1.0).unwrap(), Ratio::try_make(0.5).unwrap());
-        assert_eq!(one.try_into_u8(), Ok(1));
-        assert_eq!(half.try_into_u8(), Err(()));
+        assert_eq!(TryIntoPrim::try_into_u8(one), Ok(1));
+        assert_eq!(TryIntoPrim::try_into_u8(half), Err(()));
     }
 }
 
 #[cfg(test)]
-mod bounded {
+mod extremes {
     use super::*;
-    use crate::fx_rt_int::span;
 
     #[test]
-    fn publishes_the_domain_through_the_runtime() {
-        let (min, max) = span::<Ratio>();
-        assert_eq!((min, max), (0.0, 1.0));
-        assert_eq!(<Ratio as Bounded>::DOMAIN, "0.0..=1.0");
-    }
+    fn publishes_the_accepted_domain_with_rt() {
+        let domain = Ratio::DOMAIN;
 
-    #[test]
-    fn no_domain_is_not_bounded() {
-        assert_not_impl!(Reading: Bounded);
+        assert_eq!(domain.min().unwrap().raw(), 0.0);
+        assert_eq!(domain.max().unwrap().raw(), 1.0);
+        assert_eq!(domain.text(), Some("0.0..=1.0"));
     }
 }
 
@@ -165,9 +161,23 @@ mod inherent {
     use crate::*;
 
     #[test]
-    fn forwards_are_no_inherent_methods_under_rt() {
-        assert_no_method!(Ratio, recip);
-        assert_no_method!(Reading, max);
+    fn stable_forwards_are_inherent_and_const() {
+        const fn reciprocal(value: Ratio) -> Ratio {
+            return value.recip();
+        }
+        const HIGH: Reading = Reading::make(1.0).max(Reading::make(2.0));
+        const fn rounded(value: Fraction) -> Fraction {
+            return value.round();
+        }
+
+        assert_eq!(reciprocal(Ratio::try_make(1.0).unwrap()).raw(), 1.0);
+        assert_eq!(HIGH.raw(), 2.0);
+        assert_eq!(rounded(Fraction::try_make(0.25).unwrap()).raw(), 0.0);
+    }
+
+    #[test]
+    fn non_const_forwards_need_their_traits() {
+        assert_no_method!(Reading, total_cmp);
         assert_no_method!(Fraction, sqrt);
         assert_no_method!(Fraction, sin);
     }

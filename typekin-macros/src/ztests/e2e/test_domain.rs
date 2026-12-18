@@ -4,6 +4,8 @@
 
 use core::mem::size_of;
 
+use typekin::prelude::*;
+
 use crate::fx_domain::*;
 use crate::*;
 
@@ -130,8 +132,8 @@ mod tests {
 
     #[test]
     fn ilog2_domain_publishes_its_value_bounds() {
-        assert_eq!(Magnitude::MIN.raw(), 8);
-        assert_eq!(Magnitude::MAX.raw(), 63);
+        assert_eq!(Magnitude::DOMAIN.min().unwrap().raw(), 8);
+        assert_eq!(Magnitude::DOMAIN.max().unwrap().raw(), 63);
     }
 
     #[test]

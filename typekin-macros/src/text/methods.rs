@@ -2,9 +2,10 @@
 //! every owner (`as_str` … `is_empty`), a `String`'s own reads (`capacity`,
 //! `into_bytes`), and its consuming checked edits (`try_push` …
 //! `try_pop`), written once for both sites. A type without `rt` gets them as
-//! inherent functions (`text/maker.rs`), as far as its owner has them;
+//! inherent functions (`text/maker.rs`), as far as its owner has them.
 //! `typekin-rt` holds them as the default methods of `Text`, `TextString`,
-//! and `TextEdit` (`rt::render`).
+//! and `TextEdit` (`rt::render`). The stable runtime mode also keeps the
+//! borrowed reads inherent wherever they are const (ADR 0041).
 
 use proc_macro2::{
     Ident,
@@ -107,33 +108,6 @@ impl TextSite {
             #visibility fn #name(self #parameters) -> ::core::result::Result<Self, #error> {
                 let mut __value = #take;
                 #body
-            }
-        }
-    }
-
-    /// A read by the `str` (`Str`, `Read`) or `String` (`StringRead`)
-    /// method of the same name; `as_str` is the `&str` itself.
-    fn access(
-        &self,
-        name: Ident,
-        output: TokenStream,
-        group: TextGroup,
-        out: &mut TokenStream,
-    ) {
-        let (read, text, konst, visibility) =
-            (&self.read, &self.text, &self.access_konst, &self.visibility);
-        let body = match group {
-            TextGroup::Str => quote! { #text },
-            TextGroup::Read => quote! { (#text).#name() },
-            TextGroup::StringRead | TextGroup::Edit => {
-                quote! { #read.#name() }
-            }
-        };
-        quote_into! { out =>
-            #[must_use]
-            #[inline(always)]
-            #visibility #konst fn #name(&self) -> #output {
-                return #body;
             }
         }
     }
@@ -281,8 +255,7 @@ impl TextSite {
             self.edits(|it| name(Form::Try, it), &mut methods);
         }
         let name = |it| name(Form::Regular, it);
-        let string = has(TextGroup::StringRead);
-        if string {
+        if has(TextGroup::StringRead) {
             let into_bytes = name(FnName::IntoBytes);
             let take = &self.take;
             let visibility = &self.visibility;
@@ -296,12 +269,39 @@ impl TextSite {
                 }
             }
         }
+        TextReads {
+            read: &self.read,
+            text: &self.text,
+            visibility: self.visibility.as_ref(),
+            konst: self.access_konst.as_ref(),
+        }
+        .emit(has, name, &mut methods);
+        return methods;
+    }
+}
+
+/// Only the reads that borrow `self`. In particular, `capacity` can be
+/// const on stable even though the same trait's `into_bytes` cannot.
+pub(crate) struct TextReads<'a> {
+    pub(crate) read: &'a TokenStream,
+    pub(crate) text: &'a TokenStream,
+    pub(crate) visibility: Option<&'a TokenStream>,
+    pub(crate) konst: Option<&'a TokenStream>,
+}
+
+impl TextReads<'_> {
+    pub(crate) fn emit(
+        &self,
+        has: impl Fn(TextGroup) -> bool,
+        name: impl Fn(FnName) -> Ident,
+        methods: &mut TokenStream,
+    ) {
         if has(TextGroup::Str) {
             self.access(
                 name(FnName::AsStr),
                 quote! { &::core::primitive::str },
                 TextGroup::Str,
-                &mut methods,
+                methods,
             );
         }
         if has(TextGroup::Read) {
@@ -309,29 +309,55 @@ impl TextSite {
                 name(FnName::AsBytes),
                 quote! { &[::core::primitive::u8] },
                 TextGroup::Read,
-                &mut methods,
+                methods,
             );
             self.access(
                 name(FnName::Len),
                 quote! { ::core::primitive::usize },
                 TextGroup::Read,
-                &mut methods,
+                methods,
             );
             self.access(
                 name(FnName::IsEmpty),
                 quote! { ::core::primitive::bool },
                 TextGroup::Read,
-                &mut methods,
+                methods,
             );
         }
-        if string {
+        if has(TextGroup::StringRead) {
             self.access(
                 name(FnName::Capacity),
                 quote! { ::core::primitive::usize },
                 TextGroup::StringRead,
-                &mut methods,
+                methods,
             );
         }
-        return methods;
+    }
+
+    /// A read by the `str` (`Str`, `Read`) or `String` (`StringRead`)
+    /// method of the same name; `as_str` is the `&str` itself.
+    fn access(
+        &self,
+        name: Ident,
+        output: TokenStream,
+        group: TextGroup,
+        out: &mut TokenStream,
+    ) {
+        let (read, text, konst, visibility) =
+            (self.read, self.text, self.konst, self.visibility);
+        let body = match group {
+            TextGroup::Str => quote! { #text },
+            TextGroup::Read => quote! { (#text).#name() },
+            TextGroup::StringRead | TextGroup::Edit => {
+                quote! { #read.#name() }
+            }
+        };
+        quote_into! { out =>
+            #[must_use]
+            #[inline(always)]
+            #visibility #konst fn #name(&self) -> #output {
+                return #body;
+            }
+        }
     }
 }

@@ -1,6 +1,8 @@
 //! Where a panic in generated code is reported: at the consumer's call,
 //! not inside the generated function.
 
+use typekin::prelude::*;
+
 use crate::fx_panic_location::*;
 
 #[cfg(test)]

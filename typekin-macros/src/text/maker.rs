@@ -22,23 +22,20 @@ use crate::text::cfg::{
 };
 use crate::text::constraints::{
     CharRule,
-    Constraints,
     Rejection,
 };
 use crate::text::methods::{
     TextGroup,
+    TextReads,
     TextSite,
 };
 use crate::text::owner::TextOwner;
 use crate::zmachinery::rt::base::{
     BaseParts,
     Conversions,
+    Rt,
 };
-use crate::zmachinery::zz_carrier::{
-    Carrier,
-    read,
-    vouched,
-};
+use crate::zmachinery::zz_carrier::Carrier;
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -53,6 +50,7 @@ use crate::zmachinery::zz_lib as zz;
 use crate::zmachinery::zz_lib::{
     Failure,
     FnAttrs,
+    Form,
     Konst,
     Konsts,
     Named as _,
@@ -64,7 +62,10 @@ use crate::zmachinery::zz_lib::{
     reject_generics,
     repr_transparent,
 };
-use crate::zmachinery::zz_lit::LitMacro;
+use crate::zmachinery::zz_lit::{
+    LitMacro,
+    declaration,
+};
 use crate::zmachinery::zz_names::{
     ItemName,
     Names,
@@ -96,27 +97,6 @@ const ITEM_ATTRS: [(zz::ItemAttr, TextFlag); 4] = [
     (zz::ItemAttr::Derive(zz::StdTrait::Debug), TextFlag::Debug),
     (zz::ItemAttr::Derive(zz::StdTrait::Hash), TextFlag::Hash),
 ];
-
-/// `const fn same(lhs: &str, rhs: &str) -> bool`: `str`'s `==`, which is
-/// not `const` on stable, as a byte loop.
-fn same_fn() -> TokenStream {
-    return quote! {
-        const fn same(__lhs: &::core::primitive::str, __rhs: &::core::primitive::str) -> ::core::primitive::bool {
-            let (__lhs, __rhs) = (__lhs.as_bytes(), __rhs.as_bytes());
-            if __lhs.len() != __rhs.len() {
-                return false;
-            }
-            let mut __index = 0;
-            while __index < __lhs.len() {
-                if __lhs[__index] != __rhs[__index] {
-                    return false;
-                }
-                __index += 1;
-            }
-            return true;
-        }
-    };
-}
 
 /// What failed, for the code that reports it: a constraint, or a `valid`
 /// callback with its reason (`None` for a `bool` one).
@@ -590,27 +570,31 @@ impl TextMaker {
         return quote! { ::core::result::Result::Err(#error) };
     }
 
+    /// Literal membership, with byte equality for a stable const check.
+    fn membership(
+        &self,
+        values: &[syn::LitStr],
+        stable: bool,
+    ) -> TokenStream {
+        if values.is_empty() {
+            return quote! { false };
+        }
+        let domain =
+            stable.then(|| Rt::proof(self.cfg.rt.as_ref(), "TextDomain"));
+        let members = values.iter().map(|value| match &domain {
+            Some(domain) => quote! { #domain::same(__value, #value) },
+            None => quote! { __value == #value },
+        });
+        return quote! { #(#members)||* };
+    }
+
     /// `is_valid`'s body over `value`, a `&str`. A literal domain compares
     /// with `==`, or, where `konst_try_make` makes it `const` on stable,
     /// with the byte loop `same` (`str`'s `==` is not `const` there).
     fn validation_condition(&self) -> TokenStream {
         if let TextValidation::Values(values) = &self.cfg.validation {
-            if values.is_empty() {
-                // `domain = {}` admits no value.
-                return quote! { false };
-            }
             let stable = self.konst(&[Konsts::TryMake]) && self.ingress_konst();
-            let same = stable.then(same_fn);
-            let members = values.iter().map(|value| {
-                return match stable {
-                    true => quote! { same(__value, #value) },
-                    false => quote! { __value == #value },
-                };
-            });
-            return quote! {
-                #same
-                #(#members)||*
-            };
+            return self.membership(values, stable);
         }
         let value = quote! { __value };
         let mut conjuncts = self.declared_conditions(&value);
@@ -935,10 +919,9 @@ impl TextMaker {
         return quote! { return #checked; };
     }
 
-    /// Under `rt`, the runtime's traits: `Typekin`, whose `try_construct` is
-    /// `try_make`'s body, and `Text`, with the field as `as_str`; a
-    /// `String` text also `TextString`, with the field as `as_string`, and
-    /// `TextEdit`.
+    /// The runtime's `Typekin` and `Text` impls, also for generic callers
+    /// where const reads stay inherent. A `String` text additionally
+    /// implements `TextString` and `TextEdit`.
     fn make_rt(&self) -> TokenStream {
         let Some(rt) = self.cfg.rt.as_ref()
         else {
@@ -1121,10 +1104,7 @@ impl TextMaker {
                 }
             };
         }
-        let konst = Konst::konst(self.konst(&[
-            Konsts::TextAccess,
-            Konsts::Text,
-        ]));
+        let konst = Konst::konst(self.access_konst());
         let text = self.owner.as_str(&quote! { self.0 });
         return quote! {
             #[must_use]
@@ -1135,31 +1115,23 @@ impl TextMaker {
         };
     }
 
-    /// The literal macro's check and constructor, on the carrier, which the
-    /// macro reaches through the handle. The check, a
-    /// `const fn` on a `&'static str`, validates as `try_make` does
-    /// (`domain` membership as a byte loop, then the declarative
-    /// constraints and the callbacks) and returns the proof, which only it
-    /// builds; the constructor builds the owner from a proof without
-    /// validation, which a `debug_assert!` still checks. A `&'static str`
-    /// text keeps the literal, so its constructor is as `const` as
-    /// `try_make`, and the macro yields a constant (ADR 0031).
-    fn make_literal(&self) -> TokenStream {
-        if !self.cfg.flags.has(TextFlag::LitMacro) {
-            return TokenStream::new();
-        }
-        let check = self.names.get(TextName::LiteralCheck);
-        let proven = self.names.get(TextName::LiteralProven);
-        let proof = self.names.get(TextName::LiteralProof);
+    /// The nightly runtime mode. Unlike `konst_rt` this is independent of
+    /// the owner: checking `&str` needs neither a const read nor a const
+    /// destructor for that owner.
+    fn nightly_runtime(&self) -> bool {
+        return self.cfg.rt.is_some() && self.cfg.konst == Konst::Nightly;
+    }
+
+    /// A literal's check constructs the private proof. `parsed` is never
+    /// present, and a callback's reason cannot be dropped in a constant.
+    fn literal_check(
+        &self,
+        proof: &Ident,
+    ) -> TokenStream {
         let value = quote! { __value };
-        let (same, conjuncts) = match &self.cfg.validation {
+        let conjuncts = match &self.cfg.validation {
             TextValidation::Values(values) => {
-                let member = values
-                    .iter()
-                    .map(|it| quote! { same(__value, #it) })
-                    .reduce(|left, right| quote! { #left || #right })
-                    .unwrap_or_else(|| quote! { false });
-                (Some(same_fn()), vec![member])
+                vec![self.membership(values, true)]
             }
             TextValidation::Callbacks(_) | TextValidation::None => {
                 let mut conjuncts = self.declared_conditions(&value);
@@ -1170,14 +1142,28 @@ impl TextMaker {
                         .iter()
                         .map(|it| it.const_condition(&value)),
                 );
-                (None, conjuncts)
+                conjuncts
             }
         };
-        let checked = zz::Validation::calls(conjuncts).construct(
+        return zz::Validation::calls(conjuncts).construct(
             zz::Check::Validate,
             zz::OnInvalid::None,
             quote! { #proof(__value) },
         );
+    }
+
+    /// The literal items in `TextKin` and the impls beside it. The same
+    /// validated proof feeds either a stable carrier constructor or the
+    /// nightly trait's `literal_proven`, via `From`. Only a borrowed owner
+    /// can be built in a constant (ADR 0031).
+    fn make_literal(&self) -> (TokenStream, TokenStream) {
+        if !self.cfg.flags.has(TextFlag::LitMacro) {
+            return (TokenStream::new(), TokenStream::new());
+        }
+        let ty = &self.ty;
+        let check = self.names.get(TextName::LiteralCheck);
+        let proof = self.names.get(TextName::LiteralProof);
+        let checked = self.literal_check(&proof);
         let violated = "typekin literal proof violated";
         let assertion = self
             .cfg
@@ -1195,17 +1181,38 @@ impl TextMaker {
         let konst = Konst::konst(
             !self.owner.builds_from_str() && self.validating_konst(),
         );
+        if self.nightly_runtime() {
+            let literal = quote! {
+                type Proof = #proof;
+
+                #[inline(always)]
+                fn #check(
+                    __value: &'static ::core::primitive::str,
+                ) -> ::core::option::Option<Self::Proof> {
+                    #checked
+                }
+            };
+            let build = quote! {
+                #konst impl ::core::convert::From<#proof> for #ty {
+                    #[inline(always)]
+                    fn from(__proof: #proof) -> Self {
+                        #made
+                    }
+                }
+            };
+            return (literal, build);
+        }
+        let proven = self.names.get(TextName::LiteralProven);
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
         let carrier = self.carrier();
-
-        return carrier.items(carrier.body(quote! {
+        let handle = carrier.handle(&self.names.get(TextName::Handle));
+        let items = carrier.items(carrier.body(quote! {
             #must_use
             #[inline(always)]
             pub const fn #check(
                 &self,
                 __value: &'static ::core::primitive::str,
             ) -> ::core::option::Option<#proof> {
-                #same
                 #checked
             }
 
@@ -1215,6 +1222,14 @@ impl TextMaker {
                 #made
             }
         }));
+        let build = quote! {
+            impl #ty {
+                #handle
+            }
+
+            #items
+        };
+        return (TokenStream::new(), build);
     }
 
     /// The proof the literal macro's check returns, declared with
@@ -1252,25 +1267,49 @@ impl TextMaker {
             visibility,
             &self.cfg.lit,
             &self.messages,
+            Rt::proof(self.cfg.rt.as_ref(), "TextKin"),
         )?;
         return Ok(Some(lit.building_with(
             self.names.get(TextName::LiteralCheck),
             self.names.get(TextName::LiteralProven),
+            self.nightly_runtime(),
         )));
     }
 
-    /// `impl #ty { forwards }`, the methods the owner has (`TextGroup`);
-    /// under `rt`, nothing: the runtime's `Text`, `TextString`, and
-    /// `TextEdit` provide them.
+    /// Borrowed access only needs a const read of the owner, not a const
+    /// destructor. Calling a user's validation is never necessary.
+    fn access_konst(&self) -> bool {
+        return self.konst(&[
+            Konsts::TextAccess,
+            Konsts::Text,
+        ]);
+    }
+
+    /// No runtime: every forward is inherent. Stable runtime: only reads
+    /// that would lose constness if left to a trait. Nightly: the runtime
+    /// supplies every forward through its traits.
     fn make_forwards(&self) -> TokenStream {
-        if self.cfg.rt.as_ref().is_some() {
-            return TokenStream::new();
-        }
         let ty = &self.ty;
-        let forwards = self.inline_site().methods(
-            |group| self.owner.has(group),
-            |form, name| self.names.get(TextName::from((form, name))),
-        );
+        let has = |group| self.owner.has(group);
+        let name = |form, name| self.names.get(TextName::from((form, name)));
+        let forwards = if self.cfg.rt.is_none() {
+            self.inline_site().methods(has, name)
+        }
+        else if !self.nightly_runtime() && self.access_konst() {
+            let mut reads = TokenStream::new();
+            let field = quote! { self.0 };
+            TextReads {
+                read: &field,
+                text: &self.owner.as_str(&field),
+                visibility: Some(&quote! { pub }),
+                konst: Some(&quote! { const }),
+            }
+            .emit(has, |it| name(Form::Regular, it), &mut reads);
+            reads
+        }
+        else {
+            return TokenStream::new();
+        };
 
         return quote! {
             impl #ty {
@@ -1291,10 +1330,7 @@ impl TextMaker {
             error: self.error.clone(),
             visibility: Some(quote! { pub }),
             konst: Konst::konst(self.konst(&[Konsts::Text])),
-            access_konst: Konst::konst(self.konst(&[
-                Konsts::TextAccess,
-                Konsts::Text,
-            ])),
+            access_konst: Konst::konst(self.access_konst()),
             vec: self.cfg.alloc_path(quote! { vec::Vec }),
         };
     }
@@ -1783,8 +1819,7 @@ impl TextMaker {
         };
     }
 
-    /// The friend protocol under `with = rt`: the runtime's traits under
-    /// the item's token (ADR 0038).
+    /// The runtime's friend protocol under the item's token (ADR 0038).
     fn runtime(&self) -> Option<RuntimeProtocol> {
         return self.cfg.rt.clone().map(|rt| {
             return RuntimeProtocol {
@@ -1796,15 +1831,15 @@ impl TextMaker {
 
     /// For a text that borrows for `'static`, one `const _` item per
     /// `typekin` friend that fails, as `cargo check` evaluates it, when the
-    /// source owns its text (its `text_owner()`): a borrow of it
+    /// source owns its text (`DOMAIN.owner()`): a borrow of it
     /// would not live for `'static`. Typekin cannot see the source's owner
     /// at expansion.
     fn typekin_owner_checks(&self) -> TokenStream {
         if self.owner.builds_from_str() {
             return TokenStream::new();
         }
-        let source_owner = self.names.get(TextName::SourceOwner);
-        let handle = self.names.get(TextName::Handle);
+        let rt = self.cfg.rt.as_ref();
+        let kin = Rt::proof(rt, "TextKin");
         let mut checks = TokenStream::new();
         for friend in self.typekin_friends() {
             let source = self.friend_type(friend);
@@ -1813,17 +1848,17 @@ impl TextMaker {
             for owner in
                 TextOwner::all().filter(|it| !it.converts_to(self.owner))
             {
-                let index = owner as u8;
+                let tag = owner.tag(rt);
                 let panic = zz::panic_with(&format!(
                     "{}: cannot borrow a `{}` source for `'static`: \
                     {written}",
                     self.ty.unraw(),
                     owner.name(),
                 ));
-                quote_into! { &mut arms => #index => #panic, }
+                quote_into! { &mut arms => #tag => #panic, }
             }
             quote_into! { &mut checks =>
-                const _: () = match <#source>::#handle.#source_owner() {
+                const _: () = match <#source as #kin>::DOMAIN.owner() {
                     #arms
                     _ => {}
                 };
@@ -1857,11 +1892,9 @@ impl TextMaker {
 
     /// `IMPLIED_{n}`, on the carrier: whether what `typekin` friend `n`
     /// publishes implies this validation's literal domain or declarative
-    /// constraints, so its construction skips them where the source
-    /// vouches for what it publishes (`typekin::proof`). `parsed` and
-    /// `valid` callbacks are never implied; without a domain or a
-    /// declarative constraint nothing is. `const _` items evaluate them
-    /// during `cargo check`.
+    /// constraints and the source vouches for them. `parsed` and `valid`
+    /// callbacks still run even when the whole shape is implied. `const _`
+    /// items evaluate the implications during `cargo check`.
     fn typekin_implied(&self) -> TokenStream {
         if !self.cfg.has_validation() {
             return TokenStream::new();
@@ -1893,151 +1926,72 @@ impl TextMaker {
         };
     }
 
-    /// The constant expression of one `typekin` friend's implication.
+    /// Even when a visible field publishes every text, a friend must
+    /// satisfy the declared checks on ingress, not that wider domain.
     fn typekin_implied_value(
         &self,
         friend: &Friend,
     ) -> TokenStream {
         let source = self.friend_type(friend);
-        let source_values = self.published(&source, TextName::SourceValues);
-        let same = same_fn();
-        return match &self.cfg.validation {
-            TextValidation::Values(targets) => quote! {
-                {
-                    #same
-                    match #source_values {
-                        ::core::option::Option::None => false,
-                        ::core::option::Option::Some(__values @ _) => {
-                            let mut __index = 0;
-                            let mut __every = true;
-                            while __index < __values.len() {
-                                let __value = __values[__index];
-                                if !(#(same(__value, #targets))||*) {
-                                    __every = false;
-                                }
-                                __index += 1;
-                            }
-                            __every
-                        }
-                    }
-                }
-            },
-            _ if self.cfg.constraints.declares() => {
-                self.typekin_implied_declared(&source)
+        let kin = Rt::proof(self.cfg.rt.as_ref(), "TextKin");
+        let ty = &self.ty;
+        let target = match self.visible_value {
+            true => self.text_domain(true),
+            false => quote! { <#ty as #kin>::DOMAIN },
+        };
+        return quote! { <#source as #kin>::DOMAIN.implies(&#target) };
+    }
+
+    /// The shape the type checks on ingress, or just the owner where a
+    /// visible field lets callers store arbitrary text.
+    fn text_domain(
+        &self,
+        constrained: bool,
+    ) -> TokenStream {
+        let rt = self.cfg.rt.as_ref();
+        let domain = Rt::proof(rt, "TextDomain");
+        let ty = &self.ty;
+        let owner = self.owner.tag(rt);
+        let shape = constrained.then(|| match &self.cfg.validation {
+            TextValidation::Values(values) => {
+                quote! { .with_values(&[#(#values),*]) }
             }
             TextValidation::Callbacks(_) | TextValidation::None => {
-                quote! { false }
+                self.cfg.constraints.domain_builders()
             }
-        };
+        });
+        return quote! { #domain::<#ty>::new(#owner) #shape };
     }
 
-    /// Whether `source`'s values satisfy the declarative constraints: its
-    /// published length range and characters lie in theirs, or every
-    /// literal of its published domain passes them (ADR 0032).
-    fn typekin_implied_declared(
-        &self,
-        source: &TokenStream,
-    ) -> TokenStream {
-        let source_values = self.published(source, TextName::SourceValues);
-        let source_length = self.published(source, TextName::SourceLength);
-        let source_chars = self.published(source, TextName::SourceChars);
-        let shape = self
-            .cfg
-            .constraints
-            .implied_shape(&source_length, &source_chars);
-        let declared = zz::Validation::calls(
-            self.declared_conditions(&quote! { __values[__index] }),
-        );
-        return quote! {
-            (#shape) || match #source_values {
-                ::core::option::Option::None => false,
-                ::core::option::Option::Some(__values @ _) => {
-                    let mut __index = 0;
-                    let mut __every = true;
-                    while __index < __values.len() {
-                        if !(#declared) {
-                            __every = false;
-                        }
-                        __index += 1;
-                    }
-                    __every
-                }
-            }
-        };
-    }
-
-    /// What every text type publishes through its carrier for `typekin`
-    /// friends of other text types: its literal domain (`None` without one
-    /// or with callbacks), the byte-length bounds and the characters its
-    /// declarative constraints allow (every length and character without
-    /// them), its owner, and whether it vouches for them: under
-    /// `unsafe_code = allow` every text its `into_inner` returns passed its
-    /// validation, or it publishes every text; under `deny` its `typekin`
-    /// friends validate its values. A visible field publishes no literal
-    /// domain, every length, and every character: code outside the type
-    /// can store any text in it. Friends take its value with `into_inner`.
+    /// Every text publishes its owner and guaranteed facts through
+    /// `TextKin`. Only nightly literals need a const trait impl.
     fn make_typekin_source(&self) -> TokenStream {
         let ty = &self.ty;
-        let source_values = self.names.get(TextName::SourceValues);
-        let source_length = self.names.get(TextName::SourceLength);
-        let source_chars = self.names.get(TextName::SourceChars);
-        let source_owner = self.names.get(TextName::SourceOwner);
-        let constraints = match self.visible_value {
-            true => &Constraints::default(),
-            false => &self.cfg.constraints,
+        let rt = self.cfg.rt.as_ref();
+        let kin = Rt::proof(rt, "TextKin");
+        let domain = Rt::proof(rt, "TextDomain");
+        let shape = self.text_domain(!self.visible_value);
+        let hash = declaration(ty);
+        let value = quote! { #shape.with_declaration(#hash) };
+        let value = match self.cfg.unsafe_code {
+            // SAFETY (U8): every ingress checks the declared facts or
+            // proves them from a vouched source. A visible field publishes
+            // no restrictions. `into_inner` always returns this owner.
+            UnsafeCode::Allow => {
+                zz::unsafe_block(ty.span(), quote! { #value.vouched() })
+            }
+            UnsafeCode::Deny => value,
         };
-        let values = match &self.cfg.validation {
-            TextValidation::Values(values) if !self.visible_value => {
-                quote! { ::core::option::Option::Some(&[#(#values),*]) }
-            }
-            _ => quote! { ::core::option::Option::None },
-        };
-        let length = constraints.published_length();
-        let chars = constraints.published_chars();
-        let owner = self.owner as u8;
-        let carrier = self.carrier();
-        let handle = carrier.handle();
-        let voucher = carrier.voucher(
-            &self.names.get(TextName::VoucherFn),
-            self.cfg.rt.as_ref(),
-            self.cfg.unsafe_code != UnsafeCode::Deny,
-        );
-        let items = carrier.items(quote! {
-            #[inline(always)]
-            pub const fn #source_values(
-                &self,
-            ) -> ::core::option::Option<&'static [&'static ::core::primitive::str]> {
-                return #values;
-            }
-
-            #[inline(always)]
-            pub const fn #source_length(
-                &self,
-            ) -> (::core::primitive::u64, ::core::primitive::u64) {
-                return #length;
-            }
-
-            #[inline(always)]
-            pub const fn #source_chars(
-                &self,
-            ) -> &'static [(::core::primitive::u32, ::core::primitive::u32)] {
-                return #chars;
-            }
-
-            #[inline(always)]
-            pub const fn #source_owner(&self) -> ::core::primitive::u8 {
-                return #owner;
-            }
-
-            #voucher
-        });
-
+        let (literal, build) = self.make_literal();
+        let konst = Konst::konst(!literal.is_empty());
         return quote! {
-            impl #ty {
-                #handle
+            #konst impl #kin for #ty {
+                const DOMAIN: #domain<Self> = #value;
+
+                #literal
             }
 
-            #items
+            #build
         };
     }
 
@@ -2045,24 +1999,8 @@ impl TextMaker {
     fn carrier(&self) -> Carrier {
         return Carrier::new(
             self.names.get(TextName::Items),
-            self.names.get(TextName::Handle),
             self.ty.clone(),
             syn::Generics::default(),
-        );
-    }
-
-    /// `<source>::__TYPEKIN.item()`: what `source` publishes under `key`
-    /// through its handle.
-    fn published(
-        &self,
-        source: &TokenStream,
-        key: TextName,
-    ) -> TokenStream {
-        return read(
-            source,
-            &self.names.get(TextName::Handle),
-            &self.names.get(key),
-            TokenStream::new(),
         );
     }
 
@@ -2092,15 +2030,16 @@ impl TextMaker {
             let konst = Konst::konst(is_konst && source == self.owner);
             let FnAttrs { track_caller, .. } =
                 FnAttrs::of(converted.is_none(), Output::Unmarked);
-            let body = converted.unwrap_or_else(|| {
-                return zz::panic_with("typekin text owner invariant violated");
-            });
+            let body = match converted {
+                Some(value) => quote! { return #value; },
+                None => zz::panic_with("typekin text owner invariant violated"),
+            };
             quote_into! { &mut out =>
                 #konst impl #trait_name for #source_raw {
                     #[inline(always)]
                     #track_caller
                     fn into_owner(self) -> #raw {
-                        return #body;
+                        #body
                     }
                 }
             }
@@ -2195,8 +2134,8 @@ impl TextMaker {
     /// A friend's value of this text's owner, an expression of `self` (its
     /// conversion, or a `typekin` friend's `into_inner` through
     /// `TextOwnerInto`), and for a `typekin` friend whether its
-    /// construction skips what its source's published domain implies: the
-    /// source vouches for that domain, and the carrier's `IMPLIED_{n}`.
+    /// construction skips what its source's vouched domain implies, by the
+    /// carrier's `IMPLIED_{n}`.
     fn friend_value(
         &self,
         friend: &Friend,
@@ -2218,13 +2157,7 @@ impl TextMaker {
                     #into::into_owner(<#source>::into_inner(self))
                 };
                 let items = self.items();
-                let vouched = vouched(
-                    self.cfg.rt.as_ref(),
-                    source,
-                    &self.names.get(TextName::Handle),
-                    &self.names.get(TextName::VoucherFn),
-                );
-                (value, Some(quote! { #vouched && #items::#name }))
+                (value, Some(quote! { #items::#name }))
             }
         };
     }
@@ -2570,9 +2503,8 @@ impl TextMaker {
 
     /// The generated impls, in one `const _` scope.
     fn scope(&self) -> TokenStream {
-        let parts: [TextPart; 18] = [
+        let parts: [TextPart; 17] = [
             Self::make_core,
-            Self::make_literal,
             Self::make_forwards,
             Self::make_rt,
             Self::make_str_access,
@@ -2604,14 +2536,7 @@ impl TextMaker {
         let lit_definition =
             lit.as_ref().map(|lit| envelope.lit_definition(lit));
 
-        let lit_guard = lit.as_ref().map(|lit| {
-            return lit.guard(
-                TokenStream::new(),
-                self.carrier().ty(),
-                &self.ty,
-                None::<Ident>,
-            );
-        });
+        let lit_guard = lit.as_ref().map(LitMacro::guard);
         let repr = repr_transparent();
         let derive_clone = self.cfg.flags.has(TextFlag::Clone).then(|| {
             return match self.owner.is_copy() {

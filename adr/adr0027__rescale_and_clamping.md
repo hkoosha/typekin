@@ -1,7 +1,7 @@
 # ADR 0027: `Rescale` friends and clamping constructors
 
 - Status: Accepted (implemented); the 2026-12-17 revision (sources read through `IntKin`, the engine in
-  `typekin-proof`): Accepted (not yet implemented)
+  `typekin-proof`): Accepted (implemented)
 - Date: 2026-11-29 (revised 2026-12-12; 2026-12-14: unvouched sources clamped; 2026-12-17: wrapper sources read through
   the `typekin-proof` traits, the engine compiled once; overlays' settings instead of preset flags)
 - Related: `typekin-macros/src/integral/rescale.rs` (`plan_rescale`, `rescale_make`, `rescale_source_hull`),

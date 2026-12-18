@@ -1,6 +1,8 @@
 //! Signed-integer `Neg`, unchecked `Neg`/`abs` on closed domains, and
 //! integer-to-float conversions as a consumer sees them.
 
+use typekin::prelude::*;
+
 use crate::fx_integral_neg::{
     Checked,
     *,

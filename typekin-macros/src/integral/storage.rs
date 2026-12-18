@@ -987,6 +987,12 @@ impl Cfg {
         }
         self.deny_flags(&[IntegralFlag::AsRef], |flag| {
             let name = flag.name();
+            if UnsafeCode::DISABLED {
+                return format!(
+                    "{name} on NonZero storage needs `unsafe_code = allow`, \
+                    but TYPEKIN_NO_UNSAFE=1 is set for this build"
+                );
+            }
             return format!(
                 "{name} cannot borrow the raw value of NonZero storage under \
                 `unsafe_code = deny`; use `unsafe_code = allow` to borrow it \
@@ -1040,7 +1046,7 @@ impl Cfg {
             Some(_) => return Ok(None),
             None => None,
         };
-        let deny = self.wide.unsafe_code() == UnsafeCode::Deny;
+        let deny = self.wide.unsafe_code == UnsafeCode::Deny;
         if explicit.is_none() && deny {
             return Ok(None);
         }
@@ -1066,7 +1072,7 @@ impl Cfg {
         raw: Num,
     ) -> bool {
         return matches!(raw, Num::Int(_))
-            && self.wide.unsafe_code() == UnsafeCode::Allow;
+            && self.wide.unsafe_code == UnsafeCode::Allow;
     }
 
     /// The hull reads may assume (U1): the domain's, where enum storage
@@ -1148,6 +1154,12 @@ impl Cfg {
         else {
             return Ok(None);
         };
+        if UnsafeCode::DISABLED {
+            return span.fail(
+                "storage = pattern needs `unsafe_code = allow`, but \
+                TYPEKIN_NO_UNSAFE=1 is set for this build",
+            );
+        }
         if !self.flags.has(IntegralFlag::Nightly) {
             return span.fail(
                 "pattern storage is a nightly feature; add `with = nightly`",

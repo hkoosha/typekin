@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 use crate::fx_packed::*;
 use crate::*;
 
@@ -217,29 +219,68 @@ mod validation {
     }
 }
 
-/// A field type that does not vouch for its published domain
-/// (`typekin::proof`): `make` keeps it in its window and validates it.
+/// The claimed bits give a hull, not the actual field validation rules.
 #[cfg(test)]
-mod unvouched {
-    use typekin::proof::Voucher;
-
+mod domain {
     use super::*;
-    use crate::fx_within::LookAlike;
+
+    #[test]
+    fn gaps_are_clear_in_the_published_upper_bound() {
+        let domain = Gapped::DOMAIN;
+        let form = domain.form().unwrap();
+        let claimed = GAPPED_LEVEL_MASK
+            | GAPPED_OFFSET_MASK
+            | GAPPED_FLAG_MASK
+            | GAPPED_TAG_MASK;
+
+        assert_eq!(domain.bits(), u16::BITS);
+        assert!(!domain.signed());
+        assert_eq!(form.modulus(), 1);
+        assert_eq!(form.pieces(), &[(0, false, 0, false, u128::from(claimed))]);
+        assert!(domain.table().is_none());
+    }
+
+    #[test]
+    fn the_hull_is_not_published_as_accepted_extremes() {
+        let domain = Gapped::DOMAIN;
+
+        assert!(domain.min().is_none());
+        assert!(domain.max().is_none());
+    }
+
+    #[test]
+    fn the_inline_table_is_more_precise_than_the_hull() {
+        let domain = Slack::DOMAIN;
+        let form = domain.form().unwrap();
+        let table = domain.table().unwrap();
+
+        assert_eq!(form.pieces(), &[(0, false, 0, false, 7)]);
+        for (raw, &accepted) in table.iter().enumerate() {
+            assert_eq!(accepted, (1..=3).contains(&raw), "{raw}");
+        }
+    }
 
     #[test]
     fn a_record_vouches_by_default() {
-        let voucher: Option<Voucher<Gapped>> = Gapped::__TYPEKIN.voucher();
+        let domain = Gapped::DOMAIN;
 
-        assert!(voucher.is_some());
+        assert!(domain.is_vouched());
     }
 
     #[test]
     fn a_record_under_deny_does_not_vouch() {
-        let voucher: Option<Voucher<DeniedRecord>> =
-            DeniedRecord::__TYPEKIN.voucher();
+        let domain = DeniedRecord::DOMAIN;
 
-        assert!(voucher.is_none());
+        assert!(!domain.is_vouched());
     }
+}
+
+/// `make` and setters keep untrusted raw values in their own windows and
+/// validate the result, even when the published domain would prove a fit.
+#[cfg(test)]
+mod unvouched {
+    use super::*;
+    use crate::fx_within::LookAlike;
 
     #[test]
     fn a_denied_record_converts_through_within() {
@@ -268,6 +309,20 @@ mod unvouched {
         let share = LookAlike(0);
 
         let _ = Mixed::make(MixedValues { share, count: 5 });
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Mixed: value has unclaimed bits set or an invalid field"
+    )]
+    fn a_setter_rejects_an_invalid_value_after_masking() {
+        let record = Mixed::make(MixedValues {
+            share: LookAlike(1),
+            count: 5,
+        });
+        let share = LookAlike(0x80);
+
+        let _ = record.with_share(share);
     }
 }
 
@@ -364,6 +419,29 @@ mod signed {
 #[cfg(test)]
 mod nesting {
     use super::*;
+
+    #[test]
+    fn the_widest_window_preserves_a_signed_high_bit_in_const_code() {
+        const RAW: u128 = u128::MAX;
+        const WIDE: WideRecord = match Whole::try_make(RAW) {
+            Ok(record) => record.wide(),
+            Err(_) => panic!("valid full-width record rejected"),
+        };
+        const SIGN: Sign = WIDE.sign();
+        const MAGNITUDE: Magnitude = WIDE.magnitude();
+
+        assert_eq!(SIGN.raw(), -1);
+        assert_eq!(MAGNITUDE.raw(), RAW >> 1);
+        assert_eq!(WideRecord::make(WIDE.fields()).raw(), RAW);
+    }
+
+    #[test]
+    fn a_set_sign_bit_cannot_replace_a_required_nonzero_field() {
+        let raw = 1u128 << 127;
+        let this = Whole::try_make(raw);
+
+        assert_eq!(this.unwrap_err(), raw);
+    }
 
     #[test]
     fn nested_record_round_trips_in_a_full_width_window() {
@@ -556,6 +634,19 @@ mod traits {
     };
 
     #[test]
+    fn default_records_support_runtime_construction() {
+        let raw = GAPPED_SAMPLE.raw();
+        let this = <Gapped as typekin::rt::Typekin>::try_construct(raw);
+
+        assert_eq!(this, Ok(GAPPED_SAMPLE), "{raw:#06x}");
+    }
+
+    #[test]
+    fn inline_records_do_not_implement_the_runtime_trait() {
+        assert_not_impl!(Slack: typekin::rt::Typekin);
+    }
+
+    #[test]
     fn records_with_equal_fields_are_equal() {
         let first = gapped_sample();
         let second = Gapped::make(first.fields());
@@ -708,6 +799,17 @@ mod constness {
         assert_eq!(READ, LEVEL);
         assert!(FIELDS.flag);
         assert_eq!(PARSED, Ok(FLAGGED));
+    }
+
+    #[test]
+    fn nightly_without_runtime_reads_a_stable_field_in_const_code() {
+        const RAW: u16 = 0x2001;
+        const ELEVEN: Eleven = match ElevenHolder::try_make(RAW) {
+            Ok(record) => record.eleven(),
+            Err(_) => panic!("valid nested record rejected"),
+        };
+
+        assert_eq!(ELEVEN.raw(), RAW >> 5);
     }
 
     #[test]

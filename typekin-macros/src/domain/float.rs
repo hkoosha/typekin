@@ -552,6 +552,17 @@ pub(crate) struct ResolvedFloatDomain {
     root: FNode,
 }
 
+/// Expansion-time counterpart of `typekin_proof::FloatForm`. Interval ends
+/// carry the subject's bits, not the bits of its widened probe value. The
+/// three flags decide membership independently of the intervals.
+#[derive(Debug)]
+pub(crate) struct FloatForm {
+    pub(crate) intervals: Vec<(u64, bool, u64, bool)>,
+    pub(crate) nan: bool,
+    pub(crate) neg_zero: bool,
+    pub(crate) pos_zero: bool,
+}
+
 impl Domain {
     pub(crate) fn resolve_float(
         &self,
@@ -1202,7 +1213,10 @@ impl ResolvedFloatDomain {
     /// neighbours: between consecutive breakpoints every such test is
     /// constant, so these values stand for every number. Function lenses
     /// and `mul` are not constant there.
-    fn candidates(&self) -> Result<Vec<f64>, String> {
+    fn candidates(
+        &self,
+        node: &FNode,
+    ) -> Result<Vec<f64>, String> {
         let limit = |name| bound_value(self.subject, name).expect("a limit");
         let (max, min_positive) = (limit("MAX"), limit("MIN_POSITIVE"));
         let mut breakpoints = vec![
@@ -1211,7 +1225,7 @@ impl ResolvedFloatDomain {
             max,
             f64::INFINITY,
         ];
-        breakpoints_of(&self.root, &mut breakpoints)?;
+        breakpoints_of(node, &mut breakpoints)?;
         return Ok(breakpoints
             .iter()
             .flat_map(|&it| {
@@ -1230,6 +1244,17 @@ impl ResolvedFloatDomain {
             .collect());
     }
 
+    fn sorted_candidates(
+        &self,
+        node: &FNode,
+    ) -> Result<Vec<f64>, String> {
+        let mut candidates = self.candidates(node)?;
+        candidates.sort_unstable_by(f64::total_cmp);
+        // Keep both signs of zero for sign tests.
+        candidates.dedup_by(|a, b| a.to_bits() == b.to_bits());
+        return Ok(candidates);
+    }
+
     /// `Some(true)` where every value passes, NaN included, `Some(false)`
     /// where none does: decided over the `candidates` and both NaNs where
     /// the candidates stand for every number, else from the normalized tree
@@ -1238,7 +1263,7 @@ impl ResolvedFloatDomain {
         if let FNode::Const(it) = self.root {
             return Some(it);
         }
-        let candidates = self.candidates().ok()?;
+        let candidates = self.candidates(&self.root).ok()?;
         let mut verdicts = candidates
             .into_iter()
             .chain([
@@ -1255,8 +1280,7 @@ impl ResolvedFloatDomain {
     /// candidates each interval covers, found by binary search; any other
     /// domain evaluates each candidate.
     fn members(&self) -> Result<Vec<(f64, bool)>, String> {
-        let mut candidates = self.candidates()?;
-        candidates.sort_by(f64::total_cmp);
+        let candidates = self.sorted_candidates(&self.root)?;
         let Some(intervals) = value_intervals(&self.root)
         else {
             return Ok(candidates
@@ -1295,6 +1319,117 @@ impl ResolvedFloatDomain {
                 return (it, covered > 0);
             })
             .collect());
+    }
+
+    /// An exact form for publication or a proof target, or the reason no
+    /// such form represents this domain.
+    pub(crate) fn form(&self) -> Result<FloatForm, String> {
+        return self.form_of(&self.root);
+    }
+
+    fn form_of(
+        &self,
+        node: &FNode,
+    ) -> Result<FloatForm, String> {
+        let passes = |value| eval(node, value, self.subject);
+        let nan = passes(f64::NAN);
+        if nan != passes(-f64::NAN) {
+            // One flag cannot express this exactly, and widening a NaN
+            // need not preserve its sign.
+            return Err("the domain distinguishes NaNs by sign".to_string());
+        }
+
+        let bits = |value: f64| match self.subject {
+            F::F032 => u64::from((value as f32).to_bits()),
+            F::F064 => value.to_bits(),
+        };
+        let mut intervals = Vec::new();
+        if let Some(ranges) = value_intervals(node) {
+            // Normalization sorted and merged these. Preserve their exact
+            // bounds, dropping empty gaps between adjacent floats and
+            // beyond the infinities, even inside a nonempty union.
+            for (lo, hi) in ranges {
+                let (lo, left) = lo.map_or((f64::NEG_INFINITY, true), |it| {
+                    (it.value, it.inclusive)
+                });
+                let (hi, right) = hi.map_or((f64::INFINITY, true), |it| {
+                    (it.value, it.inclusive)
+                });
+                let first = if left {
+                    lo
+                }
+                else {
+                    step(lo, self.subject, true)
+                };
+                let last = if right {
+                    hi
+                }
+                else {
+                    step(hi, self.subject, false)
+                };
+                if first <= last
+                    && (left || lo < first)
+                    && (right || last < hi)
+                    && (first != 0.0 || last != 0.0)
+                {
+                    intervals.push((bits(lo), left, bits(hi), right));
+                }
+            }
+        }
+        else {
+            // Every transition is between adjacent candidates: the cuts
+            // include both neighbours of every bound and class boundary.
+            // A run therefore covers all intervening subject values, with
+            // the two zero signs decided separately below.
+            let mut run = None;
+            for value in self.sorted_candidates(node)? {
+                if value == 0.0 {
+                    continue;
+                }
+                if passes(value) {
+                    let end = bits(value);
+                    run.get_or_insert((end, true, end, true)).2 = end;
+                }
+                else {
+                    intervals.extend(run.take());
+                }
+            }
+            intervals.extend(run);
+        }
+        return Ok(FloatForm {
+            intervals,
+            nan,
+            neg_zero: passes(-0.0),
+            pos_zero: passes(0.0),
+        });
+    }
+
+    /// The same top-level checks in proof and validation order. A lens
+    /// makes only its own conjunct opaque, not the adjacent checks.
+    fn conjuncts(&self) -> &[FNode] {
+        return match &self.root {
+            FNode::And(items) => items,
+            node => std::slice::from_ref(node),
+        };
+    }
+
+    pub(crate) fn conjunct_forms(
+        &self
+    ) -> impl Iterator<Item = Result<FloatForm, String>> {
+        return self.conjuncts().iter().map(|node| self.form_of(node));
+    }
+
+    pub(crate) fn emit_skipping(
+        &self,
+        value: &TokenStream,
+        implied: impl Fn(usize) -> TokenStream,
+    ) -> TokenStream {
+        let items = self.conjuncts().iter().enumerate().map(|(i, node)| {
+            let skip = implied(i);
+            let check = emit_operand(node, value, self.subject, self.math);
+            return quote! { (#skip || #check) };
+        });
+        return quote! { #(#items)&&* };
     }
 
     /// The least and the greatest member that is a number, `+0.0` rather
@@ -1345,6 +1480,21 @@ impl ResolvedFloatDomain {
     /// Some NaN passes.
     pub(crate) fn admits_nan(&self) -> bool {
         return self.contains(f64::NAN) || self.contains(-f64::NAN);
+    }
+
+    /// Whether this zero can pass, even when the form is opaque. Do not
+    /// rely on evaluating the target's math provider on the macro host.
+    pub(crate) fn admits_zero(
+        &self,
+        negative: bool,
+    ) -> bool {
+        let class = Class {
+            negative,
+            category: FpCategory::Zero,
+        };
+        let zero = class.witness();
+        return class.span_verdict(&self.root, (zero, zero), self.subject)
+            != Some(false);
     }
 
     /// Every valid `x` and `y` have a valid `min`, `max`, and `clamp`: each
@@ -1587,6 +1737,17 @@ impl Class {
             FNode::Or(items) => kleene(items.iter().map(verdict), true),
             FNode::And(items) => kleene(items.iter().map(verdict), false),
             FNode::Not(inner) => verdict(inner).map(|it| !it),
+            FNode::Interval { operand, .. }
+            | FNode::Ne { operand, .. }
+            | FNode::Divisible { operand, .. }
+                if self.category == FpCategory::Zero
+                    && operand
+                        .call
+                        .as_ref()
+                        .is_none_or(|call| call.provided == Provided::Core) =>
+            {
+                Some(eval(node, first, subject))
+            }
             FNode::Interval { operand, lo, hi } if operand.is_subject() => {
                 let below = hi.as_ref().is_some_and(|hi| {
                     hi.value < first || (hi.value == first && !hi.inclusive)

@@ -229,8 +229,9 @@ impl Parse for Declared {
         let span = input.span();
         let friend = input.parse::<Friend>()?;
         if let Some(marker) = &friend.typekin {
-            return marker
-                .fail("`typekin` friends need an integer or text target");
+            return marker.fail(
+                "`typekin` friends need an integer, float, or text target",
+            );
         }
         if let Some(via) = &friend.via {
             return via.fail(VIA_TARGET);

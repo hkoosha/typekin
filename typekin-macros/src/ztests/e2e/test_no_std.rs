@@ -4,6 +4,29 @@ use crate::*;
 #[cfg(test)]
 mod core_only {
     use super::*;
+    #[test]
+    fn inline_proofs_need_no_runtime() {
+        let dir = inline_crate();
+        let mut check = fixture_cargo();
+        check.current_dir(&dir).args([
+            "+stable",
+            "check",
+            "--offline",
+        ]);
+        exe("stable inline consumer", check);
+
+        let mut expand = fixture_cargo();
+        expand.current_dir(&dir).arg(nightly_toolchain()).args([
+            "rustc",
+            "--offline",
+            "--quiet",
+            "--",
+            "-Zunpretty=expanded",
+        ]);
+        let output = exe("inline expansion", expand);
+        assert!(!output.contains("typekin::rt::"));
+        assert!(!output.contains("typekin_rt::"));
+    }
 
     #[test]
     fn integral_compiles_for_a_no_std_consumer() {

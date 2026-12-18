@@ -2,6 +2,8 @@
 //! the operation checked first and validated into an `Option`, at every
 //! setting, never panicking.
 
+use typekin::prelude::*;
+
 use crate::fx_checked::*;
 use crate::*;
 
@@ -211,17 +213,22 @@ mod forwards {
     }
 
     #[test]
-    fn function_that_cannot_fail_has_none() {
-        crate::assert_no_method!(Cycle, checked_wrapping_add);
-        crate::assert_no_method!(Plain, checked_rotate_left);
-    }
-
-    #[test]
     fn checked_all_adds_one_that_never_fails() {
         let max = AllCycle::make(u8::MAX);
 
         let sum = max.checked_wrapping_add(AllCycle::make(1));
 
         assert_eq!(sum.map(AllCycle::raw), Some(0), "{max:?}");
+    }
+}
+
+#[cfg(test)]
+mod inherent {
+    use crate::fx_checked::*;
+
+    #[test]
+    fn function_that_cannot_fail_has_no_inherent_checked_form() {
+        crate::assert_no_method!(Cycle, checked_wrapping_add);
+        crate::assert_no_method!(Plain, checked_rotate_left);
     }
 }

@@ -1,6 +1,8 @@
 //! Saturating arithmetic stops at the ends of the domain, not of the
 //! primitive: no result is ever rejected, so no operator panics on one.
 
+use typekin::prelude::*;
+
 #[typekin::saturating(domain = 1..=100, with = human_readable)]
 struct Volume(u8);
 
@@ -12,10 +14,13 @@ fn main() {
     let quiet = Volume::try_make(5).unwrap();
     let step = Volume::try_make(20).unwrap();
 
-    assert_eq!(loud + step, Volume::MAX);
-    assert_eq!(quiet - Volume::try_make(10).unwrap(), Volume::MIN);
+    assert_eq!(loud + step, Volume::DOMAIN.max().unwrap());
+    assert_eq!(
+        quiet - Volume::try_make(10).unwrap(),
+        Volume::DOMAIN.min().unwrap()
+    );
     assert_eq!((quiet + step).raw(), 25);
-    assert_eq!(loud * step, Volume::MAX);
+    assert_eq!(loud * step, Volume::DOMAIN.max().unwrap());
     assert_eq!((loud / step).raw(), 4);
 
     // `checked_*` keeps core's meaning: `None` where `+` would saturate.
@@ -24,15 +29,15 @@ fn main() {
     let mut volume = quiet;
     volume += step;
     volume *= step;
-    assert_eq!(volume, Volume::MAX);
+    assert_eq!(volume, Volume::DOMAIN.max().unwrap());
 
     let left = Balance::try_make(-40).unwrap();
     let right = Balance::try_make(30).unwrap();
-    assert_eq!(left - right, Balance::MIN);
-    assert_eq!(-left + right, Balance::MAX);
+    assert_eq!(left - right, Balance::DOMAIN.min().unwrap());
+    assert_eq!(-left + right, Balance::DOMAIN.max().unwrap());
     println!(
         "volume in {}, balance in {}",
-        Volume::DOMAIN,
-        Balance::DOMAIN
+        Volume::DOMAIN.text().unwrap(),
+        Balance::DOMAIN.text().unwrap()
     );
 }

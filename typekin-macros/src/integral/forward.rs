@@ -105,9 +105,10 @@ impl Site {
     }
 }
 
-/// The `Option<Self>` constructors referenced by the bodies emitted so far.
+/// The result constructors referenced by the bodies emitted so far.
 #[derive(Default)]
 pub(crate) struct OptionHelpers {
+    result: bool,
     make: bool,
     proven: bool,
 }
@@ -131,24 +132,29 @@ impl OptionHelpers {
 impl Maker {
     /// The constness of the integer or `core_float` forwards (by kind) and
     /// of their result helpers.
-    pub(crate) fn core_konst(&self) -> Option<TokenStream> {
+    fn core_konst(
+        &self,
+        validating: bool,
+    ) -> bool {
         let family = match self.ctx.cfg.kind {
             Kind::Int => Konsts::CoreInt,
             Kind::Float => Konsts::CoreFloat,
         };
-        return Konst::konst(self.ctx.cfg.konst_for(&[
+        let groups = [
             family,
             Konsts::Value,
-        ]));
+        ];
+        return if validating {
+            self.ctx.cfg.konst_validating(&groups)
+        }
+        else {
+            self.ctx.cfg.konst_for(&groups)
+        };
     }
 
-    /// `core_bits` items that are not functions: `BITS`, which the
-    /// runtime's `CoreBits` holds under `rt`.
+    /// `BITS`, inherent wherever `core_bits` keeps its const reads.
     pub(crate) fn make_core_bits(&self) -> TokenStream {
-        let cfg = &self.ctx.cfg;
-        if !cfg.flags.has(IntegralFlag::CoreBits)
-            || cfg.rt_forwards(Table::CoreBits).is_some()
-        {
+        if !self.ctx.cfg.inherent_bits() {
             return TokenStream::new();
         }
         let ty = &self.ctx.ty;
@@ -262,7 +268,7 @@ impl Maker {
         let declared = self.core_fwd_parameters(row);
         let parameters = receiver.into_iter().chain(declared);
         let output = row.ret.output(|it| it.concrete(self.num));
-        let konst = self.fwd_konst(row, body.fails);
+        let konst = Konst::konst(self.fwd_konst(row, body.fails));
         let panics = match row.ret {
             Ret::Raw(_) => body.panics,
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
@@ -299,23 +305,12 @@ impl Maker {
         &self,
         row: &CoreFwd,
         fails: bool,
-    ) -> Option<TokenStream> {
+    ) -> bool {
         return match row.konst {
-            FwdKonst::Always => Some(quote! { const }),
-            FwdKonst::Setting if fails => self.core_konst_validating(),
-            FwdKonst::Setting => self.core_konst(),
-            FwdKonst::Never => None,
+            FwdKonst::Always => true,
+            FwdKonst::Setting => self.core_konst(fails),
+            FwdKonst::Never => false,
         };
-    }
-
-    /// `core_konst` of a function that calls the `valid` callbacks: none
-    /// under `konst = read` where there are callbacks (ADR 0010).
-    fn core_konst_validating(&self) -> Option<TokenStream> {
-        let callbacks = !self.ctx.cfg.validation.callbacks.is_empty();
-        if self.ctx.cfg.wide.konst.read_skips(callbacks) {
-            return None;
-        }
-        return self.core_konst();
     }
 
     /// The parameters' declarations after the receiver.
@@ -444,6 +439,11 @@ impl Maker {
             return decided;
         }
         let call = &body.tokens;
+        if matches!(row.ret, Ret::Wrap | Ret::Pair(..))
+            && (body.fails || !self.ctx.cfg.validation.has_validation())
+        {
+            helpers.result = true;
+        }
         // The doc line belongs to the rows closure proofs cover, where
         // validation exists and the result cannot fail it.
         let doc = self.proof_doc(
@@ -525,12 +525,17 @@ impl Maker {
         for table in FORWARDS {
             let flag = IntegralFlag::of_table(table);
             let cfg = &self.ctx.cfg;
-            if !cfg.flags.has(flag) || cfg.rt_forwards(table).is_some() {
+            if !cfg.flags.has(flag) {
                 continue;
             }
             let rows = table.rows().iter();
             let rows = rows.filter(|it| self.core_fwd_exists(it.when));
             for it in rows {
+                if self.forward_placement(table, it, Site::Inherent)
+                    != Placement::Inline
+                {
+                    continue;
+                }
                 let body = self.compute(OpRef::Forward { row: it, flag });
                 if let Some(translation) = self.core_fwd_form(it, body.fails) {
                     self.core_fwd_tokens(
@@ -611,8 +616,11 @@ impl Maker {
                     }
                     let mut overrides = helpers.section();
                     for row in it.rows_of(wrapper.table, false) {
-                        let placement =
-                            self.forward_placement(wrapper.table, row);
+                        let placement = self.forward_placement(
+                            wrapper.table,
+                            row,
+                            Site::Trait,
+                        );
                         if placement == Placement::RuntimeOverride {
                             self.rt_overrides(row, flag, &mut overrides);
                         }
@@ -650,20 +658,35 @@ impl Maker {
         return stream;
     }
 
-    /// Where `row` of `table` lives: inline where the runtime does not
-    /// provide its group (`Cfg::rt_forwards`); else an override with the
-    /// inline body where the domain decides it (validation exists and the
-    /// row is closed over the domain, or a float query the domain answers,
-    /// `decided_query`), and the runtime's default body otherwise.
+    /// An inherent forward and its checked twin stay inline if the group
+    /// has no runtime impl, the row requires `with = nightly`, or a move
+    /// would cost constness. The runtime trait still serves generic code:
+    /// proofs and domain-decided float queries override its defaults.
     pub(crate) fn forward_placement(
         &self,
         table: Table,
         row: &CoreFwd,
+        site: Site,
     ) -> Placement {
-        if self.ctx.cfg.rt_forwards(table).is_none() {
-            return Placement::Inline;
+        let cfg = &self.ctx.cfg;
+        if site == Site::Inherent {
+            if cfg.rt_forwards(table).is_none()
+                || matches!(row.when.gate, Gate::Nightly)
+            {
+                return Placement::Inline;
+            }
+            // Only `read` beside callbacks can distinguish a validating
+            // body from a read. Avoid asking for a proof otherwise.
+            if !cfg.const_runtime()
+                && (self.fwd_konst(row, true)
+                    || (self.fwd_konst(row, false)
+                        && !self.forward_fails(row, cfg.wide.panic_at)))
+            {
+                return Placement::Inline;
+            }
         }
-        if self.forward_closed(row) || self.decided_query(row).is_some() {
+        else if self.forward_closed(row) || self.decided_query(row).is_some()
+        {
             return Placement::RuntimeOverride;
         }
         return Placement::RuntimeDefault;
@@ -736,7 +759,7 @@ impl Maker {
             unreachable!("a constructor has no checked form");
         };
         let declared = self.core_fwd_parameters(row);
-        let konst = self.fwd_konst(row, body.fails);
+        let konst = Konst::konst(self.fwd_konst(row, body.fails));
         let FnAttrs {
             must_use,
             track_caller,
@@ -775,22 +798,19 @@ impl Maker {
     /// forwards, `Sum` and `Product`. Its output is fixed, so it only
     /// exists where an invalid value may panic, or where it cannot panic:
     /// an unvalidated type's forwards build through it under `checked` too.
-    fn make_result_helpers(&self) -> TokenStream {
+    fn make_result_helpers(
+        &self,
+        forwards: bool,
+    ) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
-        let used = FORWARDS
-            .into_iter()
-            .filter(|table| self.ctx.cfg.rt_forwards(*table).is_none())
-            .map(IntegralFlag::of_table)
-            .chain([
-                IntegralFlag::Sum,
-                IntegralFlag::Product,
-            ])
-            .any(|it| flags.has(it));
+        let used = forwards
+            || flags.has(IntegralFlag::Sum)
+            || flags.has(IntegralFlag::Product);
         if !used || (self.fixed_form().is_none() && self.validation_panics()) {
             return TokenStream::new();
         }
         let el = &self.el;
-        let konst = self.core_konst_validating();
+        let konst = Konst::konst(self.core_konst(true));
         let body = self.construction(
             quote! { __value },
             Check::Validate,
@@ -818,7 +838,7 @@ impl Maker {
         &self,
         helpers: OptionHelpers,
     ) -> TokenStream {
-        let mut stream = self.make_result_helpers();
+        let mut stream = self.make_result_helpers(helpers.result);
         if !helpers.make && !helpers.proven {
             return stream;
         }
@@ -829,8 +849,7 @@ impl Maker {
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
         if helpers.make {
             let konst = Konst::konst(
-                self.core_konst_validating().is_some()
-                    || self.ctx.cfg.helper_konst(),
+                self.core_konst(true) || self.ctx.cfg.helper_konst(),
             );
             let body = self.construction(
                 quote! { __value },

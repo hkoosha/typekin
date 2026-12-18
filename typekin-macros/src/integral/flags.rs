@@ -4,10 +4,7 @@
 use proc_macro2::Ident;
 use syn::ext::IdentExt as _;
 
-use crate::zmachinery::zz_carrier::{
-    HANDLE,
-    items_name,
-};
+use crate::zmachinery::zz_carrier::items_name;
 use crate::zmachinery::zz_flags::{
     Flag,
     FlagRow,
@@ -30,7 +27,7 @@ use crate::zmachinery::zz_values::{
 
 impl IntegralFlag {
     /// The operators restricted math turns off: all but `+`, `-`, and `Neg`
-    /// (`ADDITIVE_MATH`); their assignments follow them. The restricted profiles
+    /// (`ADDITIVE_MATH`); their assignments follow them. The restricted overlays
     /// turn them off beside `SATURATING_OFF`.
     pub(crate) const RESTRICTED_OPERATORS: &'static [Self] = &[
         Self::MathAnd,
@@ -45,7 +42,7 @@ impl IntegralFlag {
     ];
 
     /// The operators `saturating` has no form of: a clamped remainder or
-    /// bit pattern means nothing. Its preset turns them off, and no `with`
+    /// bit pattern means nothing. Its overlay turns them off, and no `with`
     /// names them (ADR 0016).
     pub(crate) const UNSATURATED: &'static [Self] = &[
         Self::MathRem,
@@ -59,8 +56,8 @@ impl IntegralFlag {
 
     /// What restricted math turns off besides operators
     /// (`RESTRICTED_OPERATORS`), as `sequential` has it; the `saturating`
-    /// preset turns it off beyond `UNSATURATED`. Those profiles also leave
-    /// the primitive no built-in capability (`ProfileSpec::primitive`).
+    /// overlay turns it off beyond `UNSATURATED`. These overlays also leave
+    /// the primitive no built-in capability (`OverlaySpec::primitive`).
     pub(crate) const SATURATING_OFF: &'static [Self] = &[
         Self::SelfBit,
         Self::BitAccess,
@@ -124,7 +121,7 @@ impl IntegralFlag {
     /// `Neg`: on by default, settled by signedness.
     pub(crate) const NEG: &'static [Self] = &[Self::MathNeg];
 
-    /// Linear ordering, which circular profiles lack.
+    /// Linear ordering, which circular overlays lack.
     pub(crate) const ORDERING: &'static [Self] = &[
         Self::Ord,
         Self::PartialOrd,
@@ -142,12 +139,13 @@ impl IntegralFlag {
     /// an explicit `with` of `flag` makes an error (`Cfg::deny_flags`).
     pub(crate) const REQUIRES: &'static [(Self, Self)] = &[
         (Self::Eq, Self::PartialEq),
+        (Self::PartialOrd, Self::PartialEq),
         (Self::Ord, Self::PartialOrd),
         (Self::Ord, Self::Eq),
     ];
 
-    /// What the `counter` preset turns on: the lowest value and the steps
-    /// from it. Circular profiles, which have no linear order, deny them.
+    /// What the `counter` overlay turns on: the lowest value and the steps
+    /// from it. Circular overlays, which have no linear order, deny them.
     pub(crate) const COUNTER: &'static [Self] = &[
         Self::First,
         Self::FnNext,
@@ -187,7 +185,7 @@ impl IntegralFlag {
         Self::Product,
     ];
 
-    /// What the `point` preset turns off beyond the restricted math: points
+    /// What the `point` overlay turns off beyond the restricted math: points
     /// are not added, negated, summed, or multiplied, and their float
     /// functions follow the same restricted surface.
     pub(crate) const POINT_OFF: &'static [Self] = &[
@@ -199,13 +197,12 @@ impl IntegralFlag {
         Self::Product,
     ];
 
-    /// What the `nominal` preset turns off beyond the restricted math, the
+    /// What the `nominal` overlay turns off beyond the restricted math, the
     /// additive math, linear ordering, and the fallible conversions: a
     /// nominal value is only told apart from others, so it has no operator
     /// left and none of the surface that reads it as a quantity (lossless
     /// conversions, radix formatting, `AsRef`, `FromStr`, `map`, the
-    /// counter API, the clamping constructors, and the domain constants
-    /// `MIN`, `MAX`, and `DOMAIN`). `raw()` stays.
+    /// counter API, and the clamping constructors). `raw()` stays.
     pub(crate) const NOMINAL_OFF: &'static [Self] = &[
         Self::FmtBinary,
         Self::FmtOctal,
@@ -221,7 +218,6 @@ impl IntegralFlag {
         Self::FnCheckedNext,
         Self::FnMakeClamped,
         Self::FnFromF64Clamped,
-        Self::DomainConsts,
     ];
 
     /// The flag of `op`'s operator (`math_*`).
@@ -280,7 +276,7 @@ pub(crate) enum IntegralName {
     MathRhs,
     BitRhs,
     /// `__Token`: the zero-sized seal of the runtime's protocol and operators
-    /// (`with = rt`, ADR 0038).
+    /// (ADR 0038).
     Token,
     /// `__Producer`: the runtime's `Produce` of a `produce` callback.
     Producer,
@@ -320,31 +316,11 @@ pub(crate) enum IntegralName {
     WithinFn,
     /// `WITHIN_PROOF_{n}`: the `n`th `Within` friend's proof.
     WithinProof(usize),
-    /// `within_check`: a `Within` friend's proof against the target,
-    /// which each proof constant calls with its source's published items.
-    WithinCheckFn,
     /// `raw`: the value as its primitive, under this name on every
     /// wrapper.
     RawFn,
-    /// `within_raw`: a source's signedness and bit width.
-    WithinRaw,
-    /// `within_form`: a source's form, if it has one.
-    WithinForm,
-    /// `within_no_form`: why a source has no form.
-    WithinNoForm,
-    /// `within_table`: an 8-bit source's validation table.
-    WithinTable,
-    /// `within_read`: a source built from a raw value that another typekin
-    /// type stored, `None` where validation rejects it.
-    WithinReadFn,
-    /// `voucher`: whether a source vouches for what it publishes
-    /// (`typekin::proof::Voucher`).
-    VoucherFn,
     /// `{Type}Items`: the carrier, beside the item (ADR 0026).
     Items,
-    /// `__TYPEKIN`: the handle, the carrier as the type's associated
-    /// constant.
-    Handle,
     /// `IMPLIED_{n}`: which checks the `n`th `typekin` friend's
     /// domain implies.
     TypekinImplied(usize),
@@ -363,12 +339,6 @@ pub(crate) enum IntegralName {
     StorageEnum,
     /// `FIRST`: a counter's lowest valid value.
     FirstConst,
-    /// `MIN`: the smallest valid value.
-    MinConst,
-    /// `MAX`: the largest valid value.
-    MaxConst,
-    /// `DOMAIN`: the domain as written.
-    DomainConst,
     /// `next`: the value after a counter's.
     NextFn,
     /// `saturating_next`: `next`, or the value itself where `next` fails.
@@ -444,16 +414,8 @@ impl NameKey for IntegralName {
             Self::WithinProof(index) => {
                 format!("WITHIN_PROOF_{index}")
             }
-            Self::WithinCheckFn => "within_check".to_string(),
             Self::RawFn => "raw".to_string(),
-            Self::WithinRaw => "within_raw".to_string(),
-            Self::WithinForm => "within_form".to_string(),
-            Self::WithinNoForm => "within_no_form".to_string(),
-            Self::WithinTable => "within_table".to_string(),
-            Self::WithinReadFn => "within_read".to_string(),
-            Self::VoucherFn => "voucher".to_string(),
             Self::Items => items_name(&owner.unraw().to_string()),
-            Self::Handle => HANDLE.to_string(),
             Self::TypekinImplied(index) => {
                 format!("IMPLIED_{index}")
             }
@@ -464,9 +426,6 @@ impl NameKey for IntegralName {
                 format!("CLOSURE_PROOF_{index}")
             }
             Self::FirstConst => "FIRST".to_string(),
-            Self::MinConst => "MIN".to_string(),
-            Self::MaxConst => "MAX".to_string(),
-            Self::DomainConst => "DOMAIN".to_string(),
             Self::NextFn => "next".to_string(),
             Self::SaturatingNextFn => "saturating_next".to_string(),
             Self::CheckedNextFn => "checked_next".to_string(),
@@ -507,8 +466,6 @@ pub(crate) enum IntegralFlag {
     Range,
     AsRef,
     BitAccess,
-    Clone,
-    Copy,
     Debug,
     /// `Default` through validation, panicking when it rejects zero: for
     /// `valid` callbacks, which typekin cannot decide.
@@ -551,8 +508,8 @@ pub(crate) enum IntegralFlag {
     PrimitiveLeft,
     Serde,
     TryInto,
-    /// `f32` and `f64` among the targets of `into` and `try_into`: a preset
-    /// that the bitflag value type turns off (ADR 0028).
+    /// `f32` and `f64` among the targets of `into` and `try_into`: the
+    /// bitflag value type turns this off (ADR 0028).
     IntoFloat,
     LitMacro,
     NonZero,
@@ -572,9 +529,6 @@ pub(crate) enum IntegralFlag {
     FnSaturatingNext,
     /// `checked_next`: `next`, or `None` where `next` fails.
     FnCheckedNext,
-    /// `MIN`, `MAX`, and `DOMAIN`: `MIN` and `MAX` where they are found at
-    /// expansion, `DOMAIN`, the domain as written, where there is one.
-    DomainConsts,
     /// `make_clamped`: the raw value clamped into a domain that is one
     /// interval.
     FnMakeClamped,
@@ -617,11 +571,9 @@ pub(crate) enum IntegralFlag {
 
 impl Flag for IntegralFlag {
     const ROWS: &'static [FlagRow<Self>] = &[
-        FlagRow::preset_off(Self::Range, "range"),
+        FlagRow::overlay_off(Self::Range, "range"),
         FlagRow::on(Self::AsRef, "as_ref"),
         FlagRow::on(Self::BitAccess, "bit_access"),
-        FlagRow::on(Self::Clone, "clone"),
-        FlagRow::on(Self::Copy, "copy"),
         FlagRow::on(Self::Debug, "debug"),
         FlagRow::off(Self::DefaultOrPanic, "default_or_panic"),
         FlagRow::off(Self::Display, "display"),
@@ -641,27 +593,26 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::CoreStrict, "core_strict"),
         FlagRow::off(Self::CoreAscii, "core_ascii"),
         FlagRow::on(Self::Into, "into"),
-        FlagRow::preset_on(Self::Map, "map"),
+        FlagRow::overlay_on(Self::Map, "map"),
         FlagRow::on(Self::Ord, "ord"),
         FlagRow::on(Self::PartialEq, "partial_eq"),
         FlagRow::on(Self::PartialOrd, "partial_ord"),
         FlagRow::off(Self::PrimitiveLeft, "primitive_left"),
         FlagRow::off(Self::Serde, "serde"),
         FlagRow::on(Self::TryInto, "try_into"),
-        FlagRow::preset_on(Self::IntoFloat, "into_float"),
+        FlagRow::overlay_on(Self::IntoFloat, "into_float"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
         FlagRow::off(Self::NonZero, "non_zero"),
         FlagRow::off(Self::Proven, "proven"),
         FlagRow::off(Self::MaxProofBudget, "max_proof_budget"),
         FlagRow::off(Self::CheckedAll, "checked_all"),
-        FlagRow::preset_off(Self::First, "first"),
-        FlagRow::preset_off(Self::FnNext, "fn_next"),
-        FlagRow::preset_off(Self::FnSaturatingNext, "fn_saturating_next"),
-        FlagRow::preset_off(Self::FnCheckedNext, "fn_checked_next"),
-        FlagRow::on(Self::DomainConsts, "domain_consts"),
-        FlagRow::preset_on(Self::FnMakeClamped, "fn_make_clamped"),
-        FlagRow::preset_on(Self::FnFromF64Clamped, "fn_from_f64_clamped"),
-        FlagRow::preset_off(Self::MathNeg, "math_neg"),
+        FlagRow::overlay_off(Self::First, "first"),
+        FlagRow::overlay_off(Self::FnNext, "fn_next"),
+        FlagRow::overlay_off(Self::FnSaturatingNext, "fn_saturating_next"),
+        FlagRow::overlay_off(Self::FnCheckedNext, "fn_checked_next"),
+        FlagRow::overlay_on(Self::FnMakeClamped, "fn_make_clamped"),
+        FlagRow::overlay_on(Self::FnFromF64Clamped, "fn_from_f64_clamped"),
+        FlagRow::overlay_off(Self::MathNeg, "math_neg"),
         FlagRow::off(Self::CoreFloat, "core_float"),
         FlagRow::off(Self::FloatMath, "float_math"),
         FlagRow::off(Self::FmtExpLower, "fmt_exp_lower"),
@@ -669,20 +620,20 @@ impl Flag for IntegralFlag {
         FlagRow::off(Self::Sum, "sum"),
         FlagRow::off(Self::Product, "product"),
         FlagRow::on(Self::Assign, "assign"),
-        FlagRow::preset_on(Self::MathAdd, "math_add"),
-        FlagRow::preset_on(Self::MathAnd, "math_and"),
-        FlagRow::preset_on(Self::MathDiv, "math_div"),
-        FlagRow::preset_on(Self::MathMul, "math_mul"),
-        FlagRow::preset_on(Self::MathNot, "math_not"),
-        FlagRow::preset_on(Self::MathOr, "math_or"),
-        FlagRow::preset_on(Self::MathRem, "math_rem"),
-        FlagRow::preset_on(Self::MathShl, "math_shl"),
-        FlagRow::preset_on(Self::MathShr, "math_shr"),
-        FlagRow::preset_on(Self::MathSub, "math_sub"),
-        FlagRow::preset_on(Self::MathXor, "math_xor"),
+        FlagRow::overlay_on(Self::MathAdd, "math_add"),
+        FlagRow::overlay_on(Self::MathAnd, "math_and"),
+        FlagRow::overlay_on(Self::MathDiv, "math_div"),
+        FlagRow::overlay_on(Self::MathMul, "math_mul"),
+        FlagRow::overlay_on(Self::MathNot, "math_not"),
+        FlagRow::overlay_on(Self::MathOr, "math_or"),
+        FlagRow::overlay_on(Self::MathRem, "math_rem"),
+        FlagRow::overlay_on(Self::MathShl, "math_shl"),
+        FlagRow::overlay_on(Self::MathShr, "math_shr"),
+        FlagRow::overlay_on(Self::MathSub, "math_sub"),
+        FlagRow::overlay_on(Self::MathXor, "math_xor"),
         FlagRow::on(Self::SelfMath, "self_math"),
         FlagRow::on(Self::SelfBit, "self_bit"),
-        FlagRow::off(Self::Rt, "rt"),
+        FlagRow::on(Self::Rt, "rt"),
         FlagRow::off(Self::Nightly, "nightly"),
         FlagRow::off(Self::HumanReadable, "human_readable"),
     ];

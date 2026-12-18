@@ -8,6 +8,8 @@ use std::hash::{
     RandomState,
 };
 
+use typekin::prelude::*;
+
 use crate::fx_pattern_storage::*;
 use crate::*;
 

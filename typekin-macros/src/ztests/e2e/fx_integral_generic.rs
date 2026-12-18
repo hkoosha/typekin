@@ -39,7 +39,7 @@ pub(crate) struct ConstTagged<const BYTE: u8 = 3, const SYMBOL: char = 'x'>(
 #[typekin::integral(domain = 1..)]
 pub(crate) struct Positive<T>(u16);
 
-#[typekin::integral(profile = wrapping {})]
+#[typekin::integral(overlay = wrapping {})]
 pub(crate) struct Wrapped<T>(u8);
 
 pub(crate) struct CheckedFriend<T>(pub(crate) u32, pub(crate) PhantomData<T>);
@@ -51,13 +51,12 @@ pub(crate) const fn is_even(value: u32) -> bool {
 #[typekin::integral(
     domain = 2..=100,
     valid = is_even,
-    profile = wrapping {},
+    overlay = wrapping {},
     friend = [
         Self::checked_raw(CheckedFriend<T>) -> Make,
         self(u32) -> [Math, Rel],
     ],
     with = serde,
-    without = domain_consts,
 )]
 pub(crate) struct Checked<T>(u32);
 
@@ -82,7 +81,7 @@ pub(crate) trait OwnIdentity<T> {}
 pub(crate) struct OnlySelf;
 
 #[typekin::integral(
-    profile = circular {},
+    overlay = circular {},
     friend = Self::delta_raw(Tagged<T>) -> Math,
 )]
 pub(crate) struct WhereSelf<T>(u8)
@@ -118,7 +117,7 @@ impl OwnIdentity<SelfBoundLeft<OnlySelf>> for OnlySelf {}
 pub(crate) trait MakerSeal {}
 
 #[typekin::integral(
-    profile = [circular, point],
+    overlay = [circular, point],
     produce = Self::into_offset(_) -> Offset<'a, D, SPACE>,
 )]
 pub(crate) struct Point<'a, D: Direction, const SPACE: u8>(u32);
@@ -132,7 +131,7 @@ impl<'a, D: Direction, const SPACE: u8> Point<'a, D, SPACE> {
     }
 }
 
-#[typekin::integral(konst = nightly)]
+#[typekin::integral(konst = nightly, without = rt)]
 pub(crate) struct ConstValue<T>(u8);
 
 pub(crate) const CONST_CLONED: ConstValue<NotTraits> = ConstValue::make(7);
@@ -148,7 +147,8 @@ pub(crate) const STABLE_CHECKED: Checked<NotTraits> = match Checked::try_make(4)
 
 #[typekin::integral(
     konst = nightly,
-    profile = circular {},
+    without = rt,
+    overlay = circular {},
     friend = Tagged::raw(Tagged<T>) -> Math,
 )]
 pub(crate) struct ConstFriend<T>(u32);
@@ -194,7 +194,7 @@ pub(crate) type CollisionProtocol = ProtocolNames<
 pub(crate) trait TreeSeal {}
 
 #[typekin::integral(
-    profile = [circular, point],
+    overlay = [circular, point],
     tree = Lane { Inbound, Outbound },
     produce = Self::into_gap(_) -> Gap<L>,
     friend = Self::gap_raw(Gap<L>) -> Math,
@@ -241,7 +241,7 @@ pub(crate) const OUTGOING_MODE: ModeTagged<{ Mode::Outgoing }> =
 /// A sequence position: typekin generates `-` between two positions, the
 /// caller adds and subtracts a shift by hand.
 #[typekin::integral(
-    profile = [circular, point],
+    overlay = [circular, point],
     tree = Flow { Upstream, Downstream },
     produce = Self::into_shift(_) -> Shift<F>,
 )]

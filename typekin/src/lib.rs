@@ -1,13 +1,15 @@
 //! Newtypes, capability protocols, and marker hierarchies.
 //!
-//! The attribute macros come from `typekin-macros`; with the `rt` feature,
+//! Import `typekin::prelude::*` for domain traits and runtime methods.
+//! The default `rt` feature enables the shared runtime. For a dependency
+//! with `default-features = false`, use `without = rt` on each declaration.
+//! The macros come from `typekin-macros`; with the `rt` feature,
 // `rt` exists only with the feature, so only then is it a link.
 #![cfg_attr(feature = "rt", doc = "[`rt`]")]
 #![cfg_attr(not(feature = "rt"), doc = "`rt`")]
 //! re-exports `typekin-rt`, the traits that code generated with `rt`
-//! implements. [`proof`], `typekin-rt`'s one feature-free module, is always
-//! here: generated code names it to tell a type typekin vouches for from
-//! one that only looks like it.
+//! implements. [`proof`] publishes the typed domains and compile-time proof
+//! engines used by generated code, even without the runtime.
 //!
 //! # Compile time
 //!
@@ -28,6 +30,17 @@
 #![no_std]
 
 pub use typekin_macros::*;
+pub use typekin_proof as proof;
 #[cfg(feature = "rt")]
 pub use typekin_rt as rt;
-pub use typekin_rt::proof;
+
+/// Domain traits in every mode and wrapper methods with the runtime.
+pub mod prelude {
+    pub use typekin_proof::{
+        FloatKin,
+        IntKin,
+        TextKin,
+    };
+    #[cfg(feature = "rt")]
+    pub use typekin_rt::prelude::*;
+}

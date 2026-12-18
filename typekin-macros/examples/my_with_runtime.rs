@@ -1,44 +1,42 @@
-//! `with = rt`: the type implements the runtime traits of `typekin::rt`
-//! (`typekin`'s `rt` feature; `rt_std` and `rt_alloc` for float math and
-//! text), so generic code can build and read any typekin wrapper. `make`,
-//! `try_make`, and `raw` stay inherent `const fn`s; what the runtime
-//! provides, such as `map`, `into_u64`, `try_into_u8` and `checked_add`,
-//! needs the prelude below. These trait methods are not const on stable.
-//! Ordinary operators and `From` need no import. Bit-part reads like
-//! `byte0` stay inherent and stable-const.
+//! The default mode implements `typekin::rt` traits for generic callers.
+//! Enable `typekin`'s `rt_std` for `std` float math and `String` text,
+//! or just `rt_alloc` for `String` text alone.
+//! The prelude brings in methods like `map`, `checked_add`, and `try_push`.
+//! Stable `const fn`s such as `count_ones` and `next` stay inherent.
 
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
 use typekin::rt::{
     Limit,
     Nominal,
+    Typekin,
 };
 
-#[typekin::nominal(domain = 1..=1023, with = [rt, human_readable])]
+#[typekin::nominal(domain = 1..=1023, with = human_readable)]
 struct Port(u16);
 
-#[typekin::integral(with = [rt, human_readable])]
+#[typekin::integral(with = human_readable)]
 struct Count(u32);
 
-#[typekin::limit(domain = 1..=10, with = [rt, human_readable])]
+#[typekin::limit(domain = 1..=10, with = human_readable)]
 struct Retries(u8);
 
-#[typekin::counter(domain = 1..=3, with = [rt, human_readable])]
+#[typekin::counter(domain = 1..=3, with = human_readable)]
 struct Ticket(u8);
 
-#[typekin::float(domain = 0.0..=1.0, math = std, with = [rt, human_readable])]
+#[typekin::float(domain = 0.0..=1.0, math = std, with = human_readable)]
 struct Share(f64);
 
-#[typekin::text(len = 1..=8, with = [rt, human_readable])]
+#[typekin::text(len = 1..=8, with = human_readable)]
 struct Tag(String);
 
-#[typekin::bitflag(repr = u8, with = [rt, display, human_readable])]
+#[typekin::bitflag(repr = u8, with = [display, human_readable])]
 enum Perm {
     Read = 0b001,
     Write = 0b010,
     Exec = 0b100,
 }
 
-#[typekin::packed(repr = u8, with = [rt, human_readable])]
+#[typekin::packed(repr = u8, with = human_readable)]
 struct Frame {
     #[bit(0)]
     pub(crate) on: bool,

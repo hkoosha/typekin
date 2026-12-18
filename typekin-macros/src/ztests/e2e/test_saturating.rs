@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 use crate::fx_saturating::*;
 use crate::*;
 
@@ -7,27 +9,27 @@ mod operators {
 
     #[test]
     fn add_saturates_at_the_domain_maximum() {
-        assert_eq!(volume(90) + volume(20), Volume::MAX);
+        assert_eq!(volume(90) + volume(20), Volume::DOMAIN.max().unwrap());
         assert_eq!((volume(90) + volume(20)).raw(), 100);
         assert_eq!((volume(30) + volume(20)).raw(), 50);
     }
 
     #[test]
     fn sub_saturates_at_the_domain_minimum() {
-        assert_eq!(volume(5) - volume(10), Volume::MIN);
+        assert_eq!(volume(5) - volume(10), Volume::DOMAIN.min().unwrap());
         assert_eq!((volume(5) - volume(10)).raw(), 1);
         assert_eq!((volume(50) - volume(20)).raw(), 30);
     }
 
     #[test]
     fn mul_saturates_at_the_domain_maximum() {
-        assert_eq!(volume(20) * volume(20), Volume::MAX);
+        assert_eq!(volume(20) * volume(20), Volume::DOMAIN.max().unwrap());
         assert_eq!((volume(5) * volume(6)).raw(), 30);
     }
 
     #[test]
     fn div_saturates_at_the_domain_minimum() {
-        assert_eq!(tenths!(10) / tenths!(100), Tenths::MIN);
+        assert_eq!(tenths!(10) / tenths!(100), Tenths::DOMAIN.min().unwrap());
         assert_eq!((tenths!(100) / tenths!(10)).raw(), 10);
         assert_eq!((tenths!(100) / tenths!(50)).raw(), 10);
         assert_eq!((volume(90) / volume(3)).raw(), 30);
@@ -35,9 +37,9 @@ mod operators {
 
     #[test]
     fn signed_results_saturate_at_both_bounds() {
-        assert_eq!(balance(40) + balance(30), Balance::MAX);
-        assert_eq!(balance(-40) - balance(30), Balance::MIN);
-        assert_eq!(balance(-10) * balance(10), Balance::MIN);
+        assert_eq!(balance(40) + balance(30), Balance::DOMAIN.max().unwrap());
+        assert_eq!(balance(-40) - balance(30), Balance::DOMAIN.min().unwrap());
+        assert_eq!(balance(-10) * balance(10), Balance::DOMAIN.min().unwrap());
         assert_eq!((balance(-10) + balance(30)).raw(), 20);
         assert_eq!((-balance(-50)).raw(), 50);
         assert_eq!((-balance(7)).raw(), -7);
@@ -79,7 +81,7 @@ mod operators {
 
         assert_eq!((high + low).raw(), 90);
         assert_eq!((low - Gauge::try_make(15).unwrap()).raw(), 10);
-        assert_eq!(high + low, Gauge::MAX);
+        assert_eq!(high + low, Gauge::DOMAIN.max().unwrap());
     }
 
     #[test]

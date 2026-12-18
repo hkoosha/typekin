@@ -1,5 +1,6 @@
 //! Proven `Within` friends (`raw_*` is the bare cast, `wrapped_*` typekin's
-//! `of`), and a `typekin` friend whose domain implies every check.
+//! `of`), including the float identity and exact widenings, and a
+//! `typekin` friend whose domain implies every check.
 //! Optimized pairs must be identical; `WITHIN_CONTROL_OPERATIONS` pairs the
 //! same casts with friends that validate a source LLVM knows nothing of,
 //! which must still differ.
@@ -43,11 +44,30 @@ pub struct Signed(i16);
 pub struct Level(u8);
 
 #[typekin::integral(
-    profile = checked,
+    overlay = checked,
     domain = ..=1000,
     friend = _(Level) -> Within,
 )]
 pub struct Reported(u32);
+
+#[typekin::float(domain = -1.0..=1.0)]
+pub struct Ratio(f32);
+
+#[typekin::float(domain = -2.0..=2.0, friend = _(Ratio) -> Within)]
+pub struct Same(f32);
+
+#[typekin::float(domain = -2.0..=2.0, friend = _(Ratio) -> Within)]
+pub struct Wider(f64);
+
+/// The full `i32` would round; every integer in this domain is exact.
+#[typekin::integral(domain = -16_777_216..=16_777_216)]
+pub struct Exact(i32);
+
+#[typekin::float(
+    domain = -16_777_216.0..=16_777_216.0,
+    friend = _(Exact) -> Within,
+)]
+pub struct RoundedFree(f32);
 
 #[unsafe(no_mangle)]
 #[inline(never)]
@@ -122,6 +142,43 @@ pub extern "C" fn wrapped_within_reported(level: Level) -> Reported {
     return Reported::of(level);
 }
 
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_within_same(value: f32) -> f32 {
+    return value;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_within_same(value: Ratio) -> Same {
+    return Same::of(value);
+}
+
+/// By reference so this cannot merge with `my_f32`'s `into_f64`.
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_within_wider(value: &f32) -> f64 {
+    return *value as f64;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_within_wider(value: &Ratio) -> Wider {
+    return Wider::of(*value);
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn raw_within_exact(value: i32) -> f32 {
+    return value as f32;
+}
+
+#[unsafe(no_mangle)]
+#[inline(never)]
+pub extern "C" fn wrapped_within_exact(value: Exact) -> RoundedFree {
+    return RoundedFree::of(value);
+}
+
 /// Through pointers: LLVM folds calls whose result it can compute, such as
 /// the identity on `NonZeroU16`, and a linked binary drops the uncalled
 /// functions.
@@ -182,5 +239,41 @@ pub fn main() {
     for raw in 0..=50u8 {
         let level = Level::try_make(raw).unwrap();
         assert_eq!(raw_reported(raw), reported(level).raw());
+    }
+
+    let raw_same: extern "C" fn(f32) -> f32 =
+        std::hint::black_box(raw_within_same);
+    let same: extern "C" fn(Ratio) -> Same =
+        std::hint::black_box(wrapped_within_same);
+    let raw_wider: extern "C" fn(&f32) -> f64 =
+        std::hint::black_box(raw_within_wider);
+    let wider: extern "C" fn(&Ratio) -> Wider =
+        std::hint::black_box(wrapped_within_wider);
+    for raw in [
+        -1.0,
+        -0.0,
+        0.0,
+        f32::from_bits(1),
+        1.0,
+    ] {
+        let ratio = Ratio::try_make(raw).unwrap();
+        assert_eq!(raw_same(raw).to_bits(), same(ratio).raw().to_bits());
+        assert_eq!(raw_wider(&raw).to_bits(), wider(&ratio).raw().to_bits());
+    }
+
+    let raw_exact: extern "C" fn(i32) -> f32 =
+        std::hint::black_box(raw_within_exact);
+    let exact: extern "C" fn(Exact) -> RoundedFree =
+        std::hint::black_box(wrapped_within_exact);
+    for raw in [
+        -16_777_216,
+        -1,
+        0,
+        1,
+        16_777_215,
+        16_777_216,
+    ] {
+        let integer = Exact::try_make(raw).unwrap();
+        assert_eq!(raw_exact(raw).to_bits(), exact(integer).raw().to_bits());
     }
 }

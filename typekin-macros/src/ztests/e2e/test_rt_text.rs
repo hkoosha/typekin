@@ -1,4 +1,4 @@
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
 
 use crate::fx_rt_text::*;
 use crate::*;
@@ -10,12 +10,12 @@ mod reads {
     #[test]
     fn reads_the_string() {
         let note = Note::try_from_str("héllo").unwrap();
-        assert_eq!(note.as_str(), "héllo");
-        assert_eq!(note.len(), 6);
+        assert_eq!(Text::as_str(&note), "héllo");
+        assert_eq!(Text::len(&note), 6);
         assert_eq!(length(&note), 6);
-        assert!(!note.is_empty(), "{note:?}");
-        assert_eq!(note.as_bytes(), "héllo".as_bytes());
-        assert!(note.capacity() >= 6, "{note:?}");
+        assert!(!Text::is_empty(&note), "{note:?}");
+        assert_eq!(Text::as_bytes(&note), "héllo".as_bytes());
+        assert!(TextString::capacity(&note) >= 6, "{note:?}");
     }
 
     #[test]
@@ -27,13 +27,13 @@ mod reads {
     #[test]
     fn as_string_lends_the_field() {
         let note = Note::try_from_str("abc").unwrap();
-        assert_eq!(note.as_string(), "abc");
+        assert_eq!(TextString::as_string(&note), "abc");
     }
 
     #[test]
     fn alloc_text_reads_the_same() {
         let note = CoreNote::try_from_str("abc").unwrap();
-        assert_eq!(note.len(), 3);
+        assert_eq!(Text::len(&note), 3);
     }
 }
 
@@ -114,6 +114,8 @@ mod index {
 
 #[cfg(test)]
 mod base {
+    use typekin::rt::Typekin;
+
     use super::*;
 
     #[test]
@@ -137,9 +139,20 @@ mod inherent {
     use crate::*;
 
     #[test]
-    fn string_methods_are_no_inherent_methods_under_rt() {
+    fn string_reads_are_inherent_and_const() {
+        const fn read(note: &Note) -> (&str, usize, usize) {
+            return (note.as_str(), note.len(), note.capacity());
+        }
+
+        let note = Note::try_from_str("héllo").unwrap();
+        let (text, len, capacity) = read(&note);
+        assert_eq!((text, len), ("héllo", 6));
+        assert!(capacity >= len);
+    }
+
+    #[test]
+    fn edits_and_consuming_reads_need_their_traits() {
         assert_no_method!(Note, try_push);
-        assert_no_method!(Note, len);
         assert_no_method!(Note, into_bytes);
     }
 }

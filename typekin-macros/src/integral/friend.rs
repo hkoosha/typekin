@@ -37,7 +37,7 @@ use crate::integral::maker::{
     Constructor,
     Maker,
 };
-use crate::integral::profile::{
+use crate::integral::overlay::{
     Arithmetic,
     RhsKind,
     RuntimeArith,
@@ -483,11 +483,11 @@ impl Maker {
             NarrowSource::Typekin => {
                 let path = friend.domain_source_path();
                 let source = self.target.external_type(&parse_quote! { #path });
-                let raw = self.published(&source, IntegralName::WithinRaw);
+                let domain = self.int_domain(&source);
                 (
                     self.domain_source_value(friend),
                     Some(
-                        quote! { #raw.0 && (__wide as ::core::primitive::i128) < 0 },
+                        quote! { #domain.signed() && (__wide as ::core::primitive::i128) < 0 },
                     ),
                 )
             }
@@ -830,13 +830,13 @@ impl Maker {
         return Some(runtime.path(&format!("{name}Rhs"), rhs_ty));
     }
 
-    /// Whether the operators go through the runtime (`with = rt`, ADR
-    /// 0038): everywhere but a `saturating` type under `checked`, whose
+    /// Whether the operators go through the runtime (ADR 0038): in both
+    /// runtime modes except on a `saturating` type under `checked`, whose
     /// operators other than a division cannot fail and so return no
     /// `Result`, which the runtime's level would.
     pub(crate) fn rt_operators(&self) -> bool {
         let cfg = &self.ctx.cfg;
-        let saturating_reports = cfg.profile.arithmetic()
+        let saturating_reports = cfg.overlay.arithmetic()
             == Arithmetic::Saturating
             && cfg.wide.panic_at.fallible();
         return self.ctx.friends.runtime().is_some() && !saturating_reports;
@@ -1616,7 +1616,7 @@ impl Maker {
         let is_konst = self.ctx.cfg.konst_for(&[Konsts::Rt]);
         let arithmetic = match self.num {
             Num::Float(_) => None,
-            Num::Int(_) => Some(self.ctx.cfg.profile.arithmetic()),
+            Num::Int(_) => Some(self.ctx.cfg.overlay.arithmetic()),
         };
         let arith = rt.item(RuntimeArith::of(arithmetic).name);
         let reports = self.ctx.cfg.wide.panic_at.fallible();

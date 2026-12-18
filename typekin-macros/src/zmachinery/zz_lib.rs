@@ -1614,9 +1614,11 @@ impl ValidationCfg {
         implied: impl Fn(usize) -> TokenStream,
     ) -> Validation {
         let first = self.callbacks.len();
-        let domain = self
-            .resolved()
-            .map(|it| it.emit_skipping(value, |index| implied(first + index)));
+        let skip = |index| implied(first + index);
+        let domain = self.resolved.as_ref().map(|it| match it {
+            Resolved::Int(it) => it.emit_skipping(value, skip),
+            Resolved::Float(it) => it.emit_skipping(value, skip),
+        });
         let callbacks = self.callbacks.iter().enumerate().map(|(i, it)| {
             let skip = implied(i);
             let call = self.call(it, value);
@@ -2407,7 +2409,7 @@ pub(crate) enum Key {
     Noun,
     Parsed,
     Produce,
-    Profile,
+    Overlay,
     Prove,
     Refine,
     Relation,
@@ -2448,7 +2450,7 @@ impl Named for Key {
         (Self::Noun, "noun"),
         (Self::Parsed, "parsed"),
         (Self::Produce, "produce"),
-        (Self::Profile, "profile"),
+        (Self::Overlay, "overlay"),
         (Self::Prove, "prove"),
         (Self::Refine, "refine"),
         (Self::Relation, "relation"),
@@ -2488,11 +2490,11 @@ const _: () = {
 /// [`rejection`] rules out there.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Site {
-    /// A macro's own arguments or a profile body: no rule rejects a key, and
+    /// A macro's own arguments or an overlay body: no rule rejects a key, and
     /// the family reports a key it does not take as an unknown attribute.
     Root,
-    /// The arguments of a fixed-profile macro (`circular`, `point`, …).
-    FixedProfile,
+    /// The arguments of a fixed-overlay macro (`circular`, `point`, …).
+    FixedOverlay,
     /// Bitflag's `integral = [..]`.
     Nested,
     /// The arguments of `packed`.
@@ -2506,9 +2508,9 @@ pub(crate) enum Site {
 /// A key a site rejects, with its message.
 const REJECTIONS: &[(Site, Key, &str)] = &[
     (
-        Site::FixedProfile,
-        Key::Profile,
-        "profile is selected by this macro",
+        Site::FixedOverlay,
+        Key::Overlay,
+        "overlay is selected by this macro",
     ),
     (
         Site::Nested,
@@ -2575,7 +2577,7 @@ impl Site {
                 "`refine = [..]` takes `domain` and `valid`, not `{}`",
                 key.name()
             )),
-            Self::Root | Self::FixedProfile | Self::Nested | Self::Text => None,
+            Self::Root | Self::FixedOverlay | Self::Nested | Self::Text => None,
         };
     }
 }

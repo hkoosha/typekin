@@ -7,9 +7,37 @@ use serde_test::{
     assert_ser_tokens,
     assert_tokens,
 };
+use typekin::prelude::*;
 
 use crate::fx_text_owners::*;
 use crate::*;
+
+#[cfg(test)]
+mod domains {
+    use typekin::proof::TextOwner;
+
+    use super::*;
+
+    #[test]
+    fn string_publishes_its_owner() {
+        assert_eq!(StringTag::DOMAIN.owner(), TextOwner::String);
+    }
+
+    #[test]
+    fn boxed_text_publishes_its_owner() {
+        assert_eq!(BoxTag::DOMAIN.owner(), TextOwner::BoxStr);
+    }
+
+    #[test]
+    fn shared_text_publishes_its_owner() {
+        assert_eq!(RtArc::DOMAIN.owner(), TextOwner::ArcStr);
+    }
+
+    #[test]
+    fn unvalidated_borrowed_text_publishes_its_owner() {
+        assert_eq!(StaticNote::DOMAIN.owner(), TextOwner::StaticStr);
+    }
+}
 
 #[cfg(test)]
 mod construction {
@@ -406,6 +434,12 @@ mod friends {
     }
 
     #[test]
+    #[cfg_attr(
+        typekin_no_unsafe,
+        should_panic(
+            expected = "BoxLabel: friend value rejected by len, chars"
+        )
+    )]
     fn implied_string_source_skips_validation_into_box_str() {
         let outside = string_tag_outside("NOT A TAG!");
 
@@ -415,6 +449,12 @@ mod friends {
     }
 
     #[test]
+    #[cfg_attr(
+        typekin_no_unsafe,
+        should_panic(
+            expected = "BoxLabel: friend value rejected by len, chars"
+        )
+    )]
     fn implied_static_source_skips_validation_into_box_str() {
         let outside = static_tag_outside("NOT A TAG!");
 
@@ -601,11 +641,7 @@ mod allocation {
 
 #[cfg(test)]
 mod runtime {
-    use typekin::rt::prelude::*;
-    use typekin::rt::{
-        TextEdit,
-        TextString,
-    };
+    use typekin::rt::Typekin;
 
     use super::*;
 

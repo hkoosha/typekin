@@ -1,6 +1,6 @@
 # ADR 0038: `typekin-rt`, shared runtime traits (`with = rt`)
 
-- Status: Accepted (implemented); the 2026-12-17 revision: Accepted (not yet implemented)
+- Status: Accepted (implemented); the 2026-12-17 revision: Accepted (implemented)
 - Date: 2026-11-30 (revised 2026-12-12; 2026-12-14: `rt::within` enumeration, operators and conversions, runtime
   selections; the always-present `proof` module and the `traits` feature; 2026-12-15: small and mixed benchmark
   workloads; 2026-12-17: the runtime is the default and placement keeps stable constness (ADR 0041), the nightly mode,
@@ -41,11 +41,11 @@ The repository is a workspace. `typekin` is the crate users depend on: it re-exp
 `typekin-macros` and, with its `rt` feature, the runtime crate `typekin-rt` as `typekin::rt`. A proc-macro crate can
 export nothing but macros, so the path `::typekin::rt` needs the facade.
 
-**Revised 2026-12-17 (not yet implemented; ADR 0041).** The runtime is the default expansion. Its traits are a required
+**Revised 2026-12-17 (ADR 0041).** The runtime is the default expansion. Its traits are a required
 dependency of every declaration in the default and nightly modes; `without = rt` is the self-sufficient expansion and
 names no `typekin-rt` item. `rt` is a default feature of `typekin` and enables its now optional `typekin-rt` dependency.
 `typekin-proof` is the crate every mode requires: the domain types, the `IntKin`/`FloatKin`/`TextKin` traits, and the
-`Within`/`Rescale` engines (ADR 0026). It is `no_std`, has no features, and is compile-time only; `typekin` re-exports
+`Within`/`Rescale` engines (ADR 0026). It is `no_std`, with `nightly` for const trait methods; `typekin` re-exports
 it as `typekin::proof`, and `typekin-rt` as `{rt_path}::proof`. `typekin::prelude` re-exports the runtime prelude (with
 `rt`) and the three `Kin` traits; it replaces `typekin::rt::prelude` in docs and examples.
 
@@ -60,7 +60,7 @@ default features off and re-exported the module as `typekin::proof`, and every o
 - `with = rt` (flag `rt`) on `integral` (every overlay and entry point), `float`, `text`, `bitflag`, and `packed`
   implements the runtime traits at `::typekin::rt`. `rt_path = PATH` names another path that provides the same items,
   re-anchored for the hidden module like every configuration path (ADR 0013).
-- **Revised 2026-12-17 (not yet implemented; ADR 0041).** The flag is on by default; `without = rt` turns it off. Three
+- **Revised 2026-12-17 (ADR 0041).** The flag is on by default; `without = rt` turns it off. Three
   modes: no runtime (`without = rt`), the default (runtime with stable constness), and the nightly mode
   (`konst = nightly` beside the runtime, `konst_rt` below, needing `rt_nightly`). No Cargo feature changes a
   declaration's mode.
@@ -146,9 +146,11 @@ pub trait Construct: Typekin {
   overlay (ADR 0008) there is no `map`, and `TryMap` stands alone.
 
 - Stays generated: the `core` trait impls on each local wrapper (orphan rule; ADR 0020). A body longer than a call
-  forwards to the runtime (`FromStr` to `rt::parse`, an operator to its runtime dispatch trait, below); a one-line body
-  (`Debug`, `Hash`, formatting, `PartialEq`) stays as it is. Also validation, storage, proofs and the published domain
-  (`IntKin`/`FloatKin`/`TextKin` impls, ADR 0026), `FIRST`, the literal macro, and the error types.
+  forwards to the runtime (unvalidated `FromStr` to `rt::parse`, an operator to its runtime dispatch trait, below);
+  a one-line body (`Debug`, `Hash`, formatting, `PartialEq`) stays as it is. Validated `FromStr` keeps parsing and
+  validation in one body: mapping the validation result through `Option` and back to `Result` in `rt::parse` changed
+  the optimized parser even at level 3 (`asm_case_error.rs`). Also generated: validation, storage, proofs and the
+  published domain (`IntKin`/`FloatKin`/`TextKin` impls, ADR 0026), `FIRST`, the literal macro, and the error types.
 
 - **`PartialOrd` forwards as the operators do.** Same-type comparisons are core's derives wherever typekin can derive
   them (ADR 0019); every other `PartialOrd` impl of an `rt` wrapper (each `Rel` friend's, the primitive's on the left
@@ -444,12 +446,14 @@ pub trait Construct: Typekin {
   `T: rt::Math<W, Token>` could overlap the runtime impl (E0119) and apply a proof to undeclared operands. The concrete
   impl and the default are disjoint: the group's choice is `Override`, not `DefaultBody`, or there is no group impl at
   all. A unary operator or shift whose body the domain decides (a structural `Neg` proof) keeps its inline `core::ops`
-  impl and checked method.
+  impl and checked method. A `checked` type with a named error also overrides its binary slots: the operator
+  constructs its own error directly. Routing that through `Reports` and `op_error` instead changed the optimized
+  control flow for the payload-carrying result (`asm_case_error.rs`, levels 2 and 3).
 
-- **Saturation.** A `saturating` slot selects `DefaultBody` even where a proof holds: the runtime validates the clamped
-  result, and LLVM folds that test against the clamp (`asm_case_rt_ops.rs`). Under `checked`, a `saturating` type's
-  operators stay inline: only a division whose divisor may be 0 has a `Result` (ADR 0016), and a `Level` is the type's,
-  not the operator's.
+- **Saturation.** A clamped `Self` result uses its proof like any other validated slot. Revalidating the result in
+  `DefaultBody` did not reliably fold: `asm_case_saturating.rs` showed a surviving failure path at level 1 and
+  different multiplication code even at level 3. Under `checked`, a `saturating` type's operators stay inline: only a
+  division whose divisor may be 0 has a `Result` (ADR 0016), and a `Level` is the type's, not the operator's.
 
 - **One computation.** The runtime's arithmetic bodies are rendered (`rt/render/ops.rs`) from `compute.rs`'s
   per-arithmetic functions, which `Maker::compute` calls as well (ADR 0020), so inline and runtime operators compute
@@ -485,7 +489,7 @@ pub trait Construct: Typekin {
 
 ### Proof engines
 
-**Superseded 2026-12-17 (not yet implemented; ADR 0026, ADR 0041).** The engines move into `typekin-proof` (`within`,
+**Superseded 2026-12-17 (ADR 0026, ADR 0041).** The engines move into `typekin-proof` (`within`,
 `rescale`), compiled once; every mode calls them, and no expansion emits engine text. `typekin-macros` imports the same
 functions for its expansion-time decisions. `rt::within`, `rt::rescale`, `rt/engines.rs`, `rt/render/engines.rs`, and
 the rendered `zz_gen_engines.rs` are removed. The description below is the implemented state until then.
@@ -595,7 +599,7 @@ the rendered `zz_gen_engines.rs` are removed. The description below is the imple
 
 ### `Bounded`
 
-**Removed 2026-12-17 (not yet implemented; ADR 0023, ADR 0026).** `MIN`, `MAX`, and `DOMAIN` move into the published
+**Removed 2026-12-17 (ADR 0023, ADR 0026).** `MIN`, `MAX`, and `DOMAIN` move into the published
 domain (`<T as IntKin>::DOMAIN.min()`, `.max()`, `.text()`) in every mode; the inherent constants, `Bounded`, its
 renderer row, and its impls are removed. Generic code bounds on `IntKin` or `FloatKin` instead. The text below is the
 implemented state until then.
@@ -631,7 +635,7 @@ pub trait Bounded: Typekin {
   `zz_gen_num_nightly.rs`), of which `cfg` loads one.
 - On stable, trait methods are not `const`: a group the runtime provides is exactly as `const` as its impls, so it is
   `const` only under `konst = nightly`. The proof engines stay free `const fn`s.
-- **Revised 2026-12-17 (not yet implemented; ADR 0041).** `konst = nightly` beside the runtime is the nightly mode:
+- **Revised 2026-12-17 (ADR 0041).** `konst = nightly` beside the runtime is the nightly mode:
   every row goes through a `const` runtime trait. The default mode does not move what `konst = stable` makes `const`
   inline (R4), so a default type is as `const` on stable as a `without = rt` one.
 - The non-const traits (`*NonConst`, `FloatMathStd`, `TextEdit`) are never `const impl`. Text owners whose reads or
@@ -643,7 +647,7 @@ pub trait Bounded: Typekin {
 ### Generated runtime code
 
 What the runtime holds per table row (the integer group tables, `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII` rows,
-`RUNTIME_FAILURES`, the `OPS` rows and the `Arithmetic` variants, the engines, the bitflag and text tables) is rendered
+`RUNTIME_FAILURES`, the `OPS` rows and the `Arithmetic` variants, the bitflag and text tables) is rendered
 from the macros' own tables by `rt/render/` and checked in as `typekin-rt/src/zz_gen_*.rs`. The unit test `t_rt_gen.rs`
 renders them again and compares token streams (formatting and trailing commas aside); `just rt-gen` empties and rewrites
 them, since the runtime must compile before the test that writes it can run. A row added without regenerating fails the
@@ -693,7 +697,7 @@ hand-written crate root names no generated item. The generated modules are never
 ### Interoperation
 
 Published constants (`WITHIN_*`, `TEXT_*`) and the proof engines' messages keep their format: `rt` and inline types
-remain each other's friends and `Within` sources and targets. Revised 2026-12-17 (not yet implemented): domains are read
+remain each other's friends and `Within` sources and targets. Revised 2026-12-17 (implemented): domains are read
 through `IntKin`/`FloatKin`/`TextKin` from `typekin-proof` (ADR 0026), so types in all three modes (ADR 0041) prove from
 and befriend each other.
 

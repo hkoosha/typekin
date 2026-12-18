@@ -23,7 +23,7 @@
 )]
 /// A typekin wrapper: a raw value that construction validates.
 ///
-/// Every runtime trait builds on it. typekin implements it with `with = rt`; a hand-written impl must validate in `try_construct` exactly what the type promises.
+/// Every runtime trait builds on it. typekin implements it unless `without = rt` is set; a hand-written impl must validate in `try_construct` exactly what the type promises.
 pub trait Typekin: Sized {
     /// The value the wrapper holds: a primitive or a `String`.
     type Raw;
@@ -57,17 +57,6 @@ pub trait Construct: Typekin {
     /// `__raw` as the wrapper.
     fn construct(__raw: Self::Raw) -> Self;
 }
-/// The published domain of a wrapper (ADR 0023).
-///
-/// typekin implements it where the type publishes `MIN`, `MAX`, and `DOMAIN` (flag `domain_consts`), with the same constants.
-pub trait Bounded: Typekin {
-    /// The least valid value.
-    const MIN: Self;
-    /// The greatest valid value.
-    const MAX: Self;
-    /// The domain as written.
-    const DOMAIN: &'static ::core::primitive::str;
-}
 /// A wrapper whose raw value maps through a function.
 pub trait TryMap: Typekin {
     /// `function` of the raw value, validated: the type's `try_map`.
@@ -82,7 +71,7 @@ pub trait TryMap: Typekin {
 }
 /// A wrapper whose `map` may panic on an invalid result.
 ///
-/// Not implemented under the `checked` profile.
+/// Not implemented under the `checked` overlay.
 pub trait Map: TryMap {
     /// `function` of the raw value, validated: the type's `map`. Panics with `FAILURE_MAP` on an invalid result.
     #[inline(always)]
@@ -4498,8 +4487,8 @@ pub mod conversions {
 }
 /// A wrapper that converts losslessly to `usize`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_usize`. `Into<usize>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_usize` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoUsize: Typekin + ::core::convert::Into<usize> {
     /// The value as `usize`, without loss.
     #[must_use]
@@ -4516,8 +4505,8 @@ where
 }
 /// A wrapper that converts losslessly to `isize`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_isize`. `Into<isize>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_isize` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoIsize: Typekin + ::core::convert::Into<isize> {
     /// The value as `isize`, without loss.
     #[must_use]
@@ -4534,8 +4523,8 @@ where
 }
 /// A wrapper that converts losslessly to `u8`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_u8`. `Into<u8>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_u8` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoU8: Typekin + ::core::convert::Into<u8> {
     /// The value as `u8`, without loss.
     #[must_use]
@@ -4552,8 +4541,8 @@ where
 }
 /// A wrapper that converts losslessly to `u16`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_u16`. `Into<u16>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_u16` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoU16: Typekin + ::core::convert::Into<u16> {
     /// The value as `u16`, without loss.
     #[must_use]
@@ -4570,8 +4559,8 @@ where
 }
 /// A wrapper that converts losslessly to `u32`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_u32`. `Into<u32>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_u32` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoU32: Typekin + ::core::convert::Into<u32> {
     /// The value as `u32`, without loss.
     #[must_use]
@@ -4588,8 +4577,8 @@ where
 }
 /// A wrapper that converts losslessly to `u64`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_u64`. `Into<u64>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_u64` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoU64: Typekin + ::core::convert::Into<u64> {
     /// The value as `u64`, without loss.
     #[must_use]
@@ -4606,8 +4595,8 @@ where
 }
 /// A wrapper that converts losslessly to `u128`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_u128`. `Into<u128>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_u128` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoU128: Typekin + ::core::convert::Into<u128> {
     /// The value as `u128`, without loss.
     #[must_use]
@@ -4624,8 +4613,8 @@ where
 }
 /// A wrapper that converts losslessly to `i8`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_i8`. `Into<i8>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_i8` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoI8: Typekin + ::core::convert::Into<i8> {
     /// The value as `i8`, without loss.
     #[must_use]
@@ -4642,8 +4631,8 @@ where
 }
 /// A wrapper that converts losslessly to `i16`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_i16`. `Into<i16>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_i16` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoI16: Typekin + ::core::convert::Into<i16> {
     /// The value as `i16`, without loss.
     #[must_use]
@@ -4660,8 +4649,8 @@ where
 }
 /// A wrapper that converts losslessly to `i32`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_i32`. `Into<i32>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_i32` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoI32: Typekin + ::core::convert::Into<i32> {
     /// The value as `i32`, without loss.
     #[must_use]
@@ -4678,8 +4667,8 @@ where
 }
 /// A wrapper that converts losslessly to `i64`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_i64`. `Into<i64>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_i64` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoI64: Typekin + ::core::convert::Into<i64> {
     /// The value as `i64`, without loss.
     #[must_use]
@@ -4696,8 +4685,8 @@ where
 }
 /// A wrapper that converts losslessly to `i128`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_i128`. `Into<i128>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_i128` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoI128: Typekin + ::core::convert::Into<i128> {
     /// The value as `i128`, without loss.
     #[must_use]
@@ -4714,8 +4703,8 @@ where
 }
 /// A wrapper that converts losslessly to `f32`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_f32`. `Into<f32>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_f32` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoF32: Typekin + ::core::convert::Into<f32> {
     /// The value as `f32`, without loss.
     #[must_use]
@@ -4732,8 +4721,8 @@ where
 }
 /// A wrapper that converts losslessly to `f64`.
 ///
-/// Import `typekin::rt::prelude::*` to call `into_f64`. `Into<f64>` needs no runtime import.
-/// The method is not const on stable Rust. For const calls, enable `rt_nightly` and use `konst = nightly`.
+/// Import `typekin::prelude::*` for `into_f64` on generic wrappers. Concrete wrappers keep the inherent const method on stable.
+/// Const trait calls require `rt_nightly` and `konst = nightly`.
 pub trait IntoF64: Typekin + ::core::convert::Into<f64> {
     /// The value as `f64`, without loss.
     #[must_use]
@@ -7421,7 +7410,7 @@ pub trait FlagSet:
     }
 }
 /// The iterators over a bitflag value's flags and names, and `contains`.
-pub trait FlagSetNonConst: FlagSet + ::core::cmp::PartialEq {
+pub trait FlagSetNonConst: FlagSet {
     #[inline(always)]
     fn iter_known_flags(
         self
@@ -8863,7 +8852,7 @@ where
 {
 }
 /// How an `rt` wrapper's operators compute (ADR 0038): one runtime
-/// type per arithmetic, per level, and per output, never per profile.
+/// type per arithmetic, per level, and per output, never per overlay.
 pub trait Aspects: Typekin {
     /// How the raw values combine: `Primitive`, `Wrapping`,
     /// `Sequential`, `Saturating`, or `Float`.
@@ -8910,7 +8899,7 @@ impl<W: Typekin> Produce<W> for RawResult {
         return ::core::result::Result::Ok(__raw);
     }
 }
-/// A wrapper whose operators report failure (the `checked` profile,
+/// A wrapper whose operators report failure (the `checked` overlay,
 /// ADR 0008): the error a failing operator returns.
 pub trait Reported: Typekin {
     /// `Option<Raw>`, or the enum of `error = Name`.
@@ -11591,7 +11580,7 @@ pub trait Shift<Token>: Aspects {
         };
     }
 }
-/// The `checked_add` method for `+`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_add` method for `+`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedAdd<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11607,7 +11596,7 @@ pub trait CheckedAdd<Token>: Sized {
         return <Self as AddRhs<__R, Token>>::checked_add(self, __rhs);
     }
 }
-/// The `checked_sub` method for `-`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_sub` method for `-`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedSub<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11623,7 +11612,7 @@ pub trait CheckedSub<Token>: Sized {
         return <Self as SubRhs<__R, Token>>::checked_sub(self, __rhs);
     }
 }
-/// The `checked_mul` method for `*`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_mul` method for `*`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedMul<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11639,7 +11628,7 @@ pub trait CheckedMul<Token>: Sized {
         return <Self as MulRhs<__R, Token>>::checked_mul(self, __rhs);
     }
 }
-/// The `checked_div` method for `/`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_div` method for `/`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedDiv<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11655,7 +11644,7 @@ pub trait CheckedDiv<Token>: Sized {
         return <Self as DivRhs<__R, Token>>::checked_div(self, __rhs);
     }
 }
-/// The `checked_rem` method for `%`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_rem` method for `%`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedRem<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11671,7 +11660,7 @@ pub trait CheckedRem<Token>: Sized {
         return <Self as RemRhs<__R, Token>>::checked_rem(self, __rhs);
     }
 }
-/// The `checked_bitand` method for `&`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_bitand` method for `&`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedBitAnd<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11687,7 +11676,7 @@ pub trait CheckedBitAnd<Token>: Sized {
         return <Self as BitAndRhs<__R, Token>>::checked_bitand(self, __rhs);
     }
 }
-/// The `checked_bitor` method for `|`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_bitor` method for `|`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedBitOr<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11703,7 +11692,7 @@ pub trait CheckedBitOr<Token>: Sized {
         return <Self as BitOrRhs<__R, Token>>::checked_bitor(self, __rhs);
     }
 }
-/// The `checked_bitxor` method for `^`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_bitxor` method for `^`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedBitXor<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11719,7 +11708,7 @@ pub trait CheckedBitXor<Token>: Sized {
         return <Self as BitXorRhs<__R, Token>>::checked_bitxor(self, __rhs);
     }
 }
-/// The `checked_neg` method for `-`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_neg` method for `-`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedNeg<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11737,7 +11726,7 @@ pub trait CheckedNeg<Token>: Sized {
         return <Self as Unary<Token>>::checked_neg(self);
     }
 }
-/// The `checked_not` method for `!`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_not` method for `!`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedNot<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11755,7 +11744,7 @@ pub trait CheckedNot<Token>: Sized {
         return <Self as Unary<Token>>::checked_not(self);
     }
 }
-/// The `checked_shl` method for `<<`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_shl` method for `<<`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedShl<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -11774,7 +11763,7 @@ pub trait CheckedShl<Token>: Sized {
         return <Self as Shift<Token>>::checked_shl(self, __rhs);
     }
 }
-/// The `checked_shr` method for `>>`. Import `typekin::rt::prelude::*` to call it. It is not `const` on stable Rust.
+/// The `checked_shr` method for `>>`. Import `typekin::prelude::*` to call it. It is not `const` on stable Rust.
 pub trait CheckedShr<Token>: Sized {
     /// The produced value, or `None` if the operation or
     /// validation fails.
@@ -12520,12 +12509,14 @@ where
     };
     return __T::try_construct(__raw).ok();
 }
-/// The runtime traits whose methods a wrapper's callers use, for
-/// `use typekin::rt::prelude::*`.
+/// Runtime traits re-exported by `typekin::prelude::*`.
 ///
-/// With `rt`, named lossless conversions and checked operator
-/// extensions need their traits in scope and are not `const` on
-/// stable Rust. Bit-part access remains inherent and `const`.
+/// Import the prelude for checked operator extensions, mapping and
+/// non-const forwards. Stable const methods remain inherent in the
+/// default mode, including named conversions and bit-part access.
+/// Import `typekin::rt::Typekin` explicitly for generic base-trait
+/// operations. Its consuming `raw(self)` would otherwise shadow the
+/// inherent `raw(&self)` that lends an owned text as `&str`.
 pub mod prelude {
     #[cfg(feature = "std")]
     pub use super::FloatMath;
@@ -12538,7 +12529,6 @@ pub mod prelude {
     #[cfg(feature = "alloc")]
     pub use super::TextString;
     pub use super::{
-        Bounded,
         CheckedAdd,
         CheckedBitAnd,
         CheckedBitOr,
@@ -12593,7 +12583,6 @@ pub mod prelude {
         Text,
         TryIntoPrim,
         TryMap,
-        Typekin,
         UnsignedCoreBits,
         UnsignedCoreMath,
         UnsignedCoreMathNonConst,

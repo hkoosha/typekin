@@ -146,10 +146,10 @@ mod configuration {
     }
 
     #[test]
-    fn rejects_profile() {
-        let it = "repr = u32, profile = wrapping";
+    fn rejects_overlay() {
+        let it = "repr = u32, overlay = wrapping";
         let error = error(it, RECORD);
-        assert_eq!(error, "`packed` does not support `profile`", "{it}");
+        assert_eq!(error, "`packed` does not support `overlay`", "{it}");
     }
 
     #[test]
@@ -242,9 +242,12 @@ mod configuration {
 
     #[test]
     fn rejects_rt_path_without_rt() {
-        let it = "repr = u32, rt_path = ::my_rt";
+        let it = "repr = u32, without = rt, rt_path = ::my_rt";
         let error = error(it, RECORD);
-        assert_eq!(error, "`rt_path` needs `with = rt`", "{it}");
+        assert_eq!(
+            error, "`rt_path` needs the runtime; remove `without = rt`",
+            "{it}",
+        );
     }
 
     #[test]
@@ -632,8 +635,7 @@ mod item {
     }
 }
 
-/// Token details: what `make` and the setters do and do not do, and which
-/// fields get proofs.
+/// Token details of raw validation and construction.
 #[cfg(test)]
 mod tokens {
     use super::expand::{
@@ -649,50 +651,6 @@ mod tokens {
     }
 
     #[test]
-    fn fit_proofs_emit_no_subset_check() {
-        let expansion = expanded("repr = u32", RECORD);
-        assert!(expansion.contains("const fn within_outside"), "{expansion}");
-        assert!(!expansion.contains("within_subset"), "{expansion}");
-    }
-
-    #[test]
-    fn non_zero_proof_emits_the_subset_check() {
-        let expansion = expanded("repr = u32, with = non_zero", RECORD);
-        assert!(expansion.contains("const fn within_subset"), "{expansion}");
-    }
-
-    #[test]
-    fn make_validates_in_release_only_for_unvouched_fields() {
-        let expansion = expanded("repr = u32", RECORD);
-        let make = body_of(&expansion, "make");
-        assert_eq!(make.matches("fields_valid").count(), 2, "{make}",);
-        assert!(
-            make.contains(
-                ":: core :: debug_assert ! (self :: HeaderItems :: fields_valid (raw)"
-            ),
-            "{make}",
-        );
-        assert!(make.contains(":: typekin :: proof :: Voucher <"), "{make}",);
-    }
-
-    #[test]
-    fn setters_validate_in_release_only_for_unvouched_fields() {
-        let expansion = expanded("repr = u32", RECORD);
-        let setter = body_of(&expansion, "with_state");
-        assert_eq!(setter.matches("fields_valid").count(), 2, "{setter}",);
-        assert!(
-            setter.contains(
-                ":: core :: debug_assert ! (self :: HeaderItems :: fields_valid (raw)"
-            ),
-            "{setter}",
-        );
-        assert!(
-            setter.contains(":: typekin :: proof :: Voucher <"),
-            "{setter}",
-        );
-    }
-
-    #[test]
     fn non_zero_make_keeps_the_checked_storage_constructor() {
         let expansion = expanded("repr = u32, with = non_zero", RECORD);
         let make = body_of(&expansion, "make");
@@ -701,53 +659,9 @@ mod tokens {
     }
 
     #[test]
-    fn emits_only_the_voucher_unsafe_block_without_non_zero() {
+    fn emits_only_the_domain_promise_unsafe_block_without_non_zero() {
         let expansion = expanded("repr = u32", RECORD);
         assert_eq!(expansion.matches("unsafe {").count(), 1, "{expansion}");
-        assert!(
-            expansion.contains(
-                "Some (unsafe { :: typekin :: proof :: Voucher :: new () })"
-            ),
-            "{expansion}",
-        );
-    }
-
-    #[test]
-    fn proves_each_wrapper_field() {
-        let expansion = expanded("repr = u32", RECORD);
-        assert_eq!(
-            expansion
-                .matches(
-                    "let (signed , __bits) : (:: core :: primitive :: bool , \
-                    :: core :: primitive :: u32) ="
-                )
-                .count(),
-            2,
-            "{expansion}",
-        );
-        assert!(
-            expansion
-                .contains("< super :: PageId > :: __TYPEKIN . within_raw () ;"),
-            "{expansion}",
-        );
-        assert!(
-            expansion.contains(
-                "< super :: StateValue > :: __TYPEKIN . within_raw () ;"
-            ),
-            "{expansion}",
-        );
-    }
-
-    #[test]
-    fn emits_no_proof_without_wrapper_fields() {
-        let source = "
-            struct Flags {
-                #[bit(0)] on: bool,
-                #[bits(8..16)] byte: i8,
-            }
-        ";
-        let expansion = expanded("repr = u16", source);
-        assert!(!expansion.contains("within_subset"), "{expansion}");
     }
 
     #[test]

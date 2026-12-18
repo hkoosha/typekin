@@ -15,8 +15,10 @@ categories.workspace = true
 default = []
 
 [dependencies]
+typekin-proof.workspace = true
 quote = "1"
 syn = { version = "3", features = ["full", "visit-mut"] }
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 
 [dev-dependencies]
@@ -32,6 +34,10 @@ doctest = false
 name = "e2e"
 path = "src/ztests/e2e/main.rs"
 doctest = false
+
+[[example]]
+name = "my_rt_nightly"
+required-features = ["typekin/rt_nightly"]
 
 [lints]
 workspace = true

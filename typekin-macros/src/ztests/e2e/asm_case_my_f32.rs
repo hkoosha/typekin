@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 #[typekin::float]
 pub struct MyF32(f32);
 

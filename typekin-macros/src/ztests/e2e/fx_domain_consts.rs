@@ -1,4 +1,4 @@
-//! Wrappers publishing their domain as `MIN`, `MAX`, and `DOMAIN`.
+//! The published domain’s accepted extremes.
 
 use crate::*;
 
@@ -36,17 +36,10 @@ pub struct Visible(pub u8);
 #[typekin::counter(domain = 5..)]
 pub(crate) struct Ticket(u64);
 
-/// `nominal` publishes no domain constants unless asked to.
-#[typekin::nominal(domain = 1..=1023, with = domain_consts)]
+#[typekin::nominal(domain = 1..=1023)]
 pub(crate) struct Port(u16);
 
-#[typekin::nominal(domain = 1..=1023)]
-pub(crate) struct Socket(u16);
-
-#[typekin::integral(domain = 1..=10, without = domain_consts)]
-pub(crate) struct Quiet(u8);
-
-/// No domain: `MIN` and `MAX` are the raw type's, and there is no `DOMAIN`.
+/// No domain: the raw extremes, without written text.
 #[typekin::integral]
 pub(crate) struct Plain(u8);
 
@@ -59,14 +52,11 @@ pub(crate) struct PlainSize(usize);
 #[typekin::float]
 pub(crate) struct PlainFloat(f64);
 
-#[typekin::integral(without = domain_consts)]
-pub(crate) struct PlainQuiet(u8);
-
 pub(crate) const fn is_odd(raw: u8) -> bool {
     return raw % 2 == 1;
 }
 
-/// A `valid` callback hides `MIN` and `MAX`: the constants are left out.
+/// A `valid` callback hides the extremes.
 #[typekin::integral(domain = 1..=9, valid = is_odd)]
 pub(crate) struct Odd(u8);
 
@@ -74,11 +64,11 @@ pub(crate) struct Odd(u8);
 #[typekin::integral(valid = is_odd)]
 pub(crate) struct PlainOdd(u8);
 
-/// A domain without a form: the constants are left out.
+/// A domain without a form: the extremes are absent.
 #[typekin::integral(domain = count_ones in {3})]
 pub(crate) struct Sparse(u16);
 
-/// A float lens: the constants are left out.
+/// A float lens: the extremes are absent.
 #[typekin::float(domain = abs in ..=1.0)]
 pub(crate) struct Magnitude(f64);
 
@@ -110,14 +100,19 @@ pub(crate) struct NormalPositive(f32);
 #[typekin::float(domain = is_sign_negative & -1.0..=0.0)]
 pub(crate) struct NegativeZeroToMinusOne(f64);
 
-#[typekin::bitflag(repr = u8, integral = [domain = 0..=3])]
-pub(crate) enum Access {
-    Read = 0b01,
-    Write = 0b10,
-}
+#[typekin::float(domain = mul(0.5) & 0.0..=4.0)]
+pub(crate) struct HalfSteps(f64);
 
-#[typekin::bitflag(repr = u8, integral = [domain = 0..=3, with = domain_consts])]
+#[typekin::float(domain = is_nan)]
+pub(crate) struct Missing(f32);
+
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=7])]
+#[expect(
+    clippy::upper_case_acronyms,
+    reason = "these exact variant names exercise inherent constant collisions"
+)]
 pub(crate) enum Mode {
-    Fast = 0b01,
-    Safe = 0b10,
+    MIN = 1,
+    MAX = 2,
+    DOMAIN = 4,
 }

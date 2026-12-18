@@ -5,19 +5,19 @@ use typekin::rt::{
 };
 
 /// Every `String` is valid.
-#[typekin::text(with = rt)]
+#[typekin::text]
 pub(crate) struct Note(String);
 
 /// Declarative constraints: the edits validate through `try_construct`.
-#[typekin::text(len = 1..=8, with = rt)]
+#[typekin::text(len = 1..=8)]
 pub(crate) struct Tag(String);
 
 /// A literal domain with a named error.
-#[typekin::text(domain = {"red", "green"}, error = ColorError, with = rt)]
+#[typekin::text(domain = {"red", "green"}, error = ColorError)]
 pub(crate) struct Color(String);
 
 /// `std = false`: the same runtime traits over `alloc`'s `String`.
-#[typekin::text(std = false, with = rt)]
+#[typekin::text(std = false)]
 pub(crate) struct CoreNote(String);
 
 /// The length of any text, through the runtime alone.

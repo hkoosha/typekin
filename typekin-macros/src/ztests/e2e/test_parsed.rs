@@ -4,6 +4,7 @@ use serde_test::{
     Token,
     assert_de_tokens_error,
 };
+use typekin::prelude::*;
 
 use crate::fx_messages::panic_message;
 use crate::fx_parsed::*;

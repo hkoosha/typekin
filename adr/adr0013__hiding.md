@@ -1,6 +1,6 @@
 # ADR 0013: Hiding
 
-- Status: Accepted (implemented; the 2026-12-17 revision of the handle is not yet implemented)
+- Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-13; 2026-12-15: caller paths anchored, no glob imports, the embedded tree in the
   module; 2026-12-17: the `__TYPEKIN` handle only for the C1 fallback)
 - Related: `typekin-macros/src/zmachinery/zz_hide.rs` (`HideIn`, `ModuleName`, `HideCfg`, `Anchor`, `anchor_path`,
@@ -93,7 +93,7 @@ spreads through proven results and conversions.
   configuration selects it: an unhidden private field makes the undefined behavior above reachable.
 
 - **Other expansions never reach into the module.** What another type's expansion reads of a type, it reads through the
-  type path it was given. Since the 2026-12-17 revision (not yet implemented) that is the type's `IntKin`, `FloatKin`,
+  type path it was given. Since the 2026-12-17 revision that is the type's `IntKin`, `FloatKin`,
   or `TextKin` impl in `typekin::proof` (ADR 0026), a trait item that takes no name in the type's inherent namespace.
   The handle `__TYPEKIN`, a `#[doc(hidden)] pub const` of the carrier, remains only for the C1 fallback: a text type
   with a literal macro outside `konst = nightly`, whose per-type literal functions need const trait methods (ADR 0026).

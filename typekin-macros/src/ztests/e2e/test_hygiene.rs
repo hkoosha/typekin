@@ -775,7 +775,7 @@ mod literal_macros {
     }
 }
 
-/// `Within` and `Rescale` targets whose emitted proof engines meet
+/// `Within` and `Rescale` targets whose proof calls meet
 /// lowercase items and primitive aliases.
 #[cfg(test)]
 mod proof_engines {

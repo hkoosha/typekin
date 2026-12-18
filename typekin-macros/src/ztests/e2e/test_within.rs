@@ -1,5 +1,73 @@
+use typekin::proof::IntKin;
+
 use crate::fx_within::*;
 use crate::*;
+
+/// The domain available to a target in any crate.
+#[cfg(test)]
+mod publication {
+    use super::*;
+
+    #[test]
+    fn refine_changes_extremes_but_not_the_published_set() {
+        let domain = Refined::DOMAIN;
+        let form = domain.form().unwrap();
+        let table = domain.table().unwrap();
+
+        assert_eq!(form.as_tuple(), (1, &[(0, false, 1, false, 100)][..]));
+        for raw in u8::MIN..=u8::MAX {
+            assert_eq!(
+                table[usize::from(raw)],
+                (1..=100).contains(&raw),
+                "{raw}"
+            );
+        }
+        assert_eq!(domain.min().unwrap().raw(), 10);
+        assert_eq!(domain.max().unwrap().raw(), 20);
+    }
+
+    #[test]
+    fn visible_field_publishes_every_raw_value() {
+        let domain = Open::DOMAIN;
+
+        assert_eq!(
+            domain.form().unwrap().pieces(),
+            &[(0, false, 0, false, 255)]
+        );
+        assert_eq!(domain.table().unwrap(), &[true; 256]);
+    }
+
+    #[test]
+    fn opaque_form_explains_the_missing_proof() {
+        let domain = OpaqueBits::DOMAIN;
+
+        assert!(domain.form().is_none());
+        assert_eq!(
+            domain.no_form(),
+            "the domain of OpaqueBits uses count_ones, which is opaque to subdomain proofs"
+        );
+    }
+
+    #[test]
+    fn non_const_validation_publishes_no_table() {
+        let domain = RuntimeOdd::DOMAIN;
+
+        assert!(domain.table().is_none());
+    }
+
+    #[test]
+    fn signed_table_starts_at_the_raw_minimum() {
+        let domain = Odd::DOMAIN;
+        let table = domain.table().unwrap();
+
+        assert!(domain.signed());
+        assert_eq!(domain.bits(), i8::BITS);
+        for (index, raw) in (i8::MIN..=i8::MAX).enumerate() {
+            let accepted = (-50..=50).contains(&raw) && is_odd(raw);
+            assert_eq!(table[index], accepted, "{raw}");
+        }
+    }
+}
 
 /// Proven edges convert every source value to the same raw value.
 #[cfg(test)]
@@ -249,8 +317,12 @@ mod typekin_text_friends {
     }
 
     #[test]
-    fn implied_source_skips_validation() {
+    fn implied_source_skips_validation_only_when_vouched() {
         let outside = color_outside("purple");
+        if cfg!(typekin_no_unsafe) {
+            assert_panics(move || Paint::of(outside));
+            return;
+        }
 
         let paint = Paint::of(outside);
 
@@ -280,8 +352,10 @@ mod typekin_text_friends {
 
         let paint = Paint::try_of(outside);
 
-        assert!(paint.is_ok());
-        assert_eq!(paint.unwrap().as_str(), "purple");
+        assert_eq!(paint.is_ok(), !cfg!(typekin_no_unsafe));
+        if let Ok(value) = paint {
+            assert_eq!(value.as_str(), "purple");
+        }
     }
 
     #[test]
@@ -491,31 +565,30 @@ mod table_tiers {
 /// the published domain.
 #[cfg(test)]
 mod unvouched {
-    use typekin::proof::Voucher;
-
     use super::*;
 
     #[test]
-    fn a_generated_type_under_allow_vouches() {
-        let voucher: Option<Voucher<Centile>> = Centile::__TYPEKIN.voucher();
+    fn ordinary_source_vouches_unless_unsafe_is_disabled() {
+        let domain = Centile::DOMAIN;
 
-        assert!(voucher.is_some());
+        assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
     }
 
     #[test]
     fn a_generated_type_under_deny_does_not_vouch() {
-        let voucher: Option<Voucher<DeniedLevel>> =
-            DeniedLevel::__TYPEKIN.voucher();
+        let domain = DeniedLevel::DOMAIN;
 
-        assert!(voucher.is_none());
+        assert!(!domain.is_vouched());
     }
 
     #[test]
     fn a_look_alike_does_not_vouch() {
-        let voucher: Option<Voucher<LookAlike>> =
-            LookAlike::__TYPEKIN.voucher();
+        let copied = <LookAlike as IntKin>::DOMAIN;
+        let original = LookAlike::DOMAIN;
 
-        assert!(voucher.is_none());
+        assert_eq!(copied.form(), original.form());
+        assert_eq!(copied.table(), original.table());
+        assert!(!copied.is_vouched());
     }
 
     #[test]

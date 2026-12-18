@@ -89,8 +89,8 @@ pub(crate) enum TextFlag {
     /// The literal macro (`zz_lit`): `name!("lit")`, checked at compile
     /// time. Its default is `Cfg::lit_macro`'s.
     LitMacro,
-    /// The runtime's traits (ADR 0038): `Typekin`, `Text`, and `TextEdit`
-    /// instead of the inherent `String` methods.
+    /// The runtime traits (ADR 0038). Stable const reads stay inherent
+    /// alongside them; `without = rt` keeps every method inherent.
     Rt,
     Serde,
 }
@@ -105,7 +105,7 @@ impl Flag for TextFlag {
         FlagRow::on(Self::Hash, "hash"),
         FlagRow::off(Self::HumanReadable, "human_readable"),
         FlagRow::off(Self::LitMacro, "lit_macro"),
-        FlagRow::off(Self::Rt, "rt"),
+        FlagRow::on(Self::Rt, "rt"),
         FlagRow::off(Self::Serde, "serde"),
     ];
 
@@ -272,11 +272,10 @@ pub(crate) struct Cfg {
     pub(crate) error: zz::ErrorChoice,
     /// `noun = "..."` and `message = "..."`.
     pub(crate) wording: zz::Wording,
-    /// The runtime of `with = rt`, at `rt_path = PATH` or `::typekin::rt`.
+    /// The runtime at `rt_path = PATH` or `::typekin::rt`, unless disabled.
     pub(crate) rt: Option<Rt>,
     /// `unsafe_code = allow | deny`: whether the type vouches for its
-    /// published domain (`typekin::proof::Voucher`); text writes no other
-    /// `unsafe`.
+    /// published domain; text writes no other `unsafe`.
     pub(crate) unsafe_code: UnsafeCode,
     /// `lit_name` and `lit_path`.
     pub(crate) lit: LitCfg,
@@ -414,8 +413,7 @@ impl Cfg {
         return (!parts.is_empty()).then(|| parts.join(" or "));
     }
 
-    /// `rt_path` (`path`) only says where `with = rt` finds the runtime;
-    /// under `rt`, the reads are as `const` as `Text`'s impl (`konst_rt`).
+    /// `rt_path` only selects a path; `without = rt` disables the runtime.
     fn settle_rt(
         &mut self,
         path: Option<&Path>,
@@ -550,7 +548,7 @@ impl Cfg {
             error: zz::ErrorChoice::Unit,
             wording: zz::Wording::default(),
             rt: None,
-            unsafe_code: UnsafeCode::Allow,
+            unsafe_code: UnsafeCode::default(),
             lit: LitCfg::default(),
         };
     }
@@ -592,9 +590,7 @@ impl Parse for Cfg {
                     this.konst = rest.parse()?;
                 }
                 Key::Error => this.error = zz::parse_error(rest)?,
-                Key::UnsafeCode => {
-                    this.unsafe_code = zz::parse_choice(rest)?;
-                }
+                Key::UnsafeCode => this.unsafe_code = rest.parse()?,
                 Key::Noun | Key::Message => {
                     return this.wording.parse_attr(attr, rest);
                 }
@@ -646,7 +642,7 @@ impl Parse for Cfg {
 pub(crate) enum TextName {
     /// `__TextMake`: the friend protocol's trait.
     MakeTrait,
-    /// `__Token`: the friend protocol's seal under `with = rt` (ADR 0038).
+    /// `__Token`: the runtime friend protocol's seal (ADR 0038).
     Token,
     /// `EMPTY`: the empty text a consumed `#[derive(Default)]` builds.
     EmptyConst,
@@ -655,15 +651,6 @@ pub(crate) enum TextName {
     /// `error = Name`: the error of fallible results, zero-sized or an
     /// enum of what failed. Only a chosen name is generated.
     Error,
-    /// `text_values`: the literal domain a text type publishes for
-    /// `typekin` friends.
-    SourceValues,
-    /// `text_length`: the inclusive byte-length bounds of a source's values
-    /// (ADR 0032).
-    SourceLength,
-    /// `text_chars`: the characters a source's values hold, as sorted
-    /// ranges of code points (ADR 0032).
-    SourceChars,
     /// `raw`: the text, under this name on every text type.
     RawFn,
     /// `IMPLIED_{n}`: whether the `n`th `typekin` friend's
@@ -688,27 +675,19 @@ pub(crate) enum TextName {
     CheckSerde,
     /// `parsed`: the value as its `parsed = T` (ADR 0033).
     Parsed,
-    /// `literal`: the literal macro's const check, through the handle,
-    /// which returns a proof of the literal's validity.
+    /// `literal`: the literal macro's const check, which returns a proof
+    /// of the literal's validity.
     LiteralCheck,
-    /// `literal_proven`: the literal macro's constructor from that proof,
-    /// through the handle, without validation.
+    /// `literal_proven`: the literal macro's constructor from that proof.
     LiteralProven,
     /// `__{Type}Literal`: the proof, which only the check builds.
     LiteralProof,
-    /// `text_owner`: the index of a source's owner (`TextOwner`), which a
-    /// `&'static str` target checks (ADR 0031).
-    SourceOwner,
     /// `__TextOwnerInto`: the private trait that converts a `typekin`
     /// friend's value to this text's owner (ADR 0031).
     OwnerTrait,
-    /// `voucher`: whether a source vouches for what it publishes
-    /// (`typekin::proof::Voucher`).
-    VoucherFn,
     /// `{Type}Items`: the carrier, beside the item (ADR 0026).
     Items,
-    /// `__TYPEKIN`: the handle, the carrier as the type's associated
-    /// constant.
+    /// `__TYPEKIN`: the carrier handle for stable literal macros only.
     Handle,
 }
 
@@ -727,9 +706,6 @@ impl NameKey for TextName {
                 format!("{}{}", form.prefix(), function.name())
             }
             Self::Error => format!("{}Error", owner.unraw()),
-            Self::SourceValues => "text_values".to_string(),
-            Self::SourceLength => "text_length".to_string(),
-            Self::SourceChars => "text_chars".to_string(),
             Self::RawFn => "raw".to_string(),
             Self::TypekinImplied(index) => {
                 format!("IMPLIED_{index}")
@@ -743,9 +719,7 @@ impl NameKey for TextName {
             Self::LiteralCheck => "literal".to_string(),
             Self::LiteralProven => "literal_proven".to_string(),
             Self::LiteralProof => format!("__{}Literal", owner.unraw()),
-            Self::SourceOwner => "text_owner".to_string(),
             Self::OwnerTrait => "__TextOwnerInto".to_string(),
-            Self::VoucherFn => "voucher".to_string(),
             Self::Items => items_name(&owner.unraw().to_string()),
             Self::Handle => HANDLE.to_string(),
         };

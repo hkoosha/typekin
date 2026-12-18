@@ -25,10 +25,13 @@ mod tests {
 
     #[test]
     fn rt_path_needs_rt() {
-        let input = "rt_path = crate::kin";
+        let input = "without = rt, rt_path = crate::kin";
         let error = integral_error(input);
 
-        assert_eq!(error.to_string(), "`rt_path` needs `with = rt`");
+        assert_eq!(
+            error.to_string(),
+            "`rt_path` needs the runtime; remove `without = rt`"
+        );
         assert_eq!(
             error.span().start().column,
             input.find("crate").unwrap(),
@@ -60,16 +63,22 @@ mod tests {
 
     #[test]
     fn bitflag_rt_path_needs_rt() {
-        let input = "rt_path = crate::kin";
+        let input = "without = rt, rt_path = crate::kin";
         let error = bitflag_error(input);
 
-        assert_eq!(error.to_string(), "`rt_path` needs `with = rt`");
+        assert_eq!(
+            error.to_string(),
+            "`rt_path` needs the runtime; remove `without = rt`"
+        );
     }
 
     #[test]
     fn text_rt_path_needs_rt() {
-        let it = "rt_path = ::my_rt";
+        let it = "without = rt, rt_path = ::my_rt";
         let this = text_error(it);
-        assert_eq!(this.to_string(), "`rt_path` needs `with = rt`");
+        assert_eq!(
+            this.to_string(),
+            "`rt_path` needs the runtime; remove `without = rt`"
+        );
     }
 }

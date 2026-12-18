@@ -3,21 +3,21 @@ use typekin::rt::{
     Nominal,
 };
 
-#[typekin::nominal(with = rt)]
+#[typekin::nominal]
 pub(crate) struct EchoId(u16);
 
-#[typekin::limit(domain = 1..=10, with = rt)]
+#[typekin::limit(domain = 1..=10)]
 pub(crate) struct Retries(u8);
 
-#[typekin::limit(domain = 1..=10, error = AttemptsError, with = rt)]
+#[typekin::limit(domain = 1..=10, error = AttemptsError)]
 pub(crate) struct Attempts(u8);
 
 /// Failures are results: there is no panicking `map`.
-#[typekin::integral(profile = [limit, checked], domain = 1..=10, with = rt)]
+#[typekin::integral(overlay = [limit, checked], domain = 1..=10)]
 pub(crate) struct CheckedRetries(u8);
 
 /// The same as `Retries` without the runtime.
-#[typekin::limit(domain = 1..=10)]
+#[typekin::limit(domain = 1..=10, without = rt)]
 pub(crate) struct InlineRetries(u8);
 
 pub(crate) fn is_nominal<T: Nominal>() {}

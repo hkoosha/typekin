@@ -566,7 +566,7 @@ pub(crate) struct Word(u32);
 /// A narrowing override beside a runtime default under `checked`.
 #[typekin::integral(
     domain = 1..=10,
-    profile = checked,
+    overlay = checked,
     with = rt,
     friend = [_(i16) -> Make, _(u8) -> Make],
 )]

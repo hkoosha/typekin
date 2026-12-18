@@ -27,11 +27,12 @@ use crate::integral::flags::{
     IntegralName,
 };
 use crate::integral::maker::Maker;
-use crate::integral::profile::{
+use crate::integral::overlay::{
     Arithmetic,
     RhsKind,
     Slot,
 };
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_forward::{
     CoreFwd,
     Structural,
@@ -44,7 +45,6 @@ use crate::zmachinery::zz_lib::{
     Konsts,
     Named as _,
     ValidationCfg,
-    panic_with,
 };
 use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_runner::MkErr;
@@ -134,7 +134,7 @@ impl Maker {
     }
 
     /// A unary operator of a valid value is always valid: by a closure
-    /// proof under the profile's arithmetic, and `-x` also by the domain's
+    /// proof under the overlay's arithmetic, and `-x` also by the domain's
     /// symmetry.
     pub(crate) fn unary_proven(
         &self,
@@ -199,7 +199,7 @@ impl Maker {
     /// Whether `prove` entries are proven by enumeration: an 8-bit integer
     /// owning its value field (`Cfg::owns_value`), validated with `valid`
     /// callbacks that run in constants (`validation_konst`, so it publishes
-    /// `within_table()`), without `refine` or the `checked` profile, with
+    /// a table in `IntKin::DOMAIN`), without `refine` or the `checked` overlay, with
     /// proofs on. A domain alone is typekin's to prove.
     pub(crate) fn enumerable(&self) -> bool {
         let cfg = &self.ctx.cfg;
@@ -269,8 +269,8 @@ impl Maker {
 
     /// One constant per enumerated `prove` entry (`enumerations`), which
     /// fails with the first valid operand whose result validation rejects,
-    /// read from `within_table()` by the engine's enumeration
-    /// (`within_closed`). A non-generic type forces them during
+    /// read from `IntKin::DOMAIN` by the engine's enumeration
+    /// (`within::prove_closed`). A non-generic type forces them during
     /// `cargo check` (`ekran_within`), a generic one where a constructor is
     /// instantiated (`forced_proofs`).
     pub(crate) fn make_closure_proofs(&self) -> TokenStream {
@@ -278,10 +278,9 @@ impl Maker {
             return TokenStream::new();
         }
         let names = &self.ctx.names;
-        let table = self.published(quote! { Self }, IntegralName::WithinTable);
-        let signed = self.repr().is_signed();
+        let within = Rt::proof(self.ctx.cfg.rt.as_ref(), "within");
+        let source = self.int_domain(quote! { Self });
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
-        let violated = panic_with("typekin closure enumeration violated");
         let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {
             let name = names.get(IntegralName::ClosureProof(index));
             let op = format_ident!("{}", format!("{:?}", it.op));
@@ -301,26 +300,14 @@ impl Maker {
             ] = &it.shape;
             return quote! {
                 #[doc(hidden)]
-                const #name: () = match #table {
-                    ::core::option::Option::Some(__table @ _) => {
-                        if let ::core::option::Option::Some(__pair @ _) =
-                            within_closed(
-                                &__table,
-                                #signed,
-                                WithinOp::#op,
-                                WithinPolicy::#policy,
-                                WithinOperand::#operand,
-                            )
-                        {
-                            within_refute_pair(
-                                #head,
-                                (#before, #between, #after),
-                                __pair,
-                            );
-                        }
-                    }
-                    ::core::option::Option::None => #violated,
-                };
+                const #name: () = #within::prove_closed(
+                    &#source,
+                    #within::Op::#op,
+                    #within::Policy::#policy,
+                    #within::Operand::#operand,
+                    #head,
+                    (#before, #between, #after),
+                );
             };
         });
         return proofs.collect();
@@ -438,9 +425,9 @@ impl Maker {
         };
     }
 
-    /// `closure_policy` of the root profile's arithmetic.
+    /// `closure_policy` of the root overlay's arithmetic.
     fn arithmetic_policy(&self) -> Policy {
-        return self.closure_policy(self.ctx.cfg.profile.arithmetic());
+        return self.closure_policy(self.ctx.cfg.overlay.arithmetic());
     }
 
     /// Whether `operator`'s result for `slot` is proven valid: for every
@@ -827,7 +814,7 @@ impl Maker {
     }
 }
 
-/// The closure question of `operator` under the profile's `arithmetic`
+/// The closure question of `operator` under the overlay's `arithmetic`
 /// policy, and its right-hand side; none for an operator that is never
 /// proven. Shared by the emitters' proofs and `prove`, so both ask the same
 /// question; a binary operator's is also asked for a raw or friend

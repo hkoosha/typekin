@@ -9,14 +9,17 @@ mod tests {
         ParseStream,
     };
 
-    use crate::domain::float::MathProvider;
+    use crate::domain::float::{
+        FloatForm,
+        MathProvider,
+    };
     use crate::integral::cfg::Cfg;
     use crate::integral::flags::IntegralFlag;
     use crate::integral::maker::{
         ekran,
         ekran_with,
     };
-    use crate::integral::profile::ProfileKind;
+    use crate::integral::overlay::OverlayKind;
     use crate::integral::storage::StoragePlan;
     use crate::zmachinery::zz_values::{
         F,
@@ -629,10 +632,8 @@ mod tests {
         };
     }
 
-    /// Ranges over the endpoints, their combinations, and other atoms.
-    /// `contains` evaluates in `f64`, which matches `f32` for all of them
-    /// except `is_normal` and `is_subnormal`, so only `f64` uses those.
-    fn query_sources(subject: F) -> Vec<String> {
+    /// Range combinations and category masks with exact proof forms.
+    fn form_sources(subject: F) -> Vec<String> {
         let endpoints = query_endpoints(subject);
         let mut ranges = Vec::new();
         for (index, lo) in endpoints.iter().enumerate() {
@@ -665,9 +666,31 @@ mod tests {
                 "is_finite",
                 "!is_finite",
                 "is_infinite",
-                "is_sign_negative",
                 "!is_sign_negative & !is_nan",
+                "is_sign_negative & !is_nan",
+                "is_nan",
                 "is_nan | is_infinite",
+                "is_normal",
+                "is_subnormal",
+                "!is_subnormal",
+                "is_normal | is_nan",
+                "is_subnormal & is_sign_negative",
+                "is_sign_positive & {0.0}",
+                "is_sign_negative & {0.0}",
+                "!{0.0}",
+                "!(is_normal | {0.0}) & !is_nan",
+                "(is_finite & !{0.0}) | (is_sign_negative & !is_nan)",
+            ]
+            .map(String::from),
+        );
+        return sources;
+    }
+
+    fn query_sources(subject: F) -> Vec<String> {
+        let mut sources = form_sources(subject);
+        sources.extend(
+            [
+                "is_sign_negative",
                 "abs in ..=1.0",
                 "abs in (1.0.. & !{1.0})",
                 "mul(0.25)",
@@ -675,18 +698,6 @@ mod tests {
             ]
             .map(String::from),
         );
-        if subject == F::F064 {
-            sources.extend(
-                [
-                    "is_normal",
-                    "is_subnormal",
-                    "!is_subnormal",
-                    "is_normal | is_nan",
-                    "is_subnormal & is_sign_negative",
-                ]
-                .map(String::from),
-            );
-        }
         return sources;
     }
 
@@ -743,6 +754,178 @@ mod tests {
             }
         }
         return samples;
+    }
+
+    /// Interpret the public encoding independently of the domain probes.
+    fn form_contains(
+        form: &FloatForm,
+        subject: F,
+        value: f64,
+    ) -> bool {
+        if value.is_nan() {
+            return form.nan;
+        }
+        if value == 0.0 {
+            return if value.is_sign_negative() {
+                form.neg_zero
+            }
+            else {
+                form.pos_zero
+            };
+        }
+        let decode = |bits| match subject {
+            F::F032 => f64::from(f32::from_bits(u32::try_from(bits).unwrap())),
+            F::F064 => f64::from_bits(bits),
+        };
+        return form.intervals.iter().any(|&(lo, left, hi, right)| {
+            let (lo, hi) = (decode(lo), decode(hi));
+            return (lo < value || (left && lo == value))
+                && (value < hi || (right && value == hi));
+        });
+    }
+
+    /// Every endpoint of the generated domains, its neighbours and both
+    /// signs of every category boundary, including NaNs and zeros.
+    fn assert_forms_exact(subject: F) {
+        let samples = query_samples(subject);
+        for source in form_sources(subject) {
+            let input = format!("domain = {source}");
+            let config = resolved(&input, subject);
+            let domain = config.validation.float_domain().unwrap();
+            let form = domain.form();
+            assert!(form.is_ok(), "{input}: {form:?}");
+            let form = form.unwrap();
+            for &value in &samples {
+                assert_eq!(
+                    form_contains(&form, subject, value),
+                    domain.contains(value),
+                    "{input}: {value:e} ({:x}), {form:?}",
+                    value.to_bits()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn f32_forms_match_domain_membership() {
+        assert_forms_exact(F::F032);
+    }
+
+    #[test]
+    fn f64_forms_match_domain_membership() {
+        assert_forms_exact(F::F064);
+    }
+
+    #[test]
+    fn form_omits_empty_gaps_and_orders_open_intervals() {
+        let input = "domain = 1.0.. & !{1.0} | ..1.0 | ..f32::NEG_INFINITY";
+        let config = resolved(input, F::F032);
+        let domain = config.validation.float_domain().unwrap();
+        let form = domain.form();
+        assert!(form.is_ok(), "{input}: {form:?}");
+        let form = form.unwrap();
+        let one = u64::from(1.0_f32.to_bits());
+        assert_eq!(
+            form.intervals,
+            [
+                (u64::from(f32::NEG_INFINITY.to_bits()), true, one, false),
+                (one, false, u64::from(f32::INFINITY.to_bits()), true),
+            ],
+            "{input}"
+        );
+    }
+
+    #[test]
+    fn a_single_nan_sign_has_no_exact_form() {
+        let input = "domain = is_nan & is_sign_negative";
+        let config = resolved(input, F::F064);
+        let domain = config.validation.float_domain().unwrap();
+        let form = domain.form();
+        assert!(form.is_err(), "{input}");
+        assert!(form.unwrap_err().contains("NaNs by sign"), "{input}");
+        assert!(domain.admits_nan(), "{input}");
+    }
+
+    #[test]
+    fn multiples_do_not_hide_independent_conjuncts() {
+        let input = "domain = !mul(0.25) & (..0.0 | 1.0..)";
+        let config = resolved(input, F::F032);
+        let domain = config.validation.float_domain().unwrap();
+        let form = domain.form();
+        assert!(form.is_err(), "{input}");
+        assert!(form.unwrap_err().contains("`mul`"), "{input}");
+        let mut forms = domain.conjunct_forms();
+        let opaque = forms.next().unwrap();
+        assert!(opaque.is_err(), "{input}");
+        let range = forms.next().unwrap();
+        assert!(range.is_ok(), "{input}: {range:?}");
+        let range = range.unwrap();
+        assert!(form_contains(&range, F::F032, 1.0), "{input}");
+        assert!(!form_contains(&range, F::F032, 0.5), "{input}");
+        assert!(!domain.admits_zero(true), "{input}");
+        assert!(!domain.admits_zero(false), "{input}");
+    }
+
+    #[test]
+    fn adjacent_f32_bounds_leave_no_open_interval() {
+        let input = "domain = (1.0..1.0000001 & !{1.0}) | {2.0}";
+        let config = resolved(input, F::F032);
+        let domain = config.validation.float_domain().unwrap();
+        let form = domain.form();
+        assert!(form.is_ok(), "{input}: {form:?}");
+        let two = u64::from(2.0_f32.to_bits());
+        assert_eq!(
+            form.unwrap().intervals,
+            [(two, true, two, true)],
+            "{input}"
+        );
+    }
+
+    #[test]
+    fn category_mask_matches_native_f32_at_every_exponent() {
+        let input = "domain = is_nan | (is_sign_negative & !is_normal)
+            | (is_sign_positive & is_finite & !{0.0, 1.0})";
+        let config = resolved(input, F::F032);
+        let domain = config.validation.float_domain().unwrap();
+        let form = domain.form();
+        assert!(form.is_ok(), "{input}: {form:?}");
+        let form = form.unwrap();
+        // Every sign and exponent, sampling both ends of the mantissa
+        // and the quiet bit (including signalling NaN payloads).
+        for prefix in 0..512_u32 {
+            for mantissa in [
+                0,
+                1,
+                0x40_0000,
+                0x7f_ffff,
+            ] {
+                let bits = (prefix << 23) | mantissa;
+                let value = f32::from_bits(bits);
+                let accepted = value.is_nan()
+                    || (value.is_sign_negative() && !value.is_normal())
+                    || (value.is_sign_positive()
+                        && value.is_finite()
+                        && value != 0.0
+                        && value != 1.0);
+                assert_eq!(
+                    form_contains(&form, F::F032, f64::from(value)),
+                    accepted,
+                    "{input}: {bits:08x}, {form:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn opaque_math_preserves_known_zero_exclusions() {
+        let input = "math = std, domain = (sqrt in 1.0..) & is_sign_positive";
+        let config = resolved(input, F::F064);
+        let domain = config.validation.float_domain().unwrap();
+        let form = domain.form();
+        assert!(form.is_err(), "{input}");
+        assert!(form.unwrap_err().contains("`sqrt`"), "{input}");
+        assert!(!domain.admits_zero(true), "{input}");
+        assert!(domain.admits_zero(false), "{input}");
     }
 
     /// Every sampled value a domain admits gives a decided query's answer.
@@ -1007,24 +1190,121 @@ mod tests {
         );
     }
 
-    // -------------------------------------------------------------------------
-    // Profiles
-
     #[test]
-    fn circular_entry_point_rejects_a_float_field() {
-        let item = quote! { struct Angle(f64); };
-        let kind = crate::profile_kind(ProfileKind::Circular, &item);
-        let error = kind.unwrap_err();
+    fn within_rejects_a_rounding_float_narrowing() {
+        let input = "friend = _(Reading) via f64 -> Within";
+        let error = expansion_error(input, F::F032);
 
         assert_eq!(
-            error.to_string(),
-            "the circular profile requires an integer value field",
+            error,
+            "Reading via f64 not within Value: an `f64` to `f32` conversion \
+             rounds",
+            "{input}",
         );
     }
 
     #[test]
-    fn circular_profile_is_rejected() {
-        let input = "profile = circular";
+    fn within_names_the_first_inexact_primitive_integer() {
+        let input = "friend = _(u32) -> Within";
+        let error = expansion_error(input, F::F032);
+
+        assert_eq!(
+            error,
+            "u32 not within Value: value not exactly representable: 16777217",
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn within_checks_every_pointer_width() {
+        let input = "friend = _(usize) -> Within";
+        let error = expansion_error(input, F::F064);
+
+        assert_eq!(
+            error,
+            "usize not within Value: value not exactly representable: \
+             9007199254740993 at 64-bit pointer width",
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn within_checks_nan_after_an_exact_widening() {
+        let input = "domain = !is_nan, friend = _(f32) -> Within";
+        let error = expansion_error(input, F::F064);
+
+        assert_eq!(
+            error, "f32 not within Value: value outside the target domain: NaN",
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn within_requires_positive_zero_for_an_integer_source() {
+        let input = "domain = (is_sign_negative & {0.0}) | 1.0..,
+                     friend = _(u16) -> Within";
+        let error = expansion_error(input, F::F032);
+
+        assert_eq!(
+            error, "u16 not within Value: value outside the target domain: 0",
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn within_reports_opaque_targets_without_a_table() {
+        let input = "domain = mul(0.25), friend = _(i16) -> Within";
+        let error = expansion_error(input, F::F032);
+
+        assert_eq!(
+            error, "cannot prove i16 within Value: the domain uses `mul`",
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn within_cannot_call_a_non_const_callback_on_a_table() {
+        let input = "konst = none, valid = positive, friend = _(u8) -> Within";
+        let error = expansion_error(input, F::F032);
+
+        assert_eq!(
+            error,
+            "cannot prove u8 within Value: Value has valid = positive, which \
+             is opaque to subdomain proofs",
+            "{input}",
+        );
+    }
+
+    #[test]
+    fn within_does_not_force_runtime_math_into_const_evaluation() {
+        let input = "konst = none, math = std, domain = sqrt in ..=20.0,
+                     friend = _(u8) -> Within";
+        let error = expansion_error(input, F::F032);
+
+        assert_eq!(
+            error, "cannot prove u8 within Value: the domain uses `sqrt`",
+            "{input}",
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Overlays
+
+    #[test]
+    fn circular_entry_point_rejects_a_float_field() {
+        let item = quote! { struct Angle(f64); };
+        let kind = crate::overlay_kind(OverlayKind::Circular, &item);
+        let error = kind.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "the circular overlay requires an integer value field",
+        );
+    }
+
+    #[test]
+    fn circular_overlay_is_rejected() {
+        let input = "overlay = circular";
         let error = config_error(input);
 
         assert!(
@@ -1036,8 +1316,8 @@ mod tests {
     }
 
     #[test]
-    fn delta_profile_is_rejected() {
-        let input = "profile = delta";
+    fn delta_overlay_is_rejected() {
+        let input = "overlay = delta";
         let error = config_error(input);
 
         assert!(
@@ -1047,8 +1327,8 @@ mod tests {
     }
 
     #[test]
-    fn sequential_profile_is_rejected() {
-        let input = "profile = sequential";
+    fn sequential_overlay_is_rejected() {
+        let input = "overlay = sequential";
         let error = config_error(input);
 
         assert!(
@@ -1058,8 +1338,8 @@ mod tests {
     }
 
     #[test]
-    fn wrapping_profile_is_rejected() {
-        let input = "profile = wrapping";
+    fn wrapping_overlay_is_rejected() {
+        let input = "overlay = wrapping";
         let error = config_error(input);
 
         assert!(
@@ -1178,13 +1458,20 @@ mod tests {
 
     #[test]
     fn rejects_float_math_when_operations_report_failure() {
-        let input = "math = std, with = float_math, profile = checked";
+        let input = "math = std, with = float_math, overlay = checked";
         let error = config_error(input);
 
         assert_eq!(
             error,
-            "float_math returns `Self` from results it would have to panic on; the `checked` profile leaves it out",
+            "float_math returns `Self` from results it would have to panic on; the `checked` overlay leaves it out",
         );
+    }
+
+    #[test]
+    fn rejects_clone_as_a_float_flag() {
+        let input = "without = clone";
+        let error = config_error(input);
+        assert_eq!(error, "unknown flag", "{input}");
     }
 
     #[test]
@@ -1352,73 +1639,6 @@ mod tests {
             error,
             "`Default` builds 0.0, which the domain does not admit; admit \
             0.0 or remove `Default`",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_a_lens() {
-        let input = "domain = abs in ..=1.0, with = domain_consts";
-        let source = "struct Small(f64);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain uses `abs`; replace \
-            `with = domain_consts` by `without = domain_consts`",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_multiples() {
-        let input = "domain = mul(0.5) & 0.0..=4.0, with = domain_consts";
-        let source = "struct Half(f64);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain uses `mul`; replace \
-            `with = domain_consts` by `without = domain_consts`",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_a_domain_of_only_nan() {
-        let input = "domain = is_nan, with = domain_consts";
-        let source = "struct Missing(f32);";
-        let error = item_error(input, source);
-
-        assert_eq!(
-            error,
-            "`MIN` and `MAX` need the smallest and the largest valid value \
-            at expansion time, but the domain admits only NaN; replace \
-            `with = domain_consts` by `without = domain_consts`",
-        );
-    }
-
-    #[test]
-    fn domain_consts_spell_infinity_through_core() {
-        let input = "domain = 0.0..";
-        let expansion = expansion_of(input, F::F064);
-
-        assert!(
-            expansion.contains(
-                "pub const MAX : Self = Self (:: core :: primitive :: f64 :: \
-                INFINITY) ;"
-            ),
-            "{expansion}"
-        );
-    }
-
-    #[test]
-    fn rejects_unsafe_code() {
-        let input = "unsafe_code = deny";
-        let error = config_error(input);
-
-        assert_eq!(
-            error,
-            "float types generate no `unsafe` code; remove `unsafe_code`",
         );
     }
 }

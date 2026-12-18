@@ -127,10 +127,6 @@ impl Readable {
     pub(crate) fn enter(taken: BTreeSet<String>) -> Self {
         return Self(READABLE.replace(Some(taken)));
     }
-
-    pub(crate) fn active() -> bool {
-        return READABLE.with_borrow(Option::is_some);
-    }
 }
 
 impl Drop for Readable {

@@ -28,7 +28,7 @@ pub(crate) struct IntervalMs(u32);
 pub(crate) struct EvenSmall(u8);
 
 /// A domain and a callback.
-#[typekin::integral(domain = ..=50, valid = is_even, without = domain_consts)]
+#[typekin::integral(domain = ..=50, valid = is_even)]
 pub(crate) struct EvenUpTo50(u8);
 
 /// `sequential`'s checked arithmetic.
@@ -123,7 +123,6 @@ pub(crate) const fn is_quiet(raw: u8) -> bool {
     domain = 1..=100,
     valid = is_quiet,
     with = serde,
-    without = domain_consts,
 )]
 pub(crate) struct Volume(u8);
 
@@ -206,6 +205,6 @@ pub(crate) struct Tag {
     pub(crate) flag: bool,
 }
 
-/// A fixed-profile entry point takes `noun` too.
+/// A fixed-overlay entry point takes `noun` too.
 #[typekin::limit(domain = 1..=10, noun = "batch size", error = BatchSizeError)]
 pub(crate) struct BatchSize(u8);

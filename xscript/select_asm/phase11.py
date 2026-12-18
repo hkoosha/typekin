@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The ADR 0005 measurement of Phase 11's release-code gain: `+` on a `u32`
 with `domain = mul(4)` (congruences), `&` and `<<` on one with
-`domain = mul(16)` (known bits), under the default `int` profile, and the
+`domain = mul(16)` (known bits), under the default `int` overlay, and the
 same operations on a bare `u32`.
 
 It runs `count.py` of the typekin snapshot at `SNAPSHOT` (its own copy, so

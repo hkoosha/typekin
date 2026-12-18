@@ -1,3 +1,5 @@
+use typekin::prelude::*;
+
 use crate::fx_panic_at::*;
 use crate::*;
 
@@ -63,7 +65,7 @@ mod operators {
     }
 
     #[test]
-    fn checked_combines_with_a_profile_in_either_order() {
+    fn checked_combines_with_an_overlay_in_either_order() {
         let checked_last = Phase::make(u8::MAX) + Phase::make(1);
         let checked_first = Cycle::make(u8::MAX) + Cycle::make(1);
         let by_zero = Cycle::make(1) / Cycle::make(0);

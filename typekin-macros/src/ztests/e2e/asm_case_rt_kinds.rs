@@ -1,4 +1,5 @@
-//! `with = rt` beyond integers: a bitflag value's `FlagSet` defaults inline
+//! Call the default runtime's `FlagSet` methods explicitly, not their
+//! stable-const inherent counterparts. They must inline
 //! into the code a hand-written operation gives. Validation fails through
 //! the runtime's `fail`, written out here; the probes that panic take their
 //! caller's location. The code stays safe (`unsafe_code = deny`) on
@@ -8,16 +9,16 @@
     reason = "raw probes are written as the generated code they are compared with"
 )]
 
-use typekin::rt::prelude::*;
+use typekin::prelude::*;
 
-#[typekin::bitflag(repr = u8, unsafe_code = deny, with = rt)]
+#[typekin::bitflag(repr = u8, unsafe_code = deny)]
 pub enum Kind {
     Read = 0b001,
     Write = 0b010,
     Exec = 0b100,
 }
 
-#[typekin::bitflag(repr = u8, unsafe_code = deny, with = rt, integral = [domain = 0..=3])]
+#[typekin::bitflag(repr = u8, unsafe_code = deny, integral = [domain = 0..=3])]
 pub enum SmallKind {
     Low = 0b01,
     High = 0b10,
@@ -45,7 +46,7 @@ pub fn wrapped_rt_flags_union(
     lhs: KindValue,
     rhs: KindValue,
 ) -> u8 {
-    return lhs.union(rhs).bits();
+    return FlagSet::bits(FlagSet::union(lhs, rhs));
 }
 
 #[unsafe(no_mangle)]
@@ -57,7 +58,7 @@ pub fn raw_rt_flags_known_bits(it: u8) -> u8 {
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub fn wrapped_rt_flags_known_bits(it: KindValue) -> u8 {
-    return it.known_bits();
+    return FlagSet::known_bits(it);
 }
 
 #[unsafe(no_mangle)]
@@ -74,7 +75,7 @@ pub fn raw_rt_flags_retain(bits: u8) -> u8 {
 #[inline(never)]
 #[track_caller]
 pub fn wrapped_rt_flags_retain(bits: u8) -> u8 {
-    return SmallKindValue::from_bits_retain(bits).bits();
+    return FlagSet::bits(<SmallKindValue as FlagSet>::from_bits_retain(bits));
 }
 
 pub fn main() {

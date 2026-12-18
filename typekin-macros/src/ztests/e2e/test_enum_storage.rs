@@ -3,6 +3,8 @@
 
 use core::mem::size_of;
 
+use typekin::prelude::*;
+
 use crate::fx_enum_storage::*;
 use crate::*;
 
@@ -59,8 +61,8 @@ mod layout {
 
         assert_eq!(size_of::<Option<Automatic>>(), size_of::<u16>());
         assert_eq!(size_of::<Option<Explicit>>(), size_of::<u16>());
-        assert_eq!(Automatic::MAX.raw(), 255);
-        assert_eq!(Explicit::MAX.raw(), 255);
+        assert_eq!(Automatic::DOMAIN.max().unwrap().raw(), 255);
+        assert_eq!(Explicit::DOMAIN.max().unwrap().raw(), 255);
     }
 
     #[test]
@@ -69,7 +71,7 @@ mod layout {
         struct Wider(u16);
 
         assert_eq!(size_of::<Option<Wider>>(), 2 * size_of::<u16>());
-        assert_eq!(Wider::MAX.raw(), 256);
+        assert_eq!(Wider::DOMAIN.max().unwrap().raw(), 256);
     }
 
     #[test]

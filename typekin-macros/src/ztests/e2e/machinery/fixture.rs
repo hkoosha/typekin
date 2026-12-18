@@ -247,7 +247,7 @@ publish = false
 [workspace]
 
 [dependencies]
-typekin = {{ path = "{}", features = [{features}] }}
+typekin = {{ path = "{}", default-features = false, features = [{features}] }}
 {dependencies}
 "#,
         typekin_crate().display(),
@@ -315,7 +315,18 @@ pub fn check(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
 ) -> Checked {
-    return run(fixture, cases, &["check"]);
+    return check_with_env(fixture, cases, &[]);
+}
+
+/// Like [`check`], with variables set or removed on this Cargo invocation
+/// only. In particular, changing a build switch must invalidate the same
+/// target directory without changing the fixture's files.
+pub fn check_with_env(
+    fixture: &Fixture,
+    cases: &[(&'static str, &'static str)],
+    env: &[(&str, Option<&str>)],
+) -> Checked {
+    return run(fixture, cases, &["check"], env);
 }
 
 /// Builds one crate holding every case of `fixture`: unlike [`check`], this
@@ -324,7 +335,7 @@ pub fn compile(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
 ) -> Checked {
-    return run(fixture, cases, &["build"]);
+    return run(fixture, cases, &["build"], &[]);
 }
 
 /// Runs the tests of every case of `fixture` under Miri (nightly), in a
@@ -345,6 +356,7 @@ pub fn miri(
             "test",
             "--release",
         ],
+        &[],
     );
 }
 
@@ -366,6 +378,7 @@ pub fn test_asserted(
             "--config",
             "profile.release.overflow-checks=false",
         ],
+        &[],
     );
 }
 
@@ -374,6 +387,7 @@ fn run(
     fixture: &Fixture,
     cases: &[(&'static str, &'static str)],
     subcommand: &[&str],
+    env: &[(&str, Option<&str>)],
 ) -> Checked {
     let mut source = String::from(fixture.header);
     if !source.ends_with('\n') {
@@ -400,6 +414,14 @@ fn run(
     );
     let manifest = directory.join("Cargo.toml");
     let mut command = fixture_cargo();
+    for &(name, value) in env {
+        if let Some(value) = value {
+            command.env(name, value);
+        }
+        else {
+            command.env_remove(name);
+        }
+    }
     command
         .arg(match fixture.toolchain {
             Toolchain::Stable => String::from("+stable"),
@@ -826,6 +848,19 @@ pub fn assert_rejected_at(
         "`{}` was rejected elsewhere than at `{at}`: {:?}; {}",
         case.name,
         elsewhere,
+        checked.report()
+    );
+}
+
+/// A build script failed, before rustc could diagnose any case.
+pub fn assert_build_failure(
+    checked: &Checked,
+    expected: &str,
+) {
+    assert!(!checked.success, "fixture compiled; {}", checked.report());
+    assert!(
+        checked.errors.is_empty() && checked.stderr.contains(expected),
+        "expected a build failure containing `{expected}`; {}",
         checked.report()
     );
 }

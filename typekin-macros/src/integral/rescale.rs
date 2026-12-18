@@ -6,8 +6,7 @@
 //! source's hull is its whole type; a wrapper source's comes from the form
 //! it publishes for `Within` (its API domain), read in a constant that
 //! rustc evaluates and that fails to compile where the form is missing or
-//! not one interval. The map itself is
-//! `integral::rescale_const`, emitted with its items private.
+//! not one interval. The map and hull live in `typekin_proof::rescale`.
 
 use proc_macro2::{
     Literal,
@@ -23,10 +22,7 @@ use crate::integral::cfg::Round;
 use crate::integral::flags::IntegralName;
 use crate::integral::maker::Maker;
 use crate::integral::within::per_width_const;
-use crate::zmachinery::rt::engines::{
-    Part,
-    RESCALE,
-};
+use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_friend::{
     Capability,
     Friend,
@@ -136,15 +132,6 @@ impl Maker {
             .interval_hulls(self.repr(), cfg.opaque.as_ref());
     }
 
-    /// Whether a `Rescale` source is a wrapper, whose hull rustc reads from
-    /// its published form.
-    pub(crate) fn rescale_compiled(&self) -> bool {
-        return self
-            .rescale
-            .iter()
-            .any(|it| it.domain_primitive().is_none());
-    }
-
     /// The number of `friend` among the `Rescale` friends.
     fn rescale_index(
         &self,
@@ -160,9 +147,7 @@ impl Maker {
     // -------------------------------------------------------------------------
     // Emission
 
-    /// The map's helpers, with the hull's for a wrapper source, private
-    /// (under `rt`, the runtime's, imported), and the constants that force
-    /// wrapper sources to be proven during `cargo check`: a non-generic
+    /// Force each wrapper source's proof during `cargo check`: a non-generic
     /// target's hulls, and a generic target's where the source does not
     /// mention its parameters (or `Self`). A generic target proves other
     /// sources where its `make` is instantiated.
@@ -170,23 +155,12 @@ impl Maker {
         if self.rescale.is_empty() {
             return TokenStream::new();
         }
-        let parts: &[Part] = match self.rescale_compiled() {
-            true => &[
-                Part::Hull,
-                Part::Map,
-            ],
-            false => &[Part::Map],
-        };
-        let helpers = match self.ctx.cfg.rt.as_ref() {
-            Some(rt) => RESCALE.imports(rt, parts),
-            None => RESCALE.inline(parts),
-        };
         let wrappers = self
             .rescale
             .iter()
             .enumerate()
             .filter(|(_, it)| it.domain_primitive().is_none());
-        let forced = match self.target.has_generics() {
+        return match self.target.has_generics() {
             false => {
                 let items = &self.ctx.items;
                 let names = wrappers.map(|(index, _)| {
@@ -210,11 +184,6 @@ impl Maker {
                     );
                 })
                 .collect(),
-        };
-        return quote! {
-            #helpers
-
-            #forced
         };
     }
 
@@ -272,27 +241,15 @@ impl Maker {
                 hull_tokens(source.bounds_for_pointer_width(width));
             return quote! { (#lo, #span) };
         }
-        let source = friend.domain_source_path();
-        let form = self.published(&source, IntegralName::WithinForm);
-        let why = self.published(&source, IntegralName::WithinNoForm);
+        let source = self.int_domain(friend.domain_source_path());
         let ty = self.target.ident.unraw();
         let domain = spelled(path);
         let cannot = format!("cannot rescale {} onto {ty}: ", friend.spelled());
         let holes = format!("the domain of {domain} is not one interval");
         let point = format!("the domain of {domain} holds a single value");
+        let rescale = Rt::proof(self.ctx.cfg.rt.as_ref(), "rescale");
         return quote! {
-            match rescale_hull(#form) {
-                RescaleHull::Interval(__lo @ _, __span @ _) => (__lo, __span),
-                RescaleHull::Opaque => {
-                    within_explain(#cannot, #why)
-                }
-                RescaleHull::Holes => {
-                    within_explain(#cannot, #holes)
-                }
-                RescaleHull::Point => {
-                    within_explain(#cannot, #point)
-                }
-            }
+            #rescale::source_hull(&#source, #cannot, #holes, #point)
         };
     }
 
@@ -319,15 +276,16 @@ impl Maker {
         let value =
             self.domain_source_raw(friend, quote! { ::core::primitive::u128 });
         let signed = self.repr().is_signed();
+        let rescale = Rt::proof(self.ctx.cfg.rt.as_ref(), "rescale");
         let round = match self.round() {
-            Round::HalfAway => quote! { RescaleRound::HalfAway },
-            Round::Floor => quote! { RescaleRound::Floor },
-            Round::Ceil => quote! { RescaleRound::Ceil },
+            Round::HalfAway => quote! { #rescale::Round::HalfAway },
+            Round::Floor => quote! { #rescale::Round::Floor },
+            Round::Ceil => quote! { #rescale::Round::Ceil },
         };
         let rescaled = names.get(IntegralName::RescaledFn);
         let constructor = quote! { #items::#rescaled };
         let map = quote! {
-            rescale(
+            #rescale::map(
                 #value,
                 (__hulls.0, __hulls.1),
                 (__hulls.2, __hulls.3),

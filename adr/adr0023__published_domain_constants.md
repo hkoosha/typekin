@@ -1,7 +1,7 @@
 # ADR 0023: The domain's extremes and text (`DOMAIN.min()`, `.max()`, `.text()`)
 
 - Status: Accepted (implemented as inherent `MIN`, `MAX`, `DOMAIN`); the 2026-12-17 revision (extremes in the domain,
-  `Bounded` removed): Accepted (not yet implemented)
+  `Bounded` removed): Accepted (implemented)
 - Date: 2026-11-29 (revised 2026-12-12; 2026-12-17: `MIN`, `MAX`, `DOMAIN` move into the published domain, `Bounded` and
   the `domain_consts` flag removed)
 - Related: `typekin-macros/src/integral/items.rs` (`extremes`), `typekin-macros/src/integral/float.rs` (`float_bounds`),

@@ -536,6 +536,8 @@ mod opaque {
 /// does not.
 #[cfg(test)]
 mod subset {
+    use typekin_proof::within::Verdict;
+
     use super::forms::{
         contains,
         resolved,
@@ -544,7 +546,6 @@ mod subset {
         Form,
         subset,
     };
-    use crate::domain::within_const::WithinVerdict;
     use crate::zmachinery::zz_values::{
         Int,
         N,
@@ -566,19 +567,19 @@ mod subset {
     }
 
     /// The verdict as text: `proven`, `range -5`, `domain 7`, `budget 9`.
-    fn text(verdict: &WithinVerdict) -> String {
+    fn text(verdict: &Verdict) -> String {
         let value = |negative: bool, magnitude: u128| {
             return Int::from_sign_magnitude(negative, magnitude).to_string();
         };
         return match verdict {
-            WithinVerdict::Proven => "proven".to_string(),
-            WithinVerdict::Range(negative, magnitude) => {
+            Verdict::Proven => "proven".to_string(),
+            Verdict::Range(negative, magnitude) => {
                 format!("range {}", value(*negative, *magnitude))
             }
-            WithinVerdict::Domain(negative, magnitude) => {
+            Verdict::Domain(negative, magnitude) => {
                 format!("domain {}", value(*negative, *magnitude))
             }
-            WithinVerdict::Budget(steps) => format!("budget {steps}"),
+            Verdict::Budget(steps) => format!("budget {steps}"),
         };
     }
 

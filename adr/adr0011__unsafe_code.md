@@ -1,7 +1,6 @@
 # ADR 0011: Generated `unsafe` code (`unsafe_code`), and where UB can arise
 
-- Status: Accepted (implemented; the 2026-12-17 revisions are not yet implemented: U8, floats taking the key, the
-  per-crate default, and the `TYPEKIN_NO_UNSAFE` kill switch)
+- Status: Accepted (implemented)
 - Date: 2026-11-28 (revised 2026-12-12; 2026-12-14: U8 `unsafe impl Vouched`, `text` takes the key; 2026-12-15: `packed`
   takes it; 2026-12-17: U8 is `unsafe { …vouched() }` in the `Kin` trait impl's `DOMAIN`, every float type takes it, the
   default comes from the declaring crate's `[lints.rust] unsafe_code`, and `TYPEKIN_NO_UNSAFE=1` forces `deny`)
@@ -41,7 +40,7 @@ The places where an invalid value becomes undefined behavior must be known and d
   is fully safe.
 
 - **The default is the declaring crate's** (`WrapperWide::unsafe_code`): as written on the type, else the crate's
-  default. Until the 2026-12-17 revision that default is always `allow`. Revised 2026-12-17, not yet implemented:
+  default. Since the 2026-12-17 revision,
   typekin reads `[lints.rust] unsafe_code` of the crate's `Cargo.toml` (at `CARGO_MANIFEST_DIR`), following
   `[lints] workspace = true` to `[workspace.lints.rust]` of the workspace root. Any level but `allow` (`warn`, `deny`,
   `forbid`) makes `deny` the default for every typekin type of that crate; `allow`, or no entry, keeps `allow`. The
@@ -53,7 +52,7 @@ The places where an invalid value becomes undefined behavior must be known and d
   unsafe_code = "forbid"   # every typekin type of this crate defaults to `unsafe_code = deny`
   ```
 
-- **The `TYPEKIN_NO_UNSAFE` kill switch** (2026-12-17, not yet implemented). An environment variable set by whoever
+- **The `TYPEKIN_NO_UNSAFE` kill switch** (2026-12-17). An environment variable set by whoever
   builds: CI, a certification build, or the workspace's own `.cargo/config.toml` `[env]`, which Cargo reads only for the
   build at hand, never for dependents, so a published crate cannot impose it. `typekin-macros/build.rs` prints
   `cargo:rerun-if-env-changed=TYPEKIN_NO_UNSAFE`, accepts only unset or `1` (any other value fails the build with a
@@ -181,7 +180,7 @@ The places where an invalid value becomes undefined behavior must be known and d
   - **U7 is temporary.** `impl From<&NonZero<T>> for &T` (`more_from_nonzero`) is stable in 1.101 (`since = "1.101.0"`
     in nightly 1.102's `core`). Once `rust-version` (1.97) reaches 1.101, the borrow becomes that conversion, U7 is
     retired, and `deny` gets `AsRef<raw>` too. The emitter records the change beside the cast.
-- **U8** (2026-12-17, not yet implemented) builds the type's published domain with the `unsafe` builder `vouched()`, in
+- **U8** (2026-12-17) builds the type's published domain with the `unsafe` builder `vouched()`, in
   one `unsafe` block holding the `DOMAIN` constant of its `typekin::proof` trait impl (`IntKin`, `FloatKin`, `TextKin`;
   ADR 0026): the promise that every value safe code can obtain lies in the published domain, on which proof-dependent
   targets skip validation and assume the value. The promise holds because typekin generated both the domain and every

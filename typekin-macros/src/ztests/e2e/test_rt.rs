@@ -1,7 +1,5 @@
-use typekin::rt::{
-    Construct,
-    Typekin,
-};
+use typekin::prelude::*;
+use typekin::rt::Typekin;
 
 use crate::fx_rt::*;
 use crate::*;
@@ -57,7 +55,7 @@ mod base {
     }
 
     #[test]
-    fn fixed_profile_wrapper_is_a_runtime_type() {
+    fn fixed_overlay_wrapper_is_a_runtime_type() {
         let raw = 7;
         assert_eq!(rebuild::<EchoId>(raw).map(raw_of), Ok(raw));
     }

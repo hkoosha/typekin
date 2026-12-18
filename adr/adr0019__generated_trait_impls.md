@@ -1,7 +1,7 @@
 # ADR 0019: Generated trait impls and function attributes
 
 - Status: Accepted (implemented); the 2026-12-17 revision (integral and float always `Copy` and `Clone`, `PartialOrd`
-  needing `PartialEq`): Accepted (not yet implemented)
+  needing `PartialEq`): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-15; 2026-12-17: the `copy` and `clone` flags removed)
 - Related: `typekin-macros/src/integral/impls.rs` (`make_partial_ord`, `partial_ord_forms`, `partial_ord_body`,
   `explicit_float_order`, `make_eq`, `make_ord`, `make_debug`, `make_as_ref`, `Maker::plan_step`, `make_range`,
@@ -86,7 +86,7 @@ choices look like simplifiable boilerplate; this records why they are not. The i
   `clone`, `debug` and `hash`, and no `copy` flag; bitflag has `debug` and `hash`, and its enum always derives `Clone`
   and `Copy` (ADR 0028). `PartialOrd` needs `PartialEq`, `Eq` needs `PartialEq`, and `Ord` needs `PartialOrd` and `Eq`:
   one whose required trait is off drops, and is an error where a `with` asks for it (ADR 0022).
-- **Integral and float wrappers are always `Copy` and `Clone`, typekin's** (revised 2026-12-17, not yet implemented).
+- **Integral and float wrappers are always `Copy` and `Clone`, typekin's** (revised 2026-12-17).
   Generated code reads the value as `Self::raw(*self)` (the formatting impls, comparisons with the primitive, the
   assignment operators, Serde, the runtime's `Compare`), another type asserts the `Copy` of a `Rel` friend (ADR 0024),
   and a packed record's values struct derives `Copy` over its field types (ADR 0029); `Clone` is there as `Copy`'s

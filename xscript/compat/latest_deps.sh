@@ -19,8 +19,8 @@ trap 'rm -rf "$work"' EXIT
 tar -C "$root" --exclude=./target --exclude=./.git --exclude=./arena -cf - . |
     tar -C "$work" -xf -
 cd "$work"
-cargo "+$toolchain" update 2>&1 | grep -E '^\s*(Updating|Adding|Removing) ' || echo "no dependency moved"
+cargo "+$toolchain" update
 export CARGO_TARGET_DIR="$root/target/latest-deps"
 cargo "+$toolchain" clippy --locked --lib -- -D warnings
-cargo "+$toolchain" test --locked -p typekin-macros --no-default-features
+cargo "+$toolchain" test --locked --no-default-features
 echo "the newest compatible dependencies pass on $toolchain"

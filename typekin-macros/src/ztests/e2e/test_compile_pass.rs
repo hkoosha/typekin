@@ -6,6 +6,41 @@ use crate::fx_compile_pass::*;
 use crate::*;
 
 #[cfg(test)]
+mod unsafe_code {
+    use super::*;
+
+    #[test]
+    fn package_lint_applies_to_every_family() {
+        assert_compiles(&LINTS, &LOCAL_LINT);
+    }
+
+    #[test]
+    fn member_inherits_workspace_lint() {
+        assert_compiles(&LINTS, &INHERITED_LINT);
+    }
+
+    #[test]
+    fn warn_also_defaults_to_deny() {
+        assert_compiles(&WARNINGS, &WARN_DEFAULT);
+    }
+
+    #[test]
+    fn explicit_allow_overrides_the_manifest_default() {
+        assert_compiles(&WARNINGS, &EXPLICIT_ALLOW);
+    }
+
+    #[test]
+    fn build_switch_overrides_explicit_allow() {
+        assert_compiles(&SWITCH_ON, &SWITCH_ALLOW);
+    }
+
+    #[test]
+    fn build_switch_removes_unsafe_borrows_in_dependencies() {
+        assert_compiles(&SWITCH_ON, &SWITCH_DEPENDENCY);
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

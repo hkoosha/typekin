@@ -1,6 +1,6 @@
 # ADR 0008: The `checked` overlay
 
-- Status: Accepted (implemented); the 2026-12-17 revision (the `rt` flag on by default): Accepted (not yet implemented)
+- Status: Accepted (implemented); the 2026-12-17 revision (the `rt` flag on by default): Accepted (implemented)
 - Date: 2026-11-06 (revised 2026-12-10; 2026-12-17: the `rt` flag on by default, ADR 0041)
 - Related: `typekin-macros/src/integral/overlay.rs` (`OverlayKind::Checked`, `OverlaySpec::checked`, `Overlay::checks`),
   `typekin-macros/src/integral/cfg.rs` (`PanicAt`, `PanicAt::fallible`, `translate`, `Cfg::resolve`, `settle_panic_at`,
@@ -154,7 +154,7 @@ and how they compute (ADR 0014).
   layout, literal, and `Within` assertions, `_within`'s `debug_assert!`, and the integer `partial_cmp(..).unwrap()`
   (infallible).
 - The runtime traits' default bodies assume a type that may panic; under `checked` the generated bodies stay inline
-  (`rt_inline_bodies`), and the runtime's `Map` is not implemented (ADR 0038). Revised 2026-12-17, not yet implemented:
+  (`rt_inline_bodies`), and the runtime's `Map` is not implemented (ADR 0038). Revised 2026-12-17:
   the `rt` flag is on by default (ADR 0041), so this holds for every `checked` type without `without = rt`.
 - `PanicAt` stays as the internal value every emitter reads; no code branches on the overlay itself, so a new emitter
   asks `translate` (ADR 0020).

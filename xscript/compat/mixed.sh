@@ -1,24 +1,36 @@
 #!/usr/bin/env bash
-# The mixed feature graph: one consumer crate depends on two libraries, one
-# declaring ordinary `with = rt` types with the stable runtime features and
-# one opting into `rt_nightly`. Cargo unifies the features of `typekin` and
-# `typekin-rt`, so the first library compiles against the runtime's nightly
-# (`const trait`) module too; this checks that it still builds and that the
-# consumer can use both.
-#
-# Usage: xscript/compat/mixed.sh [TOOLCHAIN]   (default: nightly)
-# Runs offline; needs the toolchain and the registry cache.
+# Exercise proof identity across modes and facade versions, offline. The
+# runtime libraries share a nightly-enabled runtime; the inline library uses
+# a separately versioned facade and proc macro, but the same proof crate.
 set -euo pipefail
-
+unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 toolchain="${1:-nightly}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# A second release built from the same sources keeps the lane reproducible
+# before the first release with typekin-proof. Only the version and dependency
+# paths differ. Keep this workspace outside the consumer's workspace.
+other="$work/other"
+mkdir -p "$other" "$work/graph"
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
+sed -e '/^    "typekin-proof",$/d' \
+    -e "s/\"=\?$version\"/\"0.0.0-compat\"/g" \
+    -e "s|path = \"typekin-proof\"|path = \"$root/typekin-proof\"|" \
+    "$root/Cargo.toml" > "$other/Cargo.toml"
+for package in typekin typekin-macros typekin-rt; do
+    mkdir -p "$other/$package"
+    cp "$root/$package/Cargo.toml" "$other/$package/"
+    ln -s "$root/$package/src" "$other/$package/src"
+done
+cp "$root/typekin-macros/build.rs" "$other/typekin-macros/"
+cd "$work/graph"
+
 library() {
-    local name="$1" features="$2" header="$3" source="$4"
-    mkdir -p "$work/$name/src"
-    cat > "$work/$name/Cargo.toml" <<EOF
+    local name="$1" facade="$2" settings="$3"
+    mkdir -p "$name/src"
+    cat > "$name/Cargo.toml" <<EOF
 [package]
 name = "$name"
 version = "0.0.0"
@@ -26,47 +38,58 @@ edition = "2024"
 publish = false
 
 [dependencies]
-typekin = { path = "$root/typekin", features = [$features] }
+typekin = { path = "$facade/typekin", $settings }
 EOF
-    printf '%s\n%s\n' "$header" "$source" > "$work/$name/src/lib.rs"
+    cat > "$name/src/lib.rs"
 }
 
-library stable_lib '"rt", "rt_alloc"' '' '
-#[typekin::integral(domain = 1..=1023, with = rt)]
+library stable_lib "$root" 'features = ["rt_alloc"]' <<'EOF'
+#[typekin::integral(domain = 1..=1023)]
 pub struct Port(u16);
 
-#[typekin::text(len = 1..=8, with = rt)]
+#[typekin::text(len = 1..=8)]
 pub struct Tag(String);
-'
-library nightly_lib '"rt_nightly"' \
-    '#![feature(const_clone, const_cmp, const_convert, const_destruct, const_ops, const_trait_impl, derive_const)]' '
-#[typekin::integral(domain = 1..=1023, konst = nightly, with = rt)]
+EOF
+library nightly_lib "$root" 'features = ["rt_nightly"]' <<'EOF'
+#![feature(const_clone, const_cmp, const_convert, const_destruct, const_ops, const_trait_impl, derive_const)]
+#[typekin::integral(domain = 1..=1023, konst = nightly)]
 pub struct Level(u16);
-'
-mkdir -p "$work/consumer/src"
-cat > "$work/consumer/Cargo.toml" <<EOF
-[package]
-name = "consumer"
-version = "0.0.0"
-edition = "2024"
-publish = false
+EOF
+library inline_lib "$other" 'default-features = false' <<'EOF'
+use stable_lib::Port;
+use nightly_lib::Level;
 
-[dependencies]
+#[typekin::integral(without = rt, domain = 1..=2047, friend = [_(Port) -> Within, _(Level) -> Within])]
+pub struct Code(u16);
+EOF
+cat >> inline_lib/Cargo.toml <<'EOF'
 stable_lib = { path = "../stable_lib" }
 nightly_lib = { path = "../nightly_lib" }
 EOF
-cat > "$work/Cargo.toml" <<EOF
-[workspace]
-resolver = "3"
-members = ["consumer", "stable_lib", "nightly_lib"]
-EOF
-cat > "$work/consumer/src/lib.rs" <<'EOF'
-pub fn both(port: stable_lib::Port, level: nightly_lib::Level) -> u32 {
-    return u32::from(port.raw()) + u32::from(level.raw());
+library consumer "$root" 'features = []' <<'EOF'
+use inline_lib::Code;
+use typekin::prelude::*;
+
+#[typekin::integral(domain = 1..=4095, friend = _(Code) -> Within)]
+pub struct Identifier(u16);
+
+const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 2047);
+
+pub fn both(port: stable_lib::Port, level: nightly_lib::Level) -> (Identifier, Identifier) {
+    (Identifier::of(Code::of(port)), Identifier::of(Code::of(level)))
 }
 EOF
-cd "$work"
+cat >> consumer/Cargo.toml <<'EOF'
+stable_lib = { path = "../stable_lib" }
+nightly_lib = { path = "../nightly_lib" }
+inline_lib = { path = "../inline_lib" }
+EOF
+cat > Cargo.toml <<'EOF'
+[workspace]
+resolver = "3"
+members = ["consumer", "stable_lib", "nightly_lib", "inline_lib"]
+EOF
 cargo "+$toolchain" generate-lockfile --offline --quiet
 CARGO_TARGET_DIR="$root/target/compat-mixed" \
     cargo "+$toolchain" check --offline --locked --workspace --quiet
-echo "the mixed feature graph compiled on $toolchain"
+echo "all three modes and two facade versions share proofs on $toolchain"

@@ -1,7 +1,7 @@
 # ADR 0030: Text model
 
 - Status: Accepted (implemented); the 2026-12-17 revision (facts published as a `TextDomain` through `TextKin`):
-  Accepted (not yet implemented)
+  Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: `unsafe_code` decides whether a text type vouches; 2026-12-17: the
   published facts are one `TextDomain` through `TextKin`, in every expansion mode; the `unsafe_code` default per crate)
 - Related: `typekin-macros/src/text/maker.rs` (`TextMaker`, `make_default`, `make_default_or_panic`,

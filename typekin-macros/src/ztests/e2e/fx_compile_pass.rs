@@ -245,7 +245,7 @@ pub struct Clamp(u8);
 
 #[typekin::integral(
     domain = 1..=100,
-    profile = checked,
+    overlay = checked,
     konst = nightly,
     with = rt,
 )]
@@ -356,6 +356,18 @@ const fn fraction(raw: f64) -> Fraction {
 pub const FLOOR: f64 = fraction(0.75).floor().raw();
 pub const NEXT: f64 = fraction(0.25).next_up().raw();
 pub const INVERSE: bool = fraction(0.5).checked_recip().is_none();
+
+#[typekin::float(without = rt, domain = 0.0..=1.0)]
+pub struct Small(f32);
+
+#[typekin::float(konst = nightly, domain = 0.0..=1.0, friend = _(Small) -> Within)]
+pub struct Wide(f64);
+
+#[typekin::float(konst = nightly, domain = 0.0..=0.5, friend = typekin _(Small) -> Make)]
+pub struct Half(f64);
+
+const _: () = assert!(Wide::of(small!(0.5)).raw() == 0.5);
+const _: () = assert!(Half::try_of(small!(0.75)).is_err());
 "#,
 };
 
@@ -399,9 +411,20 @@ pub(crate) const RUNTIME_TEXT_CONST: Case = Case {
     name: "runtime_text_reads_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::prelude::*;
+use typekin::rt::Typekin;
 
 #[typekin::text(len = ..=8, konst = nightly, with = rt)]
 pub struct Note(String);
+
+#[typekin::text(len = 1..=8, konst = nightly)]
+pub struct Tag(&'static str);
+
+pub const TAG: Tag = tag!("label");
+const _: () = assert!(TAG.raw().len() == 5);
+
+pub fn owned_literal() -> Note {
+    return note!("owned");
+}
 
 pub const fn length<T: [const] Text>(it: &T) -> usize {
     return it.len();
@@ -448,6 +471,27 @@ pub(crate) const RUNTIME_PACKED_CONST: Case = Case {
     name: "runtime_packed_base_traits_are_const_under_nightly_konst",
     source: r#"
 use typekin::rt::prelude::*;
+use typekin::rt::Typekin;
+
+#[typekin::integral(domain = 1..=7, konst = nightly, error = InvalidCode)]
+pub struct Code(u8);
+
+#[typekin::integral(domain = ..=3, without = rt)]
+pub struct Channel(u8);
+
+#[typekin::packed(repr = u8, konst = nightly)]
+pub struct PackedCode {
+    #[bits(1..4)]
+    pub code: Code,
+    #[bits(4..6)]
+    pub channel: Channel,
+}
+
+const _: () = assert!(<Code as typekin::proof::IntKin>::read(0).is_none());
+const _: () = match PackedCode::try_make(38) {
+    Ok(value) => assert!(value.code().raw() == 3 && value.channel().raw() == 2),
+    Err(_) => panic!("valid code rejected"),
+};
 
 #[typekin::packed(repr = u8, konst = nightly, with = rt)]
 pub struct Frame {
@@ -490,9 +534,8 @@ pub(crate) static LITERAL: LazyLock<Checked> = LazyLock::new(|| {
     );
 });
 
-/// Typekin's `unsafe` is reported at the type's name (ADR 0011), so a
-/// consumer that forbids `unsafe` code writes `unsafe_code = deny` on each
-/// type, and then compiles.
+/// A consumer that forbids `unsafe` in Rust source can opt out on each
+/// declaration instead of setting the lint in its manifest.
 pub(crate) const FORBIDDEN_UNSAFE_CONSUMER: Case = Case {
     name: "forbidden_unsafe_code_compiles_with_denied_unsafe",
     source: r#"
@@ -503,6 +546,9 @@ pub struct Level(u8);
 
 #[typekin::integral(domain = 1.., unsafe_code = deny)]
 pub struct Count(u32);
+
+#[typekin::float(unsafe_code = deny)]
+pub struct Ratio(f32);
 
 #[typekin::text(len = 1..=8, unsafe_code = deny)]
 pub struct Name(String);
@@ -530,6 +576,195 @@ pub struct Header {
 pub struct Count8(u8);
 "#,
 };
+
+/// The package lints apply to the root; only the member opts in to the
+/// workspace lints. Both forbid unsafe code without any per-type keys.
+pub(crate) const MANIFEST_LINTS: Fixture = Fixture {
+    name: "manifest_lints",
+    toolchain: Toolchain::Stable,
+    target: None,
+    header: "",
+    features: &["rt_alloc"],
+    dependencies: r#"inherited = { path = "member" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.rust]
+unsafe_code = { level = "forbid", priority = 1 }
+"#,
+};
+
+pub(crate) const LOCAL_LINT: Case = Case {
+    name: "manifest_forbids_unsafe",
+    source: r#"
+#[typekin::integral(domain = 1..)]
+pub struct Count(u32);
+
+#[typekin::float]
+pub struct Ratio(f32);
+
+#[typekin::bitflag(repr = u8, integral = [domain = 0..=7, storage = enum])]
+pub enum Flag { A, B, C }
+
+#[typekin::packed(repr = u16)]
+pub struct Header {
+    #[bits(0..8)]
+    pub data: u8,
+}
+
+#[typekin::text(len = 1..=8)]
+pub struct Name(String);
+"#,
+};
+
+pub(crate) const INHERITED_LINT: Case = Case {
+    name: "workspace_forbids_unsafe",
+    source: "pub use inherited::Port;",
+};
+
+pub(crate) static LINTS: LazyLock<Checked> = LazyLock::new(|| {
+    let member = fixture_root().join(MANIFEST_LINTS.name).join("member");
+    let manifest = format!(
+        r#"[package]
+name = "inherited"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+typekin = {{ path = "{}" }}
+
+[lints]
+workspace = true
+"#,
+        typekin_crate().display(),
+    );
+    write_if_changed(&member.join("Cargo.toml"), &manifest);
+    write_if_changed(
+        &member.join("src/lib.rs"),
+        "#[typekin::integral(domain = 1..=1023)]
+pub struct Port(u16);
+",
+    );
+    return check(
+        &MANIFEST_LINTS,
+        &cases(&[
+            &LOCAL_LINT,
+            &INHERITED_LINT,
+        ]),
+    );
+});
+
+pub(crate) const WARN_LINT: Fixture = Fixture {
+    name: "warn_lint",
+    dependencies: r#"
+[lints.rust]
+unsafe_code = "warn"
+"#,
+    ..MANIFEST_LINTS
+};
+
+pub(crate) const WARN_DEFAULT: Case = Case {
+    name: "warn_defaults_to_deny",
+    source: "
+#![forbid(unsafe_code)]
+
+#[typekin::integral(domain = 1..)]
+pub struct Count(u32);
+",
+};
+
+/// Borrowing through `NonZero` storage requires the U7 pointer cast.
+pub(crate) const EXPLICIT_ALLOW: Case = Case {
+    name: "explicit_allow_overrides_warn",
+    source: "
+#[typekin::integral(domain = 1.., unsafe_code = allow, with = as_ref)]
+pub struct Count(u32);
+
+pub fn borrow(count: &Count) -> &u32 {
+    return count.as_ref();
+}
+",
+};
+
+pub(crate) static WARNINGS: LazyLock<Checked> = LazyLock::new(|| {
+    return check(
+        &WARN_LINT,
+        &cases(&[
+            &WARN_DEFAULT,
+            &EXPLICIT_ALLOW,
+        ]),
+    );
+});
+
+/// The same source must fail without the build switch, even after Cargo
+/// has cached a successful build. There is no lint table in the manifest.
+pub(crate) const SWITCH: Fixture = Fixture {
+    name: "unsafe_switch",
+    header: "#![forbid(unsafe_code)]",
+    dependencies: r#"literal_provider = { path = "../literal_provider" }"#,
+    ..MANIFEST_LINTS
+};
+
+pub(crate) const SWITCH_DEFAULT: Case = Case {
+    name: "default_policy",
+    source: "
+#[typekin::integral(domain = 1..)]
+pub struct Count(u32);
+",
+};
+
+pub(crate) const SWITCH_ALLOW: Case = Case {
+    name: "explicit_allow",
+    source: "
+#[typekin::integral(domain = 1..=100, unsafe_code = allow)]
+pub struct Level(u8);
+
+#[typekin::text(len = 1..=8, unsafe_code = allow)]
+pub struct Name(String);
+
+#[typekin::float(unsafe_code = allow)]
+pub struct Ratio(f64);
+
+#[typekin::bitflag(repr = u8, unsafe_code = allow)]
+pub enum Flag { A, B }
+
+#[typekin::packed(repr = u16, unsafe_code = allow)]
+pub struct Header {
+    #[bits(0..8)]
+    pub data: u8,
+}
+",
+};
+
+pub(crate) const SWITCH_DEPENDENCY: Case = Case {
+    name: "dependency_nonzero_borrow",
+    source: concat!(
+        include_str!("machinery/absent.rs"),
+        "
+pub fn no_pointer_cast() {
+    assert_not_impl!(literal_provider::net::Port: AsRef<u16>);
+}
+",
+    ),
+};
+
+pub(crate) fn check_switch(value: Option<&str>) -> Checked {
+    LazyLock::force(&LITERAL_PROVIDER_CRATE);
+    return check_with_env(
+        &SWITCH,
+        &cases(&[
+            &SWITCH_DEFAULT,
+            &SWITCH_ALLOW,
+            &SWITCH_DEPENDENCY,
+        ]),
+        &[("TYPEKIN_NO_UNSAFE", value)],
+    );
+}
+
+pub(crate) static SWITCH_ON: LazyLock<Checked> =
+    LazyLock::new(|| check_switch(Some("1")));
+
 pub(crate) const WITHIN_OTHER_CRATE_SOURCE: Case = Case {
     name: "within_accepts_a_source_from_another_crate",
     source: r#"
@@ -577,7 +812,7 @@ pub(crate) const DEPENDENT_CONST: Fixture = Fixture {
 #![feature(generic_const_parameter_types)]
 #![feature(const_param_ty_trait)]
 ",
-    features: &[],
+    features: &["rt"],
     dependencies: "",
 };
 

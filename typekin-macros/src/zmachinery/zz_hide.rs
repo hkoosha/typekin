@@ -155,7 +155,7 @@ const VOCABULARY: [Key; 20] = [
     Key::Math,
     Key::Message,
     Key::Noun,
-    Key::Profile,
+    Key::Overlay,
     Key::Prove,
     Key::Repr,
     Key::Round,

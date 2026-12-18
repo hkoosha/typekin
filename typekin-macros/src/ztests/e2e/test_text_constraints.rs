@@ -3,6 +3,7 @@ use serde_test::{
     assert_de_tokens_error,
     assert_tokens,
 };
+use typekin::prelude::*;
 
 use crate::fx_messages::panic_message;
 use crate::fx_text_constraints::*;
@@ -766,12 +767,10 @@ mod appending {
     }
 }
 
-/// The runtime's appending edits (`with = rt`, `TextEdit`) report what
+/// The default runtime's appending edits (`TextEdit`) report what
 /// `try_make` reports on the result, as the inline ones do.
 #[cfg(test)]
 mod appending_rt {
-    use typekin::rt::prelude::*;
-
     use super::*;
 
     #[test]
@@ -951,7 +950,7 @@ mod appending_rt {
         let raw = String::from("A!da Lovelace");
 
         let constructed =
-            <RtDisplayName as Typekin>::try_construct(raw.clone());
+            <RtDisplayName as typekin::rt::Typekin>::try_construct(raw.clone());
 
         let made = RtDisplayName::try_from_str(&raw);
         assert_eq!(constructed, made);
@@ -1018,6 +1017,71 @@ mod surface {
     }
 }
 
+#[cfg(test)]
+mod domains {
+    use super::*;
+
+    #[test]
+    fn literal_domain_publishes_the_accepted_values() {
+        let values = Hue::DOMAIN.values();
+
+        assert_eq!(
+            values,
+            Some(
+                [
+                    "red",
+                    "green"
+                ]
+                .as_slice()
+            )
+        );
+    }
+
+    #[test]
+    fn length_domain_normalizes_exclusive_ends() {
+        let length = Pair::DOMAIN.length();
+
+        assert_eq!(length, (2, 3));
+    }
+
+    #[test]
+    fn character_domain_combines_classes_and_case() {
+        let chars = Token::DOMAIN.chars();
+
+        assert_eq!(
+            chars,
+            &[
+                (45, 45),
+                (48, 57),
+                (97, 122)
+            ]
+        );
+    }
+
+    #[test]
+    fn character_domain_includes_non_ascii_scalars() {
+        let chars = RtAccented::DOMAIN.chars();
+
+        assert_eq!(
+            chars,
+            &[
+                (97, 122),
+                (0xe9, 0xe9),
+                (0x20ac, 0x20ac)
+            ]
+        );
+    }
+
+    #[test]
+    fn callbacks_preserve_the_declared_shape() {
+        let domain = User::DOMAIN;
+
+        assert_eq!(domain.length(), (3, 10));
+        assert_eq!(domain.chars(), &[(97, 122)]);
+        assert_eq!(domain.values(), None);
+    }
+}
+
 /// `typekin` friends between declarative types.
 #[cfg(test)]
 mod typekin_friends {
@@ -1033,6 +1097,10 @@ mod typekin_friends {
     }
 
     #[test]
+    #[cfg_attr(
+        typekin_no_unsafe,
+        should_panic(expected = "Phrase: friend value rejected by len, chars")
+    )]
     fn implied_source_skips_validation() {
         let outside = word_outside("NOT A WORD!");
 
@@ -1059,6 +1127,12 @@ mod typekin_friends {
     }
 
     #[test]
+    #[cfg_attr(
+        typekin_no_unsafe,
+        should_panic(
+            expected = "Command: friend value rejected by len, chars"
+        )
+    )]
     fn implied_constraints_skip_only_the_declarative_part() {
         let outside = word_outside("NOT A WORD!");
 
@@ -1078,6 +1152,10 @@ mod typekin_friends {
     }
 
     #[test]
+    #[cfg_attr(
+        typekin_no_unsafe,
+        should_panic(expected = "Tint: friend value rejected by len, chars")
+    )]
     fn literal_source_whose_values_pass_is_implied() {
         let outside = hue_outside("NOT A HUE!");
 
@@ -1087,13 +1165,49 @@ mod typekin_friends {
     }
 
     #[test]
+    #[cfg_attr(
+        typekin_no_unsafe,
+        should_panic(expected = "Paint: friend value not in")
+    )]
+    fn literal_subset_skips_the_membership_check() {
+        let text = "purple";
+        let outside = hue_outside(text);
+
+        let paint = Paint::of(outside);
+
+        assert_eq!(paint.as_str(), text);
+    }
+
+    #[test]
+    fn visible_target_checks_its_declared_literal_set() {
+        let text = "red";
+        let hue = Hue::try_from_str(text).unwrap();
+
+        let paint = OpenPaint::try_of(hue);
+
+        assert!(paint.is_err(), "{text}");
+    }
+
+    #[test]
+    fn literal_subset_checks_the_entire_unicode_scalar() {
+        let text = "𐀀";
+        let symbol = Symbols::try_make(text).unwrap();
+
+        let converted = OtherSymbols::try_of(symbol);
+
+        assert!(converted.is_err(), "{text}");
+    }
+
+    #[test]
     fn try_of_skips_only_the_declarative_part() {
         let outside = word_outside("NOT A WORD!");
 
         let command = Command::try_of(outside);
 
-        assert!(command.is_ok());
-        assert_eq!(command.unwrap().as_str(), "NOT A WORD!");
+        assert_eq!(command.is_ok(), !cfg!(typekin_no_unsafe));
+        if let Ok(command) = command {
+            assert_eq!(command.as_str(), "NOT A WORD!");
+        }
     }
 
     #[test]
@@ -1116,12 +1230,9 @@ mod typekin_friends {
 }
 
 /// `typekin` friends of a source that does not vouch for its published
-/// domain: a look-alike whose handle hands out no voucher, and a text type
-/// under `unsafe_code = deny`.
+/// domain: a hand-written type and a text under `unsafe_code = deny`.
 #[cfg(test)]
 mod unvouched_sources {
-    use typekin::proof::Voucher;
-
     use super::*;
 
     #[test]
@@ -1170,17 +1281,20 @@ mod unvouched_sources {
 
     #[test]
     fn denied_source_does_not_vouch() {
-        let voucher: Option<Voucher<DeniedWord>> =
-            DeniedWord::__TYPEKIN.voucher();
+        let domain = DeniedWord::DOMAIN;
 
-        assert!(voucher.is_none());
+        assert!(!domain.is_vouched());
+        assert_eq!(domain.length(), (1, 8));
+        assert_eq!(domain.chars(), &[(97, 122)]);
     }
 
     #[test]
-    fn allowed_source_vouches() {
-        let voucher: Option<Voucher<Word>> = Word::__TYPEKIN.voucher();
+    fn explicit_allow_vouches_unless_the_build_forbids_it() {
+        let domain = Word::DOMAIN;
 
-        assert!(voucher.is_some());
+        assert_eq!(domain.is_vouched(), !cfg!(typekin_no_unsafe));
+        assert_eq!(domain.length(), (1, 8));
+        assert_eq!(domain.chars(), &[(97, 122)]);
     }
 }
 
@@ -1191,8 +1305,8 @@ mod visible_field_sources {
 
     #[test]
     fn publish_every_length_and_character() {
-        let length = OpenWord::__TYPEKIN.text_length();
-        let chars = OpenWord::__TYPEKIN.text_chars();
+        let length = OpenWord::DOMAIN.length();
+        let chars = OpenWord::DOMAIN.chars();
 
         assert_eq!(length, (0, usize::MAX as u64));
         assert_eq!(chars, &[(0, 0x10_FFFF)]);
@@ -1200,7 +1314,7 @@ mod visible_field_sources {
 
     #[test]
     fn publish_no_literal_domain() {
-        let values = OpenHue::__TYPEKIN.text_values();
+        let values = OpenHue::DOMAIN.values();
 
         assert_eq!(values, None);
     }

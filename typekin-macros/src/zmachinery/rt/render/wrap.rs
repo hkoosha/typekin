@@ -359,21 +359,21 @@ fn row_wrapper(
         .then(|| quote! { #[cfg(feature = "std")] });
     let bounds = wrapper_bounds(it, wrapper, variant);
     let consts = wrapper_consts(it, wrapper);
-    let methods =
-        it.rows_of(wrapper.table, variant.nightly())
-            .flat_map(|row| {
-                let method = RowMethod {
-                    row,
-                    owner: it,
-                    variant,
-                };
-                return [
-                    Some(method.method()),
-                    method.checked(),
-                ]
-                .into_iter()
-                .flatten();
-            });
+    // Nightly-only rows belong to `with = nightly` declarations, not
+    // every wrapper in a graph that enables the nightly runtime.
+    let methods = it.rows_of(wrapper.table, false).flat_map(|row| {
+        let method = RowMethod {
+            row,
+            owner: it,
+            variant,
+        };
+        return [
+            Some(method.method()),
+            method.checked(),
+        ]
+        .into_iter()
+        .flatten();
+    });
     return quote! {
         #doc
         #std
@@ -454,11 +454,10 @@ fn into_prim(
         )),
         doc(""),
         doc(&format!(
-            "Import `typekin::rt::prelude::*` to call `{method}`. \
-            `Into<{target}>` needs no runtime import."
+            "Import `typekin::prelude::*` for `{method}` on generic wrappers. \
+            Concrete wrappers keep the inherent const method on stable."
         )),
-        doc("The method is not const on stable Rust. For const calls, \
-            enable `rt_nightly` and use `konst = nightly`."),
+        doc("Const trait calls require `rt_nightly` and `konst = nightly`."),
     ];
     let method_doc = doc(&format!("The value as `{target}`, without loss."));
     let tokens = quote! {

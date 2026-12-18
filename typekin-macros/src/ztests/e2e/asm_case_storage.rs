@@ -40,7 +40,7 @@ pub struct Divisor(u8);
 /// `Divisor` on primitive storage in safe code.
 #[typekin::integral(
     domain = 1..=100,
-    without = non_zero,
+    without = [non_zero],
     unsafe_code = deny,
 )]
 pub struct SafeDivisor(u8);

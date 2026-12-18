@@ -136,7 +136,6 @@ pub(crate) const fn is_not_one(value: f64) -> bool {
     konst = none,
     valid = is_not_one,
     domain = 0.0..=2.0,
-    without = domain_consts,
 )]
 pub struct Checked(f64);
 
@@ -180,14 +179,13 @@ pub struct Finite(f64);
 #[typekin::float(konst = none, domain = ..=0.1)]
 pub struct TenthOrLess(f32);
 
-#[typekin::float(konst = none, domain = mul(0.25), without = domain_consts)]
+#[typekin::float(konst = none, domain = mul(0.25))]
 pub struct Quarters(f64);
 
 #[typekin::float(
     konst = none,
     math = std,
     domain = sqrt in ..=2.0,
-    without = domain_consts,
 )]
 pub struct RootAtMostTwo(f64);
 
@@ -216,6 +214,9 @@ pub struct CoreMath(f64);
 #[typekin::float(konst = none, math = std, without = float_math)]
 pub struct StdWithoutFloatMath(f64);
 
+#[typekin::point(with = nightly)]
+pub struct NightlyPoint(f64);
+
 #[typekin::float(konst = none, without = core_float)]
 pub struct ZeroSignum(f64);
 
@@ -230,11 +231,11 @@ impl ZeroSignum {
     }
 }
 
-#[typekin::float(konst = none, profile = int)]
-pub struct IntProfile(f64);
+#[typekin::float(konst = none, overlay = int)]
+pub struct IntOverlay(f64);
 
-#[typekin::float(konst = none, profile = point)]
-pub struct PointProfile(f64);
+#[typekin::float(konst = none, overlay = point)]
+pub struct PointOverlay(f64);
 
 #[derive(Clone, Copy)]
 pub struct Boost(pub(crate) f64);
@@ -289,7 +290,7 @@ pub struct SignedLarge(i64);
 #[typekin::integral(konst = none)]
 pub struct Pointer(usize);
 
-#[typekin::integral(konst = none, profile = point)]
+#[typekin::integral(konst = none, overlay = point)]
 pub struct Tick(i32);
 
 #[typekin::integral(konst = none, with = fmt_exp_lower)]
@@ -332,9 +333,107 @@ pub(crate) const fn is_positive(value: f32) -> bool {
 pub(crate) struct DefaultOrPanicScale(f32);
 
 /// `konst = nightly`: a `const impl Default`.
-#[typekin::float(domain = 0.0..=1.0, konst = nightly)]
+#[typekin::float(domain = 0.0..=1.0, konst = nightly, without = rt)]
 #[derive(Default)]
 pub(crate) struct ConstDefaultRatio(f64);
 
 pub(crate) const CONST_DEFAULT_RATIO: ConstDefaultRatio =
     ConstDefaultRatio::default();
+
+#[typekin::float(domain = 0.0..1.0, without = rt)]
+pub(crate) struct Sample(f32);
+
+pub(crate) struct Packet(pub(crate) Sample);
+
+impl From<Packet> for Sample {
+    fn from(packet: Packet) -> Self {
+        return packet.0;
+    }
+}
+
+/// An unvouched, hand-written source can lie about membership, but must
+/// never let either proof path construct an invalid target.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Report(pub(crate) f32);
+
+impl Report {
+    pub(crate) const fn raw(self) -> f32 {
+        return self.0;
+    }
+}
+
+impl typekin::proof::FloatKin for Report {
+    const DOMAIN: typekin::proof::FloatDomain<Self> =
+        typekin::proof::FloatDomain::new(typekin::proof::FloatKind::F32)
+            .with_form(
+                <Sample as typekin::proof::FloatKin>::DOMAIN.form().unwrap(),
+            );
+}
+
+/// Above 2^24 the even values still widen exactly through 2^25.
+#[typekin::integral(
+    domain = 16777216..=33554432 & mul(2),
+    unsafe_code = allow,
+)]
+pub(crate) struct EvenTicks(u32);
+
+#[typekin::float(
+    with = rt,
+    domain = 0.0..=33554432.0,
+    friend = [
+        _(Sample) -> Within,
+        _(EvenTicks) -> Within,
+        _(u16) -> Within,
+    ],
+)]
+pub(crate) struct Reading32(f32);
+
+#[typekin::float(
+    without = rt,
+    unsafe_code = deny,
+    domain = 0.0..=1.0,
+    friend = [_(Packet) via Sample -> Within, _(Report) -> Within],
+)]
+pub(crate) struct Reading64(f64);
+
+#[typekin::float(
+    without = rt,
+    konst = nightly,
+    friend = [_(f32) -> Within, _(Small) -> Within, _(i32) -> Within],
+)]
+pub(crate) struct WideSample(f64);
+
+#[typekin::integral(domain = 0..=10)]
+pub(crate) struct Digit(i8);
+
+#[typekin::float(
+    overlay = checked,
+    domain = 0.0..=255.0,
+    valid = is_non_negative,
+    friend = [_(u8) -> Within, _(Digit) -> Within],
+)]
+pub(crate) struct ByteValue(f32);
+
+pub(crate) fn not_quarter(value: f64) -> bool {
+    assert!(value != 0.5, "a rejected conjunct reached the callback");
+    return value != 0.25;
+}
+
+#[typekin::float(
+    konst = none,
+    overlay = checked,
+    with = rt,
+    domain = 0.0..=1.0 & !{0.5} & mul(0.125),
+    valid = not_quarter,
+    friend = [
+        typekin _(Packet) via Sample -> Make,
+        typekin _(Report) -> Make,
+    ],
+)]
+pub(crate) struct Selected(f64);
+
+#[typekin::float(
+    domain = 0.0..=65535.0 & !{4.0},
+    friend = typekin _(Short) -> Math,
+)]
+pub(crate) struct Measured<T>(f32);

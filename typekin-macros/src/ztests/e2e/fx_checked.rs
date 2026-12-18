@@ -34,8 +34,8 @@ pub(crate) struct Cycle(u8);
 #[typekin::wrapping(konst = none, with = [checked_all, core_wrapping])]
 pub(crate) struct AllCycle(u8);
 
-/// Under the `checked` profile the operators report failure.
-#[typekin::integral(konst = none, profile = checked, domain = 1..=100)]
+/// Under the `checked` overlay the operators report failure.
+#[typekin::integral(konst = none, overlay = checked, domain = 1..=100)]
 pub(crate) struct Reported(u8);
 
 /// Operators that produce an `Option` of their own.
@@ -49,7 +49,7 @@ impl Maybe {
 }
 
 /// `const` checked forms come with `const` operators.
-#[typekin::integral(konst = nightly)]
+#[typekin::integral(konst = nightly, without = rt)]
 pub(crate) struct ConstSum(u8);
 
 pub(crate) const CONST_SUM: Option<ConstSum> =

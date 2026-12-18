@@ -850,7 +850,7 @@ impl Op {
 /// What an operator takes on its right-hand side.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum OpKind {
-    /// A value, combined under the profile's arithmetic: `+ - * / %`.
+    /// A value, combined under the overlay's arithmetic: `+ - * / %`.
     Arith,
     /// A value, combined bit by bit: `& | ^`.
     Bitwise,

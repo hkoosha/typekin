@@ -35,7 +35,6 @@ use crate::integral::flags::{
 use crate::zmachinery::rt::base::Rt;
 use crate::zmachinery::zz_carrier::{
     Carrier,
-    HANDLE,
     items_name,
     path_of,
 };
@@ -45,7 +44,6 @@ use crate::zmachinery::zz_flags::{
     FlagSettings,
     Flags,
 };
-use crate::zmachinery::zz_forward::Table;
 use crate::zmachinery::zz_friend::{
     BITFLAG_ROOT,
     Capability,
@@ -86,6 +84,7 @@ use crate::zmachinery::zz_methods_bitflag::{
     BitOps,
     ENUM_FAILURES,
     EnumSite,
+    FlagMethods,
     FlagSite,
     IterKind,
     SERDE_FLAG_EXPECTED,
@@ -172,16 +171,7 @@ pub(crate) fn ekran(
     )?;
     let _emission = envelope.emission();
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
-    let lit_guard = lit.as_ref().map(|lit| {
-        let names = Names::<IntegralName>::default().resolve(value.clone());
-        let carrier = Carrier::new(
-            names.get(IntegralName::Items),
-            names.get(IntegralName::Handle),
-            value.clone(),
-            syn::Generics::default(),
-        );
-        return lit.guard(quote! {}, carrier.ty(), &value, quote! {});
-    });
+    let lit_guard = lit.as_ref().map(LitMacro::guard);
     let lit_items = lit_definition.map(|definition| {
         quote! { #definition #lit_guard }
     });
@@ -254,6 +244,7 @@ fn lit_macro(
             declared,
             &int.lit,
             &maker.messages,
+            Rt::proof(int.rt.as_ref(), "IntKin"),
         )?)),
         true => Ok(None),
         false => {
@@ -408,16 +399,12 @@ impl Maker {
                 || cfg.bit.has(BitFlag::Display),
             from_str: cfg.int.flags.has(IntegralFlag::FromStr),
         };
-        // Value types keep primitive storage, and publish no domain
-        // constants (their variants' constants share the namespace) unless
-        // the user opts in, and no clamping constructors (a set of flags has
-        // no nearest value).
+        // Value types keep primitive storage and have no clamping
+        // constructors: a set of flags has no nearest value.
         cfg.int
             .wide
             .storage
             .get_or_insert((Storage::Default, Span::call_site()));
-        let domain_consts =
-            cfg.int.explicit_flag(IntegralFlag::DomainConsts).is_some();
         let flags = &mut cfg.int.flags;
         for flag in [
             IntegralFlag::MathNot,
@@ -425,9 +412,6 @@ impl Maker {
             IntegralFlag::FromStr,
         ] {
             flags.set(flag, false);
-        }
-        if !domain_consts {
-            flags.set(IntegralFlag::DomainConsts, false);
         }
         flags.clear(IntegralFlag::CLAMPED);
         if cfg.serde.is_some() {
@@ -465,47 +449,18 @@ impl Maker {
         );
     }
 
-    /// The value type's own constants share the namespace of the variants'
-    /// constants, so none may be a variant's name: `BITS` with an inline
-    /// `core_bits`, and `MIN`, `MAX`, and `DOMAIN` with `domain_consts`.
+    /// Only inline core_bits defines BITS in the variants' namespace.
     fn check_variant_constants(&self) -> syn::Result<()> {
-        let int = &self.cfg.int;
-        let names = Names::<IntegralName>::default().resolve(self.vl.clone());
-        let bits = (int.flags.has(IntegralFlag::CoreBits)
-            && int.rt_forwards(Table::CoreBits).is_none())
-        .then(|| {
-            return (
-                format_ident!("{CORE_BITS_BITS}"),
-                "`core_bits` generates",
-                " or write `without = core_bits` in integral = [..]",
-            );
-        });
-        let domain = [
-            IntegralName::MinConst,
-            IntegralName::MaxConst,
-            IntegralName::DomainConst,
-        ]
-        .map(|key| {
-            return (
-                names.get(key),
-                "`with = domain_consts` generates",
-                " or remove `with = domain_consts`",
-            );
-        });
-        let domain = int
-            .flags
-            .has(IntegralFlag::DomainConsts)
-            .then_some(domain)
-            .into_iter()
-            .flatten();
-        for (name, origin, remedy) in bits.into_iter().chain(domain) {
-            if let Some(variant) = self.items.iter().find(|it| **it == name) {
-                return variant.fail(format!(
-                    "{origin} `{}::{name}`, the name of this variant's \
-                    constant; rename the variant{remedy}",
-                    self.vl,
-                ));
-            }
+        if self.cfg.int.inherent_bits()
+            && let Some(variant) =
+                self.items.iter().find(|it| it.unraw() == CORE_BITS_BITS)
+        {
+            return variant.fail(format!(
+                "`core_bits` generates `{}::{CORE_BITS_BITS}`, the name of this \
+                variant's constant; rename the variant or write \
+                `without = core_bits` in integral = [..]",
+                self.vl,
+            ));
         }
         return Ok(());
     }
@@ -585,7 +540,6 @@ impl Maker {
             let checked_values = self.vl_checked_values();
             let known = self.known_const();
             let vl_impls = self.ekran_vl_impls();
-            let ty_delegate = self.ekran_ty_delegate();
             let ty_impl = self.ekran_ty_impl();
             let ty_impls = self.ekran_ty_impls();
             let iter_impl = self.ekran_iter();
@@ -608,8 +562,6 @@ impl Maker {
                 #vl_impls
 
                 #ty_impl
-
-                #ty_delegate
 
                 #ty_impls
 
@@ -667,24 +619,15 @@ impl Maker {
         return Ok((it, error_names));
     }
 
-    /// The enum's carrier beside it, and its handle (ADR 0026).
+    /// The enum's carrier beside it (ADR 0001).
     fn ekran_root_carrier(&self) -> TokenStream {
         let ty = &self.ty;
         let carrier = Carrier::new(
             self.names.get(BitflagName::Items),
-            self.names.get(BitflagName::Handle),
             ty.clone(),
             syn::Generics::default(),
         );
-        let declaration = carrier.declaration();
-        let handle = carrier.handle();
-        return quote! {
-            #declaration
-
-            impl #ty {
-                #handle
-            }
-        };
+        return carrier.declaration();
     }
 
     // ---------------------------------
@@ -729,17 +672,26 @@ impl Maker {
         };
     }
 
-    /// The value type's inherent methods: the variants' constants, then,
-    /// without `rt`, the method table's inline instance.
+    /// The enum and set share the value group. Keep its stable const
+    /// functions inherent even when the runtime also supplies them. With
+    /// const traits, or no const functions, the runtime alone suffices.
+    fn inline_values(&self) -> bool {
+        return self.cfg.int.rt.is_none()
+            || (self.konst.value.is_some()
+                && !self.cfg.int.konst_for(&[Konsts::Rt]));
+    }
+
+    /// Variant constants are always inherent, even with const traits.
     fn ekran_vl_impl(&self) -> TokenStream {
         let vl = &self.vl;
         let named = self.vl_named_values();
-        let methods = self
-            .cfg
-            .int
-            .rt
-            .is_none()
-            .then(|| self.inline_site().methods(None));
+        let methods = self.inline_values().then(|| {
+            let target = match self.cfg.int.rt {
+                None => FlagMethods::Inline,
+                Some(_) => FlagMethods::Stable,
+            };
+            return self.inline_site().methods(target);
+        });
 
         return quote! {
             impl #vl {
@@ -1337,23 +1289,37 @@ impl Maker {
 
     // ---------------------------------
 
-    fn ekran_ty_delegate(&self) -> TokenStream {
+    /// Iteration is not const on stable. With the runtime, the iterators
+    /// and their constructors live on `FlagEnumNonConst`.
+    fn ty_iterators(&self) -> TokenStream {
         if self.cfg.int.rt.as_ref().is_some() {
             return TokenStream::new();
         }
-        let ty = &self.ty;
         let vl = &self.vl;
-        let delegates = self.enum_site().delegates();
+        let iterator_konst = &self.konst.iterator;
+        let known = known();
 
         return quote! {
-            impl #ty {
-                #delegates
+            #[inline(always)]
+            pub #iterator_konst fn iter(
+            ) -> impl ::core::iter::Iterator<Item = Self> {
+                return __IterItems { index: 0 };
+            }
 
-                #[inline(always)]
-                pub fn iter_defined_names(
-                ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, #vl)> {
-                    return #vl::iter_defined_names();
-                }
+            #[inline(always)]
+            pub #iterator_konst fn iter_values(
+            ) -> impl ::core::iter::Iterator<Item = #vl> {
+                return __IterValues {
+                    source: #known,
+                    remaining: #known,
+                    index: 0,
+                };
+            }
+
+            #[inline(always)]
+            pub fn iter_defined_names(
+            ) -> impl ::core::iter::Iterator<Item = (&'static ::core::primitive::str, #vl)> {
+                return #vl::iter_defined_names();
             }
         };
     }
@@ -1375,35 +1341,66 @@ impl Maker {
         };
     }
 
-    /// `name`, `items`, `from_name`, and `raw`: the inline enum's functions
-    /// and the runtime's `FlagEnum` items, with `visibility`, their
-    /// constness, and `must_use`.
+    /// The required `FlagEnum` items. With stable const, the trait calls
+    /// the inherent accessors instead of repeating the variant tables;
+    /// `from_name` (a string match) lives only on the trait.
     fn ty_required(
         &self,
-        visibility: Option<TokenStream>,
-        konst: Option<&TokenStream>,
-        from_konst: Option<&TokenStream>,
-        must_use: Option<TokenStream>,
+        inherent: bool,
     ) -> TokenStream {
         let ty = &self.ty;
         let el = &self.el;
+        let visibility = inherent.then(|| quote! { pub });
+        let must_use = inherent.then(|| quote! { #[must_use] });
+        let konst = self.konst.value.as_ref().filter(|_| inherent);
+        let from_name = (!inherent || self.cfg.int.rt.is_none()).then(|| {
+            let from_konst =
+                self.konst.conversion.as_ref().filter(|_| inherent);
+            let arms = self.items.iter().map(|it| {
+                let name = it.unraw().to_string();
+                return quote! {
+                    #name => ::core::option::Option::Some(#ty::#it),
+                };
+            });
+            return quote! {
+                #must_use
+                #[inline(always)]
+                #visibility #from_konst fn from_name(
+                    __name: &::core::primitive::str,
+                ) -> ::core::option::Option<Self> {
+                    return match __name {
+                        #(#arms)*
+                        _ => ::core::option::Option::None,
+                    };
+                }
+            };
+        });
+        if !inherent && self.inline_values() {
+            return quote! {
+                #[inline(always)]
+                fn name(self) -> &'static ::core::primitive::str {
+                    return Self::name(self);
+                }
+
+                #[inline(always)]
+                fn items() -> &'static [Self] {
+                    return Self::items();
+                }
+
+                #from_name
+
+                #[inline(always)]
+                fn raw(self) -> #el {
+                    return Self::raw(self);
+                }
+            };
+        }
         let name_arms = self
             .items
             .iter()
             .map(|it| {
                 let name = it.unraw().to_string();
                 return quote! { #ty::#it => #name, };
-            })
-            .vec();
-
-        let from_name_arms = self
-            .items
-            .iter()
-            .map(|it| {
-                let name = it.unraw().to_string();
-                return quote! {
-                    #name => ::core::option::Option::Some(#ty::#it),
-                };
             })
             .vec();
 
@@ -1426,17 +1423,7 @@ impl Maker {
                 return ITEMS;
             }
 
-            #must_use
-            #[inline(always)]
-            #visibility #from_konst fn from_name(
-                __name: &::core::primitive::str,
-            ) -> ::core::option::Option<Self> {
-                return match __name {
-                    #(#from_name_arms)*
-
-                    _ => ::core::option::Option::None,
-                };
-            }
+            #from_name
 
             #must_use
             #[inline(always)]
@@ -1455,23 +1442,18 @@ impl Maker {
     }
 
     fn ekran_ty_impl(&self) -> TokenStream {
-        if self.cfg.int.rt.as_ref().is_some() {
+        if !self.inline_values() {
             return TokenStream::new();
         }
         let ty = &self.ty;
         let vl = &self.vl;
         let konst = &self.konst.value;
-        let iterator_konst = &self.konst.iterator;
         let track_caller = self.track_retain();
-        let known = known();
-        let required = self.ty_required(
-            Some(quote! { pub }),
-            konst.as_ref(),
-            self.konst.conversion.as_ref(),
-            Some(quote! { #[must_use] }),
-        );
+        let required = self.ty_required(true);
+        let iterators = self.ty_iterators();
         let site = self.enum_site();
         let (all, inserted) = (site.all(), site.inserted());
+        let delegates = site.delegates();
 
         return quote! {
             impl #ty {
@@ -1486,23 +1468,11 @@ impl Maker {
 
                 #all
 
-                #[inline(always)]
-                pub #iterator_konst fn iter(
-                ) -> impl ::core::iter::Iterator<Item = Self> {
-                    return __IterItems { index: 0 };
-                }
-
-                #[inline(always)]
-                pub #iterator_konst fn iter_values(
-                ) -> impl ::core::iter::Iterator<Item = #vl> {
-                    return __IterValues {
-                        source: #known,
-                        remaining: #known,
-                        index: 0,
-                    };
-                }
+                #iterators
 
                 #inserted
+
+                #delegates
             }
         };
     }
@@ -1574,7 +1544,7 @@ impl Maker {
         let symbol = op.token();
         // The value type's shift can panic by itself: rustc checks the
         // amount.
-        let arithmetic = self.cfg.int.profile.arithmetic();
+        let arithmetic = self.cfg.int.overlay.arithmetic();
         let panics = self.cfg.int.validation.has_validation()
             || integral::compute::arithmetic_panics(arithmetic, op);
         let FnAttrs { track_caller, .. } =
@@ -1814,7 +1784,7 @@ impl Maker {
             "FlagSetNonConst",
         ]
         .map(|it| rt.item(it));
-        let required = self.ty_required(None, None, None, None);
+        let required = self.ty_required(false);
         let failures = ENUM_FAILURES.iter().map(|it| {
             let name = format_ident!("{}", it.name);
             let message = self.enum_messages.panic(it.failure);
@@ -1849,15 +1819,18 @@ impl Maker {
         else {
             return TokenStream::new();
         };
-        let traits = [
-            "FlagEnum",
-            "FlagEnumNonConst",
-            "FlagSet",
-            "FlagSetNonConst",
-        ]
-        .map(|it| rt.item(it));
+        let inline = self.inline_values();
+        let flag_enum = (!inline || self.value_text.from_str).then(|| {
+            let path = rt.item("FlagEnum");
+            return quote! { use #path as _; };
+        });
+        let flag_set = (!inline).then(|| {
+            let path = rt.item("FlagSet");
+            return quote! { use #path as _; };
+        });
         return quote! {
-            #(use #traits as _;)*
+            #flag_enum
+            #flag_set
         };
     }
 
@@ -1900,7 +1873,7 @@ impl Maker {
         .tokens;
     }
 
-    /// The root protocol under `with = rt`: the runtime's traits for the
+    /// The root protocol under `rt`: the runtime's traits for the
     /// value type, under the root's own token, apart from the value type's
     /// (ADR 0038).
     fn root_runtime(&self) -> Option<RuntimeProtocol> {
@@ -2125,7 +2098,7 @@ impl Cfg {
 }
 
 /// The nested `integral = [..]` configuration (also `[]` when absent): the
-/// default profile, resolved, without `produce`,
+/// default overlay, resolved, without `produce`,
 /// `storage = narrow | pattern`, `Neg`, `+ - * / %`, or the conversions to
 /// `f32` and `f64`. `Maker::ekran` rejects a domain that excludes zero once
 /// the domain is resolved.
@@ -2137,19 +2110,10 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
             .my_span()
             .fail("bitflag integral configuration does not support produce");
     }
-    if !int.profile.is_default() {
+    if !int.overlay.is_default() {
         return content.span().fail(
-            "bitflag integral configuration only supports the default profile",
+            "bitflag integral configuration only supports the default overlay",
         );
-    }
-    for flag in [
-        IntegralFlag::Clone,
-        IntegralFlag::Copy,
-    ] {
-        if let Some((_, span)) = int.explicit_flag(flag) {
-            return span
-                .fail("bitflag value types are always `Clone` and `Copy`");
-        }
     }
     int.resolve()?;
     match int.wide.storage {
@@ -2168,7 +2132,7 @@ fn parse_integral(content: ParseStream) -> syn::Result<integral::cfg::Cfg> {
         }
         _ => {}
     }
-    if let Some((true, span)) = int.explicit_flag(IntegralFlag::Rt) {
+    if let Some((_, span)) = int.explicit_flag(IntegralFlag::Rt) {
         return span
             .fail("`rt` belongs on the bitflag root, not in integral = [..]");
     }
@@ -2245,8 +2209,6 @@ pub(crate) enum BitflagName {
     Value,
     /// `{Enum}Items`: the enum's carrier, beside it (ADR 0026).
     Items,
-    /// `__TYPEKIN`: the enum's handle.
-    Handle,
 }
 
 impl NameKey for BitflagName {
@@ -2265,7 +2227,6 @@ impl NameKey for BitflagName {
             }
             Self::Value => format!("{}Value", owner.unraw()),
             Self::Items => items_name(&owner.unraw().to_string()),
-            Self::Handle => HANDLE.to_string(),
         };
     }
 
@@ -2279,8 +2240,7 @@ impl NameKey for BitflagName {
             | Self::BitTrait
             | Self::Conversion
             | Self::Token
-            | Self::Items
-            | Self::Handle => Span::call_site(),
+            | Self::Items => Span::call_site(),
         };
     }
 }
@@ -2305,7 +2265,7 @@ impl Flag for BitFlag {
         FlagRow::on(Self::MakeValue, "make_value"),
         FlagRow::off(Self::Display, "display"),
         FlagRow::off(Self::HumanReadable, "human_readable"),
-        FlagRow::off(Self::Rt, "rt"),
+        FlagRow::on(Self::Rt, "rt"),
     ];
 
     fn index(self) -> u32 {

@@ -15,15 +15,12 @@
 //! The token decides which types a wrapper's protocol accepts, never
 //! whether their published domain may be trusted: a proof over another
 //! type's values (`Within`, `Rescale`, `typekin` friends, packed fields)
-//! skips a check only where that type's handle hands out a
-//! [`proof::Voucher`] of it, which only `unsafe` code can mint; anything
-//! else is validated.
+//! skips a check only where the source vouches for its published domain.
 //!
 //! [`num`] holds the primitives as traits, for runtime code generic over a
-//! wrapper's raw type. [`within`] and [`rescale`] are the `const fn` engines
-//! of `Within` and `Rescale` friends.
+//! wrapper's raw type. [`proof`] holds the shared compile-time engines.
 //!
-//! Bring the traits' methods into scope with `use typekin::rt::prelude::*`.
+//! Bring the traits' methods into scope with `use typekin::prelude::*`.
 //! Named lossless conversions and runtime-backed checked operators use
 //! this prelude, including `into_u64` and `checked_add`. Operators, `raw`
 //! and stable-const bit-part reads such as `byte0` need no import.
@@ -37,8 +34,7 @@
 //! fail or under `checked_all`.
 //!
 //! Everything above needs the `traits` feature (on by default, and what
-//! `typekin`'s `rt` enables). Without it the crate holds only [`proof`],
-//! which every typekin expansion uses, `rt` or not.
+//! `typekin`'s `rt` enables), except for the [`proof`] re-export.
 
 #![no_std]
 #![cfg_attr(
@@ -62,10 +58,8 @@ extern crate std;
 #[cfg(feature = "alloc")]
 extern crate alloc;
 
-pub mod proof;
+pub use typekin_proof as proof;
 
-#[cfg(feature = "traits")]
-mod zz_gen_engines;
 #[cfg(all(feature = "traits", feature = "nightly"))]
 mod zz_gen_nightly;
 #[cfg(all(feature = "traits", feature = "nightly"))]
@@ -75,8 +69,6 @@ mod zz_gen_num_stable;
 #[cfg(all(feature = "traits", not(feature = "nightly")))]
 mod zz_gen_stable;
 
-#[cfg(feature = "traits")]
-pub use zz_gen_engines::*;
 #[cfg(all(feature = "traits", feature = "nightly"))]
 pub use zz_gen_nightly::*;
 #[cfg(all(feature = "traits", not(feature = "nightly")))]

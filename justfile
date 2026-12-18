@@ -61,8 +61,7 @@ test-baseline *what:
 msrv:
   xscript/msrv/check.sh
 
-# A consumer whose graph mixes ordinary `rt` declarations with a library
-# that enables `rt_nightly` (`xscript/compat/mixed.sh`).
+# Two facade versions and all three expansion modes sharing proof domains.
 compat-mixed:
   xscript/compat/mixed.sh {{ nightly }}
 

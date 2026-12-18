@@ -134,7 +134,7 @@ What `refine`'s callbacks change, beside the table above:
 | narrow, U1 hull)           |                                                                                        |
 +----------------------------+----------------------------------------------------------------------------------------+
 | `FIRST`, the domain's      | an error as for root callbacks (ADR 0023): the `counter` overlay cannot find `FIRST`;  |
-| extremes and text          | the domain's `min()`, `max()`, `text()` are `None` (2026-12-17, not yet implemented;   |
+| extremes and text          | the domain's `min()`, `max()`, `text()` are `None` (2026-12-17;   |
 |                            | until then inherent `MIN`/`MAX` needed `without = domain_consts`)                      |
 +----------------------------+----------------------------------------------------------------------------------------+
 | published `Within` items,  | the API validation: the form stays published, and the 8-bit table runs the root's      |

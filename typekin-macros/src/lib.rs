@@ -11,7 +11,7 @@ use syn::{
     ItemTrait,
 };
 
-use crate::integral::profile::ProfileKind;
+use crate::integral::overlay::OverlayKind;
 use crate::zmachinery::zz_hide;
 use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_values::F;
@@ -956,7 +956,7 @@ pub fn circular(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Circular, attr, item);
+    return overlaid_integral(OverlayKind::Circular, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `delta` overlay.
@@ -968,7 +968,7 @@ pub fn delta(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Delta, attr, item);
+    return overlaid_integral(OverlayKind::Delta, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `sequential` overlay.
@@ -980,7 +980,7 @@ pub fn sequential(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Sequential, attr, item);
+    return overlaid_integral(OverlayKind::Sequential, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `wrapping` overlay.
@@ -992,7 +992,7 @@ pub fn wrapping(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Wrapping, attr, item);
+    return overlaid_integral(OverlayKind::Wrapping, attr, item);
 }
 
 /// Generates an integral or float newtype with the fixed `point` overlay.
@@ -1009,7 +1009,7 @@ pub fn point(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Point, attr, item);
+    return overlaid_integral(OverlayKind::Point, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `nominal` overlay: a value
@@ -1039,7 +1039,7 @@ pub fn nominal(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Nominal, attr, item);
+    return overlaid_integral(OverlayKind::Nominal, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `counter` overlay: a value
@@ -1077,7 +1077,7 @@ pub fn counter(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Counter, attr, item);
+    return overlaid_integral(OverlayKind::Counter, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `limit` overlay: a bound that
@@ -1110,7 +1110,7 @@ pub fn limit(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Limit, attr, item);
+    return overlaid_integral(OverlayKind::Limit, attr, item);
 }
 
 /// Generates an integral newtype with the fixed `saturating` overlay: a
@@ -1150,7 +1150,7 @@ pub fn saturating(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    return profiled_integral(ProfileKind::Saturating, attr, item);
+    return overlaid_integral(OverlayKind::Saturating, attr, item);
 }
 
 /// Generates a sealed hierarchy of marker traits and zero-sized leaf structs.
@@ -1734,22 +1734,22 @@ pub fn friends(
     return expand::<friendship::Cfg, Item>(attr, item, friendship::ekran);
 }
 
-fn profiled_integral(
-    profile: ProfileKind,
+fn overlaid_integral(
+    overlay: OverlayKind,
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
     let item = proc_macro2::TokenStream::from(item);
-    let kind = match profile_kind(profile, &item) {
+    let kind = match overlay_kind(overlay, &item) {
         Ok(kind) => kind,
         Err(error) => return error.into_compile_error().into(),
     };
 
     let parser = move |attr: proc_macro2::TokenStream| {
         let parser = |input: syn::parse::ParseStream| {
-            return integral::cfg::Cfg::parse_kind_with_profile(
+            return integral::cfg::Cfg::parse_kind_with_overlay(
                 input,
-                profile,
+                overlay,
                 kind,
             );
         };
@@ -1766,18 +1766,18 @@ fn profiled_integral(
 /// The kind decides friend expansion and flag defaults, so it is read from
 /// the value field before the configuration is parsed. Only `point` accepts
 /// an `f32`/`f64` field.
-fn profile_kind(
-    profile: ProfileKind,
+fn overlay_kind(
+    overlay: OverlayKind,
     item: &proc_macro2::TokenStream,
 ) -> syn::Result<integral::cfg::Kind> {
-    return match (float_field(item), profile) {
+    return match (float_field(item), overlay) {
         (None, _) => Ok(integral::cfg::Kind::Int),
-        (Some(_), ProfileKind::Point) => Ok(integral::cfg::Kind::Float),
-        (Some(span), profile) => Err(syn::Error::new(
+        (Some(_), OverlayKind::Point) => Ok(integral::cfg::Kind::Float),
+        (Some(span), overlay) => Err(syn::Error::new(
             span,
             format!(
-                "the {} profile requires an integer value field",
-                profile.name()
+                "the {} overlay requires an integer value field",
+                overlay.name()
             ),
         )),
     };

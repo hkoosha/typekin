@@ -1,6 +1,8 @@
 //! Per-type literal macros (`Port` → `port!`): constants checked at compile
 //! time. Rejections are covered in `test_compile_fail.rs`.
 
+use typekin::prelude::*;
+
 use crate::fx_lit::net::{
     Offset,
     Port,

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerates `typekin-rt/src/zz_gen_*.rs` from typekin-macros' tables
-# without touching them until the new set is known good.
+# Regenerates typekin-rt's stable and nightly traits and primitive impls
+# from typekin-macros' tables. The proof engines are not generated.
 #
 # The renderer is a test of `typekin-macros`, whose dev-dependency builds
 # `typekin-rt`, so a broken or stale checked-in runtime could keep it from
@@ -34,17 +34,19 @@ target="$root/target/rt-gen"
 mkdir -p "$copy"
 tar -C "$root" --exclude=./target --exclude=./.git --exclude=./arena -cf - . |
     tar -C "$copy" -xf -
-for file in "$copy"/typekin-rt/src/zz_gen_*.rs; do
-    : > "$file"
+modules=(zz_gen_{,num_}{stable,nightly}.rs)
+for module in "${modules[@]}"; do
+    : > "$copy/typekin-rt/src/$module"
 done
+# The facade re-exports the prelude even while the renderer is being built.
+echo 'pub mod prelude {}' > "$copy/typekin-rt/src/zz_gen_stable.rs"
 
 TYPEKIN_RT_STAGE="$stage" CARGO_TARGET_DIR="$target" \
     cargo "+$nightly" test --locked --manifest-path "$copy/Cargo.toml" \
     -p typekin-macros --lib ztests::unit::t_rt_gen::tests::runtime_
 
-staged=("$stage"/zz_gen_*.rs)
-for file in "${staged[@]}"; do
-    cp "$file" "$copy/typekin-rt/src/$(basename "$file")"
+for module in "${modules[@]}"; do
+    cp "$stage/$module" "$copy/typekin-rt/src/$module"
 done
 
 CARGO_TARGET_DIR="$target" cargo +stable check --locked \
@@ -60,8 +62,9 @@ CARGO_TARGET_DIR="$target" cargo "+$nightly" test --locked \
 exec 9>"$root/target/rt-gen.lock"
 flock 9
 changed=0
-for file in "${staged[@]}"; do
-    live="$root/typekin-rt/src/$(basename "$file")"
+for module in "${modules[@]}"; do
+    file="$stage/$module"
+    live="$root/typekin-rt/src/$module"
     if ! cmp -s "$file" "$live"; then
         cp "$file" "$live.rt-gen"
         mv "$live.rt-gen" "$live"

@@ -1,7 +1,7 @@
 # ADR 0025: `typekin` friends and `via`
 
 - Status: Accepted (implemented); the 2026-12-17 revision (sources read through `IntKin`/`FloatKin`/`TextKin`, float
-  friends): Accepted (not yet implemented)
+  friends): Accepted (implemented)
 - Date: 2026-11-28 (revised 2026-12-10; 2026-12-14: implied checks skipped only for vouched sources; 2026-12-17: sources
   read through the `typekin-proof` traits, trust from the domain, float `typekin` friends)
 - Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend::typekin`, `Friend::via`, `Friend::domain_source`,
@@ -165,7 +165,7 @@ where its values are checked, by the typekin type's own validation.
   - `via` the friend itself: "the friend converts into itself; remove `via`";
   - `via` the target (`Self` or its own name): "a type is always within itself; `via` must name another type" and, for a
     `typekin` friend, "a type always admits its own values; `via` must name another type";
-  - floats, text, and standalone `friends` ("`via` friends need an integer target"), and the bitflag root ("bitflag root
+  - text and standalone `friends` ("`via` friends need an integer or float target"), and the bitflag root ("bitflag root
     friends do not construct; declare a `via` friend in `integral = [friend = ...]`"). Bitflag value types take `via` in
     their nested `integral = [..]`, as they take `Within`.
 

@@ -1,7 +1,7 @@
 # ADR 0022: Function groups and opt-outs
 
 - Status: Accepted (implemented); the 2026-12-17 revisions (the `rt` flag on by default; integral and float `Copy` and
-  `Clone` always typekin's): Accepted (not yet implemented)
+  `Clone` always typekin's): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `rt` flag on by default, ADR 0041; overlays' settings instead of
   preset flags; the integral and float `copy` and `clone` flags removed, ADR 0019)
 - Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagSettings::parse`),
@@ -34,7 +34,7 @@ expresses something an overlay does not.
   turns off (the list and what each impl does: ADR 0019). A trait flag holds the trait's inherent functions: `into` is
   `From<Self> for P` and every `into_*`, `try_into` is `TryFrom<Self> for P` and every `try_into_*` (ADR 0018).
 
-- **The `rt` flag is on by default** (revised 2026-12-17, not yet implemented; ADR 0041). Like the derives, it is a flag
+- **The `rt` flag is on by default** (revised 2026-12-17; ADR 0041). Like the derives, it is a flag
   `without` turns off: `without = rt` selects the self-sufficient expansion, and `with = rt` states the default. It
   moves groups, never removes them: a group the runtime provides keeps its flag, and a runtime trait brings all its
   methods (ADR 0038). Before the revision `rt` was off by default and `with = rt` opted in.

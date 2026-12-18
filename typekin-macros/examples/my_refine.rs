@@ -3,6 +3,8 @@
 //! targets, `into_*` conversions, `prove`, and the "Cannot fail validation"
 //! doc lines follow `domain`, so narrowing `refine` never breaks them.
 
+use typekin::prelude::*;
+
 // `refine = 50..=150` would not compile:
 // error: `refine` is not within `domain`: 101 is outside `..=100`
 #[typekin::integral(domain = ..=100, refine = ..=63, with = human_readable)]
@@ -16,12 +18,11 @@ pub struct Level(u16);
 
 // A `valid` callback in `refine` narrows what the type accepts, not what it
 // publishes: unlike a root `valid`, it leaves `Within` targets the form of
-// `2..=100`. `MIN` and `MAX` cannot be found through a callback.
+// `2..=100`. The callback prevents computing the domain's extremes.
 #[typekin::integral(
     with = human_readable,
     domain = 2..=100,
     refine = [valid = is_prime],
-    without = domain_consts,
 )]
 pub struct Prime(u8);
 // The `refine` set may reach outside `domain` where its callbacks reject
@@ -33,7 +34,6 @@ pub struct Prime(u8);
     with = human_readable,
     domain = 2..=100,
     refine = [domain = ..=50, valid = is_prime],
-    without = domain_consts,
 )]
 pub struct SmallPrime(u8);
 

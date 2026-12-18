@@ -22,7 +22,7 @@ pub(crate) struct Level(u16);
 #[typekin::integral(domain = -100..=100, with = rt)]
 pub(crate) struct Offset(i16);
 
-/// The `wrapping` profile: the runtime's `Wrapping` arithmetic.
+/// The `wrapping` overlay: the runtime's `Wrapping` arithmetic.
 #[typekin::wrapping(with = rt)]
 pub(crate) struct Ring(u8);
 
@@ -43,13 +43,13 @@ pub(crate) struct Clamp(u8);
 pub(crate) struct Share(f64);
 
 /// Under `checked`, operators report through the runtime's `Reports`.
-#[typekin::integral(domain = 1..=100, profile = checked, with = rt)]
+#[typekin::integral(domain = 1..=100, overlay = checked, with = rt)]
 pub(crate) struct Gauge(u8);
 
 /// The same with a named error.
 #[typekin::integral(
     domain = 1..=100,
-    profile = checked,
+    overlay = checked,
     error = MeterError,
     with = rt,
 )]

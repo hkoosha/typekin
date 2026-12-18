@@ -112,16 +112,16 @@ pub(crate) const REJECTED: bool = StaticTag::try_make("FTP").is_err();
 pub(crate) const BLANK: StaticNote = StaticNote::EMPTY;
 
 /// The runtime's traits over each owner.
-#[typekin::text(len = 1..=8, with = rt)]
+#[typekin::text(len = 1..=8)]
 pub(crate) struct RtString(String);
 
-#[typekin::text(len = 1..=8, with = rt)]
+#[typekin::text(len = 1..=8)]
 pub(crate) struct RtBox(Box<str>);
 
-#[typekin::text(len = 1..=8, with = rt)]
+#[typekin::text(len = 1..=8)]
 pub(crate) struct RtArc(Arc<str>);
 
-#[typekin::text(len = 1..=8, with = rt)]
+#[typekin::text(len = 1..=8)]
 pub(crate) struct RtStatic(&'static str);
 
 /// The length of any text, through the runtime's `Text` alone.
@@ -131,16 +131,22 @@ pub(crate) fn rt_length<T: typekin::rt::Text>(it: &T) -> usize {
 
 /// `konst = nightly` over each owner: what the owner can make `const` is,
 /// the rest silently is not.
-#[typekin::text(len = ..=8, konst = nightly, friend = typekin _(StaticTag) -> Make)]
+#[typekin::text(
+    len = ..=8,
+    konst = nightly,
+    without = rt,
+    friend = typekin _(StaticTag) -> Make,
+)]
 #[derive(Default)]
 pub(crate) struct NightlyBox(Box<str>);
 
-#[typekin::text(len = 1..=8, konst = nightly, with = serde)]
+#[typekin::text(len = 1..=8, konst = nightly, with = serde, without = rt)]
 pub(crate) struct NightlyArc(Arc<str>);
 
 #[typekin::text(
     len = ..=8,
     konst = nightly,
+    without = rt,
     friend = typekin _(StaticTag) -> Make,
 )]
 #[derive(Default)]

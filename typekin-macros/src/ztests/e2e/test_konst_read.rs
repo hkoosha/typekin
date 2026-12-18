@@ -15,7 +15,7 @@ mod const_reads {
     }
 
     #[test]
-    fn fixed_profile_reads_are_const() {
+    fn fixed_overlay_reads_are_const() {
         const fn reads(step: Step) -> u32 {
             return step.raw().unsigned_abs() + step.count_ones();
         }
@@ -66,7 +66,7 @@ mod runtime_validation {
     }
 
     #[test]
-    fn fixed_profile_try_make_runs_the_callback() {
+    fn fixed_overlay_try_make_runs_the_callback() {
         let odd = -3;
         assert!(Step::try_make(odd).is_err(), "{odd}");
     }

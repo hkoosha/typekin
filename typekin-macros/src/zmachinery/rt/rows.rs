@@ -43,7 +43,7 @@ pub(crate) struct MathOps {
 
 impl MathOps {
     /// Short spellings for common selections. Match the actual routes,
-    /// not the profile: proofs and disabled operators can change them.
+    /// not the overlay: proofs and disabled operators can change them.
     pub(crate) const ALIASES: &[(&str, Self)] = &{
         let mut shifts = Self {
             unary: false,

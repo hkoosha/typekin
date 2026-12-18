@@ -1,6 +1,8 @@
 //! Limits are compared and converted, never computed: no operator can leave
 //! the domain at run time.
 
+use typekin::prelude::*;
+
 #[typekin::limit(domain = 1..=65535, with = [primitive_left, human_readable])]
 struct ReplyPayloadLimit(usize);
 
@@ -16,7 +18,10 @@ fn main() {
     assert_eq!(ReplyPayloadLimit::try_make(65535 * 2), Err(131070));
 
     // The domain as constants: no restated range in messages or defaults.
-    assert_eq!(ReplyPayloadLimit::MAX, limit);
-    assert_eq!(ReplyPayloadLimit::MIN.raw(), 1);
-    println!("payload limit in {}", ReplyPayloadLimit::DOMAIN);
+    assert_eq!(ReplyPayloadLimit::DOMAIN.max().unwrap(), limit);
+    assert_eq!(ReplyPayloadLimit::DOMAIN.min().unwrap().raw(), 1);
+    println!(
+        "payload limit in {}",
+        ReplyPayloadLimit::DOMAIN.text().unwrap()
+    );
 }

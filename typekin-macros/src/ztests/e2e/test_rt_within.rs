@@ -1,8 +1,10 @@
+use typekin::prelude::*;
+use typekin::rt::Typekin;
+
 use crate::fx_rt_within::*;
 use crate::*;
 
-/// `Within` friends across `rt` and inline types: the published constants
-/// keep their format, so either side can be either.
+/// `Within` friends across `rt` and inline types share `IntKin` domains.
 #[cfg(test)]
 mod within {
     use super::*;
@@ -12,7 +14,8 @@ mod within {
         for raw in 0..=100u8 {
             let percent = Percent::try_make(raw).unwrap();
 
-            assert_eq!(RtByte::of(percent).raw(), u16::from(raw), "{raw}");
+            let byte = RtByte::of(percent);
+            assert_eq!(Typekin::raw(byte), u16::from(raw), "{raw}");
         }
     }
 
@@ -65,7 +68,8 @@ mod rescale {
         for raw in 0..=200u8 {
             let level = Level::try_make(raw).unwrap();
 
-            assert_eq!(RtHalf::rescale(level).raw(), halved(raw), "{raw}");
+            let half = RtHalf::rescale(level);
+            assert_eq!(Typekin::raw(half), halved(raw), "{raw}");
         }
     }
 
@@ -105,7 +109,7 @@ mod unvouched {
 
     #[test]
     #[should_panic(expected = "RtPresent: value not in 1..=100")]
-    fn rt_within_validates_a_lying_look_alike() {
+    fn rt_within_ignores_a_look_alikes_inherent_domain() {
         let lying = crate::fx_within::LookAlike(0);
 
         let _ = RtPresent::of(lying);

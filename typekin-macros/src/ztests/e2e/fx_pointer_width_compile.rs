@@ -38,7 +38,7 @@ pub(crate) const ACCEPTED: Fixture = Fixture {
         include_str!("machinery/absent.rs"),
         "\nextern crate alloc;\n",
     ),
-    features: &[],
+    features: &["rt"],
     dependencies: "",
 };
 
@@ -104,6 +104,7 @@ pub(crate) static RT_ACCEPTED_CHECKED: LazyLock<Checked> =
 pub(crate) const RT_USIZE_AT_32_BITS: Case = Case {
     name: "wasm32_rt_conversions_and_defaults_follow_the_pointer_width",
     source: r#"
+use typekin::proof::IntKin;
 use typekin::rt::prelude::*;
 
 #[typekin::integral(konst = nightly, with = rt)]
@@ -111,6 +112,12 @@ struct Wide(u64);
 
 #[typekin::integral(konst = nightly, with = rt)]
 struct Size(usize);
+
+#[typekin::integral(domain = 1..=4_294_967_296, konst = nightly, with = rt)]
+struct Capacity(usize);
+
+const _: () = assert!(Capacity::DOMAIN.min().unwrap().raw() == 1);
+const _: () = assert!(Capacity::DOMAIN.max().unwrap().raw() == usize::MAX);
 
 const fn wide(raw: u64) -> Wide {
     return match Wide::try_make(raw) {
@@ -159,8 +166,8 @@ struct SignedWord(i32);
 #[typekin::limit(domain = ..=2_147_483_647, konst = nightly, with = rt)]
 struct Index(u64);
 
-const _: () = assert!(Index::MAX.into_isize() == isize::MAX);
-const _: () = assert!(Index::MAX.into_usize() == i32::MAX as usize);
+const _: () = assert!(<Index as typekin::proof::IntKin>::DOMAIN.max().unwrap().into_isize() == isize::MAX);
+const _: () = assert!(<Index as typekin::proof::IntKin>::DOMAIN.max().unwrap().into_usize() == i32::MAX as usize);
 
 fn no_lossless_isize() {
     assert_no_method!(Word, into_isize);
@@ -416,9 +423,10 @@ pub struct Long(&'static str);
 
 const _: () = assert!(Short::try_make("text").is_ok());
 const _: () = assert!(Long::try_make("text").is_err());
-const _: () = assert!(Short::__TYPEKIN.text_length().1 == 4_294_967_297);
-const _: () = assert!(Long::__TYPEKIN.text_length().0 == 4_294_967_296);
-const _: () = assert!(Plain::__TYPEKIN.text_length().1 == u32::MAX as u64);
+use typekin::proof::TextKin;
+const _: () = assert!(Short::DOMAIN.length().1 == 4_294_967_297);
+const _: () = assert!(Long::DOMAIN.length().0 == 4_294_967_296);
+const _: () = assert!(Plain::DOMAIN.length().1 == u32::MAX as u64);
 
 pub fn short(plain: Plain) -> Short {
     return Short::of(plain);
@@ -427,15 +435,14 @@ pub fn short(plain: Plain) -> Short {
 };
 
 // -------------------------------------------------------------------------
-// Rejected: `of` is bounded by the private `Make` protocol, which no
-// assertion in the accepted crate can name.
+// The runtime grant requires the wrapper's private token.
 
 pub(crate) const REJECTED: Fixture = Fixture {
     name: "wasm32_rejected",
     toolchain: Toolchain::Nightly,
     target: Some(TARGET),
     header: "#![no_std]",
-    features: &[],
+    features: &["rt"],
     dependencies: "",
 };
 
@@ -452,7 +459,7 @@ pub(crate) static REJECTED_CHECKED: LazyLock<Checked> = LazyLock::new(|| {
 
 pub(crate) const U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_u64_is_not_an_automatic_usize_make_friend",
-    expected: "the trait `__pointer::_::Make` is not implemented for `u64`",
+    expected: "the trait bound `__pointer::Pointer: Grant<(__pointer::_::Token, u64)>` is not satisfied",
     source: r#"
 #[typekin::integral(konst = none)]
 struct Pointer(usize);
@@ -465,7 +472,7 @@ fn invalid() {
 
 pub(crate) const BITFLAG_U64_NOT_AUTOMATIC_FRIEND: Rejection = Rejection {
     name: "wasm32_bitflag_nested_usize_has_no_automatic_u64_friend",
-    expected: "the trait `__flag::_::Make` is not implemented for `u64`",
+    expected: "the trait bound `FlagValue: Grant<(__flag::_::Token, u64)>` is not satisfied",
     source: r#"
 #[typekin::bitflag(repr = usize, konst = none)]
 enum Flag {

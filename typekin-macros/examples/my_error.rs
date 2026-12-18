@@ -5,6 +5,8 @@
 
 use std::fmt;
 
+use typekin::prelude::*;
+
 fn is_slug(value: &str) -> bool {
     return !value.is_empty()
         && value
@@ -49,7 +51,7 @@ pub struct RetryLimit(u8);
 #[typekin::integral(
     with = human_readable,
     konst = none,
-    profile = checked,
+    overlay = checked,
     domain = ..=1000,
     error = GaugeError,
 )]
@@ -95,7 +97,7 @@ fn main() {
         "IntervalMs: text not a u32 or value not in 200..=60000",
     );
 
-    // Under the `checked` profile, a missing result is `Arithmetic`.
+    // Under the `checked` overlay, a missing result is `Arithmetic`.
     let full = Gauge::try_make(1000).unwrap();
     assert_eq!((full + full).err(), Some(GaugeError::Invalid(2000)));
     let quotient = full / Gauge::try_make(0).unwrap();

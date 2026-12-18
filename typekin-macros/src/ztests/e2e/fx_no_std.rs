@@ -2,6 +2,59 @@ use std::sync::LazyLock;
 
 use crate::*;
 
+/// An independent Cargo graph: no other consumer can enable the runtime.
+pub(crate) fn inline_crate() -> std::path::PathBuf {
+    return write_crate("no_std_inline", &[], "", INLINE);
+}
+
+const INLINE: &str = r#"
+#![no_std]
+extern crate alloc;
+
+use typekin::prelude::*;
+
+#[typekin::integral(without = rt, domain = ..=127, prove = bitand)]
+pub struct Code(u8);
+
+#[typekin::integral(without = rt, domain = ..=255, friend = _(Code) -> Within)]
+pub struct Byte(u16);
+
+#[typekin::integral(without = rt, domain = ..=100, friend = _(Code) -> Rescale)]
+pub struct Share(u16);
+
+#[typekin::integral(without = rt, domain = 1..=127, friend = typekin _(Code) -> Make)]
+pub struct Positive(u8);
+
+#[typekin::float(without = rt, domain = 0.0..=127.0, friend = _(Code) -> Within)]
+pub struct Amount(f32);
+
+#[typekin::bitflag(without = rt, repr = u8)]
+pub enum Mode { Ready = 1 }
+
+#[typekin::packed(without = rt, repr = u16)]
+pub struct Header {
+    #[bits(0..7)]
+    pub code: Code,
+    #[bits(8..16)]
+    pub mode: ModeValue,
+}
+
+#[typekin::text(without = rt, std = false, len = 1..=5)]
+pub struct Tag(&'static str);
+
+#[typekin::text(without = rt, std = false, len = 1.., friend = typekin _(Tag) -> Make)]
+pub struct Label(&'static str);
+
+const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 127);
+const _: () = assert!(Tag::DOMAIN.length().1 == 5);
+const _: () = assert!(Amount::DOMAIN.min().unwrap().raw() == 0.0);
+
+pub fn convert(h: Header) -> (Byte, Share, Positive, Amount, Label) {
+    let code = h.code() & code!(63);
+    (Byte::of(code), Share::rescale(code), Positive::of(code), Amount::of(code), Label::of(tag!("tag")))
+}
+"#;
+
 // -------------------------------------------------------------------------
 // core only
 
@@ -13,7 +66,7 @@ pub(crate) const CORE: Fixture = Fixture {
 #![no_std]
 #![feature(core_float_math)]
 ",
-    features: &[],
+    features: &["rt_nightly"],
     dependencies: "",
 };
 
@@ -99,11 +152,12 @@ pub fn elapsed(start: Instant, end: Instant) -> Instant {
 pub(crate) const NIGHTLY_MATH_FLOAT: Case = Case {
     name: "nightly_math_float_compiles_for_a_no_std_consumer",
     source: r#"
+use typekin::prelude::*;
+
 #[typekin::float(
     konst = none,
     with = nightly,
     domain = floor in {0.0},
-    without = domain_consts,
 )]
 pub struct Fraction(f64);
 
@@ -127,7 +181,7 @@ pub(crate) const ERROR_TYPES: Case = Case {
 #[typekin::integral(domain = 1..=9, error = DigitError)]
 pub struct Digit(u8);
 
-#[typekin::integral(konst = none, profile = checked, error = CountError)]
+#[typekin::integral(konst = none, overlay = checked, error = CountError)]
 pub struct Count(u32);
 
 #[typekin::bitflag(repr = u8, integral = [domain = ..=3, error = PermError])]
@@ -409,7 +463,10 @@ pub(crate) const SERDE: Fixture = Fixture {
 
 extern crate alloc;
 ",
-    features: &[],
+    features: &[
+        "rt_alloc",
+        "rt_serde",
+    ],
     dependencies: r#"serde = { version = "1", default-features = false, features = ["alloc"] }"#,
 };
 
@@ -461,8 +518,10 @@ pub(crate) const STABLE: Fixture = Fixture {
 pub(crate) const GENERIC: Case = Case {
     name: "generic_integrals_compile_in_no_std_on_stable",
     source: r#"
+use typekin::prelude::*;
+
 #[typekin::integral(
-    profile = wrapping {},
+    overlay = wrapping {},
     with = serde,
 )]
 pub struct Stored<'de, T: ?Sized, const SPACE: u8>(u32);
@@ -523,8 +582,8 @@ pub fn carry<T: UnsignedIntNonConst>(it: T) -> (T, bool) {
 };
 
 /// The integer wrapper traits on stable, in a `no_std` crate: the forwards,
-/// the conversions, the counter, and the proof engines come from the
-/// runtime.
+/// the conversions, and the counter use the runtime, the proofs use
+/// `typekin-proof`.
 pub(crate) const RUNTIME_INT: Case = Case {
     name: "runtime_integer_traits_compile_in_no_std_on_stable",
     source: r#"

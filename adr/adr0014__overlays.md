@@ -1,7 +1,7 @@
 # ADR 0014: Integral overlays
 
 - Status: Accepted (partly implemented: the runtime aspects of ADR 0038 are not); the 2026-12-17 revisions (the `rt`
-  flag on by default; overlays, which renamed profiles and gave them layer semantics): Accepted (not yet implemented)
+  flag on by default; overlays, which renamed profiles and gave them layer semantics): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `rt` flag on by default, ADR 0041; 2026-12-17: profiles renamed
   overlays, each overlay a layer with a say per setting)
 - Related: `typekin-macros/src/integral/overlay.rs` (`Arithmetic`, `OverlaySpec`, `OverlaySpec::primitive`,

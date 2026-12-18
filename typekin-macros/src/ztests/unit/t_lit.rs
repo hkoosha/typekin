@@ -40,6 +40,7 @@ mod tests {
             visibility,
             &LitCfg::default(),
             &messages,
+            crate::zmachinery::rt::base::Rt::proof(None, "IntKin"),
         );
     }
 
@@ -199,19 +200,6 @@ mod tests {
         let definition = definition_of(source);
 
         assert!(!definition.contains("unsafe"), "{source}: {definition}");
-    }
-
-    #[test]
-    fn without_lit_macro_removes_the_guard() {
-        let config = "domain = 1.., without = lit_macro";
-        let expansion = expand(config, "struct Port(u16);");
-        assert!(expansion.is_ok(), "{config}");
-        let expansion = expansion.unwrap();
-
-        assert!(
-            !expansion.contains("const fn lit_"),
-            "{config}: {expansion}"
-        );
     }
 
     #[test]

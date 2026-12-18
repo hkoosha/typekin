@@ -12,10 +12,8 @@
 //! every valid value, a target's only valid ones), so the differential
 //! tests compare forms with `ResolvedDomain::contains` value by value.
 //!
-//! The subset check over two forms lives in `domain::within_const`, which
-//! typekin compiles (primitive sources, decided at expansion) and emits
-//! with its items private (wrapper sources, decided by rustc's const
-//! evaluator; `rt::engines::WITHIN`).
+//! Primitive sources are checked at expansion, wrapper sources during
+//! const evaluation, both by `typekin_proof::within`.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -27,6 +25,11 @@ use proc_macro2::{
     Span,
     TokenStream,
 };
+use typekin_proof::within::{
+    self,
+    Verdict,
+    WITHIN_BUDGET,
+};
 
 use crate::domain::closure::plain_intervals;
 use crate::domain::int::{
@@ -36,13 +39,6 @@ use crate::domain::int::{
     ResolvedDomain,
     eval,
     test_holds,
-};
-use crate::domain::within_const::{
-    WITHIN_BUDGET,
-    WithinPiece,
-    WithinVerdict,
-    within_gcd,
-    within_subset,
 };
 use crate::zmachinery::zz_lib::{
     Named as _,
@@ -218,7 +214,7 @@ impl Form {
     }
 
     /// The pieces as the shared check takes them.
-    pub(crate) fn data(&self) -> Vec<WithinPiece> {
+    pub(crate) fn data(&self) -> Vec<within::Piece> {
         return self
             .pieces
             .iter()
@@ -314,9 +310,9 @@ pub(crate) fn subset(
     source: &Form,
     target: &Form,
     (min, max): (Int, Int),
-) -> WithinVerdict {
+) -> Verdict {
     let value = |it: Int| (it.is_negative(), it.magnitude());
-    return within_subset(
+    return within::subset(
         (source.modulus, &source.data()),
         (target.modulus, &target.data()),
         value(min),
@@ -344,16 +340,16 @@ pub(crate) fn check_refines(
         };
         let bounds = api.subject.bounds_for_pointer_width(width);
         return match subset(refine, domain, bounds) {
-            WithinVerdict::Proven => None,
-            WithinVerdict::Range(negative, magnitude)
-            | WithinVerdict::Domain(negative, magnitude) => {
+            Verdict::Proven => None,
+            Verdict::Range(negative, magnitude)
+            | Verdict::Domain(negative, magnitude) => {
                 let value = Int::from_sign_magnitude(negative, magnitude);
                 Some(format!(
                     "`refine` is not within `domain`: {value} is outside \
                     `{domain_text}`"
                 ))
             }
-            WithinVerdict::Budget(steps) => Some(format!(
+            Verdict::Budget(steps) => Some(format!(
                 "{CANNOT_REFINE}the check needs {steps} steps, above the \
                 subdomain proof budget of {WITHIN_BUDGET}"
             )),
@@ -420,64 +416,6 @@ fn first_failure(verdicts: &[Option<String>; Width::COUNT]) -> Option<String> {
             "{text} at {}-bit pointer width",
             Width::ALL[position]
         )),
-    };
-}
-
-/// The panicking message helpers of generated proofs, beside the shared
-/// check (`WITHIN.inline()`): a static head with a counterexample appended,
-/// an operand pair and its result (`{before}{lhs}{between}{rhs}{after} =
-/// {result}`, the right operand left out where there is none), or a reason
-/// after a head (ADR 0007's `{static}: {context}`).
-pub(crate) fn emit_messages() -> TokenStream {
-    return quote! {
-        const fn within_refute(
-            __head: &::core::primitive::str,
-            __value: WithinValue,
-        ) -> ! {
-            let mut __text = WithinText::new();
-            __text.push(__head);
-            __text.push_value(__value);
-            ::core::panic!("{}", __text.as_str());
-        }
-
-        const fn within_refute_pair(
-            __head: &::core::primitive::str,
-            __shape: (
-                &::core::primitive::str,
-                &::core::primitive::str,
-                &::core::primitive::str,
-            ),
-            __pair: (
-                WithinValue,
-                ::core::option::Option<WithinValue>,
-                WithinValue,
-            ),
-        ) -> ! {
-            let (__before, __between, __after) = __shape;
-            let (__lhs, __rhs, __result) = __pair;
-            let mut __text = WithinText::new();
-            __text.push(__head);
-            __text.push(__before);
-            __text.push_value(__lhs);
-            if let ::core::option::Option::Some(__rhs @ _) = __rhs {
-                __text.push(__between);
-                __text.push_value(__rhs);
-            }
-            __text.push(__after);
-            __text.push(" = ");
-            __text.push_value(__result);
-            ::core::panic!("{}", __text.as_str());
-        }
-
-        const fn within_explain(
-            __head: &::core::primitive::str,
-            __reason: &::core::primitive::str,
-        ) -> ! {
-            let mut __text = WithinText::new();
-            __text.push(__head);
-            __text.push(__reason);
-            ::core::panic!("{}", __text.as_str());
-        }
     };
 }
 
@@ -716,7 +654,7 @@ impl Shape {
         if period > MAX_MODULUS {
             return Err(Opaque::Modulus(period));
         }
-        let divisor = within_gcd(self.period, period);
+        let divisor = within::gcd(self.period, period);
         self.period = self.period / divisor * period;
         if self.period > MAX_MODULUS {
             return Err(Opaque::Modulus(self.period));

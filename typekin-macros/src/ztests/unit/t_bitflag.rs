@@ -10,7 +10,8 @@ mod tests {
     use crate::zmachinery::zz_lib::Konsts;
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
-        let configuration = syn::parse_str::<Cfg>("konst = none, repr = u8")?;
+        let configuration =
+            syn::parse_str::<Cfg>("without = rt, konst = none, repr = u8")?;
         let item = syn::parse_str::<ItemEnum>(source)?;
         return ekran(Box::new(configuration), item);
     }
@@ -38,6 +39,17 @@ mod tests {
             error.span().start().column,
             input.find("human_readable").unwrap()
         );
+    }
+
+    #[test]
+    fn rejects_disabling_the_runtime_only_for_the_value_type() {
+        let input = "repr = u8, integral = [without = rt]";
+        let error = syn::parse_str::<Cfg>(input).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "`rt` belongs on the bitflag root, not in integral = [..]",
+        );
+        assert_eq!(error.span().start().column, input.find("rt").unwrap());
     }
 
     #[test]
@@ -132,30 +144,6 @@ mod tests {
             error.span().start().column,
             it.find("Inspector").unwrap(),
             "{it}",
-        );
-    }
-
-    #[test]
-    fn domain_consts_reject_a_variant_of_the_same_name() {
-        let it = "repr = u8, integral = [domain = ..=3, with = domain_consts]";
-        let source = "enum Level { Low = 1, MAX = 2 }";
-        let configuration = syn::parse_str::<Cfg>(it);
-        assert!(configuration.is_ok(), "{it}");
-        let item = syn::parse_str::<ItemEnum>(source);
-        assert!(item.is_ok(), "{source}");
-        let this = ekran(Box::new(configuration.unwrap()), item.unwrap());
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "`with = domain_consts` generates `LevelValue::MAX`, the name of \
-            this variant's constant; rename the variant or remove \
-            `with = domain_consts`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            source.find("MAX").unwrap(),
-            "{source}",
         );
     }
 
@@ -271,37 +259,17 @@ mod tests {
         assert!(this.is_err(), "{it}");
     }
 
-    fn assert_fixed_value_trait(
-        input: &str,
-        flag: &str,
-    ) {
-        let parsed = syn::parse_str::<Cfg>(input);
-        let error = parsed.unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "bitflag value types are always `Clone` and `Copy`"
-        );
-        assert_eq!(error.span().start().column, input.find(flag).unwrap());
-    }
-
     #[test]
-    fn rejects_disabling_value_copy() {
-        assert_fixed_value_trait("integral = [without = copy]", "copy");
-    }
-
-    #[test]
-    fn rejects_disabling_value_clone() {
-        assert_fixed_value_trait("integral = [without = clone]", "clone");
-    }
-
-    #[test]
-    fn rejects_requesting_value_copy() {
-        assert_fixed_value_trait("integral = [with = copy]", "copy");
-    }
-
-    #[test]
-    fn rejects_requesting_value_clone() {
-        assert_fixed_value_trait("integral = [with = clone]", "clone");
+    fn value_copy_flags_are_unknown() {
+        for (input, at) in [
+            ("integral = [without = clone]", "clone"),
+            ("integral = [with = copy]", "copy"),
+        ] {
+            let parsed = syn::parse_str::<Cfg>(input);
+            let error = parsed.unwrap_err();
+            assert_eq!(error.to_string(), "unknown flag", "{input}");
+            assert_eq!(error.span().start().column, input.find(at).unwrap());
+        }
     }
 
     #[test]
@@ -436,21 +404,27 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_default_profile_in_integral() {
-        let it = "
-            integral = [
-                profile = [
-                    int {},
-                    circular {},
-                ]
-            ]
-        ";
-        let error = syn::parse_str::<Cfg>(it)
-            .expect_err("bitflag values cannot use restricted profiles");
+    fn rejects_non_default_overlay_in_integral() {
+        let it = "integral = [overlay = int]";
+        let parsed = syn::parse_str::<Cfg>(it);
+        let error = parsed.unwrap_err();
 
         assert_eq!(
             error.to_string(),
-            "bitflag integral configuration only supports the default profile",
+            "bitflag integral configuration only supports the default overlay",
+        );
+    }
+
+    #[test]
+    fn rejects_overlay_lists_in_integral() {
+        let input = "integral = [overlay = [int {}, circular {}]]";
+        let parsed = syn::parse_str::<Cfg>(input);
+        let error = parsed.unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "bitflag integral configuration only supports the default overlay",
+            "{input}",
         );
     }
 
@@ -669,7 +643,7 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "`error = PermError` needs something to reject: a `domain`, a \
-            `valid` callback, or the `checked` profile",
+            `valid` callback, or the `checked` overlay",
         );
     }
 
@@ -689,7 +663,7 @@ mod tests {
 
     #[test]
     fn rejects_a_variant_named_like_the_core_bits_bits() {
-        let input = "konst = none, repr = u8";
+        let input = "repr = u8";
         let source = "enum Perm { Read = 1, BITS = 2 }";
         let error = expansion_error(input, source);
 
@@ -704,6 +678,25 @@ mod tests {
             source.find("BITS").unwrap(),
             "{source}",
         );
+    }
+
+    #[test]
+    fn raw_identifier_does_not_hide_a_bits_collision() {
+        let source = "enum Perm { r#BITS = 1 }";
+        let error = expansion_error("repr = u8, with = rt", source);
+
+        assert!(error.to_string().contains("`PermValue::BITS`"));
+        assert_eq!(error.span().start().column, source.find("r#BITS").unwrap());
+    }
+
+    #[test]
+    fn rejects_bits_without_the_runtime_even_with_konst_none() {
+        let input = "repr = u8, without = rt, konst = none";
+        let source = "enum Perm { BITS = 1 }";
+        let error = expansion_error(input, source);
+
+        assert!(error.to_string().contains("`PermValue::BITS`"));
+        assert_eq!(error.span().start().column, source.find("BITS").unwrap());
     }
 
     #[test]
