@@ -188,62 +188,64 @@ mod interval_ms {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<IntervalMs, u32>();
+        typekin::facet::assert_layout::<IntervalMs, u32>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for IntervalMs {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for IntervalMs {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u32)> for IntervalMs {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u32)> for IntervalMs {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<IntervalMs> for IntervalMs {}
-        impl typekin::rt::MathSlots<IntervalMs, Token> for IntervalMs {
-            type Add = typekin::rt::Override;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::Override;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<IntervalMs, Token> for IntervalMs {
+            type Add = typekin::facet::Override;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::Override;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<IntervalMs> for u32 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for IntervalMs
+        impl<T> typekin::facet::MathSlots<T, Token> for IntervalMs
         where
-            T: typekin::rt::Math<IntervalMs, Token>,
+            T: typekin::facet::Math<IntervalMs, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<IntervalMs> for IntervalMs {}
-        impl typekin::rt::BitSlots<IntervalMs, Token> for IntervalMs {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<IntervalMs, Token> for IntervalMs {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<IntervalMs> for u32 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for IntervalMs
+        impl<T> typekin::facet::BitSlots<T, Token> for IntervalMs
         where
-            T: typekin::rt::Bit<IntervalMs, Token>,
+            T: typekin::facet::Bit<IntervalMs, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl IntervalMs {
             pub const BITS: u32 = u32::BITS;
@@ -789,17 +791,19 @@ mod interval_ms {
             #[track_caller]
             pub fn of<T>(it: T) -> IntervalMs
             where
-                T: typekin::rt::Make<IntervalMs, Token>,
+                T: typekin::facet::Make<IntervalMs, Token>,
             {
-                return <T as typekin::rt::Make<IntervalMs, Token>>::make(it);
+                return <T as typekin::facet::Make<IntervalMs, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<IntervalMs, IntervalMsError>
             where
-                T: typekin::rt::TryMake<IntervalMs, Token>,
+                T: typekin::facet::TryMake<IntervalMs, Token>,
             {
-                return<T as typekin::rt::TryMake<IntervalMs, Token> > ::try_make(it);
+                return<T as typekin::facet::TryMake<IntervalMs, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -1311,28 +1315,28 @@ mod interval_ms {
             type Error = ();
             #[inline(always)]
             fn try_from(value: IntervalMs) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<IntervalMs> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: IntervalMs) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<IntervalMs> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: IntervalMs) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<IntervalMs> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: IntervalMs) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl core::fmt::Debug for IntervalMs {
@@ -1381,7 +1385,7 @@ mod interval_ms {
                 );
             }
         }
-        impl typekin::rt::AddRhs<IntervalMs, Token> for IntervalMs {
+        impl typekin::facet::AddRhs<IntervalMs, Token> for IntervalMs {
             type Output = IntervalMs;
             #[inline(always)]
             #[track_caller]
@@ -1458,7 +1462,7 @@ mod interval_ms {
                 *self = *self - rhs;
             }
         }
-        impl typekin::rt::MulRhs<IntervalMs, Token> for IntervalMs {
+        impl typekin::facet::MulRhs<IntervalMs, Token> for IntervalMs {
             type Output = IntervalMs;
             #[inline(always)]
             #[track_caller]
@@ -1627,7 +1631,7 @@ mod interval_ms {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for IntervalMs {
@@ -1648,7 +1652,7 @@ mod interval_ms {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for IntervalMs {
@@ -1666,7 +1670,7 @@ mod interval_ms {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for IntervalMs {
@@ -1719,10 +1723,7 @@ mod interval_ms {
                 rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs =
-                    <u32 as typekin::rt::Seal<IntervalMs, Token>>::conversion(
-                        *rhs,
-                    );
+                let rhs =  < u32 as typekin::facet::Seal<IntervalMs, Token> > ::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -1735,16 +1736,13 @@ mod interval_ms {
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for IntervalMs {
+        impl typekin::facet::Typekin for IntervalMs {
             type Raw = u32;
             type Error = IntervalMsError;
-            type Conversions = typekin::rt::conversions::U16;
+            type Conversions = typekin::facet::conversions::U16;
             const FAILURE_VALUE: &'static str =
                 "IntervalMs: value not in 200..=60000";
             const FAILURE_RESULT: &'static str =
@@ -1784,7 +1782,7 @@ mod interval_ms {
                 };
             }
         }
-        impl typekin::rt::TryIntoPrim for IntervalMs {
+        impl typekin::facet::TryIntoPrim for IntervalMs {
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
             fn try_into_usize(self) -> Result<usize, ()> {
@@ -1808,7 +1806,7 @@ mod interval_ms {
                 return Ok(Self::raw(self) as f32);
             }
         }
-        impl typekin::rt::CoreMath for IntervalMs {
+        impl typekin::facet::CoreMath for IntervalMs {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -1833,8 +1831,8 @@ mod interval_ms {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for IntervalMs {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for IntervalMs {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 false,
@@ -1864,13 +1862,13 @@ mod interval_ms {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for IntervalMs {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for IntervalMs {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for IntervalMs {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for IntervalMs {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,
@@ -2082,62 +2080,64 @@ mod retry_limit {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<RetryLimit, u8>();
+        typekin::facet::assert_layout::<RetryLimit, u8>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for RetryLimit {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for RetryLimit {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for RetryLimit {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u8)> for RetryLimit {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<RetryLimit> for RetryLimit {}
-        impl typekin::rt::MathSlots<RetryLimit, Token> for RetryLimit {
-            type Add = typekin::rt::Override;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::Override;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<RetryLimit, Token> for RetryLimit {
+            type Add = typekin::facet::Override;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::Override;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<RetryLimit> for u8 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for RetryLimit
+        impl<T> typekin::facet::MathSlots<T, Token> for RetryLimit
         where
-            T: typekin::rt::Math<RetryLimit, Token>,
+            T: typekin::facet::Math<RetryLimit, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<RetryLimit> for RetryLimit {}
-        impl typekin::rt::BitSlots<RetryLimit, Token> for RetryLimit {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<RetryLimit, Token> for RetryLimit {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<RetryLimit> for u8 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for RetryLimit
+        impl<T> typekin::facet::BitSlots<T, Token> for RetryLimit
         where
-            T: typekin::rt::Bit<RetryLimit, Token>,
+            T: typekin::facet::Bit<RetryLimit, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl RetryLimit {
             pub const BITS: u32 = u8::BITS;
@@ -2677,16 +2677,18 @@ mod retry_limit {
             #[track_caller]
             pub fn of<T>(it: T) -> RetryLimit
             where
-                T: typekin::rt::Make<RetryLimit, Token>,
+                T: typekin::facet::Make<RetryLimit, Token>,
             {
-                return <T as typekin::rt::Make<RetryLimit, Token>>::make(it);
+                return <T as typekin::facet::Make<RetryLimit, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<RetryLimit, RetryLimitError>
             where
-                T: typekin::rt::TryMake<RetryLimit, Token>,
+                T: typekin::facet::TryMake<RetryLimit, Token>,
             {
-                return<T as typekin::rt::TryMake<RetryLimit, Token> > ::try_make(it);
+                return<T as typekin::facet::TryMake<RetryLimit, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -3128,7 +3130,7 @@ mod retry_limit {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl typekin::rt::AddRhs<RetryLimit, Token> for RetryLimit {
+        impl typekin::facet::AddRhs<RetryLimit, Token> for RetryLimit {
             type Output = RetryLimit;
             #[inline(always)]
             #[track_caller]
@@ -3205,7 +3207,7 @@ mod retry_limit {
                 *self = *self - rhs;
             }
         }
-        impl typekin::rt::MulRhs<RetryLimit, Token> for RetryLimit {
+        impl typekin::facet::MulRhs<RetryLimit, Token> for RetryLimit {
             type Output = RetryLimit;
             #[inline(always)]
             #[track_caller]
@@ -3374,7 +3376,7 @@ mod retry_limit {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for RetryLimit {
@@ -3395,7 +3397,7 @@ mod retry_limit {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for RetryLimit {
@@ -3413,7 +3415,7 @@ mod retry_limit {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for RetryLimit {
@@ -3467,7 +3469,7 @@ mod retry_limit {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<RetryLimit, Token>>::conversion(
+                    <u8 as typekin::facet::Seal<RetryLimit, Token>>::conversion(
                         *rhs,
                     );
                 return lhs == rhs;
@@ -3482,16 +3484,13 @@ mod retry_limit {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for RetryLimit {
+        impl typekin::facet::Typekin for RetryLimit {
             type Raw = u8;
             type Error = RetryLimitError;
-            type Conversions = typekin::rt::conversions::All;
+            type Conversions = typekin::facet::conversions::All;
             const FAILURE_VALUE: &'static str = "retry limit not in 1..=10";
             const FAILURE_RESULT: &'static str =
                 "retry limit: operation result not in 1..=10";
@@ -3516,13 +3515,13 @@ mod retry_limit {
                 return self.0 as u8;
             }
         }
-        impl typekin::rt::TryIntoPrim for RetryLimit {
+        impl typekin::facet::TryIntoPrim for RetryLimit {
             #[inline(always)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
         }
-        impl typekin::rt::CoreBits for RetryLimit {
+        impl typekin::facet::CoreBits for RetryLimit {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -3530,7 +3529,7 @@ mod retry_limit {
                 return RetryLimitItems::proven(Self::raw(self).isqrt());
             }
         }
-        impl typekin::rt::CoreMath for RetryLimit {
+        impl typekin::facet::CoreMath for RetryLimit {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -3555,8 +3554,8 @@ mod retry_limit {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for RetryLimit {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for RetryLimit {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 false,
@@ -3586,13 +3585,13 @@ mod retry_limit {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for RetryLimit {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for RetryLimit {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for RetryLimit {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for RetryLimit {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,
@@ -3718,29 +3717,31 @@ mod gauge {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Gauge, u32>();
+        typekin::facet::assert_layout::<Gauge, u32>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Gauge {
-            type Rights = typekin::rt::Rights<true, false, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Gauge {
+            type Rights =
+                typekin::facet::Rights<true, false, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u32)> for Gauge {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u32)> for Gauge {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Gauge> for Gauge {}
         impl MathRhs<Gauge> for u32 {}
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<Gauge> for Gauge {}
@@ -4066,9 +4067,11 @@ mod gauge {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Gauge, GaugeError>
             where
-                T: typekin::rt::TryMake<Gauge, Token>,
+                T: typekin::facet::TryMake<Gauge, Token>,
             {
-                return <T as typekin::rt::TryMake<Gauge, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<Gauge, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -4439,14 +4442,14 @@ mod gauge {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Gauge) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Gauge> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Gauge) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for Gauge {
@@ -4495,7 +4498,7 @@ mod gauge {
                 );
             }
         }
-        impl typekin::rt::AddRhs<Gauge, Token> for Gauge {
+        impl typekin::facet::AddRhs<Gauge, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn add(
@@ -4522,7 +4525,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::AddRhs<u32, Token> for Gauge {
+        impl typekin::facet::AddRhs<u32, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn add(
@@ -4531,7 +4534,9 @@ mod gauge {
             ) -> Self::Output {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs.checked_add(rhs);
                 let value = GaugeItems::or_err(value);
                 return value;
@@ -4544,7 +4549,9 @@ mod gauge {
             ) -> Option<Self::Value> {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_add(rhs) {
                     Some(value) => GaugeItems::make(value),
                     None => None,
@@ -4561,7 +4568,7 @@ mod gauge {
                 return T::apply_add(self, rhs);
             }
         }
-        impl typekin::rt::SubRhs<Gauge, Token> for Gauge {
+        impl typekin::facet::SubRhs<Gauge, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn sub(
@@ -4588,7 +4595,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::SubRhs<u32, Token> for Gauge {
+        impl typekin::facet::SubRhs<u32, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn sub(
@@ -4597,7 +4604,9 @@ mod gauge {
             ) -> Self::Output {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs.checked_sub(rhs);
                 let value = GaugeItems::or_err(value);
                 return value;
@@ -4610,7 +4619,9 @@ mod gauge {
             ) -> Option<Self::Value> {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_sub(rhs) {
                     Some(value) => GaugeItems::make(value),
                     None => None,
@@ -4627,7 +4638,7 @@ mod gauge {
                 return T::apply_sub(self, rhs);
             }
         }
-        impl typekin::rt::MulRhs<Gauge, Token> for Gauge {
+        impl typekin::facet::MulRhs<Gauge, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn mul(
@@ -4654,7 +4665,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::MulRhs<u32, Token> for Gauge {
+        impl typekin::facet::MulRhs<u32, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn mul(
@@ -4663,7 +4674,9 @@ mod gauge {
             ) -> Self::Output {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs.checked_mul(rhs);
                 let value = GaugeItems::or_err(value);
                 return value;
@@ -4676,7 +4689,9 @@ mod gauge {
             ) -> Option<Self::Value> {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_mul(rhs) {
                     Some(value) => GaugeItems::make(value),
                     None => None,
@@ -4693,7 +4708,7 @@ mod gauge {
                 return T::apply_mul(self, rhs);
             }
         }
-        impl typekin::rt::DivRhs<Gauge, Token> for Gauge {
+        impl typekin::facet::DivRhs<Gauge, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn div(
@@ -4720,7 +4735,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::DivRhs<u32, Token> for Gauge {
+        impl typekin::facet::DivRhs<u32, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn div(
@@ -4729,7 +4744,9 @@ mod gauge {
             ) -> Self::Output {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs.checked_div(rhs);
                 let value = GaugeItems::or_err(value);
                 return value;
@@ -4742,7 +4759,9 @@ mod gauge {
             ) -> Option<Self::Value> {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_div(rhs) {
                     Some(value) => GaugeItems::make(value),
                     None => None,
@@ -4759,7 +4778,7 @@ mod gauge {
                 return T::apply_div(self, rhs);
             }
         }
-        impl typekin::rt::RemRhs<Gauge, Token> for Gauge {
+        impl typekin::facet::RemRhs<Gauge, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn rem(
@@ -4786,7 +4805,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::RemRhs<u32, Token> for Gauge {
+        impl typekin::facet::RemRhs<u32, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn rem(
@@ -4795,7 +4814,9 @@ mod gauge {
             ) -> Self::Output {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs.checked_rem(rhs);
                 let value = GaugeItems::or_err(value);
                 return value;
@@ -4808,7 +4829,9 @@ mod gauge {
             ) -> Option<Self::Value> {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_rem(rhs) {
                     Some(value) => GaugeItems::make(value),
                     None => None,
@@ -4825,7 +4848,7 @@ mod gauge {
                 return T::apply_rem(self, rhs);
             }
         }
-        impl typekin::rt::BitAndRhs<Gauge, Token> for Gauge {
+        impl typekin::facet::BitAndRhs<Gauge, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn bitand(
@@ -4852,7 +4875,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::BitAndRhs<u32, Token> for Gauge {
+        impl typekin::facet::BitAndRhs<u32, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn bitand(
@@ -4861,7 +4884,9 @@ mod gauge {
             ) -> Self::Output {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 let value = Some(lhs & rhs);
                 let value = GaugeItems::or_err(value);
                 return value;
@@ -4874,7 +4899,9 @@ mod gauge {
             ) -> Option<Self::Value> {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 return match Some(lhs & rhs) {
                     Some(value) => GaugeItems::make(value),
                     None => None,
@@ -4891,7 +4918,7 @@ mod gauge {
                 return T::apply_bitand(self, rhs);
             }
         }
-        impl typekin::rt::BitOrRhs<Gauge, Token> for Gauge {
+        impl typekin::facet::BitOrRhs<Gauge, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn bitor(
@@ -4918,7 +4945,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::BitOrRhs<u32, Token> for Gauge {
+        impl typekin::facet::BitOrRhs<u32, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn bitor(
@@ -4927,7 +4954,9 @@ mod gauge {
             ) -> Self::Output {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 let value = Some(lhs | rhs);
                 let value = GaugeItems::or_err(value);
                 return value;
@@ -4940,7 +4969,9 @@ mod gauge {
             ) -> Option<Self::Value> {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 return match Some(lhs | rhs) {
                     Some(value) => GaugeItems::make(value),
                     None => None,
@@ -4957,7 +4988,7 @@ mod gauge {
                 return T::apply_bitor(self, rhs);
             }
         }
-        impl typekin::rt::BitXorRhs<Gauge, Token> for Gauge {
+        impl typekin::facet::BitXorRhs<Gauge, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn bitxor(
@@ -4984,7 +5015,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::BitXorRhs<u32, Token> for Gauge {
+        impl typekin::facet::BitXorRhs<u32, Token> for Gauge {
             type Output = Result<Gauge, GaugeError>;
             #[inline(always)]
             fn bitxor(
@@ -4993,7 +5024,9 @@ mod gauge {
             ) -> Self::Output {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 let value = Some(lhs ^ rhs);
                 let value = GaugeItems::or_err(value);
                 return value;
@@ -5006,7 +5039,9 @@ mod gauge {
             ) -> Option<Self::Value> {
                 let lhs = Gauge::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        rhs,
+                    );
                 return match Some(lhs ^ rhs) {
                     Some(value) => GaugeItems::make(value),
                     None => None,
@@ -5107,7 +5142,9 @@ mod gauge {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Gauge, Token>>::conversion(*rhs);
+                    <u32 as typekin::facet::Seal<Gauge, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -5120,16 +5157,13 @@ mod gauge {
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for Gauge {
+        impl typekin::facet::Typekin for Gauge {
             type Raw = u32;
             type Error = GaugeError;
-            type Conversions = typekin::rt::Targets<
+            type Conversions = typekin::facet::Targets<
                 true,
                 true,
                 false,
@@ -5175,7 +5209,7 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::TryIntoPrim for Gauge {
+        impl typekin::facet::TryIntoPrim for Gauge {
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
             fn try_into_usize(self) -> Result<usize, ()> {
@@ -5206,8 +5240,8 @@ mod gauge {
                 return Ok(Self::raw(self) as f32);
             }
         }
-        impl typekin::rt::TypekinCore for Gauge {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Gauge {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 false,
                 false,
@@ -5237,12 +5271,12 @@ mod gauge {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Gauge {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Reports;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Gauge {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Reports;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::Reported for Gauge {
+        impl typekin::facet::Reported for Gauge {
             type OpError = GaugeError;
             #[inline(always)]
             fn op_error(raw: Option<u32>) -> GaugeError {
@@ -5252,8 +5286,8 @@ mod gauge {
                 };
             }
         }
-        impl typekin::rt::TypekinMath<Token> for Gauge {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Gauge {
+            type Operations = typekin::facet::MathOps<
                 false,
                 false,
                 true,
@@ -5409,10 +5443,10 @@ mod slug {
                 return self.0.capacity();
             }
         }
-        impl typekin::rt::Typekin for Slug {
+        impl typekin::facet::Typekin for Slug {
             type Raw = String;
             type Error = SlugError;
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "Slug: value rejected by is_slug";
             const FAILURE_RESULT: &'static str =
@@ -5436,19 +5470,19 @@ mod slug {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for Slug {
+        impl typekin::facet::Text for Slug {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl typekin::rt::TextString for Slug {
+        impl typekin::facet::TextString for Slug {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl typekin::rt::TextEdit for Slug {}
+        impl typekin::facet::TextEdit for Slug {}
         impl core::ops::Add<&str> for Slug {
             type Output = Self;
             #[inline(always)]
@@ -5737,10 +5771,10 @@ mod username {
                 return self.0.capacity();
             }
         }
-        impl typekin::rt::Typekin for Username {
+        impl typekin::facet::Typekin for Username {
             type Raw = String;
             type Error = UsernameError;
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "Username: value rejected by check_user_name";
             const FAILURE_RESULT: &'static str =
@@ -5765,19 +5799,19 @@ mod username {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for Username {
+        impl typekin::facet::Text for Username {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl typekin::rt::TextString for Username {
+        impl typekin::facet::TextString for Username {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl typekin::rt::TextEdit for Username {}
+        impl typekin::facet::TextEdit for Username {}
         impl core::ops::Add<&str> for Username {
             type Output = Self;
             #[inline(always)]

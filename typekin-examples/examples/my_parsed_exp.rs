@@ -160,10 +160,10 @@ mod bind_address {
                 return self.0.capacity();
             }
         }
-        impl typekin::rt::Typekin for BindAddress {
+        impl typekin::facet::Typekin for BindAddress {
             type Raw = String;
             type Error = BindAddressError;
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str = "BindAddress: value not a SocketAddr or rejected by nonzero_port";
             const FAILURE_RESULT: &'static str = "BindAddress: operation result not a SocketAddr or rejected by nonzero_port";
             const FAILURE_MAP: &'static str = "BindAddress: map result not a SocketAddr or rejected by nonzero_port";
@@ -185,19 +185,19 @@ mod bind_address {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for BindAddress {
+        impl typekin::facet::Text for BindAddress {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl typekin::rt::TextString for BindAddress {
+        impl typekin::facet::TextString for BindAddress {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl typekin::rt::TextEdit for BindAddress {}
+        impl typekin::facet::TextEdit for BindAddress {}
         impl core::ops::Add<&str> for BindAddress {
             type Output = Self;
             #[inline(always)]

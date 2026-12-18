@@ -1,13 +1,13 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! The default mode implements the runtime traits. The prelude brings
+//! The default mode implements the facet traits. The prelude brings
 //! methods such as `checked_add` into scope; operators need no import.
 
 use typekin::prelude::*;
 
 #[doc(hidden)]
-mod my_u32_with_rt {
+mod my_u32_with_facet {
     #[repr(transparent)]
     #[derive(
         ::core::marker::Copy,
@@ -17,10 +17,10 @@ mod my_u32_with_rt {
         ::core::cmp::PartialOrd,
         ::core::cmp::Ord,
     )]
-    pub struct MyU32WithRt(u32);
+    pub struct MyU32WithFacet(u32);
 
     #[doc(hidden)]
-    pub struct MyU32WithRtItems;
+    pub struct MyU32WithFacetItems;
 
     #[allow(dead_code)]
     #[allow(unused_qualifications)]
@@ -35,85 +35,89 @@ mod my_u32_with_rt {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<MyU32WithRt, u32>();
+        typekin::facet::assert_layout::<MyU32WithFacet, u32>();
         pub struct Token;
 
-        impl typekin::rt::Seal<MyU32WithRt, Token> for super::MyFriend {
+        impl typekin::facet::Seal<MyU32WithFacet, Token> for super::MyFriend {
             #[inline(always)]
             fn conversion(self) -> u32 {
                 return super::MyFriend::my_conv(self);
             }
         }
-        impl typekin::rt::TryMake<MyU32WithRt, Token> for super::MyFriend {}
-        impl typekin::rt::Make<MyU32WithRt, Token> for super::MyFriend {}
-        impl typekin::rt::Grant<(Token, Self)> for MyU32WithRt {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::TryMake<MyU32WithFacet, Token> for super::MyFriend {}
+        impl typekin::facet::Make<MyU32WithFacet, Token> for super::MyFriend {}
+        impl typekin::facet::Grant<(Token, Self)> for MyU32WithFacet {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u16)> for MyU32WithRt {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u16)> for MyU32WithFacet {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u32)> for MyU32WithRt {
-            type Rights = typekin::rt::Rights<true, true, true, true, true>;
+        impl typekin::facet::Grant<(Token, u32)> for MyU32WithFacet {
+            type Rights = typekin::facet::Rights<true, true, true, true, true>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for MyU32WithRt {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u8)> for MyU32WithFacet {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl typekin::rt::Grant<(Token, usize)> for MyU32WithRt {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, usize)> for MyU32WithFacet {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
-        impl MathRhs<MyU32WithRt> for MyU32WithRt {}
-        impl typekin::rt::MathSlots<MyU32WithRt, Token> for MyU32WithRt {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl MathRhs<MyU32WithFacet> for MyU32WithFacet {}
+        impl typekin::facet::MathSlots<MyU32WithFacet, Token> for MyU32WithFacet {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        impl MathRhs<MyU32WithRt> for u32 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for MyU32WithRt
+        impl MathRhs<MyU32WithFacet> for u32 {}
+        impl<T> typekin::facet::MathSlots<T, Token> for MyU32WithFacet
         where
-            T: typekin::rt::Math<MyU32WithRt, Token>,
+            T: typekin::facet::Math<MyU32WithFacet, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
-        impl BitRhs<MyU32WithRt> for MyU32WithRt {}
-        impl typekin::rt::BitSlots<MyU32WithRt, Token> for MyU32WithRt {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl BitRhs<MyU32WithFacet> for MyU32WithFacet {}
+        impl typekin::facet::BitSlots<MyU32WithFacet, Token> for MyU32WithFacet {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
-        impl BitRhs<MyU32WithRt> for u32 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for MyU32WithRt
+        impl BitRhs<MyU32WithFacet> for u32 {}
+        impl<T> typekin::facet::BitSlots<T, Token> for MyU32WithFacet
         where
-            T: typekin::rt::Bit<MyU32WithRt, Token>,
+            T: typekin::facet::Bit<MyU32WithFacet, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
-        impl MyU32WithRt {
+        impl MyU32WithFacet {
             pub const BITS: u32 = u32::BITS;
         }
-        impl MyU32WithRt {
+        impl MyU32WithFacet {
             #[must_use]
             #[inline(always)]
             pub const fn count_ones(self) -> u32 {
@@ -148,7 +152,7 @@ mod my_u32_with_rt {
             #[inline(always)]
             #[track_caller]
             pub const fn isqrt(self) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).isqrt(),
                 );
             }
@@ -212,7 +216,7 @@ mod my_u32_with_rt {
                 self,
                 n: u32,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).rotate_left(n),
                 );
             }
@@ -222,35 +226,35 @@ mod my_u32_with_rt {
                 self,
                 n: u32,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).rotate_right(n),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn swap_bytes(self) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).swap_bytes(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn reverse_bits(self) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).reverse_bits(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_highest_one(self) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).isolate_highest_one(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn isolate_lowest_one(self) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).isolate_lowest_one(),
                 );
             }
@@ -260,7 +264,7 @@ mod my_u32_with_rt {
                 self,
                 rhs: u32,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).unbounded_shl(rhs),
                 );
             }
@@ -270,7 +274,7 @@ mod my_u32_with_rt {
                 self,
                 rhs: u32,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).unbounded_shr(rhs),
                 );
             }
@@ -297,51 +301,51 @@ mod my_u32_with_rt {
             #[must_use]
             #[inline(always)]
             pub const fn to_be(self) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).to_be(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn to_le(self) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).to_le(),
                 );
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be(value: Self) -> Self {
-                return MyU32WithRtItems::result_or_panic(u32::from_be(
+                return MyU32WithFacetItems::result_or_panic(u32::from_be(
                     Self::raw(value),
                 ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le(value: Self) -> Self {
-                return MyU32WithRtItems::result_or_panic(u32::from_le(
+                return MyU32WithFacetItems::result_or_panic(u32::from_le(
                     Self::raw(value),
                 ));
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_ne_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return MyU32WithRtItems::result_or_panic(u32::from_ne_bytes(
-                    bytes,
-                ));
+                return MyU32WithFacetItems::result_or_panic(
+                    u32::from_ne_bytes(bytes),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_be_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return MyU32WithRtItems::result_or_panic(u32::from_be_bytes(
-                    bytes,
-                ));
+                return MyU32WithFacetItems::result_or_panic(
+                    u32::from_be_bytes(bytes),
+                );
             }
             #[must_use]
             #[inline(always)]
             pub const fn from_le_bytes(bytes: [u8; size_of::<u32>()]) -> Self {
-                return MyU32WithRtItems::result_or_panic(u32::from_le_bytes(
-                    bytes,
-                ));
+                return MyU32WithFacetItems::result_or_panic(
+                    u32::from_le_bytes(bytes),
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -358,7 +362,7 @@ mod my_u32_with_rt {
                 self,
                 rhs: Self,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).rem_euclid(Self::raw(rhs)),
                 );
             }
@@ -369,7 +373,7 @@ mod my_u32_with_rt {
                 self,
                 rhs: Self,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).div_euclid(Self::raw(rhs)),
                 );
             }
@@ -381,7 +385,7 @@ mod my_u32_with_rt {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_div_euclid(Self::raw(rhs))
                 {
-                    Some(value) => MyU32WithRtItems::make(value),
+                    Some(value) => MyU32WithFacetItems::make(value),
                     None => None,
                 };
             }
@@ -393,7 +397,7 @@ mod my_u32_with_rt {
             ) -> Option<Self> {
                 return match Self::raw(self).checked_rem_euclid(Self::raw(rhs))
                 {
-                    Some(value) => MyU32WithRtItems::make(value),
+                    Some(value) => MyU32WithFacetItems::make(value),
                     None => None,
                 };
             }
@@ -404,7 +408,7 @@ mod my_u32_with_rt {
                 exp: u32,
             ) -> Option<Self> {
                 return match Self::raw(self).checked_pow(exp) {
-                    Some(value) => MyU32WithRtItems::make(value),
+                    Some(value) => MyU32WithFacetItems::make(value),
                     None => None,
                 };
             }
@@ -414,7 +418,7 @@ mod my_u32_with_rt {
                 self,
                 rhs: Self,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).midpoint(Self::raw(rhs)),
                 );
             }
@@ -425,7 +429,7 @@ mod my_u32_with_rt {
                 self,
                 exp: u32,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).pow(exp),
                 );
             }
@@ -446,7 +450,7 @@ mod my_u32_with_rt {
             #[inline(always)]
             #[track_caller]
             pub const fn next_power_of_two(self) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).next_power_of_two(),
                 );
             }
@@ -454,7 +458,7 @@ mod my_u32_with_rt {
             #[inline(always)]
             pub const fn checked_next_power_of_two(self) -> Option<Self> {
                 return match Self::raw(self).checked_next_power_of_two() {
-                    Some(value) => MyU32WithRtItems::make(value),
+                    Some(value) => MyU32WithFacetItems::make(value),
                     None => None,
                 };
             }
@@ -465,7 +469,7 @@ mod my_u32_with_rt {
                 self,
                 rhs: Self,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).div_ceil(Self::raw(rhs)),
                 );
             }
@@ -481,7 +485,7 @@ mod my_u32_with_rt {
                 else {
                     Some(Self::raw(self).div_ceil(Self::raw(rhs)))
                 } {
-                    Some(value) => MyU32WithRtItems::make(value),
+                    Some(value) => MyU32WithFacetItems::make(value),
                     None => None,
                 };
             }
@@ -492,7 +496,7 @@ mod my_u32_with_rt {
                 self,
                 rhs: Self,
             ) -> Self {
-                return MyU32WithRtItems::result_or_panic(
+                return MyU32WithFacetItems::result_or_panic(
                     Self::raw(self).next_multiple_of(Self::raw(rhs)),
                 );
             }
@@ -505,31 +509,31 @@ mod my_u32_with_rt {
                 return match Self::raw(self)
                     .checked_next_multiple_of(Self::raw(rhs))
                 {
-                    Some(value) => MyU32WithRtItems::make(value),
+                    Some(value) => MyU32WithFacetItems::make(value),
                     None => None,
                 };
             }
         }
-        impl MyU32WithRt {
+        impl MyU32WithFacet {
             #[must_use]
             #[inline(always)]
-            pub fn of<T>(it: T) -> MyU32WithRt
+            pub fn of<T>(it: T) -> MyU32WithFacet
             where
-                T: typekin::rt::Make<MyU32WithRt, Token>,
+                T: typekin::facet::Make<MyU32WithFacet, Token>,
             {
-                return <T as typekin::rt::Make<MyU32WithRt, Token>>::make(it);
+                return<T as typekin::facet::Make<MyU32WithFacet, Token> > ::make(it);
             }
             #[inline(always)]
-            pub fn try_of<T>(it: T) -> Result<MyU32WithRt, u32>
+            pub fn try_of<T>(it: T) -> Result<MyU32WithFacet, u32>
             where
-                T: typekin::rt::TryMake<MyU32WithRt, Token>,
+                T: typekin::facet::TryMake<MyU32WithFacet, Token>,
             {
-                return<T as typekin::rt::TryMake<MyU32WithRt, Token> > ::try_make(it);
+                return<T as typekin::facet::TryMake<MyU32WithFacet, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
-            pub const fn make(it: u32) -> MyU32WithRt {
-                return MyU32WithRtItems::or_panic(it);
+            pub const fn make(it: u32) -> MyU32WithFacet {
+                return MyU32WithFacetItems::or_panic(it);
             }
             #[must_use]
             #[inline(always)]
@@ -685,27 +689,27 @@ mod my_u32_with_rt {
             }
             #[inline(always)]
             pub const fn try_make(it: u32) -> Result<Self, u32> {
-                return Ok(MyU32WithRtItems::or_panic(it));
+                return Ok(MyU32WithFacetItems::or_panic(it));
             }
         }
-        impl MyU32WithRtItems {
+        impl MyU32WithFacetItems {
             #[must_use]
             #[inline(always)]
-            pub(self) const fn or_panic(it: u32) -> MyU32WithRt {
-                return MyU32WithRt(it);
+            pub(self) const fn or_panic(it: u32) -> MyU32WithFacet {
+                return MyU32WithFacet(it);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn result_or_panic(value: u32) -> MyU32WithRt {
-                return MyU32WithRt(value);
+            pub(self) const fn result_or_panic(value: u32) -> MyU32WithFacet {
+                return MyU32WithFacet(value);
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn make(value: u32) -> Option<MyU32WithRt> {
-                return Some(MyU32WithRt(value));
+            pub(self) const fn make(value: u32) -> Option<MyU32WithFacet> {
+                return Some(MyU32WithFacet(value));
             }
         }
-        impl MyU32WithRt {
+        impl MyU32WithFacet {
             #[must_use]
             #[inline(always)]
             pub const fn byte0(self) -> u8 {
@@ -743,145 +747,145 @@ mod my_u32_with_rt {
                     as u32;
             }
         }
-        impl typekin::proof::IntKin for MyU32WithRt {
+        impl typekin::proof::IntKin for MyU32WithFacet {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
                     .with_extremes(Self(u32::MIN), Self(u32::MAX), "")
-                    .with_declaration(12813270663402020734u64);
+                    .with_declaration(320831774750430007u64);
                 unsafe { domain.vouched() }
             };
         }
-        impl AsRef<u32> for MyU32WithRt {
+        impl AsRef<u32> for MyU32WithFacet {
             #[inline(always)]
             fn as_ref(&self) -> &u32 {
                 return &self.0;
             }
         }
-        impl core::str::FromStr for MyU32WithRt {
+        impl core::str::FromStr for MyU32WithFacet {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                return typekin::rt::parse::<Self>(source).ok_or(());
+                return typekin::facet::parse::<Self>(source).ok_or(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
-        impl From<MyU32WithRt> for usize {
+        impl From<MyU32WithFacet> for usize {
             #[inline(always)]
-            fn from(value: MyU32WithRt) -> Self {
+            fn from(value: MyU32WithFacet) -> Self {
                 return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "64")]
-        impl From<MyU32WithRt> for isize {
+        impl From<MyU32WithFacet> for isize {
             #[inline(always)]
-            fn from(value: MyU32WithRt) -> Self {
+            fn from(value: MyU32WithFacet) -> Self {
                 return value.raw() as Self;
             }
         }
-        impl From<MyU32WithRt> for u32 {
+        impl From<MyU32WithFacet> for u32 {
             #[inline(always)]
-            fn from(value: MyU32WithRt) -> Self {
+            fn from(value: MyU32WithFacet) -> Self {
                 return value.raw() as Self;
             }
         }
-        impl From<MyU32WithRt> for u64 {
+        impl From<MyU32WithFacet> for u64 {
             #[inline(always)]
-            fn from(value: MyU32WithRt) -> Self {
+            fn from(value: MyU32WithFacet) -> Self {
                 return value.raw() as Self;
             }
         }
-        impl From<MyU32WithRt> for u128 {
+        impl From<MyU32WithFacet> for u128 {
             #[inline(always)]
-            fn from(value: MyU32WithRt) -> Self {
+            fn from(value: MyU32WithFacet) -> Self {
                 return value.raw() as Self;
             }
         }
-        impl From<MyU32WithRt> for i64 {
+        impl From<MyU32WithFacet> for i64 {
             #[inline(always)]
-            fn from(value: MyU32WithRt) -> Self {
+            fn from(value: MyU32WithFacet) -> Self {
                 return value.raw() as Self;
             }
         }
-        impl From<MyU32WithRt> for i128 {
+        impl From<MyU32WithFacet> for i128 {
             #[inline(always)]
-            fn from(value: MyU32WithRt) -> Self {
+            fn from(value: MyU32WithFacet) -> Self {
                 return value.raw() as Self;
             }
         }
-        impl From<MyU32WithRt> for f64 {
+        impl From<MyU32WithFacet> for f64 {
             #[inline(always)]
-            fn from(value: MyU32WithRt) -> Self {
+            fn from(value: MyU32WithFacet) -> Self {
                 return value.raw() as Self;
             }
         }
         #[cfg(target_pointer_width = "16")]
-        impl TryFrom<MyU32WithRt> for usize {
+        impl TryFrom<MyU32WithFacet> for usize {
             type Error = ();
             #[inline(always)]
-            fn try_from(value: MyU32WithRt) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_usize(value);
+            fn try_from(value: MyU32WithFacet) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl TryFrom<MyU32WithRt> for isize {
+        impl TryFrom<MyU32WithFacet> for isize {
             type Error = ();
             #[inline(always)]
-            fn try_from(value: MyU32WithRt) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+            fn try_from(value: MyU32WithFacet) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
-        impl TryFrom<MyU32WithRt> for u8 {
+        impl TryFrom<MyU32WithFacet> for u8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(value: MyU32WithRt) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+            fn try_from(value: MyU32WithFacet) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
-        impl TryFrom<MyU32WithRt> for u16 {
+        impl TryFrom<MyU32WithFacet> for u16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(value: MyU32WithRt) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u16(value);
+            fn try_from(value: MyU32WithFacet) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
-        impl TryFrom<MyU32WithRt> for i8 {
+        impl TryFrom<MyU32WithFacet> for i8 {
             type Error = ();
             #[inline(always)]
-            fn try_from(value: MyU32WithRt) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+            fn try_from(value: MyU32WithFacet) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
-        impl TryFrom<MyU32WithRt> for i16 {
+        impl TryFrom<MyU32WithFacet> for i16 {
             type Error = ();
             #[inline(always)]
-            fn try_from(value: MyU32WithRt) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+            fn try_from(value: MyU32WithFacet) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
-        impl TryFrom<MyU32WithRt> for i32 {
+        impl TryFrom<MyU32WithFacet> for i32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(value: MyU32WithRt) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i32(value);
+            fn try_from(value: MyU32WithFacet) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
-        impl TryFrom<MyU32WithRt> for f32 {
+        impl TryFrom<MyU32WithFacet> for f32 {
             type Error = ();
             #[inline(always)]
-            fn try_from(value: MyU32WithRt) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_f32(value);
+            fn try_from(value: MyU32WithFacet) -> Result<Self, Self::Error> {
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
-        impl core::fmt::Debug for MyU32WithRt {
+        impl core::fmt::Debug for MyU32WithFacet {
             #[inline(always)]
             fn fmt(
                 &self,
                 f: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return f.debug_tuple("MyU32WithRt").field(&self.0).finish();
+                return f.debug_tuple("MyU32WithFacet").field(&self.0).finish();
             }
         }
-        impl core::hash::Hash for MyU32WithRt {
+        impl core::hash::Hash for MyU32WithFacet {
             #[inline(always)]
             fn hash<H>(
                 &self,
@@ -892,7 +896,7 @@ mod my_u32_with_rt {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl<T: MathRhs<Self>> core::ops::Add<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::Add<T> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
@@ -903,7 +907,7 @@ mod my_u32_with_rt {
                 return T::apply_add(self, rhs);
             }
         }
-        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::AddAssign<T> for MyU32WithFacet {
             #[inline(always)]
             #[track_caller]
             fn add_assign(
@@ -913,7 +917,7 @@ mod my_u32_with_rt {
                 *self = *self + rhs;
             }
         }
-        impl<T: MathRhs<Self>> core::ops::Sub<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::Sub<T> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
@@ -924,7 +928,7 @@ mod my_u32_with_rt {
                 return T::apply_sub(self, rhs);
             }
         }
-        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::SubAssign<T> for MyU32WithFacet {
             #[inline(always)]
             #[track_caller]
             fn sub_assign(
@@ -934,7 +938,7 @@ mod my_u32_with_rt {
                 *self = *self - rhs;
             }
         }
-        impl<T: MathRhs<Self>> core::ops::Mul<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::Mul<T> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
@@ -945,7 +949,7 @@ mod my_u32_with_rt {
                 return T::apply_mul(self, rhs);
             }
         }
-        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::MulAssign<T> for MyU32WithFacet {
             #[inline(always)]
             #[track_caller]
             fn mul_assign(
@@ -955,7 +959,7 @@ mod my_u32_with_rt {
                 *self = *self * rhs;
             }
         }
-        impl<T: MathRhs<Self>> core::ops::Div<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::Div<T> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
@@ -966,7 +970,7 @@ mod my_u32_with_rt {
                 return T::apply_div(self, rhs);
             }
         }
-        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::DivAssign<T> for MyU32WithFacet {
             #[inline(always)]
             #[track_caller]
             fn div_assign(
@@ -976,7 +980,7 @@ mod my_u32_with_rt {
                 *self = *self / rhs;
             }
         }
-        impl<T: MathRhs<Self>> core::ops::Rem<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::Rem<T> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
@@ -987,7 +991,7 @@ mod my_u32_with_rt {
                 return T::apply_rem(self, rhs);
             }
         }
-        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for MyU32WithRt {
+        impl<T: MathRhs<Self>> core::ops::RemAssign<T> for MyU32WithFacet {
             #[inline(always)]
             #[track_caller]
             fn rem_assign(
@@ -997,7 +1001,7 @@ mod my_u32_with_rt {
                 *self = *self % rhs;
             }
         }
-        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for MyU32WithRt {
+        impl<T: BitRhs<Self>> core::ops::BitAnd<T> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             fn bitand(
@@ -1007,7 +1011,7 @@ mod my_u32_with_rt {
                 return T::apply_bitand(self, rhs);
             }
         }
-        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for MyU32WithRt {
+        impl<T: BitRhs<Self>> core::ops::BitAndAssign<T> for MyU32WithFacet {
             #[inline(always)]
             fn bitand_assign(
                 &mut self,
@@ -1016,7 +1020,7 @@ mod my_u32_with_rt {
                 *self = *self & rhs;
             }
         }
-        impl<T: BitRhs<Self>> core::ops::BitOr<T> for MyU32WithRt {
+        impl<T: BitRhs<Self>> core::ops::BitOr<T> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             fn bitor(
@@ -1026,7 +1030,7 @@ mod my_u32_with_rt {
                 return T::apply_bitor(self, rhs);
             }
         }
-        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for MyU32WithRt {
+        impl<T: BitRhs<Self>> core::ops::BitOrAssign<T> for MyU32WithFacet {
             #[inline(always)]
             fn bitor_assign(
                 &mut self,
@@ -1035,7 +1039,7 @@ mod my_u32_with_rt {
                 *self = *self | rhs;
             }
         }
-        impl<T: BitRhs<Self>> core::ops::BitXor<T> for MyU32WithRt {
+        impl<T: BitRhs<Self>> core::ops::BitXor<T> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             fn bitxor(
@@ -1045,7 +1049,7 @@ mod my_u32_with_rt {
                 return T::apply_bitxor(self, rhs);
             }
         }
-        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for MyU32WithRt {
+        impl<T: BitRhs<Self>> core::ops::BitXorAssign<T> for MyU32WithFacet {
             #[inline(always)]
             fn bitxor_assign(
                 &mut self,
@@ -1054,7 +1058,7 @@ mod my_u32_with_rt {
                 *self = *self ^ rhs;
             }
         }
-        impl core::ops::Shl<u32> for MyU32WithRt {
+        impl core::ops::Shl<u32> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
@@ -1062,10 +1066,10 @@ mod my_u32_with_rt {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
-        impl core::ops::ShlAssign<u32> for MyU32WithRt {
+        impl core::ops::ShlAssign<u32> for MyU32WithFacet {
             #[inline(always)]
             #[track_caller]
             fn shl_assign(
@@ -1075,7 +1079,7 @@ mod my_u32_with_rt {
                 *self = *self << rhs;
             }
         }
-        impl core::ops::Shr<u32> for MyU32WithRt {
+        impl core::ops::Shr<u32> for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             #[track_caller]
@@ -1083,10 +1087,10 @@ mod my_u32_with_rt {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
-        impl core::ops::ShrAssign<u32> for MyU32WithRt {
+        impl core::ops::ShrAssign<u32> for MyU32WithFacet {
             #[inline(always)]
             #[track_caller]
             fn shr_assign(
@@ -1096,14 +1100,14 @@ mod my_u32_with_rt {
                 *self = *self >> rhs;
             }
         }
-        impl core::ops::Not for MyU32WithRt {
+        impl core::ops::Not for MyU32WithFacet {
             type Output = Self;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
-        impl core::fmt::Binary for MyU32WithRt {
+        impl core::fmt::Binary for MyU32WithFacet {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1113,7 +1117,7 @@ mod my_u32_with_rt {
                 return core::fmt::Binary::fmt(&raw, f);
             }
         }
-        impl core::fmt::Octal for MyU32WithRt {
+        impl core::fmt::Octal for MyU32WithFacet {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1123,7 +1127,7 @@ mod my_u32_with_rt {
                 return core::fmt::Octal::fmt(&raw, f);
             }
         }
-        impl core::fmt::LowerHex for MyU32WithRt {
+        impl core::fmt::LowerHex for MyU32WithFacet {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1133,7 +1137,7 @@ mod my_u32_with_rt {
                 return core::fmt::LowerHex::fmt(&raw, f);
             }
         }
-        impl core::fmt::UpperHex for MyU32WithRt {
+        impl core::fmt::UpperHex for MyU32WithFacet {
             #[inline(always)]
             fn fmt(
                 &self,
@@ -1143,7 +1147,7 @@ mod my_u32_with_rt {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl PartialEq<u32> for MyU32WithRt
+        impl PartialEq<u32> for MyU32WithFacet
         where
             u32: Copy,
         {
@@ -1153,14 +1157,14 @@ mod my_u32_with_rt {
                 rhs: &u32,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs =
-                    <u32 as typekin::rt::Seal<MyU32WithRt, Token>>::conversion(
-                        *rhs,
-                    );
+                let rhs = <u32 as typekin::facet::Seal<
+                    MyU32WithFacet,
+                    Token,
+                >>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
-        impl PartialOrd<u32> for MyU32WithRt
+        impl PartialOrd<u32> for MyU32WithFacet
         where
             u32: Copy,
         {
@@ -1169,56 +1173,55 @@ mod my_u32_with_rt {
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for MyU32WithRt {
+        impl typekin::facet::Typekin for MyU32WithFacet {
             type Raw = u32;
             type Error = u32;
-            type Conversions = typekin::rt::conversions::U32;
-            const FAILURE_VALUE: &'static str = "MyU32WithRt: value rejected";
+            type Conversions = typekin::facet::conversions::U32;
+            const FAILURE_VALUE: &'static str =
+                "MyU32WithFacet: value rejected";
             const FAILURE_RESULT: &'static str =
-                "MyU32WithRt: operation result rejected";
+                "MyU32WithFacet: operation result rejected";
             const FAILURE_MAP: &'static str =
-                "MyU32WithRt: map result rejected";
+                "MyU32WithFacet: map result rejected";
             const FAILURE_OVERFLOW: &'static str =
-                "MyU32WithRt: arithmetic overflow";
+                "MyU32WithFacet: arithmetic overflow";
             const FAILURE_DIVISION_BY_ZERO: &'static str =
-                "MyU32WithRt: division by zero";
-            const FAILURE_SYNTAX: &'static str = "MyU32WithRt: text not a u32";
+                "MyU32WithFacet: division by zero";
+            const FAILURE_SYNTAX: &'static str =
+                "MyU32WithFacet: text not a u32";
             #[inline(always)]
             fn try_construct(it: u32) -> Result<Self, u32> {
-                return Ok(MyU32WithRtItems::or_panic(it));
+                return Ok(MyU32WithFacetItems::or_panic(it));
             }
             #[inline(always)]
             fn raw(self) -> u32 {
                 return self.0;
             }
         }
-        impl typekin::rt::Construct for MyU32WithRt {
+        impl typekin::facet::Construct for MyU32WithFacet {
             #[inline(always)]
             fn construct(it: u32) -> Self {
-                return MyU32WithRtItems::or_panic(it);
+                return MyU32WithFacetItems::or_panic(it);
             }
         }
-        impl typekin::rt::TypekinCore for MyU32WithRt {
-            type Operations = typekin::rt::DefaultUnsignedCore;
+        impl typekin::facet::TypekinCore for MyU32WithFacet {
+            type Operations = typekin::facet::DefaultUnsignedCore;
         }
-        impl typekin::rt::Aspects for MyU32WithRt {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for MyU32WithFacet {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for MyU32WithRt {
-            type Operations = typekin::rt::DefaultIntegerOps;
+        impl typekin::facet::TypekinMath<Token> for MyU32WithFacet {
+            type Operations = typekin::facet::DefaultIntegerOps;
         }
     };
 }
 #[allow(unused_imports)]
-pub use my_u32_with_rt::MyU32WithRt;
+pub use my_u32_with_facet::MyU32WithFacet;
 
 #[derive(Copy, Clone)]
 pub struct MyFriend(u32);
@@ -1229,9 +1232,9 @@ impl MyFriend {
     }
 }
 
-// Stable const methods remain inherent, just as in `my_rt_no`.
-const ONES: u32 = MyU32WithRt::make(0b1101).count_ones();
-const HIGH_BYTE: u8 = MyU32WithRt::make(0x1234_5678).byte3();
+// Stable const methods remain inherent, just as in `my_facet_no`.
+const ONES: u32 = MyU32WithFacet::make(0b1101).count_ones();
+const HIGH_BYTE: u8 = MyU32WithFacet::make(0x1234_5678).byte3();
 
 fn main() {
     assert_eq!(ONES, 3);
@@ -1239,17 +1242,17 @@ fn main() {
     let lhs = 0b1101u32;
     let rhs = 0b0110u32;
 
-    let lhs = MyU32WithRt::of(lhs);
-    let rhs = MyU32WithRt::of(rhs);
+    let lhs = MyU32WithFacet::of(lhs);
+    let rhs = MyU32WithFacet::of(rhs);
     // Automatic widening, self and a custom conversion share one protocol.
-    assert_eq!(MyU32WithRt::of(13_u8), lhs);
-    assert_eq!(MyU32WithRt::of(lhs), lhs);
-    assert_eq!(MyU32WithRt::of(MyFriend(3)), rhs);
-    assert_eq!(lhs.checked_add(rhs).map(MyU32WithRt::raw), Some(19));
+    assert_eq!(MyU32WithFacet::of(13_u8), lhs);
+    assert_eq!(MyU32WithFacet::of(lhs), lhs);
+    assert_eq!(MyU32WithFacet::of(MyFriend(3)), rhs);
+    assert_eq!(lhs.checked_add(rhs).map(MyU32WithFacet::raw), Some(19));
 
     let range = (1..4)
-        .map(MyU32WithRt::make)
-        .map(MyU32WithRt::raw)
+        .map(MyU32WithFacet::make)
+        .map(MyU32WithFacet::raw)
         .collect::<Vec<_>>();
     assert_eq!(
         range,

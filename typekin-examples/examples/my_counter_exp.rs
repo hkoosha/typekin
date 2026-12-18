@@ -67,11 +67,12 @@ mod control_revision {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<ControlRevision, u64>();
+        typekin::facet::assert_layout::<ControlRevision, u64>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for ControlRevision {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for ControlRevision {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         impl ControlRevision {
             #[must_use]
@@ -79,19 +80,20 @@ mod control_revision {
             #[track_caller]
             pub fn of<T>(it: T) -> ControlRevision
             where
-                T: typekin::rt::Make<ControlRevision, Token>,
+                T: typekin::facet::Make<ControlRevision, Token>,
             {
-                return <T as typekin::rt::Make<ControlRevision, Token>>::make(
-                    it,
-                );
+                return<T as typekin::facet::Make<ControlRevision, Token> > ::make(it);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<ControlRevision, u64>
             where
-                T: typekin::rt::TryMake<ControlRevision, Token>,
+                T: typekin::facet::TryMake<ControlRevision, Token>,
             {
-                return<T as typekin::rt::TryMake<ControlRevision, Token> > ::try_make(it);
+                return <T as typekin::facet::TryMake<
+                    ControlRevision,
+                    Token,
+                >>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -525,77 +527,77 @@ mod control_revision {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<ControlRevision> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<ControlRevision> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<ControlRevision> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<ControlRevision> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u32(value);
+                return typekin::facet::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<ControlRevision> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<ControlRevision> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<ControlRevision> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i32(value);
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<ControlRevision> for i64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i64(value);
+                return typekin::facet::TryIntoPrim::try_into_i64(value);
             }
         }
         impl TryFrom<ControlRevision> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_f32(value);
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
         impl TryFrom<ControlRevision> for f64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: ControlRevision) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_f64(value);
+                return typekin::facet::TryIntoPrim::try_into_f64(value);
             }
         }
         impl core::fmt::Debug for ControlRevision {
@@ -684,10 +686,10 @@ mod control_revision {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl typekin::rt::Typekin for ControlRevision {
+        impl typekin::facet::Typekin for ControlRevision {
             type Raw = u64;
             type Error = u64;
-            type Conversions = typekin::rt::conversions::U64;
+            type Conversions = typekin::facet::conversions::U64;
             const FAILURE_VALUE: &'static str =
                 "ControlRevision: value not in 1..";
             const FAILURE_RESULT: &'static str =
@@ -730,8 +732,8 @@ mod control_revision {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for ControlRevision {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for ControlRevision {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 true,
@@ -761,7 +763,7 @@ mod control_revision {
                 false,
             >;
         }
-        impl typekin::rt::Counter for ControlRevision {
+        impl typekin::facet::Counter for ControlRevision {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -927,19 +929,22 @@ mod retry {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Retry, u8>();
+        typekin::facet::assert_layout::<Retry, u8>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Retry {
-            type Rights = typekin::rt::Rights<true, false, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Retry {
+            type Rights =
+                typekin::facet::Rights<true, false, false, false, false>;
         }
         impl Retry {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Retry, u8>
             where
-                T: typekin::rt::TryMake<Retry, Token>,
+                T: typekin::facet::TryMake<Retry, Token>,
             {
-                return <T as typekin::rt::TryMake<Retry, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<Retry, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -1410,10 +1415,10 @@ mod retry {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl typekin::rt::Typekin for Retry {
+        impl typekin::facet::Typekin for Retry {
             type Raw = u8;
             type Error = u8;
-            type Conversions = typekin::rt::conversions::All;
+            type Conversions = typekin::facet::conversions::All;
             const FAILURE_VALUE: &'static str = "Retry: value not in ..=3";
             const FAILURE_RESULT: &'static str =
                 "Retry: operation result not in ..=3";
@@ -1436,14 +1441,14 @@ mod retry {
                 return self.0 as u8;
             }
         }
-        impl typekin::rt::TryIntoPrim for Retry {
+        impl typekin::facet::TryIntoPrim for Retry {
             #[inline(always)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
         }
-        impl typekin::rt::TypekinCore for Retry {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Retry {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 false,
                 false,

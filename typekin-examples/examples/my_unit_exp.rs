@@ -94,41 +94,43 @@ mod unit {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Unit, f64>();
+        typekin::facet::assert_layout::<Unit, f64>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Unit {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Unit {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, f64)> for Unit {
-            type Rights = typekin::rt::Rights<false, false, true, false, true>;
+        impl typekin::facet::Grant<(Token, f64)> for Unit {
+            type Rights =
+                typekin::facet::Rights<false, false, true, false, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Unit> for Unit {}
-        impl typekin::rt::MathSlots<Unit, Token> for Unit {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<Unit, Token> for Unit {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<Unit> for f64 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Unit
+        impl<T> typekin::facet::MathSlots<T, Token> for Unit
         where
-            T: typekin::rt::Math<Unit, Token>,
+            T: typekin::facet::Math<Unit, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl Unit {
             #[doc = " Always `false`: no value in the type's domain is NaN."]
@@ -371,16 +373,18 @@ mod unit {
             #[track_caller]
             pub fn of<T>(it: T) -> Unit
             where
-                T: typekin::rt::Make<Unit, Token>,
+                T: typekin::facet::Make<Unit, Token>,
             {
-                return <T as typekin::rt::Make<Unit, Token>>::make(it);
+                return <T as typekin::facet::Make<Unit, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Unit, f64>
             where
-                T: typekin::rt::TryMake<Unit, Token>,
+                T: typekin::facet::TryMake<Unit, Token>,
             {
-                return <T as typekin::rt::TryMake<Unit, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<Unit, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -658,91 +662,91 @@ mod unit {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<Unit> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Unit> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Unit> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<Unit> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u32(value);
+                return typekin::facet::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<Unit> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u64(value);
+                return typekin::facet::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<Unit> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u128(value);
+                return typekin::facet::TryIntoPrim::try_into_u128(value);
             }
         }
         impl TryFrom<Unit> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Unit> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<Unit> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i32(value);
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<Unit> for i64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i64(value);
+                return typekin::facet::TryIntoPrim::try_into_i64(value);
             }
         }
         impl TryFrom<Unit> for i128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i128(value);
+                return typekin::facet::TryIntoPrim::try_into_i128(value);
             }
         }
         impl TryFrom<Unit> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_f32(value);
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for Unit {
@@ -898,7 +902,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             fn neg(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::neg(self);
+                return typekin::facet::Unary::<Token>::neg(self);
             }
         }
         impl core::fmt::Display for Unit {
@@ -922,7 +926,9 @@ mod unit {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <f64 as typekin::rt::Seal<Unit, Token>>::conversion(*rhs);
+                    <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -938,7 +944,9 @@ mod unit {
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <f64 as typekin::rt::Seal<Unit, Token>>::conversion(*rhs);
+                    <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
+                        *rhs,
+                    );
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -947,7 +955,7 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    < <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                    < <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -957,7 +965,7 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                    <= <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -967,7 +975,7 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    > <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                    > <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -977,7 +985,7 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                    >= <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -992,10 +1000,7 @@ mod unit {
                 &self,
                 rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
         #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
@@ -1130,10 +1135,10 @@ mod unit {
                 return UnitItems::result_or_panic(raw);
             }
         }
-        impl typekin::rt::Typekin for Unit {
+        impl typekin::facet::Typekin for Unit {
             type Raw = f64;
             type Error = f64;
-            type Conversions = typekin::rt::conversions::F64;
+            type Conversions = typekin::facet::conversions::F64;
             const FAILURE_VALUE: &'static str = "Unit: value not in 0.0..=1.0";
             const FAILURE_RESULT: &'static str =
                 "Unit: operation result not in 0.0..=1.0";
@@ -1157,7 +1162,7 @@ mod unit {
                 return self.0;
             }
         }
-        impl typekin::rt::CoreFloat for Unit {
+        impl typekin::facet::CoreFloat for Unit {
             #[doc = " Always `false`: no value in the type's domain is NaN."]
             #[inline(always)]
             fn is_nan(self) -> bool {
@@ -1186,8 +1191,8 @@ mod unit {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for Unit {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Unit {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 true,
@@ -1217,13 +1222,13 @@ mod unit {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Unit {
-            type Arith = typekin::rt::Float;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Unit {
+            type Arith = typekin::facet::Float;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for Unit {
-            type Operations = typekin::rt::CheckedFloatOps;
+        impl typekin::facet::TypekinMath<Token> for Unit {
+            type Operations = typekin::facet::CheckedFloatOps;
         }
     };
 }

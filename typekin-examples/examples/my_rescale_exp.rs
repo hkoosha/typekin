@@ -373,50 +373,52 @@ mod channel {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Channel, u16>();
+        typekin::facet::assert_layout::<Channel, u16>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Channel {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Channel {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u16)> for Channel {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u16)> for Channel {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Channel> for Channel {}
         impl MathRhs<Channel> for u16 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Channel
+        impl<T> typekin::facet::MathSlots<T, Token> for Channel
         where
-            T: typekin::rt::Math<Channel, Token>,
+            T: typekin::facet::Math<Channel, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::Override;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::Override;
-            type Rem = typekin::rt::Override;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::Override;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::Override;
+            type Rem = typekin::facet::Override;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<Channel> for Channel {}
         impl BitRhs<Channel> for u16 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for Channel
+        impl<T> typekin::facet::BitSlots<T, Token> for Channel
         where
-            T: typekin::rt::Bit<Channel, Token>,
+            T: typekin::facet::Bit<Channel, Token>,
         {
-            type BitAnd = typekin::rt::Override;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::Override;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl Channel {
             pub const BITS: u32 = u16::BITS;
@@ -972,18 +974,16 @@ mod channel {
             #[track_caller]
             pub fn of<T>(it: T) -> Channel
             where
-                T: typekin::rt::Make<Channel, Token>,
+                T: typekin::facet::Make<Channel, Token>,
             {
-                return <T as typekin::rt::Make<Channel, Token>>::make(it);
+                return <T as typekin::facet::Make<Channel, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Channel, u16>
             where
-                T: typekin::rt::TryMake<Channel, Token>,
+                T: typekin::facet::TryMake<Channel, Token>,
             {
-                return <T as typekin::rt::TryMake<Channel, Token>>::try_make(
-                    it,
-                );
+                return<T as typekin::facet::TryMake<Channel, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -1391,7 +1391,7 @@ mod channel {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Channel) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for Channel {
@@ -1417,7 +1417,7 @@ mod channel {
                 return core::hash::Hash::hash(&(self.0 as u16), state);
             }
         }
-        impl typekin::rt::AddRhs<Channel, Token> for Channel {
+        impl typekin::facet::AddRhs<Channel, Token> for Channel {
             type Output = Channel;
             #[inline(always)]
             #[track_caller]
@@ -1473,7 +1473,7 @@ mod channel {
                 *self = *self + rhs;
             }
         }
-        impl typekin::rt::SubRhs<Channel, Token> for Channel {
+        impl typekin::facet::SubRhs<Channel, Token> for Channel {
             type Output = Channel;
             #[inline(always)]
             #[track_caller]
@@ -1503,7 +1503,7 @@ mod channel {
                 };
             }
         }
-        impl typekin::rt::SubRhs<u16, Token> for Channel {
+        impl typekin::facet::SubRhs<u16, Token> for Channel {
             type Output = Channel;
             #[inline(always)]
             #[track_caller]
@@ -1513,7 +1513,9 @@ mod channel {
             ) -> Self::Output {
                 let lhs = Channel::raw(self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(rhs);
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs - rhs;
                 let value = ChannelItems::or_panic(value);
                 return value;
@@ -1528,7 +1530,9 @@ mod channel {
             ) -> Option<Self::Value> {
                 let lhs = Channel::raw(self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(rhs);
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_sub(rhs) {
                     Some(value) => ChannelItems::make_proven(value),
                     None => None,
@@ -1556,7 +1560,7 @@ mod channel {
                 *self = *self - rhs;
             }
         }
-        impl typekin::rt::MulRhs<Channel, Token> for Channel {
+        impl typekin::facet::MulRhs<Channel, Token> for Channel {
             type Output = Channel;
             #[inline(always)]
             #[track_caller]
@@ -1612,7 +1616,7 @@ mod channel {
                 *self = *self * rhs;
             }
         }
-        impl typekin::rt::DivRhs<Channel, Token> for Channel {
+        impl typekin::facet::DivRhs<Channel, Token> for Channel {
             type Output = Channel;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1643,7 +1647,7 @@ mod channel {
                 };
             }
         }
-        impl typekin::rt::DivRhs<u16, Token> for Channel {
+        impl typekin::facet::DivRhs<u16, Token> for Channel {
             type Output = Channel;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1654,7 +1658,9 @@ mod channel {
             ) -> Self::Output {
                 let lhs = Channel::raw(self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(rhs);
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs / rhs;
                 let value = ChannelItems::proven(value);
                 return value;
@@ -1669,7 +1675,9 @@ mod channel {
             ) -> Option<Self::Value> {
                 let lhs = Channel::raw(self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(rhs);
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_div(rhs) {
                     Some(value) => ChannelItems::make_proven(value),
                     None => None,
@@ -1698,7 +1706,7 @@ mod channel {
                 *self = *self / rhs;
             }
         }
-        impl typekin::rt::RemRhs<Channel, Token> for Channel {
+        impl typekin::facet::RemRhs<Channel, Token> for Channel {
             type Output = Channel;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1729,7 +1737,7 @@ mod channel {
                 };
             }
         }
-        impl typekin::rt::RemRhs<u16, Token> for Channel {
+        impl typekin::facet::RemRhs<u16, Token> for Channel {
             type Output = Channel;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1740,7 +1748,9 @@ mod channel {
             ) -> Self::Output {
                 let lhs = Channel::raw(self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(rhs);
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs % rhs;
                 let value = ChannelItems::proven(value);
                 return value;
@@ -1755,7 +1765,9 @@ mod channel {
             ) -> Option<Self::Value> {
                 let lhs = Channel::raw(self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(rhs);
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_rem(rhs) {
                     Some(value) => ChannelItems::make_proven(value),
                     None => None,
@@ -1784,7 +1796,7 @@ mod channel {
                 *self = *self % rhs;
             }
         }
-        impl typekin::rt::BitAndRhs<Channel, Token> for Channel {
+        impl typekin::facet::BitAndRhs<Channel, Token> for Channel {
             type Output = Channel;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1815,7 +1827,7 @@ mod channel {
                 };
             }
         }
-        impl typekin::rt::BitAndRhs<u16, Token> for Channel {
+        impl typekin::facet::BitAndRhs<u16, Token> for Channel {
             type Output = Channel;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1826,7 +1838,9 @@ mod channel {
             ) -> Self::Output {
                 let lhs = Channel::raw(self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(rhs);
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs & rhs;
                 let value = ChannelItems::proven(value);
                 return value;
@@ -1841,7 +1855,9 @@ mod channel {
             ) -> Option<Self::Value> {
                 let lhs = Channel::raw(self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(rhs);
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
+                        rhs,
+                    );
                 return match Some(lhs & rhs) {
                     Some(value) => ChannelItems::make_proven(value),
                     None => None,
@@ -1870,7 +1886,7 @@ mod channel {
                 *self = *self & rhs;
             }
         }
-        impl typekin::rt::BitOrRhs<Channel, Token> for Channel {
+        impl typekin::facet::BitOrRhs<Channel, Token> for Channel {
             type Output = Channel;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1922,7 +1938,7 @@ mod channel {
                 *self = *self | rhs;
             }
         }
-        impl typekin::rt::BitXorRhs<Channel, Token> for Channel {
+        impl typekin::facet::BitXorRhs<Channel, Token> for Channel {
             type Output = Channel;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1982,7 +1998,7 @@ mod channel {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Channel {
@@ -2025,7 +2041,7 @@ mod channel {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Channel {
@@ -2079,7 +2095,7 @@ mod channel {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Channel, Token>>::conversion(
+                    <u16 as typekin::facet::Seal<Channel, Token>>::conversion(
                         *rhs,
                     );
                 return lhs == rhs;
@@ -2094,16 +2110,13 @@ mod channel {
                 &self,
                 rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for Channel {
+        impl typekin::facet::Typekin for Channel {
             type Raw = u16;
             type Error = u16;
-            type Conversions = typekin::rt::conversions::U8;
+            type Conversions = typekin::facet::conversions::U8;
             const FAILURE_VALUE: &'static str = "Channel: value not in ..=255";
             const FAILURE_RESULT: &'static str =
                 "Channel: operation result not in ..=255";
@@ -2128,7 +2141,7 @@ mod channel {
                 return self.0 as u16;
             }
         }
-        impl typekin::rt::TryIntoPrim for Channel {
+        impl typekin::facet::TryIntoPrim for Channel {
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
             fn try_into_isize(self) -> Result<isize, ()> {
@@ -2143,7 +2156,7 @@ mod channel {
                 return Ok(Self::raw(self) as i16);
             }
         }
-        impl typekin::rt::CoreBits for Channel {
+        impl typekin::facet::CoreBits for Channel {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -2174,7 +2187,7 @@ mod channel {
                 };
             }
         }
-        impl typekin::rt::CoreMath for Channel {
+        impl typekin::facet::CoreMath for Channel {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -2247,8 +2260,8 @@ mod channel {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for Channel {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Channel {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 false,
@@ -2278,13 +2291,13 @@ mod channel {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Channel {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Channel {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for Channel {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Channel {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,
@@ -2519,11 +2532,11 @@ mod percent {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Percent, u8>();
+        typekin::facet::assert_layout::<Percent, u8>();
         const _: (u128, u128, u128, u128) = PercentItems::RESCALE_0;
         pub struct Token;
 
-        impl typekin::rt::Seal<Percent, Token> for super::Channel {
+        impl typekin::facet::Seal<Percent, Token> for super::Channel {
             #[inline(always)]
             fn conversion(self) -> u8 {
                 return {
@@ -2545,7 +2558,7 @@ mod percent {
                 };
             }
         }
-        impl typekin::rt::Rescale<Percent, Token> for super::Channel {
+        impl typekin::facet::Rescale<Percent, Token> for super::Channel {
             #[doc = " Cannot fail validation: the source's hull maps linearly onto the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -2570,7 +2583,7 @@ mod percent {
                 return PercentItems::rescaled(raw);
             }
         }
-        impl typekin::rt::Seal<Percent, Token> for u64 {
+        impl typekin::facet::Seal<Percent, Token> for u64 {
             #[inline(always)]
             fn conversion(self) -> u8 {
                 return {
@@ -2592,7 +2605,7 @@ mod percent {
                 };
             }
         }
-        impl typekin::rt::Rescale<Percent, Token> for u64 {
+        impl typekin::facet::Rescale<Percent, Token> for u64 {
             #[doc = " Cannot fail validation: the source's hull maps linearly onto the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -2617,59 +2630,61 @@ mod percent {
                 return PercentItems::rescaled(raw);
             }
         }
-        impl typekin::rt::Grant<(Token, Self)> for Percent {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Percent {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for Percent {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u8)> for Percent {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Percent> for Percent {}
-        impl typekin::rt::MathSlots<Percent, Token> for Percent {
-            type Add = typekin::rt::Override;
-            type Sub = typekin::rt::Override;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::Override;
-            type Rem = typekin::rt::Override;
+        impl typekin::facet::MathSlots<Percent, Token> for Percent {
+            type Add = typekin::facet::Override;
+            type Sub = typekin::facet::Override;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::Override;
+            type Rem = typekin::facet::Override;
         }
         impl MathRhs<Percent> for u8 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Percent
+        impl<T> typekin::facet::MathSlots<T, Token> for Percent
         where
-            T: typekin::rt::Math<Percent, Token>,
+            T: typekin::facet::Math<Percent, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::Override;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::Override;
-            type Rem = typekin::rt::Override;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::Override;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::Override;
+            type Rem = typekin::facet::Override;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<Percent> for Percent {}
-        impl typekin::rt::BitSlots<Percent, Token> for Percent {
-            type BitAnd = typekin::rt::Override;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<Percent, Token> for Percent {
+            type BitAnd = typekin::facet::Override;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<Percent> for u8 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for Percent
+        impl<T> typekin::facet::BitSlots<T, Token> for Percent
         where
-            T: typekin::rt::Bit<Percent, Token>,
+            T: typekin::facet::Bit<Percent, Token>,
         {
-            type BitAnd = typekin::rt::Override;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::Override;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl Percent {
             pub const BITS: u32 = u8::BITS;
@@ -3219,18 +3234,16 @@ mod percent {
             #[track_caller]
             pub fn of<T>(it: T) -> Percent
             where
-                T: typekin::rt::Make<Percent, Token>,
+                T: typekin::facet::Make<Percent, Token>,
             {
-                return <T as typekin::rt::Make<Percent, Token>>::make(it);
+                return <T as typekin::facet::Make<Percent, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
-                T: typekin::rt::TryMake<Percent, Token>,
+                T: typekin::facet::TryMake<Percent, Token>,
             {
-                return <T as typekin::rt::TryMake<Percent, Token>>::try_make(
-                    it,
-                );
+                return<T as typekin::facet::TryMake<Percent, Token> > ::try_make(it);
             }
             #[doc = " Cannot fail validation: maps a `Rescale` friend's hull linearly onto the type's domain, rounding half away from zero."]
             #[must_use]
@@ -3238,9 +3251,11 @@ mod percent {
             #[track_caller]
             pub fn rescale<T>(it: T) -> Percent
             where
-                T: typekin::rt::Rescale<Percent, Token>,
+                T: typekin::facet::Rescale<Percent, Token>,
             {
-                return <T as typekin::rt::Rescale<Percent, Token>>::make(it);
+                return <T as typekin::facet::Rescale<Percent, Token>>::make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -3705,7 +3720,7 @@ mod percent {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl typekin::rt::AddRhs<Percent, Token> for Percent {
+        impl typekin::facet::AddRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[inline(always)]
             #[track_caller]
@@ -3761,7 +3776,7 @@ mod percent {
                 *self = *self + rhs;
             }
         }
-        impl typekin::rt::SubRhs<Percent, Token> for Percent {
+        impl typekin::facet::SubRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[inline(always)]
             #[track_caller]
@@ -3791,7 +3806,7 @@ mod percent {
                 };
             }
         }
-        impl typekin::rt::SubRhs<u8, Token> for Percent {
+        impl typekin::facet::SubRhs<u8, Token> for Percent {
             type Output = Percent;
             #[inline(always)]
             #[track_caller]
@@ -3801,7 +3816,9 @@ mod percent {
             ) -> Self::Output {
                 let lhs = Percent::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs - rhs;
                 let value = PercentItems::or_panic(value);
                 return value;
@@ -3816,7 +3833,9 @@ mod percent {
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_sub(rhs) {
                     Some(value) => PercentItems::make_proven(value),
                     None => None,
@@ -3865,7 +3884,7 @@ mod percent {
                 *self = *self * rhs;
             }
         }
-        impl typekin::rt::DivRhs<Percent, Token> for Percent {
+        impl typekin::facet::DivRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -3896,7 +3915,7 @@ mod percent {
                 };
             }
         }
-        impl typekin::rt::DivRhs<u8, Token> for Percent {
+        impl typekin::facet::DivRhs<u8, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -3907,7 +3926,9 @@ mod percent {
             ) -> Self::Output {
                 let lhs = Percent::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs / rhs;
                 let value = PercentItems::proven(value);
                 return value;
@@ -3922,7 +3943,9 @@ mod percent {
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_div(rhs) {
                     Some(value) => PercentItems::make_proven(value),
                     None => None,
@@ -3951,7 +3974,7 @@ mod percent {
                 *self = *self / rhs;
             }
         }
-        impl typekin::rt::RemRhs<Percent, Token> for Percent {
+        impl typekin::facet::RemRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -3982,7 +4005,7 @@ mod percent {
                 };
             }
         }
-        impl typekin::rt::RemRhs<u8, Token> for Percent {
+        impl typekin::facet::RemRhs<u8, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -3993,7 +4016,9 @@ mod percent {
             ) -> Self::Output {
                 let lhs = Percent::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs % rhs;
                 let value = PercentItems::proven(value);
                 return value;
@@ -4008,7 +4033,9 @@ mod percent {
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        rhs,
+                    );
                 return match lhs.checked_rem(rhs) {
                     Some(value) => PercentItems::make_proven(value),
                     None => None,
@@ -4037,7 +4064,7 @@ mod percent {
                 *self = *self % rhs;
             }
         }
-        impl typekin::rt::BitAndRhs<Percent, Token> for Percent {
+        impl typekin::facet::BitAndRhs<Percent, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -4068,7 +4095,7 @@ mod percent {
                 };
             }
         }
-        impl typekin::rt::BitAndRhs<u8, Token> for Percent {
+        impl typekin::facet::BitAndRhs<u8, Token> for Percent {
             type Output = Percent;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -4079,7 +4106,9 @@ mod percent {
             ) -> Self::Output {
                 let lhs = Percent::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        rhs,
+                    );
                 let value = lhs & rhs;
                 let value = PercentItems::proven(value);
                 return value;
@@ -4094,7 +4123,9 @@ mod percent {
             ) -> Option<Self::Value> {
                 let lhs = Percent::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        rhs,
+                    );
                 return match Some(lhs & rhs) {
                     Some(value) => PercentItems::make_proven(value),
                     None => None,
@@ -4173,7 +4204,7 @@ mod percent {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Percent {
@@ -4216,7 +4247,7 @@ mod percent {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Percent {
@@ -4270,7 +4301,9 @@ mod percent {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(*rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -4283,16 +4316,13 @@ mod percent {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for Percent {
+        impl typekin::facet::Typekin for Percent {
             type Raw = u8;
             type Error = u8;
-            type Conversions = typekin::rt::conversions::All;
+            type Conversions = typekin::facet::conversions::All;
             const FAILURE_VALUE: &'static str = "Percent: value not in ..=100";
             const FAILURE_RESULT: &'static str =
                 "Percent: operation result not in ..=100";
@@ -4317,13 +4347,13 @@ mod percent {
                 return self.0 as u8;
             }
         }
-        impl typekin::rt::TryIntoPrim for Percent {
+        impl typekin::facet::TryIntoPrim for Percent {
             #[inline(always)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
         }
-        impl typekin::rt::CoreBits for Percent {
+        impl typekin::facet::CoreBits for Percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -4354,7 +4384,7 @@ mod percent {
                 };
             }
         }
-        impl typekin::rt::CoreMath for Percent {
+        impl typekin::facet::CoreMath for Percent {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -4427,8 +4457,8 @@ mod percent {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for Percent {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Percent {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 false,
@@ -4458,13 +4488,13 @@ mod percent {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Percent {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Percent {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for Percent {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Percent {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,
@@ -4609,19 +4639,19 @@ mod digit {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Digit, u8>();
+        typekin::facet::assert_layout::<Digit, u8>();
         pub struct Token;
 
-        impl typekin::rt::Seal<Digit, Token> for u8 {
+        impl typekin::facet::Seal<Digit, Token> for u8 {
             #[inline(always)]
             fn conversion(self) -> u8 {
                 return self as u8;
             }
         }
-        impl typekin::rt::Bit<Digit, Token> for u8 {}
-        impl typekin::rt::Math<Digit, Token> for u8 {}
-        impl typekin::rt::Rel<Digit, Token> for u8 {}
-        impl typekin::rt::Rescale<Digit, Token> for u8 {
+        impl typekin::facet::Bit<Digit, Token> for u8 {}
+        impl typekin::facet::Math<Digit, Token> for u8 {}
+        impl typekin::facet::Rel<Digit, Token> for u8 {}
+        impl typekin::facet::Rescale<Digit, Token> for u8 {
             #[doc = " Cannot fail validation: the source's hull maps linearly onto the target's domain."]
             #[inline(always)]
             #[track_caller]
@@ -4646,49 +4676,50 @@ mod digit {
                 return DigitItems::rescaled(raw);
             }
         }
-        impl typekin::rt::Grant<(Token, Self)> for Digit {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Digit {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Digit> for Digit {}
         impl MathRhs<Digit> for u8 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Digit
+        impl<T> typekin::facet::MathSlots<T, Token> for Digit
         where
-            T: typekin::rt::Math<Digit, Token>,
+            T: typekin::facet::Math<Digit, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::Override;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::Override;
-            type Rem = typekin::rt::Override;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::Override;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::Override;
+            type Rem = typekin::facet::Override;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<Digit> for Digit {}
-        impl typekin::rt::BitSlots<Digit, Token> for Digit {
-            type BitAnd = typekin::rt::Override;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<Digit, Token> for Digit {
+            type BitAnd = typekin::facet::Override;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<Digit> for u8 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for Digit
+        impl<T> typekin::facet::BitSlots<T, Token> for Digit
         where
-            T: typekin::rt::Bit<Digit, Token>,
+            T: typekin::facet::Bit<Digit, Token>,
         {
-            type BitAnd = typekin::rt::Override;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::Override;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl Digit {
             pub const BITS: u32 = u8::BITS;
@@ -5236,16 +5267,18 @@ mod digit {
             #[track_caller]
             pub fn of<T>(it: T) -> Digit
             where
-                T: typekin::rt::Make<Digit, Token>,
+                T: typekin::facet::Make<Digit, Token>,
             {
-                return <T as typekin::rt::Make<Digit, Token>>::make(it);
+                return <T as typekin::facet::Make<Digit, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Digit, u8>
             where
-                T: typekin::rt::TryMake<Digit, Token>,
+                T: typekin::facet::TryMake<Digit, Token>,
             {
-                return <T as typekin::rt::TryMake<Digit, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<Digit, Token>>::try_make(
+                    it,
+                );
             }
             #[doc = " Cannot fail validation: maps a `Rescale` friend's hull linearly onto the type's domain, rounding down (`round = floor`)."]
             #[must_use]
@@ -5253,9 +5286,9 @@ mod digit {
             #[track_caller]
             pub fn rescale<T>(it: T) -> Digit
             where
-                T: typekin::rt::Rescale<Digit, Token>,
+                T: typekin::facet::Rescale<Digit, Token>,
             {
-                return <T as typekin::rt::Rescale<Digit, Token>>::make(it);
+                return <T as typekin::facet::Rescale<Digit, Token>>::make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -5708,7 +5741,7 @@ mod digit {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl typekin::rt::AddRhs<Digit, Token> for Digit {
+        impl typekin::facet::AddRhs<Digit, Token> for Digit {
             type Output = Digit;
             #[inline(always)]
             #[track_caller]
@@ -5764,7 +5797,7 @@ mod digit {
                 *self = *self + rhs;
             }
         }
-        impl typekin::rt::SubRhs<Digit, Token> for Digit {
+        impl typekin::facet::SubRhs<Digit, Token> for Digit {
             type Output = Digit;
             #[inline(always)]
             #[track_caller]
@@ -5794,7 +5827,7 @@ mod digit {
                 };
             }
         }
-        impl typekin::rt::SubRhs<u8, Token> for Digit {
+        impl typekin::facet::SubRhs<u8, Token> for Digit {
             type Output = Digit;
             #[inline(always)]
             #[track_caller]
@@ -5804,7 +5837,7 @@ mod digit {
             ) -> Self::Output {
                 let lhs = Digit::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(rhs);
                 let value = lhs - rhs;
                 let value = DigitItems::or_panic(value);
                 return value;
@@ -5819,7 +5852,7 @@ mod digit {
             ) -> Option<Self::Value> {
                 let lhs = Digit::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(rhs);
                 return match lhs.checked_sub(rhs) {
                     Some(value) => DigitItems::make_proven(value),
                     None => None,
@@ -5847,7 +5880,7 @@ mod digit {
                 *self = *self - rhs;
             }
         }
-        impl typekin::rt::MulRhs<Digit, Token> for Digit {
+        impl typekin::facet::MulRhs<Digit, Token> for Digit {
             type Output = Digit;
             #[inline(always)]
             #[track_caller]
@@ -5903,7 +5936,7 @@ mod digit {
                 *self = *self * rhs;
             }
         }
-        impl typekin::rt::DivRhs<Digit, Token> for Digit {
+        impl typekin::facet::DivRhs<Digit, Token> for Digit {
             type Output = Digit;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -5934,7 +5967,7 @@ mod digit {
                 };
             }
         }
-        impl typekin::rt::DivRhs<u8, Token> for Digit {
+        impl typekin::facet::DivRhs<u8, Token> for Digit {
             type Output = Digit;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -5945,7 +5978,7 @@ mod digit {
             ) -> Self::Output {
                 let lhs = Digit::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(rhs);
                 let value = lhs / rhs;
                 let value = DigitItems::proven(value);
                 return value;
@@ -5960,7 +5993,7 @@ mod digit {
             ) -> Option<Self::Value> {
                 let lhs = Digit::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(rhs);
                 return match lhs.checked_div(rhs) {
                     Some(value) => DigitItems::make_proven(value),
                     None => None,
@@ -5989,7 +6022,7 @@ mod digit {
                 *self = *self / rhs;
             }
         }
-        impl typekin::rt::RemRhs<Digit, Token> for Digit {
+        impl typekin::facet::RemRhs<Digit, Token> for Digit {
             type Output = Digit;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -6020,7 +6053,7 @@ mod digit {
                 };
             }
         }
-        impl typekin::rt::RemRhs<u8, Token> for Digit {
+        impl typekin::facet::RemRhs<u8, Token> for Digit {
             type Output = Digit;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -6031,7 +6064,7 @@ mod digit {
             ) -> Self::Output {
                 let lhs = Digit::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(rhs);
                 let value = lhs % rhs;
                 let value = DigitItems::proven(value);
                 return value;
@@ -6046,7 +6079,7 @@ mod digit {
             ) -> Option<Self::Value> {
                 let lhs = Digit::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(rhs);
                 return match lhs.checked_rem(rhs) {
                     Some(value) => DigitItems::make_proven(value),
                     None => None,
@@ -6075,7 +6108,7 @@ mod digit {
                 *self = *self % rhs;
             }
         }
-        impl typekin::rt::BitAndRhs<Digit, Token> for Digit {
+        impl typekin::facet::BitAndRhs<Digit, Token> for Digit {
             type Output = Digit;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -6106,7 +6139,7 @@ mod digit {
                 };
             }
         }
-        impl typekin::rt::BitAndRhs<u8, Token> for Digit {
+        impl typekin::facet::BitAndRhs<u8, Token> for Digit {
             type Output = Digit;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -6117,7 +6150,7 @@ mod digit {
             ) -> Self::Output {
                 let lhs = Digit::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(rhs);
                 let value = lhs & rhs;
                 let value = DigitItems::proven(value);
                 return value;
@@ -6132,7 +6165,7 @@ mod digit {
             ) -> Option<Self::Value> {
                 let lhs = Digit::raw(self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(rhs);
                 return match Some(lhs & rhs) {
                     Some(value) => DigitItems::make_proven(value),
                     None => None,
@@ -6211,7 +6244,7 @@ mod digit {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Digit {
@@ -6254,7 +6287,7 @@ mod digit {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Digit {
@@ -6308,7 +6341,9 @@ mod digit {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Digit, Token>>::conversion(*rhs);
+                    <u8 as typekin::facet::Seal<Digit, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -6321,16 +6356,13 @@ mod digit {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for Digit {
+        impl typekin::facet::Typekin for Digit {
             type Raw = u8;
             type Error = u8;
-            type Conversions = typekin::rt::conversions::All;
+            type Conversions = typekin::facet::conversions::All;
             const FAILURE_VALUE: &'static str = "Digit: value not in ..=9";
             const FAILURE_RESULT: &'static str =
                 "Digit: operation result not in ..=9";
@@ -6353,13 +6385,13 @@ mod digit {
                 return self.0 as u8;
             }
         }
-        impl typekin::rt::TryIntoPrim for Digit {
+        impl typekin::facet::TryIntoPrim for Digit {
             #[inline(always)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
         }
-        impl typekin::rt::CoreBits for Digit {
+        impl typekin::facet::CoreBits for Digit {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -6388,7 +6420,7 @@ mod digit {
                 };
             }
         }
-        impl typekin::rt::CoreMath for Digit {
+        impl typekin::facet::CoreMath for Digit {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -6461,8 +6493,8 @@ mod digit {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for Digit {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Digit {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 false,
@@ -6492,13 +6524,13 @@ mod digit {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Digit {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Digit {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for Digit {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Digit {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,
@@ -6608,41 +6640,43 @@ mod unit {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Unit, f64>();
+        typekin::facet::assert_layout::<Unit, f64>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Unit {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Unit {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, f64)> for Unit {
-            type Rights = typekin::rt::Rights<false, false, true, false, true>;
+        impl typekin::facet::Grant<(Token, f64)> for Unit {
+            type Rights =
+                typekin::facet::Rights<false, false, true, false, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Unit> for Unit {}
-        impl typekin::rt::MathSlots<Unit, Token> for Unit {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<Unit, Token> for Unit {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<Unit> for f64 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Unit
+        impl<T> typekin::facet::MathSlots<T, Token> for Unit
         where
-            T: typekin::rt::Math<Unit, Token>,
+            T: typekin::facet::Math<Unit, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl Unit {
             #[doc = " Always `false`: no value in the type's domain is NaN."]
@@ -6885,16 +6919,18 @@ mod unit {
             #[track_caller]
             pub fn of<T>(it: T) -> Unit
             where
-                T: typekin::rt::Make<Unit, Token>,
+                T: typekin::facet::Make<Unit, Token>,
             {
-                return <T as typekin::rt::Make<Unit, Token>>::make(it);
+                return <T as typekin::facet::Make<Unit, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Unit, f64>
             where
-                T: typekin::rt::TryMake<Unit, Token>,
+                T: typekin::facet::TryMake<Unit, Token>,
             {
-                return <T as typekin::rt::TryMake<Unit, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<Unit, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -7172,91 +7208,91 @@ mod unit {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<Unit> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Unit> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Unit> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<Unit> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u32(value);
+                return typekin::facet::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<Unit> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u64(value);
+                return typekin::facet::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<Unit> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u128(value);
+                return typekin::facet::TryIntoPrim::try_into_u128(value);
             }
         }
         impl TryFrom<Unit> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Unit> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<Unit> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i32(value);
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<Unit> for i64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i64(value);
+                return typekin::facet::TryIntoPrim::try_into_i64(value);
             }
         }
         impl TryFrom<Unit> for i128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i128(value);
+                return typekin::facet::TryIntoPrim::try_into_i128(value);
             }
         }
         impl TryFrom<Unit> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Unit) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_f32(value);
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for Unit {
@@ -7412,7 +7448,7 @@ mod unit {
             #[inline(always)]
             #[track_caller]
             fn neg(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::neg(self);
+                return typekin::facet::Unary::<Token>::neg(self);
             }
         }
         impl PartialEq<f64> for Unit
@@ -7426,7 +7462,9 @@ mod unit {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <f64 as typekin::rt::Seal<Unit, Token>>::conversion(*rhs);
+                    <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -7442,7 +7480,9 @@ mod unit {
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <f64 as typekin::rt::Seal<Unit, Token>>::conversion(*rhs);
+                    <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
+                        *rhs,
+                    );
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -7451,7 +7491,7 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    < <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                    < <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -7461,7 +7501,7 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    <= <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                    <= <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -7471,7 +7511,7 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    > <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                    > <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -7481,7 +7521,7 @@ mod unit {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    >= <f64 as typekin::rt::Seal<Unit, Token>>::conversion(
+                    >= <f64 as typekin::facet::Seal<Unit, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -7496,10 +7536,7 @@ mod unit {
                 &self,
                 rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
         #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
@@ -7634,10 +7671,10 @@ mod unit {
                 return UnitItems::result_or_panic(raw);
             }
         }
-        impl typekin::rt::Typekin for Unit {
+        impl typekin::facet::Typekin for Unit {
             type Raw = f64;
             type Error = f64;
-            type Conversions = typekin::rt::conversions::F64;
+            type Conversions = typekin::facet::conversions::F64;
             const FAILURE_VALUE: &'static str = "Unit: value not in 0.0..=1.0";
             const FAILURE_RESULT: &'static str =
                 "Unit: operation result not in 0.0..=1.0";
@@ -7661,7 +7698,7 @@ mod unit {
                 return self.0;
             }
         }
-        impl typekin::rt::CoreFloat for Unit {
+        impl typekin::facet::CoreFloat for Unit {
             #[doc = " Always `false`: no value in the type's domain is NaN."]
             #[inline(always)]
             fn is_nan(self) -> bool {
@@ -7690,8 +7727,8 @@ mod unit {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for Unit {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Unit {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 true,
@@ -7721,13 +7758,13 @@ mod unit {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Unit {
-            type Arith = typekin::rt::Float;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Unit {
+            type Arith = typekin::facet::Float;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for Unit {
-            type Operations = typekin::rt::CheckedFloatOps;
+        impl typekin::facet::TypekinMath<Token> for Unit {
+            type Operations = typekin::facet::CheckedFloatOps;
         }
     };
 }

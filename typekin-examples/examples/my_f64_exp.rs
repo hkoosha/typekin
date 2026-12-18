@@ -29,86 +29,96 @@ mod meters {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Meters, f64>();
+        typekin::facet::assert_layout::<Meters, f64>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, f32)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, f32)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, f64)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, true, false, true>;
+        impl typekin::facet::Grant<(Token, f64)> for Meters {
+            type Rights = typekin::facet::Rights<true, true, true, false, true>;
         }
-        impl typekin::rt::Grant<(Token, i16)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, i16)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, i32)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, i32)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, i8)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
-        }
-        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl typekin::rt::Grant<(Token, isize)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
-        }
-        impl typekin::rt::Grant<(Token, u16)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
-        }
-        impl typekin::rt::Grant<(Token, u32)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
-        }
-        impl typekin::rt::Grant<(Token, u8)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, i8)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl typekin::rt::Grant<(Token, usize)> for Meters {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, isize)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        impl typekin::facet::Grant<(Token, u16)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
+        }
+        impl typekin::facet::Grant<(Token, u32)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
+        }
+        impl typekin::facet::Grant<(Token, u8)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
+        }
+        #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
+        impl typekin::facet::Grant<(Token, usize)> for Meters {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
+        }
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Meters> for Meters {}
-        impl typekin::rt::MathSlots<Meters, Token> for Meters {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<Meters, Token> for Meters {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<Meters> for f64 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Meters
+        impl<T> typekin::facet::MathSlots<T, Token> for Meters
         where
-            T: typekin::rt::Math<Meters, Token>,
+            T: typekin::facet::Math<Meters, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl Meters {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> Meters
             where
-                T: typekin::rt::Make<Meters, Token>,
+                T: typekin::facet::Make<Meters, Token>,
             {
-                return <T as typekin::rt::Make<Meters, Token>>::make(it);
+                return <T as typekin::facet::Make<Meters, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Meters, f64>
             where
-                T: typekin::rt::TryMake<Meters, Token>,
+                T: typekin::facet::TryMake<Meters, Token>,
             {
-                return <T as typekin::rt::TryMake<Meters, Token>>::try_make(
+                return <T as typekin::facet::TryMake<Meters, Token>>::try_make(
                     it,
                 );
             }
@@ -307,7 +317,7 @@ mod meters {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                return typekin::rt::parse::<Self>(source).ok_or(());
+                return typekin::facet::parse::<Self>(source).ok_or(());
             }
         }
         impl From<Meters> for f64 {
@@ -320,91 +330,91 @@ mod meters {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<Meters> for isize {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Meters> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Meters> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<Meters> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u32(value);
+                return typekin::facet::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<Meters> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u64(value);
+                return typekin::facet::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<Meters> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u128(value);
+                return typekin::facet::TryIntoPrim::try_into_u128(value);
             }
         }
         impl TryFrom<Meters> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Meters> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl TryFrom<Meters> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i32(value);
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
         impl TryFrom<Meters> for i64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i64(value);
+                return typekin::facet::TryIntoPrim::try_into_i64(value);
             }
         }
         impl TryFrom<Meters> for i128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i128(value);
+                return typekin::facet::TryIntoPrim::try_into_i128(value);
             }
         }
         impl TryFrom<Meters> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Meters) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_f32(value);
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for Meters {
@@ -515,7 +525,7 @@ mod meters {
             type Output = Self;
             #[inline(always)]
             fn neg(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::neg(self);
+                return typekin::facet::Unary::<Token>::neg(self);
             }
         }
         impl PartialEq<f64> for Meters
@@ -529,7 +539,9 @@ mod meters {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <f64 as typekin::rt::Seal<Meters, Token>>::conversion(*rhs);
+                    <f64 as typekin::facet::Seal<Meters, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -545,7 +557,9 @@ mod meters {
             ) -> Option<core::cmp::Ordering> {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <f64 as typekin::rt::Seal<Meters, Token>>::conversion(*rhs);
+                    <f64 as typekin::facet::Seal<Meters, Token>>::conversion(
+                        *rhs,
+                    );
                 return PartialOrd::partial_cmp(&lhs, &rhs);
             }
             #[inline(always)]
@@ -554,7 +568,7 @@ mod meters {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    < <f64 as typekin::rt::Seal<Meters, Token>>::conversion(
+                    < <f64 as typekin::facet::Seal<Meters, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -563,10 +577,7 @@ mod meters {
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self)
-                    <= <f64 as typekin::rt::Seal<Meters, Token>>::conversion(
-                        *rhs,
-                    );
+                return Self::raw(*self)<= < f64 as typekin::facet::Seal<Meters, Token> > ::conversion(*rhs);
             }
             #[inline(always)]
             fn gt(
@@ -574,7 +585,7 @@ mod meters {
                 rhs: &f64,
             ) -> bool {
                 return Self::raw(*self)
-                    > <f64 as typekin::rt::Seal<Meters, Token>>::conversion(
+                    > <f64 as typekin::facet::Seal<Meters, Token>>::conversion(
                         *rhs,
                     );
             }
@@ -583,10 +594,7 @@ mod meters {
                 &self,
                 rhs: &f64,
             ) -> bool {
-                return Self::raw(*self)
-                    >= <f64 as typekin::rt::Seal<Meters, Token>>::conversion(
-                        *rhs,
-                    );
+                return Self::raw(*self)>= < f64 as typekin::facet::Seal<Meters, Token> > ::conversion(*rhs);
             }
         }
         #[cfg(not(any(target_arch = "aarch64", target_arch = "arm")))]
@@ -599,10 +607,7 @@ mod meters {
                 &self,
                 rhs: &f64,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
         #[cfg(any(target_arch = "aarch64", target_arch = "arm"))]
@@ -737,10 +742,10 @@ mod meters {
                 return MetersItems::result_or_panic(raw);
             }
         }
-        impl typekin::rt::Typekin for Meters {
+        impl typekin::facet::Typekin for Meters {
             type Raw = f64;
             type Error = f64;
-            type Conversions = typekin::rt::conversions::F64;
+            type Conversions = typekin::facet::conversions::F64;
             const FAILURE_VALUE: &'static str = "Meters: value rejected";
             const FAILURE_RESULT: &'static str =
                 "Meters: operation result rejected";
@@ -759,14 +764,14 @@ mod meters {
                 return self.0;
             }
         }
-        impl typekin::rt::Construct for Meters {
+        impl typekin::facet::Construct for Meters {
             #[inline(always)]
             fn construct(it: f64) -> Self {
                 return MetersItems::or_panic(it);
             }
         }
-        impl typekin::rt::TypekinCore for Meters {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Meters {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 true,
@@ -796,13 +801,13 @@ mod meters {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Meters {
-            type Arith = typekin::rt::Float;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Meters {
+            type Arith = typekin::facet::Float;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for Meters {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Meters {
+            type Operations = typekin::facet::MathOps<
                 true,
                 false,
                 false,

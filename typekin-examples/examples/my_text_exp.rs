@@ -214,10 +214,10 @@ mod my_tag {
                 return self.0.capacity();
             }
         }
-        impl typekin::rt::Typekin for MyTag {
+        impl typekin::facet::Typekin for MyTag {
             type Raw = String;
             type Error = ();
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str = "MyTag: value not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}";
             const FAILURE_RESULT: &'static str = "MyTag: operation result not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}";
             const FAILURE_MAP: &'static str = "MyTag: map result not in {\"draft\", \"published\", \"published-new\", \"archive\", \"-\"}";
@@ -238,19 +238,19 @@ mod my_tag {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for MyTag {
+        impl typekin::facet::Text for MyTag {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl typekin::rt::TextString for MyTag {
+        impl typekin::facet::TextString for MyTag {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl typekin::rt::TextEdit for MyTag {}
+        impl typekin::facet::TextEdit for MyTag {}
         impl core::ops::Add<&str> for MyTag {
             type Output = Self;
             #[inline(always)]
@@ -382,14 +382,14 @@ mod my_tag {
         }
         pub struct Token;
 
-        impl typekin::rt::Seal<MyTag, Token> for super::MyHeadline<'_> {
+        impl typekin::facet::Seal<MyTag, Token> for super::MyHeadline<'_> {
             #[inline(always)]
             fn conversion(self) -> String {
                 return super::into_my_tag(self);
             }
         }
-        impl typekin::rt::TryMake<MyTag, Token> for super::MyHeadline<'_> {}
-        impl typekin::rt::Make<MyTag, Token> for super::MyHeadline<'_> {
+        impl typekin::facet::TryMake<MyTag, Token> for super::MyHeadline<'_> {}
+        impl typekin::facet::Make<MyTag, Token> for super::MyHeadline<'_> {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> MyTag {
@@ -411,17 +411,17 @@ mod my_tag {
             #[track_caller]
             pub fn of<T>(value: T) -> Self
             where
-                T: typekin::rt::Make<MyTag, Token>,
+                T: typekin::facet::Make<MyTag, Token>,
             {
-                return <T as typekin::rt::Make<MyTag, Token>>::make(value);
+                return <T as typekin::facet::Make<MyTag, Token>>::make(value);
             }
             #[allow(private_bounds)]
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: typekin::rt::TryMake<MyTag, Token>,
+                T: typekin::facet::TryMake<MyTag, Token>,
             {
-                return <T as typekin::rt::TryMake<MyTag, Token>>::try_make(
+                return <T as typekin::facet::TryMake<MyTag, Token>>::try_make(
                     value,
                 );
             }
@@ -630,10 +630,10 @@ mod my_stage {
                 return self.0.is_empty();
             }
         }
-        impl typekin::rt::Typekin for MyStage {
+        impl typekin::facet::Typekin for MyStage {
             type Raw = &'static str;
             type Error = ();
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "MyStage: value not in {\"draft\", \"published\"}";
             const FAILURE_RESULT: &'static str =
@@ -658,7 +658,7 @@ mod my_stage {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for MyStage {
+        impl typekin::facet::Text for MyStage {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0;
@@ -953,10 +953,10 @@ mod my_label {
                 return &*self.0;
             }
         }
-        impl typekin::rt::Typekin for MyLabel {
+        impl typekin::facet::Typekin for MyLabel {
             type Raw = std::sync::Arc<str>;
             type Error = ();
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "MyLabel: value rejected by len";
             const FAILURE_RESULT: &'static str =
@@ -981,7 +981,7 @@ mod my_label {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for MyLabel {
+        impl typekin::facet::Text for MyLabel {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return &*self.0;
@@ -1140,7 +1140,7 @@ mod my_label {
                 return <std::sync::Arc<str> as From<&str>>::from(self);
             }
         }
-        impl typekin::rt::Seal<MyLabel, Token> for super::MyStage {
+        impl typekin::facet::Seal<MyLabel, Token> for super::MyStage {
             #[inline(always)]
             fn conversion(self) -> std::sync::Arc<str> {
                 return TextOwnerInto::into_owner(
@@ -1148,7 +1148,7 @@ mod my_label {
                 );
             }
         }
-        impl typekin::rt::TryMake<MyLabel, Token> for super::MyStage {
+        impl typekin::facet::TryMake<MyLabel, Token> for super::MyStage {
             #[inline(always)]
             fn try_make(self) -> Result<MyLabel, ()> {
                 let value = TextOwnerInto::into_owner(
@@ -1160,7 +1160,7 @@ mod my_label {
                 return MyLabel::try_make(value);
             }
         }
-        impl typekin::rt::Make<MyLabel, Token> for super::MyStage {
+        impl typekin::facet::Make<MyLabel, Token> for super::MyStage {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> MyLabel {
@@ -1185,19 +1185,19 @@ mod my_label {
             #[track_caller]
             pub fn of<T>(value: T) -> Self
             where
-                T: typekin::rt::Make<MyLabel, Token>,
+                T: typekin::facet::Make<MyLabel, Token>,
             {
-                return <T as typekin::rt::Make<MyLabel, Token>>::make(value);
+                return <T as typekin::facet::Make<MyLabel, Token>>::make(
+                    value,
+                );
             }
             #[allow(private_bounds)]
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: typekin::rt::TryMake<MyLabel, Token>,
+                T: typekin::facet::TryMake<MyLabel, Token>,
             {
-                return <T as typekin::rt::TryMake<MyLabel, Token>>::try_make(
-                    value,
-                );
+                return<T as typekin::facet::TryMake<MyLabel, Token> > ::try_make(value);
             }
         }
         impl typekin::proof::TextKin for MyLabel {

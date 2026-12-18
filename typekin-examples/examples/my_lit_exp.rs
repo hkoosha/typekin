@@ -69,62 +69,64 @@ mod port {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Port, u16>();
+        typekin::facet::assert_layout::<Port, u16>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Port {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Port {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u16)> for Port {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u16)> for Port {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Port> for Port {}
-        impl typekin::rt::MathSlots<Port, Token> for Port {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<Port, Token> for Port {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<Port> for u16 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Port
+        impl<T> typekin::facet::MathSlots<T, Token> for Port
         where
-            T: typekin::rt::Math<Port, Token>,
+            T: typekin::facet::Math<Port, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<Port> for Port {}
-        impl typekin::rt::BitSlots<Port, Token> for Port {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::Override;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<Port, Token> for Port {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::Override;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<Port> for u16 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for Port
+        impl<T> typekin::facet::BitSlots<T, Token> for Port
         where
-            T: typekin::rt::Bit<Port, Token>,
+            T: typekin::facet::Bit<Port, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl Port {
             pub const BITS: u32 = u16::BITS;
@@ -655,17 +657,19 @@ mod port {
             #[track_caller]
             pub fn of<T>(it: T) -> Port
             where
-                T: typekin::rt::Make<Port, Token>,
+                T: typekin::facet::Make<Port, Token>,
             {
-                return <T as typekin::rt::Make<Port, Token>>::make(it);
+                return <T as typekin::facet::Make<Port, Token>>::make(it);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: typekin::rt::TryMake<Port, Token>,
+                T: typekin::facet::TryMake<Port, Token>,
             {
-                return <T as typekin::rt::TryMake<Port, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<Port, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -1083,28 +1087,28 @@ mod port {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Port) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl TryFrom<Port> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Port) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Port> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Port) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl TryFrom<Port> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Port) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl core::fmt::Debug for Port {
@@ -1279,7 +1283,7 @@ mod port {
                 *self = *self & rhs;
             }
         }
-        impl typekin::rt::BitOrRhs<Port, Token> for Port {
+        impl typekin::facet::BitOrRhs<Port, Token> for Port {
             type Output = Port;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1360,7 +1364,7 @@ mod port {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for Port {
@@ -1381,7 +1385,7 @@ mod port {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for Port {
@@ -1399,7 +1403,7 @@ mod port {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Port {
@@ -1453,7 +1457,9 @@ mod port {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Port, Token>>::conversion(*rhs);
+                    <u16 as typekin::facet::Seal<Port, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -1466,16 +1472,13 @@ mod port {
                 &self,
                 rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for Port {
+        impl typekin::facet::Typekin for Port {
             type Raw = u16;
             type Error = u16;
-            type Conversions = typekin::rt::conversions::U16;
+            type Conversions = typekin::facet::conversions::U16;
             const FAILURE_VALUE: &'static str =
                 "Port: value not in 1..=1023 | 49_152..=65_535";
             const FAILURE_RESULT: &'static str =
@@ -1514,7 +1517,7 @@ mod port {
                 };
             }
         }
-        impl typekin::rt::CoreBits for Port {
+        impl typekin::facet::CoreBits for Port {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -1522,8 +1525,8 @@ mod port {
                 return PortItems::proven(Self::raw(self).isqrt());
             }
         }
-        impl typekin::rt::TypekinCore for Port {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Port {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 true,
@@ -1553,13 +1556,13 @@ mod port {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Port {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Port {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for Port {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Port {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,
@@ -1753,52 +1756,53 @@ mod packet {
     const _: () = {
         impl<D: Direction> PacketItems<D> {
             const LAYOUT_ASSERT: () = {
-                typekin::rt::assert_layout::<Packet<D>, u32>();
+                typekin::facet::assert_layout::<Packet<D>, u32>();
             };
         }
         pub struct Token;
 
-        impl<D: Direction> typekin::rt::Grant<(Token, Self)> for Packet<D> {
-            type Rights = typekin::rt::Rights<true, true, true, true, true>;
+        impl<D: Direction> typekin::facet::Grant<(Token, Self)> for Packet<D> {
+            type Rights = typekin::facet::Rights<true, true, true, true, true>;
         }
-        impl<D: Direction> typekin::rt::Grant<(Token, u32)> for Packet<D> {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl<D: Direction> typekin::facet::Grant<(Token, u32)> for Packet<D> {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl<D: Direction> MathRhs<Packet<D>> for Packet<D> {}
         impl<D: Direction> MathRhs<Packet<D>> for u32 {}
-        impl<D: Direction, T> typekin::rt::MathSlots<T, Token> for Packet<D>
+        impl<D: Direction, T> typekin::facet::MathSlots<T, Token> for Packet<D>
         where
-            T: typekin::rt::Math<Packet<D>, Token>,
+            T: typekin::facet::Math<Packet<D>, Token>,
         {
-            type Add = typekin::rt::Override;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::Override;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl<D: Direction> BitRhs<Packet<D>> for Packet<D> {}
         impl<D: Direction> BitRhs<Packet<D>> for u32 {}
-        impl<D: Direction, T> typekin::rt::BitSlots<T, Token> for Packet<D>
+        impl<D: Direction, T> typekin::facet::BitSlots<T, Token> for Packet<D>
         where
-            T: typekin::rt::Bit<Packet<D>, Token>,
+            T: typekin::facet::Bit<Packet<D>, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::Override;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::Override;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl<D: Direction> Packet<D> {
             pub const BITS: u32 = u32::BITS;
@@ -2343,19 +2347,17 @@ mod packet {
             #[track_caller]
             pub fn of<T>(it: T) -> Packet<D>
             where
-                T: typekin::rt::Make<Packet<D>, Token>,
+                T: typekin::facet::Make<Packet<D>, Token>,
             {
-                return <T as typekin::rt::Make<Packet<D>, Token>>::make(it);
+                return <T as typekin::facet::Make<Packet<D>, Token>>::make(it);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<Packet<D>, u32>
             where
-                T: typekin::rt::TryMake<Packet<D>, Token>,
+                T: typekin::facet::TryMake<Packet<D>, Token>,
             {
-                return <T as typekin::rt::TryMake<Packet<D>, Token>>::try_make(
-                    it,
-                );
+                return<T as typekin::facet::TryMake<Packet<D> , Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -2933,7 +2935,7 @@ mod packet {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Packet<D>) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -2941,49 +2943,49 @@ mod packet {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Packet<D>) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         impl<D: Direction> TryFrom<Packet<D>> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Packet<D>) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl<D: Direction> TryFrom<Packet<D>> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Packet<D>) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         impl<D: Direction> TryFrom<Packet<D>> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Packet<D>) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl<D: Direction> TryFrom<Packet<D>> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Packet<D>) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         impl<D: Direction> TryFrom<Packet<D>> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Packet<D>) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i32(value);
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
         impl<D: Direction> TryFrom<Packet<D>> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Packet<D>) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_f32(value);
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
         impl<D: Direction> core::fmt::Debug for Packet<D> {
@@ -3042,7 +3044,7 @@ mod packet {
                 return self.partial_cmp(that).unwrap();
             }
         }
-        impl<D: Direction> typekin::rt::AddRhs<Packet<D>, Token> for Packet<D> {
+        impl<D: Direction> typekin::facet::AddRhs<Packet<D>, Token> for Packet<D> {
             type Output = Packet<D>;
             #[inline(always)]
             #[track_caller]
@@ -3051,7 +3053,10 @@ mod packet {
                 rhs: Packet<D>,
             ) -> Self::Output {
                 let lhs = <Packet<D>>::raw(self);
-                let rhs =  <Packet<D>as typekin::rt::Seal<Packet<D> , Token> > ::conversion(rhs);
+                let rhs = <Packet<D> as typekin::facet::Seal<
+                    Packet<D>,
+                    Token,
+                >>::conversion(rhs);
                 let value = lhs + rhs;
                 let value = PacketItems::<D>::or_panic(value);
                 return value;
@@ -3065,14 +3070,17 @@ mod packet {
                 rhs: Packet<D>,
             ) -> Option<Self::Value> {
                 let lhs = <Packet<D>>::raw(self);
-                let rhs =  <Packet<D>as typekin::rt::Seal<Packet<D> , Token> > ::conversion(rhs);
+                let rhs = <Packet<D> as typekin::facet::Seal<
+                    Packet<D>,
+                    Token,
+                >>::conversion(rhs);
                 return match lhs.checked_add(rhs) {
                     Some(value) => PacketItems::<D>::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl<D: Direction> typekin::rt::AddRhs<u32, Token> for Packet<D> {
+        impl<D: Direction> typekin::facet::AddRhs<u32, Token> for Packet<D> {
             type Output = Packet<D>;
             #[inline(always)]
             #[track_caller]
@@ -3082,7 +3090,7 @@ mod packet {
             ) -> Self::Output {
                 let lhs = <Packet<D>>::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Packet<D>, Token>>::conversion(
+                    <u32 as typekin::facet::Seal<Packet<D>, Token>>::conversion(
                         rhs,
                     );
                 let value = lhs + rhs;
@@ -3099,7 +3107,7 @@ mod packet {
             ) -> Option<Self::Value> {
                 let lhs = <Packet<D>>::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Packet<D>, Token>>::conversion(
+                    <u32 as typekin::facet::Seal<Packet<D>, Token>>::conversion(
                         rhs,
                     );
                 return match lhs.checked_add(rhs) {
@@ -3234,7 +3242,7 @@ mod packet {
                 *self = *self & rhs;
             }
         }
-        impl<D: Direction> typekin::rt::BitOrRhs<Packet<D>, Token> for Packet<D> {
+        impl<D: Direction> typekin::facet::BitOrRhs<Packet<D>, Token> for Packet<D> {
             type Output = Packet<D>;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -3244,7 +3252,10 @@ mod packet {
                 rhs: Packet<D>,
             ) -> Self::Output {
                 let lhs = <Packet<D>>::raw(self);
-                let rhs =  <Packet<D>as typekin::rt::Seal<Packet<D> , Token> > ::conversion(rhs);
+                let rhs = <Packet<D> as typekin::facet::Seal<
+                    Packet<D>,
+                    Token,
+                >>::conversion(rhs);
                 let value = lhs | rhs;
                 let value = PacketItems::<D>::proven(value);
                 return value;
@@ -3258,14 +3269,17 @@ mod packet {
                 rhs: Packet<D>,
             ) -> Option<Self::Value> {
                 let lhs = <Packet<D>>::raw(self);
-                let rhs =  <Packet<D>as typekin::rt::Seal<Packet<D> , Token> > ::conversion(rhs);
+                let rhs = <Packet<D> as typekin::facet::Seal<
+                    Packet<D>,
+                    Token,
+                >>::conversion(rhs);
                 return match Some(lhs | rhs) {
                     Some(value) => PacketItems::<D>::make_proven(value),
                     None => None,
                 };
             }
         }
-        impl<D: Direction> typekin::rt::BitOrRhs<u32, Token> for Packet<D> {
+        impl<D: Direction> typekin::facet::BitOrRhs<u32, Token> for Packet<D> {
             type Output = Packet<D>;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -3276,7 +3290,7 @@ mod packet {
             ) -> Self::Output {
                 let lhs = <Packet<D>>::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Packet<D>, Token>>::conversion(
+                    <u32 as typekin::facet::Seal<Packet<D>, Token>>::conversion(
                         rhs,
                     );
                 let value = lhs | rhs;
@@ -3293,7 +3307,7 @@ mod packet {
             ) -> Option<Self::Value> {
                 let lhs = <Packet<D>>::raw(self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Packet<D>, Token>>::conversion(
+                    <u32 as typekin::facet::Seal<Packet<D>, Token>>::conversion(
                         rhs,
                     );
                 return match Some(lhs | rhs) {
@@ -3353,7 +3367,7 @@ mod packet {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl<D: Direction> core::ops::ShlAssign<u32> for Packet<D> {
@@ -3374,7 +3388,7 @@ mod packet {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl<D: Direction> core::ops::ShrAssign<u32> for Packet<D> {
@@ -3392,7 +3406,7 @@ mod packet {
             #[inline(always)]
             #[track_caller]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl<D: Direction> core::fmt::Binary for Packet<D> {
@@ -3437,7 +3451,7 @@ mod packet {
         }
         impl<D: Direction> PartialEq<Packet<D>> for Packet<D>
         where
-            Packet<D>: typekin::rt::Seal<Packet<D>, Token> + Copy,
+            Packet<D>: typekin::facet::Seal<Packet<D>, Token> + Copy,
         {
             #[inline(always)]
             fn eq(
@@ -3445,7 +3459,10 @@ mod packet {
                 rhs: &Packet<D>,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs =  <Packet<D>as typekin::rt::Seal<Packet<D> , Token> > ::conversion(*rhs);
+                let rhs = <Packet<D> as typekin::facet::Seal<
+                    Packet<D>,
+                    Token,
+                >>::conversion(*rhs);
                 return lhs == rhs;
             }
         }
@@ -3460,7 +3477,7 @@ mod packet {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<Packet<D>, Token>>::conversion(
+                    <u32 as typekin::facet::Seal<Packet<D>, Token>>::conversion(
                         *rhs,
                     );
                 return lhs == rhs;
@@ -3468,17 +3485,14 @@ mod packet {
         }
         impl<D: Direction> PartialOrd<Packet<D>> for Packet<D>
         where
-            Packet<D>: typekin::rt::Seal<Packet<D>, Token> + Copy,
+            Packet<D>: typekin::facet::Seal<Packet<D>, Token> + Copy,
         {
             #[inline(always)]
             fn partial_cmp(
                 &self,
                 rhs: &Packet<D>,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
         impl<D: Direction> PartialOrd<u32> for Packet<D>
@@ -3490,16 +3504,13 @@ mod packet {
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl<D: Direction> typekin::rt::Typekin for Packet<D> {
+        impl<D: Direction> typekin::facet::Typekin for Packet<D> {
             type Raw = u32;
             type Error = u32;
-            type Conversions = typekin::rt::conversions::U32;
+            type Conversions = typekin::facet::conversions::U32;
             const FAILURE_VALUE: &'static str = "Packet: value not in 1..";
             const FAILURE_RESULT: &'static str =
                 "Packet: operation result not in 1..";
@@ -3547,7 +3558,7 @@ mod packet {
                 };
             }
         }
-        impl<D: Direction> typekin::rt::CoreBits for Packet<D> {
+        impl<D: Direction> typekin::facet::CoreBits for Packet<D> {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -3555,7 +3566,7 @@ mod packet {
                 return PacketItems::<D>::proven(Self::raw(self).isqrt());
             }
         }
-        impl<D: Direction> typekin::rt::CoreMath for Packet<D> {
+        impl<D: Direction> typekin::facet::CoreMath for Packet<D> {
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
             #[track_caller]
@@ -3580,8 +3591,8 @@ mod packet {
                 };
             }
         }
-        impl<D: Direction> typekin::rt::TypekinCore for Packet<D> {
-            type Operations = typekin::rt::CoreOps<
+        impl<D: Direction> typekin::facet::TypekinCore for Packet<D> {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 true,
                 true,
@@ -3611,13 +3622,13 @@ mod packet {
                 false,
             >;
         }
-        impl<D: Direction> typekin::rt::Aspects for Packet<D> {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl<D: Direction> typekin::facet::Aspects for Packet<D> {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl<D: Direction> typekin::rt::TypekinMath<Token> for Packet<D> {
-            type Operations = typekin::rt::MathOps<
+        impl<D: Direction> typekin::facet::TypekinMath<Token> for Packet<D> {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,

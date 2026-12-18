@@ -276,10 +276,10 @@ mod display_name {
                 return self.0.capacity();
             }
         }
-        impl typekin::rt::Typekin for DisplayName {
+        impl typekin::facet::Typekin for DisplayName {
             type Raw = String;
             type Error = DisplayNameError;
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "DisplayName: value rejected by len, chars";
             const FAILURE_RESULT: &'static str =
@@ -304,19 +304,19 @@ mod display_name {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for DisplayName {
+        impl typekin::facet::Text for DisplayName {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl typekin::rt::TextString for DisplayName {
+        impl typekin::facet::TextString for DisplayName {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl typekin::rt::TextEdit for DisplayName {
+        impl typekin::facet::TextEdit for DisplayName {
             #[inline(always)]
             fn try_push(
                 self,
@@ -770,10 +770,10 @@ mod tool_id {
                 return self.0.capacity();
             }
         }
-        impl typekin::rt::Typekin for ToolId {
+        impl typekin::facet::Typekin for ToolId {
             type Raw = String;
             type Error = ();
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "ToolId: value rejected by len, chars, forbid";
             const FAILURE_RESULT: &'static str =
@@ -798,19 +798,19 @@ mod tool_id {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for ToolId {
+        impl typekin::facet::Text for ToolId {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl typekin::rt::TextString for ToolId {
+        impl typekin::facet::TextString for ToolId {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl typekin::rt::TextEdit for ToolId {
+        impl typekin::facet::TextEdit for ToolId {
             #[inline(always)]
             fn try_push(
                 self,
@@ -1236,10 +1236,10 @@ mod field_value {
                 return self.0.capacity();
             }
         }
-        impl typekin::rt::Typekin for FieldValue {
+        impl typekin::facet::Typekin for FieldValue {
             type Raw = String;
             type Error = ();
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "FieldValue: value rejected by forbid, case";
             const FAILURE_RESULT: &'static str =
@@ -1264,19 +1264,19 @@ mod field_value {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for FieldValue {
+        impl typekin::facet::Text for FieldValue {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl typekin::rt::TextString for FieldValue {
+        impl typekin::facet::TextString for FieldValue {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl typekin::rt::TextEdit for FieldValue {
+        impl typekin::facet::TextEdit for FieldValue {
             #[inline(always)]
             fn try_push(
                 self,
@@ -1744,10 +1744,10 @@ mod label {
                 return self.0.capacity();
             }
         }
-        impl typekin::rt::Typekin for Label {
+        impl typekin::facet::Typekin for Label {
             type Raw = String;
             type Error = ();
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "Label: value rejected by len, chars";
             const FAILURE_RESULT: &'static str =
@@ -1771,19 +1771,19 @@ mod label {
                 return self.0;
             }
         }
-        impl typekin::rt::Text for Label {
+        impl typekin::facet::Text for Label {
             #[inline(always)]
             fn as_str(&self) -> &str {
                 return self.0.as_str();
             }
         }
-        impl typekin::rt::TextString for Label {
+        impl typekin::facet::TextString for Label {
             #[inline(always)]
             fn as_string(&self) -> &String {
                 return &self.0;
             }
         }
-        impl typekin::rt::TextEdit for Label {
+        impl typekin::facet::TextEdit for Label {
             #[inline(always)]
             fn try_push(
                 self,
@@ -1984,7 +1984,7 @@ mod label {
                 return <String as From<&str>>::from(self);
             }
         }
-        impl typekin::rt::Seal<Label, Token> for super::DisplayName {
+        impl typekin::facet::Seal<Label, Token> for super::DisplayName {
             #[inline(always)]
             fn conversion(self) -> String {
                 return TextOwnerInto::into_owner(
@@ -1992,7 +1992,7 @@ mod label {
                 );
             }
         }
-        impl typekin::rt::TryMake<Label, Token> for super::DisplayName {
+        impl typekin::facet::TryMake<Label, Token> for super::DisplayName {
             #[inline(always)]
             fn try_make(self) -> Result<Label, ()> {
                 let value = TextOwnerInto::into_owner(
@@ -2004,7 +2004,7 @@ mod label {
                 return Label::try_make(value);
             }
         }
-        impl typekin::rt::Make<Label, Token> for super::DisplayName {
+        impl typekin::facet::Make<Label, Token> for super::DisplayName {
             #[inline(always)]
             #[track_caller]
             fn make(self) -> Label {
@@ -2031,17 +2031,17 @@ mod label {
             #[track_caller]
             pub fn of<T>(value: T) -> Self
             where
-                T: typekin::rt::Make<Label, Token>,
+                T: typekin::facet::Make<Label, Token>,
             {
-                return <T as typekin::rt::Make<Label, Token>>::make(value);
+                return <T as typekin::facet::Make<Label, Token>>::make(value);
             }
             #[allow(private_bounds)]
             #[inline(always)]
             pub fn try_of<T>(value: T) -> Result<Self, ()>
             where
-                T: typekin::rt::TryMake<Label, Token>,
+                T: typekin::facet::TryMake<Label, Token>,
             {
-                return <T as typekin::rt::TryMake<Label, Token>>::try_make(
+                return <T as typekin::facet::TryMake<Label, Token>>::try_make(
                     value,
                 );
             }

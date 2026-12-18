@@ -154,62 +154,64 @@ mod percent {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Percent, u8>();
+        typekin::facet::assert_layout::<Percent, u8>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Percent {
-            type Rights = typekin::rt::Rights<true, false, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Percent {
+            type Rights =
+                typekin::facet::Rights<true, false, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for Percent {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u8)> for Percent {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Percent> for Percent {}
-        impl typekin::rt::MathSlots<Percent, Token> for Percent {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<Percent, Token> for Percent {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<Percent> for u8 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Percent
+        impl<T> typekin::facet::MathSlots<T, Token> for Percent
         where
-            T: typekin::rt::Math<Percent, Token>,
+            T: typekin::facet::Math<Percent, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<Percent> for Percent {}
-        impl typekin::rt::BitSlots<Percent, Token> for Percent {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<Percent, Token> for Percent {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<Percent> for u8 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for Percent
+        impl<T> typekin::facet::BitSlots<T, Token> for Percent
         where
-            T: typekin::rt::Bit<Percent, Token>,
+            T: typekin::facet::Bit<Percent, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl Percent {
             pub const BITS: u32 = u8::BITS;
@@ -511,11 +513,9 @@ mod percent {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Percent, u8>
             where
-                T: typekin::rt::TryMake<Percent, Token>,
+                T: typekin::facet::TryMake<Percent, Token>,
             {
-                return <T as typekin::rt::TryMake<Percent, Token>>::try_make(
-                    it,
-                );
+                return<T as typekin::facet::TryMake<Percent, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -1023,7 +1023,7 @@ mod percent {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::Shr<u32> for Percent {
@@ -1033,14 +1033,14 @@ mod percent {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::Not for Percent {
             type Output = Result<Self, Option<u8>>;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Percent {
@@ -1094,7 +1094,9 @@ mod percent {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Percent, Token>>::conversion(*rhs);
+                    <u8 as typekin::facet::Seal<Percent, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -1107,16 +1109,13 @@ mod percent {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for Percent {
+        impl typekin::facet::Typekin for Percent {
             type Raw = u8;
             type Error = u8;
-            type Conversions = typekin::rt::conversions::All;
+            type Conversions = typekin::facet::conversions::All;
             const FAILURE_VALUE: &'static str = "Percent: value not in 1..=100";
             const FAILURE_RESULT: &'static str =
                 "Percent: operation result not in 1..=100";
@@ -1141,14 +1140,14 @@ mod percent {
                 return self.0 as u8;
             }
         }
-        impl typekin::rt::TryIntoPrim for Percent {
+        impl typekin::facet::TryIntoPrim for Percent {
             #[inline(always)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
         }
-        impl typekin::rt::TypekinCore for Percent {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Percent {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 false,
                 false,
@@ -1178,20 +1177,20 @@ mod percent {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Percent {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Reports;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Percent {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Reports;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::Reported for Percent {
+        impl typekin::facet::Reported for Percent {
             type OpError = Option<u8>;
             #[inline(always)]
             fn op_error(raw: Option<u8>) -> Option<u8> {
                 return raw;
             }
         }
-        impl typekin::rt::TypekinMath<Token> for Percent {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Percent {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,
@@ -1242,62 +1241,63 @@ mod count {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Count, u8>();
+        typekin::facet::assert_layout::<Count, u8>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Count {
-            type Rights = typekin::rt::Rights<true, false, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Count {
+            type Rights =
+                typekin::facet::Rights<true, false, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for Count {
-            type Rights = typekin::rt::Rights<true, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u8)> for Count {
+            type Rights = typekin::facet::Rights<true, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Count> for Count {}
-        impl typekin::rt::MathSlots<Count, Token> for Count {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<Count, Token> for Count {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<Count> for u8 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Count
+        impl<T> typekin::facet::MathSlots<T, Token> for Count
         where
-            T: typekin::rt::Math<Count, Token>,
+            T: typekin::facet::Math<Count, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<Count> for Count {}
-        impl typekin::rt::BitSlots<Count, Token> for Count {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<Count, Token> for Count {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<Count> for u8 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for Count
+        impl<T> typekin::facet::BitSlots<T, Token> for Count
         where
-            T: typekin::rt::Bit<Count, Token>,
+            T: typekin::facet::Bit<Count, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl Count {
             pub const BITS: u32 = u8::BITS;
@@ -1655,9 +1655,11 @@ mod count {
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Count, u8>
             where
-                T: typekin::rt::TryMake<Count, Token>,
+                T: typekin::facet::TryMake<Count, Token>,
             {
-                return <T as typekin::rt::TryMake<Count, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<Count, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -1851,7 +1853,7 @@ mod count {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                return typekin::rt::parse::<Self>(source).ok_or(());
+                return typekin::facet::parse::<Self>(source).ok_or(());
             }
         }
         impl From<Count> for usize {
@@ -1936,7 +1938,7 @@ mod count {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Count) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for Count {
@@ -2046,7 +2048,7 @@ mod count {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::Shr<u32> for Count {
@@ -2056,14 +2058,14 @@ mod count {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::Not for Count {
             type Output = Result<Self, Option<u8>>;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Count {
@@ -2117,7 +2119,9 @@ mod count {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u8 as typekin::rt::Seal<Count, Token>>::conversion(*rhs);
+                    <u8 as typekin::facet::Seal<Count, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -2130,16 +2134,13 @@ mod count {
                 &self,
                 rhs: &u8,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for Count {
+        impl typekin::facet::Typekin for Count {
             type Raw = u8;
             type Error = u8;
-            type Conversions = typekin::rt::conversions::U8;
+            type Conversions = typekin::facet::conversions::U8;
             const FAILURE_VALUE: &'static str = "Count: value rejected";
             const FAILURE_RESULT: &'static str =
                 "Count: operation result rejected";
@@ -2157,14 +2158,14 @@ mod count {
                 return self.0;
             }
         }
-        impl typekin::rt::Construct for Count {
+        impl typekin::facet::Construct for Count {
             #[inline(always)]
             fn construct(it: u8) -> Self {
                 return CountItems::or_panic(it);
             }
         }
-        impl typekin::rt::TypekinCore for Count {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Count {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 false,
                 true,
@@ -2194,12 +2195,12 @@ mod count {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Count {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Reports;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Count {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Reports;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::Reported for Count {
+        impl typekin::facet::Reported for Count {
             type OpError = Option<u8>;
             #[inline(always)]
             fn op_error(raw: Option<u8>) -> Option<u8> {
@@ -2207,8 +2208,8 @@ mod count {
                 return None;
             }
         }
-        impl typekin::rt::TypekinMath<Token> for Count {
-            type Operations = typekin::rt::DefaultIntegerOps;
+        impl typekin::facet::TypekinMath<Token> for Count {
+            type Operations = typekin::facet::DefaultIntegerOps;
         }
     };
 }
@@ -2245,81 +2246,83 @@ mod permille {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Permille, u16>();
+        typekin::facet::assert_layout::<Permille, u16>();
         const _: () = PermilleItems::WITHIN_PROOF_0;
         pub struct Token;
 
-        impl typekin::rt::Seal<Permille, Token> for super::Percent {
+        impl typekin::facet::Seal<Permille, Token> for super::Percent {
             #[inline(always)]
             fn conversion(self) -> u16 {
                 return <super::Percent>::raw(self) as u16;
             }
         }
-        impl typekin::rt::TryMake<Permille, Token> for super::Percent {}
-        impl typekin::rt::Within<Permille, Token> for super::Percent {
+        impl typekin::facet::TryMake<Permille, Token> for super::Percent {}
+        impl typekin::facet::Within<Permille, Token> for super::Percent {
             #[doc = " Cannot fail validation: every value of the source lies in the target's domain."]
             #[inline(always)]
             fn make(self) -> Permille {
                 let raw =
-                    <Self as typekin::rt::Seal<Permille, Token>>::conversion(
+                    <Self as typekin::facet::Seal<Permille, Token>>::conversion(
                         self,
                     );
                 return PermilleItems::within(raw);
             }
         }
-        impl typekin::rt::Grant<(Token, Self)> for Permille {
-            type Rights = typekin::rt::Rights<true, false, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Permille {
+            type Rights =
+                typekin::facet::Rights<true, false, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u16)> for Permille {
-            type Rights = typekin::rt::Rights<false, false, true, true, true>;
+        impl typekin::facet::Grant<(Token, u16)> for Permille {
+            type Rights =
+                typekin::facet::Rights<false, false, true, true, true>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
-            + typekin::rt::ApplyRem<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
+            + typekin::facet::ApplyRem<W, Token>
         {
         }
         impl MathRhs<Permille> for Permille {}
-        impl typekin::rt::MathSlots<Permille, Token> for Permille {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        impl typekin::facet::MathSlots<Permille, Token> for Permille {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         impl MathRhs<Permille> for u16 {}
-        impl<T> typekin::rt::MathSlots<T, Token> for Permille
+        impl<T> typekin::facet::MathSlots<T, Token> for Permille
         where
-            T: typekin::rt::Math<Permille, Token>,
+            T: typekin::facet::Math<Permille, Token>,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<Permille> for Permille {}
-        impl typekin::rt::BitSlots<Permille, Token> for Permille {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<Permille, Token> for Permille {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<Permille> for u16 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for Permille
+        impl<T> typekin::facet::BitSlots<T, Token> for Permille
         where
-            T: typekin::rt::Bit<Permille, Token>,
+            T: typekin::facet::Bit<Permille, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl Permille {
             pub const BITS: u32 = u16::BITS;
@@ -2610,18 +2613,18 @@ mod permille {
             #[inline(always)]
             pub fn of<T>(it: T) -> Permille
             where
-                T: typekin::rt::Within<Permille, Token>,
+                T: typekin::facet::Within<Permille, Token>,
             {
-                return <T as typekin::rt::Within<Permille, Token>>::make(it);
+                return <T as typekin::facet::Within<Permille, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Permille, u16>
             where
-                T: typekin::rt::TryMake<Permille, Token>,
+                T: typekin::facet::TryMake<Permille, Token>,
             {
-                return <T as typekin::rt::TryMake<Permille, Token>>::try_make(
-                    it,
-                );
+                return<T as typekin::facet::TryMake<Permille, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -3018,14 +3021,14 @@ mod permille {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Permille) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Permille> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Permille) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         impl core::fmt::Debug for Permille {
@@ -3161,7 +3164,7 @@ mod permille {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::Shr<u32> for Permille {
@@ -3171,14 +3174,14 @@ mod permille {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::Not for Permille {
             type Output = Result<Self, Option<u16>>;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for Permille {
@@ -3232,7 +3235,7 @@ mod permille {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u16 as typekin::rt::Seal<Permille, Token>>::conversion(
+                    <u16 as typekin::facet::Seal<Permille, Token>>::conversion(
                         *rhs,
                     );
                 return lhs == rhs;
@@ -3247,16 +3250,13 @@ mod permille {
                 &self,
                 rhs: &u16,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for Permille {
+        impl typekin::facet::Typekin for Permille {
             type Raw = u16;
             type Error = u16;
-            type Conversions = typekin::rt::Targets<
+            type Conversions = typekin::facet::Targets<
                 true,
                 true,
                 false,
@@ -3299,7 +3299,7 @@ mod permille {
                 };
             }
         }
-        impl typekin::rt::TryIntoPrim for Permille {
+        impl typekin::facet::TryIntoPrim for Permille {
             #[cfg(target_pointer_width = "16")]
             #[inline(always)]
             fn try_into_isize(self) -> Result<isize, ()> {
@@ -3310,8 +3310,8 @@ mod permille {
                 return Ok(Self::raw(self) as i16);
             }
         }
-        impl typekin::rt::TypekinCore for Permille {
-            type Operations = typekin::rt::CoreOps<
+        impl typekin::facet::TypekinCore for Permille {
+            type Operations = typekin::facet::CoreOps<
                 true,
                 false,
                 false,
@@ -3341,20 +3341,20 @@ mod permille {
                 false,
             >;
         }
-        impl typekin::rt::Aspects for Permille {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Reports;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Permille {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Reports;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::Reported for Permille {
+        impl typekin::facet::Reported for Permille {
             type OpError = Option<u16>;
             #[inline(always)]
             fn op_error(raw: Option<u16>) -> Option<u16> {
                 return raw;
             }
         }
-        impl typekin::rt::TypekinMath<Token> for Permille {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Permille {
+            type Operations = typekin::facet::MathOps<
                 true,
                 true,
                 true,

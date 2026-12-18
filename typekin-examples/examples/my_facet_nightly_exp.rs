@@ -1,9 +1,9 @@
 // Expanded by `just expand`: generated code as source, which lints
 // typekin's macro output is exempt from would otherwise reach.
 #![allow(clippy::all, unused, non_shorthand_field_patterns)]
-//! `konst = nightly` implements the runtime traits as `const impl`s.
-//! Run with `cargo +nightly run -p typekin-macros --example my_rt_nightly
-//! --features typekin/rt_nightly`.
+//! `konst = nightly` implements the facet traits as `const impl`s.
+//! Run with `cargo +nightly run -p typekin-examples --example my_facet_nightly
+//! --features typekin/facet_nightly`.
 
 #![feature(const_clone)]
 #![feature(const_cmp)]
@@ -42,94 +42,100 @@ mod my_u32 {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<MyU32, u32>();
+        typekin::facet::assert_layout::<MyU32, u32>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for MyU32 {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for MyU32 {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u16)> for MyU32 {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u16)> for MyU32 {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u32)> for MyU32 {
-            type Rights = typekin::rt::Rights<true, true, true, true, true>;
+        impl typekin::facet::Grant<(Token, u32)> for MyU32 {
+            type Rights = typekin::facet::Rights<true, true, true, true, true>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for MyU32 {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u8)> for MyU32 {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
-        impl typekin::rt::Grant<(Token, usize)> for MyU32 {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, usize)> for MyU32 {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        const trait MathRhs<W: typekin::rt::Aspects>:
-            [const] typekin::rt::ApplyAdd<W, Token>
-            + [const] typekin::rt::ApplySub<W, Token>
-            + [const] typekin::rt::ApplyMul<W, Token>
-            + [const] typekin::rt::ApplyDiv<W, Token>
-            + [const] typekin::rt::ApplyRem<W, Token>
+        const trait MathRhs<W: typekin::facet::Aspects>:
+            [const] typekin::facet::ApplyAdd<W, Token>
+            + [const] typekin::facet::ApplySub<W, Token>
+            + [const] typekin::facet::ApplyMul<W, Token>
+            + [const] typekin::facet::ApplyDiv<W, Token>
+            + [const] typekin::facet::ApplyRem<W, Token>
         {
         }
         const impl MathRhs<MyU32> for MyU32 {}
-        const impl typekin::rt::MathSlots<MyU32, Token> for MyU32 {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+        const impl typekin::facet::MathSlots<MyU32, Token> for MyU32 {
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
         const impl MathRhs<MyU32> for u32 {}
-        const impl<T> typekin::rt::MathSlots<T, Token> for MyU32
+        const impl<T> typekin::facet::MathSlots<T, Token> for MyU32
         where
-            T: typekin::rt::Math<MyU32, Token>
-                + [const] typekin::rt::Seal<MyU32, Token>
+            T: typekin::facet::Math<MyU32, Token>
+                + [const] typekin::facet::Seal<MyU32, Token>
                 + [const] core::marker::Destruct,
         {
-            type Add = typekin::rt::DefaultBody;
-            type Sub = typekin::rt::DefaultBody;
-            type Mul = typekin::rt::DefaultBody;
-            type Div = typekin::rt::DefaultBody;
-            type Rem = typekin::rt::DefaultBody;
+            type Add = typekin::facet::DefaultBody;
+            type Sub = typekin::facet::DefaultBody;
+            type Mul = typekin::facet::DefaultBody;
+            type Div = typekin::facet::DefaultBody;
+            type Rem = typekin::facet::DefaultBody;
         }
-        const trait BitRhs<W: typekin::rt::Aspects>:
-            [const] typekin::rt::ApplyBitAnd<W, Token>
-            + [const] typekin::rt::ApplyBitOr<W, Token>
-            + [const] typekin::rt::ApplyBitXor<W, Token>
+        const trait BitRhs<W: typekin::facet::Aspects>:
+            [const] typekin::facet::ApplyBitAnd<W, Token>
+            + [const] typekin::facet::ApplyBitOr<W, Token>
+            + [const] typekin::facet::ApplyBitXor<W, Token>
         {
         }
         const impl BitRhs<MyU32> for MyU32 {}
-        const impl typekin::rt::BitSlots<MyU32, Token> for MyU32 {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        const impl typekin::facet::BitSlots<MyU32, Token> for MyU32 {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         const impl BitRhs<MyU32> for u32 {}
-        const impl<T> typekin::rt::BitSlots<T, Token> for MyU32
+        const impl<T> typekin::facet::BitSlots<T, Token> for MyU32
         where
-            T: typekin::rt::Bit<MyU32, Token>
-                + [const] typekin::rt::Seal<MyU32, Token>
+            T: typekin::facet::Bit<MyU32, Token>
+                + [const] typekin::facet::Seal<MyU32, Token>
                 + [const] core::marker::Destruct,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl MyU32 {
             #[must_use]
             #[inline(always)]
             pub const fn of<T>(it: T) -> MyU32
             where
-                T: [const] typekin::rt::Make<MyU32, Token>
+                T: [const] typekin::facet::Make<MyU32, Token>
                     + [const] core::marker::Destruct,
             {
-                return <T as typekin::rt::Make<MyU32, Token>>::make(it);
+                return <T as typekin::facet::Make<MyU32, Token>>::make(it);
             }
             #[inline(always)]
             pub const fn try_of<T>(it: T) -> Result<MyU32, u32>
             where
-                T: [const] typekin::rt::TryMake<MyU32, Token>
+                T: [const] typekin::facet::TryMake<MyU32, Token>
                     + [const] core::marker::Destruct,
             {
-                return <T as typekin::rt::TryMake<MyU32, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<MyU32, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -215,7 +221,7 @@ mod my_u32 {
             type Err = ();
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
-                return typekin::rt::parse::<Self>(source).ok_or(());
+                return typekin::facet::parse::<Self>(source).ok_or(());
             }
         }
         #[cfg(any(target_pointer_width = "32", target_pointer_width = "64"))]
@@ -273,7 +279,7 @@ mod my_u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyU32) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         #[cfg(any(target_pointer_width = "16", target_pointer_width = "32"))]
@@ -281,49 +287,49 @@ mod my_u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyU32) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_isize(value);
+                return typekin::facet::TryIntoPrim::try_into_isize(value);
             }
         }
         const impl TryFrom<MyU32> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyU32) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         const impl TryFrom<MyU32> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyU32) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         const impl TryFrom<MyU32> for i8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyU32) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i8(value);
+                return typekin::facet::TryIntoPrim::try_into_i8(value);
             }
         }
         const impl TryFrom<MyU32> for i16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyU32) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i16(value);
+                return typekin::facet::TryIntoPrim::try_into_i16(value);
             }
         }
         const impl TryFrom<MyU32> for i32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyU32) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_i32(value);
+                return typekin::facet::TryIntoPrim::try_into_i32(value);
             }
         }
         const impl TryFrom<MyU32> for f32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: MyU32) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_f32(value);
+                return typekin::facet::TryIntoPrim::try_into_f32(value);
             }
         }
         impl core::fmt::Debug for MyU32 {
@@ -516,7 +522,7 @@ mod my_u32 {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         const impl core::ops::ShlAssign<u32> for MyU32 {
@@ -537,7 +543,7 @@ mod my_u32 {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         const impl core::ops::ShrAssign<u32> for MyU32 {
@@ -554,7 +560,7 @@ mod my_u32 {
             type Output = Self;
             #[inline(always)]
             fn not(self) -> Self::Output {
-                return typekin::rt::Unary::<Token>::not(self);
+                return typekin::facet::Unary::<Token>::not(self);
             }
         }
         impl core::fmt::Binary for MyU32 {
@@ -608,7 +614,9 @@ mod my_u32 {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u32 as typekin::rt::Seal<MyU32, Token>>::conversion(*rhs);
+                    <u32 as typekin::facet::Seal<MyU32, Token>>::conversion(
+                        *rhs,
+                    );
                 return lhs == rhs;
             }
         }
@@ -621,16 +629,13 @@ mod my_u32 {
                 &self,
                 rhs: &u32,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        const impl typekin::rt::Typekin for MyU32 {
+        const impl typekin::facet::Typekin for MyU32 {
             type Raw = u32;
             type Error = u32;
-            type Conversions = typekin::rt::conversions::U32;
+            type Conversions = typekin::facet::conversions::U32;
             const FAILURE_VALUE: &'static str = "MyU32: value rejected";
             const FAILURE_RESULT: &'static str =
                 "MyU32: operation result rejected";
@@ -648,29 +653,29 @@ mod my_u32 {
                 return self.0;
             }
         }
-        const impl typekin::rt::Construct for MyU32 {
+        const impl typekin::facet::Construct for MyU32 {
             #[inline(always)]
             fn construct(it: u32) -> Self {
                 return MyU32Items::or_panic(it);
             }
         }
-        impl typekin::rt::TypekinCore for MyU32 {
-            type Operations = typekin::rt::DefaultUnsignedCore;
+        impl typekin::facet::TypekinCore for MyU32 {
+            type Operations = typekin::facet::DefaultUnsignedCore;
         }
-        const impl typekin::rt::Aspects for MyU32 {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        const impl typekin::facet::Aspects for MyU32 {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for MyU32 {
-            type Operations = typekin::rt::DefaultIntegerOps;
+        impl typekin::facet::TypekinMath<Token> for MyU32 {
+            type Operations = typekin::facet::DefaultIntegerOps;
         }
     };
 }
 #[allow(unused_imports)]
 pub use my_u32::MyU32;
 
-// Generic callers can use the runtime in a constant, too.
+// Generic callers can use the facet crate in a constant, too.
 const fn widen<T: [const] IntoU64>(value: T) -> u64 {
     return value.into_u64();
 }

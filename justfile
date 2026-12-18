@@ -8,7 +8,7 @@ set shell := ["bash", "-e", "-u", "-o", "pipefail", "-c"]
 baseline := "nightly-2026-12-14"
 nightly := env("TYPEKIN_NIGHTLY", "nightly")
 targets := "wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf i686-unknown-linux-gnu"
-examples := "typekin-examples/examples"
+dir-examples := "typekin-examples/examples"
 export RUST_BACKTRACE := 'full'
 # export RUSTFLAGS := '-Zmacro-backtrace'
 
@@ -173,27 +173,27 @@ z-expand it:
 [group("z")]
 z-expand-files out sources:
   expandem --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
-  for file in '{{ out }}/{{ examples }}/'*'.rs'; do \
+  for file in '{{ out }}/{{ dir-examples }}/'*'.rs'; do \
     name="$(basename "$file")"; \
     { printf '%s\n' \
         '// Expanded by `just expand`: generated code as source, which lints' \
         '// typekin'"'"'s macro output is exempt from would otherwise reach.' \
         '#![allow(clippy::all, unused, non_shorthand_field_patterns)]'; \
-      sed -E 's/[[:blank:]]+$//' "$file"; } > "{{ examples }}/${name%.rs}_exp.rs"; \
+      sed -E 's/[[:blank:]]+$//' "$file"; } > "{{ dir-examples }}/${name%.rs}_exp.rs"; \
     rm "$file"; done
 
 [group("z")]
 z-expand-get-paths it:
   if [[ -z '{{ it }}' ]]; then \
-      sources=''; for file in '{{ examples }}/'*'.rs'; do \
+      sources=''; for file in '{{ dir-examples }}/'*'.rs'; do \
         case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; \
   else \
-      sources=''; for file in '{{ examples }}/'*'{{ it }}'*'.rs' ; do \
+      sources=''; for file in '{{ dir-examples }}/'*'{{ it }}'*'.rs' ; do \
         case "$file" in *_exp.rs) ;; *) sources="$sources --file $file" ;; esac done; fi; \
   printf '%s' "$sources"
 
 [group("z")]
 z-new it:
   file="$(printf '%s' '{{ it }}' | tr '-' '_')"; \
-  printf 'fn main(){}\n' > "{{ examples }}/my_$file.rs"; \
-  printf 'fn main(){}\n' > "{{ examples }}/my_${file}_exp.rs"
+  printf 'fn main(){}\n' > "{{ dir-examples }}/my_$file.rs"; \
+  printf 'fn main(){}\n' > "{{ dir-examples }}/my_${file}_exp.rs"

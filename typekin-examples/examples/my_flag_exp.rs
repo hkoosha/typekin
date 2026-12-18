@@ -101,66 +101,72 @@ mod my_flag {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        use typekin::rt::FlagEnum as _;
+        use typekin::facet::FlagEnum as _;
         const KNOWN: u128 = 0 as u128
             | MyFlag::Z as u128
             | MyFlag::A as u128
             | MyFlag::B as u128
             | MyFlag::C as u128;
-        typekin::rt::assert_layout::<MyFlags, u128>();
+        typekin::facet::assert_layout::<MyFlags, u128>();
         pub struct Token;
 
-        impl typekin::rt::Seal<MyFlags, Token> for MyFlag {
+        impl typekin::facet::Seal<MyFlags, Token> for MyFlag {
             #[inline(always)]
             fn conversion(self) -> u128 {
                 return MyFlag::raw(self);
             }
         }
-        impl typekin::rt::Bit<MyFlags, Token> for MyFlag {}
-        impl typekin::rt::TryMake<MyFlags, Token> for MyFlag {}
-        impl typekin::rt::Make<MyFlags, Token> for MyFlag {}
-        impl typekin::rt::Grant<(Token, Self)> for MyFlags {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Bit<MyFlags, Token> for MyFlag {}
+        impl typekin::facet::TryMake<MyFlags, Token> for MyFlag {}
+        impl typekin::facet::Make<MyFlags, Token> for MyFlag {}
+        impl typekin::facet::Grant<(Token, Self)> for MyFlags {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u128)> for MyFlags {
-            type Rights = typekin::rt::Rights<true, true, true, true, true>;
+        impl typekin::facet::Grant<(Token, u128)> for MyFlags {
+            type Rights = typekin::facet::Rights<true, true, true, true, true>;
         }
-        impl typekin::rt::Grant<(Token, u16)> for MyFlags {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u16)> for MyFlags {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u32)> for MyFlags {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u32)> for MyFlags {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u64)> for MyFlags {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u64)> for MyFlags {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for MyFlags {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u8)> for MyFlags {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, usize)> for MyFlags {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, usize)> for MyFlags {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        trait BitRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyBitAnd<W, Token>
-            + typekin::rt::ApplyBitOr<W, Token>
-            + typekin::rt::ApplyBitXor<W, Token>
+        trait BitRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyBitAnd<W, Token>
+            + typekin::facet::ApplyBitOr<W, Token>
+            + typekin::facet::ApplyBitXor<W, Token>
         {
         }
         impl BitRhs<MyFlags> for MyFlags {}
-        impl typekin::rt::BitSlots<MyFlags, Token> for MyFlags {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+        impl typekin::facet::BitSlots<MyFlags, Token> for MyFlags {
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl BitRhs<MyFlags> for MyFlag {}
         impl BitRhs<MyFlags> for u128 {}
-        impl<T> typekin::rt::BitSlots<T, Token> for MyFlags
+        impl<T> typekin::facet::BitSlots<T, Token> for MyFlags
         where
-            T: typekin::rt::Bit<MyFlags, Token>,
+            T: typekin::facet::Bit<MyFlags, Token>,
         {
-            type BitAnd = typekin::rt::DefaultBody;
-            type BitOr = typekin::rt::DefaultBody;
-            type BitXor = typekin::rt::DefaultBody;
+            type BitAnd = typekin::facet::DefaultBody;
+            type BitOr = typekin::facet::DefaultBody;
+            type BitXor = typekin::facet::DefaultBody;
         }
         impl MyFlags {
             pub const BITS: u32 = u128::BITS;
@@ -335,18 +341,16 @@ mod my_flag {
             #[inline(always)]
             pub fn of<T>(it: T) -> MyFlags
             where
-                T: typekin::rt::Make<MyFlags, Token>,
+                T: typekin::facet::Make<MyFlags, Token>,
             {
-                return <T as typekin::rt::Make<MyFlags, Token>>::make(it);
+                return <T as typekin::facet::Make<MyFlags, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<MyFlags, u128>
             where
-                T: typekin::rt::TryMake<MyFlags, Token>,
+                T: typekin::facet::TryMake<MyFlags, Token>,
             {
-                return <T as typekin::rt::TryMake<MyFlags, Token>>::try_make(
-                    it,
-                );
+                return<T as typekin::facet::TryMake<MyFlags, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -811,7 +815,7 @@ mod my_flag {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shl(self, rhs);
+                return typekin::facet::Shift::<Token>::shl(self, rhs);
             }
         }
         impl core::ops::ShlAssign<u32> for MyFlags {
@@ -832,7 +836,7 @@ mod my_flag {
                 self,
                 rhs: u32,
             ) -> Self::Output {
-                return typekin::rt::Shift::<Token>::shr(self, rhs);
+                return typekin::facet::Shift::<Token>::shr(self, rhs);
             }
         }
         impl core::ops::ShrAssign<u32> for MyFlags {
@@ -896,7 +900,7 @@ mod my_flag {
             ) -> bool {
                 let lhs = Self::raw(*self);
                 let rhs =
-                    <u128 as typekin::rt::Seal<MyFlags, Token>>::conversion(
+                    <u128 as typekin::facet::Seal<MyFlags, Token>>::conversion(
                         *rhs,
                     );
                 return lhs == rhs;
@@ -911,16 +915,13 @@ mod my_flag {
                 &self,
                 rhs: &u128,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for MyFlags {
+        impl typekin::facet::Typekin for MyFlags {
             type Raw = u128;
             type Error = u128;
-            type Conversions = typekin::rt::conversions::U128;
+            type Conversions = typekin::facet::conversions::U128;
             const FAILURE_VALUE: &'static str = "MyFlags: value rejected";
             const FAILURE_RESULT: &'static str =
                 "MyFlags: operation result rejected";
@@ -940,22 +941,22 @@ mod my_flag {
                 return self.0;
             }
         }
-        impl typekin::rt::Construct for MyFlags {
+        impl typekin::facet::Construct for MyFlags {
             #[inline(always)]
             fn construct(it: u128) -> Self {
                 return MyFlagsItems::or_panic(it);
             }
         }
-        impl typekin::rt::TypekinCore for MyFlags {
-            type Operations = typekin::rt::UnsignedBitOps;
+        impl typekin::facet::TypekinCore for MyFlags {
+            type Operations = typekin::facet::UnsignedBitOps;
         }
-        impl typekin::rt::Aspects for MyFlags {
-            type Arith = typekin::rt::Primitive;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for MyFlags {
+            type Arith = typekin::facet::Primitive;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::TypekinMath<Token> for MyFlags {
-            type Operations = typekin::rt::ShiftOps;
+        impl typekin::facet::TypekinMath<Token> for MyFlags {
+            type Operations = typekin::facet::ShiftOps;
         }
         impl MyFlags {
             #[allow(non_upper_case_globals)]
@@ -1293,8 +1294,8 @@ mod my_flag {
         }
         impl<T> core::ops::BitAnd<T> for MyFlag
         where
-            T: typekin::rt::Bit<MyFlags, FlagToken>
-                + typekin::rt::Seal<MyFlags, FlagToken>,
+            T: typekin::facet::Bit<MyFlags, FlagToken>
+                + typekin::facet::Seal<MyFlags, FlagToken>,
         {
             type Output = MyFlags;
             #[inline(always)]
@@ -1303,7 +1304,7 @@ mod my_flag {
                 rhs: T,
             ) -> Self::Output {
                 let rhs =
-                    <T as typekin::rt::Seal<MyFlags, FlagToken>>::conversion(
+                    <T as typekin::facet::Seal<MyFlags, FlagToken>>::conversion(
                         rhs,
                     );
                 return MyFlags::from_bits_retain(self.raw() & rhs);
@@ -1311,8 +1312,8 @@ mod my_flag {
         }
         impl<T> core::ops::BitOr<T> for MyFlag
         where
-            T: typekin::rt::Bit<MyFlags, FlagToken>
-                + typekin::rt::Seal<MyFlags, FlagToken>,
+            T: typekin::facet::Bit<MyFlags, FlagToken>
+                + typekin::facet::Seal<MyFlags, FlagToken>,
         {
             type Output = MyFlags;
             #[inline(always)]
@@ -1321,7 +1322,7 @@ mod my_flag {
                 rhs: T,
             ) -> Self::Output {
                 let rhs =
-                    <T as typekin::rt::Seal<MyFlags, FlagToken>>::conversion(
+                    <T as typekin::facet::Seal<MyFlags, FlagToken>>::conversion(
                         rhs,
                     );
                 return MyFlags::from_bits_retain(self.raw() | rhs);
@@ -1329,8 +1330,8 @@ mod my_flag {
         }
         impl<T> core::ops::BitXor<T> for MyFlag
         where
-            T: typekin::rt::Bit<MyFlags, FlagToken>
-                + typekin::rt::Seal<MyFlags, FlagToken>,
+            T: typekin::facet::Bit<MyFlags, FlagToken>
+                + typekin::facet::Seal<MyFlags, FlagToken>,
         {
             type Output = MyFlags;
             #[inline(always)]
@@ -1339,7 +1340,7 @@ mod my_flag {
                 rhs: T,
             ) -> Self::Output {
                 let rhs =
-                    <T as typekin::rt::Seal<MyFlags, FlagToken>>::conversion(
+                    <T as typekin::facet::Seal<MyFlags, FlagToken>>::conversion(
                         rhs,
                     );
                 return MyFlags::from_bits_retain(self.raw() ^ rhs);
@@ -1401,7 +1402,7 @@ mod my_flag {
                 return self.into_value().complemented();
             }
         }
-        impl typekin::rt::FlagEnum for MyFlag {
+        impl typekin::facet::FlagEnum for MyFlag {
             type Value = MyFlags;
             #[inline(always)]
             fn name(self) -> &'static str {
@@ -1429,35 +1430,35 @@ mod my_flag {
             const FAILURE_FLAG_VALUE: &'static str =
                 "MyFlag: unknown flag value";
         }
-        impl typekin::rt::FlagEnumNonConst for MyFlag {}
-        impl typekin::rt::FlagSet for MyFlags {
+        impl typekin::facet::FlagEnumNonConst for MyFlag {}
+        impl typekin::facet::FlagSet for MyFlags {
             type Flag = MyFlag;
             const ALL: u128 = KNOWN;
         }
-        impl typekin::rt::FlagSetNonConst for MyFlags {}
+        impl typekin::facet::FlagSetNonConst for MyFlags {}
         pub struct FlagToken;
 
-        impl typekin::rt::Seal<MyFlags, FlagToken> for MyFlag {
+        impl typekin::facet::Seal<MyFlags, FlagToken> for MyFlag {
             #[inline(always)]
             fn conversion(self) -> u128 {
                 return MyFlag::raw(self);
             }
         }
-        impl typekin::rt::Bit<MyFlags, FlagToken> for MyFlag {}
-        impl typekin::rt::Seal<MyFlags, FlagToken> for MyFlags {
+        impl typekin::facet::Bit<MyFlags, FlagToken> for MyFlag {}
+        impl typekin::facet::Seal<MyFlags, FlagToken> for MyFlags {
             #[inline(always)]
             fn conversion(self) -> u128 {
                 return MyFlags::raw(self);
             }
         }
-        impl typekin::rt::Bit<MyFlags, FlagToken> for MyFlags {}
+        impl typekin::facet::Bit<MyFlags, FlagToken> for MyFlags {}
         impl core::fmt::Display for MyFlags {
             #[inline(always)]
             fn fmt(
                 &self,
                 formatter: &mut core::fmt::Formatter<'_>,
             ) -> core::fmt::Result {
-                return typekin::rt::flags::format::<MyFlag>(
+                return typekin::facet::flags::format::<MyFlag>(
                     self.bits(),
                     formatter,
                 );
@@ -1475,7 +1476,8 @@ mod my_flag {
             #[inline(always)]
             fn from_str(source: &str) -> Result<Self, Self::Err> {
                 let source = source.trim();
-                let bits = match typekin::rt::flags::parse::<MyFlag>(source) {
+                let bits = match typekin::facet::flags::parse::<MyFlag>(source)
+                {
                     Ok(bits) => bits,
                     Err(_) => {
                         return Err(());

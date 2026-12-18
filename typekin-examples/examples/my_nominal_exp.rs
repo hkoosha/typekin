@@ -31,37 +31,43 @@ mod port {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Port, u16>();
+        typekin::facet::assert_layout::<Port, u16>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Port {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Port {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u16)> for Port {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u16)> for Port {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for Port {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u8)> for Port {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         #[cfg(target_pointer_width = "16")]
-        impl typekin::rt::Grant<(Token, usize)> for Port {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, usize)> for Port {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         impl Port {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> Port
             where
-                T: typekin::rt::Make<Port, Token>,
+                T: typekin::facet::Make<Port, Token>,
             {
-                return <T as typekin::rt::Make<Port, Token>>::make(it);
+                return <T as typekin::facet::Make<Port, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Port, u16>
             where
-                T: typekin::rt::TryMake<Port, Token>,
+                T: typekin::facet::TryMake<Port, Token>,
             {
-                return <T as typekin::rt::TryMake<Port, Token>>::try_make(it);
+                return <T as typekin::facet::TryMake<Port, Token>>::try_make(
+                    it,
+                );
             }
             #[must_use]
             #[inline(always)]
@@ -123,10 +129,10 @@ mod port {
                 return core::fmt::Display::fmt(&raw, f);
             }
         }
-        impl typekin::rt::Typekin for Port {
+        impl typekin::facet::Typekin for Port {
             type Raw = u16;
             type Error = u16;
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str = "Port: value rejected";
             const FAILURE_RESULT: &'static str =
                 "Port: operation result rejected";
@@ -144,7 +150,7 @@ mod port {
                 return self.0;
             }
         }
-        impl typekin::rt::Construct for Port {
+        impl typekin::facet::Construct for Port {
             #[inline(always)]
             fn construct(it: u16) -> Self {
                 return PortItems::or_panic(it);
@@ -182,37 +188,41 @@ mod echo_id {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<EchoId, u16>();
+        typekin::facet::assert_layout::<EchoId, u16>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for EchoId {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for EchoId {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u16)> for EchoId {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u16)> for EchoId {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, u8)> for EchoId {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, u8)> for EchoId {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         #[cfg(target_pointer_width = "16")]
-        impl typekin::rt::Grant<(Token, usize)> for EchoId {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, usize)> for EchoId {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         impl EchoId {
             #[must_use]
             #[inline(always)]
             pub fn of<T>(it: T) -> EchoId
             where
-                T: typekin::rt::Make<EchoId, Token>,
+                T: typekin::facet::Make<EchoId, Token>,
             {
-                return <T as typekin::rt::Make<EchoId, Token>>::make(it);
+                return <T as typekin::facet::Make<EchoId, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<EchoId, u16>
             where
-                T: typekin::rt::TryMake<EchoId, Token>,
+                T: typekin::facet::TryMake<EchoId, Token>,
             {
-                return <T as typekin::rt::TryMake<EchoId, Token>>::try_make(
+                return <T as typekin::facet::TryMake<EchoId, Token>>::try_make(
                     it,
                 );
             }
@@ -266,10 +276,10 @@ mod echo_id {
                 return core::hash::Hash::hash(&self.0, state);
             }
         }
-        impl typekin::rt::Typekin for EchoId {
+        impl typekin::facet::Typekin for EchoId {
             type Raw = u16;
             type Error = u16;
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str = "EchoId: value rejected";
             const FAILURE_RESULT: &'static str =
                 "EchoId: operation result rejected";
@@ -288,7 +298,7 @@ mod echo_id {
                 return self.0;
             }
         }
-        impl typekin::rt::Construct for EchoId {
+        impl typekin::facet::Construct for EchoId {
             #[inline(always)]
             fn construct(it: u16) -> Self {
                 return EchoIdItems::or_panic(it);
@@ -393,11 +403,12 @@ mod header_words {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<HeaderWords, u8>();
+        typekin::facet::assert_layout::<HeaderWords, u8>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for HeaderWords {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for HeaderWords {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
         impl HeaderWords {
             #[must_use]
@@ -405,16 +416,18 @@ mod header_words {
             #[track_caller]
             pub fn of<T>(it: T) -> HeaderWords
             where
-                T: typekin::rt::Make<HeaderWords, Token>,
+                T: typekin::facet::Make<HeaderWords, Token>,
             {
-                return <T as typekin::rt::Make<HeaderWords, Token>>::make(it);
+                return <T as typekin::facet::Make<HeaderWords, Token>>::make(
+                    it,
+                );
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<HeaderWords, u8>
             where
-                T: typekin::rt::TryMake<HeaderWords, Token>,
+                T: typekin::facet::TryMake<HeaderWords, Token>,
             {
-                return<T as typekin::rt::TryMake<HeaderWords, Token> > ::try_make(it);
+                return<T as typekin::facet::TryMake<HeaderWords, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -516,10 +529,10 @@ mod header_words {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl typekin::rt::Typekin for HeaderWords {
+        impl typekin::facet::Typekin for HeaderWords {
             type Raw = u8;
             type Error = u8;
-            type Conversions = typekin::rt::conversions::None;
+            type Conversions = typekin::facet::conversions::None;
             const FAILURE_VALUE: &'static str =
                 "HeaderWords: value not in 5..=15";
             const FAILURE_RESULT: &'static str =

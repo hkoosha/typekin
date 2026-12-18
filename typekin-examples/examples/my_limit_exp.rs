@@ -69,14 +69,16 @@ mod reply_payload_limit {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<ReplyPayloadLimit, usize>();
+        typekin::facet::assert_layout::<ReplyPayloadLimit, usize>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for ReplyPayloadLimit {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for ReplyPayloadLimit {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        impl typekin::rt::Grant<(Token, usize)> for ReplyPayloadLimit {
-            type Rights = typekin::rt::Rights<false, false, false, false, true>;
+        impl typekin::facet::Grant<(Token, usize)> for ReplyPayloadLimit {
+            type Rights =
+                typekin::facet::Rights<false, false, false, false, true>;
         }
         impl ReplyPayloadLimit {
             #[must_use]
@@ -84,17 +86,20 @@ mod reply_payload_limit {
             #[track_caller]
             pub fn of<T>(it: T) -> ReplyPayloadLimit
             where
-                T: typekin::rt::Make<ReplyPayloadLimit, Token>,
+                T: typekin::facet::Make<ReplyPayloadLimit, Token>,
             {
-                return<T as typekin::rt::Make<ReplyPayloadLimit, Token> > ::make(it);
+                return<T as typekin::facet::Make<ReplyPayloadLimit, Token> > ::make(it);
             }
             #[inline(always)]
             #[track_caller]
             pub fn try_of<T>(it: T) -> Result<ReplyPayloadLimit, usize>
             where
-                T: typekin::rt::TryMake<ReplyPayloadLimit, Token>,
+                T: typekin::facet::TryMake<ReplyPayloadLimit, Token>,
             {
-                return<T as typekin::rt::TryMake<ReplyPayloadLimit, Token> > ::try_make(it);
+                return <T as typekin::facet::TryMake<
+                    ReplyPayloadLimit,
+                    Token,
+                >>::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -717,7 +722,7 @@ mod reply_payload_limit {
                 rhs: &usize,
             ) -> bool {
                 let lhs = Self::raw(*self);
-                let rhs = <usize as typekin::rt::Seal<
+                let rhs = <usize as typekin::facet::Seal<
                     ReplyPayloadLimit,
                     Token,
                 >>::conversion(*rhs);
@@ -733,10 +738,7 @@ mod reply_payload_limit {
                 &self,
                 rhs: &usize,
             ) -> Option<core::cmp::Ordering> {
-                return <Self as typekin::rt::Compare<Token>>::compare_friend(
-                    self,
-                    rhs,
-                );
+                return<Self as typekin::facet::Compare<Token> > ::compare_friend(self, rhs);
             }
         }
         impl PartialEq<ReplyPayloadLimit> for usize {
@@ -754,13 +756,13 @@ mod reply_payload_limit {
                 &self,
                 rhs: &ReplyPayloadLimit,
             ) -> Option<core::cmp::Ordering> {
-                return<ReplyPayloadLimit as typekin::rt::Compare<Token> > ::compare_raw_left(self, rhs);
+                return<ReplyPayloadLimit as typekin::facet::Compare<Token> > ::compare_raw_left(self, rhs);
             }
         }
-        impl typekin::rt::Typekin for ReplyPayloadLimit {
+        impl typekin::facet::Typekin for ReplyPayloadLimit {
             type Raw = usize;
             type Error = usize;
-            type Conversions = typekin::rt::conversions::U16;
+            type Conversions = typekin::facet::conversions::U16;
             const FAILURE_VALUE: &'static str =
                 "ReplyPayloadLimit: value not in 1..=65535";
             const FAILURE_RESULT: &'static str =
@@ -811,8 +813,8 @@ mod reply_payload_limit {
                 };
             }
         }
-        impl typekin::rt::TypekinCore for ReplyPayloadLimit {
-            type Operations = typekin::rt::MapOps;
+        impl typekin::facet::TypekinCore for ReplyPayloadLimit {
+            type Operations = typekin::facet::MapOps;
         }
     };
 }

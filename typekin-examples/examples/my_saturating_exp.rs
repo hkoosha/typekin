@@ -214,17 +214,18 @@ mod volume {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Volume, u8>();
+        typekin::facet::assert_layout::<Volume, u8>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Volume {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Volume {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
         {
         }
         impl MathRhs<Volume> for Volume {}
@@ -234,16 +235,16 @@ mod volume {
             #[track_caller]
             pub fn of<T>(it: T) -> Volume
             where
-                T: typekin::rt::Make<Volume, Token>,
+                T: typekin::facet::Make<Volume, Token>,
             {
-                return <T as typekin::rt::Make<Volume, Token>>::make(it);
+                return <T as typekin::facet::Make<Volume, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Volume, u8>
             where
-                T: typekin::rt::TryMake<Volume, Token>,
+                T: typekin::facet::TryMake<Volume, Token>,
             {
-                return <T as typekin::rt::TryMake<Volume, Token>>::try_make(
+                return <T as typekin::facet::TryMake<Volume, Token>>::try_make(
                     it,
                 );
             }
@@ -670,7 +671,7 @@ mod volume {
                 return core::hash::Hash::hash(&(self.0 as u8), state);
             }
         }
-        impl typekin::rt::AddRhs<Volume, Token> for Volume {
+        impl typekin::facet::AddRhs<Volume, Token> for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -734,7 +735,7 @@ mod volume {
                 *self = *self + rhs;
             }
         }
-        impl typekin::rt::SubRhs<Volume, Token> for Volume {
+        impl typekin::facet::SubRhs<Volume, Token> for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -798,7 +799,7 @@ mod volume {
                 *self = *self - rhs;
             }
         }
-        impl typekin::rt::MulRhs<Volume, Token> for Volume {
+        impl typekin::facet::MulRhs<Volume, Token> for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -862,7 +863,7 @@ mod volume {
                 *self = *self * rhs;
             }
         }
-        impl typekin::rt::DivRhs<Volume, Token> for Volume {
+        impl typekin::facet::DivRhs<Volume, Token> for Volume {
             type Output = Volume;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -966,10 +967,10 @@ mod volume {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl typekin::rt::Typekin for Volume {
+        impl typekin::facet::Typekin for Volume {
             type Raw = u8;
             type Error = u8;
-            type Conversions = typekin::rt::conversions::All;
+            type Conversions = typekin::facet::conversions::All;
             const FAILURE_VALUE: &'static str = "Volume: value not in 1..=100";
             const FAILURE_RESULT: &'static str =
                 "Volume: operation result not in 1..=100";
@@ -994,26 +995,26 @@ mod volume {
                 return self.0 as u8;
             }
         }
-        impl typekin::rt::TryIntoPrim for Volume {
+        impl typekin::facet::TryIntoPrim for Volume {
             #[inline(always)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
         }
-        impl typekin::rt::TypekinCore for Volume {
-            type Operations = typekin::rt::MapOps;
+        impl typekin::facet::TypekinCore for Volume {
+            type Operations = typekin::facet::MapOps;
         }
-        impl typekin::rt::Aspects for Volume {
-            type Arith = typekin::rt::Saturating;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Volume {
+            type Arith = typekin::facet::Saturating;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::Saturation for Volume {
+        impl typekin::facet::Saturation for Volume {
             const FLOOR: u8 = 1;
             const CEILING: u8 = 100;
         }
-        impl typekin::rt::TypekinMath<Token> for Volume {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Volume {
+            type Operations = typekin::facet::MathOps<
                 false,
                 false,
                 true,
@@ -1246,17 +1247,18 @@ mod balance {
     #[allow(clippy::multiple_bound_locations)]
     #[allow(clippy::derive_ord_xor_partial_ord)]
     const _: () = {
-        typekin::rt::assert_layout::<Balance, i16>();
+        typekin::facet::assert_layout::<Balance, i16>();
         pub struct Token;
 
-        impl typekin::rt::Grant<(Token, Self)> for Balance {
-            type Rights = typekin::rt::Rights<true, true, false, false, false>;
+        impl typekin::facet::Grant<(Token, Self)> for Balance {
+            type Rights =
+                typekin::facet::Rights<true, true, false, false, false>;
         }
-        trait MathRhs<W: typekin::rt::Aspects>:
-            typekin::rt::ApplyAdd<W, Token>
-            + typekin::rt::ApplySub<W, Token>
-            + typekin::rt::ApplyMul<W, Token>
-            + typekin::rt::ApplyDiv<W, Token>
+        trait MathRhs<W: typekin::facet::Aspects>:
+            typekin::facet::ApplyAdd<W, Token>
+            + typekin::facet::ApplySub<W, Token>
+            + typekin::facet::ApplyMul<W, Token>
+            + typekin::facet::ApplyDiv<W, Token>
         {
         }
         impl MathRhs<Balance> for Balance {}
@@ -1279,18 +1281,16 @@ mod balance {
             #[track_caller]
             pub fn of<T>(it: T) -> Balance
             where
-                T: typekin::rt::Make<Balance, Token>,
+                T: typekin::facet::Make<Balance, Token>,
             {
-                return <T as typekin::rt::Make<Balance, Token>>::make(it);
+                return <T as typekin::facet::Make<Balance, Token>>::make(it);
             }
             #[inline(always)]
             pub fn try_of<T>(it: T) -> Result<Balance, i16>
             where
-                T: typekin::rt::TryMake<Balance, Token>,
+                T: typekin::facet::TryMake<Balance, Token>,
             {
-                return <T as typekin::rt::TryMake<Balance, Token>>::try_make(
-                    it,
-                );
+                return<T as typekin::facet::TryMake<Balance, Token> > ::try_make(it);
             }
             #[must_use]
             #[inline(always)]
@@ -1646,42 +1646,42 @@ mod balance {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_usize(value);
+                return typekin::facet::TryIntoPrim::try_into_usize(value);
             }
         }
         impl TryFrom<Balance> for u8 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u8(value);
+                return typekin::facet::TryIntoPrim::try_into_u8(value);
             }
         }
         impl TryFrom<Balance> for u16 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u16(value);
+                return typekin::facet::TryIntoPrim::try_into_u16(value);
             }
         }
         impl TryFrom<Balance> for u32 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u32(value);
+                return typekin::facet::TryIntoPrim::try_into_u32(value);
             }
         }
         impl TryFrom<Balance> for u64 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u64(value);
+                return typekin::facet::TryIntoPrim::try_into_u64(value);
             }
         }
         impl TryFrom<Balance> for u128 {
             type Error = ();
             #[inline(always)]
             fn try_from(value: Balance) -> Result<Self, Self::Error> {
-                return typekin::rt::TryIntoPrim::try_into_u128(value);
+                return typekin::facet::TryIntoPrim::try_into_u128(value);
             }
         }
         impl core::fmt::Debug for Balance {
@@ -1707,7 +1707,7 @@ mod balance {
                 return core::hash::Hash::hash(&(self.0 as i16), state);
             }
         }
-        impl typekin::rt::AddRhs<Balance, Token> for Balance {
+        impl typekin::facet::AddRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1771,7 +1771,7 @@ mod balance {
                 *self = *self + rhs;
             }
         }
-        impl typekin::rt::SubRhs<Balance, Token> for Balance {
+        impl typekin::facet::SubRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1835,7 +1835,7 @@ mod balance {
                 *self = *self - rhs;
             }
         }
-        impl typekin::rt::MulRhs<Balance, Token> for Balance {
+        impl typekin::facet::MulRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -1899,7 +1899,7 @@ mod balance {
                 *self = *self * rhs;
             }
         }
-        impl typekin::rt::DivRhs<Balance, Token> for Balance {
+        impl typekin::facet::DivRhs<Balance, Token> for Balance {
             type Output = Balance;
             #[doc = " Cannot fail validation: every result lies in the type's domain."]
             #[inline(always)]
@@ -2027,10 +2027,10 @@ mod balance {
                 return core::fmt::UpperHex::fmt(&raw, f);
             }
         }
-        impl typekin::rt::Typekin for Balance {
+        impl typekin::facet::Typekin for Balance {
             type Raw = i16;
             type Error = i16;
-            type Conversions = typekin::rt::conversions::I8;
+            type Conversions = typekin::facet::conversions::I8;
             const FAILURE_VALUE: &'static str =
                 "Balance: value not in -50..=50";
             const FAILURE_RESULT: &'static str =
@@ -2056,26 +2056,26 @@ mod balance {
                 return self.0 as i16;
             }
         }
-        impl typekin::rt::TryIntoPrim for Balance {
+        impl typekin::facet::TryIntoPrim for Balance {
             #[inline(always)]
             fn try_into_i8(self) -> Result<i8, ()> {
                 return Ok(Self::raw(self) as i8);
             }
         }
-        impl typekin::rt::TypekinCore for Balance {
-            type Operations = typekin::rt::MapOps;
+        impl typekin::facet::TypekinCore for Balance {
+            type Operations = typekin::facet::MapOps;
         }
-        impl typekin::rt::Aspects for Balance {
-            type Arith = typekin::rt::Saturating;
-            type Level = typekin::rt::Panics;
-            type Produce = typekin::rt::Validated;
+        impl typekin::facet::Aspects for Balance {
+            type Arith = typekin::facet::Saturating;
+            type Level = typekin::facet::Panics;
+            type Produce = typekin::facet::Validated;
         }
-        impl typekin::rt::Saturation for Balance {
+        impl typekin::facet::Saturation for Balance {
             const FLOOR: i16 = -50;
             const CEILING: i16 = 50;
         }
-        impl typekin::rt::TypekinMath<Token> for Balance {
-            type Operations = typekin::rt::MathOps<
+        impl typekin::facet::TypekinMath<Token> for Balance {
+            type Operations = typekin::facet::MathOps<
                 false,
                 false,
                 true,
