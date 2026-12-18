@@ -169,6 +169,7 @@ rt-gen:
 z-expand it:
   just z-expand-files "$(mktemp -d)" "$(just z-expand-get-paths '{{ it }}')"
 
+# rustfmt can leave expandem's trailing blanks in long match expressions.
 [group("z")]
 z-expand-files out sources:
   expandem --fix --out-dir '{{ out }}' {{ sources }} 'typekin::**'
@@ -178,7 +179,7 @@ z-expand-files out sources:
         '// Expanded by `just expand`: generated code as source, which lints' \
         '// typekin'"'"'s macro output is exempt from would otherwise reach.' \
         '#![allow(clippy::all, unused, non_shorthand_field_patterns)]'; \
-      cat "$file"; } > "{{ macros }}/examples/${name%.rs}_exp.rs"; \
+      sed -E 's/[[:blank:]]+$//' "$file"; } > "{{ macros }}/examples/${name%.rs}_exp.rs"; \
     rm "$file"; done
 
 [group("z")]
