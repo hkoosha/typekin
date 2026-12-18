@@ -1612,4 +1612,4 @@ inherent `const fn`, so the default mode is as `const` on stable as `without = e
 `const` on stable anyway (`map`, the `checked_*` forms, a text's edits, a bitflag's set algebra) becomes trait methods,
 which callers bring into scope with `use typekin::prelude::*`; operators keep their syntax and need no import. The
 nightly mode moves everything to `const` facet traits. `typekin::prelude` also brings `IntKin`, `FloatKin`, and
-`TextKin`. `facet_path = PATH` names another crate providing the same items; beside `without = external` it is an error.
+`TextKin`. `external_path = PATH` overrides `::typekin::facet`. It cannot be combined with `without = external`.

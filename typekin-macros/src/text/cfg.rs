@@ -272,7 +272,7 @@ pub(crate) struct Cfg {
     pub(crate) error: zz::ErrorChoice,
     /// `noun = "..."` and `message = "..."`.
     pub(crate) wording: zz::Wording,
-    /// The facet crate at `facet_path = PATH` or `::typekin::facet`, unless disabled.
+    /// The facet crate at `external_path = PATH` or `::typekin::facet`, unless disabled.
     pub(crate) facet: Option<Facet>,
     /// `unsafe_code = allow | deny`: whether the type vouches for its
     /// published domain; text writes no other `unsafe`.
@@ -413,7 +413,7 @@ impl Cfg {
         return (!parts.is_empty()).then(|| parts.join(" or "));
     }
 
-    /// `facet_path` only selects a path; `without = external` disables the facet crate.
+    /// `external_path` selects a path; `without = external` disables it.
     fn settle_facet(
         &mut self,
         path: Option<&Path>,
@@ -581,7 +581,7 @@ impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut this = Self::new(Konst::default(), true);
         this.written = Written::of(input);
-        let mut facet_path = None;
+        let mut external_path = None;
 
         zz::parse_inner(input, zz::Site::Text, |attr, rest| {
             match attr {
@@ -618,7 +618,9 @@ impl Parse for Cfg {
                 Key::Tree => {
                     this.tree = Some(marker_tree::Cfg::parse_attribute(rest)?);
                 }
-                Key::FacetPath => facet_path = Some(rest.parse::<Path>()?),
+                Key::ExternalPath => {
+                    external_path = Some(rest.parse::<Path>()?)
+                }
                 Key::LitName | Key::LitPath => {
                     return this.lit.parse_attr(attr, rest);
                 }
@@ -631,7 +633,7 @@ impl Parse for Cfg {
         })?;
         this.settings.apply(&mut this.flags);
         this.constraints.check()?;
-        this.settle_facet(facet_path.as_ref())?;
+        this.settle_facet(external_path.as_ref())?;
 
         return Ok(this);
     }

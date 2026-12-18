@@ -43,7 +43,7 @@ The repository is a Cargo workspace of five crates:
   `typekin-macros` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
   and no expansion carries engine text.
 - `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`); it
-  re-exports `typekin-proof` as `proof`, so `{facet_path}::proof` resolves.
+  re-exports `typekin-proof` as `proof`, so `{external_path}::proof` resolves.
 
 The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), `xscript/`, the
 `justfile`, and `target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/`
@@ -309,7 +309,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   per-width `with_form` or `with_no_form` why it has none, an 8-bit `with_table`, `with_extremes`, `with_declaration`,
   and under `unsafe_code = allow` the `unsafe` `vouched()`), all of the API domain `domain`, never `refine`; no flag
   withdraws it. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
-  (`{facet_path}::proof` under `facet_path`), so no import is needed and no user inherent item collides, and reads the raw
+  (`{external_path}::proof` under `external_path`), so no import is needed and no user inherent item collides, and reads the raw
   value through `raw()`. A target proves each wrapper source in a constant that rustc evaluates by calling the engines
   of `typekin-proof` (`within::int_from_int`, `float_from_float`, `float_from_int`): the source's table against the
   target's own validation when both are const-callable, else the two forms with the shared subset check. Non-generic
@@ -830,18 +830,18 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
 - Every integral, float, text, bitflag, and packed declaration expands in one of three modes (ADR 0041), wrapper-wide
   (bitflag: on the root, forwarded to the value type; a packed core embeds it), selected without a new key:
   - **facet, stable const** (the default): implements the traits of `typekin-facet` at `::typekin::facet`, or at
-    `facet_path = PATH`, and forwards to them only where that costs no stable constness: every function `const` on stable
+    `external_path = PATH`, and forwards to them only where that costs no stable constness: every function `const` on stable
     in the inline expansion stays inherent and inline (its `Placement` stays `Inline`);
   - **facet, nightly** (`konst = nightly` beside the facet crate; `typekin`'s `facet_nightly`): everything through
     `const` facet traits (`konst_facet`);
-  - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item; `facet_path` beside it is an error.
+  - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item; `external_path` beside it is an error.
 - `with = nightly` (nightly-only items) is independent of the modes. No Cargo feature changes a declaration's mode:
   feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe_code`,
   never a mode). A `typekin-macros` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
   missing.
 - Every mode depends on `typekin-proof` (compile time only: associated constants and `const fn`s, nothing in the
   binary), so every mode publishes domains and supports every proof: closure proofs, `Within`, `Rescale`, `typekin`
-  friends, packed wrapper fields. Generated code names `::typekin::proof` (`{facet_path}::proof` with `facet_path`), so types
+  friends, packed wrapper fields. Generated code names `::typekin::proof` (`{external_path}::proof` with `external_path`), so types
   of different modes prove each other. Inline mode means no facet forwards, operator dispatch, facet friend protocol,
   or `Typekin` trait; their inline versions stay, and the mode needs only `typekin-macros` and `typekin-proof`
   (`typekin` with `default-features = false`).

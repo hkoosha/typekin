@@ -46,7 +46,7 @@ declaration in the default and nightly modes; `without = external` is the self-s
 item. `facet` is a default feature of `typekin` and enables its now optional `typekin-facet` dependency. `typekin-proof` is
 the crate every mode requires: the domain types, the `IntKin`/`FloatKin`/`TextKin` traits, and the `Within`/`Rescale`
 engines (ADR 0026). It is `no_std`, with `nightly` for const trait methods; `typekin` re-exports it as `typekin::proof`,
-and `typekin-facet` as `{facet_path}::proof`. `typekin::prelude` re-exports the facet prelude (with `facet`) and the three
+and `typekin-facet` as `{external_path}::proof`. `typekin::prelude` re-exports the facet prelude (with `facet`) and the three
 `Kin` traits; it replaces `typekin::facet::prelude` in docs and examples.
 
 Superseded by the revision: the default expansion stayed self-sufficient and the facet crate was opt-in; the facet traits
@@ -58,7 +58,7 @@ default features off and re-exported the module as `typekin::proof`, and every o
 ### Modes and placement
 
 - `with = external` (flag `external`) on `integral` (every overlay and entry point), `float`, `text`, `bitflag`, and `packed`
-  implements the facet traits at `::typekin::facet`. `facet_path = PATH` names another path that provides the same items,
+  implements the facet traits at `::typekin::facet`. `external_path = PATH` names another path that provides the same items,
   re-anchored for the hidden module like every configuration path (ADR 0013).
 - **Revised 2026-12-17 (ADR 0041).** The flag is on by default; `without = external` turns it off. Three modes: inline
   (`without = external`), the default (facet with stable constness), and the nightly mode (`konst = nightly` beside the
@@ -71,8 +71,8 @@ default features off and re-exported the module as `typekin::proof`, and every o
   (`facet_forwards`, `facet_counter`, `facet_map`, `facet_conversions`, `forward_placement`, `slot_plan`, `counter_placement`) take
   these rules; ADR 0041 lists them.
 - Both are wrapper-wide. Bitflag takes them on its root, which forwards them to the value type; `integral = [..]`
-  rejects them (`` `external` belongs on the bitflag root, not in integral = [..] ``). `facet_path` beside `without = external` is an
-  error at the path: `` `facet_path` requires `external`; remove `without = external` ``.
+  rejects them (`` `external` belongs on the bitflag root, not in integral = [..] ``). `external_path` beside `without = external` is an
+  error at the path: `` `external_path` requires `external`; remove `without = external` ``.
 
 ### Base traits
 
@@ -551,7 +551,7 @@ expansion-time decisions. `facet::within`, `facet::rescale`, `facet/engines.rs`,
 
 ### Bitflags
 
-- The root's `with = external` and `facet_path` are the value type's (`Cfg::embed_facet`): its integral impls bring `Typekin` and
+- The root's `with = external` and `external_path` are the value type's (`Cfg::embed_facet`): its integral impls bring `Typekin` and
   the integer traits, but not `TryIntoPrim`, which converts to `f32` and `f64` as well: the value type has no float
   conversions (ADR 0028) and keeps its own `try_into_*`. Its selected lossless `into_*` use the individual integer
   extensions. `FAILURE_SYNTAX` names its text, `{Value}: text not {Enum} names and hex bits`.
@@ -576,7 +576,7 @@ expansion-time decisions. `facet::within`, `facet::rescale`, `facet/engines.rs`,
 
 ### Packed records
 
-- `with = external` and `facet_path` on `packed` reach the record's integral core (`Cfg::embed_facet`, shared with bitflag): it
+- `with = external` and `external_path` on `packed` reach the record's integral core (`Cfg::embed_facet`, shared with bitflag): it
   implements `Typekin` with `Raw` = the `repr` and `try_construct` = `try_make`'s validation (unclaimed bits, then each
   wrapper field), and no `Construct`, since a record has no raw `make`. The core has no forwarded groups, so `Typekin`
   is all `facet` adds.

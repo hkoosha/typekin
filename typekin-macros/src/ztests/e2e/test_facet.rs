@@ -152,11 +152,11 @@ mod construct {
 }
 
 #[cfg(test)]
-mod facet_path {
+mod external_path {
     use super::*;
 
     #[test]
-    fn facet_path_names_the_facet() {
+    fn external_path_names_the_facet() {
         let raw = 3;
         let this = rebuild::<Elsewhere>(raw);
         assert!(this.is_ok(), "{raw}");
@@ -164,7 +164,7 @@ mod facet_path {
     }
 
     #[test]
-    fn facet_path_self_is_the_declaring_module() {
+    fn external_path_self_is_the_declaring_module() {
         let raw = 0;
         assert_eq!(rebuild::<Nearby>(raw).map(raw_of), Err(raw));
     }

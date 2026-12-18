@@ -65,7 +65,7 @@ mod ztests;
 ///   (`konst = nightly` stays separate): the `step` overlay,
 ///   `storage = pattern`, `funnel_shl`/`funnel_shr`, and for floats
 ///   `core::fNN::math`
-/// - `without = external` and `facet_path = PATH`: the expansion mode (below)
+/// - `without = external` and `external_path = PATH`: the expansion mode (below)
 /// - `with = human_readable`: omit the reserved `__` prefix where generated
 ///   names keep it: the private module, and names the declaration's own
 ///   identifiers take (`__T` beside `struct W<T>`).
@@ -245,14 +245,14 @@ mod ztests;
 /// Every declaration expands in one of three modes:
 ///
 /// - **Facet, stable const** (the default): the type implements the
-///   traits of `typekin-facet` at `::typekin::facet` (or at `facet_path = PATH`) and
+///   traits of `typekin-facet` at `::typekin::facet` (or at `external_path = PATH`) and
 ///   forwards to them wherever that costs no constness on stable: every
 ///   function that is `const` on stable without the facet crate stays an
 ///   inherent `const fn`. It needs `typekin`'s `facet` feature, on by default.
 /// - **Facet, nightly** (`konst = nightly`): everything goes through
 ///   `const` facet traits (`typekin`'s `facet_nightly` feature).
 /// - **Inline** (`without = external`): the inline expansion, which names no
-///   `typekin-facet` item; `facet_path` beside it is an error.
+///   `typekin-facet` item; `external_path` beside it is an error.
 ///
 /// Every mode publishes the type's domain and supports every proof
 /// (`Within`, `Rescale`, `typekin` friends, packed fields, closure proofs),

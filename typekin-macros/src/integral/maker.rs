@@ -893,7 +893,7 @@ impl FriendTraits {
     }
 
     /// The facet crate's trait `name` for the target under the token.
-    pub(crate) fn facet_path(
+    pub(crate) fn external_trait_path(
         &self,
         name: &str,
     ) -> Option<TokenStream> {
@@ -904,7 +904,7 @@ impl FriendTraits {
 
     /// The seal with its arguments: `#seal #arguments`, or the facet crate's.
     pub(crate) fn seal_with_arguments(&self) -> TokenStream {
-        if let Some(path) = self.facet_path("Seal") {
+        if let Some(path) = self.external_trait_path("Seal") {
             return path;
         }
         let seal = &self.seal;
@@ -945,8 +945,8 @@ impl FriendTraits {
         &self,
         capability: Capability,
     ) -> TokenStream {
-        if let Some(path) =
-            self.facet_path(FacetProtocol::capability_trait(capability))
+        if let Some(path) = self
+            .external_trait_path(FacetProtocol::capability_trait(capability))
         {
             return path;
         }
@@ -958,7 +958,7 @@ impl FriendTraits {
     /// What `try_of` bounds on: `Make`, or the facet crate's `TryMake`.
     pub(crate) fn try_bound(&self) -> TokenStream {
         return self
-            .facet_path("TryMake")
+            .external_trait_path("TryMake")
             .unwrap_or_else(|| self.bound(Capability::Make));
     }
 }

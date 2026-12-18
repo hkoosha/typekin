@@ -37,12 +37,12 @@ pub(crate) mod kin {
     pub(crate) use typekin::facet::*;
 }
 
-#[typekin::integral(domain = 1.., facet_path = crate::fx_facet::kin)]
+#[typekin::integral(domain = 1.., external_path = crate::fx_facet::kin)]
 pub(crate) struct Elsewhere(u8);
 
 /// `self::` is this module's, as written, although hiding moves the
 /// generated code one level down.
-#[typekin::integral(domain = 1.., with = external, facet_path = self::kin)]
+#[typekin::integral(domain = 1.., with = external, external_path = self::kin)]
 pub(crate) struct Nearby(u8);
 
 /// What generic code reaches through the facet crate alone.

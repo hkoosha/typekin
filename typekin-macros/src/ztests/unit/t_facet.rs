@@ -24,13 +24,13 @@ mod tests {
     }
 
     #[test]
-    fn facet_path_needs_external() {
-        let input = "without = external, facet_path = crate::kin";
+    fn external_path_needs_external() {
+        let input = "without = external, external_path = crate::kin";
         let error = integral_error(input);
 
         assert_eq!(
             error.to_string(),
-            "`facet_path` requires `external`; remove `without = external`"
+            "`external_path` requires `external`; remove `without = external`"
         );
         assert_eq!(
             error.span().start().column,
@@ -51,34 +51,34 @@ mod tests {
     }
 
     #[test]
-    fn bitflag_nested_facet_path_belongs_on_the_root() {
-        let input = "integral = [facet_path = crate::kin]";
+    fn bitflag_nested_external_path_belongs_on_the_root() {
+        let input = "integral = [external_path = crate::kin]";
         let error = bitflag_error(input);
 
         assert_eq!(
             error.to_string(),
-            "facet_path belongs on the bitflag root, not in integral = [..]"
+            "external_path belongs on the bitflag root, not in integral = [..]"
         );
     }
 
     #[test]
-    fn bitflag_facet_path_needs_external() {
-        let input = "without = external, facet_path = crate::kin";
+    fn bitflag_external_path_needs_external() {
+        let input = "without = external, external_path = crate::kin";
         let error = bitflag_error(input);
 
         assert_eq!(
             error.to_string(),
-            "`facet_path` requires `external`; remove `without = external`"
+            "`external_path` requires `external`; remove `without = external`"
         );
     }
 
     #[test]
-    fn text_facet_path_needs_external() {
-        let it = "without = external, facet_path = ::my_facet";
+    fn text_external_path_needs_external() {
+        let it = "without = external, external_path = ::my_facet";
         let this = text_error(it);
         assert_eq!(
             this.to_string(),
-            "`facet_path` requires `external`; remove `without = external`"
+            "`external_path` requires `external`; remove `without = external`"
         );
     }
 }

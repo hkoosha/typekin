@@ -1959,7 +1959,7 @@ pub(crate) struct Cfg {
     pub(crate) int: Box<integral::cfg::Cfg>,
     pub(crate) tree: Option<marker_tree::Cfg>,
     repr: Option<N>,
-    /// `konst`, `unsafe_code`, `noun`, `message`, and `facet_path`, forwarded
+    /// `konst`, `unsafe_code`, `noun`, `message`, and `external_path`, forwarded
     /// to the value type.
     wide: WrapperWide,
     settings: FlagSettings<BitFlag>,
@@ -2038,10 +2038,10 @@ impl Parse for Cfg {
         this.int.const_validation_required = true;
         // The nested integral emits into the root's module, hidden or not.
         this.int.hide_in = this.hide_in.clone();
-        // The root's `external` and `facet_path` are the value type's.
+        // The root's `external` and `external_path` are the value type's.
         this.int.embed_facet(
             this.bit.has(BitFlag::External),
-            this.wide.facet_path.take(),
+            this.wide.external_path.take(),
         )?;
 
         return Ok(this);
@@ -2074,7 +2074,7 @@ impl Cfg {
             | Key::UnsafeCode
             | Key::Noun
             | Key::Message
-            | Key::FacetPath => return self.wide.parse_attr(attr, rest),
+            | Key::ExternalPath => return self.wide.parse_attr(attr, rest),
             Key::Repr => {
                 let repr: Ident = rest.parse()?;
                 self.repr = N::of(&repr.to_string());

@@ -131,7 +131,7 @@ pub struct PageHeader {
 ### Configuration
 
 - Keys: `repr`, `konst`, `value_name`, `error = Name` (the error of `try_make`; ADR 0007), `noun`, `message`,
-  `with`/`without`, and `facet_path`. The record is hidden like every typekin item, and the re-exports cover the record and
+  `with`/`without`, and `external_path`. The record is hidden like every typekin item, and the re-exports cover the record and
   its values struct (ADR 0013).
 - Flags: `debug`, `eq`, `hash`, `values_struct` on (`without = values_struct` removes the struct with `make` and
   `fields`); `external` on (the expansion mode, embedded in the integral core; `without = external` for inline mode, ADR 0041; until

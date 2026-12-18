@@ -1407,7 +1407,7 @@ fn integral_cfg(
     // `try_construct` is the integral core's `try_make`.
     int.embed_facet(
         cfg.flags.has(PackedFlag::External),
-        cfg.wide.facet_path.clone(),
+        cfg.wide.external_path.clone(),
     )?;
     int.resolve_domain(Num::Int(repr))?;
     return Ok(Box::new(int));
@@ -1423,7 +1423,7 @@ pub(crate) struct Cfg {
     /// `value_name = Ident`: the values struct's name.
     value_name: Option<Ident>,
     /// `konst`, `error` (the error enum of `try_make`), `noun`, `message`,
-    /// `facet_path` (the facet path unless `without = external`), and `unsafe_code`
+    /// `external_path` (the path to the facet traits), and `unsafe_code`
     /// (whether the record vouches for its published domain).
     wide: WrapperWide,
     settings: FlagSettings<PackedFlag>,
@@ -1508,7 +1508,7 @@ impl Cfg {
             Key::Error
             | Key::Noun
             | Key::Message
-            | Key::FacetPath
+            | Key::ExternalPath
             | Key::UnsafeCode => {
                 return self.wide.parse_attr(key, rest);
             }

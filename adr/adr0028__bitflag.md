@@ -74,7 +74,7 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
   `integral = []`: one path, so the value type and `packed` (which embeds integral the same way) see one meaning.
 - The nested configuration uses the default overlay only, so neither `checked` nor `step` (ADR 0008, ADR 0014), and
   rejects `produce`, nested trees, `non_zero`, NonZero storage, and any domain that excludes zero: the empty set is 0.
-  Wrapper-wide keys (`konst`, `unsafe_code`, `noun`, `message`, `external`, `facet_path`) are set on the root, which forwards
+  Wrapper-wide keys (`konst`, `unsafe_code`, `noun`, `message`, `external`, `external_path`) are set on the root, which forwards
   them, and are errors in `integral = [..]`; `error = Name` belongs there, since it configures the value type.
 - **No `Neg`**, whatever the sign of `repr`: two's-complement negation has no meaning for a set of flags, whose
   complement is `!`. The nested configuration clears the `Neg` setting of a signed `repr`; operators are settings only

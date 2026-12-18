@@ -302,7 +302,7 @@ error and captures a backtrace on `?`).
   typekin format consumer text.
 - **Rejecting `noun` and `message` together.** They word different messages, so both together are meaningful.
 - **`noun` in bitflag's `integral = [..]`.** Wrapper-wide settings live on the bitflag root (`konst`, `unsafe_code`,
-  `facet_path`), which the consumer names; its value type is generated.
+  `external_path`), which the consumer names; its value type is generated.
 - **The enum for `try_into_*`.** It grows `u32 → u8` from 2 to 8 bytes, and a zero-sized error with one message per
   wrapper could not name the target.
 - **A caller-supplied or crate-wide error type.** Callers combine errors with their own `From` impls, where call-site

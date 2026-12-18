@@ -420,7 +420,7 @@ pub(crate) fn translate(
 /// The settings that hold for a whole wrapper: `konst`, the `checked`
 /// overlay's `panic_at`, `error`, `unsafe_code`, `storage`, the failure
 /// messages' `noun` and `message`, `Rescale`'s `round`, and the facet crate's
-/// `facet_path`.
+/// `external_path`.
 #[derive(Default)]
 pub(crate) struct WrapperWide {
     pub(crate) konst: Konst,
@@ -439,8 +439,8 @@ pub(crate) struct WrapperWide {
     /// `round = ...` with the span of its value; `None` is the default,
     /// `half_away`.
     pub(crate) round: Option<(Round, Span)>,
-    /// `facet_path = PATH`: where to find the facet traits.
-    pub(crate) facet_path: Option<Path>,
+    /// `external_path = PATH`: where to find the facet traits.
+    pub(crate) external_path: Option<Path>,
 }
 
 impl WrapperWide {
@@ -461,7 +461,7 @@ impl WrapperWide {
                 self.storage = Some(zz::parse_spanned_choice(rest)?)
             }
             Key::Round => self.round = Some(zz::parse_spanned_choice(rest)?),
-            Key::FacetPath => self.facet_path = Some(rest.parse()?),
+            Key::ExternalPath => self.external_path = Some(rest.parse()?),
             _ => return Ok(false),
         }
 
@@ -571,7 +571,7 @@ pub(crate) struct Cfg {
     /// holding every value the type can hold: packed's claimed bits.
     pub(crate) source_form: Option<crate::domain::within::Form>,
     /// The facet crate this wrapper implements (ADR 0038, ADR 0041), at
-    /// `facet_path` or `::typekin::facet`.
+    /// `external_path` or `::typekin::facet`.
     pub(crate) facet: Option<Facet>,
 }
 
@@ -623,13 +623,13 @@ impl Cfg {
     }
 
     /// An integral another family embeds (a bitflag's value type, a packed
-    /// record) takes the outer `external` and `facet_path`.
+    /// record) takes the outer `external` and `external_path`.
     pub(crate) fn embed_facet(
         &mut self,
         facet: bool,
-        facet_path: Option<Path>,
+        external_path: Option<Path>,
     ) -> syn::Result<()> {
-        self.wide.facet_path = facet_path;
+        self.wide.external_path = external_path;
         self.flags.set(IntegralFlag::External, facet);
         return self.settle_facet();
     }
@@ -637,7 +637,7 @@ impl Cfg {
     /// Resolve the facet crate after flag layers or embedding have settled.
     fn settle_facet(&mut self) -> syn::Result<()> {
         let enabled = self.flags.has(IntegralFlag::External);
-        self.facet = Facet::of(enabled, self.wide.facet_path.as_ref())?;
+        self.facet = Facet::of(enabled, self.wide.external_path.as_ref())?;
         return Ok(());
     }
 

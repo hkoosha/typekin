@@ -110,7 +110,7 @@ The layer rules above decide where each of these lives; each is an individually 
   `f64 → f32` `Within`, `f64 → f32` friends, and float `Rescale`; refutations with their counterexamples (ADR 0004, ADR
   0027).
 - **Inline**: a `no_std` fixture crate with `typekin = { default-features = false }` declaring every family under
-  `without = external` with every proof capability compiles, and its expansion names no `typekin-facet` path; `facet_path` beside
+  `without = external` with every proof capability compiles, and its expansion names no `typekin-facet` path; `external_path` beside
   `without = external` is a unit-tested rejection.
 - **Engines once**: the unit sweeps (`t_domain_prover.rs`, `t_domain_closure.rs`, `t_domain_within.rs`) and their
   reference evaluators call the engines from `typekin-proof`, the code the generated constants call; float engines get

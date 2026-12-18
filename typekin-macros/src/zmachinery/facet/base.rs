@@ -76,11 +76,11 @@ pub(crate) const FACET_FAILURES: &[FacetFailure] = &[
     },
 ];
 
-/// The path to the facet traits: `facet_path`, else `typekin`'s
+/// The path to the facet traits: `external_path`, else `typekin`'s
 /// re-export of `typekin-facet`.
 #[derive(Clone)]
 pub(crate) struct Facet {
-    /// `facet_path` as written; `None` for `::typekin::facet`.
+    /// `external_path` as written; `None` for `::typekin::facet`.
     path: Option<Path>,
 }
 
@@ -204,7 +204,7 @@ impl Facet {
         };
     }
 
-    /// Resolve the facet crate at `facet_path` or `::typekin::facet`. Only the
+    /// Resolve the facet crate at `external_path` or `::typekin::facet`. Only the
     /// explicit inline mode has no facet to redirect.
     pub(crate) fn of(
         enabled: bool,
@@ -214,13 +214,13 @@ impl Facet {
             && !enabled
         {
             return path.fail(
-                "`facet_path` requires `external`; remove `without = external`",
+                "`external_path` requires `external`; remove `without = external`",
             );
         }
         return Ok(enabled.then(|| Self::new(path)));
     }
 
-    /// An item of `typekin-proof`. A custom `facet_path` provides its own
+    /// An item of `typekin-proof`. A custom `external_path` provides its own
     /// re-export; otherwise all modes use `::typekin::proof` directly.
     pub(crate) fn proof(
         facet: Option<&Self>,
@@ -236,7 +236,7 @@ impl Facet {
         };
     }
 
-    /// `{path}::{name}`, a relative `facet_path` anchored where the code is
+    /// `{path}::{name}`, a relative `external_path` anchored where the code is
     /// hidden ([`anchor_path`]).
     pub(crate) fn item(
         &self,

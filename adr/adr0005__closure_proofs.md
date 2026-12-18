@@ -220,7 +220,7 @@ operand (decided 2026-12-14, Phase 11.4).
 - **The engine is compiled once** (revised 2026-12-17). It lives beside the `Within` subset check in the crate
   `typekin-proof` (module `within`: `closed`, `Op`, `Policy`, `Operand`, `refute_pair`), which every expansion mode
   depends on at compile time only (ADR 0041); emitted code calls it as `::typekin::proof::within::closed` (or through
-  `{facet_path}::proof`) and no expansion carries engine text. `typekin-macros` imports the same functions, so the unit
+  `{external_path}::proof`) and no expansion carries engine text. `typekin-macros` imports the same functions, so the unit
   sweeps (`t_domain_closure.rs`, `t_domain_prover.rs`) check the code that runs in the constants. Messages stay
   byte-identical (ADR 0007). Until 2026-12-17 the engine was emitted privately into each type (`domain/within_const.rs`,
   `__typekin_within_closed`, `__typekin_within_row`, `__typekin_within_refute_pair`), and a `facet` type imported it from

@@ -42,8 +42,8 @@ a crate without the facet crate need `typekin-facet`.
   the nightly mode (ADR 0038's `konst_facet`). No new key. The flag is wrapper-wide as before: the bitflag root forwards
   it, the packed core embeds it. No Cargo feature changes a declaration's mode. The build's `TYPEKIN_NO_UNSAFE` kill
   switch (ADR 0011), no feature, forces `unsafe_code = deny` and leaves every mode as it is.
-- **R3. Facet settings.** `facet_path`, `facet_std`, `facet_alloc`, `facet_serde`, `facet_nightly` keep their meaning. `facet_path`
-  beside `without = external` is an error at the path (`` `facet_path` requires `external`; remove `without = external` ``).
+- **R3. Facet settings.** `external_path`, `facet_std`, `facet_alloc`, `facet_serde`, `facet_nightly` keep their meaning. `external_path`
+  beside `without = external` is an error at the path (`` `external_path` requires `external`; remove `without = external` ``).
 - **R4. Placement keeps stable constness.** In the default mode every function that `konst = stable` makes `const` in
   the inline expansion stays inherent and inline (`Placement::Inline`); only what is non-const anyway, or has no inline
   form worth keeping, moves to the facet crate. One owner decides placement per row, slot, and counter (`Placement`, ADR

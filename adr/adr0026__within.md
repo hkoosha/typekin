@@ -85,7 +85,7 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
   safety contracts and the versioning policy. The `nightly` feature, enabled by `facet_nightly`, selects declarations with
   const methods for C1. Feature unification changes which trait declaration is compiled, never a wrapper's mode.
 - `typekin` depends on it always and re-exports it as `typekin::proof`, the three traits also in `typekin::prelude`;
-  `typekin-facet` re-exports it as `proof`, so `{facet_path}::proof` resolves; `typekin-macros` links the engines for its
+  `typekin-facet` re-exports it as `proof`, so `{external_path}::proof` resolves; `typekin-macros` links the engines for its
   expansion-time decisions. `typekin-facet/src/proof.rs` and `Voucher` go.
 - **Cross-version behavior.** The crate is versioned apart from typekin, slowly: it reaches 1.0 early and changes
   additively after. Cargo unifies one major, so every typekin version in a graph shares one set of domain types and
@@ -166,8 +166,8 @@ let low = Port::DOMAIN.min();
   text types. Every mode; no flag withdraws them. A hand-written `impl IntKin for MyType` is allowed and documented; a
   vouched domain is then its author's `unsafe` promise. Generic friends over `S: IntKin` become possible and are not
   part of this decision.
-- **Read fully qualified.** Generated code writes `<Src as ::typekin::proof::IntKin>::DOMAIN` (or `{facet_path}::proof`
-  under `facet_path`): a trait item never clashes with the user's inherent items, needs no import, and resolves through
+- **Read fully qualified.** Generated code writes `<Src as ::typekin::proof::IntKin>::DOMAIN` (or `{external_path}::proof`
+  under `external_path`): a trait item never clashes with the user's inherent items, needs no import, and resolves through
   renamed imports, aliases, re-exports, `Self`, and generic sources (`Src::<T>`).
 - **Associated constants of traits are stable** and evaluate in constants on the `rust-version`, so data and trust need
   no nightly feature. Only per-type *functions* called in constants need const trait methods (C1, below). Under

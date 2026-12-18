@@ -64,7 +64,7 @@ spreads through proven results and conversions.
     and its glob imports.
 
   This covers friend types, `via` types, and conversions; `valid`, `produce`, and text callbacks; `produce` and `parsed`
-  types; a relative `facet_path`; packed wrapper fields; bitflag discriminants; tree leaf bindings; a text error's foreign
+  types; a relative `external_path`; packed wrapper fields; bitflag discriminants; tree leaf bindings; a text error's foreign
   payload; and the item's own bounds and `where` clauses, which are rewritten on the parsed item. Two consequences reach
   the caller (Consequences): a bare path into a dependency crate (`uuid::Uuid`) is read as the caller's item and fails
   to resolve (E0433), so it is written `::uuid::Uuid` or imported; and a caller item that shadows a prelude name
@@ -137,7 +137,7 @@ use __port::Port;
   the caller's items.
 - **Glob imports scoped to where caller names occur** (`zz_hide::Imports`: `None`, an expression-local
   `({ use super::*; check })` around a callback or discriminant; `Block`, a glob over the generated items' whole
-  `const _` scope where a friend, `produce`, `facet_path`, a packed wrapper field, or `parsed` was named; `Module`, a glob
+  `const _` scope where a friend, `produce`, `external_path`, a packed wrapper field, or `parsed` was named; `Module`, a glob
   after the item for generic items, declarations beside the item naming a caller type, and doc links). The design until
   2026-12-15, replaced by anchoring. Every scope holding a glob kept its generated names reserved: bindings, protocol
   traits, tokens, generic parameters, and helper items all had to keep `__`, and an expansion's spelling depended on
