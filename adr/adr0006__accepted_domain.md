@@ -2,15 +2,15 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-29 (revised 2026-12-10; 2026-12-15: the proof view is an argument, `Maker::on_api` removed)
-- Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg`: `refine`, `callbacks`, `resolve`, `api_view`,
+- Related: `typekin-macro/src/zmachinery/zz_lib.rs` (`ValidationCfg`: `refine`, `callbacks`, `resolve`, `api_view`,
   `api_resolved`, `api_emit`, `api_domain_text`, `refine_callbacks`, `escapes`; `Refine`, `Site::Refine`),
-  `typekin-macros/src/domain/within.rs` (`subset`, `check_refines`, `refine_escapes`, `MAX_ESCAPES`, `api_form`),
-  `typekin-macros/src/integral/within.rs` (`source_form`, `within_table`, `make_refine_proof`, `refine_force`,
-  `ekran_within`), `typekin-macros/src/integral/proof.rs` (`Proving`, `proof_doc`, `check_prove`),
-  `typekin-macros/src/integral/maker.rs` (`Maker::held`, `Maker::construction_by`), `typekin-macros/src/integral/cfg.rs`
-  (float rejection), `typekin-macros/src/integral/flags.rs` (`IntegralName::RefineProof`),
-  `typekin-macros/examples/my_refine.rs`, `typekin-macros/src/ztests/unit/t_refine.rs`,
-  `typekin-macros/src/ztests/e2e/test_refine.rs`; ADR 0002 (domain language), ADR 0005 (closure proofs), ADR 0007
+  `typekin-macro/src/domain/within.rs` (`subset`, `check_refines`, `refine_escapes`, `MAX_ESCAPES`, `api_form`),
+  `typekin-macro/src/integral/within.rs` (`source_form`, `within_table`, `make_refine_proof`, `refine_force`,
+  `ekran_within`), `typekin-macro/src/integral/proof.rs` (`Proving`, `proof_doc`, `check_prove`),
+  `typekin-macro/src/integral/maker.rs` (`Maker::held`, `Maker::construction_by`), `typekin-macro/src/integral/cfg.rs`
+  (float rejection), `typekin-macro/src/integral/flags.rs` (`IntegralName::RefineProof`),
+  `typekin-macro/examples/my_refine.rs`, `typekin-macro/src/ztests/unit/t_refine.rs`,
+  `typekin-macro/src/ztests/e2e/test_refine.rs`; ADR 0002 (domain language), ADR 0005 (closure proofs), ADR 0007
   (messages), ADR 0010 (constness), ADR 0012 (storage), ADR 0014 (`FIRST`, `next`), ADR 0018 (conversions), ADR 0023
   (`MIN`/`MAX`/`DOMAIN`), ADR 0025 (`typekin` friends), ADR 0026 (`Within`), ADR 0029 (packed)
 
@@ -166,7 +166,7 @@ What `refine`'s callbacks change, beside the table above:
 
 Values `domain` admits but `refine` rejects are not accepted: `try_make` returns `Err`, `of` panics, deserialization
 fails. Storage follows `refine`, so narrowing it can change layout (`size_of::<Option<T>>()` once it excludes zero).
-This is documented in `typekin-macros/src/lib.rs`.
+This is documented in `typekin-macro/src/lib.rs`.
 
 ``` rust
 #[typekin::integral(domain = ..=100, refine = 1..=100)]

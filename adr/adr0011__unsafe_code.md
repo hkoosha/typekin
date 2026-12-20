@@ -4,12 +4,12 @@
 - Date: 2026-11-28 (revised 2026-12-12; 2026-12-14: U8 `unsafe impl Vouched`, `text` takes the key; 2026-12-15: `packed`
   takes it; 2026-12-17: U8 is `unsafe { …vouched() }` in the `Kin` trait impl's `DOMAIN`, every float type takes it, the
   default comes from the declaring crate's `[lints.rust] unsafe_code`, and `TYPEKIN_NO_UNSAFE=1` forces `deny`)
-- Related: `typekin-macros/src/integral/cfg.rs` (`UnsafeCode`, `WrapperWide::unsafe_code`),
-  `typekin-macros/src/integral/storage.rs` (`Cfg::generates_unsafe`, `Cfg::assumed_hull`, `Cfg::settle_as_ref`,
-  `Cfg::settle_pattern_storage`, `StoragePlan`), `typekin-macros/src/integral/compute.rs` (`Maker::unproven`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`unsafe_block`), `Cargo.toml` (`rust-version`),
-  `typekin-macros/src/ztests/unit/t_domain_prover.rs`, `typekin-macros/src/ztests/e2e/test_miri.rs`,
-  `typekin-macros/src/ztests/e2e/test_storage_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_storage.rs`,
+- Related: `typekin-macro/src/integral/cfg.rs` (`UnsafeCode`, `WrapperWide::unsafe_code`),
+  `typekin-macro/src/integral/storage.rs` (`Cfg::generates_unsafe`, `Cfg::assumed_hull`, `Cfg::settle_as_ref`,
+  `Cfg::settle_pattern_storage`, `StoragePlan`), `typekin-macro/src/integral/compute.rs` (`Maker::unproven`),
+  `typekin-macro/src/zmachinery/zz_lib.rs` (`unsafe_block`), `Cargo.toml` (`rust-version`),
+  `typekin-macro/src/ztests/unit/t_domain_prover.rs`, `typekin-macro/src/ztests/e2e/test_miri.rs`,
+  `typekin-macro/src/ztests/e2e/test_storage_asm.rs`, `typekin-macro/src/ztests/e2e/asm_case_storage.rs`,
   `xscript/storage_asm/compare.py`; ADR 0005, ADR 0006, ADR 0008, ADR 0009, ADR 0010, ADR 0012, ADR 0018, ADR 0025, ADR
   0026, ADR 0039, ADR 0040
 
@@ -53,10 +53,10 @@ The places where an invalid value becomes undefined behavior must be known and d
 
 - **The `TYPEKIN_NO_UNSAFE` kill switch** (2026-12-17). An environment variable set by whoever builds: CI, a
   certification build, or the workspace's own `.cargo/config.toml` `[env]`, which Cargo reads only for the build at
-  hand, never for dependents, so a published crate cannot impose it. `typekin-macros/build.rs` prints
+  hand, never for dependents, so a published crate cannot impose it. `typekin-macro/build.rs` prints
   `cargo:rerun-if-env-changed=TYPEKIN_NO_UNSAFE`, accepts only unset or `1` (any other value fails the build with a
   clear message), and sets a `cfg` the proc macro reads at its own compile time; changing the variable rebuilds
-  `typekin-macros` and so re-expands every dependent. Set to `1`, every typekin type of every crate in that build,
+  `typekin-macro` and so re-expands every dependent. Set to `1`, every typekin type of every crate in that build,
   dependencies included, expands as `unsafe_code = deny`, whatever its key or its crate's manifest says. Precedence:
   `TYPEKIN_NO_UNSAFE`, then the per-type key, then the manifest default, then `allow`. A per-type `unsafe_code = allow`
   under the switch is overridden, not rejected: a deliberate, documented exception to "unsupported combinations produce
@@ -311,7 +311,7 @@ type's name otherwise. Typekin emits no `allow(unsafe_code)`, which `forbid` wou
   reason; the switch is the `TYPEKIN_NO_UNSAFE` environment variable, set only by whoever builds.
 - **Reading `TYPEKIN_NO_UNSAFE` during expansion.** A proc macro's `std::env::var` is untracked on stable
   (`proc_macro::tracked_env` is nightly-only), so changing the variable would leave stale expanded artifacts. The
-  `build.rs` of `typekin-macros` tracks it instead.
+  `build.rs` of `typekin-macro` tracks it instead.
 - **`RUSTFLAGS --cfg` as the switch.** Under `--target`, `RUSTFLAGS` does not reach proc macros, which are built for the
   host.
 - **`packed` accepting the key as a no-op.** Implemented first (a deliberate exception to the targeted-diagnostic rule)

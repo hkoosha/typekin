@@ -2,13 +2,13 @@
 
 - Status: Accepted (implemented); the 2026-12-17 revision (the `external` flag on by default): Accepted (implemented)
 - Date: 2026-11-06 (revised 2026-12-10; 2026-12-17: the `external` flag on by default, ADR 0041)
-- Related: `typekin-macros/src/integral/overlay.rs` (`OverlayKind::Checked`, `OverlaySpec::checked`, `Overlay::checks`),
-  `typekin-macros/src/integral/cfg.rs` (`PanicAt`, `PanicAt::fallible`, `translate`, `Cfg::resolve`, `settle_panic_at`,
-  `settle_proven`, `settle_step`, `facet_inline_bodies`), `typekin-macros/src/integral/compute.rs` (`Maker::compute`,
-  `reported`, `forward_fails`), `typekin-macros/src/integral/items.rs` (`_or_err`, `or_panic_fn`),
-  `typekin-macros/src/integral/maker.rs` (`fixed_form`), `typekin-macros/src/integral/friend.rs` (`emitted_trait`),
-  `typekin-macros/src/integral/float.rs` (`float_make_clamped`), `typekin-macros/examples/my_panic_at.rs`,
-  `typekin-macros/src/ztests/e2e/fx_panic_at.rs`, `typekin-macros/src/ztests/e2e/test_panic_at.rs`; ADR 0005, ADR 0007,
+- Related: `typekin-macro/src/integral/overlay.rs` (`OverlayKind::Checked`, `OverlaySpec::checked`, `Overlay::checks`),
+  `typekin-macro/src/integral/cfg.rs` (`PanicAt`, `PanicAt::fallible`, `translate`, `Cfg::resolve`, `settle_panic_at`,
+  `settle_proven`, `settle_step`, `facet_inline_bodies`), `typekin-macro/src/integral/compute.rs` (`Maker::compute`,
+  `reported`, `forward_fails`), `typekin-macro/src/integral/items.rs` (`_or_err`, `or_panic_fn`),
+  `typekin-macro/src/integral/maker.rs` (`fixed_form`), `typekin-macro/src/integral/friend.rs` (`emitted_trait`),
+  `typekin-macro/src/integral/float.rs` (`float_make_clamped`), `typekin-macro/examples/my_panic_at.rs`,
+  `typekin-macro/src/ztests/e2e/fx_panic_at.rs`, `typekin-macro/src/ztests/e2e/test_panic_at.rs`; ADR 0005, ADR 0007,
   ADR 0009, ADR 0014, ADR 0016, ADR 0019, ADR 0020, ADR 0021, ADR 0022, ADR 0024, ADR 0025, ADR 0026, ADR 0027, ADR
   0028, ADR 0038, ADR 0041
 

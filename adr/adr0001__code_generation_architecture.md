@@ -4,15 +4,15 @@
 - Date: 2026-11-04 (revised 2026-12-13; 2026-12-15: names inside the hidden module unprefixed, private helpers on the
   carrier; 2026-12-17: `typekin-proof`, engines compiled once, the carrier for typekin's own helpers only; overlays'
   settings instead of preset flags)
-- Related: `typekin/`, `typekin-macros/`, `typekin-facet/`, `typekin-proof/`; `typekin-macros/src/lib.rs` (`expand`,
-  `expand_hideable`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`,
-  `KonstRow`, `derive_attr`, `inlines_validation`), `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, `Flag::of`,
-  `Flags`), `typekin-macros/src/zmachinery/zz_names.rs`, `typekin-macros/src/integral/maker.rs` (`ekran`, `validate`,
-  `validate_call`), `typekin-macros/src/integral/items.rs` (`make_is_valid`), `typekin-macros/src/zmachinery/zz_hide.rs`
-  (`Anchor`, `Envelope::emission`), `typekin-macros/src/zmachinery/zz_carrier.rs`,
-  `typekin-macros/src/zmachinery/zz_quote.rs`, `typekin-macros/src/ztests/unit/t_quote.rs`,
-  `typekin-macros/src/ztests/unit/t_order.rs`, `typekin-macros/src/ztests/unit/t_hide.rs`,
-  `typekin-macros/src/ztests/e2e/test_shadowed_prelude.rs`, `xscript/shared_bench/bench.py`, `AGENTS.md` (Implementation
+- Related: `typekin/`, `typekin-macro/`, `typekin-facet/`, `typekin-proof/`; `typekin-macro/src/lib.rs` (`expand`,
+  `expand_hideable`), `typekin-macro/src/zmachinery/zz_lib.rs` (`Named`, `parse_choice`, `Site`, `REJECTIONS`,
+  `KonstRow`, `derive_attr`, `inlines_validation`), `typekin-macro/src/zmachinery/zz_flags.rs` (`FlagRow`, `Flag::of`,
+  `Flags`), `typekin-macro/src/zmachinery/zz_names.rs`, `typekin-macro/src/integral/maker.rs` (`ekran`, `validate`,
+  `validate_call`), `typekin-macro/src/integral/items.rs` (`make_is_valid`), `typekin-macro/src/zmachinery/zz_hide.rs`
+  (`Anchor`, `Envelope::emission`), `typekin-macro/src/zmachinery/zz_carrier.rs`,
+  `typekin-macro/src/zmachinery/zz_quote.rs`, `typekin-macro/src/ztests/unit/t_quote.rs`,
+  `typekin-macro/src/ztests/unit/t_order.rs`, `typekin-macro/src/ztests/unit/t_hide.rs`,
+  `typekin-macro/src/ztests/e2e/test_shadowed_prelude.rs`, `xscript/shared_bench/bench.py`, `AGENTS.md` (Implementation
   conventions), `typekin/src/lib.rs` (compile-time tip), `xscript/macro_cost_bench/bench.py`; ADR 0010, ADR 0012, ADR
   0013, ADR 0014, ADR 0019, ADR 0020, ADR 0022, ADR 0024, ADR 0026, ADR 0030, ADR 0037, ADR 0038, ADR 0039, ADR 0040
 
@@ -30,15 +30,15 @@ order differed from site to site while being treated as public output.
 
 ### Crates and modules
 
-- **Four crates** (2026-12-17). `typekin` is the crate users depend on: it re-exports every macro of `typekin-macros`,
+- **Four crates** (2026-12-17). `typekin` is the crate users depend on: it re-exports every macro of `typekin-macro`,
   `typekin-proof` as `typekin::proof`, and, with its `facet` feature (default on), `typekin-facet` as `typekin::facet`;
-  `typekin::prelude` holds the facet prelude and the three `Kin` traits (ADR 0041). `typekin-macros` is the proc-macro
+  `typekin::prelude` holds the facet prelude and the three `Kin` traits (ADR 0041). `typekin-macro` is the proc-macro
   crate with its tests and examples. `typekin-facet` holds the facet traits generated code implements (ADR 0038).
   `typekin-proof` (`no_std`, `nightly` for C1, versioned apart and slowly) holds the domain types, the
   `IntKin`/`FloatKin`/`TextKin` traits, and the proof engines; every expansion mode depends on it, at compile time only
   (ADR 0026).
 - **Engines compiled once.** The proof engines (the subset check, table walk, message builders, closure enumeration,
-  rescale hull and map) are `const fn`s of `typekin-proof`: generated code calls them, and `typekin-macros` calls the
+  rescale hull and map) are `const fn`s of `typekin-proof`: generated code calls them, and `typekin-macro` calls the
   same functions for its expansion-time decisions and unit sweeps. No engine text is emitted into an expansion or
   rendered into the facet crate (ADR 0026, ADR 0038).
 - **Entry points are thin.** `src/lib.rs` holds the `#[proc_macro_attribute]` entry points and their rustdoc, nothing

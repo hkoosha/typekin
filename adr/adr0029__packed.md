@@ -5,11 +5,11 @@
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: unvouched wrapper fields masked and validated; 2026-12-15:
   `unsafe_code` accepted; 2026-12-17: field domains read through `IntKin`, field reads per expansion mode, `external` on, the
   `unsafe_code` default per crate)
-- Related: `typekin-macros/src/packed.rs` (`Cfg`, `Maker`, `PackedFlag`, `PackedName`, `fit_proof`, `non_zero_proof`,
-  `integral_cfg`, `reject_integral_flags`), `typekin-macros/src/integral/maker.rs` (`ekran_with`),
-  `typekin-macros/examples/my_packed.rs`, `typekin-macros/src/ztests/e2e/test_packed.rs`,
-  `typekin-macros/src/ztests/e2e/test_packed_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_packed.rs`,
-  `typekin-macros/src/ztests/unit/t_packed.rs`; ADR 0007, ADR 0010, ADR 0011, ADR 0013, ADR 0014, ADR 0023, ADR 0024,
+- Related: `typekin-macro/src/packed.rs` (`Cfg`, `Maker`, `PackedFlag`, `PackedName`, `fit_proof`, `non_zero_proof`,
+  `integral_cfg`, `reject_integral_flags`), `typekin-macro/src/integral/maker.rs` (`ekran_with`),
+  `typekin-macro/examples/my_packed.rs`, `typekin-macro/src/ztests/e2e/test_packed.rs`,
+  `typekin-macro/src/ztests/e2e/test_packed_asm.rs`, `typekin-macro/src/ztests/e2e/asm_case_packed.rs`,
+  `typekin-macro/src/ztests/unit/t_packed.rs`; ADR 0007, ADR 0010, ADR 0011, ADR 0013, ADR 0014, ADR 0023, ADR 0024,
   ADR 0026, ADR 0028, ADR 0037, ADR 0038, ADR 0040, ADR 0041
 
 ## Context

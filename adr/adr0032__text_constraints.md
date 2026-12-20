@@ -4,11 +4,11 @@
   implemented)
 - Date: 2026-11-29 (revised 2026-12-12; 2026-12-17: length and character facts published in the `TextDomain` through
   `TextKin`)
-- Related: `typekin-macros/src/text/constraints.rs` (`Constraints`, `CharSet`, `CharClass`, `Case`, `LenRange`,
-  `CharList`, `scan_fns`), `typekin-macros/src/text/maker.rs` (`parts_error`, `make_typekin_source`, `check_from_fn`),
-  `typekin-macros/src/text/methods.rs` (`TextSite`), `typekin-macros/examples/my_text_constraints.rs`,
-  `typekin-macros/src/ztests/e2e/test_text_constraints.rs`, `typekin-macros/src/ztests/unit/t_text_constraints.rs`,
-  `typekin-macros/src/ztests/e2e/fx_no_std.rs`, `xscript/text_bench/bench.py` (see Evidence); ADR 0002, ADR 0007, ADR
+- Related: `typekin-macro/src/text/constraints.rs` (`Constraints`, `CharSet`, `CharClass`, `Case`, `LenRange`,
+  `CharList`, `scan_fns`), `typekin-macro/src/text/maker.rs` (`parts_error`, `make_typekin_source`, `check_from_fn`),
+  `typekin-macro/src/text/methods.rs` (`TextSite`), `typekin-macro/examples/my_text_constraints.rs`,
+  `typekin-macro/src/ztests/e2e/test_text_constraints.rs`, `typekin-macro/src/ztests/unit/t_text_constraints.rs`,
+  `typekin-macro/src/ztests/e2e/fx_no_std.rs`, `xscript/text_bench/bench.py` (see Evidence); ADR 0002, ADR 0007, ADR
   0010, ADR 0025, ADR 0030, ADR 0033, ADR 0034, ADR 0038, ADR 0041
 
 ## Context
@@ -247,7 +247,7 @@ touching `lib.rs` with dependencies built, and the average `#[typekin::text]` ex
 - Across four runs of each label the instruction counts and expansions were identical; `slug_ok`, `slugn_err`, and the
   pushes varied by under 8%, `acc_ok` after by 15.4 to 24.3 ns (code placement of its decoding loop), against 24.8 to
   27.0 ns before.
-- **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_text_scan.rs`, rows `TEXT_SCAN_OPERATIONS`,
+- **Assembly** (ADR 0040; `typekin-macro/src/ztests/e2e/asm_case_text_scan.rs`, rows `TEXT_SCAN_OPERATIONS`,
   `TEXT_SCAN_LAYERED_OPERATIONS`, and `TEXT_SCAN_CONTROL_OPERATIONS`, tests `test_text_scan_asm.rs`): `Slug`, a
   `&'static str` text with `len = 1..=63`, `chars = [ascii_lowercase, ascii_digit, '-']`, and `error = ()`, so
   `try_make` allocates and decodes nothing. Its `try_make` matches the hand-written check (the length test, then a scan

@@ -4,12 +4,12 @@
   expansion mode): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the guard compares the published domain's declaration hash; text's
   check and constructor through the handle in the stable modes, through `TextKin` under `konst = nightly`)
-- Related: `typekin-macros/src/zmachinery/zz_lit.rs` (`LitMacro`, `LitCfg::resolve`, `path_export`, `hash_of`),
-  `typekin-macros/src/integral/cfg.rs` (`Cfg::lit_macro`), `typekin-macros/src/bitflag.rs` (`lit_macro`),
-  `typekin-macros/src/text/cfg.rs` (`Cfg::lit_macro`), `typekin-macros/src/text/maker.rs` (`make_literal`),
-  `typekin-macros/examples/my_lit.rs`, `typekin-macros/examples/my_text.rs`,
-  `typekin-macros/src/ztests/e2e/test_lit.rs`, `typekin-macros/src/ztests/e2e/fx_lit.rs`,
-  `typekin-macros/src/ztests/e2e/fx_compile_fail.rs`, `typekin-macros/src/ztests/unit/t_lit.rs`; ADR 0007, ADR 0010, ADR
+- Related: `typekin-macro/src/zmachinery/zz_lit.rs` (`LitMacro`, `LitCfg::resolve`, `path_export`, `hash_of`),
+  `typekin-macro/src/integral/cfg.rs` (`Cfg::lit_macro`), `typekin-macro/src/bitflag.rs` (`lit_macro`),
+  `typekin-macro/src/text/cfg.rs` (`Cfg::lit_macro`), `typekin-macro/src/text/maker.rs` (`make_literal`),
+  `typekin-macro/examples/my_lit.rs`, `typekin-macro/examples/my_text.rs`,
+  `typekin-macro/src/ztests/e2e/test_lit.rs`, `typekin-macro/src/ztests/e2e/fx_lit.rs`,
+  `typekin-macro/src/ztests/e2e/fx_compile_fail.rs`, `typekin-macro/src/ztests/unit/t_lit.rs`; ADR 0007, ADR 0010, ADR
   0013, ADR 0026, ADR 0030, ADR 0031, ADR 0032, ADR 0033, ADR 0041
 
 ## Context

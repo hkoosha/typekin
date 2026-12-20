@@ -3,11 +3,11 @@
 - Status: Accepted (implemented); the 2026-12-17 revision (extremes in the published domain, ADR 0023): Accepted (not
   yet implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: `MIN`, `MAX`, `DOMAIN` leave the value type)
-- Related: `typekin-macros/src/bitflag.rs` (`Cfg`, `parse_integral`, `Maker::override_nested`, `BitFlag`,
-  `BitflagName`), `typekin-macros/src/zmachinery/zz_methods_bitflag.rs` (`FlagSite`, `EnumSite`, the text grammar),
-  `typekin-macros/src/zmachinery/zz_friend.rs` (`BITFLAG_ROOT`), `typekin-macros/src/zmachinery/zz_lib.rs`
-  (`check_attributes`, `REJECTIONS`), `typekin-macros/examples/my_flag.rs`,
-  `typekin-macros/src/ztests/e2e/test_bitflag.rs`, `typekin-macros/src/ztests/unit/t_bitflag.rs`, PHILOSOPHY.md
+- Related: `typekin-macro/src/bitflag.rs` (`Cfg`, `parse_integral`, `Maker::override_nested`, `BitFlag`,
+  `BitflagName`), `typekin-macro/src/zmachinery/zz_methods_bitflag.rs` (`FlagSite`, `EnumSite`, the text grammar),
+  `typekin-macro/src/zmachinery/zz_friend.rs` (`BITFLAG_ROOT`), `typekin-macro/src/zmachinery/zz_lib.rs`
+  (`check_attributes`, `REJECTIONS`), `typekin-macro/examples/my_flag.rs`,
+  `typekin-macro/src/ztests/e2e/test_bitflag.rs`, `typekin-macro/src/ztests/unit/t_bitflag.rs`, PHILOSOPHY.md
   "Bitflags Follow an Established Text Model"; ADR 0007, ADR 0008, ADR 0010, ADR 0012, ADR 0013, ADR 0014, ADR 0021, ADR
   0022, ADR 0023, ADR 0024, ADR 0026, ADR 0027, ADR 0034, ADR 0037, ADR 0038
 
@@ -130,7 +130,7 @@ assert_eq!(PermValue::from_bits_truncate(0b1011).raw(), 0b0011);
 
 ## Evidence
 
-- **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_flag_ops.rs`, rows `FLAG_OPS_OPERATIONS` and
+- **Assembly** (ADR 0040; `typekin-macro/src/ztests/e2e/asm_case_flag_ops.rs`, rows `FLAG_OPS_OPERATIONS` and
   `FLAG_OPS_CONTROL_OPERATIONS`, tests `test_flag_ops_asm.rs`): `Grant` (`repr = u8`, `unsafe_code = deny`,
   `integral = [valid = grant_valid]`, the callback `#[inline(never)]` and opaque through `black_box`, so every
   validation stays a call). `Grant::Read | Grant::Write` and `value | Grant::Exec` match hand-written code that calls

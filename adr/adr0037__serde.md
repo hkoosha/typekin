@@ -2,10 +2,10 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-02)
-- Related: PHILOSOPHY.md "Serde Is an Explicit Call-Site Integration", `typekin-macros/src/zmachinery/zz_lib.rs`
-  (`serde_impls`), `typekin-macros/src/integral/impls.rs` (`make_serde`), `typekin-macros/src/text/maker.rs`
-  (`make_serde`, `deserialize_body`), `typekin-macros/src/bitflag.rs` (`ekran_serde`, `reject_nested_serde`),
-  `typekin-macros/src/zmachinery/zz_methods_bitflag.rs` (`SerdeRepr`), `typekin-macros/src/ztests/e2e/test_facet_serde.rs`;
+- Related: PHILOSOPHY.md "Serde Is an Explicit Call-Site Integration", `typekin-macro/src/zmachinery/zz_lib.rs`
+  (`serde_impls`), `typekin-macro/src/integral/impls.rs` (`make_serde`), `typekin-macro/src/text/maker.rs`
+  (`make_serde`, `deserialize_body`), `typekin-macro/src/bitflag.rs` (`ekran_serde`, `reject_nested_serde`),
+  `typekin-macro/src/zmachinery/zz_methods_bitflag.rs` (`SerdeRepr`), `typekin-macro/src/ztests/e2e/test_facet_serde.rs`;
   ADR 0007, ADR 0022, ADR 0028, ADR 0029, ADR 0031, ADR 0038
 
 ## Context

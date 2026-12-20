@@ -1,5 +1,5 @@
 //! `konst = nightly` implements the facet traits as `const impl`s.
-//! Run with `cargo +nightly run -p typekin-examples --example my_facet_nightly
+//! Run with `cargo +nightly run -p typekin-example --example my_facet_nightly
 //! --features typekin/facet_nightly`.
 
 #![feature(const_clone)]

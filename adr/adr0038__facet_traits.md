@@ -6,15 +6,15 @@
   workloads; 2026-12-17: facet traits are the default and placement keeps stable constness (ADR 0041), the nightly mode,
   `typekin-proof` the required crate with the engines compiled once, `Bounded` removed, `typekin::prelude`)
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade and its `facet*` features), `typekin-facet/src/lib.rs`
-  (`fail`), `typekin-facet/src/zz_gen_*.rs` (generated), `typekin-macros/src/zmachinery/facet/` (`base.rs`: `Facet`,
+  (`fail`), `typekin-facet/src/zz_gen_*.rs` (generated), `typekin-macro/src/zmachinery/facet/` (`base.rs`: `Facet`,
   `FACET_FAILURES`, `BaseParts`; `rows.rs`: `ROW_TRAITS`; `engines.rs`; `render/`, its `ops.rs` the protocol and
-  operator traits), `typekin-macros/src/integral/cfg.rs` (`facet_forwards`, `facet_conversions`, `facet_counter`),
-  `typekin-macros/src/integral/compute.rs`, `typekin-macros/src/integral/overlay.rs` (`Arithmetic`, `Slot`),
-  `typekin-macros/src/integral/friend.rs`, `typekin-macros/src/zmachinery/zz_friend.rs` (`emit_protocol`),
-  `typekin-macros/src/integral/cast.rs`, `typekin-macros/src/text/methods.rs`,
-  `typekin-macros/src/zmachinery/zz_methods_bitflag.rs`, `typekin-macros/src/ztests/unit/t_facet_gen.rs`,
-  `typekin-macros/src/ztests/e2e/fx_facet*.rs`, `typekin-macros/src/ztests/e2e/asm_case_facet_ops.rs`,
-  `typekin-macros/examples/my_facet.rs`, `typekin-macros/examples/my_u32_with_facet.rs`, `justfile` (`facet-gen`),
+  operator traits), `typekin-macro/src/integral/cfg.rs` (`facet_forwards`, `facet_conversions`, `facet_counter`),
+  `typekin-macro/src/integral/compute.rs`, `typekin-macro/src/integral/overlay.rs` (`Arithmetic`, `Slot`),
+  `typekin-macro/src/integral/friend.rs`, `typekin-macro/src/zmachinery/zz_friend.rs` (`emit_protocol`),
+  `typekin-macro/src/integral/cast.rs`, `typekin-macro/src/text/methods.rs`,
+  `typekin-macro/src/zmachinery/zz_methods_bitflag.rs`, `typekin-macro/src/ztests/unit/t_facet_gen.rs`,
+  `typekin-macro/src/ztests/e2e/fx_facet*.rs`, `typekin-macro/src/ztests/e2e/asm_case_facet_ops.rs`,
+  `typekin-macro/examples/my_facet.rs`, `typekin-macro/examples/my_u32_with_facet.rs`, `justfile` (`facet-gen`),
   `xscript/facet_bench/bench.py`, `xscript/engine_bench/bench.py`, `xscript/macro_cost_bench/bench.py`,
   `xscript/facet_select_bench/` (`bench.py`, `unbundled.patch`, `markers.patch`); ADR 0003, ADR 0004, ADR 0005, ADR 0007,
   ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0013, ADR 0014, ADR 0015, ADR 0016, ADR 0018, ADR 0020, ADR 0021, ADR
@@ -24,7 +24,7 @@
 ## Context
 
 Generated types are self-sufficient: an expansion needs no crate but `core` (and `alloc` or `std` for text). The price
-is paid per type. `typekin-macros/examples/my_nominal.rs` declares three types in 34 lines and expands to 774 lines
+is paid per type. `typekin-macro/examples/my_nominal.rs` declares three types in 34 lines and expands to 774 lines
 (`my_nominal_exp.rs`); `my_flag.rs` expands to 3713. Most of that code depends only on the raw type: the `core`
 forwards, the conversions, the bitflag set algebra and text grammar, the `Within` and `Rescale` proof engines. Every
 type compiles its own copy.
@@ -38,7 +38,7 @@ values combine, what a failure becomes, and what the result is produced as.
 ### Crates
 
 The repository is a workspace. `typekin` is the crate users depend on: it re-exports every macro of the proc-macro crate
-`typekin-macros` and, with its `facet` feature, the facet crate `typekin-facet` as `typekin::facet`. A proc-macro crate can
+`typekin-macro` and, with its `facet` feature, the facet crate `typekin-facet` as `typekin::facet`. A proc-macro crate can
 export nothing but macros, so the path `::typekin::facet` needs the facade.
 
 **Revised 2026-12-17 (ADR 0041).** The facet crate is the default expansion. Its traits are a required dependency of every
@@ -489,7 +489,7 @@ pub trait Construct: Typekin {
 ### Proof engines
 
 **Superseded 2026-12-17 (ADR 0026, ADR 0041).** The engines move into `typekin-proof` (`within`, `rescale`), compiled
-once; every mode calls them, and no expansion emits engine text. `typekin-macros` imports the same functions for its
+once; every mode calls them, and no expansion emits engine text. `typekin-macro` imports the same functions for its
 expansion-time decisions. `facet::within`, `facet::rescale`, `facet/engines.rs`, `facet/render/engines.rs`, and the rendered
 `zz_gen_engines.rs` are removed. The description below is the implemented state until then.
 
@@ -784,7 +784,7 @@ On the four-friend workload, median warmed `cargo check` / release build times w
 A second mixed run in reverse stage order (seven rebuilds per stage) measured 0.139 / 0.175 s original, 0.135 / 0.169 s
 covered, 0.131 / 0.164 s grouped and 0.127 / 0.158 s final. These are small samples, not a speedup guarantee. Release
 `.text` was unchanged at every stage: 241811 bytes for default and generic, 241859 for friends and 242867 for mixed,
-inline and facet. The optimized and unoptimized operator probes in `typekin-macros/src/ztests/e2e/test_facet_asm.rs`
+inline and facet. The optimized and unoptimized operator probes in `typekin-macro/src/ztests/e2e/test_facet_asm.rs`
 check the emitted instructions separately.
 
 ### Facet selections
@@ -825,7 +825,7 @@ The expansions, in non-blank lines of `-Zunpretty=expanded` (`current` / `unbund
 
 ### Operators and protocols
 
-`typekin-macros/examples/my_u32_with_facet_exp.rs` (1876 lines; one `u32` wrapper with primitive and callback friends) held
+`typekin-macro/examples/my_u32_with_facet_exp.rs` (1876 lines; one `u32` wrapper with primitive and callback friends) held
 113 lines of protocol and `{Op}Rhs` declarations, about 95 lines of protocol impls, and about 790 lines of `{Op}Rhs`
 impls with their `core::ops` forwards, about 400 of which were the per-operand forwards.
 
@@ -863,7 +863,7 @@ consumer crate each; nothing in the repository reproduces them):
   setting: with the consumer's checks on and the facet crate's off, the overflow panic was gone.
   `#[rustc_inherit_overflow_checks]` on that method restored the consumer's setting and stayed inlined at z.
 
-The original `typekin-macros/src/ztests/e2e/asm_case_facet_ops.rs` comparisons used the same toolchain, each probe against
+The original `typekin-macro/src/ztests/e2e/asm_case_facet_ops.rs` comparisons used the same toolchain, each probe against
 the facet crate's shape written by hand (`Option::expect` with the `FAILURE_*` text):
 
 - Same-type and friend `+`, `checked_mul` through the inherent form, `Wrapping` `-`, `Sequential` `+`, `Saturating` `-`
@@ -1011,7 +1011,7 @@ s, about 0.5 ms per target. The emitted tokens are unchanged.
 - Overlay marker traits keep the overlay's name. A moved forward group includes every checked twin; one `TypekinCore`
   and one `TypekinMath` impl select the moved groups and the checked operator names (a selection type, not an impl per
   trait); one conversion descriptor selects the lossless names. Generic code can require, for example, `T: facet::IntoU64`.
-- Every facet change is a table change in `typekin-macros` followed by `just facet-gen`; the e2e `fx_facet*` modules check
+- Every facet change is a table change in `typekin-macro` followed by `just facet-gen`; the e2e `fx_facet*` modules check
   the same behavior with and without `external` (ADR 0039).
 - Grouped choices share dispatch headers, not proofs. A facet binary operator has one covered forward instead of one
   per operand; this trades support for open caller-defined operand families for fewer impls as friends are added. Inline

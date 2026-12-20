@@ -3,14 +3,14 @@
 - Status: Accepted (implemented); the 2026-12-17 revision (integral and float always `Copy` and `Clone`, `PartialOrd`
   needing `PartialEq`): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-15; 2026-12-17: the `copy` and `clone` flags removed)
-- Related: `typekin-macros/src/integral/impls.rs` (`make_partial_ord`, `partial_ord_forms`, `partial_ord_body`,
+- Related: `typekin-macro/src/integral/impls.rs` (`make_partial_ord`, `partial_ord_forms`, `partial_ord_body`,
   `explicit_float_order`, `make_eq`, `make_ord`, `make_debug`, `make_as_ref`, `Maker::plan_step`, `make_range`,
-  `step_direction`), `typekin-macros/src/integral/cfg.rs` (`Cfg::structural_eq`, `structural_ord`, `derived_comparison`,
-  `derives_copy_clone`, `Cfg::settle_step`), `typekin-macros/src/integral/compute.rs` (`step_or_panic`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`FnAttrs`, `repr_transparent`, `check_attributes`),
-  `typekin-macros/src/text/maker.rs`, `typekin-macros/src/bitflag.rs` (`flag_format_body`),
-  `typekin-macros/src/ztests/e2e/test_integral.rs` (`structural_eq`, the `step_*` tests),
-  `typekin-macros/src/ztests/e2e/test_partial_ord_asm.rs`; ADR 0004, ADR 0008, ADR 0009, ADR 0010, ADR 0012, ADR 0014,
+  `step_direction`), `typekin-macro/src/integral/cfg.rs` (`Cfg::structural_eq`, `structural_ord`, `derived_comparison`,
+  `derives_copy_clone`, `Cfg::settle_step`), `typekin-macro/src/integral/compute.rs` (`step_or_panic`),
+  `typekin-macro/src/zmachinery/zz_lib.rs` (`FnAttrs`, `repr_transparent`, `check_attributes`),
+  `typekin-macro/src/text/maker.rs`, `typekin-macro/src/bitflag.rs` (`flag_format_body`),
+  `typekin-macro/src/ztests/e2e/test_integral.rs` (`structural_eq`, the `step_*` tests),
+  `typekin-macro/src/ztests/e2e/test_partial_ord_asm.rs`; ADR 0004, ADR 0008, ADR 0009, ADR 0010, ADR 0012, ADR 0014,
   ADR 0016, ADR 0020, ADR 0022, ADR 0024, ADR 0028, ADR 0038, ADR 0040
 
 ## Context

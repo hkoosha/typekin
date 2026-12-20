@@ -4,10 +4,10 @@
   `Bounded` removed): Accepted (implemented)
 - Date: 2026-11-29 (revised 2026-12-12; 2026-12-17: `MIN`, `MAX`, `DOMAIN` move into the published domain, `Bounded` and
   the `domain_consts` flag removed)
-- Related: `typekin-macros/src/integral/items.rs` (`extremes`), `typekin-macros/src/integral/float.rs` (`float_bounds`),
-  `typekin-macros/src/domain/float.rs` (`ResolvedFloatDomain::extremes`), `typekin-macros/src/zmachinery/facet/base.rs`
-  (`DomainConsts`), `typekin-macros/src/bitflag.rs` (`check_domain_consts`),
-  `typekin-macros/src/ztests/e2e/test_domain_consts.rs`; ADR 0001, ADR 0002, ADR 0003, ADR 0004, ADR 0006, ADR 0007, ADR
+- Related: `typekin-macro/src/integral/items.rs` (`extremes`), `typekin-macro/src/integral/float.rs` (`float_bounds`),
+  `typekin-macro/src/domain/float.rs` (`ResolvedFloatDomain::extremes`), `typekin-macro/src/zmachinery/facet/base.rs`
+  (`DomainConsts`), `typekin-macro/src/bitflag.rs` (`check_domain_consts`),
+  `typekin-macro/src/ztests/e2e/test_domain_consts.rs`; ADR 0001, ADR 0002, ADR 0003, ADR 0004, ADR 0006, ADR 0007, ADR
   0010, ADR 0011, ADR 0012, ADR 0014, ADR 0022, ADR 0026, ADR 0027, ADR 0028, ADR 0029, ADR 0038, ADR 0041
 
 ## Context

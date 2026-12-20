@@ -2,13 +2,13 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12)
-- Related: `typekin-macros/src/domain/syntax.rs` (the EBNF module doc, the parser), `typekin-macros/src/domain/int.rs`
+- Related: `typekin-macro/src/domain/syntax.rs` (the EBNF module doc, the parser), `typekin-macro/src/domain/int.rs`
   (typing, folding, normalization N1-N8, exact evaluation, emission; `LensKind::Ilog2`, `ilog2_preimage`, `check_sign`),
-  `typekin-macros/src/domain/float.rs`, `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg::emit`,
-  `ValidationCfg::resolve`, `ValidationCfg::domain_excludes_zero`, `set`), `typekin-macros/src/zmachinery/zz_forward.rs`
+  `typekin-macro/src/domain/float.rs`, `typekin-macro/src/zmachinery/zz_lib.rs` (`ValidationCfg::emit`,
+  `ValidationCfg::resolve`, `ValidationCfg::domain_excludes_zero`, `set`), `typekin-macro/src/zmachinery/zz_forward.rs`
   (the `lens` column of the integer group tables (`CORE_BITS`, `CORE_MATH`), `CORE_FLOAT`, `FLOAT_MATH`, the `ilog2`
-  row; `INT_TABLES`, `domain_functions`), `typekin-macros/src/zmachinery/zz_values.rs` (`Int`),
-  `typekin-macros/src/ztests/unit/t_domain.rs`, README "Validation"; ADR 0003 (pointer widths), ADR 0004 (float
+  row; `INT_TABLES`, `domain_functions`), `typekin-macro/src/zmachinery/zz_values.rs` (`Int`),
+  `typekin-macro/src/ztests/unit/t_domain.rs`, README "Validation"; ADR 0003 (pointer widths), ADR 0004 (float
   domains), ADR 0005 (closure proofs), ADR 0006 (`refine`), ADR 0012 (`NonZero` storage), ADR 0030 (text), ADR 0034
   (literal macros)
 

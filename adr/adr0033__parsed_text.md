@@ -2,9 +2,9 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-29 (revised 2026-12-10)
-- Related: `typekin-macros/src/text/constraints.rs` (`Parsed`), `typekin-macros/src/text/maker.rs` (`make_parsed`,
-  `check_owner`), `typekin-macros/examples/my_parsed.rs`, `typekin-macros/src/ztests/e2e/test_parsed.rs`,
-  `typekin-macros/src/ztests/e2e/fx_no_std.rs`; ADR 0007, ADR 0010, ADR 0025, ADR 0030, ADR 0031, ADR 0032, ADR 0034
+- Related: `typekin-macro/src/text/constraints.rs` (`Parsed`), `typekin-macro/src/text/maker.rs` (`make_parsed`,
+  `check_owner`), `typekin-macro/examples/my_parsed.rs`, `typekin-macro/src/ztests/e2e/test_parsed.rs`,
+  `typekin-macro/src/ztests/e2e/fx_no_std.rs`; ADR 0007, ADR 0010, ADR 0025, ADR 0030, ADR 0031, ADR 0032, ADR 0034
 
 ## Context
 

@@ -2,17 +2,17 @@
 
 - Status: Accepted (implemented); the 2026-12-17 revision (constness per expansion mode): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10; 2026-12-17: constness per expansion mode, ADR 0041)
-- Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`Konst`, `Konst::enables`, `Konst::read_skips`, `Konsts`,
-  `KonstRow`), `typekin-macros/src/zmachinery/zz_forward.rs` (`Gate::Nightly`), `typekin-macros/src/integral/cfg.rs`
+- Related: `typekin-macro/src/zmachinery/zz_lib.rs` (`Konst`, `Konst::enables`, `Konst::read_skips`, `Konsts`,
+  `KonstRow`), `typekin-macro/src/zmachinery/zz_forward.rs` (`Gate::Nightly`), `typekin-macro/src/integral/cfg.rs`
   (`Cfg::konst_for`, `konst_validating`, `konst_friendship`, `helper_konst`, `lit_macro`, `WrapperWide::embed`,
-  `settle_nightly`, `settle_step`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Nightly`),
-  `typekin-macros/src/integral/storage.rs` (`settle_pattern_storage`), `typekin-macros/src/integral/overlay.rs`
-  (`OverlayKind::Step`), `typekin-macros/src/integral/impls.rs` (`make_range`), `typekin-macros/src/domain/float.rs`
-  (`MathProvider`), `typekin-macros/src/integral/forward.rs`, `typekin-macros/src/text/cfg.rs` (`read_skips`),
-  `typekin-macros/src/text/maker.rs` (`validating_konst`), `typekin-macros/src/text/owner.rs` (`TextOwner::allows`),
-  `typekin-macros/src/packed.rs`, `typekin-macros/src/bitflag.rs`, `Cargo.toml` (`rust-version`), `PHILOSOPHY.md`
-  ("Constness Is Public API"), `typekin-macros/examples/my_u32_non_const.rs`,
-  `typekin-macros/examples/my_u32_stable_const.rs`, `typekin-macros/src/ztests/e2e/test_konst_read.rs`; ADR 0004, ADR
+  `settle_nightly`, `settle_step`), `typekin-macro/src/integral/flags.rs` (`IntegralFlag::Nightly`),
+  `typekin-macro/src/integral/storage.rs` (`settle_pattern_storage`), `typekin-macro/src/integral/overlay.rs`
+  (`OverlayKind::Step`), `typekin-macro/src/integral/impls.rs` (`make_range`), `typekin-macro/src/domain/float.rs`
+  (`MathProvider`), `typekin-macro/src/integral/forward.rs`, `typekin-macro/src/text/cfg.rs` (`read_skips`),
+  `typekin-macro/src/text/maker.rs` (`validating_konst`), `typekin-macro/src/text/owner.rs` (`TextOwner::allows`),
+  `typekin-macro/src/packed.rs`, `typekin-macro/src/bitflag.rs`, `Cargo.toml` (`rust-version`), `PHILOSOPHY.md`
+  ("Constness Is Public API"), `typekin-macro/examples/my_u32_non_const.rs`,
+  `typekin-macro/examples/my_u32_stable_const.rs`, `typekin-macro/src/ztests/e2e/test_konst_read.rs`; ADR 0004, ADR
   0006, ADR 0012, ADR 0014, ADR 0018, ADR 0019, ADR 0020, ADR 0021, ADR 0026, ADR 0028, ADR 0029, ADR 0030, ADR 0031,
   ADR 0033, ADR 0034, ADR 0038, ADR 0041
 

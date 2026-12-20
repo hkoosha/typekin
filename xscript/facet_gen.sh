@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Regenerates typekin-facet's stable and nightly traits and primitive impls
-# from typekin-macros' tables. The proof engines are not generated.
+# from typekin-macro' tables. The proof engines are not generated.
 #
-# The renderer is a test of `typekin-macros`, whose dev-dependency builds
+# The renderer is a test of `typekin-macro`, whose dev-dependency builds
 # `typekin-facet`, so a broken or stale checked-in facet could keep it from
 # running. It therefore runs in a disposable copy of the workspace whose
 # generated modules are emptied first, renders every module into a staging
@@ -43,7 +43,7 @@ echo 'pub mod prelude {}' > "$copy/typekin-facet/src/zz_gen_stable.rs"
 
 TYPEKIN_FACET_STAGE="$stage" CARGO_TARGET_DIR="$target" \
     cargo "+$nightly" test --locked --manifest-path "$copy/Cargo.toml" \
-    -p typekin-macros --lib ztests::unit::t_facet_gen::tests::facet_
+    -p typekin-macro --lib ztests::unit::t_facet_gen::tests::facet_
 
 for module in "${modules[@]}"; do
     cp "$stage/$module" "$copy/typekin-facet/src/$module"
@@ -56,7 +56,7 @@ CARGO_TARGET_DIR="$target" cargo "+$nightly" check --locked \
     --manifest-path "$copy/Cargo.toml" -p typekin-facet \
     --features traits,alloc,std,serde,nightly
 CARGO_TARGET_DIR="$target" cargo "+$nightly" test --locked \
-    --manifest-path "$copy/Cargo.toml" -p typekin-macros --lib \
+    --manifest-path "$copy/Cargo.toml" -p typekin-macro --lib \
     ztests::unit::t_facet_gen
 
 exec 9>"$root/target/facet-gen.lock"

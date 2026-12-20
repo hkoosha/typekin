@@ -2,12 +2,12 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10)
-- Related: `typekin-macros/src/zmachinery/zz_lib.rs` (`Messages`, `Failure`, `Wording`, `panic_with`, `ErrorChoice`,
+- Related: `typekin-macro/src/zmachinery/zz_lib.rs` (`Messages`, `Failure`, `Wording`, `panic_with`, `ErrorChoice`,
   `parse_error`, `reject_needless_error`, `error_derive`, `unit_error`, `Validation`),
-  `typekin-macros/src/integral/error.rs`, `typekin-macros/src/text/cfg.rs` (`TextCallback`),
-  `typekin-macros/src/zmachinery/zz_hide.rs` (`Envelope::beside`), `typekin-facet/src/zz_gen_messages.rs`,
-  `typekin-macros/examples/my_error.rs`, `typekin-macros/src/ztests/e2e/test_messages.rs`,
-  `typekin-macros/src/ztests/e2e/test_error.rs`, `typekin-macros/src/ztests/e2e/asm_case_error.rs`; ADR 0008, ADR 0009,
+  `typekin-macro/src/integral/error.rs`, `typekin-macro/src/text/cfg.rs` (`TextCallback`),
+  `typekin-macro/src/zmachinery/zz_hide.rs` (`Envelope::beside`), `typekin-facet/src/zz_gen_messages.rs`,
+  `typekin-macro/examples/my_error.rs`, `typekin-macro/src/ztests/e2e/test_messages.rs`,
+  `typekin-macro/src/ztests/e2e/test_error.rs`, `typekin-macro/src/ztests/e2e/asm_case_error.rs`; ADR 0008, ADR 0009,
   ADR 0010, ADR 0012, ADR 0013, ADR 0020, ADR 0024, ADR 0025, ADR 0026, ADR 0029, ADR 0032, ADR 0033, ADR 0034, ADR
   0037, ADR 0038, ADR 0040
 

@@ -2,13 +2,13 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-12-02 (revised 2026-12-10; 2026-12-17: a later overlay with a say about the operators brings them back)
-- Related: `typekin-macros/src/lib.rs` (`saturating`), `typekin-macros/src/integral/overlay.rs`
-  (`OverlayKind::Saturating`, `Arithmetic::Saturating`), `typekin-macros/src/integral/flags.rs`
-  (`IntegralFlag::UNSATURATED`, `SATURATING_OFF`), `typekin-macros/src/integral/cfg.rs` (`Cfg::settle_flags`,
-  `Cfg::settle_step`), `typekin-macros/src/integral/compute.rs` (`Maker::saturated`, `Maker::plan_saturation`),
-  `typekin-macros/src/integral/items.rs` (`Maker::clamped_to_domain`), `typekin-macros/src/integral/proof.rs`
-  (`Maker::has_proven`), `typekin-macros/examples/my_saturating.rs`, `typekin-macros/src/ztests/e2e/test_saturating.rs`,
-  `typekin-macros/src/ztests/e2e/test_saturating_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_saturating.rs`; ADR
+- Related: `typekin-macro/src/lib.rs` (`saturating`), `typekin-macro/src/integral/overlay.rs`
+  (`OverlayKind::Saturating`, `Arithmetic::Saturating`), `typekin-macro/src/integral/flags.rs`
+  (`IntegralFlag::UNSATURATED`, `SATURATING_OFF`), `typekin-macro/src/integral/cfg.rs` (`Cfg::settle_flags`,
+  `Cfg::settle_step`), `typekin-macro/src/integral/compute.rs` (`Maker::saturated`, `Maker::plan_saturation`),
+  `typekin-macro/src/integral/items.rs` (`Maker::clamped_to_domain`), `typekin-macro/src/integral/proof.rs`
+  (`Maker::has_proven`), `typekin-macro/examples/my_saturating.rs`, `typekin-macro/src/ztests/e2e/test_saturating.rs`,
+  `typekin-macro/src/ztests/e2e/test_saturating_asm.rs`, `typekin-macro/src/ztests/e2e/asm_case_saturating.rs`; ADR
   0003, ADR 0005, ADR 0006, ADR 0008, ADR 0009, ADR 0012, ADR 0014, ADR 0019, ADR 0020, ADR 0021, ADR 0026, ADR 0027,
   ADR 0038, ADR 0040
 

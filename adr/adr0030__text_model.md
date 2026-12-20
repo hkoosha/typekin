@@ -4,14 +4,14 @@
   Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-14: `unsafe_code` decides whether a text type vouches; 2026-12-17: the
   published facts are one `TextDomain` through `TextKin`, in every expansion mode; the `unsafe_code` default per crate)
-- Related: `typekin-macros/src/text/maker.rs` (`TextMaker`, `make_default`, `make_default_or_panic`,
-  `make_typekin_source`), `typekin-macros/src/text/cfg.rs` (`TextValidation`, `TextFlag`, `check_default`),
-  `typekin-macros/src/text/methods.rs` (`TextSite`), `typekin-macros/src/zmachinery/zz_lib.rs` (`take_derive`),
-  `typekin-macros/src/lib.rs` (`text` docs), `typekin-macros/examples/my_text.rs`,
-  `typekin-macros/src/ztests/e2e/test_text.rs`, `typekin-macros/src/ztests/e2e/test_panic_location.rs`, PHILOSOPHY.md
+- Related: `typekin-macro/src/text/maker.rs` (`TextMaker`, `make_default`, `make_default_or_panic`,
+  `make_typekin_source`), `typekin-macro/src/text/cfg.rs` (`TextValidation`, `TextFlag`, `check_default`),
+  `typekin-macro/src/text/methods.rs` (`TextSite`), `typekin-macro/src/zmachinery/zz_lib.rs` (`take_derive`),
+  `typekin-macro/src/lib.rs` (`text` docs), `typekin-macro/examples/my_text.rs`,
+  `typekin-macro/src/ztests/e2e/test_text.rs`, `typekin-macro/src/ztests/e2e/test_panic_location.rs`, PHILOSOPHY.md
   ("Ownership Is Part of the Capability Model"); ADR 0002, ADR 0007, ADR 0009, ADR 0010, ADR 0011, ADR 0018, ADR 0019,
   ADR 0022, ADR 0024, ADR 0025, ADR 0031, ADR 0032, ADR 0033, ADR 0034, ADR 0038, ADR 0041;
-  `typekin-macros/src/ztests/e2e/test_text_owners.rs` (`allocation`), `xscript/text_bench/bench.py` (see Evidence)
+  `typekin-macro/src/ztests/e2e/test_text_owners.rs` (`allocation`), `xscript/text_bench/bench.py` (see Evidence)
 
 ## Context
 

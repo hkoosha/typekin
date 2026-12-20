@@ -2,14 +2,14 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-28 (revised 2026-12-14)
-- Related: `typekin-macros/src/integral/impls.rs` (`has_checked_form`, `can_fail`, `operator_checked_forms`,
-  `inline_checked_form`, `checked_result`, `make_operator`), `typekin-macros/src/integral/friend.rs` (`rhs_trait_decl`,
-  `rhs_checked_method`, `rhs_checked_form`), `typekin-macros/src/integral/forward.rs` (`has_checked_forward`,
-  `checked_fwd_tokens`, `option_constructor`), `typekin-macros/src/integral/compute.rs` (`OpRef::Checked`,
-  `OpRef::CheckedForward`, `OpRef::Next`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CheckedForm`, `CORE_*`),
-  `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`), `typekin-macros/src/integral/flags.rs`
+- Related: `typekin-macro/src/integral/impls.rs` (`has_checked_form`, `can_fail`, `operator_checked_forms`,
+  `inline_checked_form`, `checked_result`, `make_operator`), `typekin-macro/src/integral/friend.rs` (`rhs_trait_decl`,
+  `rhs_checked_method`, `rhs_checked_form`), `typekin-macro/src/integral/forward.rs` (`has_checked_forward`,
+  `checked_fwd_tokens`, `option_constructor`), `typekin-macro/src/integral/compute.rs` (`OpRef::Checked`,
+  `OpRef::CheckedForward`, `OpRef::Next`), `typekin-macro/src/zmachinery/zz_forward.rs` (`CheckedForm`, `CORE_*`),
+  `typekin-macro/src/zmachinery/zz_values.rs` (`OpSpec`), `typekin-macro/src/integral/flags.rs`
   (`IntegralFlag::CheckedAll`, `IntegralFlag::FnCheckedNext`, `IntegralName::CheckedFn`, `IntegralName::CheckedNextFn`),
-  `typekin-macros/src/integral/proof.rs` (`prove_target`); ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0014,
+  `typekin-macro/src/integral/proof.rs` (`prove_target`); ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0014,
   ADR 0018, ADR 0019, ADR 0020, ADR 0022, ADR 0028, ADR 0038
 
 ## Context

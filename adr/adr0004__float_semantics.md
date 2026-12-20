@@ -5,16 +5,16 @@
 - Date: 2026-11-04 (revised 2026-12-10; 2026-12-17: float wrappers publish a `FloatDomain` through `FloatKin`, the
   extremes move into it, float `Within`/`typekin` friend proofs: same kind, and exact widenings from `f32` and integers;
   floats accept `unsafe_code`)
-- Related: `typekin-macros/src/domain/float.rs` (`MathProvider`, `admits_nan_untyped`, `check_divisor`, `query`,
-  `neg_closed`), `typekin-macros/src/integral/float.rs` (`make_core_float`, `decided_query`, `make_iterator_folds`),
-  `typekin-macros/src/integral/impls.rs` (`Ord`, `Hash`), `typekin-macros/src/integral/items.rs` (`float_cmp`),
-  `typekin-macros/src/integral/cast.rs` (float conversions), `typekin-macros/src/integral/cfg.rs`
+- Related: `typekin-macro/src/domain/float.rs` (`MathProvider`, `admits_nan_untyped`, `check_divisor`, `query`,
+  `neg_closed`), `typekin-macro/src/integral/float.rs` (`make_core_float`, `decided_query`, `make_iterator_folds`),
+  `typekin-macro/src/integral/impls.rs` (`Ord`, `Hash`), `typekin-macro/src/integral/items.rs` (`float_cmp`),
+  `typekin-macro/src/integral/cast.rs` (float conversions), `typekin-macro/src/integral/cfg.rs`
   (`apply_float_defaults`, `apply_float_totality`, `require_private_totality`, `check_kind_settings`, `settle_nightly`),
-  `typekin-macros/src/integral/flags.rs` (`TOTALITY_FLAGS`), `typekin-macros/src/integral/overlay.rs`
-  (`OverlaySpec::float`, `Overlay::accepts_float`), `typekin-macros/src/integral/friend.rs`
-  (`reject_lossy_float_relations`), `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_FLOAT`, `FLOAT_MATH`,
-  `Gate::Unordered`), `typekin-macros/src/ztests/unit/t_float.rs`, `typekin-macros/src/ztests/e2e/test_float.rs`,
-  `typekin-macros/src/ztests/e2e/test_float_asm.rs`, `typekin-macros/src/ztests/e2e/asm_case_my_i32.rs`,
+  `typekin-macro/src/integral/flags.rs` (`TOTALITY_FLAGS`), `typekin-macro/src/integral/overlay.rs`
+  (`OverlaySpec::float`, `Overlay::accepts_float`), `typekin-macro/src/integral/friend.rs`
+  (`reject_lossy_float_relations`), `typekin-macro/src/zmachinery/zz_forward.rs` (`CORE_FLOAT`, `FLOAT_MATH`,
+  `Gate::Unordered`), `typekin-macro/src/ztests/unit/t_float.rs`, `typekin-macro/src/ztests/e2e/test_float.rs`,
+  `typekin-macro/src/ztests/e2e/test_float_asm.rs`, `typekin-macro/src/ztests/e2e/asm_case_my_i32.rs`,
   `xscript/select_asm/count.py`, `xscript/macro_cost_bench/bench.py`, PHILOSOPHY.md; ADR 0002 (domain language), ADR
   0005 (proofs), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0010 (constness, `with = nightly`), ADR 0011
   (unsafe code), ADR 0014 (overlays), ADR 0018 (conversions), ADR 0019 (trait impls), ADR 0023 (extremes), ADR 0024

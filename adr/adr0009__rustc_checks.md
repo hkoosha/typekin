@@ -2,12 +2,12 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-28 (revised 2026-12-10)
-- Related: `typekin-macros/src/integral/compute.rs` (`Maker::compute`, `panicking`, `reported`, `check_free`,
-  `step_or_panic`, `checked`), `typekin-macros/src/zmachinery/zz_lib.rs` (`Check`, `Validation::construct`, `Failure`),
-  `typekin-macros/src/zmachinery/zz_forward.rs` (`Panics`), `typekin-macros/src/integral/float.rs`
-  (`float_make_clamped`), `typekin-macros/src/lib.rs` (the crate documentation), `PHILOSOPHY.md` ("Wrapped Values Behave
-  Like Their Raw Values by Default"), `typekin-macros/src/ztests/e2e/asm_case_step.rs`,
-  `typekin-macros/src/ztests/e2e/machinery/asm.rs`; ADR 0005, ADR 0007, ADR 0008, ADR 0011, ADR 0012, ADR 0014, ADR
+- Related: `typekin-macro/src/integral/compute.rs` (`Maker::compute`, `panicking`, `reported`, `check_free`,
+  `step_or_panic`, `checked`), `typekin-macro/src/zmachinery/zz_lib.rs` (`Check`, `Validation::construct`, `Failure`),
+  `typekin-macro/src/zmachinery/zz_forward.rs` (`Panics`), `typekin-macro/src/integral/float.rs`
+  (`float_make_clamped`), `typekin-macro/src/lib.rs` (the crate documentation), `PHILOSOPHY.md` ("Wrapped Values Behave
+  Like Their Raw Values by Default"), `typekin-macro/src/ztests/e2e/asm_case_step.rs`,
+  `typekin-macro/src/ztests/e2e/machinery/asm.rs`; ADR 0005, ADR 0007, ADR 0008, ADR 0011, ADR 0012, ADR 0014, ADR
   0016, ADR 0018, ADR 0019, ADR 0020, ADR 0021, ADR 0025, ADR 0026, ADR 0027, ADR 0030, ADR 0038, ADR 0040
 
 ## Context

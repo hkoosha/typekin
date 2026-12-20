@@ -8,12 +8,12 @@
 - Related: `typekin-proof/src/lib.rs` (`IntKin`, `FloatKin`, `TextKin`), `typekin-proof/src/int.rs` (`IntDomain`,
   `Form`), `typekin-proof/src/float.rs` (`FloatDomain`, `FloatForm`), `typekin-proof/src/text.rs` (`TextDomain`),
   `typekin-proof/src/within.rs`, `typekin-proof/src/rescale.rs`, `typekin-proof/src/implied.rs` (the engines),
-  `typekin-macros/src/integral/within.rs` (`plan_within`, `make_within_check`, `within_proof_call`, `make_within`),
-  `typekin-macros/src/zmachinery/zz_carrier.rs` (the carrier; the handle of the C1 fallback),
-  `typekin-macros/src/domain/within.rs` (`Opaque`, `ResolvedDomain::values`, `MAX_MODULUS`, `MAX_EVALUATIONS`,
-  `MAX_PIECES`), `typekin-macros/src/domain/float.rs` (`ResolvedFloatDomain`),
-  `typekin-macros/src/zmachinery/zz_friend.rs` (`Capability::Within`, `check_within`), `xscript/shared_bench/bench.py`,
-  `typekin-macros/examples/my_within.rs`; ADR 0001, ADR 0004, ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR
+  `typekin-macro/src/integral/within.rs` (`plan_within`, `make_within_check`, `within_proof_call`, `make_within`),
+  `typekin-macro/src/zmachinery/zz_carrier.rs` (the carrier; the handle of the C1 fallback),
+  `typekin-macro/src/domain/within.rs` (`Opaque`, `ResolvedDomain::values`, `MAX_MODULUS`, `MAX_EVALUATIONS`,
+  `MAX_PIECES`), `typekin-macro/src/domain/float.rs` (`ResolvedFloatDomain`),
+  `typekin-macro/src/zmachinery/zz_friend.rs` (`Capability::Within`, `check_within`), `xscript/shared_bench/bench.py`,
+  `typekin-macro/examples/my_within.rs`; ADR 0001, ADR 0004, ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR
   0011, ADR 0012, ADR 0013, ADR 0014, ADR 0018, ADR 0023, ADR 0024, ADR 0025, ADR 0027, ADR 0028, ADR 0029, ADR 0032,
   ADR 0034, ADR 0038, ADR 0040, ADR 0041
 
@@ -85,7 +85,7 @@ let byte = Byte::of(Percent::try_make(42).unwrap()); // a plain cast
   safety contracts and the versioning policy. The `nightly` feature, enabled by `facet_nightly`, selects declarations with
   const methods for C1. Feature unification changes which trait declaration is compiled, never a wrapper's mode.
 - `typekin` depends on it always and re-exports it as `typekin::proof`, the three traits also in `typekin::prelude`;
-  `typekin-facet` re-exports it as `proof`, so `{external_path}::proof` resolves; `typekin-macros` links the engines for its
+  `typekin-facet` re-exports it as `proof`, so `{external_path}::proof` resolves; `typekin-macro` links the engines for its
   expansion-time decisions. `typekin-facet/src/proof.rs` and `Voucher` go.
 - **Cross-version behavior.** The crate is versioned apart from typekin, slowly: it reaches 1.0 early and changes
   additively after. Cargo unifies one major, so every typekin version in a graph shares one set of domain types and
@@ -243,7 +243,7 @@ expansion. A trait method is const-callable only under the unstable const traits
   `WITHIN_BUDGET = 65_536` steps, far below rustc's `long_running_const_eval`), the table walk, refutation and
   explanation message builders, the closure-enumeration engine (ADR 0005 E28), `gcd`, and the rescale hull and map (ADR
   0027) are `const fn`s of `typekin-proof` (`within`, `rescale`, `implied`). Generated code calls them in every mode; no
-  engine text is emitted into any expansion, and `facet::within` and `facet::rescale` go (ADR 0038). `typekin-macros`
+  engine text is emitted into any expansion, and `facet::within` and `facet::rescale` go (ADR 0038). `typekin-macro`
   calls the same functions for primitive sources, closure proofs, and its unit sweeps: one compiled source.
   Messages stay byte-identical (ADR 0007). Entry points over domains: `within::int_from_int`, `float_from_float`
   (same primitive kind and `f32 → f64`), `float_from_int`; `rescale::…` (ADR 0027, integers only); `implied::…`
@@ -338,7 +338,7 @@ alternatives".
   deny-by-default `long_running_const_eval` lint after 2.35 s (development machine, rustc's evaluation of the table
   walk).
 
-- **Zero cost.** The assembly case `typekin-macros/src/ztests/e2e/asm_case_within.rs` compares a proven `of` with the
+- **Zero cost.** The assembly case `typekin-macro/src/ztests/e2e/asm_case_within.rs` compares a proven `of` with the
   bare cast at opt-levels 1, 2, 3, `s`, and `z` (`NonZero` storage on both sides and a signed primitive source
   included); its control pairs the same casts with validating friends, which must still differ (ADR 0040). Float
   `Within` (same primitive kind) gets the same cases when implemented.
@@ -405,7 +405,7 @@ alternatives".
 
 - **Engines emitted verbatim into each target, and a rendered copy in `facet::within`/`facet::rescale`.** The design until
   2026-12-17 (ADR 0038's proof engines): `domain/within_const.rs` and `integral/rescale_const.rs` were compiled into
-  `typekin-macros` and emitted as text, items private, into every target's `const _` scope, and a `with = external` target
+  `typekin-macro` and emitted as text, items private, into every target's `const _` scope, and a `with = external` target
   imported the rendered copy. Every target paid the text's expansion and compile cost again, and the engines' locals
   kept `__` to survive caller globs. A compile-time crate holds them once.
 
@@ -594,9 +594,9 @@ alternatives".
 - A wrong form or subset check can break the domain invariant (undefined behavior under `unsafe_code = allow`): keep the
   forms, the tables, and `contains` agreeing and the differential tests exhaustive; float forms get exhaustive `f32`
   sweeps where feasible, sampled `f64`, and a reference evaluator.
-- Tests: `typekin-macros/src/ztests/e2e/test_within.rs` (with `fx_within.rs`; construction, refutations, `via`,
-  `typekin` friends), `typekin-macros/src/ztests/e2e/test_within_asm.rs`, compile-fail cases for refuted, unprovable,
+- Tests: `typekin-macro/src/ztests/e2e/test_within.rs` (with `fx_within.rs`; construction, refutations, `via`,
+  `typekin` friends), `typekin-macro/src/ztests/e2e/test_within_asm.rs`, compile-fail cases for refuted, unprovable,
   other-crate, pointer-width, and generic targets and for `of` under `checked`,
-  `typekin-macros/src/ztests/unit/t_domain_within.rs` (forms against `contains`), and
-  `typekin-macros/src/ztests/unit/t_integral_within.rs` (diagnostics and tokens); the 2026-12-17 design adds domain
+  `typekin-macro/src/ztests/unit/t_domain_within.rs` (forms against `contains`), and
+  `typekin-macro/src/ztests/unit/t_integral_within.rs` (diagnostics and tokens); the 2026-12-17 design adds domain
   contents per kind, `is_vouched()` under `allow` and `deny`, the forgery shapes, proofs across modes, and float proofs.

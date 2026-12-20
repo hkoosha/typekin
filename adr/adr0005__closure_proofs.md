@@ -5,22 +5,22 @@
 - Date: 2026-11-04 (revised 2026-12-13: congruences, known bits, `<<`, the work budget and widening; 2026-12-14:
   enumeration over callbacks, the Phase 11 measurements; 2026-12-17: the enumeration engine compiled once in
   `typekin-proof`, closure proofs in every expansion mode)
-- Related: `typekin-macros/src/domain/closure.rs` (`ResolvedDomain::closure`, `analyze`, `closure_form`, `fits`,
+- Related: `typekin-macro/src/domain/closure.rs` (`ResolvedDomain::closure`, `analyze`, `closure_form`, `fits`,
   `fits_in`, `excludes_in`, `successor_closed`, `EVIDENCE`, `Rule`, `Congruence`, `Part`, `KnownBits`, `widened`,
-  `shl_hull`), `typekin-macros/src/domain/within.rs` (`Shape`, `sample`, `ResolvedDomain::values`, `Form::contains`,
-  `MAX_EVALUATIONS`, `MAX_PIECES`), `typekin-macros/src/domain/within_const.rs` (the closure part:
-  `__typekin_within_closed`, `__typekin_within_row`), `typekin-macros/src/integral/proof.rs` (`closure_policy`,
+  `shl_hull`), `typekin-macro/src/domain/within.rs` (`Shape`, `sample`, `ResolvedDomain::values`, `Form::contains`,
+  `MAX_EVALUATIONS`, `MAX_PIECES`), `typekin-macro/src/domain/within_const.rs` (the closure part:
+  `__typekin_within_closed`, `__typekin_within_row`), `typekin-macro/src/integral/proof.rs` (`closure_policy`,
   `proofs_available`, `proven`, `proof_work`, `obligation`, `slot_proven`, `proof_doc`, `check_prove`, `prove_target`,
   `op_closure`, `DEFAULT_WORK`, `MAX_WORK`, `Enumeration`, `enumerable`, `plan_enumerations`, `make_closure_proofs`),
-  `typekin-macros/src/integral/compute.rs` (`panicking`, `check_free`, `unproven`), `typekin-macros/src/integral/cfg.rs`
-  (`settle_proven`), `typekin-macros/src/integral/items.rs` (`make_proven`),
-  `typekin-macros/src/zmachinery/zz_forward.rs` (`Structural`, the `proof` column of the integer group tables),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`ValidationCfg::neg_closed`, `abs_closed`),
-  `typekin-macros/src/domain/int.rs` and `typekin-macros/src/domain/float.rs` (`symmetric`, `abs_closed`),
-  `typekin-macros/src/ztests/unit/t_domain_closure.rs`, `typekin-macros/src/ztests/unit/t_domain_prover.rs`,
-  `typekin-macros/src/ztests/unit/t_proof.rs`, `typekin-macros/src/ztests/e2e/test_domain.rs`,
-  `typekin-macros/src/ztests/e2e/test_compile_fail.rs` (`prove_enumeration`),
-  `typekin-macros/src/ztests/e2e/test_miri.rs`, `typekin-macros/examples/my_proven.rs`, `xscript/select_asm/count.py`,
+  `typekin-macro/src/integral/compute.rs` (`panicking`, `check_free`, `unproven`), `typekin-macro/src/integral/cfg.rs`
+  (`settle_proven`), `typekin-macro/src/integral/items.rs` (`make_proven`),
+  `typekin-macro/src/zmachinery/zz_forward.rs` (`Structural`, the `proof` column of the integer group tables),
+  `typekin-macro/src/zmachinery/zz_lib.rs` (`ValidationCfg::neg_closed`, `abs_closed`),
+  `typekin-macro/src/domain/int.rs` and `typekin-macro/src/domain/float.rs` (`symmetric`, `abs_closed`),
+  `typekin-macro/src/ztests/unit/t_domain_closure.rs`, `typekin-macro/src/ztests/unit/t_domain_prover.rs`,
+  `typekin-macro/src/ztests/unit/t_proof.rs`, `typekin-macro/src/ztests/e2e/test_domain.rs`,
+  `typekin-macro/src/ztests/e2e/test_compile_fail.rs` (`prove_enumeration`),
+  `typekin-macro/src/ztests/e2e/test_miri.rs`, `typekin-macro/examples/my_proven.rs`, `xscript/select_asm/count.py`,
   `xscript/select_asm/phase11.py`, `xscript/macro_cost_bench/bench.py`, README "The Catch"; ADR 0002 (domain), ADR 0003
   (pointer widths), ADR 0006 (`refine`), ADR 0008 (`checked`), ADR 0009 (rustc's checks), ADR 0011 (`unsafe_code`), ADR
   0014 (overlays, `next`), ADR 0016 (`saturating`), ADR 0020 (slots), ADR 0021 (checked forms), ADR 0026 (`Within`), ADR
@@ -220,7 +220,7 @@ operand (decided 2026-12-14, Phase 11.4).
 - **The engine is compiled once** (revised 2026-12-17). It lives beside the `Within` subset check in the crate
   `typekin-proof` (module `within`: `closed`, `Op`, `Policy`, `Operand`, `refute_pair`), which every expansion mode
   depends on at compile time only (ADR 0041); emitted code calls it as `::typekin::proof::within::closed` (or through
-  `{external_path}::proof`) and no expansion carries engine text. `typekin-macros` imports the same functions, so the unit
+  `{external_path}::proof`) and no expansion carries engine text. `typekin-macro` imports the same functions, so the unit
   sweeps (`t_domain_closure.rs`, `t_domain_prover.rs`) check the code that runs in the constants. Messages stay
   byte-identical (ADR 0007). Until 2026-12-17 the engine was emitted privately into each type (`domain/within_const.rs`,
   `__typekin_within_closed`, `__typekin_within_row`, `__typekin_within_refute_pair`), and a `facet` type imported it from
@@ -492,7 +492,7 @@ enumeration on E28 and E29.
 ### Prover verification
 
 A wrong verdict is undefined behavior under the default `unsafe_code = allow` (ADR 0011), so the prover is verified once
-in typekin's own tests (`typekin-macros/src/ztests/unit/t_domain_prover.rs`), as rustc is, rather than trusted or
+in typekin's own tests (`typekin-macro/src/ztests/unit/t_domain_prover.rs`), as rustc is, rather than trusted or
 rechecked per consumer. `closure::analyze` takes the subject's type per pointer width (`IntTy::of(signed, bits)`, any
 width 1..=128). A reference evaluator on Rust's own `i128`/`u128` arithmetic, never `Int`, is pinned value by value to
 Rust's `u8`/`i8` operations and to `eval` at every width 1..=8 and on edge samples of 64- and 128-bit types. The sweeps

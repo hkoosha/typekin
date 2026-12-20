@@ -3,12 +3,12 @@
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-13; 2026-12-15: caller paths anchored, no glob imports, the embedded tree in the
   module; 2026-12-17: the `__TYPEKIN` handle only for the C1 fallback)
-- Related: `typekin-macros/src/zmachinery/zz_hide.rs` (`HideIn`, `ModuleName`, `HideCfg`, `Anchor`, `anchor_path`,
+- Related: `typekin-macro/src/zmachinery/zz_hide.rs` (`HideIn`, `ModuleName`, `HideCfg`, `Anchor`, `anchor_path`,
   `anchor_type`, `Envelope::emission`, `rewrite_child_paths`, `inner_visibility`, `Envelope`, `reparse`),
-  `typekin-macros/src/lib.rs` (`expand_hideable`), `typekin-macros/src/marker_tree.rs` (`EmbeddedTree`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`check_attributes`), `typekin-macros/src/ztests/unit/t_hide.rs`,
-  `typekin-macros/src/ztests/e2e/test_hide.rs`, `typekin-macros/src/ztests/e2e/fx_hide.rs`,
-  `typekin-macros/src/ztests/e2e/fx_hygiene.rs`; ADR 0001, ADR 0004, ADR 0005, ADR 0011, ADR 0012, ADR 0018, ADR 0024,
+  `typekin-macro/src/lib.rs` (`expand_hideable`), `typekin-macro/src/marker_tree.rs` (`EmbeddedTree`),
+  `typekin-macro/src/zmachinery/zz_lib.rs` (`check_attributes`), `typekin-macro/src/ztests/unit/t_hide.rs`,
+  `typekin-macro/src/ztests/e2e/test_hide.rs`, `typekin-macro/src/ztests/e2e/fx_hide.rs`,
+  `typekin-macro/src/ztests/e2e/fx_hygiene.rs`; ADR 0001, ADR 0004, ADR 0005, ADR 0011, ADR 0012, ADR 0018, ADR 0024,
   ADR 0026
 
 ## Context

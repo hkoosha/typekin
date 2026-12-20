@@ -1,5 +1,5 @@
 [package]
-name = "typekin-macros"
+name = "typekin-macro"
 description = "Procedural macros of typekin; depend on `typekin` instead"
 authors.workspace = true
 version.workspace = true

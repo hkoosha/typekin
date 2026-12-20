@@ -1,5 +1,5 @@
 [package]
-name = "typekin-examples"
+name = "typekin-example"
 description = "runnable examples of typekin"
 publish = false
 authors.workspace = true

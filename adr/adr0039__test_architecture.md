@@ -4,10 +4,10 @@
   proofs): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10; 2026-12-14: JSON diagnostic attribution, fixture root, lock seeding, nightly
   toolchain; 2026-12-17: domain, mode, and cross-mode tests, engines tested from `typekin-proof`)
-- Related: `typekin-macros/src/ztests/e2e/main.rs`, `typekin-macros/src/ztests/e2e/` (`test_*.rs`, `fx_*.rs`),
-  `typekin-macros/src/ztests/e2e/machinery/` (`absent.rs`, `fixture.rs`, `alloc.rs`, `asserts.rs`, `asm.rs`, `ops.rs`,
-  `proc.rs`), `typekin-macros/src/ztests/unit/`, `typekin-macros/src/ztests/e2e/test_miri.rs`,
-  `typekin-macros/Cargo.toml` (`[features] default`, `[[test]] e2e`), `.config/nextest.toml`, `justfile` (`test`,
+- Related: `typekin-macro/src/ztests/e2e/main.rs`, `typekin-macro/src/ztests/e2e/` (`test_*.rs`, `fx_*.rs`),
+  `typekin-macro/src/ztests/e2e/machinery/` (`absent.rs`, `fixture.rs`, `alloc.rs`, `asserts.rs`, `asm.rs`, `ops.rs`,
+  `proc.rs`), `typekin-macro/src/ztests/unit/`, `typekin-macro/src/ztests/e2e/test_miri.rs`,
+  `typekin-macro/Cargo.toml` (`[features] default`, `[[test]] e2e`), `.config/nextest.toml`, `justfile` (`test`,
   `test-fast`, `init`), `AGENTS.md` (Tests and verification); ADR 0011, ADR 0013, ADR 0026, ADR 0040, ADR 0041
 
 ## Context
@@ -22,7 +22,7 @@ rustc's rejections, other targets and `unsafe` soundness each need a different l
 ### Test at the layer where the behavior is observable
 
 - **`src/ztests/e2e` is the default home.** It is the `e2e` integration-test target (`[[test]]` in
-  `typekin-macros/Cargo.toml`, root `src/ztests/e2e/main.rs`) and uses typekin as a downstream crate does. A behavior a
+  `typekin-macro/Cargo.toml`, root `src/ztests/e2e/main.rs`) and uses typekin as a downstream crate does. A behavior a
   consumer can observe is tested there even when a parser or emitter test could reach it more directly: accepted
   configuration, defaults and flag resolution, construction, ownership, validation, generated traits and methods and
   their absence, constness, layout and storage, allocation (`machinery/alloc.rs`, `allocations_during`), boundaries, and
@@ -75,7 +75,7 @@ rustc's rejections, other targets and `unsafe` soundness each need a different l
 
 ### Fast and slow sets
 
-- `typekin-macros` has one Cargo feature, `default = []`, which exists only as this switch. `src/ztests/e2e/main.rs`
+- `typekin-macro` has one Cargo feature, `default = []`, which exists only as this switch. `src/ztests/e2e/main.rs`
   declares the fast modules unconditionally and the slow ones (fixture crates, assembly, Miri, `no_std`, pointer widths,
   other targets) under `#[cfg(feature = "default")]`. `cargo test --no-default-features` (`just test-fast`) runs the
   unit tests and the fast `e2e` modules; a plain `cargo test` runs everything, cross targets, wasm32 and opt-level z

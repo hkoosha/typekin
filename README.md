@@ -33,7 +33,7 @@ inherent implementations and derives remain available (see [Hiding](#hiding)). C
 - a `TYPEKIN_NO_UNSAFE` build environment switch that removes all generated `unsafe` from a build (see
   [Generated `unsafe` code](#generated-unsafe-code)).
 
-Working examples are available in the repository's [examples](typekin-examples/examples) directory. This crate makes no
+Working examples are available in the repository's [examples](typekin-example/examples) directory. This crate makes no
 backward-compatibility guarantees before version 1.0.0.
 
 ## Workspace crates
@@ -43,10 +43,10 @@ Add `typekin` to your `Cargo.toml`. You don't need to depend on the other worksp
 | Crate              | Role                                                                                    |
 | ------------------ | --------------------------------------------------------------------------------------- |
 | `typekin`          | Re-exports the macros, `typekin::proof`, and, by default, `typekin::facet`.             |
-| `typekin-macros`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
+| `typekin-macro`   | Implements the procedural macros that turn annotated Rust items into types and APIs.    |
 | `typekin-proof`    | Defines domains and checks proofs at compile time, even with `without = external`.      |
 | `typekin-facet`    | Provides shared traits and methods for generated types. The `facet` feature enables it. |
-| `typekin-examples` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |
+| `typekin-example` | Holds runnable examples and their macro expansions. It cannot be used as a dependency.  |
 
 ## Examples
 
@@ -378,7 +378,7 @@ error: `Percent + Percent` is not closed: 1 + 100 = 101 is outside `..=100`
 ```
 
 `Port | Port` is proven here, but `Port | u16` is not, so it keeps its check. The runnable
-[proofs example](typekin-examples/examples/my_proven.rs) uses both types.
+[proofs example](typekin-example/examples/my_proven.rs) uses both types.
 
 `valid` callbacks are code typekin cannot read, so over them `prove` asks rustc instead: on a `u8` or `i8` type whose
 validation runs in constants (`konst = stable`, the default, or `nightly`; no `refine`), each listed operation gets a
@@ -953,8 +953,8 @@ callbacks refer to the left-hand wrapper.
 Omitted node visibility inherits its parent; a top-level node inherits the seal's visibility. Add a visibility only
 where it differs, such as `pub(crate) In`.
 
-The runnable [TCP sequence example](typekin-examples/examples/my_tcp.rs) models directional sequence points and offsets,
-including typed `SND.NXT`, `RCV.NXT`, and `SND.UNA` state. Run `cargo +stable run -p typekin-examples --example my_tcp`.
+The runnable [TCP sequence example](typekin-example/examples/my_tcp.rs) models directional sequence points and offsets,
+including typed `SND.NXT`, `RCV.NXT`, and `SND.UNA` state. Run `cargo +stable run -p typekin-example --example my_tcp`.
 It demonstrates sequence arithmetic and stream separation, not a TCP transport.
 
 `precedes` is only valid inside `circular`; it defaults to `true`. `delta` always omits it, while `int`, `sequential`,
@@ -1370,8 +1370,8 @@ derive the same Serde traits on a wrapper using this option.
 A typekin type accepts a key only where it uses it and lets you choose its value; any other key is an error at the key.
 
 Generation of individual features can be disabled with `without`; see the flag lists in
-[integral](typekin-macros/src/integral/flags.rs), [bitflag](typekin-macros/src/bitflag.rs),
-[packed](typekin-macros/src/packed.rs), and [text](typekin-macros/src/text/cfg.rs).
+[integral](typekin-macro/src/integral/flags.rs), [bitflag](typekin-macro/src/bitflag.rs),
+[packed](typekin-macro/src/packed.rs), and [text](typekin-macro/src/text/cfg.rs).
 
 A `with` that the rest of the configuration turns off again (`bit_access` on a signed type, `float_math` without a
 `math` provider) is an error at the flag. A flag that is on only by default drops silently when what it needs is
@@ -1437,7 +1437,7 @@ TYPEKIN_NO_UNSAFE = "1"
 
 Cargo applies `[env]` only to the build at hand, never to crates that depend on yours, so a published crate cannot
 impose the switch on its users (a Cargo feature could, through feature unification). Only unset and `1` are accepted;
-any other value fails the build. Changing the variable rebuilds `typekin-macros`, so every typekin type re-expands.
+any other value fails the build. Changing the variable rebuilds `typekin-macro`, so every typekin type re-expands.
 
 Set, it makes every typekin type in every crate of that build, dependencies included, expand as `unsafe_code = deny`,
 whatever its per-type key or its crate's manifest says (precedence: `TYPEKIN_NO_UNSAFE`, then the per-type key, then the

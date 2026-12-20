@@ -4,18 +4,18 @@
   flag on by default; overlays, which renamed profiles and gave them layer semantics): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `external` flag on by default, ADR 0041; 2026-12-17: profiles renamed
   overlays, each overlay a layer with a say per setting)
-- Related: `typekin-macros/src/integral/overlay.rs` (`Arithmetic`, `OverlaySpec`, `OverlaySpec::primitive`,
+- Related: `typekin-macro/src/integral/overlay.rs` (`Arithmetic`, `OverlaySpec`, `OverlaySpec::primitive`,
   `OverlaySpec::checked`, `OVERLAYS`, `OverlayKind`, `Overlay`, `Overlay::checks`, `Overlays`, `Overlays::step_span`,
-  `Overlays::turning_on`), `typekin-macros/src/integral/flags.rs` (the flag groups `RESTRICTED_OPERATORS`,
+  `Overlays::turning_on`), `typekin-macro/src/integral/flags.rs` (the flag groups `RESTRICTED_OPERATORS`,
   `SATURATING_OFF`, `UNSATURATED`, `ORDERING`, `ADDITIVE_MATH`, `FALLIBLE_CONVERSIONS`, `POINT_OFF`, `NOMINAL_OFF`,
-  `COUNTER`, `CLAMPED`; the `IntegralFlag` rows), `typekin-macros/src/integral/cfg.rs` (`Cfg::parse_kind_with_overlay`,
+  `COUNTER`, `CLAMPED`; the `IntegralFlag` rows), `typekin-macro/src/integral/cfg.rs` (`Cfg::parse_kind_with_overlay`,
   `Cfg::resolve`, `resolve_layers`, `settle_flags`, `settle_step`, `Cfg::primitive`),
-  `typekin-macros/src/zmachinery/zz_flags.rs` (`FlagRow`, the overlay-only flags), `typekin-macros/src/lib.rs` (the
-  fixed-overlay entry points, `overlaid_integral`, `overlay_kind`), `typekin-macros/src/zmachinery/zz_lib.rs`
-  (`Site::FixedOverlay`), `typekin-macros/src/integral/items.rs` (`make_first`, `first_error`, `make_counter`),
-  `typekin-macros/src/integral/impls.rs` (`Maker::plan_step`), `typekin-macros/src/bitflag.rs` (`parse_integral`),
-  `typekin-macros/examples/my_counter.rs`, `typekin-macros/examples/my_limit.rs`,
-  `typekin-macros/examples/my_nominal.rs`, `typekin-macros/examples/my_f32_point.rs`; ADR 0005, ADR 0006, ADR 0008, ADR
+  `typekin-macro/src/zmachinery/zz_flags.rs` (`FlagRow`, the overlay-only flags), `typekin-macro/src/lib.rs` (the
+  fixed-overlay entry points, `overlaid_integral`, `overlay_kind`), `typekin-macro/src/zmachinery/zz_lib.rs`
+  (`Site::FixedOverlay`), `typekin-macro/src/integral/items.rs` (`make_first`, `first_error`, `make_counter`),
+  `typekin-macro/src/integral/impls.rs` (`Maker::plan_step`), `typekin-macro/src/bitflag.rs` (`parse_integral`),
+  `typekin-macro/examples/my_counter.rs`, `typekin-macro/examples/my_limit.rs`,
+  `typekin-macro/examples/my_nominal.rs`, `typekin-macro/examples/my_f32_point.rs`; ADR 0005, ADR 0006, ADR 0008, ADR
   0009, ADR 0010, ADR 0012, ADR 0015, ADR 0016, ADR 0018, ADR 0019, ADR 0020, ADR 0021, ADR 0022, ADR 0023, ADR 0024,
   ADR 0026, ADR 0027, ADR 0038, ADR 0041
 

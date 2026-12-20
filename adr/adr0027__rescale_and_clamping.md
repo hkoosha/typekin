@@ -4,14 +4,14 @@
   `typekin-proof`): Accepted (implemented)
 - Date: 2026-11-29 (revised 2026-12-12; 2026-12-14: unvouched sources clamped; 2026-12-17: wrapper sources read through
   the `typekin-proof` traits, the engine compiled once; overlays' settings instead of preset flags)
-- Related: `typekin-macros/src/integral/rescale.rs` (`plan_rescale`, `rescale_make`, `rescale_source_hull`),
-  `typekin-macros/src/integral/rescale_const.rs` (`__typekin_rescale`, `__typekin_rescale_muldiv`,
-  `__typekin_rescale_divide`, `__typekin_rescale_hull`), `typekin-macros/src/zmachinery/zz_friend.rs`
-  (`Capability::Rescale`), `typekin-macros/src/integral/items.rs` (`make_make_clamped`, `make_from_f64_clamped`,
-  `clamp_hulls`), `typekin-macros/src/integral/float.rs` (`float_make_clamped`), `typekin-macros/src/domain/float.rs`
-  (`ResolvedFloatDomain::interval`), `typekin-macros/src/integral/cfg.rs` (`Round`),
-  `typekin-macros/src/integral/flags.rs` (`CLAMPED`, `NOMINAL_OFF`), `typekin-macros/src/bitflag.rs`
-  (`override_nested`), `typekin-macros/examples/my_rescale.rs`, `typekin-macros/src/ztests/e2e/asm_case_facet_int.rs`,
+- Related: `typekin-macro/src/integral/rescale.rs` (`plan_rescale`, `rescale_make`, `rescale_source_hull`),
+  `typekin-macro/src/integral/rescale_const.rs` (`__typekin_rescale`, `__typekin_rescale_muldiv`,
+  `__typekin_rescale_divide`, `__typekin_rescale_hull`), `typekin-macro/src/zmachinery/zz_friend.rs`
+  (`Capability::Rescale`), `typekin-macro/src/integral/items.rs` (`make_make_clamped`, `make_from_f64_clamped`,
+  `clamp_hulls`), `typekin-macro/src/integral/float.rs` (`float_make_clamped`), `typekin-macro/src/domain/float.rs`
+  (`ResolvedFloatDomain::interval`), `typekin-macro/src/integral/cfg.rs` (`Round`),
+  `typekin-macro/src/integral/flags.rs` (`CLAMPED`, `NOMINAL_OFF`), `typekin-macro/src/bitflag.rs`
+  (`override_nested`), `typekin-macro/examples/my_rescale.rs`, `typekin-macro/src/ztests/e2e/asm_case_facet_int.rs`,
   `xscript/rescale_bench/bench.py`; ADR 0004, ADR 0006, ADR 0007, ADR 0008, ADR 0010, ADR 0011, ADR 0012, ADR 0014, ADR
   0016, ADR 0019, ADR 0022, ADR 0023, ADR 0024, ADR 0025, ADR 0026, ADR 0028, ADR 0029, ADR 0038, ADR 0041
 
@@ -88,7 +88,7 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
   `const` exactly where `of` is (`konst = nightly`: it calls the protocol trait; ADR 0010). It has no `try_make`
   counterpart (ADR 0024).
 - **One engine** (revised 2026-12-17). The map and the hull check live in `typekin-proof` (module `rescale`), compiled
-  once and called by every target in every expansion mode (ADR 0041) and by `typekin-macros` at expansion; no expansion
+  once and called by every target in every expansion mode (ADR 0041) and by `typekin-macro` at expansion; no expansion
   carries engine text. Until 2026-12-17 they were `integral/rescale_const.rs`, emitted with their items private into
   each target (the hull only where a source is a wrapper), and a `facet` target imported them from `facet::rescale` (ADR
   0038).
@@ -143,7 +143,7 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 
 ## Evidence
 
-- **Assembly** (ADR 0040; `typekin-macros/src/ztests/e2e/asm_case_facet_int.rs`, rows `RESCALE_OPERATIONS` and
+- **Assembly** (ADR 0040; `typekin-macro/src/ztests/e2e/asm_case_facet_int.rs`, rows `RESCALE_OPERATIONS` and
   `RESCALE_UNCLAMPED_OPERATIONS`, tests `test_facet_asm.rs` `*_rescale_*asm_*` and `test_cross_asm.rs`
   `optimized_rescale_aarch64_*`):
   - `Gauge(u8)` (`..=200`, `unsafe_code = allow`, so vouched and unclamped) onto `u8` (`..=100`) and onto a `u128`, the
@@ -229,10 +229,10 @@ let full = Channel::rescale(Percent::try_make(100).unwrap()); // 255
 - A wrong hull proof or a wrong map stores an invalid value in release builds (undefined behavior under
   `unsafe_code = allow`, ADR 0011), as for `Within`; the `debug_assert!`s, the exhaustive 8-bit e2e sweeps against an
   `f64` reference, the wide boundary tests, and the 256-bit division sweep guard it.
-- Tests: `typekin-macros/src/ztests/e2e/test_rescale.rs` (each rounding mode over every 8-bit source value, unsigned and
+- Tests: `typekin-macro/src/ztests/e2e/test_rescale.rs` (each rounding mode over every 8-bit source value, unsigned and
   signed, primitive and wrapper sources; `u64`, `i64`, `u128`, `i128`, `usize` sources; a `u128` target; `via`, `Within`
-  beside `Rescale`, a generic target, a bitflag value, `checked`), `typekin-macros/src/ztests/e2e/test_clamped.rs` (both
+  beside `Rescale`, a generic target, a bitflag value, `checked`), `typekin-macro/src/ztests/e2e/test_clamped.rs` (both
   ends, `refine`, `checked`, constness, NaN and infinities, floats, absence on holes, callbacks, no domain, `nominal`,
-  circular, bitflag values, a checked float), compile-fail cases in `typekin-macros/src/ztests/e2e/fx_compile_fail.rs`
+  circular, bitflag values, a checked float), compile-fail cases in `typekin-macro/src/ztests/e2e/fx_compile_fail.rs`
   (a source with holes, of one value, no `Make`, a generic target), and the diagnostics, tokens, and arithmetic in
-  `typekin-macros/src/ztests/unit/t_integral_rescale.rs`.
+  `typekin-macro/src/ztests/unit/t_integral_rescale.rs`.

@@ -27,12 +27,12 @@ implementations, ownership, layout, constness, and runtime cost as API behavior.
 
 The repository is a Cargo workspace of five crates:
 
-- `typekin/`: the crate users depend on. It re-exports every macro of `typekin-macros`, always `typekin-proof` as
+- `typekin/`: the crate users depend on. It re-exports every macro of `typekin-macro`, always `typekin-proof` as
   `typekin::proof`, and, with its `facet` feature (on by default; it enables the optional `typekin-facet` dependency),
   `typekin-facet` as `typekin::facet`. `typekin::prelude` holds the facet prelude (with `facet`) and the traits `IntKin`,
   `FloatKin`, and `TextKin` (ADR 0041).
-- `typekin-examples/`: the unpublished package that owns `examples/` and rejects use as a dependency.
-- `typekin-macros/`: the proc-macro crate and its tests. Every `src/`, `build.rs`, and `Cargo.toml` path below is
+- `typekin-example/`: the unpublished package that owns `examples/` and rejects use as a dependency.
+- `typekin-macro/`: the `typekin-macro` proc-macro crate and its tests. Every `src/`, `build.rs`, and `Cargo.toml` path below is
   relative to it. `build.rs` tracks the `TYPEKIN_NO_UNSAFE` kill switch (below).
 - `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, `nightly` for
   const trait methods via `facet_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
@@ -40,7 +40,7 @@ The repository is a Cargo workspace of five crates:
   `IntDomain`, `FloatDomain`, and `TextDomain` with `Form` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
   `TextKin`, and, `#[doc(hidden)]` as the expansions' interface, the engines (`within`, `rescale`, `implied`: subset
   checks, table walks, budgets, refutation messages, the closure enumeration, the rescale hull and map).
-  `typekin-macros` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
+  `typekin-macro` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
   and no expansion carries engine text.
 - `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`); it
   re-exports `typekin-proof` as `proof`, so `{external_path}::proof` resolves.
@@ -173,7 +173,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   every other macro as written, so the output shows exactly what typekin generates; `--fix` simplifies it for reading,
   as `just expand` does. Items declared inside function bodies stay unexpanded. `expandem` is much slower than rustc:
   where a comparison does not need typekin's expansion isolated, use rustc's
-  (`cargo +nightly rustc --locked -p typekin-macros --test e2e -- -Zunpretty=expanded`), which expands every macro, and
+  (`cargo +nightly rustc --locked -p typekin-macro --test e2e -- -Zunpretty=expanded`), which expands every macro, and
   fall back to `expandem` only where that does not serve, such as when other macros' output differs between the two
   sides. To show that a change leaves generated code alone, diff rustc's expansion of the `e2e` target before and after
   (both sides share every other macro, so a difference is typekin's); if it is noisy, diff the `expandem` output of
@@ -185,8 +185,8 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   - **One declaration's expansion:** rust-analyzer's `expandMacro` on the attribute, through the `lsp` tool:
     `lsp request --file F --query rust-analyzer/expandMacro --payload '{"textDocument":{"uri":"file:///ABS/F"}, "position":{"line":L,"character":C}}'`
     with `L`/`C` 0-based on the attribute's path. It needs the server indexed (the first call can take 30 s; pass
-    `--timeout`), and it runs the proc macro as last built, so after editing `typekin-macros` run
-    `cargo +nightly check -p typekin-macros` and `lsp reload` before trusting it.
+    `--timeout`), and it runs the proc macro as last built, so after editing `typekin-macro` run
+    `cargo +nightly check -p typekin-macro` and `lsp reload` before trusting it.
   - **A snippet that is in no file yet:** `just expand-one snippet.rs`, `just expand-one --source '…'`, or `-` for stdin
     (`xscript/expand_one.py`). It compiles the snippet in a scratch crate under `target/typekin-scratch/` that
     depends on the workspace's `typekin` (with `facet_std`; `--serde` adds `serde` and `facet_serde`) under the `e2e` target's
@@ -740,7 +740,7 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   so a published crate cannot impose it; it is not a Cargo feature, since unification would let any crate impose it.
   `build.rs` prints `cargo:rerun-if-env-changed=TYPEKIN_NO_UNSAFE`, accepts only unset or `1` (any other value fails the
   build with a clear message), and sets a `cfg` the macro reads at its own compile time, so changing the variable
-  rebuilds `typekin-macros` and re-expands every dependent. Never read the variable during expansion (untracked on
+  rebuilds `typekin-macro` and re-expands every dependent. Never read the variable during expansion (untracked on
   stable; `proc_macro::tracked_env` is nightly-only); `RUSTFLAGS --cfg` does not reach proc macros under `--target`. Set
   to `1`, every typekin type of every crate in that build, dependencies included, expands as `deny`, overriding the key
   and the manifest (precedence: the variable, then the per-type key, then the manifest, then `allow`); it changes no
@@ -837,13 +837,13 @@ and carry an empty `[workspace]` table so they stay outside the workspace.
   - **inline** (`without = external`): the inline expansion, naming no `typekin-facet` item; `external_path` beside it is an error.
 - `with = nightly` (nightly-only items) is independent of the modes. No Cargo feature changes a declaration's mode:
   feature unification would let another crate change it (`TYPEKIN_NO_UNSAFE`, not a feature, changes `unsafe_code`,
-  never a mode). A `typekin-macros` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
+  never a mode). A `typekin-macro` feature mirroring `typekin/facet` may only improve the diagnostic when the facet crate is
   missing.
 - Every mode depends on `typekin-proof` (compile time only: associated constants and `const fn`s, nothing in the
   binary), so every mode publishes domains and supports every proof: closure proofs, `Within`, `Rescale`, `typekin`
   friends, packed wrapper fields. Generated code names `::typekin::proof` (`{external_path}::proof` with `external_path`), so types
   of different modes prove each other. Inline mode means no facet forwards, operator dispatch, facet friend protocol,
-  or `Typekin` trait; their inline versions stay, and the mode needs only `typekin-macros` and `typekin-proof`
+  or `Typekin` trait; their inline versions stay, and the mode needs only `typekin-macro` and `typekin-proof`
   (`typekin` with `default-features = false`).
 - Placement is decided once per row, slot, and counter (`Maker::forward_placement`, `slot_plan`, `counter_placement`,
   and the `facet_forwards`/`facet_counter`/`facet_map`/`facet_conversions` predicates in `integral/cfg.rs`), by mode: the default

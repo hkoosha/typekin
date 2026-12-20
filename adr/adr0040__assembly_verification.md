@@ -3,11 +3,11 @@
 - Status: Accepted; the 2026-12-17 revision (coverage per expansion mode, float proof cases): Accepted (not yet
   implemented)
 - Date: 2026-11-04 (revised 2026-12-15; 2026-12-17: the assembly matrix per expansion mode, float `Within` cases)
-- Related: `typekin-macros/src/ztests/e2e/machinery/asm.rs` (`build`, `outlines`, `Build::assert_isolated`),
-  `typekin-macros/src/ztests/e2e/machinery/asserts.rs` (`Expect`, `assert_ok`, `assert_not_longer`),
-  `typekin-macros/src/ztests/e2e/machinery/ops.rs` (the probe pairs, `CLOSURE_CONTROL_OPERATIONS`),
-  `typekin-macros/src/ztests/e2e/machinery/fixture.rs` (`fixture_cargo`), `typekin-macros/src/ztests/e2e/asm_case_*.rs`,
-  `typekin-macros/src/ztests/e2e/test_*_asm.rs` (`test_partial_ord_asm.rs`), `typekin-macros/src/ztests/e2e/main.rs`,
+- Related: `typekin-macro/src/ztests/e2e/machinery/asm.rs` (`build`, `outlines`, `Build::assert_isolated`),
+  `typekin-macro/src/ztests/e2e/machinery/asserts.rs` (`Expect`, `assert_ok`, `assert_not_longer`),
+  `typekin-macro/src/ztests/e2e/machinery/ops.rs` (the probe pairs, `CLOSURE_CONTROL_OPERATIONS`),
+  `typekin-macro/src/ztests/e2e/machinery/fixture.rs` (`fixture_cargo`), `typekin-macro/src/ztests/e2e/asm_case_*.rs`,
+  `typekin-macro/src/ztests/e2e/test_*_asm.rs` (`test_partial_ord_asm.rs`), `typekin-macro/src/ztests/e2e/main.rs`,
   `PHILOSOPHY.md`, `AGENTS.md` (assembly rules); ADR 0002, ADR 0004, ADR 0005, ADR 0007, ADR 0010, ADR 0011, ADR 0012,
   ADR 0014, ADR 0016, ADR 0019, ADR 0026, ADR 0027, ADR 0029, ADR 0034, ADR 0038, ADR 0039, ADR 0041
 

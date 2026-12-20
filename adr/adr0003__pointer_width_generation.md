@@ -2,15 +2,15 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-11)
-- Related: `typekin-macros/src/zmachinery/zz_values.rs` (`Width`, `IntTy`, `N::at`, `bounds_for_pointer_width`,
-  `can_safe_cast_to`, `by_width`, `by_width_grouped`, `pointer_width_cfg`), `typekin-macros/src/domain/int.rs`
+- Related: `typekin-macro/src/zmachinery/zz_values.rs` (`Width`, `IntTy`, `N::at`, `bounds_for_pointer_width`,
+  `can_safe_cast_to`, `by_width`, `by_width_grouped`, `pointer_width_cfg`), `typekin-macro/src/domain/int.rs`
   (`ResolvedDomain::per_width`, `ResolvedDomain::new`, `analysis`, `per_width_condition`),
-  `typekin-macros/src/domain/within.rs` (`ResolvedDomain::values`), `typekin-macros/src/domain/closure.rs`
-  (`ResolvedDomain::intervals`), `typekin-macros/src/integral/maker.rs` (`cast_targets`, `lossless`, `held`),
-  `typekin-macros/src/integral/cast.rs`, `typekin-macros/src/integral/friend.rs` (per-width primitive `Make` friends),
-  `typekin-macros/src/lib.rs` (cross-compilation example), `typekin-macros/src/ztests/unit/t_pointer_width.rs`,
-  `typekin-macros/src/ztests/unit/t_domain_prover.rs`, `typekin-macros/src/ztests/e2e/test_pointer_width_compile.rs`,
-  `typekin-macros/src/ztests/e2e/fx_pointer_width_compile.rs`, `xscript/macro_cost_bench/bench.py`; ADR 0002 (domain
+  `typekin-macro/src/domain/within.rs` (`ResolvedDomain::values`), `typekin-macro/src/domain/closure.rs`
+  (`ResolvedDomain::intervals`), `typekin-macro/src/integral/maker.rs` (`cast_targets`, `lossless`, `held`),
+  `typekin-macro/src/integral/cast.rs`, `typekin-macro/src/integral/friend.rs` (per-width primitive `Make` friends),
+  `typekin-macro/src/lib.rs` (cross-compilation example), `typekin-macro/src/ztests/unit/t_pointer_width.rs`,
+  `typekin-macro/src/ztests/unit/t_domain_prover.rs`, `typekin-macro/src/ztests/e2e/test_pointer_width_compile.rs`,
+  `typekin-macro/src/ztests/e2e/fx_pointer_width_compile.rs`, `xscript/macro_cost_bench/bench.py`; ADR 0002 (domain
   folding), ADR 0005 (proofs at every width), ADR 0012 (storage), ADR 0018 (conversions), ADR 0039 (test architecture)
 
 ## Context

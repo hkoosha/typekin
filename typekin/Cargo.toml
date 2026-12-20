@@ -27,7 +27,7 @@ facet_alloc = ["facet", "typekin-facet/alloc"]
 facet_serde = ["facet", "typekin-facet/serde"]
 
 [dependencies]
-typekin-macros.workspace = true
+typekin-macro.workspace = true
 typekin-proof.workspace = true
 typekin-facet = { workspace = true, optional = true }
 

@@ -3,11 +3,11 @@
 - Status: Accepted (implemented)
 - Date: 2026-12-17
 - Related: `typekin/Cargo.toml` and `typekin/src/lib.rs` (the facade, its `facet*` features, `typekin::prelude`),
-  `typekin-facet/src/lib.rs`, `typekin-macros/src/integral/cfg.rs` (`facet_forwards`, `facet_counter`, `facet_conversions`),
-  `typekin-macros/src/integral/items.rs` (`facet_map`), `typekin-macros/src/integral/compute.rs` (`Placement`, `slot_plan`,
-  `counter_placement`), `typekin-macros/src/integral/forward.rs` (`forward_placement`),
-  `typekin-macros/src/zmachinery/facet/rows.rs` (`ROW_TRAITS`), `typekin-macros/src/integral/flags.rs` (the `external` flag),
-  `typekin-macros/src/ztests/e2e/asm_case_facet_*.rs`, `xscript/facet_bench/bench.py`, `xscript/macro_cost_bench/bench.py`;
+  `typekin-facet/src/lib.rs`, `typekin-macro/src/integral/cfg.rs` (`facet_forwards`, `facet_counter`, `facet_conversions`),
+  `typekin-macro/src/integral/items.rs` (`facet_map`), `typekin-macro/src/integral/compute.rs` (`Placement`, `slot_plan`,
+  `counter_placement`), `typekin-macro/src/integral/forward.rs` (`forward_placement`),
+  `typekin-macro/src/zmachinery/facet/rows.rs` (`ROW_TRAITS`), `typekin-macro/src/integral/flags.rs` (the `external` flag),
+  `typekin-macro/src/ztests/e2e/asm_case_facet_*.rs`, `xscript/facet_bench/bench.py`, `xscript/macro_cost_bench/bench.py`;
   ADR 0005, ADR 0008, ADR 0010, ADR 0014, ADR 0020, ADR 0022, ADR 0023, ADR 0026, ADR 0038, ADR 0040
 
 ## Context
@@ -60,10 +60,10 @@ a crate without the facet crate need `typekin-facet`.
 - `typekin`: `facet` is a default feature and enables the optional `typekin-facet` dependency. `facet_std`, `facet_alloc`,
   `facet_serde`, `facet_nightly` are unchanged. `typekin-proof` is always a dependency. `facet_nightly` enables its `nightly`
   feature for the const methods of ADR 0026; ordinary implementations still compile in that mixed graph.
-- The inline mode needs only `typekin-macros` and `typekin-proof` (`typekin = { default-features = false }`), and
+- The inline mode needs only `typekin-macro` and `typekin-proof` (`typekin = { default-features = false }`), and
   compiles on the `rust-version`.
 - A default-mode declaration without the `facet` feature fails at `::typekin::facet`, rustc's unresolved path. A
-  `typekin-macros` feature mirroring `typekin/facet` may turn that into a typekin error at the declaration ("the facet crate is
+  `typekin-macro` feature mirroring `typekin/facet` may turn that into a typekin error at the declaration ("the facet crate is
   off; add `without = external`"); it never changes which mode a declaration gets.
 - Features are additive: under feature unification another crate in the graph can turn `facet` on, never a declaration's
   mode.

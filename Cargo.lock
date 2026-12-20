@@ -132,12 +132,12 @@ name = "typekin"
 version = "0.18.0"
 dependencies = [
  "typekin-facet",
- "typekin-macros",
+ "typekin-macro",
  "typekin-proof",
 ]
 
 [[package]]
-name = "typekin-examples"
+name = "typekin-example"
 version = "0.18.0"
 dependencies = [
  "typekin",
@@ -152,7 +152,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "typekin-macros"
+name = "typekin-macro"
 version = "0.18.0"
 dependencies = [
  "proc-macro2",

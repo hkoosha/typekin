@@ -3,9 +3,9 @@
 - Status: Accepted (implemented); the 2026-12-17 revision (the owner published in the `TextDomain`): Accepted (not yet
   implemented)
 - Date: 2026-12-02 (revised 2026-12-12; 2026-12-17: the owner tag published in the `TextDomain` through `TextKin`)
-- Related: `typekin-macros/src/text/owner.rs` (`TextOwner`, `OwnerRow`, `allows`), `typekin-macros/src/text/maker.rs`
-  (`TextMaker::check_owner`, `make_owner_into`, `typekin_owner_checks`), `typekin-macros/examples/my_text.rs`,
-  `typekin-macros/src/ztests/e2e/test_text_owners.rs`, `typekin-macros/src/ztests/e2e/fx_text_owners.rs`; ADR 0010, ADR
+- Related: `typekin-macro/src/text/owner.rs` (`TextOwner`, `OwnerRow`, `allows`), `typekin-macro/src/text/maker.rs`
+  (`TextMaker::check_owner`, `make_owner_into`, `typekin_owner_checks`), `typekin-macro/examples/my_text.rs`,
+  `typekin-macro/src/ztests/e2e/test_text_owners.rs`, `typekin-macro/src/ztests/e2e/fx_text_owners.rs`; ADR 0010, ADR
   0018, ADR 0022, ADR 0024, ADR 0025, ADR 0030, ADR 0033, ADR 0034, ADR 0037, ADR 0038, ADR 0041
 
 ## Context

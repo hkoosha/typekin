@@ -2,17 +2,17 @@
 
 - Status: Accepted
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: overlays set the primitive's capabilities as layers)
-- Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend`, `Capability`, `CapabilityPolicy`, `Protocol`,
+- Related: `typekin-macro/src/zmachinery/zz_friend.rs` (`Friend`, `Capability`, `CapabilityPolicy`, `Protocol`,
   `Protocol::provides`, `Construction`, `Reporting`, `TryMakeWith`, `custom_make`, `custom_try_make`, `emit_protocol`,
-  `assert_copy`), `xscript/shared_bench/bench.py`, `typekin-macros/src/integral/friend.rs` (`BUILTIN_RULES`,
+  `assert_copy`), `xscript/shared_bench/bench.py`, `typekin-macro/src/integral/friend.rs` (`BUILTIN_RULES`,
   `fix_friendship`, `add_safe_cast_make_friends`, `protocol_capabilities`, `protocol_trait_used`, `own_friendship`,
-  `protocol_friend`, `friend_constructors`), `typekin-macros/src/integral/overlay.rs` (`OverlaySpec::primitive`),
-  `typekin-macros/src/integral/cfg.rs` (`Cfg::primitive`, `Cfg::without_of`), `typekin-macros/src/integral/items.rs`
-  (`make_fn_conv_of`, `fn_conv_try_of`, `make_try_make_friend`), `typekin-macros/src/packed.rs` (`integral_cfg`),
-  `typekin-macros/src/friendship.rs` (`FriendsName`, `Scope`, `emit_constructor`, `emit_friendship`),
-  `typekin-macros/src/text/maker.rs` (`make_friendship`), `typekin-macros/examples/my_friend.rs`,
-  `typekin-macros/examples/my_friendship.rs`, `typekin-macros/examples/my_friendships.rs`,
-  `typekin-macros/src/ztests/unit/t_friendship.rs`, `typekin-macros/src/ztests/e2e/test_friendship.rs`, PHILOSOPHY.md
+  `protocol_friend`, `friend_constructors`), `typekin-macro/src/integral/overlay.rs` (`OverlaySpec::primitive`),
+  `typekin-macro/src/integral/cfg.rs` (`Cfg::primitive`, `Cfg::without_of`), `typekin-macro/src/integral/items.rs`
+  (`make_fn_conv_of`, `fn_conv_try_of`, `make_try_make_friend`), `typekin-macro/src/packed.rs` (`integral_cfg`),
+  `typekin-macro/src/friendship.rs` (`FriendsName`, `Scope`, `emit_constructor`, `emit_friendship`),
+  `typekin-macro/src/text/maker.rs` (`make_friendship`), `typekin-macro/examples/my_friend.rs`,
+  `typekin-macro/examples/my_friendship.rs`, `typekin-macro/examples/my_friendships.rs`,
+  `typekin-macro/src/ztests/unit/t_friendship.rs`, `typekin-macro/src/ztests/e2e/test_friendship.rs`, PHILOSOPHY.md
   "Friendship Is an Infallible Contract"; ADR 0001, ADR 0003, ADR 0004, ADR 0007, ADR 0008, ADR 0010, ADR 0012, ADR
   0013, ADR 0014, ADR 0018, ADR 0019, ADR 0020, ADR 0022, ADR 0025, ADR 0026, ADR 0027, ADR 0028, ADR 0029, ADR 0030,
   ADR 0038, ADR 0040

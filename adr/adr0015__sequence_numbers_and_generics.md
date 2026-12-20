@@ -2,10 +2,10 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-10)
-- Related: `typekin-macros/src/integral/items.rs` (`make_precedes`), `typekin-macros/src/integral/overlay.rs`
-  (`circular`, `delta`, `point` rows of `OVERLAYS`), `typekin-macros/src/integral/maker.rs` (`phantom_for`,
-  `const_marker`), `typekin-macros/examples/my_tcp.rs`, `typekin-macros/examples/my_sequence.rs`,
-  `typekin-macros/src/ztests/e2e/test_integral_generic.rs`; ADR 0010, ADR 0012, ADR 0014, ADR 0019, ADR 0020, ADR 0024,
+- Related: `typekin-macro/src/integral/items.rs` (`make_precedes`), `typekin-macro/src/integral/overlay.rs`
+  (`circular`, `delta`, `point` rows of `OVERLAYS`), `typekin-macro/src/integral/maker.rs` (`phantom_for`,
+  `const_marker`), `typekin-macro/examples/my_tcp.rs`, `typekin-macro/examples/my_sequence.rs`,
+  `typekin-macro/src/ztests/e2e/test_integral_generic.rs`; ADR 0010, ADR 0012, ADR 0014, ADR 0019, ADR 0020, ADR 0024,
   ADR 0038
 
 ## Context

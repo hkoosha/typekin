@@ -4,15 +4,15 @@
   friends): Accepted (implemented)
 - Date: 2026-11-28 (revised 2026-12-10; 2026-12-14: implied checks skipped only for vouched sources; 2026-12-17: sources
   read through the `typekin-proof` traits, trust from the domain, float `typekin` friends)
-- Related: `typekin-macros/src/zmachinery/zz_friend.rs` (`Friend::typekin`, `Friend::via`, `Friend::domain_source`,
+- Related: `typekin-macro/src/zmachinery/zz_friend.rs` (`Friend::typekin`, `Friend::via`, `Friend::domain_source`,
   `parse_typekin_marker`, `parse_via`, `check_typekin`, `check_via`, `CapabilityPolicy::typekin`,
-  `CapabilityPolicy::via`, `TryMakeWith::Own`), `typekin-macros/src/integral/within.rs` (`check_typekin_targets`,
+  `CapabilityPolicy::via`, `TryMakeWith::Own`), `typekin-macro/src/integral/within.rs` (`check_typekin_targets`,
   `make_typekin_friends`, `typekin_implied`, `typekin_constructor`, `typekin_doc`, `within_conversion`, `within_doc`),
-  `typekin-macros/src/integral/friend.rs` (`protocol_friend`, `friend_constructors`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`Validation`), `typekin-macros/src/text/maker.rs` (`typekin_implied`,
-  `typekin_implied_declared`, `typekin_owner_checks`), `typekin-macros/examples/my_within.rs`,
-  `typekin-macros/src/ztests/e2e/fx_within.rs`, `typekin-macros/src/ztests/e2e/test_within.rs`,
-  `typekin-macros/src/ztests/unit/t_integral_within.rs`, `typekin-macros/src/ztests/e2e/fx_compile_fail.rs`,
+  `typekin-macro/src/integral/friend.rs` (`protocol_friend`, `friend_constructors`),
+  `typekin-macro/src/zmachinery/zz_lib.rs` (`Validation`), `typekin-macro/src/text/maker.rs` (`typekin_implied`,
+  `typekin_implied_declared`, `typekin_owner_checks`), `typekin-macro/examples/my_within.rs`,
+  `typekin-macro/src/ztests/e2e/fx_within.rs`, `typekin-macro/src/ztests/e2e/test_within.rs`,
+  `typekin-macro/src/ztests/unit/t_integral_within.rs`, `typekin-macro/src/ztests/e2e/fx_compile_fail.rs`,
   PHILOSOPHY.md "Friendship Is an Infallible Contract"; ADR 0003, ADR 0004, ADR 0006, ADR 0008, ADR 0011, ADR 0012, ADR
   0018, ADR 0024, ADR 0026, ADR 0027, ADR 0028, ADR 0030, ADR 0031, ADR 0032, ADR 0033, ADR 0040, ADR 0041
 

@@ -4,15 +4,15 @@
   `Clone` always typekin's): Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `external` flag on by default, ADR 0041; overlays' settings instead of
   preset flags; the integral and float `copy` and `clone` flags removed, ADR 0019)
-- Related: `typekin-macros/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagSettings::parse`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`Form`, `check_attributes`, `ItemAttr`, `take_derive`, `derive_attr`,
-  `repr_transparent`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::ROWS`, `INT_ONLY_FLAGS`,
-  `FALLIBLE_CONVERSIONS`, `NOMINAL_OFF`), `typekin-macros/src/integral/maker.rs` (`ITEM_ATTRS`),
-  `typekin-macros/src/integral/forward.rs` (`make_forwards`), `typekin-macros/src/integral/impls.rs`
-  (`operator_checked_forms`, `make_cast_impls`), `typekin-macros/src/integral/items.rs` (`makes_raw`),
-  `typekin-macros/src/integral/friend.rs` (`protocol_trait_used`), `typekin-macros/src/integral/cfg.rs`
-  (`Cfg::deny_flags`, `Cfg::check_denied`), `typekin-macros/src/text/maker.rs` (`make_forwards`, `ITEM_ATTRS`),
-  `typekin-macros/src/bitflag.rs` (`ITEM_ATTRS`), `typekin-macros/src/zmachinery/zz_forward.rs` (the `CORE_*` tables,
+- Related: `typekin-macro/src/zmachinery/zz_flags.rs` (`Flag`, `Flag::of`, `FlagRow`, `FlagSettings::parse`),
+  `typekin-macro/src/zmachinery/zz_lib.rs` (`Form`, `check_attributes`, `ItemAttr`, `take_derive`, `derive_attr`,
+  `repr_transparent`), `typekin-macro/src/integral/flags.rs` (`IntegralFlag::ROWS`, `INT_ONLY_FLAGS`,
+  `FALLIBLE_CONVERSIONS`, `NOMINAL_OFF`), `typekin-macro/src/integral/maker.rs` (`ITEM_ATTRS`),
+  `typekin-macro/src/integral/forward.rs` (`make_forwards`), `typekin-macro/src/integral/impls.rs`
+  (`operator_checked_forms`, `make_cast_impls`), `typekin-macro/src/integral/items.rs` (`makes_raw`),
+  `typekin-macro/src/integral/friend.rs` (`protocol_trait_used`), `typekin-macro/src/integral/cfg.rs`
+  (`Cfg::deny_flags`, `Cfg::check_denied`), `typekin-macro/src/text/maker.rs` (`make_forwards`, `ITEM_ATTRS`),
+  `typekin-macro/src/bitflag.rs` (`ITEM_ATTRS`), `typekin-macro/src/zmachinery/zz_forward.rs` (the `CORE_*` tables,
   `FLOAT_MATH`); ADR 0001, ADR 0004, ADR 0005, ADR 0013, ADR 0014, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0026, ADR
   0028, ADR 0030, ADR 0031, ADR 0034, ADR 0038, ADR 0041
 

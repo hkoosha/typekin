@@ -1,6 +1,6 @@
-diff -r a/typekin-macros/src/bitflag.rs unbundled/typekin-macros/src/bitflag.rs
---- a/typekin-macros/src/bitflag.rs
-+++ b/typekin-macros/src/bitflag.rs
+diff -r a/typekin-macro/src/bitflag.rs unbundled/typekin-macro/src/bitflag.rs
+--- a/typekin-macro/src/bitflag.rs
++++ b/typekin-macro/src/bitflag.rs
 @@ -518,7 +518,7 @@
              );
          });
@@ -10,9 +10,9 @@ diff -r a/typekin-macros/src/bitflag.rs unbundled/typekin-macros/src/bitflag.rs
          .then(|| {
              return (
                  format_ident!("{CORE_BITS_BITS}"),
-diff -r a/typekin-macros/src/integral/cfg.rs unbundled/typekin-macros/src/integral/cfg.rs
---- a/typekin-macros/src/integral/cfg.rs
-+++ b/typekin-macros/src/integral/cfg.rs
+diff -r a/typekin-macro/src/integral/cfg.rs unbundled/typekin-macro/src/integral/cfg.rs
+--- a/typekin-macro/src/integral/cfg.rs
++++ b/typekin-macro/src/integral/cfg.rs
 @@ -517,14 +517,14 @@
          return Ok(());
      }
@@ -40,9 +40,9 @@ diff -r a/typekin-macros/src/integral/cfg.rs unbundled/typekin-macros/src/integr
      }
  
      /// Whether `rt` moves the `try_into_*` conversions into the runtime's
-diff -r a/typekin-macros/src/integral/forward.rs unbundled/typekin-macros/src/integral/forward.rs
---- a/typekin-macros/src/integral/forward.rs
-+++ b/typekin-macros/src/integral/forward.rs
+diff -r a/typekin-macro/src/integral/forward.rs unbundled/typekin-macro/src/integral/forward.rs
+--- a/typekin-macro/src/integral/forward.rs
++++ b/typekin-macro/src/integral/forward.rs
 @@ -20,12 +20,7 @@
      IntegralName,
  };
@@ -188,9 +188,9 @@ diff -r a/typekin-macros/src/integral/forward.rs unbundled/typekin-macros/src/in
              .map(|(flag, _)| flag)
              .chain([
                  IntegralFlag::Sum,
-diff -r a/typekin-macros/src/integral/friend.rs unbundled/typekin-macros/src/integral/friend.rs
---- a/typekin-macros/src/integral/friend.rs
-+++ b/typekin-macros/src/integral/friend.rs
+diff -r a/typekin-macro/src/integral/friend.rs unbundled/typekin-macro/src/integral/friend.rs
+--- a/typekin-macro/src/integral/friend.rs
++++ b/typekin-macro/src/integral/friend.rs
 @@ -40,7 +40,6 @@
      Slot,
  };
@@ -295,9 +295,9 @@ diff -r a/typekin-macros/src/integral/friend.rs unbundled/typekin-macros/src/int
      }
  
      /// The runtime's `Produce` of the root's `produce`: `Validated`,
-diff -r a/typekin-macros/src/integral/impls.rs unbundled/typekin-macros/src/integral/impls.rs
---- a/typekin-macros/src/integral/impls.rs
-+++ b/typekin-macros/src/integral/impls.rs
+diff -r a/typekin-macro/src/integral/impls.rs unbundled/typekin-macro/src/integral/impls.rs
+--- a/typekin-macro/src/integral/impls.rs
++++ b/typekin-macro/src/integral/impls.rs
 @@ -33,7 +33,6 @@
      Conversions,
      DomainConsts,
@@ -435,9 +435,9 @@ diff -r a/typekin-macros/src/integral/impls.rs unbundled/typekin-macros/src/inte
      }
  
      /// The checked form, named `name`, of a unary operator or a shift by a
-diff -r a/typekin-macros/src/integral/items.rs unbundled/typekin-macros/src/integral/items.rs
---- a/typekin-macros/src/integral/items.rs
-+++ b/typekin-macros/src/integral/items.rs
+diff -r a/typekin-macro/src/integral/items.rs unbundled/typekin-macro/src/integral/items.rs
+--- a/typekin-macro/src/integral/items.rs
++++ b/typekin-macro/src/integral/items.rs
 @@ -400,7 +400,7 @@
  
      /// `try_map`, and `map` where an invalid mapped value may panic: `map`
@@ -447,9 +447,9 @@ diff -r a/typekin-macros/src/integral/items.rs unbundled/typekin-macros/src/inte
      pub(crate) fn make_map(&self) -> TokenStream {
          if !self.ctx.cfg.flags.has(IntegralFlag::Map) {
              return TokenStream::new();
-diff -r a/typekin-macros/src/integral/maker.rs unbundled/typekin-macros/src/integral/maker.rs
---- a/typekin-macros/src/integral/maker.rs
-+++ b/typekin-macros/src/integral/maker.rs
+diff -r a/typekin-macro/src/integral/maker.rs unbundled/typekin-macro/src/integral/maker.rs
+--- a/typekin-macro/src/integral/maker.rs
++++ b/typekin-macro/src/integral/maker.rs
 @@ -1685,8 +1685,11 @@
              self.make_iterator_folds(),
              self.make_rt(),
@@ -462,9 +462,9 @@ diff -r a/typekin-macros/src/integral/maker.rs unbundled/typekin-macros/src/inte
          ]
          .into_iter()
          .collect();
-diff -r a/typekin-macros/src/zmachinery/rt/render/ops.rs unbundled/typekin-macros/src/zmachinery/rt/render/ops.rs
---- a/typekin-macros/src/zmachinery/rt/render/ops.rs
-+++ b/typekin-macros/src/zmachinery/rt/render/ops.rs
+diff -r a/typekin-macro/src/zmachinery/rt/render/ops.rs unbundled/typekin-macro/src/zmachinery/rt/render/ops.rs
+--- a/typekin-macro/src/zmachinery/rt/render/ops.rs
++++ b/typekin-macro/src/zmachinery/rt/render/ops.rs
 @@ -26,7 +26,6 @@
      Variant,
      doc,
@@ -595,9 +595,9 @@ diff -r a/typekin-macros/src/zmachinery/rt/render/ops.rs unbundled/typekin-macro
                  P: Builtin<W, W::Raw> + #parent,
              {}
          };
-diff -r a/typekin-macros/src/zmachinery/rt/render/wrap.rs unbundled/typekin-macros/src/zmachinery/rt/render/wrap.rs
---- a/typekin-macros/src/zmachinery/rt/render/wrap.rs
-+++ b/typekin-macros/src/zmachinery/rt/render/wrap.rs
+diff -r a/typekin-macro/src/zmachinery/rt/render/wrap.rs unbundled/typekin-macro/src/zmachinery/rt/render/wrap.rs
+--- a/typekin-macro/src/zmachinery/rt/render/wrap.rs
++++ b/typekin-macro/src/zmachinery/rt/render/wrap.rs
 @@ -18,18 +18,14 @@
      primitive_suffix,
  };
@@ -700,9 +700,9 @@ diff -r a/typekin-macros/src/zmachinery/rt/render/wrap.rs unbundled/typekin-macr
  
          #counter
  
-diff -r a/typekin-macros/src/zmachinery/rt/rows.rs unbundled/typekin-macros/src/zmachinery/rt/rows.rs
---- a/typekin-macros/src/zmachinery/rt/rows.rs
-+++ b/typekin-macros/src/zmachinery/rt/rows.rs
+diff -r a/typekin-macro/src/zmachinery/rt/rows.rs unbundled/typekin-macro/src/zmachinery/rt/rows.rs
+--- a/typekin-macro/src/zmachinery/rt/rows.rs
++++ b/typekin-macro/src/zmachinery/rt/rows.rs
 @@ -6,8 +6,6 @@
  //! primitive's. The generator writes both from this table; the integral
  //! emitter reads which wrapper trait holds a row.
@@ -911,9 +911,9 @@ diff -r a/typekin-macros/src/zmachinery/rt/rows.rs unbundled/typekin-macros/src/
  impl RowTrait {
      /// Whether `row` of `table` is a method of this trait in the runtime's
      /// `nightly` module or its stable one: a table one of its wrapper traits
-diff -r a/typekin-macros/src/zmachinery/zz_friend.rs unbundled/typekin-macros/src/zmachinery/zz_friend.rs
---- a/typekin-macros/src/zmachinery/zz_friend.rs
-+++ b/typekin-macros/src/zmachinery/zz_friend.rs
+diff -r a/typekin-macro/src/zmachinery/zz_friend.rs unbundled/typekin-macro/src/zmachinery/zz_friend.rs
+--- a/typekin-macro/src/zmachinery/zz_friend.rs
++++ b/typekin-macro/src/zmachinery/zz_friend.rs
 @@ -946,7 +946,8 @@
          return quote! { pub struct #token; };
      }

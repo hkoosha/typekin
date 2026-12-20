@@ -3,7 +3,7 @@
 //! Import `typekin::prelude::*` for domain traits and facet methods.
 //! The default `facet` feature enables shared traits. For a dependency
 //! with `default-features = false`, use `without = external` on each declaration.
-//! The macros come from `typekin-macros`; with the `facet` feature,
+//! The macros come from `typekin-macro`; with the `facet` feature,
 // `facet` exists only with the feature, so only then is it a link.
 #![cfg_attr(feature = "facet", doc = "[`facet`]")]
 #![cfg_attr(not(feature = "facet"), doc = "`facet`")]

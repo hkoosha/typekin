@@ -2,14 +2,14 @@
 
 - Status: Accepted
 - Date: 2026-11-04 (revised 2026-12-14; 2026-12-15: slot plans, placement, `Constructor`)
-- Related: `typekin-macros/src/zmachinery/zz_values.rs` (`OpSpec`, `OPS`), `typekin-macros/src/integral/overlay.rs`
-  (`RhsKind`, `Slot`), `typekin-macros/src/integral/cfg.rs` (`settle_slots`, `Level::slot`, `translate`,
-  `settle_panic_at`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Assign`, `IntegralFlag::of_op`),
-  `typekin-macros/src/integral/compute.rs` (`Maker::compute`, `Body`), `typekin-macros/src/integral/maker.rs`
-  (`Maker::construction`), `typekin-macros/src/integral/conv.rs` (`Produce`), `typekin-macros/src/integral/friend.rs`
+- Related: `typekin-macro/src/zmachinery/zz_values.rs` (`OpSpec`, `OPS`), `typekin-macro/src/integral/overlay.rs`
+  (`RhsKind`, `Slot`), `typekin-macro/src/integral/cfg.rs` (`settle_slots`, `Level::slot`, `translate`,
+  `settle_panic_at`), `typekin-macro/src/integral/flags.rs` (`IntegralFlag::Assign`, `IntegralFlag::of_op`),
+  `typekin-macro/src/integral/compute.rs` (`Maker::compute`, `Body`), `typekin-macro/src/integral/maker.rs`
+  (`Maker::construction`), `typekin-macro/src/integral/conv.rs` (`Produce`), `typekin-macro/src/integral/friend.rs`
   (`rhs_impl`, `rhs_forwards`, `facet_operand_sets`, `facet_slot_group`, `slot_dispatches`),
-  `typekin-macros/src/integral/impls.rs` (`make_operator`, `impl_rel_friends`), `typekin-macros/examples/my_tcp.rs`,
-  `typekin-macros/src/ztests/e2e/test_integral_generic.rs` (`caller_operators`), `xscript/rhs_bench/bench.py`,
+  `typekin-macro/src/integral/impls.rs` (`make_operator`, `impl_rel_friends`), `typekin-macro/examples/my_tcp.rs`,
+  `typekin-macro/src/ztests/e2e/test_integral_generic.rs` (`caller_operators`), `xscript/rhs_bench/bench.py`,
   `xscript/macro_cost_bench/bench.py`; ADR 0001, ADR 0005, ADR 0007, ADR 0008, ADR 0009, ADR 0012, ADR 0013, ADR 0014,
   ADR 0015, ADR 0018, ADR 0019, ADR 0021, ADR 0024, ADR 0028, ADR 0038
 
@@ -254,7 +254,7 @@ Every generated operation passes through five stages, each with one owner:
 ### Addition on each backend
 
 The record of `+`, `+=`, and `checked_add` the slot plan was cut over against (2026-12-15), read from rustc's expansion
-of these declarations and pinned by `typekin-macros/src/ztests/e2e/test_facet_paired.rs`, which compares the results and
+of these declarations and pinned by `typekin-macro/src/ztests/e2e/test_facet_paired.rs`, which compares the results and
 errors of the inline and `facet` twins. `Bonus` is `domain = ..=10`; the `facet` twin of each type adds `with = external`.
 
 - `domain = ..=100, friend = _(Bonus) -> Math`. Inline: `Add<Total>`, `Add<Bonus>`, and `Add<u8>`, output `Total`, a

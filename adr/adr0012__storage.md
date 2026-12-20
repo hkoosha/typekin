@@ -2,12 +2,12 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-12; 2026-12-17: the `unsafe_code` default per crate)
-- Related: `typekin-macros/src/integral/storage.rs` (`storage_plan`, `StoragePlan`, `Base`, `Niche`,
+- Related: `typekin-macro/src/integral/storage.rs` (`storage_plan`, `StoragePlan`, `Base`, `Niche`,
   `settle_enum_storage`, `settle_narrow_storage`, `narrow_enum_hull`, `settle_niche_storage`, `niche_code`,
-  `settle_pattern_storage`, `owns_field`, `settle_as_ref`, `deny_storage_as_ref`), `typekin-macros/src/integral/cfg.rs`
-  (`Storage`, `NonZeroPolicy`), `typekin-macros/src/integral/flags.rs` (`IntegralFlag::Nightly`),
-  `typekin-macros/src/zmachinery/zz_lib.rs` (`Validation::construct_stored`), `typekin-macros/examples/my_storage.rs`,
-  `typekin-macros/src/ztests/e2e/test_storage_asm.rs`, `xscript/storage_asm/compare.py`; ADR 0001, ADR 0002, ADR 0003,
+  `settle_pattern_storage`, `owns_field`, `settle_as_ref`, `deny_storage_as_ref`), `typekin-macro/src/integral/cfg.rs`
+  (`Storage`, `NonZeroPolicy`), `typekin-macro/src/integral/flags.rs` (`IntegralFlag::Nightly`),
+  `typekin-macro/src/zmachinery/zz_lib.rs` (`Validation::construct_stored`), `typekin-macro/examples/my_storage.rs`,
+  `typekin-macro/src/ztests/e2e/test_storage_asm.rs`, `xscript/storage_asm/compare.py`; ADR 0001, ADR 0002, ADR 0003,
   ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0014, ADR 0018, ADR 0019, ADR 0028, ADR
   0029, ADR 0039, ADR 0040
 

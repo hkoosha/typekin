@@ -53,7 +53,7 @@ def main() -> int:
             "test",
             "--locked",
             "-p",
-            "typekin-macros",
+            "typekin-macro",
             "--test",
             "e2e",
             "--",

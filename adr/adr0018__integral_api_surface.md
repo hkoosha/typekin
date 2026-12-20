@@ -2,14 +2,14 @@
 
 - Status: Accepted (implemented)
 - Date: 2026-11-04 (revised 2026-12-14)
-- Related: `typekin-macros/src/integral/items.rs` (`make_fn_make`, `makes_raw`, `make_fn_make_try`, `make_map`,
+- Related: `typekin-macro/src/integral/items.rs` (`make_fn_make`, `makes_raw`, `make_fn_make_try`, `make_map`,
   `make_fn_raw`, `make_fn_conv_into`, `make_fn_conv_try_into_lossless`, `make_fn_conv_try_into_lossy`,
-  `ekran_bit_access_items`), `typekin-macros/src/integral/impls.rs` (`make_from_str`, `make_cast_impls`,
-  `make_default`), `typekin-macros/src/integral/forward.rs`, `typekin-macros/src/zmachinery/zz_forward.rs` (`CORE_BITS`,
+  `ekran_bit_access_items`), `typekin-macro/src/integral/impls.rs` (`make_from_str`, `make_cast_impls`,
+  `make_default`), `typekin-macro/src/integral/forward.rs`, `typekin-macro/src/zmachinery/zz_forward.rs` (`CORE_BITS`,
   `CORE_BYTES`, `CORE_MATH`, `CORE_WRAPPING`, `CORE_SATURATING`, `CORE_OVERFLOWING`, `CORE_STRICT`, `CORE_ASCII`),
-  `typekin-macros/src/integral/cast.rs`, `typekin-macros/src/integral/maker.rs` (`Maker::held`),
-  `typekin-macros/src/integral/flags.rs` (`IntegralFlag`, `FALLIBLE_CONVERSIONS`, `IntegralName::RawFn`),
-  `typekin-macros/src/integral/cfg.rs` (`settle_default`), `typekin-macros/src/text/cfg.rs` (`TextName::RawFn`),
+  `typekin-macro/src/integral/cast.rs`, `typekin-macro/src/integral/maker.rs` (`Maker::held`),
+  `typekin-macro/src/integral/flags.rs` (`IntegralFlag`, `FALLIBLE_CONVERSIONS`, `IntegralName::RawFn`),
+  `typekin-macro/src/integral/cfg.rs` (`settle_default`), `typekin-macro/src/text/cfg.rs` (`TextName::RawFn`),
   README.md "The Catch", PHILOSOPHY.md "Panic and Fallibility Are Different Contracts"; ADR 0002, ADR 0003, ADR 0004,
   ADR 0005, ADR 0006, ADR 0007, ADR 0008, ADR 0009, ADR 0010, ADR 0011, ADR 0012, ADR 0014, ADR 0019, ADR 0020, ADR
   0021, ADR 0022, ADR 0024, ADR 0026, ADR 0028, ADR 0029, ADR 0031, ADR 0038

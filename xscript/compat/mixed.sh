@@ -15,17 +15,17 @@ trap 'rm -rf "$work"' EXIT
 other="$work/other"
 mkdir -p "$other" "$work/graph"
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
-sed -e '/^    "typekin-examples",$/d' \
+sed -e '/^    "typekin-example",$/d' \
     -e '/^    "typekin-proof",$/d' \
     -e "s/\"=\?$version\"/\"0.0.0-compat\"/g" \
     -e "s|path = \"typekin-proof\"|path = \"$root/typekin-proof\"|" \
     "$root/Cargo.toml" > "$other/Cargo.toml"
-for package in typekin typekin-macros typekin-facet; do
+for package in typekin typekin-macro typekin-facet; do
     mkdir -p "$other/$package"
     cp "$root/$package/Cargo.toml" "$other/$package/"
     ln -s "$root/$package/src" "$other/$package/src"
 done
-cp "$root/typekin-macros/build.rs" "$other/typekin-macros/"
+cp "$root/typekin-macro/build.rs" "$other/typekin-macro/"
 cd "$work/graph"
 
 library() {
