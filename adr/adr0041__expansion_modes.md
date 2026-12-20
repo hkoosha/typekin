@@ -4,45 +4,41 @@
 
 ## Context
 
-Sharing behavior through facet traits (ADR 0038) reduces how much Rust each declaration asks the compiler to check. But
-a compiler that supports an inherent `const fn` need not support the equivalent trait call. A library may also need
-wrappers without the facet dependency while exchanging values and proofs with libraries that use it. Neither the build
-machine nor Cargo's feature resolution should choose a declaration's expansion strategy.
+Sharing behavior through facet traits (ADR 0038) reduces repeated type checking. A compiler that supports an inherent
+`const fn` may not support the equivalent trait call. Libraries that omit the facet dependency also need to exchange
+values and proofs with libraries that use it. The expansion strategy must be independent of the build machine and Cargo
+feature resolution.
 
 ## Decision
 
 Use shared traits by default. Placement depends on whether the declaration uses external implementations and which
-constant calls its selected compiler baseline permits (ADR 0010). A new stable milestone is not a new expansion mode.
+constant calls its selected compiler baseline permits (ADR 0010). All stable milestones use the same placement rules.
 
-| Mode           | Selection                         | Placement rule                                          |
-| -------------- | --------------------------------- | ------------------------------------------------------- |
-| Facet, stable  | Facets unless `konst = nightly`   | Share where the selected level loses no constant calls. |
-| Facet, nightly | Facets and `konst = nightly`      | Allow unstable const traits for sharing.                |
-| Inline         | `without = external` at any level | Generate behavior without `typekin-facet`.              |
+| Mode           | Selection                         | Placement rule                                |
+| -------------- | --------------------------------- | --------------------------------------------- |
+| Facet, stable  | Facets unless `konst = nightly`   | Preserve the constant calls available inline. |
+| Facet, nightly | Facets and `konst = nightly`      | Allow unstable const traits for sharing.      |
+| Inline         | `without = external` at any level | Generate behavior without `typekin-facet`.    |
 
-The stable facet mode covers the default, every stable milestone, `read` and `none`. Keep an operation inherent when its
-constant use would otherwise be lost. A newer baseline may permit a constant trait call without imposing that
-requirement on declarations targeting older compilers. Opting into unstable facilities with `with = nightly` does not
-select nightly constness. Where the wrapper's semantics require a specific implementation, keep it specific regardless
-of mode.
+The stable facet mode covers the default, `none` and all stable levels. Keep an operation inherent when its constant use
+would otherwise be lost. A newer Rust version may permit a constant trait call without imposing that requirement on
+declarations targeting older compilers. Opting into unstable facilities with `with = nightly` does not select nightly
+constness. Where the wrapper's semantics require a specific implementation, keep it specific regardless of mode.
 
-**Cargo features provide dependencies, not policy.** The facade enables `facet` by default. Nightly facet declarations
-need `facet_nightly`. A crate with only inline declarations can disable default features. A missing dependency is a
-build error, not permission to silently choose a different expansion. Conversely, another crate enabling a feature
-cannot switch an inline declaration to shared behavior.
+**Dependency selection.** The facade enables `facet` by default. Nightly facet declarations require `facet_nightly`. A
+crate with only inline declarations can disable default features. Missing dependencies cause a build error. Enabling a
+feature elsewhere in the dependency graph cannot change the expansion mode of a declaration.
 
-**Proofs cross modes.** All three use `typekin::proof` to publish domains and evaluate proof obligations (ADR 0026). A
-target need not know how its source implements its methods. The choice of expansion mode grants no additional trust in a
-source and removes no validation requirement.
+**Proof interoperability.** All three modes use `typekin::proof` to publish domains and evaluate proof obligations (ADR
+0026). The target uses the same trust and validation rules regardless of the source's expansion mode.
 
 ## Evidence
 
-The compile-cost comparison (gate M) uses `xscript/macro_cost_bench.py` and `xscript/facet_bench.py` to compare explicit
-inline and facet declarations with dependencies warm and incremental compilation disabled. With stable constant methods
-retained, the facet form reduced expansion size, expansion time and check time in all nine measured workloads. For 100
-integer declarations, the best of three checks took 1.79 seconds inline and 1.26 seconds with facets. For 100 text
-declarations the difference was only 0.03 seconds. These measurements support a default, not a speed guarantee for an
-individual crate. Runtime cost is a separate question (ADR 0040).
+The gate M comparison used `xscript/macro_cost_bench.py` and `xscript/facet_bench.py` with dependencies warm and
+incremental compilation disabled. With stable constant methods retained, the facet form had smaller expansions and lower
+expansion and check times in all nine measured workloads. For 100 integer declarations, the best of three checks took
+1.79 seconds inline and 1.26 seconds with facets. For 100 text declarations the difference was 0.03 seconds. The results
+vary by workload and do not establish runtime cost (ADR 0040).
 
 ## Rejected alternatives
 

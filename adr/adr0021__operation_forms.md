@@ -4,9 +4,9 @@
 
 ## Context
 
-A caller may expect one addition to fail and regard every other failure as a bug. Choosing a different error policy for
-the entire wrapper should not be necessary to test that one sum. Primitive checked arithmetic also misses failures
-specific to a wrapper: a representable result can lie outside its domain.
+Callers may need to handle failure for a single operation without changing the error policy of the entire wrapper.
+Primitive checked arithmetic covers arithmetic failures but can return a representable result outside the wrapper's
+domain.
 
 ## Decision
 
@@ -23,13 +23,12 @@ if the regular operation wraps or saturates. A `produce` conversion applies only
 
 The `checked` overlay governs regular forms (ADR 0008), not the meaning of `checked_*`. For example, with a domain of
 `1..=100`, the sum of 90 and 20 fits in `u8` but fails validation. `checked_add` gives `None` whether `+` panics on that
-failure or reports the rejected 110 in a `Result`. It never returns `Option<Result<Wrapper, Error>>` merely because the
-overlay is present.
+failure or reports the rejected 110 in a `Result`. The overlay does not introduce a nested `Result` inside the `Option`.
 
 Select checked operator methods for enabled operators that can fail for some admitted operand, including primitive
-panics and validation. Decide this **before** optional proofs. A method covers the operator's generated operands and
-follows its constness. `with = checked_all` includes otherwise infallible eligible methods, not missing operators.
-Assignments have no checked twin: check the calculation before replacing the value.
+panics and validation. Determine availability before applying optional proofs. A method covers the operator's generated
+operands and follows its constness. `with = checked_all` includes otherwise infallible eligible methods, not missing
+operators. Assignments have no checked twin: check the calculation before replacing the value.
 
 A named primitive method's checked counterpart belongs to the same method group (ADR 0022). Prefer core's own spelling
 and semantics, extended to validation. Where a value-producing integer method lacks a primitive counterpart, a checked
@@ -40,8 +39,8 @@ group.
 
 ## Rejected alternatives
 
-- **Change the regular return type whenever a proof succeeds.** A proof-budget change would break callers. Proofs remove
-  work, not the need for a stable signature.
+- **Change the regular return type whenever a proof succeeds.** This would make the signature depend on the proof
+  budget. The same expression could require different error handling after a change to that budget.
 - **Add `try_add` or an inherent `add` beside `Add`.** The first duplicates core's checked vocabulary; the second wins
   method lookup and can make `a.add(b)` disagree with `a + b`. Reserve `try_` for construction and conversion.
 - **Offer checked arithmetic only for `Self`.** A caller using a friend operand would have to reproduce the friend
@@ -52,6 +51,6 @@ group.
 
 ## Consequences
 
-A checked method deliberately erases the cause of failure. Use the reporting overlay when that distinction matters.
-Disabling primitive method groups does not remove checked operator methods. Shared trait methods require the trait in
-scope, for example through `typekin::prelude::*`; operator syntax does not.
+The checked method returns `None` for both arithmetic failure and validation failure. The reporting overlay
+distinguishes these cases. Disabling primitive method groups does not remove checked operator methods. Shared trait
+methods require the trait in scope, for example through `typekin::prelude::*`; operator syntax does not.

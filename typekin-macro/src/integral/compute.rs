@@ -165,7 +165,7 @@ impl Maker {
         if !cfg.facet_counter()
             || (site == Site::Inherent
                 && !cfg.const_facet()
-                && cfg.konst_validating(&[Konsts::Value]))
+                && cfg.konst_for(&[Konsts::Value]))
         {
             return Placement::Inline;
         }

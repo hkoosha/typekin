@@ -497,7 +497,7 @@ mod volume {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn make(value: u8) -> Option<Volume> {
+            pub(self) fn make(value: u8) -> Option<Volume> {
                 if (value >= 1) & (value <= 100) {
                     if let Some(value) = VolumeStorage::store(value) {
                         return Some(Volume(value));
@@ -1529,7 +1529,7 @@ mod balance {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub(self) const fn make(value: i16) -> Option<Balance> {
+            pub(self) fn make(value: i16) -> Option<Balance> {
                 if (value >= -50) & (value <= 50) {
                     if let Some(value) = BalanceStorage::store(value) {
                         return Some(Balance(value));

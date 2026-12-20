@@ -1,21 +1,21 @@
-# ADR 0040: Verify zero-cost claims against machine code
+# ADR 0040: Assembly verification of wrapper overhead
 
 - Status: Accepted
 
 ## Context
 
-A transparent representation guarantees layout, not the elimination of a call, branch or repeated validation. A compiler
-can inline an entire chain of methods and still produce worse code. Conversely, a check required by the wrapper's
-contract is not overhead introduced by the abstraction.
+A transparent representation guarantees layout. Inlining can remove method calls while retaining branches or repeated
+validation. Measuring wrapper overhead requires a reference implementation that performs the checks required by the same
+contract.
 
 ## Decision
 
-For each erasure claim, compare a pair of functions with matching interfaces: the generated operation and the best
-correct handwritten equivalent on the primitive. Both must implement the same contract. Compare a proven conversion with
-the bare conversion, for example, but an unproven one with code that checks its result. Test storage assumptions
-separately from what safe code alone can achieve (ADR 0011, ADR 0012).
+For each erasure claim, compare two functions with matching interfaces: the generated operation and the most efficient
+correct handwritten equivalent on the primitive. Both must satisfy the same contract. Compare a proven conversion with
+the bare conversion and an unproven one with code that checks its result. Evaluate optimizations that rely on storage
+assumptions separately from those available in safe code alone (ADR 0011, ADR 0012).
 
-### Define the comparison before drawing the conclusion
+### Comparison criteria
 
 Compare emitted instructions by symbol under the same compiler, target and build settings. Normalize incidental
 addresses, labels, relocations and padding, not observable work. Require matching optimized code at optimization levels
@@ -23,15 +23,15 @@ addresses, labels, relocations and padding, not observable work. Require matchin
 optimization can differ (ADR 0041). Use multiple architectures; an optimization on the host is not evidence for a cross
 target.
 
-Where equivalent code differs in instruction selection or scheduling, state a narrower claim for that case and justify
-its reference. A packed constructor taking an aggregate can schedule instructions differently from a function taking
-individual arguments. A *no more instructions* comparison establishes a size bound in instructions, not byte identity or
-equal latency. Do not silently relax the general criterion.
+Where equivalent code differs in instruction selection or scheduling, state the narrower criterion for that case and
+justify its reference. For example, a packed constructor taking an aggregate can schedule instructions differently from
+a function taking individual arguments. An instruction-count comparison establishes only a bound on the number of
+instructions. It does not establish byte identity or equal latency.
 
-Measure `z` separately. Aggressive size optimization can move repeated instructions into shared functions based on
-unrelated code in the same crate. Such results are useful evidence but lie outside the general erasure guarantee.
+Measure `z` separately. Size optimization can move repeated instructions into shared functions based on unrelated code
+in the same crate. The general erasure guarantee excludes this optimization level.
 
-### Make false positives visible
+### Negative controls and isolation
 
 Require a negative control for each fixture. At optimization level `0` the comparison must detect a difference, but not
 necessarily for every pair: even unoptimized code can inline a trivial wrapper. Where appropriate, also show that a
@@ -62,6 +62,6 @@ combination warrants isolation even when the probe bodies are distinct.
 
 ## Consequences
 
-An erasure claim is bounded by its reference, configurations and controls. The full verification set carries this
-evidence (ADR 0039). A changed comparison calls for examining the generated code, the reference and the compiler's
-behavior, not assuming that a different instruction sequence is either a regression or harmless.
+An erasure claim applies to the tested reference, configurations and controls. Assembly comparisons are part of full
+verification (ADR 0039). When a comparison changes, determining its cause requires examining the generated code, the
+reference and compiler behavior.

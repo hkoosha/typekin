@@ -4,9 +4,9 @@
 
 ## Context
 
-A page header needs to occupy one integer in memory, not just on the wire. Callers need to read or replace one field
-without decoding the others, and a field update must not corrupt its neighbors. A six-bit version number should fit by
-construction, not by silently dropping the high bits of a byte.
+A page header must occupy one integer in memory and on the wire. Reading or replacing one field should not require
+decoding the others. A field update must preserve neighboring fields, and all values of a six-bit version field must be
+representable without truncation.
 
 ## Decision
 
@@ -37,38 +37,39 @@ fn main() {
 }
 ```
 
-**Use one canonical encoding.** Store the low bits of each field's raw integer and sign-extend signed fields on read. A
-boolean occupies one bit and a primitive integer its full fixed width. Unclaimed bits, such as bit 14 above, must be
-zero. Consequently raw equality and hashing agree with the fields. Serde encodes the integer, not the values struct (ADR
+**Canonical encoding.** Store the low bits of each field's raw integer and sign-extend signed fields on read. A boolean
+occupies one bit and a primitive integer its full fixed width. Unclaimed bits, such as bit 14 above, must be zero.
+Consequently raw equality and hashing agree with the fields. Serde encodes the integer, not the values struct (ADR
 0037).
 
-**Prove that each wrapper fits.** Integral wrappers, flag sets and nested records publish `IntKin::DOMAIN` (ADR 0026).
-In every expansion mode, a compile-time check uses `typekin-proof` to compare this domain with the window's signed or
-unsigned range. A window wider than the raw type would admit redundant encodings. Equal widths always fit. A narrower
-window requires an exact eight-bit membership table where available or a domain form proving containment. Reject an
-unprovable fit; admitting `64` in `Version`, for example, breaks the proof. A record publishes the conservative range
-from zero through its claimed-bit mask, sufficient to bound its width when nested, not to validate arbitrary input.
+**Field fit.** Integral wrappers, flag sets and nested records publish `IntKin::DOMAIN` (ADR 0026). In every expansion
+mode, a compile-time check uses `typekin-proof` to compare this domain with the window's signed or unsigned range. A
+window wider than the raw type would admit redundant encodings. Equal widths always fit. A narrower window requires an
+exact eight-bit membership table where available or a domain form proving containment. Reject an unprovable fit;
+admitting `64` in `Version`, for example, breaks the proof. A record publishes the conservative range from zero through
+its claimed-bit mask, sufficient to bound its width when nested, not to validate arbitrary input.
 
-**Separate fit from trust.** A safe trait implementation can misstate its domain. Only an unsafe vouch permits `make`
-and field updates to rely on the proof without release validation. For an unvouched field, mask writes to its window and
+**Trust requirements.** A safe trait implementation can misstate its domain. Only an unsafe vouch permits `make` and
+field updates to rely on the proof without release validation. For an unvouched field, mask writes to its window and
 validate the resulting record even in release builds, panicking on rejection. The record's own `unsafe_code` policy
 controls whether it vouches for its domain (U8 in ADR 0011), not whether it trusts its fields.
 
 Raw input, including deserialization, must pass the gap check and each wrapper's validation. Getters also use checked
-field construction. A six-bit read implies `Version`'s domain, so the check can disappear. An eight-bit read of a
-nonzero byte still needs a comparison and a cold failure path. Const accessors therefore require const-callable field
-checks; `konst = read` cannot separate reads from validation here (ADR 0010).
+field construction. The six-bit window satisfies `Version`'s domain, so the optimizer can eliminate that check. An
+eight-bit window alone does not establish that a nonzero byte is valid. Constant accessors require const-callable field
+checks because they construct field values. `konst = none` permits runtime access without relaxing the compile-time fit
+proof (ADR 0010).
 
-**Opt in to `NonZero` storage with `with = non_zero`.** A compile-time proof must identify a vouched field that excludes
-zero, so packing valid fields cannot produce zero. Raw construction independently rejects zero. Storage safety does not
-depend on a field proof about values that have not yet been validated.
+**Nonzero storage.** `with = non_zero` requires a compile-time proof that a vouched field excludes zero, so packing
+valid fields cannot produce zero. Raw construction independently rejects zero. Storage safety does not depend on a field
+proof about values that have not yet been validated.
 
 ## Evidence
 
-For a five-field `u32` header on x86-64, hand-written packing takes 14 instructions at both `opt-level=1` and
-`opt-level=s`. A Serde bit-packing format takes 97 and 80 respectively, counting out-of-line callees. At levels `2` and
-`3` the format inlines but still checks whether the version exceeds `63`: the serializer sees a byte, not the field's
-domain. The comparison concerns packing, not Serde's cost for sending an already packed integer.
+In an x86-64 comparison of a five-field `u32` header, hand-written packing used 14 instructions at both `opt-level=1`
+and `opt-level=s`. A Serde bit-packing format used 97 and 80 respectively, counting out-of-line callees. At levels `2`
+and `3` the format inlined but retained a check for versions above `63` because the serializer receives a byte without
+its domain. The measurement excludes the cost of serializing an already packed integer.
 
 ## Rejected alternatives
 
@@ -89,6 +90,6 @@ domain. The comparison concerns packing, not Serde's cost for sending an already
 
 ## Consequences
 
-The layout survives field reordering and domain edits that still fit. Explicit windows and compile-time proofs buy
-direct field access and integer-sized storage without a Serde dependency. Not every field check disappears, and a field
-with an opaque domain may require its full raw width.
+Explicit bit positions keep the layout independent of field order and of domain changes that still fit the assigned
+windows. Field access operates directly on the stored integer and requires no Serde dependency. A getter may retain a
+validation check, and a field with an opaque domain may require its full raw width.

@@ -867,7 +867,7 @@ impl Maker {
             self.ctx.cfg.validation.has_validation() && !body.fails,
             |view| self.checked_slot_proven(operator, slot, view),
         );
-        let result = self.checked_result(slot, &body, true, helpers);
+        let result = self.checked_result(operator, slot, &body, true, helpers);
         let FnAttrs { track_caller, .. } =
             FnAttrs::of(self.storage.write_panics(), Output::Unmarked);
         let RhsSide {
@@ -1230,7 +1230,7 @@ impl Maker {
             emit_seal,
             target_conversion,
             construction: Some(self.protocol_construction()),
-            konst: self.ctx.cfg.konst_friendship(),
+            konst: self.ctx.cfg.konst_for(&[Konsts::Friendship]),
             facet,
         });
 

@@ -4,13 +4,13 @@
 
 ## Context
 
-A channel and a percentage may represent the same quantity on different scales. Converting a channel value of `255` to
-`100` requires changing scale; keeping a percentage within bounds requires clipping. Neither is an ordinary cast.
-Handwritten formulas duplicate endpoints, can overflow before division and often disagree at ties.
+A channel and a percentage can represent the same quantity on different scales. Mapping a channel value of `255` to
+`100` requires rescaling. Restricting a percentage to its bounds requires clipping. Both operations depend on the domain
+endpoints. Rescaling also requires a rounding rule and sufficient precision to avoid intermediate overflow.
 
 ## Decision
 
-### Rescale between integer intervals
+### Rescaling between integer intervals
 
 `friend = _(Channel) -> Rescale` grants `Percent::rescale(channel)`, not `Make`. Other capabilities can coexist without
 changing their conversion. Use the source's raw value or that of a `via` intermediate (ADR 0025). For source interval
@@ -37,23 +37,23 @@ span, and rounding cannot cross either endpoint. For an unvouched wrapper source
 interval regardless of the published bound. This makes `rescale` infallible even under `checked`. Construct through
 ordinary storage with a debug assertion, not a second validation.
 
-### Clamp within one domain
+### Clamping within one domain
 
-Clamping uses the **accepted** interval, including `refine`: it promises a valid value, not a stable scale. Provide
-`make_clamped(raw)` for a declared, provably contiguous domain with linear order. Preserve members and clip other inputs
-to the nearest endpoint. This operation does not belong to nominal or circular overlays, flag sets or packed records.
-For floats require a NaN-free interval and use representable endpoints (ADR 0023). An input NaN has no nearest endpoint,
-so `make_clamped` panics and is absent on checked floats.
+Clamping uses the accepted interval, including `refine`, because its output must satisfy the constructor's validation.
+Provide `make_clamped(raw)` for a declared, provably contiguous domain with linear order. Preserve members and clip
+other inputs to the nearest endpoint. Exclude nominal and circular overlays, flag sets and packed records. For floats
+require a NaN-free interval and use representable endpoints (ADR 0023). An input NaN has no nearest endpoint, so
+`make_clamped` panics and is absent on checked floats.
 
 The integer constructor `from_f64_clamped` rounds half away from zero independently of `round`, saturates to the raw
 type and clamps. Infinities reach the endpoints; only NaN gives `None`.
 
 ## Evidence
 
-In the x86-64 rescale benchmark at optimization level 3, division in wide digits takes roughly 2–6 ns per call on wide
-inputs or outputs, versus 184–209 ns for bit-at-a-time division. On a trusted narrow map, an unconditional clamp grows
-primitive storage's 18 instructions to 21. Where storage checks the range on writes, that same clamp can instead
-eliminate a panic branch (25 instructions to 21). The proof need not impose a clamp on every map.
+In the x86-64 rescale benchmark at optimization level 3, division in wide digits took roughly 2–6 ns per call on wide
+inputs or outputs, compared with 184–209 ns for bit-at-a-time division. For a trusted narrow map with primitive storage,
+an unconditional clamp increased the instruction count from 18 to 21. With storage that checked the range on writes, the
+same clamp eliminated a panic branch and reduced the count from 25 to 21.
 
 ## Rejected alternatives
 
@@ -70,6 +70,6 @@ eliminate a panic branch (25 instructions to 21). The proof need not impose a cl
 
 ## Consequences
 
-A refinement on the source may leave part of the scale unused. Exhaustive small signed and unsigned comparisons and wide
-boundary cases matter for safety: a wrong interval or rounding proof can violate the representation invariant, not just
-produce a slightly different number.
+A source refinement may leave part of the scale unused. An incorrect interval or rounding proof can violate the target's
+representation invariant. Verification therefore includes exhaustive comparisons on small signed and unsigned types and
+boundary cases on wider types.

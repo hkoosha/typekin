@@ -1462,52 +1462,43 @@ impl Cfg {
         return self.wide.konst.enables(flags);
     }
 
-    /// `konst_for` of a function that calls the `valid` callbacks: not
-    /// `const` under `konst = read` where there are callbacks (ADR 0010).
-    pub(crate) fn konst_validating(
-        &self,
-        flags: &[Konsts],
-    ) -> bool {
-        let callbacks = !self.validation.callbacks.is_empty();
-        return self.konst_for(flags) && !self.wide.konst.read_skips(callbacks);
+    /// An unvalidated `try_make` only wraps the primitive.
+    pub(crate) fn try_make_konst(&self) -> bool {
+        return !self.validation.has_validation()
+            || self.konst_for(&[Konsts::TryMake]);
     }
 
-    /// Whether the friend protocol is `const`: every nightly group is, so
-    /// only under `konst = nightly`.
-    pub(crate) fn konst_friendship(&self) -> bool {
-        return self.wide.konst == Konst::Nightly;
-    }
-
-    /// Whether the private helpers that run validation (`or_panic` and the
-    /// arithmetic and bitwise helpers) are `const fn`.
-    ///
-    /// Constness follows the configuration only, never what validation
-    /// calls (ADR 0010): the helpers are const when a const item consumes them.
-    /// Every consumer (operators, assignments, `Step`, `of`/`make`, friend
-    /// impls) uses a non-stable konst flag, which is exactly what
-    /// `konst_friendship` tests, except `next`, which is const by the
-    /// stable `konst_value`. Without validation the helpers only construct
-    /// and stay const.
+    /// The shared constructors `or_panic` and `or_err` must support each
+    /// constant caller. Named flags and unvalidated `make` need them even
+    /// under `none`. Forwards have their own result constructors.
     pub(crate) fn helper_konst(&self) -> bool {
         return !self.validation.has_validation()
             || self.const_validation_required
-            || self.konst_friendship()
             || (self.flags.has(IntegralFlag::FnNext)
-                && self.konst_validating(&[Konsts::Value]));
+                && self.konst_for(&[Konsts::Value]))
+            || (self.flags.has(IntegralFlag::Range)
+                && self.konst_for(&[Konsts::Iterator]))
+            || (!self.without_of && self.konst_for(&[Konsts::Friendship]))
+            || OPS.iter().any(|op| {
+                self.konst_for(&op.konsts())
+                    && self
+                        .slots
+                        .of(op.op)
+                        .iter()
+                        .any(|it| it.produce.is_self())
+            });
     }
 
     /// Whether the literal macro (`zz_lit`) is generated. It evaluates
     /// `try_make` in a `const`, so it needs a const `try_make`; by default it
     /// is generated exactly when there is something to check at compile time.
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
-        let const_try_make = !self.validation.has_validation()
-            || self.konst_validating(&[Konsts::TryMake]);
+        let const_try_make = self.try_make_konst();
         return self.lit.resolve(
             self.explicit_flag(IntegralFlag::LitMacro),
             const_try_make,
-            "`lit_macro` needs a const `try_make`, which `konst = none`, and \
-            `konst = read` beside `valid` callbacks, turn off; change \
-            `konst` or add `without = lit_macro`",
+            "`lit_macro` needs a const `try_make`, which `konst = none` turns \
+            off; change `konst` or add `without = lit_macro`",
             const_try_make && self.validation.has_validation(),
         );
     }

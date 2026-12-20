@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Exercise proof identity across modes and facade versions, offline. The
-# facet libraries share a nightly-enabled facet; the inline library uses
-# a separately versioned facade and proc macro, but the same proof crate.
+# Exercise proof identity across levels, modes and facade versions, offline.
+# The facet libraries share a nightly-enabled facet without upgrading the
+# pinned level. The inline library uses a separately versioned facade and
+# proc macro, but the same proof crate.
 set -euo pipefail
 unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -45,7 +46,7 @@ EOF
 }
 
 library stable_lib "$root" 'features = ["facet_alloc"]' <<'EOF'
-#[typekin::integral(domain = 1..=1023)]
+#[typekin::integral(domain = 1..=1023, konst = stable_1_97)]
 pub struct Port(u16);
 
 #[typekin::text(len = 1..=8)]
@@ -53,6 +54,7 @@ pub struct Tag(String);
 EOF
 library nightly_lib "$root" 'features = ["facet_nightly"]' <<'EOF'
 #![feature(const_clone, const_cmp, const_convert, const_destruct, const_ops, const_trait_impl, derive_const)]
+#![feature(const_unsigned_bigint_helpers)]
 #[typekin::integral(domain = 1..=1023, konst = nightly)]
 pub struct Level(u16);
 EOF
@@ -68,16 +70,32 @@ stable_lib = { path = "../stable_lib" }
 nightly_lib = { path = "../nightly_lib" }
 EOF
 library consumer "$root" 'features = []' <<'EOF'
+#![feature(const_ops, const_trait_impl)]
 use inline_lib::Code;
+use nightly_lib::Level;
+use stable_lib::Port;
 use typekin::prelude::*;
 
-#[typekin::integral(domain = 1..=4095, friend = _(Code) -> Within)]
+#[typekin::integral(domain = 1..=4095, konst = none, friend = _(Code) -> Within)]
 pub struct Identifier(u16);
 
 const _: () = assert!(Code::DOMAIN.max().unwrap().raw() == 2047);
+const PORT: Port = Port::DOMAIN.min().unwrap();
+const LEVEL: Level = Level::DOMAIN.min().unwrap();
+const _: () = assert!(PORT.count_ones() == 1);
+const _: () = assert!(LEVEL.count_ones() == 1);
+const _: () = assert!((LEVEL + LEVEL).raw() == 2);
 
-pub fn both(port: stable_lib::Port, level: nightly_lib::Level) -> (Identifier, Identifier) {
-    (Identifier::of(Code::of(port)), Identifier::of(Code::of(level)))
+#[test]
+fn addition_at_both_levels() {
+    assert_eq!((PORT + PORT).raw(), 2);
+    assert_eq!((LEVEL + LEVEL).raw(), 2);
+}
+
+#[test]
+fn within_across_levels_and_facades() {
+    assert_eq!(Identifier::of(Code::of(PORT)).raw(), 1);
+    assert_eq!(Identifier::of(Code::of(LEVEL)).raw(), 1);
 }
 EOF
 cat >> consumer/Cargo.toml <<'EOF'
@@ -91,6 +109,26 @@ resolver = "3"
 members = ["consumer", "stable_lib", "nightly_lib", "inline_lib"]
 EOF
 cargo "+$toolchain" generate-lockfile --offline --quiet
-CARGO_TARGET_DIR="$root/target/compat-mixed" \
-    cargo "+$toolchain" check --offline --locked --workspace --quiet
-echo "all three modes and two facade versions share proofs on $toolchain"
+export CARGO_TARGET_DIR="$root/target/compat-mixed"
+test_consumer=(cargo "+$toolchain" test --offline --locked --quiet -p consumer --lib)
+"${test_consumer[@]}"
+
+# Keep the compiler, feature gates, dependencies and operands unchanged.
+# Only the pinned operator in a constant should fail, on its own source line.
+echo 'include!("pinned.rs");' >> consumer/src/lib.rs
+echo 'const _: Port = PORT + PORT;' > consumer/src/pinned.rs
+if "${test_consumer[@]}" --no-run --message-format=short --color=never 2>errors; then
+    echo 'konst = stable_1_97 unexpectedly permits const addition' >&2
+    exit 1
+fi
+if ! awk '
+    /^consumer\/src\/pinned\.rs:1:[0-9]+: error\[E0015\]: cannot call non-const operator/ ||
+    /^consumer\/src\/pinned\.rs:1:[0-9]+: error\[E0277\]: .*Port: .*const.*Add/ { expected++; next }
+    /^error: could not compile `consumer` .* due to 1 previous error/ { next }
+    /(^|: )error(\[|:)/ { unexpected++ }
+    END { exit (expected != 1 || unexpected) }
+' errors; then
+    cat errors >&2
+    exit 1
+fi
+echo "all three modes and two facade versions share proofs and respect konst levels on $toolchain"

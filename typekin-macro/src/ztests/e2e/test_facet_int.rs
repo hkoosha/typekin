@@ -404,6 +404,15 @@ mod inherent {
     }
 
     #[test]
+    fn pinned_facet_validation_and_bit_count_are_inherent_and_const() {
+        const ONES: u32 = match PinnedLoad::try_make(7) {
+            Ok(load) => load.count_ones(),
+            Err(_) => panic!("valid load rejected"),
+        };
+        assert_eq!(ONES, 3);
+    }
+
+    #[test]
     fn non_const_ascii_escape_needs_its_trait() {
         assert_no_method!(Byte, escape_ascii);
     }

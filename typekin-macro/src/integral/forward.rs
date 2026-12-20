@@ -108,8 +108,9 @@ impl Site {
 /// The result constructors referenced by the bodies emitted so far.
 #[derive(Default)]
 pub(crate) struct OptionHelpers {
-    result: bool,
-    make: bool,
+    /// `None` if unused, otherwise whether any caller is constant.
+    result: Option<bool>,
+    make: Option<bool>,
     proven: bool,
 }
 
@@ -130,26 +131,16 @@ impl OptionHelpers {
 }
 
 impl Maker {
-    /// The constness of the integer or `core_float` forwards (by kind) and
-    /// of their result helpers.
-    fn core_konst(
-        &self,
-        validating: bool,
-    ) -> bool {
+    /// Either the numeric family's route or the general value route.
+    fn core_konst(&self) -> bool {
         let family = match self.ctx.cfg.kind {
             Kind::Int => Konsts::CoreInt,
             Kind::Float => Konsts::CoreFloat,
         };
-        let groups = [
+        return self.ctx.cfg.konst_for(&[
             family,
             Konsts::Value,
-        ];
-        return if validating {
-            self.ctx.cfg.konst_validating(&groups)
-        }
-        else {
-            self.ctx.cfg.konst_for(&groups)
-        };
+        ]);
     }
 
     /// `BITS`, inherent wherever `core_bits` keeps its const reads.
@@ -268,7 +259,7 @@ impl Maker {
         let declared = self.core_fwd_parameters(row);
         let parameters = receiver.into_iter().chain(declared);
         let output = row.ret.output(|it| it.concrete(self.num));
-        let konst = Konst::konst(self.fwd_konst(row, body.fails));
+        let konst = Konst::konst(self.fwd_konst(row));
         let panics = match row.ret {
             Ret::Raw(_) => body.panics,
             Ret::Wrap | Ret::Opt | Ret::Pair(..) => {
@@ -299,16 +290,18 @@ impl Maker {
         };
     }
 
-    /// A forward's `const`: by its row, and for a result that may fail
-    /// validation (`fails`) as a function calling the callbacks does.
+    /// A primitive's additional requirement cannot be bypassed by the
+    /// family setting. The checked twin has the same prerequisites.
     fn fwd_konst(
         &self,
         row: &CoreFwd,
-        fails: bool,
     ) -> bool {
         return match row.konst {
             FwdKonst::Always => true,
-            FwdKonst::Setting => self.core_konst(fails),
+            FwdKonst::Setting => self.core_konst(),
+            FwdKonst::Requires(group) => {
+                self.core_konst() && self.ctx.cfg.konst_for(&[group])
+            }
             FwdKonst::Never => false,
         };
     }
@@ -409,6 +402,7 @@ impl Maker {
     pub(crate) fn option_constructor(
         &self,
         fails: bool,
+        konst: bool,
         helpers: &mut OptionHelpers,
     ) -> Path {
         let items = &self.ctx.items;
@@ -418,7 +412,7 @@ impl Maker {
                 parse_quote! { #items::make_proven }
             }
             false => {
-                helpers.make = true;
+                *helpers.make.get_or_insert(false) |= konst;
                 parse_quote! { #items::make }
             }
         };
@@ -442,7 +436,7 @@ impl Maker {
         if matches!(row.ret, Ret::Wrap | Ret::Pair(..))
             && (body.fails || !self.ctx.cfg.validation.has_validation())
         {
-            helpers.result = true;
+            *helpers.result.get_or_insert(false) |= self.fwd_konst(row);
         }
         // The doc line belongs to the rows closure proofs cover, where
         // validation exists and the result cannot fail it.
@@ -474,7 +468,11 @@ impl Maker {
                 quote! { return #result; }
             }
             Ret::Opt => {
-                let constructor = self.option_constructor(body.fails, helpers);
+                let constructor = self.option_constructor(
+                    body.fails,
+                    self.fwd_konst(row),
+                    helpers,
+                );
                 quote! {
                     return match #call {
                         ::core::option::Option::Some(__value @ _) => {
@@ -675,12 +673,7 @@ impl Maker {
             {
                 return Placement::Inline;
             }
-            // Only `read` beside callbacks can distinguish a validating
-            // body from a read. Avoid asking for a proof otherwise.
-            if !cfg.const_facet()
-                && (self.fwd_konst(row, true)
-                    || (self.fwd_konst(row, false)
-                        && !self.forward_fails(row, cfg.wide.panic_at)))
+            if self.fwd_konst(row) && !(cfg.const_facet() && row.const_trait())
             {
                 return Placement::Inline;
             }
@@ -759,7 +752,8 @@ impl Maker {
             unreachable!("a constructor has no checked form");
         };
         let declared = self.core_fwd_parameters(row);
-        let konst = Konst::konst(self.fwd_konst(row, body.fails));
+        let is_konst = self.fwd_konst(row);
+        let konst = Konst::konst(is_konst);
         let FnAttrs {
             must_use,
             track_caller,
@@ -771,7 +765,8 @@ impl Maker {
                 && !body.fails,
             |view| self.core_fwd_closed(row, view),
         );
-        let constructor = self.option_constructor(body.fails, out.helpers);
+        let constructor =
+            self.option_constructor(body.fails, is_konst, out.helpers);
         let value = &body.tokens;
         quote_into! { &mut out.tokens =>
             #doc
@@ -800,17 +795,17 @@ impl Maker {
     /// an unvalidated type's forwards build through it under `checked` too.
     fn make_result_helpers(
         &self,
-        forwards: bool,
+        forwards: Option<bool>,
     ) -> TokenStream {
         let flags = &self.ctx.cfg.flags;
-        let used = forwards
+        let used = forwards.is_some()
             || flags.has(IntegralFlag::Sum)
             || flags.has(IntegralFlag::Product);
         if !used || (self.fixed_form().is_none() && self.validation_panics()) {
             return TokenStream::new();
         }
         let el = &self.el;
-        let konst = Konst::konst(self.core_konst(true));
+        let konst = Konst::konst(forwards.unwrap_or(false));
         let body = self.construction(
             quote! { __value },
             Check::Validate,
@@ -839,7 +834,7 @@ impl Maker {
         helpers: OptionHelpers,
     ) -> TokenStream {
         let mut stream = self.make_result_helpers(helpers.result);
-        if !helpers.make && !helpers.proven {
+        if helpers.make.is_none() && !helpers.proven {
             return stream;
         }
         let el = &self.el;
@@ -847,10 +842,8 @@ impl Maker {
             must_use,
             track_caller,
         } = FnAttrs::of(self.storage.write_panics(), Output::Value);
-        if helpers.make {
-            let konst = Konst::konst(
-                self.core_konst(true) || self.ctx.cfg.helper_konst(),
-            );
+        if let Some(is_konst) = helpers.make {
+            let konst = Konst::konst(is_konst);
             let body = self.construction(
                 quote! { __value },
                 Check::Validate,

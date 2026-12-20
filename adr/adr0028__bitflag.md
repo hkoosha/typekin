@@ -16,22 +16,22 @@ chooses the integer for both types. A variant need not be a single bit: flags ca
 
 The root selects one `konst` level and expansion mode for both types. The nested `integral` declaration constrains the
 set. Its domain must include zero, the empty set. Each named flag must also pass validation at compile time because it
-is a constant of the set type. This requires const-callable validators and rules out `konst = read` with callbacks (ADR
-0010). Combinations need not be valid just because their members are.
+is a constant of the set type. Validators must therefore be const-callable even under `konst = none` (ADR 0010).
+Validation of individual flags does not imply that their combinations are valid.
 
-**Distinguish known bits from valid sets.** The known mask is the union of the declared bits. Queries and iterators use
-the mask directly. For flags `1`, `2`, and `4` with domain `{0, 1, 2, 4}`, the mask is `7`, not a valid set. `from_bits`
-rejects unknown bits, `from_bits_truncate` removes them, and `from_bits_retain` keeps them. Validation applies to the
-bits that actually become a value.
+**Known bits and valid sets.** The known mask is the union of the declared bits. Queries and iterators use the mask
+directly. For flags `1`, `2`, and `4` with domain `{0, 1, 2, 4}`, the mask is `7`, not a valid set. `from_bits` rejects
+unknown bits, `from_bits_truncate` removes them, and `from_bits_retain` keeps them. Validation applies to the bits that
+actually become a value.
 
-**Use set algebra.** Bitwise operators and shifts act on the bits. Complement flips only within the known mask and drops
+**Set algebra.** Bitwise operators and shifts act on the bits. Complement flips only within the known mask and drops
 unknown bits. Named set operations such as `union` support constant evaluation on compiler baselines where the
 corresponding operator traits cannot. Root friends grant only `Bit` for enum-left operations: constructing the enum from
 arbitrary bits would not guarantee a declared variant. Construction and other set capabilities belong to the nested
 wrapper (ADR 0024). Combine the operands' bits first and validate the result once: a friend's bits need not form a valid
 set on their own.
 
-**Retain bits in text.** Follow the `bitflags` grammar without allocating. In declaration order, print a flag if all its
+**Text representation.** Follow the `bitflags` grammar without allocating. In declaration order, print a flag if all its
 bits are present and it contributes at least one unnamed bit. Iteration uses the same rule. With `A = 1` and `C = 5`,
 `5` prints as `A | C`; a zero flag never appears. Append any remaining bits in hexadecimal, as in `A | C | 0x8`. Parsing
 and Serde's text form (ADR 0037) preserve those bits subject to set validation.

@@ -11,6 +11,7 @@
 #![feature(const_destruct)]
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
+#![feature(const_unsigned_bigint_helpers)]
 #![feature(derive_const)]
 
 use typekin::prelude::*;
@@ -120,6 +121,62 @@ mod my_u32 {
         impl MyU32 {
             #[must_use]
             #[inline(always)]
+            pub const fn carrying_add(
+                self,
+                rhs: Self,
+                carry: bool,
+            ) -> (Self, bool) {
+                let (value, carry) =
+                    Self::raw(self).carrying_add(Self::raw(rhs), carry);
+                return (MyU32Items::result_or_panic(value), carry);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn borrowing_sub(
+                self,
+                rhs: Self,
+                borrow: bool,
+            ) -> (Self, bool) {
+                let (value, borrow) =
+                    Self::raw(self).borrowing_sub(Self::raw(rhs), borrow);
+                return (MyU32Items::result_or_panic(value), borrow);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn carrying_mul(
+                self,
+                rhs: Self,
+                carry: Self,
+            ) -> (Self, Self) {
+                let (low, high) = Self::raw(self)
+                    .carrying_mul(Self::raw(rhs), Self::raw(carry));
+                return (
+                    MyU32Items::result_or_panic(low),
+                    MyU32Items::result_or_panic(high),
+                );
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn carrying_mul_add(
+                self,
+                rhs: Self,
+                carry: Self,
+                add: Self,
+            ) -> (Self, Self) {
+                let (low, high) = Self::raw(self).carrying_mul_add(
+                    Self::raw(rhs),
+                    Self::raw(carry),
+                    Self::raw(add),
+                );
+                return (
+                    MyU32Items::result_or_panic(low),
+                    MyU32Items::result_or_panic(high),
+                );
+            }
+        }
+        impl MyU32 {
+            #[must_use]
+            #[inline(always)]
             pub const fn of<T>(it: T) -> MyU32
             where
                 T: [const] typekin::facet::Make<MyU32, Token>
@@ -157,6 +214,11 @@ mod my_u32 {
             #[inline(always)]
             pub(self) const fn or_panic(it: u32) -> MyU32 {
                 return MyU32(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub(self) const fn result_or_panic(value: u32) -> MyU32 {
+                return MyU32(value);
             }
         }
         impl MyU32 {

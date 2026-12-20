@@ -1,5 +1,6 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
+use std::sync::LazyLock;
 
 use proc_macro2::{
     Ident,
@@ -177,15 +178,14 @@ pub(crate) fn parse_spanned_choice<T: Named>(
     return Ok((parse_choice(input)?, span));
 }
 
-/// The constness groups of generated items. Only `konst = none | stable |
-/// nightly` chooses among them (ADR 0010): a group is `const` where the
-/// master enables it, unless an owner (text) or the facet crate (`konst_facet`)
-/// rules it out. Comments name a group `konst_{name}`.
+/// Shared const requirements (ADR 0010). An operation may have alternative
+/// routes to a const implementation, each with its own prerequisites.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konsts {
     Add,
     And,
     Bit,
+    Clone,
     Comparison,
     Conversion,
     CoreFloat,
@@ -195,6 +195,7 @@ pub(crate) enum Konsts {
     Eq,
     Friendship,
     From,
+    Funnel,
     Into,
     Iterator,
     Map,
@@ -216,35 +217,30 @@ pub(crate) enum Konsts {
     Sub,
     Text,
     TextAccess,
+    TotalCmp,
     TryInto,
     TryMake,
+    UnsignedBigint,
     Value,
     Xor,
 }
 
-/// One constness group: whether its items can be `const` on stable Rust,
-/// so `konst = stable` makes them `const`. `konst = nightly` makes every
-/// group `const`; `konst = none` none.
+/// The first compiler level supporting a shared requirement.
 struct KonstRow {
     konst: Konsts,
-    stable: bool,
+    since: Konst,
 }
 
 impl KonstRow {
-    /// A group `const` only under `konst = nightly`.
     const fn nightly(konst: Konsts) -> Self {
-        return Self {
-            konst,
-            stable: false,
-        };
+        return Self::since(konst, Konst::Nightly);
     }
 
-    /// A group `const` under `konst = stable` too.
-    const fn stable(konst: Konsts) -> Self {
-        return Self {
-            konst,
-            stable: true,
-        };
+    const fn since(
+        konst: Konsts,
+        since: Konst,
+    ) -> Self {
+        return Self { konst, since };
     }
 }
 
@@ -255,15 +251,17 @@ impl Konsts {
         KonstRow::nightly(Self::Add),
         KonstRow::nightly(Self::And),
         KonstRow::nightly(Self::Bit),
+        KonstRow::nightly(Self::Clone),
         KonstRow::nightly(Self::Comparison),
         KonstRow::nightly(Self::Conversion),
-        KonstRow::stable(Self::CoreFloat),
-        KonstRow::stable(Self::CoreInt),
+        KonstRow::since(Self::CoreFloat, Konst::Stable1_97),
+        KonstRow::since(Self::CoreInt, Konst::Stable1_97),
         KonstRow::nightly(Self::Default),
         KonstRow::nightly(Self::Div),
         KonstRow::nightly(Self::Eq),
         KonstRow::nightly(Self::Friendship),
         KonstRow::nightly(Self::From),
+        KonstRow::nightly(Self::Funnel),
         KonstRow::nightly(Self::Into),
         KonstRow::nightly(Self::Iterator),
         KonstRow::nightly(Self::Map),
@@ -282,16 +280,14 @@ impl Konsts {
         KonstRow::nightly(Self::Shr),
         KonstRow::nightly(Self::Sub),
         KonstRow::nightly(Self::Text),
-        KonstRow::stable(Self::TextAccess),
+        KonstRow::since(Self::TextAccess, Konst::Stable1_97),
+        KonstRow::nightly(Self::TotalCmp),
         KonstRow::nightly(Self::TryInto),
-        KonstRow::stable(Self::TryMake),
-        KonstRow::stable(Self::Value),
+        KonstRow::since(Self::TryMake, Konst::Stable1_97),
+        KonstRow::nightly(Self::UnsignedBigint),
+        KonstRow::since(Self::Value, Konst::Stable1_97),
         KonstRow::nightly(Self::Xor),
     ];
-
-    pub(crate) fn is_stable(self) -> bool {
-        return Self::ROWS[self as usize].stable;
-    }
 }
 
 // Every row of `ROWS` is at its variant's index.
@@ -304,24 +300,19 @@ const _: () = {
     }
 };
 
-/// `konst = none | read | stable | nightly`: which constness groups are
-/// `const`. `read` is `stable` except that nothing calling a `valid`
-/// callback is `const` (ADR 0010): the families decide which of their
-/// functions those are (`read_skips`).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// In increasing capability order. Only registered names are parsed; the
+/// workspace MSRV selects a level only when the key is omitted.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Konst {
     None,
-    Read,
-    #[default]
-    Stable,
+    Stable1_97,
     Nightly,
 }
 
 impl Named for Konst {
     const TABLE: &'static [(Self, &'static str)] = &[
         (Self::None, "none"),
-        (Self::Read, "read"),
-        (Self::Stable, "stable"),
+        (Self::Stable1_97, "stable_1_97"),
         (Self::Nightly, "nightly"),
     ];
 
@@ -340,6 +331,18 @@ const _: () = {
     }
 };
 
+impl Default for Konst {
+    fn default() -> Self {
+        // Cargo sets this when compiling typekin-macro, not its consumer.
+        static DEFAULT: LazyLock<Konst> = LazyLock::new(|| {
+            let mut parts = env!("CARGO_PKG_RUST_VERSION").split('.');
+            let mut number = || parts.next().unwrap().parse::<u32>().unwrap();
+            return Konst::for_rust((number(), number()));
+        });
+        return *DEFAULT;
+    }
+}
+
 impl Parse for Konst {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         if !input.peek(syn::Ident) {
@@ -351,28 +354,30 @@ impl Parse for Konst {
 }
 
 impl Konst {
-    /// Whether `flags` are `const`: `read` enables what `stable` does; the
-    /// functions it leaves out are the families' (`read_skips`).
+    /// Resolve the default numerically, using the registered spellings as
+    /// the single source of version numbers. Never round an explicit pin.
+    pub(crate) fn for_rust(version: (u32, u32)) -> Self {
+        return Self::TABLE
+            .iter()
+            .rev()
+            .find_map(|&(level, name)| {
+                let suffix = name.strip_prefix("stable_")?;
+                let (major, minor) = suffix.split_once('_').unwrap();
+                let minimum = (major.parse().unwrap(), minor.parse().unwrap());
+                return (minimum <= version).then_some(level);
+            })
+            .expect("typekin MSRV must support a registered konst level");
+    }
+
+    /// Any one of these routes suffices. Check independent prerequisites
+    /// separately, e.g. both the forward and its primitive must be const.
     pub(crate) fn enables(
         self,
         flags: &[Konsts],
     ) -> bool {
-        return match self {
-            Self::None => false,
-            Self::Read | Self::Stable => {
-                flags.iter().any(|flag| flag.is_stable())
-            }
-            Self::Nightly => true,
-        };
-    }
-
-    /// Whether a function that calls `valid` callbacks loses `const`: under
-    /// `read`, where there are callbacks.
-    pub(crate) fn read_skips(
-        self,
-        has_callbacks: bool,
-    ) -> bool {
-        return self == Self::Read && has_callbacks;
+        return flags
+            .iter()
+            .any(|&flag| self >= Konsts::ROWS[flag as usize].since);
     }
 
     pub(crate) fn bonst(is_const: bool) -> Option<TokenStream> {
@@ -406,13 +411,12 @@ impl Konst {
         return quote! { #bonst #bound #destruct };
     }
 
-    /// `#[derive_const(traits)]` under `konst = nightly`, else
-    /// `#[derive(traits)]`.
-    pub(crate) fn derive(
-        self,
-        traits: TokenStream,
-    ) -> TokenStream {
-        return Self::derive_when(self == Self::Nightly, traits);
+    /// Derived and hand-written `Clone` have the same requirement.
+    pub(crate) fn derive_clone(self) -> TokenStream {
+        return Self::derive_when(
+            self.enables(&[Konsts::Clone]),
+            quote! { ::core::clone::Clone },
+        );
     }
 
     /// `#[derive_const(traits)]` when `is_konst`, else `#[derive(traits)]`,

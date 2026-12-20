@@ -21,6 +21,9 @@ use typekin::facet::{
 )]
 pub(crate) struct Load(u16);
 
+#[typekin::integral(konst = stable_1_97, domain = 1..=1000, with = external)]
+pub(crate) struct PinnedLoad(u16);
+
 /// Signed, and symmetric: `abs` and `signum` are closed over the domain.
 #[typekin::integral(domain = -100..=100)]
 pub(crate) struct Offset(i32);

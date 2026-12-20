@@ -4,8 +4,8 @@
 
 ## Context
 
-An editable buffer, a shared label and a protocol name fixed in the source have different costs and lifetimes. Giving
-them identical operations would hide copies, promise impossible borrows or require allocation for constants.
+An editable buffer, a shared label and a protocol name fixed in the source have different costs and lifetimes. A uniform
+interface could require implicit copies, borrows beyond the owner's lifetime or allocation in constant contexts.
 
 ## Decision
 
@@ -27,10 +27,10 @@ A `Make` callback returns the target owner. Between typekin texts, move a matchi
 the bytes if necessary. An owned source can never supply a static borrow. The target checks the owner tag in the
 source's `TextKin::DOMAIN` at compile time, since the source field need not be visible at expansion.
 
-Apply the selected compiler baseline to what each operation actually requires (ADR 0010). A constant read needs a
-constant borrow. Fallible construction also has to dispose of a rejected owner. A static slice needs no destructor; an
-owned buffer can require compiler support for constant destruction even when reading it is already possible. A constant
-empty value likewise requires an owner that can represent it without runtime allocation.
+The selected compiler baseline must support the operations required by the owner (ADR 0010). A constant read requires a
+constant borrow. Fallible construction must also dispose of a rejected owner. A static slice needs no destructor; an
+owned buffer can require compiler support for constant destruction. A constant empty value requires an owner that can
+represent it without runtime allocation.
 
 ## Rejected alternatives
 

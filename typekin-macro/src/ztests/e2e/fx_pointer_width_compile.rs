@@ -81,6 +81,7 @@ pub(crate) const FACET_ACCEPTED: Fixture = Fixture {
 #![feature(const_destruct)]
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
+#![feature(const_unsigned_bigint_helpers)]
 #![feature(derive_const)]
 ",
         include_str!("machinery/absent.rs"),
@@ -187,7 +188,7 @@ const _: () = assert!(SignedWord::make(i32::MIN).into_isize() == isize::MIN);
 pub(crate) const U64_TO_USIZE_CHECKED: Case = Case {
     name: "wasm32_u64_to_usize_checked_conversion_rejects_truncation",
     source: r#"
-#[typekin::integral(konst = stable)]
+#[typekin::integral(konst = stable_1_97)]
 struct Wide(u64);
 
 const fn wide(raw: u64) -> Wide {
@@ -215,7 +216,7 @@ fn checked_trait(value: Wide) -> Result<usize, ()> {
 pub(crate) const U32_TO_ISIZE_CHECKED: Case = Case {
     name: "wasm32_u32_to_isize_rejects_values_above_the_signed_maximum",
     source: r#"
-#[typekin::integral(konst = stable)]
+#[typekin::integral(konst = stable_1_97)]
 struct Number(u32);
 
 const fn number(raw: u32) -> Number {
@@ -243,7 +244,7 @@ fn checked_trait(value: Number) -> Result<isize, ()> {
 pub(crate) const U32_TO_USIZE_INFALLIBLE: Case = Case {
     name: "wasm32_u32_to_usize_remains_infallible",
     source: r#"
-#[typekin::integral(konst = stable)]
+#[typekin::integral(konst = stable_1_97)]
 struct Number(u32);
 
 const MAX: Number = match Number::try_make(u32::MAX) {
@@ -282,7 +283,7 @@ fn absent() {
 pub(crate) const USIZE_FOURTH_BYTE: Case = Case {
     name: "wasm32_usize_keeps_the_fourth_byte_accessor",
     source: r#"
-#[typekin::integral(konst = stable)]
+#[typekin::integral(konst = stable_1_97)]
 struct Pointer(usize);
 
 const POINTER: Pointer = match Pointer::try_make(0x1234_5678) {
@@ -347,7 +348,7 @@ fn absent() {
 pub(crate) const BITFLAG_U32_CONVERSION: Case = Case {
     name: "wasm32_bitflag_nested_usize_has_infallible_u32_conversion",
     source: r#"
-#[typekin::bitflag(repr = usize, konst = stable)]
+#[typekin::bitflag(repr = usize, konst = stable_1_97)]
 enum Flag {
     One = 1,
 }

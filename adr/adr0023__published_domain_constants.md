@@ -4,15 +4,15 @@
 
 ## Context
 
-A caller choosing a default or explaining a range needs values the constructor accepts. Repeating the declaration risks
-drift. The bounds used to prove conversions from the type can be too broad: a refinement can exclude both ends of the
-public range.
+Choosing a default or reporting a range requires values the constructor accepts. A separately maintained range can
+diverge from the declaration. The public bounds used in conversion proofs can also be too broad when a refinement
+excludes either endpoint.
 
 ## Decision
 
 Expose `min()`, `max()` and `text()` as constant, optional accessors on the numeric `DOMAIN` of ADR 0026. They return
-the least and greatest **accepted** values as wrappers, and the corresponding set expression as written. They follow
-`refine` where present (ADR 0006), not the public set used for proofs. For example:
+the least and greatest accepted values as wrappers and the corresponding set expression as written. With `refine`, these
+describe the accepted domain rather than the public set used for proofs (ADR 0006). For example:
 
 ```rust
 use typekin::prelude::*;
@@ -38,8 +38,9 @@ both zeros qualify. NaN alone has no numeric extremes.
 
 - **Inherent `MIN`, `MAX`, `DOMAIN` and a separate `Bounded` trait.** These reserve names, collide with flag variants
   and give generic code a second, facet-dependent interface to the same facts.
-- **A `domain_consts` switch or an error for unknown bounds.** This makes every declaration account for a need that
-  belongs to the caller. Flag values and unrestricted wrappers need no special opt-in.
+- **A `domain_consts` switch or an error for unknown bounds.** Either would require the declaring crate to determine
+  whether callers need the bounds. Optional accessors allow the same interface for flag values and unrestricted
+  wrappers.
 - **Text alone or guessed endpoints.** A partial predicate misstates acceptance. A float lens or multiple test can
   change truth between candidate points; sampling cannot justify constructing a value without validation.
 

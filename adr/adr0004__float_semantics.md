@@ -14,8 +14,8 @@ do not transfer directly.
 
 Use the set language of ADR 0002. Ranges, explicit sets and multiples exclude NaN. Complement includes everything
 outside the set, so `!{0.5}` admits NaN. Use `is_nan`, not equality with a NaN constant. Reject literals that overflow
-to infinity or underflow from nonzero to zero. Require finite positive divisors exactly equal to the written decimal:
-`mul(0.125)` tests what it says, `mul(0.1)` cannot.
+to infinity or underflow from nonzero to zero. A divisor must be finite, positive and exactly representable in the
+operand type. For example, `0.125` is exactly representable in binary floating point and `0.1` is not.
 
 Require a private value field and a domain excluding NaN of either sign for `Eq`, `Ord` and `Hash`. Diagnose a request
 that lacks either guarantee. Compare by ordinary `<` and `>`, treating the remaining case as equal. Hash the bits after
@@ -67,8 +67,8 @@ example when only one sign of NaN passes, do not claim an exact form. Trust a so
   as a sequence of wrapper additions can reject a valid final result.
 - Forwarding primitive constants as wrapper values can violate the domain. Format constants describe the primitive; use
   its own constants and the wrapper's accepted extremes (ADR 0023).
-- Rejecting all float proofs wastes exact containment information. Allowing rounded maps, including float `Rescale`,
-  would require reasoning about rounding at every boundary, not just comparing endpoints.
+- Excluding all float proofs would also exclude conversions with provable exact containment. Rounded maps, including
+  float `Rescale`, require an analysis of rounding at each boundary beyond endpoint comparison.
 
 ## Consequences
 

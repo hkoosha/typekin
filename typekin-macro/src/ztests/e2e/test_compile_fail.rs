@@ -126,6 +126,11 @@ mod bitflags {
     }
 
     #[test]
+    fn bitflag_needs_a_const_callback_even_under_none() {
+        assert_rejected(&CHECKED, &BITFLAG_NON_CONST_CALLBACK);
+    }
+
+    #[test]
     fn bitflag_value_type_of_a_private_enum_is_private() {
         assert_rejected(&CHECKED, &BITFLAG_PRIVATE_VALUE);
     }
@@ -258,6 +263,31 @@ mod literal_macros {
 #[cfg(test)]
 mod constness {
     use super::*;
+
+    #[test]
+    fn pinned_validation_rejects_a_runtime_callback() {
+        assert_rejected(&CHECKED, &INTEGRAL_NON_CONST_CALLBACK);
+    }
+
+    #[test]
+    fn default_static_text_rejects_a_runtime_callback() {
+        assert_rejected(&CHECKED, &STATIC_TEXT_NON_CONST_CALLBACK);
+    }
+
+    #[test]
+    fn none_disables_constant_validation() {
+        assert_rejected(&CHECKED, &NONE_VALIDATION_NOT_CONST);
+    }
+
+    #[test]
+    fn none_disables_constant_bit_counts_with_a_runtime_callback() {
+        assert_rejected(&CHECKED, &NONE_BIT_COUNT_NOT_CONST);
+    }
+
+    #[test]
+    fn with_nightly_alone_does_not_make_funnel_shifts_const() {
+        assert_rejected(&CHECKED, &FUNNEL_SHIFT_NOT_CONST);
+    }
 
     #[test]
     fn float_domain_sqrt_is_not_const() {

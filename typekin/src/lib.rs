@@ -31,7 +31,7 @@
 
 #[cfg(feature = "facet")]
 pub use typekin_facet as facet;
-pub use typekin_macros::*;
+pub use typekin_macro::*;
 pub use typekin_proof as proof;
 
 /// Domain traits in every mode and wrapper methods with the facet crate.

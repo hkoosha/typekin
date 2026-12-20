@@ -4,6 +4,7 @@
 #![feature(const_convert)]
 #![feature(const_clone)]
 #![feature(const_destruct)]
+#![feature(const_unsigned_bigint_helpers)]
 #![feature(derive_const)]
 #![feature(step_trait)]
 

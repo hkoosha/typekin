@@ -108,6 +108,13 @@ mod tests {
     }
 
     #[test]
+    fn static_text_runs_a_runtime_validator_under_none() {
+        let short = ShortStatic::try_make("tag").unwrap();
+        assert_eq!(short.as_str(), "tag");
+        assert!(ShortStatic::try_make("longer than ten").is_err());
+    }
+
+    #[test]
     fn empty_literal_membership_rejects_decomposed_accent() {
         let value = "";
         assert_eq!(

@@ -559,15 +559,15 @@ mod tests {
 
     #[test]
     fn prove_rejects_callbacks_outside_constants() {
-        let input = "konst = read, valid = crate::is_valid, prove = div";
+        let input = "konst = none, valid = crate::is_valid, prove = div";
         let expansion = expansion_of(input, N::U008);
         assert!(expansion.is_err(), "{input}");
 
         assert_eq!(
             expansion.unwrap_err().to_string(),
             "`prove` needs an interval domain; `valid` callbacks are opaque \
-            to closure proofs; enumeration needs them in constants, under \
-            `konst = stable` or `nightly`"
+            to closure proofs; enumeration needs const validation; omit \
+            `konst = none`"
         );
     }
 

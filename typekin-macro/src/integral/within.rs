@@ -245,7 +245,7 @@ impl Maker {
     pub(crate) fn validation_konst(&self) -> bool {
         let cfg = &self.ctx.cfg;
         return cfg.validation.callbacks.is_empty()
-            || cfg.konst_validating(&[Konsts::TryMake])
+            || cfg.try_make_konst()
             || cfg.helper_konst();
     }
 
@@ -450,7 +450,7 @@ impl Maker {
         return self.debug_checked_constructor(
             &self.ctx.names.get(IntegralName::WithinFn),
             "typekin within proof violated",
-            self.ctx.cfg.helper_konst(),
+            self.ctx.cfg.konst_for(&[Konsts::Friendship]),
         );
     }
 

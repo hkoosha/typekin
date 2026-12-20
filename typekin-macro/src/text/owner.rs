@@ -8,7 +8,10 @@ use syn::Type;
 
 use crate::text::methods::TextGroup;
 use crate::zmachinery::facet::base::Facet;
-use crate::zmachinery::zz_lib::Konsts;
+use crate::zmachinery::zz_lib::{
+    Konst,
+    Konsts,
+};
 use crate::zmachinery::zz_quote::quote;
 
 /// What a text holds its value in.
@@ -18,17 +21,6 @@ pub(crate) enum TextOwner {
     BoxStr,
     ArcStr,
     StaticStr,
-}
-
-/// How a `const fn` may take an owner by value, which may drop it.
-#[derive(Clone, Copy, Eq, PartialEq)]
-enum ConstMove {
-    /// Never: its destructor is not `const`, even on nightly.
-    Never,
-    /// With nightly's `const_destruct`.
-    Nightly,
-    /// On stable: there is nothing to drop.
-    Stable,
 }
 
 /// One owner's capabilities.
@@ -45,9 +37,11 @@ struct OwnerRow {
     borrowed: bool,
     /// Clones share one allocation, so another owner copies its text.
     shared: bool,
-    /// A `const fn` can read it as `&str`.
-    const_read: bool,
-    const_move: ConstMove,
+    /// Borrowing the owner as `&str`; `None` even on nightly for `Arc`.
+    const_read: Option<Konsts>,
+    /// Taking a wrapper apart or dropping a rejected owner. `None` when
+    /// its destructor is unavailable even with nightly's `const_destruct`.
+    const_take: Option<Konsts>,
     /// The empty value is a constant: `EMPTY`, and a `Default` that
     /// `konst_default` can make `const`.
     const_empty: bool,
@@ -63,8 +57,8 @@ impl TextOwner {
             string: true,
             borrowed: false,
             shared: false,
-            const_read: true,
-            const_move: ConstMove::Nightly,
+            const_read: Some(Konsts::TextAccess),
+            const_take: Some(Konsts::Text),
             const_empty: true,
         },
         OwnerRow {
@@ -73,8 +67,8 @@ impl TextOwner {
             string: false,
             borrowed: false,
             shared: false,
-            const_read: true,
-            const_move: ConstMove::Never,
+            const_read: Some(Konsts::TextAccess),
+            const_take: None,
             const_empty: false,
         },
         OwnerRow {
@@ -83,8 +77,8 @@ impl TextOwner {
             string: false,
             borrowed: false,
             shared: true,
-            const_read: false,
-            const_move: ConstMove::Never,
+            const_read: None,
+            const_take: None,
             const_empty: false,
         },
         OwnerRow {
@@ -93,8 +87,8 @@ impl TextOwner {
             string: false,
             borrowed: true,
             shared: false,
-            const_read: true,
-            const_move: ConstMove::Stable,
+            const_read: Some(Konsts::TextAccess),
+            const_take: Some(Konsts::Value),
             const_empty: true,
         },
     ];
@@ -208,38 +202,30 @@ impl TextOwner {
         return self.row().const_empty;
     }
 
-    /// The constness groups that decide whether `try_make` is `const`, most
-    /// specific first: `konst_try_make`, on under `konst = stable`, where a
-    /// `const fn` can drop the owner on stable, else `konst_text`.
-    pub(crate) fn ingress_konsts(self) -> &'static [Konsts] {
-        return match self.row().const_move {
-            ConstMove::Stable => &[
-                Konsts::TryMake,
-                Konsts::Text,
-            ],
-            ConstMove::Nightly | ConstMove::Never => &[Konsts::Text],
-        };
+    pub(crate) fn const_read(
+        self,
+        level: Konst,
+    ) -> bool {
+        return self.row().const_read.is_some_and(|it| level.enables(&[it]));
     }
 
-    /// Whether the functions `konst` makes `const` can be `const` for this
-    /// owner: reads need a `const` read, what takes the owner by value a
-    /// `const` destructor, `konst_try_make` one on stable. Moving it in
-    /// (`From<Raw>`) always can.
-    pub(crate) fn allows(
+    pub(crate) fn const_take(
         self,
-        konst: Konsts,
+        level: Konst,
     ) -> bool {
-        let row = self.row();
-        return match konst {
-            Konsts::TextAccess => row.const_read,
-            Konsts::TryMake if row.const_move == ConstMove::Nightly => false,
-            Konsts::TryMake
-            | Konsts::Text
-            | Konsts::Friendship
-            | Konsts::Default
-            | Konsts::Facet => row.const_move != ConstMove::Never,
-            _ => true,
-        };
+        return self.row().const_take.is_some_and(|it| level.enables(&[it]));
+    }
+
+    /// Without validation `try_make` only moves its input into `Self`.
+    /// Otherwise it must borrow the text and drop the owner on rejection.
+    pub(crate) fn const_try_make(
+        self,
+        level: Konst,
+        validates: bool,
+    ) -> bool {
+        return level.enables(&[Konsts::TryMake])
+            && (!validates
+                || (self.const_read(level) && self.const_take(level)));
     }
 
     /// The owner's type, `String`, `Box` and `Arc` by their `std` or

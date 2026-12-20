@@ -10,9 +10,9 @@ construct a wrapper or add to it.
 
 ## Decision
 
-The target chooses its friends. Each source supplies one consuming conversion to the target's **relation**, such as its
-raw integer or text owner. The target alone turns that relation into a valid instance. Capabilities say which operations
-may use the conversion.
+Each target declares its friends and the capabilities granted to each. A source supplies one consuming conversion to the
+target's **relation**, such as its raw integer or text owner. The target constructs a valid instance from that relation.
+Capabilities determine which operations may use the conversion.
 
 For example, a percentage stored as `u16` can accept a sensor sample for construction while allowing a `u8` only for
 comparison. Neither permission defines a global conversion between those types.
@@ -38,11 +38,11 @@ conversion itself is infallible by contract. If it needs to report a failure, us
 
 ### Construction and operands
 
-`Make` grants construction. **With or without `checked`, `try_of` accepts `Make` friends** and reports the same
-rejection as the target's `try_make`. This reports target rejection, not a failure channel for the conversion. Ordinary
-`of` panics on rejection. Under `checked`, `of` accepts only `Within` friends, whose conversion must be proven not to
-fail validation (ADR 0008, ADR 0026). The `typekin` marker can save checks but grants no such permission (ADR 0025).
-`Rescale` grants a different operation, not `Make` (ADR 0027).
+`Make` grants construction. With or without `checked`, `try_of` accepts `Make` friends and reports the same rejection as
+the target's `try_make`. The conversion itself remains infallible by contract. Ordinary `of` panics on target rejection.
+Under `checked`, `of` accepts only `Within` friends, for which a proof excludes validation failure (ADR 0008, ADR 0026).
+The `typekin` marker can eliminate redundant checks but does not grant `Within` (ADR 0025). `Rescale` grants a separate
+operation without implying `Make` (ADR 0027).
 
 `Math` admits right-hand arithmetic operands and implies `Make`; on integers it also implies `Bit`. Integer `Bit` admits
 bitwise operands and implies `Make`. These operations can already reproduce an operand with a suitable identity. Do not
@@ -60,12 +60,12 @@ friendship. A packed record's raw core offers no friend constructors.
 ### Protocol ownership
 
 Use shared facet traits with a token that only the target's declaration can name, or local traits inline (ADR 0038). The
-token distinguishes protocols but does not fully seal a public trait. A downstream type can implement it for **every**
-token and reach constructors or checked methods through default dispatch. The defaults validate. This grants neither
-operator syntax, which requires local eligibility (ADR 0020), nor access to unchecked construction. Proofs that skip
-validation apply to named operands, never to an arbitrary capability holder.
+token distinguishes protocols but does not fully seal a public trait. A downstream type can implement the trait
+generically for every token and reach constructors or checked methods through default dispatch. The defaults validate
+constructed values. Operator syntax requires local eligibility (ADR 0020). Only implementations for operands covered by
+a proof can omit validation on that basis.
 
-Conversion consumes the friend so an owned buffer can move without a hidden copy.
+Consuming the friend allows an owned buffer to move without an implicit copy.
 
 For a user-defined target, standalone `friends` lets the author name the relation and define capabilities and their
 visibility. Each capability exposes the conversion. Every friend, including the relation itself, gets `Make`; `of`
@@ -74,9 +74,9 @@ declarations can combine disjoint capabilities only if they agree on the convers
 
 ## Rejected alternatives
 
-- **Marker traits, access levels or generated `From` impls.** A marker supplies no conversion, bundles overgrant, and
-  `From` precludes a fallible `TryFrom` for the same pair. An inverse or split capability likewise takes the decision
-  away from each destination.
+- **Marker traits, access levels or generated `From` impls.** A marker supplies no conversion, and a fixed access level
+  may grant additional operations. `From` precludes a fallible `TryFrom` for the same pair. An inverse or split
+  capability would allow a source to determine conversions independently of the destinations.
 - **Borrowed forwarding or one conversion per capability.** Borrowing can force allocation. Competing conversions make
   the meaning of `of` depend on declaration order.
 - **Make conversion itself fallible or imply construction from comparison.** The first confuses source conversion with

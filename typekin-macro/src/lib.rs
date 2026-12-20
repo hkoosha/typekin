@@ -41,14 +41,24 @@ mod ztests;
 ///
 /// # Configuration
 ///
-/// - `konst = none | read | stable | nightly`: `stable` (the default) makes
-///   what stable Rust allows `const` (validation, `try_make`, value reads,
-///   the `core` forwards); `read` the same except whatever calls a `valid`
-///   callback (`try_make`, `next`, forwards that validate their
-///   result), so a callback need not be a `const fn`; `nightly` also the
-///   trait impls, operators, and friendship (`const_trait_impl` and related
-///   gates), and with the facet crate selects its nightly mode (below); `none`
-///   nothing
+/// - `konst = none | stable_1_97 | nightly` selects a compiler baseline for
+///   the whole declaration. Omit it for the highest supported stable level
+///   at typekin's minimum Rust version (currently 1.97). An explicit pin
+///   stays fixed when that minimum rises. Neither the build toolchain nor
+///   Cargo features advance the selection.
+///   - `stable_1_97` (Rust 1.97 or newer): constant validation, `try_make`,
+///     counter successors and primitive forwards such as `rotate_left` and
+///     `pow`. Operators and friend construction remain runtime calls.
+///     Rust 1.98 through 1.100 add no further supported constant calls.
+///   - `none`: disable configurable constness, including configurable reads,
+///     for example when validation calls a runtime function. Numeric `raw`,
+///     unvalidated `make` and `try_make`, required constants, and compile-time
+///     proofs remain. Typekin never downgrades a call to fit a callback.
+///   - `nightly`: also enable const traits, operators, friendship and
+///     supported nightly primitives (including `total_cmp` with `const_cmp`
+///     and unsigned carry/borrow methods with `const_unsigned_bigint_helpers`).
+///     Enable the corresponding Rust feature gates and, in facet mode,
+///     `typekin/facet_nightly`. This does not enable `with = nightly`.
 /// - `valid = PATH | [PATH, ...]`, `domain = SET`, and `error = () | Name`.
 ///   `SET` combines ranges, rosters (`{1, 3}`), multiples (`mul(3)`), and
 ///   integer functions (`abs in ..=3`, `abs !in ..=3`, `count_ones in {1}`,
@@ -249,17 +259,17 @@ mod ztests;
 ///   forwards to them wherever that costs no constness on stable: every
 ///   function that is `const` on stable without the facet crate stays an
 ///   inherent `const fn`. It needs `typekin`'s `facet` feature, on by default.
-/// - **Facet, nightly** (`konst = nightly`): everything goes through
-///   `const` facet traits (`typekin`'s `facet_nightly` feature).
+/// - **Facet, nightly** (`konst = nightly`): uses `const` facet traits
+///   (`typekin`'s `facet_nightly` feature). A constant call stays inherent
+///   when the corresponding trait is not const.
 /// - **Inline** (`without = external`): the inline expansion, which names no
 ///   `typekin-facet` item; `external_path` beside it is an error.
 ///
 /// Every mode publishes the type's domain and supports every proof
 /// (`Within`, `Rescale`, `typekin` friends, packed fields, closure proofs),
 /// so types of different modes prove each other. Import
-/// `typekin::prelude::*` for the facet traits' methods (named lossless
-/// conversions, facet-backed checked operators), not `const` on stable,
-/// and for the domain traits `IntKin`, `FloatKin`, and `TextKin`. `From`,
+/// `typekin::prelude::*` for the facet traits' methods (including checked
+/// operators) and the domain traits `IntKin`, `FloatKin`, and `TextKin`. `From`,
 /// ordinary operators, and inherent `const fn`s such as `byte0()` need no
 /// import. A forward group the facet crate provides has every `checked_*` twin
 /// of its rows, so a facet wrapper can have a `checked_*` method that the
@@ -497,7 +507,7 @@ mod ztests;
 /// Under `checked` nothing is proven.
 ///
 /// `valid` callbacks are opaque to typekin's proofs, but on a `u8` or `i8`
-/// type whose validation runs in constants (`konst = stable` or `nightly`,
+/// type whose validation runs in constants (the default or `nightly`,
 /// without `refine`), rustc proves the operations `prove` lists: a hidden
 /// constant that `cargo check` evaluates runs the validation on every result
 /// of valid operands and fails the build with the first one it rejects
@@ -718,7 +728,8 @@ mod ztests;
 /// their own `count_ones` writes `without = core_bits` and defines the
 /// methods they need. The bit-access methods (`bit_access`; unsigned only)
 /// read the raw value in parts: `byte{i}`, `word{i}`, `dword{i}`, and
-/// `qword{i}`. `funnel_shl` and `funnel_shr` need `with = nightly`.
+/// `qword{i}`. `funnel_shl` and `funnel_shr` need `with = nightly`;
+/// calling them in a constant also requires `konst = nightly`.
 ///
 /// The item and its field take doc comments and lint attributes (`allow`,
 /// `expect`, `warn`, `deny`, `forbid`). `#[derive]` of `Debug`, `PartialEq`,
@@ -807,7 +818,7 @@ mod ztests;
 ///
 /// ```compile_fail
 /// #![feature(const_clone, const_cmp, const_convert, const_destruct)]
-/// #![feature(const_ops, const_trait_impl, derive_const)]
+/// #![feature(const_ops, const_trait_impl, const_unsigned_bigint_helpers, derive_const)]
 /// struct Source;
 /// fn convert(_: Source) -> u32 { 0 }
 /// #[typekin::integral(
@@ -1240,8 +1251,9 @@ pub fn tree(
 ///
 /// # Configuration
 ///
-/// - `konst = none | read | stable | nightly` (`read` beside nested `valid`
-///   callbacks is an error: the flag constants are validated by them)
+/// - `konst = none | stable_1_97 | nightly`, as in [`integral`], also
+///   applies to the value type. Even under `none`, nested `valid` callbacks
+///   must be `const fn` to validate the named flag constants.
 /// - `value_name = Ident` (default `{Enum}Value`)
 /// - `serde = auto | name | value`: `Serialize` and `Deserialize` for the
 ///   enum and the value type, as names, hexadecimal unknown bits included,
@@ -1309,8 +1321,8 @@ pub fn bitflag(
 ///
 /// # Configuration
 ///
-/// - `konst = none | stable | nightly` (`read` is an error: every accessor
-///   validates through the fields)
+/// - `konst = none | stable_1_97 | nightly`, as in [`integral`]. `none`
+///   allows runtime field validation but does not disable field fit proofs.
 /// - `value_name = Ident` (default `{Type}Values`)
 /// - `error = () | Name`: `Name` replaces the raw value in `try_make`'s error
 ///   with a generated enum, as in [`integral`]
@@ -1395,8 +1407,8 @@ pub fn packed(
 ///   the owner is built, without Serde's `rc` feature), and a non-`const`
 ///   `Default`; no edits, no `capacity`, no `EMPTY`. An `Arc<str>` clone
 ///   shares the allocation, and its reads are not `const`.
-/// - `&'static str`: `Copy`, `EMPTY`, and `try_make` `const` on stable
-///   (under `konst = stable`), so the literal macro
+/// - `&'static str`: `Copy`, `EMPTY`, and `try_make` `const` by default
+///   (`konst = stable_1_97`), so the literal macro
 ///   yields a constant; no `FromStr`, `try_from_str`, `TryFrom<&str>`,
 ///   `TryFrom<String>`, or `Deserialize` (the
 ///   input does not live for `'static`): `with = serde` generates
@@ -1404,10 +1416,11 @@ pub fn packed(
 ///
 /// What an owner cannot have is off by default; asking for it (`with =
 /// from_str`) is an error, and `konst` makes `const` only what the owner
-/// can. Typekin never drops `const` because of what validation calls: a
-/// `&'static str` text's `valid` callbacks must be `const fn`s (or
-/// `konst = none`),
-/// and `parsed` beside its `const` `try_make` is an error. A `typekin`
+/// can. At `stable_1_97`, unvalidated `try_make` can move any owner. A
+/// validated owned text may have to drop a rejected value, so construction
+/// is not const on stable even when a literal is checked at compile time.
+/// Where `try_make` is const, `valid` callbacks must be `const fn` and
+/// `parsed` is an error. Use `konst = none` for runtime validation. A `typekin`
 /// friend converts the source's value to the target's owner: moved for the
 /// same owner, else copied or converted by `From`; a `&'static str` target
 /// of an owned source fails to compile.
@@ -1444,9 +1457,8 @@ pub fn packed(
 ///
 /// # Configuration
 ///
-/// - `std = bool` and `konst = none | read | stable | nightly` (`read`:
-///   `try_make` and the literal macro are not `const` beside
-///   `valid` callbacks or `parsed`)
+/// - `std = bool` and `konst = none | stable_1_97 | nightly`, as in
+///   [`integral`]. `none` also turns off the literal macro.
 /// - `valid = CALLBACK | [CALLBACK, ...]` or `domain = {"literal", ...}`,
 ///   where `CALLBACK` is `PATH` or `PATH -> Reason`
 /// - `len = RANGE`, `chars = MEMBERS`, `forbid = MEMBERS`,

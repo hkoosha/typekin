@@ -6,15 +6,15 @@
 #
 # - fast: format check, clippy, unit tests, the fast e2e set, and the
 #   read-only freshness check of the generated facet (`just test-fast`).
-# - msrv: downstream consumers on exactly `rust-version` (`just msrv`).
+# - msrv: default and pinned consumers on exactly `rust-version` (`just msrv`).
 # - no-unsafe: expansion checks and domain/prover sweeps under the build
 #   switch. The baseline also checks downstream builds with it on and off.
 # - baseline: the whole suite (fixture crates, Miri, host and cross
-#   assembly) on the pinned nightly, outer and nested commands alike
-#   (`just test-baseline`). Moving `BASELINE` is a deliberate baseline update.
-# - compatibility: the latest nightly, three modes and two facade versions
-#   sharing one proof crate, and the newest dependencies; a signal, so a
-#   failure there does not fail the pipeline.
+#   assembly) and mixed-level proofs on the pinned nightly, outer and nested
+#   commands alike (`just test-baseline` and `just compat-mixed`). Moving
+#   `BASELINE` is a deliberate baseline update.
+# - compatibility: the latest nightly (including mixed levels) and the newest
+#   dependencies; a signal, so a failure there does not fail the pipeline.
 
 variables:
   BASELINE: nightly-2026-12-14
@@ -55,8 +55,7 @@ msrv:
   stage: lanes
   script:
     - cargo fetch --locked
-    - msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
-    - rustup toolchain install "$msrv" --profile minimal
+    - xscript/msrv.sh --install
     - xscript/msrv.sh
 
 no-unsafe:
@@ -76,6 +75,7 @@ baseline:
   script:
     - *nightly
     - cargo "+$TYPEKIN_NIGHTLY" test --locked
+    - xscript/compat/mixed.sh "$TYPEKIN_NIGHTLY"
     - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_facet_nightly --features typekin/facet_nightly
     - cargo "+$TYPEKIN_NIGHTLY" run --locked -p typekin-examples --example my_facet_nightly_exp --features typekin/facet_nightly
 

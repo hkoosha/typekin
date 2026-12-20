@@ -15,18 +15,20 @@ set a value, turn a feature on or off, or leave the lower layer alone. The last 
 An overlay's optional body, as in `overlay = limit { with = try_into }`, adjusts its own layer. The declaration's `with`
 and `without` apply last, regardless of where they appear in the attribute.
 
-Separate three questions:
+Each layer can affect three aspects of the declaration:
 
-- **How do values combine?** `int` uses primitive arithmetic, `wrapping` wraps but retains linear order, and
-  `sequential` checks overflow on every addition, subtraction and negation. Circular arithmetic wraps without linear
-  order (ADR 0015). Saturation stops at the domain bounds (ADR 0016). Arithmetic does not dictate storage.
-- **Which operations make sense?** Overlays alone select operators, mapping, counter operations, clamping constructors
-  and range iteration. A role can restrict the surface without choosing arithmetic. A `point` restricts addition, a
-  `limit` is for comparison rather than calculation, and a `nominal` identifier needs identity rather than magnitude.
-  The primitive's implicit arithmetic, bitwise and comparison capabilities are also a layer setting. A declared friend
-  can add operands, not invent a missing operator (ADR 0024). Trait and method groups remain adjustable under ADR 0022.
-- **How are failures handled?** `checked` changes reporting only (ADR 0008). In particular, `sequential` asks for
-  overflow detection, not a `Result`. Likewise `step` requests range iteration without choosing arithmetic (ADR 0019).
+- **Arithmetic.** `int` uses primitive arithmetic, `wrapping` wraps but retains linear order, and `sequential` checks
+  overflow on every addition, subtraction and negation. Circular arithmetic wraps without linear order (ADR 0015).
+  Saturation stops at the domain bounds (ADR 0016). Arithmetic does not dictate storage.
+- **Available operations.** Overlays alone select operators, mapping, counter operations, clamping constructors and
+  range iteration. A role can restrict the surface without choosing arithmetic. A `point` restricts addition, a `limit`
+  is for comparison rather than calculation, and a `nominal` identifier needs identity rather than magnitude. The
+  primitive's implicit arithmetic, bitwise and comparison capabilities are also a layer setting. A declared friend can
+  add operands only to enabled operators (ADR 0024). Trait and method groups remain adjustable under ADR 0022.
+- **Failure reporting.** `checked` selects reporting independently of arithmetic (ADR 0008). For example, `sequential`
+  requires overflow detection but does not by itself require a `Result`.
+
+The `step` modifier requests range iteration without selecting arithmetic (ADR 0019).
 
 For example, `[circular, point]` keeps wrapping subtraction and `precedes` but drops addition and negation.
 `[point, circular]` restores circular addition and negation. `[nominal, int]` restores operators and ordering but not
@@ -34,10 +36,10 @@ the conversions and formatting that `int` leaves alone.
 
 A `counter` selects checked arithmetic and replaces general arithmetic with unit steps. `FIRST` must be the known least
 accepted value at each pointer width. `next` always checks addition of one, even beside another arithmetic overlay, then
-requires an accepted result. It never skips a hole. Where it fails, `saturating_next` stays put and `checked_next`
-returns `None`. `[counter, sequential]` combines these operations with sequential arithmetic. Validation of a successful
-increment is redundant when the accepted interval reaches the primitive maximum: every value above a valid starting
-point up to that maximum is also valid (ADR 0005).
+requires an accepted result. It never skips a hole. On failure, `saturating_next` returns the original value and
+`checked_next` returns `None`. `[counter, sequential]` combines these operations with sequential arithmetic. Validation
+of a successful increment is redundant when the accepted interval reaches the primitive maximum: every value above a
+valid starting point up to that maximum is also valid (ADR 0005).
 
 Reject duplicate overlays. Check incompatibilities on the resolved type, pointing to the later conflicting choice.
 Circular values cannot support linear ordering, a counter or `Step`. They retain representation conversions: writing a

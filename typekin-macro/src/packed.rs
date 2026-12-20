@@ -678,7 +678,7 @@ impl Maker {
         )?;
         let konst = Konst::konst(int.konst_for(&[Konsts::Value]));
         let valid_konst = Konst::konst(
-            int.konst_for(&[Konsts::TryMake])
+            int.try_make_konst()
                 || int.konst_for(&[Konsts::Value])
                 || int.helper_konst(),
         );
@@ -726,8 +726,7 @@ impl Maker {
     /// the structural comparisons of the record's flags
     /// (`Cfg::derive_comparisons`).
     fn attributes(&self) -> TokenStream {
-        let derive_clone =
-            self.cfg.wide.konst.derive(quote! { ::core::clone::Clone });
+        let derive_clone = self.cfg.wide.konst.derive_clone();
         let derive_comparisons = self.int.derive_comparisons(false);
         let derive_copy = derive_attr(quote! { ::core::marker::Copy });
         return quote! {
@@ -1493,19 +1492,9 @@ impl Cfg {
     ) -> syn::Result<bool> {
         match key {
             Key::Repr => self.repr = Some(parse_repr(rest)?),
-            Key::Konst => {
-                let span = rest.span();
-                self.wide.konst = rest.parse()?;
-                if self.wide.konst == Konst::Read {
-                    return span.fail(
-                        "`packed` validates through its fields' `try_make` \
-                        in every accessor, so `konst = read` would make \
-                        nothing `const`; write `konst = none`",
-                    );
-                }
-            }
             Key::ValueName => self.value_name = Some(rest.parse()?),
-            Key::Error
+            Key::Konst
+            | Key::Error
             | Key::Noun
             | Key::Message
             | Key::ExternalPath

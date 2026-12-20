@@ -1,0 +1,91 @@
+---
+type: governance
+title: "Validation"
+description: "Select a test layer, organize fixtures and write behavior-focused assertions."
+sources:
+  - resource: "typekin workspace test layout, macro test targets and verification conventions"
+---
+# Validation
+
+Choose the smallest [check](../commands.md) that observes the behavior and affected callers. For a changed macro run a [relevant example](../commands.md#example-smoke-tests). For guidance changes validate the framework and walk affected routes. Report commands, results and missing coverage. A zero-match filter is not evidence.
+
+## Where to test
+
+All workspace crates use the same test layout. Declare unit tests under `#[cfg(test)] mod ztests;` in the crate root,
+with `src/ztests/mod.rs` declaring `mod unit;` and `src/ztests/unit/mod.rs` registering the `t_*.rs` files. Integration
+tests live under `src/ztests/e2e/` as a separate Cargo test target. Do not add test files beside production modules.
+
+Test behavior at the layer where it is observable:
+
+- `src/ztests/e2e` is the default home for every test. A behavior a downstream crate can observe is tested there, as a
+  consumer sees it, even when a parser or emitter test could reach it more directly: accepted configuration, defaults
+  and flag resolution, construction, ownership, validation and domain membership, generated traits, methods, and their
+  absence, constness, layout and storage, allocation, boundaries, and generated operations. Assert that a trait, method,
+  or associated function is absent with `assert_not_impl!`, `assert_no_method!`, or `assert_no_associated_fn!`
+  (`src/ztests/e2e/machinery/absent.rs`) in the fast modules; a violation fails to compile.
+- `src/ztests/unit` holds only what the public surface cannot show: typekin's own diagnostics (a typekin rejection fails
+  the consumer's build, and fixture crates are reserved for rustc's rejections), crate-private functions and data with
+  no consumer-visible effect (closure-proof evaluation and its soundness sweeps, domain normalization, float query
+  analysis), token details without a consumer-visible effect (attribute placement, item order, `#[inline]`), and pointer
+  widths other than the host's. Before adding a test there, confirm that no consumer-side assertion can observe the
+  behavior.
+- Only what needs a separate crate goes into a fixture crate (`src/ztests/e2e/machinery/fixture.rs`): rejections only
+  rustc reports (privacy, name resolution, bounds on private protocols, borrow checking, constant evaluation),
+  crate-level attributes such as `#![no_std]`, other crates, toolchains, or targets. Add a case to an existing fixture
+  before adding a fixture; compile-pass and rejection cases never share one.
+- Test each behavior at one layer. Do not repeat in a fixture crate what a `src/ztests/unit` test or a fast-module
+  assertion already covers.
+- Tests never include or depend on `examples/`; examples are not tests. Declare test-specific types in `src/ztests/e2e`
+  instead.
+
+## Fixtures and modules
+
+- Keep fixtures and tests in separate files. A `test_<name>.rs` holds only tests and their imports; everything they
+  share lives in `fx_<name>.rs`: typekin declarations, helper types, functions, traits, constants, statics, and
+  fixture-crate `Fixture`/`Case`/`Rejection` definitions. Fixture items are `pub(crate)` (or `pub` where the declaration
+  under test needs it); validated value fields stay private, and a test that needs defining-module access gets a helper
+  function in the fixture file. Items used by a single test stay in its body. The test file imports them with
+  `use crate::fx_<name>::*;`.
+- Machinery and fixtures are unconditional: they compile in every build. Gate one only when compiling it needs something
+  the environment does not otherwise provide (a pointer width, a target, a binary required at compile time).
+- Gate tests on modules, never on a `#[test]` function. `src/ztests/e2e/main.rs` declares the fast test modules
+  unconditionally and the slow ones (fixture crates, assembly, other targets) under `#[cfg(feature = "default")]`, so
+  `--no-default-features` runs the fast set and a plain `cargo test` runs everything. Every inline test module in a
+  `test_*.rs` file carries `#[cfg(test)]`. A test needing an extra condition moves into an inline module that adds it
+  (`mod pointer_width_64`). Apart from those `cfg`s, its crate-level `#![…]` attributes, and `extern crate alloc` (for
+  `text(std = false)`), `src/ztests/e2e/main.rs` only declares modules and re-exports the machinery.
+- Every test lives in an inline module of its `test_*.rs` file, even a module with a single test; no test function sits
+  at the file's top level. Group tests with modules rather than separator comments: a section that would get a `// ----`
+  heading is a module named after that heading. Prefer few modules; do not split a group that has no distinct subject.
+- A test never passes by skipping. A missing toolchain, target, or tool fails the test.
+- Changes to `absent.rs` or `fixture.rs` need a negative control showing the assertion fails when the asserted behavior
+  is present.
+
+## Cases and boundaries
+
+- Bugs should get a regression test that fails for the old behavior.
+- Keep unrelated behavior in separate tests. A test's name and scope should identify the single behavior that can make
+  it fail. This is not a single-assertion rule: use every assertion useful to verify the smallest helpful unit of
+  behavior.
+- Do not use table-driven tests. Every case must be an individually named `#[test]`, even when cases share setup or
+  assertions. Helper functions are allowed; loops over a table of test cases are not.
+- Boundary tests matter: signed/unsigned conversion limits, ranges, invalid operation results, duplicate configuration,
+  generic marker identity, ownership of non-`Copy` friends, and invariant-preserving text mutation.
+
+## Test conventions
+
+- Give each test a concise, behavior-focused name. Do not encode its complete input or generated case number in the
+  name.
+- Bind meaningful inputs to local variables rather than inlining them in the operation under test. Use the same variable
+  in assertion debug messages.
+- Format multiline fixture strings as ordinary Rust strings, without `\` line continuations. Lay out structured fixture
+  content as it would appear in source code.
+- Extract a fallible operation's result before asserting on it. For example, parser tests should use
+  `let this = syn::parse_str::<Cfg>(it);` followed by `assert!(this.is_err(), "{it}");` or
+  `assert!(this.is_ok(), "{it}");`; do not invoke the fallible operation directly inside `assert!`.
+- Do not use `expect(input)` solely to assert success. Assert that the extracted result is `Ok`; if its value is needed
+  afterward, assert first and then unwrap it.
+- When checking an error, obtain it with `unwrap_err()` and assert its relevant properties. Do not pattern-match a
+  `Result` solely to extract its error.
+
+For compiler rejections see [fixture execution](../commands.md#fixture-crates-and-toolchains). For facet erasure and cost claims use [assembly verification](assembly.md).

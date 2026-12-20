@@ -4,16 +4,15 @@
 
 ## Context
 
-A volume represented by `u8` with domain `1..=100` should stop at 100 when increased from 90 by 20. Primitive saturation
-alone gives 110. Clamping after ordinary addition is also insufficient: the addition can overflow before the clamp sees
-it.
+Increasing a volume of 90 by 20 in the domain `1..=100` should yield 100. Saturation at the `u8` bounds yields 110.
+Ordinary addition followed by a clamp can overflow before the clamp is applied.
 
 ## Decision
 
 The `saturating` overlay selects linear integer arithmetic. Saturate addition, subtraction, multiplication, division and
-signed negation at the primitive's bounds, then clamp to the bounds of the **accepted** domain (`refine` where present,
-ADR 0006). Use the same arithmetic for every admitted operand and corresponding assignment. The full primitive range
-needs no second clamp.
+signed negation at the primitive's bounds, then clamp to the bounds of the accepted domain (`refine` where present, ADR
+0006). Use the same arithmetic for every admitted operand and corresponding assignment. The full primitive range needs
+no second clamp.
 
 Require a single known interval at every pointer width wherever this arithmetic applies. A callback can reject an
 interior value, so callback validation cannot establish this condition. The interval also gives saturating range steps
@@ -38,13 +37,13 @@ eliminating validation does not guarantee that the optimizer propagates a range 
 
 ## Rejected alternatives
 
-- **Store `Saturating<T>`.** Its bounds are the primitive's, not the domain's. Changing representation solves neither
-  the second clamp nor constant evaluation.
+- **Store `Saturating<T>`.** Its bounds are the primitive's. The wrapper would still need a domain clamp and separate
+  support for constant evaluation.
 - **Widen before clamping.** There is no wider primitive for `u128` or `i128`, and the nested clamps are exact.
 - **Snap to the nearest valid value across holes.** Ties require an arbitrary policy and a predicate can require a
   search. A clamp is constant work precisely because every interior value is valid.
-- **Clamp remainder and bitwise results.** Replacing a remainder or bit pattern by an endpoint destroys the meaning of
-  the operation. The overlay omits these operators.
+- **Clamp remainder and bitwise results.** Replacing a remainder or bit pattern with a domain endpoint does not preserve
+  the operation's semantics. The overlay omits these operators.
 
 ## Consequences
 

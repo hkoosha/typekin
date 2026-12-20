@@ -76,6 +76,7 @@ use crate::zmachinery::zz_lib::{
     FnAttrs,
     ItemAttr,
     Konst,
+    Konsts,
     LINT_ATTRIBUTES,
     Messages,
     NUMERIC_LINTS,
@@ -175,7 +176,7 @@ pub(crate) fn ekran(
     };
     let lit_definition = lit.as_ref().map(|lit| envelope.lit_definition(lit));
     let storage_enum = storage.declaration(
-        &attr.wide.konst.derive(quote! { ::core::clone::Clone }),
+        &attr.wide.konst.derive_clone(),
         &attr.storage_comparisons(),
     );
     let manual_copy_clone = manual_copy_clone(&attr, &target);
@@ -225,8 +226,7 @@ fn declaration_attributes(
     let derived = cfg.derives_copy_clone(target.has_generics());
     let derive_copy =
         derived.then(|| derive_attr(quote! { ::core::marker::Copy }));
-    let derive_clone =
-        derived.then(|| cfg.wide.konst.derive(quote! { ::core::clone::Clone }));
+    let derive_clone = derived.then(|| cfg.wide.konst.derive_clone());
     let comparisons = cfg.derive_comparisons(target.has_generics());
     return quote! { #repr #derive_copy #derive_clone #comparisons };
 }
@@ -374,7 +374,7 @@ fn manual_copy_clone(
     let target_ty = target.ty();
     // Outside the lint scope, so they carry its lints themselves.
     let allows = lint_allows(NUMERIC_LINTS);
-    let konst = Konst::konst(matches!(cfg.wide.konst, Konst::Nightly));
+    let konst = Konst::konst(cfg.konst_for(&[Konsts::Clone]));
     let value = target.construct_storage(quote! { self.0 });
     // A derive would bound the generic parameters by `Clone`; clippy
     // still asks for one whenever they are `Copy`.

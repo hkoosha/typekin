@@ -4,9 +4,9 @@
 
 ## Context
 
-A TCP sequence number is a position modulo the size of its wire representation. It can precede a smaller wire value, the
-difference between two positions is a displacement, and the two directions of a connection have independent sequence
-spaces. Wrapping integer operations alone express none of these distinctions.
+TCP sequence numbers are positions modulo the size of their wire representation. A larger wire value can precede a
+smaller one. Subtracting positions yields a displacement, and the two directions of a connection have independent
+sequence spaces. Wrapping arithmetic alone does not define precedence or distinguish these types.
 
 ## Decision
 
@@ -16,11 +16,10 @@ less than half the range. On eight bits, 250 precedes 3, but neither 0 nor 128 p
 return false. A `delta` shares the wrapping arithmetic without the precedence relation. Neither supplies linear
 ordering.
 
-Layer `point` over `circular` to model positions. Subtracting two positions makes sense; adding or negating positions
-does not. A declaration can use `produce` to turn the raw difference into a distinct offset. The reverse operation,
-moving a point by an offset, returns a point. Give that operand its own Rust operator impl rather than applying the
-difference conversion to it (ADR 0020). Offsets may be signed or unsigned: a relative adjustment and a payload length
-have different natural representations.
+Layer `point` over `circular` to model positions. Define subtraction between positions and exclude addition and negation
+of positions. A declaration can use `produce` to convert the raw difference to a distinct offset. Adding an offset to a
+position returns a position and requires a separate Rust operator impl (ADR 0020). An offset can represent a signed
+adjustment or an unsigned length.
 
 Use generic parameters as markers, not as the numeric field. For example, `SeqPoint<In>` and `SeqPoint<Out>` share one
 declaration but are distinct types. A difference can preserve direction as `SeqOffset<D>`. The field is a private,
@@ -34,7 +33,8 @@ comparing the number does not require the marker to be copyable or comparable (A
 ## Rejected alternatives
 
 - **Implement `PartialOrd` with the half-range rule.** On eight bits, 0 precedes 100 and 100 precedes 200, yet 0 does
-  not precede 200. This violates transitivity. `Wrapping<u32>` instead orders wire values, also wrong.
+  not precede 200. This violates transitivity. `Wrapping<u32>` orders the wire values numerically, which does not
+  represent modular precedence.
 - **A switch to remove `precedes` or a generic restricted profile.** These describe omissions rather than the distinct
   roles of a displacement and a position.
 - **One type for both directions with friend restrictions.** Capabilities distinguish types, not two values of the same
@@ -44,6 +44,6 @@ comparing the number does not require the marker to be copyable or comparable (A
 
 ## Consequences
 
-Direction mistakes become type errors without storing a direction tag. All instantiations share one policy. The caller
-still has to keep live sequence numbers within a half-range window and enforce protocol state: the type alone cannot
-tell which of two same-direction positions should be subtracted first.
+The compiler rejects operations between incompatible direction markers. The markers occupy no storage. All
+instantiations share one arithmetic policy. The caller must keep live sequence numbers within a half-range window and
+use protocol state to determine the order of subtraction for two positions in the same direction.

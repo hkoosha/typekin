@@ -29,14 +29,13 @@ const DRAFT: Stage = stage!("draft");
 let chip = chip_name!("smc"); // checked at compile time, allocated at runtime
 ```
 
-For validated integers, floats and bitflag **value types**, use the const `try_make` as the check and constructor.
-Provide the macro by default when that is possible. A bitflag's variants are already constants. For text, default to the
-macro for a literal domain or declarative constraints, independently of the owner's allocation needs. Text callbacks
-require explicit opt-in because the declaration cannot establish that they are const. Parsing cannot participate (ADR
-0033).
+For validated integers, floats and bitflag value types, use the const `try_make` as the check and constructor. Provide
+the macro by default when that is possible. A bitflag's variants are already constants. For text, default to the macro
+for a literal domain or declarative constraints, independently of the owner's allocation needs. Text callbacks require
+explicit opt-in because the declaration cannot establish that they are const. Parsing cannot participate (ADR 0033).
 
-`without = lit_macro` opts out. `with = lit_macro` can request a macro even without validation, but cannot override
-`konst = none` or require const callbacks under `konst = read` (ADR 0010).
+`without = lit_macro` opts out. `with = lit_macro` can request a macro even without validation, but cannot make a
+runtime-only check const. A checked literal requires a const-callable validation path at the selected level (ADR 0010).
 
 ### Evaluation and generics
 
@@ -50,9 +49,9 @@ diagnostics for generic use: evaluation may wait until the function is instantia
 
 ### Proof of a text literal
 
-Validate the `&'static str` as for ordinary construction. Only a successful check can create a type-specific proof with
-a private field holding **that same slice**. The constructor accepts the proof, not a separate input, so a caller cannot
-validate one string and substitute another. A callback's rejection reason need not be dropped during const evaluation.
+Validate the `&'static str` as for ordinary construction. A successful check creates a type-specific proof whose private
+field holds the validated slice. The constructor takes the slice from the proof, preventing substitution of another
+input. A callback's rejection reason need not be dropped during const evaluation.
 
 The ordinary form checks in a constant item and obtains the proof from an inline const block, so the caller need not
 name its type. Build owned text at runtime without release revalidation. For a static slice the result itself can be
@@ -79,12 +78,13 @@ repeated macro-generated declarations that share one source location.
 - `Port::lit::<443>()` excludes floats as const parameters, points errors into generated code and needs inline const
   evaluation. A single `typekin::lit!(Port, 443)` lacks the declaration's knowledge of how to construct it.
 - A panicking runtime constructor delays failures. An unchecked text constructor lets callers bypass validation.
-- Requiring a path everywhere burdens ordinary declarations. Inferring modules from files fails for inline modules and
-  custom paths; numbering exports by expansion order makes names unstable across builds.
+- Requiring a path for every macro adds an explicit configuration argument even when the type name resolves at the call
+  site. Inferring modules from files fails for inline modules and custom paths. Numbering exports by expansion order
+  makes names unstable across builds.
 - A dedicated guard method per type or on a hidden helper duplicates information the shared domain can carry.
 
 ## Consequences
 
-Ordinary literal calls report invalid values during `cargo check` and need no runtime validation in release builds. Text
-pays for two compile-time checks in this form. Each macro occupies a name, and callers using the default binding must
-bring the intended type into scope as well as the macro.
+Ordinary literal calls report invalid values during `cargo check` and require no runtime validation in release builds.
+For text, this form evaluates the check twice at compile time. Each macro occupies a name, and callers using the default
+binding must bring both the intended type and the macro into scope.

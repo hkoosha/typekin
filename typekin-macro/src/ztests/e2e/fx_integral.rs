@@ -18,6 +18,9 @@ pub(crate) const PRIMITIVE_BELOW_MY32: bool = 4u32 < My32::make(5);
 #[typekin::integral(konst = nightly, without = external)]
 pub(crate) struct MyAuto64(u64);
 
+#[typekin::integral(with = nightly, without = external)]
+pub(crate) struct RuntimeShifts(u32);
+
 #[typekin::integral(konst = none)]
 pub(crate) struct PointerUnsigned(usize);
 
@@ -290,6 +293,18 @@ pub(crate) fn is_odd_runtime(raw: u8) -> bool {
 
 #[typekin::integral(konst = none, valid = is_odd_runtime)]
 pub(crate) struct OddAtRuntime(u8);
+
+pub(crate) fn even_step(value: i32) -> bool {
+    return value % 2 == 0;
+}
+
+#[typekin::sequential(
+    konst = none,
+    valid = even_step,
+    domain = -50..=50,
+    with = core_bits,
+)]
+pub(crate) struct EvenStep(i32);
 
 // ==============================================================================
 
@@ -699,7 +714,7 @@ pub(crate) struct WithoutFromStr(u8);
 pub(crate) struct DefaultCoreMethods(u8);
 
 #[typekin::integral(
-    konst = stable,
+    konst = stable_1_97,
     domain = isize::MIN..0 | 1..=isize::MAX,
 )]
 pub(crate) struct PointerNonZeroSigned(isize);
@@ -884,7 +899,7 @@ pub(crate) struct BracketedTree(u8);
 
 // ==============================================================================
 
-#[typekin::integral(domain = 1..=100)]
+#[typekin::integral(domain = 1..=100, without = external)]
 pub(crate) struct DefaultKonst(u8);
 
 pub(crate) const DEFAULT_KONST_ONES: u32 = match DefaultKonst::try_make(7) {
@@ -892,7 +907,7 @@ pub(crate) const DEFAULT_KONST_ONES: u32 = match DefaultKonst::try_make(7) {
     Err(_) => panic!("valid value rejected"),
 };
 
-#[typekin::integral(konst = stable, domain = 1..)]
+#[typekin::integral(konst = stable_1_97, domain = 1..=100, without = external)]
 pub(crate) struct KonstStable(u8);
 
 pub(crate) const KONST_STABLE: KonstStable = match KonstStable::try_make(7) {

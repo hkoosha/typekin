@@ -1,0 +1,60 @@
+---
+type: governance
+title: "Configuration"
+description: "Accepted keys, item attributes, flag resolution and unsafe-code precedence."
+sources:
+  - resource: "typekin macro configuration and attribute checks, typekin-macro/build.rs and workspace manifests"
+---
+# Configuration
+
+## Accepted keys and attributes
+
+- Reject duplicate and unknown configuration explicitly. Preserve accepted syntax unless making an intentional breaking
+  change, which needs no compatibility of any kind (see [compatibility](agents.md#compatibility-before-10)).
+- Unsupported attributes and combinations must produce a targeted macro diagnostic, not be ignored or silently
+  downgraded.
+- A typekin type accepts a key exactly where it uses it and lets its value change something; a key it does not use, or
+  whose value it does not let the caller choose there, is an error at the key. This is the one rule for which family or
+  site takes which key: do not record per-family lists of rejected keys elsewhere, and when a family starts using a key
+  (as `text` and `packed` did with `unsafe_code`, which decides whether they vouch), it accepts it.
+- An annotated item takes only the attributes typekin handles (integral and its entry points, float, text, bitflag,
+  packed; `tree` and `friends` items are not checked). rustc hands typekin every attribute below its own, and inert ones
+  above it, as the item's attributes, so one shared check (`zz_lib::check_attributes`, after `take_derive`) sees them
+  all: doc comments and lint attributes (`allow`, `expect`, `warn`, `deny`, `forbid`) on the item, its fields, and its
+  variants (packed fields: doc comments and their position), and on the item `#[derive]` of a standard trait only where
+  the family's `ITEM_ATTRS` row names the flag of typekin's own and that flag is off (`without = debug` beside
+  `#[derive(Debug)]`). Anything else, a `#[repr]` or another macro's attribute or derive included, is an error: it could
+  reshape the type or build it without validation.
+
+## Resolution
+
+Resolve each option at its owning layer. Follow [overlay precedence](../domains/overlays.md), [forward groups](../domains/numeric-api.md#forward-groups), [constness](../domains/constness.md) and [mode selection](../domains/facets.md). The [emission tables](emission.md) own names and defaults. Use [consumer checks](testing.md) for resolved behavior and unit tests for targeted macro errors.
+
+## Unsafe-code precedence
+
+The default comes from the declaring crate's manifest: typekin reads
+`[lints.rust] unsafe_code` of its `Cargo.toml` (`CARGO_MANIFEST_DIR`), following `[lints] workspace = true` to the
+workspace root's `[workspace.lints.rust]`; any level but `allow` makes `deny` the default for every typekin type in
+the crate, `allow` or no entry keeps `allow`, and the per-type key overrides it (`Cfg::generates_unsafe`;
+`StoragePlan::unchecked`). The default is not a Cargo feature: feature unification would change other crates' types.
+
+The kill switch is the environment variable `TYPEKIN_NO_UNSAFE`, set by whoever builds (CI, a certification build, or
+the workspace's own `.cargo/config.toml` `[env]`, which Cargo applies only to the build at hand, never to dependents),
+so a published crate cannot impose it; it is not a Cargo feature, since unification would let any crate impose it.
+`build.rs` prints `cargo:rerun-if-env-changed=TYPEKIN_NO_UNSAFE`, accepts only unset or `1` (any other value fails the
+build with a clear message), and sets a `cfg` the macro reads at its own compile time, so changing the variable
+rebuilds `typekin-macro` and re-expands every dependent. Never read the variable during expansion (untracked on
+stable; `proc_macro::tracked_env` is nightly-only); `RUSTFLAGS --cfg` does not reach proc macros under `--target`. Set
+to `1`, every typekin type of every crate in that build, dependencies included, expands as `deny`, overriding the key
+and the manifest (precedence: the variable, then the per-type key, then the manifest, then `allow`); it changes no
+mode. A per-type `allow` under it is overridden, not an error (a deliberate exception to targeted diagnostics: a
+switch that broke dependencies' builds would be unusable); requests that exist only with `unsafe`
+(`storage = pattern`, an explicit `with = as_ref` on `NonZero` storage) stay errors as under `deny`, naming
+`TYPEKIN_NO_UNSAFE` when it is the cause. Its cost covers dependencies too: narrow storage loses its enum (`Option`
+may grow), types stop vouching (targets validate at run time), and unchecked reads and arithmetic become checked.
+Development and certification builds then differ, so the disabled CI definition includes checks with it set. `typekin-facet` has no `unsafe`, and
+`typekin-proof` only declares `vouched()`. A crate-root `#![forbid(unsafe_code)]` is invisible to the macro, so such a
+crate uses the manifest table or the per-type key; changing `[lints]` changes rustc's arguments, so the crate
+re-expands. The bitflag root forwards it to its value type, and on `text`, `packed`, and floats it decides only U8.
+
+See [proof safety](proof-safety.md) for the permitted unsafe forms, the fully safe path and evidence requirements.

@@ -21,7 +21,7 @@ mod tests {
     fn attrs_friends_and_konst() {
         let it = "
             friend = crate::convert(crate::source::Source) -> Bit,
-            konst = stable
+            konst = stable_1_97
         ";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_ok(), "{it}");
@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn rejects_konst_in_nested_integral_configuration() {
-        let it = "integral = [konst = stable]";
+        let it = "integral = [konst = stable_1_97]";
         let this = syn::parse_str::<Cfg>(it);
         let error = this.unwrap_err();
 
@@ -346,26 +346,6 @@ mod tests {
         assert_eq!(
             error.span().start().column,
             it.find("konst").unwrap(),
-            "{it}",
-        );
-    }
-
-    #[test]
-    fn rejects_read_konst_beside_nested_callbacks_at_the_callback() {
-        let it = "konst = read, integral = [valid = is_flag]";
-        let this = syn::parse_str::<Cfg>(it);
-        assert!(this.is_err(), "{it}");
-        let error = this.unwrap_err();
-
-        assert_eq!(
-            error.to_string(),
-            "the flags are constants validated by the `valid` callbacks, \
-            which must be `const fn` under every `konst`; `konst = read` \
-            makes nothing more possible here: write `konst = stable`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            it.find("is_flag").unwrap(),
             "{it}",
         );
     }
@@ -492,7 +472,7 @@ mod tests {
 
     #[test]
     fn stable_konst_leaves_math_non_const() {
-        let it = "konst = stable";
+        let it = "konst = stable_1_97";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_ok(), "{it}");
         let config = this.unwrap();
@@ -734,18 +714,14 @@ mod tests {
     }
 
     #[test]
-    fn default_konst_is_stable() {
+    fn root_level_controls_nested_validation() {
         let it = "friend = [Foo(u8) -> Bit]";
         let this = syn::parse_str::<Cfg>(it);
         assert!(this.is_ok(), "{it}");
         let config = this.unwrap();
 
-        assert_eq!(
-            config.int.wide.konst,
-            crate::zmachinery::zz_lib::Konst::Stable,
-            "{it}"
-        );
-        assert!(!config.int.konst_for(&[Konsts::Math]), "{it}");
+        assert!(config.int.konst_for(&[Konsts::TryMake]), "{it}");
+        assert!(!config.int.konst_for(&[Konsts::Friendship]), "{it}");
     }
 
     #[test]

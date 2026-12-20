@@ -1,0 +1,41 @@
+---
+type: governance
+title: "Assembly verification"
+description: "Erasure evidence, fixture isolation, optimization levels and negative controls."
+sources:
+  - resource: "typekin macro assembly harness, asm_case probes and ADR 0040"
+---
+# Assembly verification
+
+- Preserve the optimized assembly comparison for changes that claim facet erasure. The full `e2e` test set includes
+  optimized comparisons and unoptimized negative controls; compilation or `#[inline]` alone is not proof.
+
+## Batching and isolation
+
+- Assembly fixtures may share one crate per target and opt-level, one module per case. What they check runs through
+  `#[inline(always)]` paths, which other cases in the same crate cannot inline differently: `alwaysinline` ignores
+  caller count and cost, so how widely an `#[inline(always)]` helper is shared does not matter, and inline items are
+  copied into every codegen unit that uses them, so how the crate is split does not block inlining. A non-inline callee
+  shared across cases (core's `Option::expect` behind the facet crate's `fail`) can still be specialized differently batched
+  than alone; it changes both probes of a raw/wrapped pair alike, which `xscript/asm_layout.py` reports as known.
+  LLVM can still merge identical probes of different cases into an alias or a jump, so each case declares its own types
+  and gives its probes distinct bodies; merging is not disabled with compiler flags. Panic locations, anonymous
+  constants, and local labels are numbered across the whole crate, so the comparison normalizes labels and relocations.
+  Effects within one case, such as instruction selection changing below opt-level 2 or the extra `#[inline(always)]`
+  layer of checked float conversions, look the same batched or not. The exception is LLVM's machine outliner, on by
+  default for AArch64 at opt-level z: it moves instruction sequences repeated anywhere in the crate into shared
+  functions, and probes with distinct IR can still compile to the same instructions, so that combination builds one
+  crate per case.
+- Keep assembly fixtures separate from the compile-pass and rejection fixture crates, and do not change them for
+  unrelated work.
+
+## Comparisons and exceptions
+
+Opt-levels 1, 2, 3, and s must match the raw code and level 0 must differ; below level 2 checked float
+conversions compare against the same check behind one `#[inline(always)]` layer, which changes instruction selection by
+itself, and a packed record's `make`, whose values-struct argument schedules the same instructions differently from
+plain arguments, compares instruction counts (`assert_not_longer`). Opt-level z has its own `opt_level_z` modules: size
+optimizations such as the AArch64 machine outliner move sequences repeated anywhere in a crate, hand-written code
+included, into shared functions, which typekin's erasure promise does not cover.
+
+See [toolchains and targets](../commands.md#fixture-crates-and-toolchains) for prerequisites. A [probe](../recipes/inspect-generated.md) informs a decision but does not replace a regression case.

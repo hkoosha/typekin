@@ -956,7 +956,7 @@ mod my_u32_without_facet {
                 return MyU32WithoutFacet(it);
             }
             #[inline(always)]
-            pub(self) const fn try_make_friend(
+            pub(self) fn try_make_friend(
                 it: u32
             ) -> Result<MyU32WithoutFacet, u32> {
                 return Ok(MyU32WithoutFacetItems::or_panic(it));

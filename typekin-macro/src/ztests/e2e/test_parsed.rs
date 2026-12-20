@@ -47,6 +47,13 @@ mod validation {
     use super::*;
 
     #[test]
+    fn static_text_runs_the_parser_under_none() {
+        let port = Port::try_make("8080").unwrap();
+        assert_eq!(port.parsed(), 8080);
+        assert!(Port::try_make("http").is_err());
+    }
+
+    #[test]
     fn rejects_unparsable_text_with_the_parse_error() {
         let text = "localhost";
 

@@ -2,19 +2,30 @@
 # The minimum-supported-Rust lane: small downstream consumers, each its own
 # crate (its own manifest and lock, so a dev-dependency of the workspace
 # cannot lend it a feature), checked with exactly the toolchain the
-# workspace declares as `rust-version`. One consumer per feature set: inline
-# (no facet), the core-only facet, the facet crate with `alloc` and `std`,
-# and the facet crate's Serde helpers beside the consumer's own `serde`.
+# workspace declares as `rust-version`. Exercise omission and the explicit
+# pin both inline (no facet) and with the core-only facet. Also cover the
+# facet crate with `alloc` and `std`, and its Serde helpers beside the
+# consumer's own `serde`.
 #
-# Usage: xscript/msrv.sh [TOOLCHAIN]   (default: the `rust-version`)
-# Needs the toolchain installed (`rustup toolchain install 1.97`) and the
+# Usage: xscript/msrv.sh [--install]   (--install only installs the toolchain)
+# Needs the toolchain installed (`rustup toolchain install 1.97.0`) and the
 # registry cache filled (it runs offline); it fails, never skips, otherwise.
 set -euo pipefail
 unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS CARGO_BUILD_RUSTFLAGS
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
-toolchain="${1:-$msrv}"
+# A two-component rustup channel tracks patch releases, not the minimum.
+toolchain="$msrv"
+if [[ $msrv =~ ^[0-9]+\.[0-9]+$ ]]; then
+    toolchain="$msrv.0"
+fi
+if [[ $# == 1 && $1 == --install ]]; then
+    exec rustup toolchain install "$toolchain" --profile minimal
+elif (( $# )); then
+    echo "usage: $0 [--install]" >&2
+    exit 1
+fi
 if ! rustup run "$toolchain" rustc --version >/dev/null 2>&1; then
     echo "toolchain $toolchain is not installed: rustup toolchain install $toolchain" >&2
     exit 1
@@ -71,12 +82,21 @@ pub fn use_them(port: Port, percent: Percent) -> (u16, u16, f64) {
     return (port.raw(), byte.raw(), ratio.raw());
 }
 '
+pinned="${common// FACET/, konst = stable_1_97 FACET}"
 alloc='
 #[typekin::text(len = 1..=8, chars = ascii_lowercase FACET)]
 pub struct Name(String);
 
 pub fn named(name: Name) -> usize {
     return name.as_str().len();
+}
+
+#[typekin::text(konst = stable_1_97 FACET)]
+pub struct Note(String);
+
+// Move the owner into the result without borrowing or dropping it.
+pub const fn wrap_note(text: String) -> Result<Note, ()> {
+    return Note::try_make(text);
 }
 '
 serde='
@@ -112,11 +132,13 @@ EOF
     echo "== $name on $toolchain"
     (cd "$dir" &&
         cargo "+$toolchain" generate-lockfile --offline --quiet &&
-        CARGO_TARGET_DIR="$target/$name" cargo "+$toolchain" check --offline --locked --quiet)
+        CARGO_TARGET_DIR="$target" cargo "+$toolchain" check --offline --locked --quiet)
 }
 
 consumer inline '' '' "$common" inline
+consumer inline_pinned '' '' "$pinned$alloc" inline
 consumer facet '' '' "$common"
+consumer facet_pinned '' '' "$pinned"
 consumer facet_alloc_std '"facet_alloc", "facet_std"' '' "$common$alloc"
 consumer facet_serde '"facet_serde"' \
     'serde = { version = "1", default-features = false }' "$serde"

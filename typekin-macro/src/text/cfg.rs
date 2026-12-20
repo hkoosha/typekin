@@ -289,14 +289,6 @@ impl Cfg {
         return self.konst.enables(flags);
     }
 
-    /// Whether `konst = read` takes `const` from what calls code the user
-    /// wrote: `valid` callbacks, or `parsed`'s `FromStr` (ADR 0010).
-    pub(crate) fn read_skips(&self) -> bool {
-        let user_code = !self.validation.callbacks().is_empty()
-            || self.constraints.parsed.is_some();
-        return self.konst.read_skips(user_code);
-    }
-
     /// `::std::#path`, or `::alloc::#path` without `std`.
     pub(crate) fn alloc_path(
         &self,
@@ -429,7 +421,7 @@ impl Cfg {
     /// whether a `valid` callback is `const`, and `parsed` calls
     /// `FromStr`, which is not.
     pub(crate) fn lit_macro(&self) -> syn::Result<bool> {
-        let konst = self.konst_for(&[Konsts::TextAccess]) && !self.read_skips();
+        let konst = self.konst_for(&[Konsts::TextAccess]);
         let explicit = self.settings.flag(TextFlag::LitMacro);
         if let Some((true, span)) = explicit
             && konst
@@ -444,9 +436,8 @@ impl Cfg {
         return self.lit.resolve(
             explicit,
             konst,
-            "`lit_macro` needs a const literal check, which `konst = none`, \
-            and `konst = read` beside `valid` callbacks, turn off; change \
-            `konst` or add `without = lit_macro`",
+            "`lit_macro` needs a const literal check, which `konst = none` \
+            turns off; change `konst` or add `without = lit_macro`",
             konst
                 && self.has_validation()
                 && self.validation.callbacks().is_empty()

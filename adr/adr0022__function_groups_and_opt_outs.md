@@ -4,19 +4,18 @@
 
 ## Context
 
-Callers need room to supply their own traits and methods. Removing one generated name can also break another impl,
-change method lookup or disable a validation path. A useful configuration boundary must work both for inherent methods
-and for shared traits that supply several methods at once.
+Callers may supply their own traits and methods. Removing a generated name can break another impl, change method lookup
+or disable a validation path. Configuration must account for both inherent methods and shared traits that supply several
+methods at once.
 
 ## Decision
 
-Generate the usual API by default. Let `with` and `without` select independently useful traits and groups, not
-individual functions. Use the same boundaries in every expansion mode. Shared facet traits are the default;
-`without = external` changes where code lives, not what a group means (ADR 0038).
+Use `with` and `without` to select traits and method groups. Group boundaries apply in every expansion mode. Shared
+facet traits are the default; `without = external` selects local implementation of the same groups (ADR 0038).
 
-Group operations by purpose, not by the Rust release that makes them const. A single group can contain methods that
-become const at different compiler baselines, and one baseline can affect unrelated groups. `konst` selects compiler
-compatibility for the declaration; `with` and `without` do not select constness within a group (ADR 0010).
+Group operations by purpose. Methods within a group can become const in different Rust releases, and one release can
+affect several groups. `konst` selects compiler compatibility for the declaration. Individual methods have no separate
+constness setting in `with` or `without` (ADR 0010).
 
 - A trait and its named conveniences belong together. For example, `into` owns the target's `From` impl and the
   corresponding `into_*` methods; `try_into` owns fallible conversions and the `try_into_*` names.
@@ -42,10 +41,9 @@ could reshape the item or introduce unchecked construction.
 
 ## Evidence
 
-In paired checks of 100 inline `u32` wrappers, leaving wrapping, saturating, overflowing and strict method groups out of
-the default saves about 15% of check time and 16% of expansion bytes compared with enabling all four. With validated
-wrappers the savings are about 16–17% and 18%, respectively. These measurements support separating specialized groups,
-not individual method switches.
+In paired checks of 100 inline `u32` wrappers, excluding the wrapping, saturating, overflowing and strict method groups
+reduced check time by about 15% and expansion size by 16% relative to enabling all four. For validated wrappers the
+reductions were about 16–17% and 18%, respectively. The comparison measured whole groups rather than individual methods.
 
 ## Rejected alternatives
 

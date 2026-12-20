@@ -4,9 +4,8 @@
 
 ## Context
 
-A numeric wrapper needs a membership test for incoming values. Typekin also needs to reason about that same set without
-running user code. If validation and analysis disagree even about zero, a valid input can break the precondition of
-`NonZero` storage.
+The membership test for incoming values and the analysis performed without running user code must describe the same set.
+A disagreement about zero can cause validation to accept an input that violates the precondition of `NonZero` storage.
 
 ## Decision
 
@@ -38,8 +37,8 @@ applicable set before running `valid` callbacks in declaration order (ADR 0006).
 
 ## Rejected alternatives
 
-- Lists of ranges and `+` for union cannot express intersections and exclusions directly. Comparisons without a left
-  operand and `%3` for divisibility invite opposite readings. Set builders add a variable without adding power.
+- Lists of ranges joined by `+` cannot express intersections and exclusions directly. Comparisons without a left operand
+  and `%3` for divisibility are ambiguous. Set builders require an explicit variable for the same operations.
 - Arithmetic or `-` for difference makes `1..10 - 2` ambiguous. User constants and arbitrary calls also hide values,
   overflow or side effects from expansion. Use `valid` for user code.
 - Probing zero before typing can miss a function's effect. For example, `abs_diff(5) in !mul(3)` admits zero.
@@ -48,5 +47,5 @@ applicable set before running `valid` callbacks in declaration order (ADR 0006).
 
 ## Consequences
 
-The language trades some brevity for predictable checks. A callback can narrow membership beyond what it can express,
-but a proof cannot assume facts about the callback's result without establishing them separately.
+The set operations have defined semantics for both validation and analysis. A callback can impose additional
+restrictions, but any proof that depends on its result must establish those restrictions separately.

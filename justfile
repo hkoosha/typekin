@@ -20,8 +20,7 @@ export RUST_BACKTRACE := 'full'
 [group("ungroup")]
 init:
   cargo install expandem
-  msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"; \
-    rustup toolchain install "$msrv" --profile minimal
+  xscript/msrv.sh --install
   for toolchain in nightly {{ baseline }}; do \
     rustup toolchain install "$toolchain" --profile minimal \
       --component rustfmt,clippy,llvm-tools,miri,rust-src; \

@@ -4,13 +4,13 @@
 
 ## Context
 
-A panic should identify the wrapper and the violated rule. A caller handling a rejection may also need the value or an
-explanation from a validator. Collecting that information indiscriminately burdens even callers who discard the error,
-and can make construction depend on allocation, runtime formatting or `std`.
+A panic should identify the wrapper and the violated rule. A caller handling a rejection may also need the rejected
+value or a validator's explanation. Collecting this information on every failure introduces costs even when the caller
+discards the error and can make construction depend on allocation, runtime formatting or `std`.
 
 ## Decision
 
-### Separate the explanation from the evidence
+### Static messages and failure context
 
 Give each typekin failure a static explanation derived from the declaration: the type, what failed, and the relevant
 rule as written. Append context after `: `, never inside the explanation. For example, a constructor can report
@@ -25,10 +25,10 @@ Allow a declaration to supply a domain-specific name (`noun`) or replace the ent
 latter does not rewrite unrelated failures. Both are literal wording, not format strings. Avoid quotation marks and
 backticks in generated wording; quote members of a text set where their boundaries would otherwise be ambiguous.
 
-### Keep errors concrete
+### Error types and payloads
 
-By default, return the information the operation already has: a rejected raw number, the distinction between a rejected
-result and no arithmetic result (ADR 0008), or `()` where there is no payload. An invalid candidate is never a wrapper.
+The default error carries the rejected raw number, distinguishes a rejected result from an arithmetic failure (ADR
+0008), or uses `()` for a failure without a payload. Rejected values retain their raw type.
 
 `error = Name` requests a concrete error local to the declaration, implementing `core::error::Error`. Represent only
 failures relevant to that type. A numeric error can distinguish `Invalid(raw)` from `Arithmetic`; a numeric parse
@@ -44,14 +44,14 @@ the caller still receives `()`, even when a deserializer can present the reason.
 ## Rejected alternatives
 
 - **Format every panic with the value, operator and failing subexpression.** This retains formatting code on ordinary
-  paths and can require additional tests merely to distinguish causes. Callers that need context can handle an error.
+  paths and can require additional checks to distinguish causes. Returned errors provide context on demand.
 - **Interleave data with the explanation or allow placeholders.** A consumer could no longer recognize the same failure
   by its static prefix across constructors, logs and deserialization.
 - **Store messages, locations or backtraces in each error.** Even a discarded error can incur capture costs. Static
-  wording belongs to the type; application context belongs where the caller handles the error.
-- **One error for every API, supplied by the caller or shared crate-wide.** Combining unrelated payloads inflates small
-  results and forces generic conversion requirements into constant construction. Applications can combine errors at
-  their own boundaries.
+  messages can be derived from the type. The caller can capture application context when handling the error.
+- **One error for every API, supplied by the caller or shared crate-wide.** Combining unrelated payloads can increase
+  the size of small results and introduce generic conversion requirements into constant construction. Applications can
+  combine errors at their own boundaries.
 - **Box or stringify callback failures, or infer a distinct reason type per callback.** Boxing and stringifying lose the
   allocation guarantee. A macro cannot infer an arbitrary function's return type from its path.
 

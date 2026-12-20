@@ -485,6 +485,14 @@ mod tests {
     }
 
     #[test]
+    fn sequential_runs_a_runtime_validator_under_none() {
+        let step = EvenStep::try_make(-4).unwrap();
+        assert_eq!(step.count_ones(), 30);
+        assert!(EvenStep::try_make(-3).is_err());
+        assert!(EvenStep::try_make(-52).is_err());
+    }
+
+    #[test]
     fn bit_accessors_split_u16() {
         let it = CustomRaw::make(0xa1b2);
         assert_eq!(it.byte0(), 0xb2);
@@ -1061,18 +1069,6 @@ mod tests {
         assert_eq!(My32::make(15).bit_width(), 4);
         assert_eq!(My32::make(12).abs_diff(My32::make(3)), 9u32);
         assert_eq!(My32::make(u32::MAX).cast_signed(), -1i32);
-        assert_eq!(
-            My32::make(0x12_34_56_78)
-                .funnel_shl(My32::make(0x9a_bc_de_f0), 4)
-                .raw(),
-            0x23_45_67_89
-        );
-        assert_eq!(
-            My32::make(0x12_34_56_78)
-                .funnel_shr(My32::make(0x9a_bc_de_f0), 4)
-                .raw(),
-            0x89_ab_cd_ef
-        );
         assert!(My32::make(12).is_multiple_of(My32::make(3)));
         assert!(!My32::make(12).is_multiple_of(My32::make(5)));
         assert!(My32::make(16).is_power_of_two());
@@ -1114,6 +1110,31 @@ mod tests {
     fn funnel_shifts_need_with_nightly() {
         assert_no_method!(MyAuto64, funnel_shl);
         assert_no_method!(MyAuto64, funnel_shr);
+    }
+
+    #[test]
+    fn with_nightly_enables_runtime_funnel_shifts() {
+        let left = RuntimeShifts::make(0x12_34_56_78);
+        let right = RuntimeShifts::make(0x9a_bc_de_f0);
+        assert_eq!(left.funnel_shl(right, 4).raw(), 0x23_45_67_89);
+        assert_eq!(left.funnel_shr(right, 4).raw(), 0x89_ab_cd_ef);
+    }
+
+    #[test]
+    fn both_nightly_choices_enable_const_funnel_shifts() {
+        const LEFT: My32 = My32::make(0x12_34_56_78);
+        const RIGHT: My32 = My32::make(0x9a_bc_de_f0);
+        const SHL: My32 = LEFT.funnel_shl(RIGHT, 4);
+        const SHR: My32 = LEFT.funnel_shr(RIGHT, 4);
+        assert_eq!(SHL.raw(), 0x23_45_67_89);
+        assert_eq!(SHR.raw(), 0x89_ab_cd_ef);
+    }
+
+    #[test]
+    fn nightly_konst_propagates_carry_in_a_constant() {
+        const SUM: (My32, bool) =
+            My32::make(u32::MAX).carrying_add(My32::make(0), true);
+        assert_eq!((SUM.0.raw(), SUM.1), (0, true));
     }
 
     #[test]
@@ -3187,8 +3208,9 @@ mod constness {
     }
 
     #[test]
-    fn stable_konst_makes_validation_const() {
-        assert_eq!(KONST_STABLE.raw(), 7);
+    fn pinned_konst_makes_validation_and_core_integer_methods_const() {
+        const ONES: u32 = KONST_STABLE.count_ones();
+        assert_eq!(ONES, 3);
     }
 
     #[test]

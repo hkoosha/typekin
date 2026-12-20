@@ -4,9 +4,9 @@
 
 ## Context
 
-A producer may guarantee more than its consumers need. Requiring consumers to use the tightest bound couples their
-conversion and containment proofs to the producer's validation policy. A private callback can even make a useful public
-bound impossible to prove.
+The set of values a producer accepts can be narrower than the range its consumers require. Using that narrower set in
+conversion and containment proofs couples consumers to the producer's validation policy. In particular, a private
+callback can prevent consumers from proving a property that follows from the public range alone.
 
 ## Decision
 
@@ -26,7 +26,7 @@ closure.
 `refine = [domain = SET, valid = CALLBACKS]` to add private callbacks. In the latter form the set defaults to `domain`.
 Test that set first, then the root callbacks, then the private ones, in declaration order.
 
-### Containment is mandatory
+### Containment requirement
 
 Prove at every pointer width that every accepted value satisfies the API contract. The root callbacks are common to
 both. For a set alone, require exact inclusion in `domain` (ADR 0005, E9–E11). With private callbacks, the set may
@@ -37,14 +37,14 @@ validation is const; ignoring them can reject a sound refinement but cannot admi
 be const-callable whenever this proof needs them, independently of `konst`. Require the proof for each constructed
 generic instantiation. An unprovable inclusion, excessive work or a surviving value is an error.
 
-### Which domain applies
+### Uses of each domain
 
 - Publish the API domain as the source proof in `IntKin::DOMAIN` (ADR 0026). It also determines lossless conversions.
 - Use accepted validation for incoming values, operation results, diagnostics and target proofs. Storage and
   optimizations may rely only on established facts about accepted values. The optional extremes and their text in
   `DOMAIN` describe accepted values, not the source proof (ADR 0023).
-- Require closure over **both** domains for `prove` and public closure claims (ADR 0005). For example, division on
-  `..=100` can produce zero, so a refinement to `1..=100` defeats an API-only proof.
+- Require closure over both domains for `prove` and public closure claims (ADR 0005). For example, division on `..=100`
+  can produce zero. A proof over that domain alone is insufficient for the refinement `1..=100`.
 
 ## Rejected alternatives
 
@@ -60,5 +60,5 @@ generic instantiation. An unprovable inclusion, excessive work or a surviving va
 
 ## Consequences
 
-A consumer may fail to prove containment even when every accepted value would fit. Changing `refine` can change which
-inputs succeed, the available extremes and the storage layout without changing the advertised source bound.
+A consumer may fail to prove containment even when every accepted value would fit. Changing `refine` can affect which
+inputs succeed, the available extremes and the storage layout without changing the published source bound.

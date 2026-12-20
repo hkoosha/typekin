@@ -44,7 +44,7 @@ pub(crate) const fn is_wide_odd(raw: i32) -> bool {
 }
 
 #[typekin::integral(
-    konst = stable,
+    konst = stable_1_97,
     domain = -60..=60,
     valid = is_wide_odd,
     friend = _(Odd) -> Within,

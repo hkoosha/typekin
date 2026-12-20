@@ -24,8 +24,8 @@ bounds where justified (ADR 0018).
 
 ## Rejected alternatives
 
-- Host constants and `cfg` in the macro select the wrong machine. Cargo's target environment for build scripts is not a
-  target interface for procedural macros.
+- Host constants and `cfg` in the macro describe the build host, which can differ from the target. Cargo supplies target
+  information to build scripts through an environment that procedural macros cannot rely on.
 - Leaving bounds symbolic avoids host dependence but misses range merges that eliminate runtime comparisons.
 - Handwritten conversion tables duplicate the bounds and can overlook signedness: `-1i16` does not fit in `u16`.
 

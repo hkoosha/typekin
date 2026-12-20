@@ -308,10 +308,9 @@ impl TextMaker {
     }
 
     /// What the owner cannot have (ADR 0031): an explicit `from_str` is
-    /// an error at the flag; by default `from_str` is off where the owner cannot be built
-    /// from a `&str`. `parsed` is never `const`, so beside a `const`
-    /// `try_make` (a `&'static str` text by `konst_try_make`) it is an
-    /// error at its type.
+    /// an error at the flag; by default `from_str` is off where the owner
+    /// cannot be built from a `&str`. `parsed` is never `const`, so beside
+    /// a `const` `try_make` it is an error at its type.
     fn check_owner(
         owner: TextOwner,
         cfg: &mut Cfg,
@@ -327,40 +326,23 @@ impl TextMaker {
             cfg.flags.set(TextFlag::FromStr, false);
         }
         if let Some(parsed) = &cfg.constraints.parsed
-            && owner.ingress_konsts()[0] == Konsts::TryMake
-            && cfg.konst_for(owner.ingress_konsts())
-            && !cfg.read_skips()
+            && owner.const_try_make(cfg.konst, true)
         {
             return parsed.ty.fail(format!(
                 "`parsed` calls `FromStr`, which is not const, and a `{}` \
-                text's `try_make` is const under `konst = stable`; write \
-                `konst = read`",
+                text's `try_make` is const at the selected level; write \
+                `konst = none`",
                 owner.name(),
             ));
         }
         return Ok(());
     }
 
-    /// Whether `flags` make their functions `const`: the first of them
-    /// decides whether the owner allows it at all, then the configuration.
-    fn konst(
-        &self,
-        flags: &[Konsts],
-    ) -> bool {
-        return self.owner.allows(flags[0]) && self.cfg.konst_for(flags);
-    }
-
-    /// Whether `try_make`, `is_valid`, `into_inner`, and the error's
-    /// `message()` are `const`: `konst_try_make` for a `&'static str` text,
-    /// `konst_text` for the others.
+    /// `try_make` and its validation helpers share a constant call path.
     fn ingress_konst(&self) -> bool {
-        return self.konst(self.owner.ingress_konsts());
-    }
-
-    /// `ingress_konst` of a function that validates: under `konst = read`
-    /// not beside code the user wrote (ADR 0010).
-    fn validating_konst(&self) -> bool {
-        return self.ingress_konst() && !self.cfg.read_skips();
+        return self
+            .owner
+            .const_try_make(self.cfg.konst, self.cfg.has_validation());
     }
 
     /// Whether the error's `message()` is `const`: by `konst_try_make`, as
@@ -588,13 +570,11 @@ impl TextMaker {
         return quote! { #(#members)||* };
     }
 
-    /// `is_valid`'s body over `value`, a `&str`. A literal domain compares
-    /// with `==`, or, where `konst_try_make` makes it `const` on stable,
-    /// with the byte loop `same` (`str`'s `==` is not `const` there).
+    /// `is_valid`'s body over `value`, a `&str`. In a constant use the
+    /// byte loop `same` rather than depend on a `const` `str` comparison.
     fn validation_condition(&self) -> TokenStream {
         if let TextValidation::Values(values) = &self.cfg.validation {
-            let stable = self.konst(&[Konsts::TryMake]) && self.ingress_konst();
-            return self.membership(values, stable);
+            return self.membership(values, self.ingress_konst());
         }
         let value = quote! { __value };
         let mut conjuncts = self.declared_conditions(&value);
@@ -714,7 +694,7 @@ impl TextMaker {
             return TokenStream::new();
         }
         let (name, error) = (self.names.get(TextName::CheckFrom), &self.error);
-        let konst = Konst::konst(self.validating_konst());
+        let konst = Konst::konst(self.ingress_konst());
         let text = quote! { __value };
         let base = quote! { __base };
         let (scan, report) = self.character_calls();
@@ -762,7 +742,7 @@ impl TextMaker {
             return TokenStream::new();
         }
         let (name, error) = (self.names.get(TextName::Check), &self.error);
-        let konst = Konst::konst(self.validating_konst());
+        let konst = Konst::konst(self.ingress_konst());
         let text = quote! { __value };
         let body = if self.checks_from() {
             let (items, from) =
@@ -929,7 +909,7 @@ impl TextMaker {
         };
         let ty = &self.ty;
         let ty_string = &self.ty_string;
-        let konst = Konst::konst(self.konst(&[Konsts::Facet]));
+        let konst = Konst::konst(self.facet_konst());
         let try_make = self.try_make_body();
         let parts = BaseParts {
             raw: self.raw.clone(),
@@ -1003,8 +983,8 @@ impl TextMaker {
         let ty = &self.ty;
         let raw = &self.raw;
         let ty_string = &self.ty_string;
-        let konst = Konst::konst(self.ingress_konst());
-        let validating = Konst::konst(self.validating_konst());
+        let ingress = Konst::konst(self.ingress_konst());
+        let take = Konst::konst(self.owner.const_take(self.cfg.konst));
         let error = &self.error;
         let (scan, report) = self.character_fns();
         let scan = self.cfg.constraints.scan_fns(&scan, &report);
@@ -1048,7 +1028,7 @@ impl TextMaker {
             return quote! {
                 #[must_use]
                 #[inline(always)]
-                #validating fn is_valid(__value: &::core::primitive::str) -> ::core::primitive::bool {
+                #ingress fn is_valid(__value: &::core::primitive::str) -> ::core::primitive::bool {
                     #validation
                 }
             };
@@ -1068,7 +1048,7 @@ impl TextMaker {
 
             impl #ty {
                 #[inline(always)]
-                pub #validating fn try_make(
+                pub #ingress fn try_make(
                     __value: #raw,
                 ) -> ::core::result::Result<Self, #error> {
                     #try_make
@@ -1080,7 +1060,7 @@ impl TextMaker {
 
                 #[must_use]
                 #[inline(always)]
-                pub #konst fn into_inner(self) -> #raw {
+                pub #take fn into_inner(self) -> #raw {
                     return self.0;
                 }
 
@@ -1095,7 +1075,7 @@ impl TextMaker {
     fn raw_fn(&self) -> TokenStream {
         let name = self.names.get(TextName::RawFn);
         if self.owner.is_copy() {
-            let konst = Konst::konst(self.ingress_konst());
+            let konst = Konst::konst(self.owner.const_take(self.cfg.konst));
             return quote! {
                 #[must_use]
                 #[inline(always)]
@@ -1115,11 +1095,19 @@ impl TextMaker {
         };
     }
 
-    /// The nightly facet mode. Unlike `konst_facet` this is independent of
-    /// the owner: checking `&str` needs neither a const read nor a const
-    /// destructor for that owner.
-    fn nightly_facet(&self) -> bool {
-        return self.cfg.facet.is_some() && self.cfg.konst == Konst::Nightly;
+    /// The literal proof checks a `&str`, independently of the owner.
+    fn literal_facet(&self) -> bool {
+        return self.cfg.facet.is_some()
+            && self.cfg.konst_for(&[Konsts::Facet]);
+    }
+
+    /// A `const Text` impl also needs `const Typekin`: reading the owner
+    /// alone does not suffice for `raw` and `try_construct`.
+    fn facet_konst(&self) -> bool {
+        return self.cfg.konst_for(&[Konsts::Facet])
+            && self.access_konst()
+            && self.owner.const_take(self.cfg.konst)
+            && self.ingress_konst();
     }
 
     /// A literal's check constructs the private proof. `parsed` is never
@@ -1178,10 +1166,10 @@ impl TextMaker {
                 zz::OnInvalid::Panic(violated.to_string()),
                 quote! { Self(#built) },
             );
-        let konst = Konst::konst(
-            !self.owner.builds_from_str() && self.validating_konst(),
-        );
-        if self.nightly_facet() {
+        let construct = self.owner.is_copy() && self.ingress_konst();
+        if self.literal_facet() {
+            let konst =
+                Konst::konst(construct && self.cfg.konst_for(&[Konsts::From]));
             let literal = quote! {
                 type Proof = #proof;
 
@@ -1202,6 +1190,7 @@ impl TextMaker {
             };
             return (literal, build);
         }
+        let konst = Konst::konst(construct);
         let proven = self.names.get(TextName::LiteralProven);
         let FnAttrs { must_use, .. } = FnAttrs::of(false, Output::Value);
         let carrier = self.carrier();
@@ -1272,22 +1261,18 @@ impl TextMaker {
         return Ok(Some(lit.building_with(
             self.names.get(TextName::LiteralCheck),
             self.names.get(TextName::LiteralProven),
-            self.nightly_facet(),
+            self.literal_facet(),
         )));
     }
 
     /// Borrowed access only needs a const read of the owner, not a const
     /// destructor. Calling a user's validation is never necessary.
     fn access_konst(&self) -> bool {
-        return self.konst(&[
-            Konsts::TextAccess,
-            Konsts::Text,
-        ]);
+        return self.owner.const_read(self.cfg.konst);
     }
 
-    /// No facet: every forward is inherent. Stable facet: only reads
-    /// that would lose constness if left to a trait. Nightly: the facet
-    /// supplies every forward through its traits.
+    /// Without a facet every forward is inherent. Keep constant reads
+    /// inherent whenever the owner's trait impl cannot be `const`.
     fn make_forwards(&self) -> TokenStream {
         let ty = &self.ty;
         let has = |group| self.owner.has(group);
@@ -1295,7 +1280,7 @@ impl TextMaker {
         let forwards = if self.cfg.facet.is_none() {
             self.inline_site().methods(has, name)
         }
-        else if !self.nightly_facet() && self.access_konst() {
+        else if self.access_konst() && !self.facet_konst() {
             let mut reads = TokenStream::new();
             let field = quote! { self.0 };
             TextReads {
@@ -1329,7 +1314,7 @@ impl TextMaker {
             appended: self.appended_call(&quote! { __base }),
             error: self.error.clone(),
             visibility: Some(quote! { pub }),
-            konst: Konst::konst(self.konst(&[Konsts::Text])),
+            konst: Konst::konst(self.owner.const_take(self.cfg.konst)),
             access_konst: Konst::konst(self.access_konst()),
             vec: self.cfg.alloc_path(quote! { vec::Vec }),
         };
@@ -1504,10 +1489,7 @@ impl TextMaker {
         if self.cfg.has_validation() {
             return into_raw;
         }
-        let konst = Konst::konst(self.konst(&[
-            Konsts::From,
-            Konsts::Text,
-        ]));
+        let konst = Konst::konst(self.cfg.konst_for(&[Konsts::From]));
         let from_str =
             self.owner
                 .copy_of(self.cfg.std, &quote! { __value })
@@ -1617,15 +1599,10 @@ impl TextMaker {
         };
     }
 
-    /// `const` on the `Default` impls by `konst_default`, else the `text`
-    /// master, where the owner's empty text is a constant.
+    /// A `const Default` impl also needs a constant empty value.
     fn default_konst(&self) -> Option<TokenStream> {
         return Konst::konst(
-            self.owner.const_empty()
-                && self.konst(&[
-                    Konsts::Default,
-                    Konsts::Text,
-                ]),
+            self.owner.const_empty() && self.cfg.konst_for(&[Konsts::Default]),
         );
     }
 
@@ -1720,10 +1697,11 @@ impl TextMaker {
     }
 
     fn is_friendship_konst(&self) -> bool {
-        return self.konst(&[
-            Konsts::Friendship,
-            Konsts::Text,
-        ]);
+        return self.cfg.konst_for(&[Konsts::Friendship])
+            && self.owner.const_take(self.cfg.konst)
+            && self.ingress_konst()
+            && (self.cfg.facet.is_none()
+                || self.cfg.konst_for(&[Konsts::Facet]));
     }
 
     /// The `TextMake` trait, its impls for the `Make` friends, `of`, and

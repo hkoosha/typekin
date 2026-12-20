@@ -22,9 +22,9 @@ let address: std::net::SocketAddr = bind.parsed();
 assert_eq!(bind.raw(), "[0:0:0:0:0:0:0:1]:8080");
 ```
 
-Keep only the text. `parsed(&self) -> T` parses it again and returns the owned result. This assumes the parser continues
-to accept the same spelling. If it rejects a stored value, panic rather than treat the failure as impossible for memory
-safety.
+Store only the text. `parsed(&self) -> T` parses it again and returns the owned result. A parser that depends on
+external state may reject a previously accepted spelling. In that case `parsed()` panics; memory safety must not depend
+on the parser producing consistent results.
 
 With a named error, `Parse(T::Err)` preserves the parser's error. Require `Display` for the explanation, not `Clone` or
 `Debug`. Error display and Serde rejection append that explanation rather than the input string. Unit errors discard the
@@ -32,9 +32,8 @@ payload; construction panics retain only the static message (ADR 0007).
 
 Parsing requires a call to the caller's `FromStr` implementation. Do not silently weaken a constant constructor to
 accommodate a runtime parser. For a `&'static str` wrapper whose constructor would otherwise be const, choose
-`konst = read` or `none`, not an older compiler date (ADR 0010). Parsing also rules out a checked literal macro and a
-statically proven empty default. Only declarative constraints can contribute to a friend's proof; the target always
-performs its own parse.
+`konst = none` (ADR 0010). Parsing also rules out a checked literal macro and a statically proven empty default. Only
+declarative constraints can contribute to a friend's proof; the target always performs its own parse.
 
 ## Rejected alternatives
 
@@ -46,4 +45,4 @@ performs its own parse.
 ## Consequences
 
 Equality, hashing and serialization distinguish spellings even when they parse to the same value. Each `parsed()` call
-pays for a parse; callers that need the value repeatedly can keep it. A named error can grow with `T::Err`.
+reruns the parser. Callers can retain the result for repeated use. A named error can grow with `T::Err`.

@@ -51,17 +51,18 @@ obligation. Trait methods follow the trait's contract.
 
 ## Evidence
 
-In optimized assembly comparisons on x86-64, i686, AArch64 and ARMv7, integer comparisons through `partial_cmp` match
-direct comparisons. For float `>=` at optimization levels `1` and `s`, the default takes eight rather than three
-instructions on AArch64 and eleven rather than five on ARMv7. The penalty also appears at `z`. Explicit comparisons
-match primitive code on all four targets (ADR 0040).
+In optimized assembly comparisons on x86-64, i686, AArch64 and ARMv7, integer comparisons through `partial_cmp` matched
+direct comparisons. For float `>=` at optimization levels `1` and `s`, the default used eight instructions compared with
+three for the primitive on AArch64, and eleven compared with five on ARMv7. The difference also occurred at `z`.
+Explicit comparisons matched primitive code on all four targets (ADR 0040).
 
 ## Rejected alternatives
 
 - **Implement all comparisons through a generic friend bound.** Even a correct manual `PartialEq` loses structural
   pattern matching. Conversely, deriving on generic wrappers can require equality of the markers.
-- **Write every relational method on every target.** It sacrifices derives even where the defaults are free.
-- **Optional numeric `Copy` and `Clone`.** Removing them breaks generated consumers, not just caller code.
+- **Write every relational method on every target.** This precludes derives on targets where the default methods already
+  match primitive code.
+- **Optional numeric `Copy` and `Clone`.** Generated reads, comparisons and packed values rely on these traits.
 - **Print only the raw value.** This hides distinctions between wrappers in diagnostics and loses named flags in
   display. Callers can format `raw()` directly.
 - **Infer `Step` from nightly permission or restrict it to unvalidated types.** The former silently imposes an unstable

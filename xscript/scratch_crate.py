@@ -28,6 +28,7 @@ HEADER = """\
 #![feature(const_destruct)]
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
+#![feature(const_unsigned_bigint_helpers)]
 #![feature(derive_const)]
 #![feature(pattern_types)]
 #![feature(step_trait)]

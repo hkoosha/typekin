@@ -175,7 +175,7 @@ mod primitives {
 
     #[test]
     fn callback_target_proves_an_eight_bit_source_from_its_table() {
-        let config = "konst = stable, valid = is_odd, friend = _(u8) -> Within";
+        let config = "valid = is_odd, friend = _(u8) -> Within";
         let expansion = expanded(config, "pub struct Odd(u16);");
 
         assert!(

@@ -30,7 +30,7 @@ pub struct Tare(f64);
 #[typekin::float(konst = none, domain = !{0.5})]
 pub struct NotHalf(f64);
 
-#[typekin::float(konst = stable, domain = !is_nan)]
+#[typekin::float(konst = stable_1_97, domain = !is_nan)]
 pub struct Stable(f64);
 
 #[typekin::float(konst = none, domain = 0.0..=1.0, with = [display, serde])]

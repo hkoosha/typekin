@@ -1015,16 +1015,57 @@ mod tests {
         assert!(this.is_err(), "{input}");
     }
 
-    #[test]
-    fn rejects_boolean_konst_true() {
-        let input = "
-            konst = true
-        ";
-        let error = syn::parse_str::<Cfg>(input)
-            .expect_err("boolean konst values are no longer accepted");
+    fn reject_konst(input: &str) {
+        let result = syn::parse_str::<Cfg>(input);
+        let error = result.unwrap_err();
         assert_eq!(
             error.to_string(),
-            "expected `none`, `read`, `stable`, or `nightly`",
+            "expected `none`, `stable_1_97`, or `nightly`",
+            "{input}"
+        );
+        assert_eq!(error.span().start().column, "konst = ".len(), "{input}");
+    }
+
+    #[test]
+    fn rejects_boolean_konst() {
+        reject_konst("konst = true");
+    }
+
+    #[test]
+    fn rejects_partial_stable() {
+        reject_konst("konst = stable");
+    }
+
+    #[test]
+    fn rejects_unregistered_release() {
+        reject_konst("konst = stable_1_100");
+    }
+
+    #[test]
+    fn rejects_patch_version() {
+        reject_konst("konst = stable_1_97_0");
+    }
+
+    #[test]
+    fn rejects_malformed_version() {
+        reject_konst("konst = stable_1_");
+    }
+
+    #[test]
+    fn rejects_unknown_konst() {
+        reject_konst("konst = progressive");
+    }
+
+    #[test]
+    fn rejects_duplicate_konst_at_the_second_key() {
+        let input = "konst = none, konst = stable_1_97";
+        let result = syn::parse_str::<Cfg>(input);
+        let error = result.unwrap_err();
+        assert_eq!(error.to_string(), "duplicated arg", "{input}");
+        assert_eq!(
+            error.span().start().column,
+            input.rfind("konst").unwrap(),
+            "{input}"
         );
     }
 
@@ -1057,18 +1098,23 @@ mod tests {
     }
 
     #[test]
-    fn default_konst_is_stable() {
-        let input = "";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let cfg = this.unwrap();
-        assert_eq!(cfg.wide.konst, Konst::Stable);
-        assert!(!cfg.konst_for(&[
+    fn workspace_baseline_supports_validation_but_not_const_traits() {
+        let level = Konst::default();
+        assert!(level.enables(&[Konsts::TryMake]));
+        assert!(!level.enables(&[
             Konsts::Add,
             Konsts::Math
         ]));
-        assert!(!cfg.konst_for(&[Konsts::Friendship]));
-        assert!(!cfg.konst_friendship());
+        assert!(!level.enables(&[Konsts::Friendship]));
+        assert!(!level.enables(&[Konsts::Facet]));
+    }
+
+    #[test]
+    fn three_digit_minor_keeps_the_latest_supported_baseline() {
+        let version = (1, 100);
+        let level = Konst::for_rust(version);
+        assert!(level.enables(&[Konsts::TryMake]), "{version:?}");
+        assert!(!level.enables(&[Konsts::Facet]), "{version:?}");
     }
 
     #[test]
@@ -1858,17 +1904,6 @@ mod tests {
     }
 
     #[test]
-    fn defaults_missing_konst_to_stable() {
-        let input = "friend = [Foo(u8) -> Bit]";
-        let this = syn::parse_str::<Cfg>(input);
-        assert!(this.is_ok(), "{input}");
-        let config = this.unwrap();
-
-        assert_eq!(config.wide.konst, Konst::Stable, "{input}");
-        assert!(!config.konst_for(&[Konsts::Math]), "{input}");
-    }
-
-    #[test]
     fn rejects_custom_friendship_trait_names() {
         let trait_name =
             syn::parse_str::<Cfg>("konst = none, trait_seal = OtherSeal")
@@ -2363,7 +2398,7 @@ mod tests {
     #[test]
     fn default_is_const_only_under_nightly_konst() {
         let source = "#[derive(Default)] struct Count(u8);";
-        let stable = item_expansion("konst = stable", source).to_string();
+        let stable = item_expansion("konst = stable_1_97", source).to_string();
         let konst = item_expansion("konst = nightly", source).to_string();
         let impl_default = "impl :: core :: default :: Default for Count";
 

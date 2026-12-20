@@ -15,7 +15,10 @@ use crate::domain::closure::{
     Rhs,
 };
 use crate::domain::int::LensKind;
-use crate::zmachinery::zz_lib::ValidationCfg;
+use crate::zmachinery::zz_lib::{
+    Konsts,
+    ValidationCfg,
+};
 use crate::zmachinery::zz_quote::quote;
 use crate::zmachinery::zz_values::{
     F,
@@ -295,8 +298,24 @@ pub(crate) enum FwdKonst {
     Always,
     /// By `konst_core_int` or `konst_core_float`.
     Setting,
+    /// In addition to the family, the primitive needs this capability.
+    Requires(Konsts),
     /// The primitive function is not `const`.
     Never,
+}
+
+impl CoreFwd {
+    /// The facet's const row traits cover the baseline primitives. Gated
+    /// primitives exist only in its nightly module. For a stable method
+    /// with a later const requirement, keep the trait callable at runtime
+    /// and provide the constant call inherently.
+    pub(crate) fn const_trait(&self) -> bool {
+        return match self.konst {
+            FwdKonst::Always | FwdKonst::Setting => true,
+            FwdKonst::Requires(_) => matches!(self.when.gate, Gate::Nightly),
+            FwdKonst::Never => false,
+        };
+    }
 }
 
 /// When a forward is generated, beyond the flag of its table.
@@ -507,6 +526,16 @@ const fn gated(
     };
 }
 
+const fn requires(
+    group: Konsts,
+    it: CoreFwd,
+) -> CoreFwd {
+    return CoreFwd {
+        konst: FwdKonst::Requires(group),
+        ..it
+    };
+}
+
 const fn not_const(it: CoreFwd) -> CoreFwd {
     return CoreFwd {
         konst: FwdKonst::Never,
@@ -673,11 +702,17 @@ pub(crate) const CORE_BITS: &[CoreFwd] = {
         unsigned(row(FnName::BitWidth, Raw(U32), UNARY)),
         unsigned(gated(
             Gate::Nightly,
-            past_bits(row(FnName::FunnelShl, Wrap, FUNNEL)),
+            requires(
+                Konsts::Funnel,
+                past_bits(row(FnName::FunnelShl, Wrap, FUNNEL)),
+            ),
         )),
         unsigned(gated(
             Gate::Nightly,
-            past_bits(row(FnName::FunnelShr, Wrap, FUNNEL)),
+            requires(
+                Konsts::Funnel,
+                past_bits(row(FnName::FunnelShr, Wrap, FUNNEL)),
+            ),
         )),
     ]
 };
@@ -753,10 +788,22 @@ pub(crate) const CORE_MATH: &[CoreFwd] = {
         unsigned(rhs_zero(row(FnName::DivCeil, Wrap, SAME))),
         unsigned(twin(row(FnName::NextMultipleOf, Wrap, SAME))),
         unsigned(row(FnName::CheckedNextMultipleOf, Opt, SAME)),
-        unsigned(not_const(row(FnName::CarryingAdd, CARRIED, CARRY))),
-        unsigned(not_const(row(FnName::BorrowingSub, BORROWED, BORROW))),
-        unsigned(not_const(row(FnName::CarryingMul, WIDE, MUL))),
-        unsigned(not_const(row(FnName::CarryingMulAdd, WIDE, MUL_ADD))),
+        unsigned(requires(
+            Konsts::UnsignedBigint,
+            row(FnName::CarryingAdd, CARRIED, CARRY),
+        )),
+        unsigned(requires(
+            Konsts::UnsignedBigint,
+            row(FnName::BorrowingSub, BORROWED, BORROW),
+        )),
+        unsigned(requires(
+            Konsts::UnsignedBigint,
+            row(FnName::CarryingMul, WIDE, MUL),
+        )),
+        unsigned(requires(
+            Konsts::UnsignedBigint,
+            row(FnName::CarryingMulAdd, WIDE, MUL_ADD),
+        )),
     ]
 };
 
@@ -906,7 +953,10 @@ pub(crate) const CORE_FLOAT: &[CoreFwd] = {
         from(FnName::FromLeBytes, BYTES),
         CoreFwd {
             recv: Recv::Ref,
-            ..not_const(row(FnName::TotalCmp, Raw(Ordering), THAT_REF))
+            ..requires(
+                Konsts::TotalCmp,
+                row(FnName::TotalCmp, Raw(Ordering), THAT_REF),
+            )
         },
     ]
 };

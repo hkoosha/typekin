@@ -4,9 +4,9 @@
 
 ## Context
 
-An operator can accept the wrapper, its primitive and several friend types. The same calculation can appear in operator
-syntax, a checked method or an assignment. These forms must agree about valid operands and values without claiming every
-possible right-hand type. In particular, a caller must be able to add an operation whose result has another unit.
+An operator can accept the wrapper, its primitive and several friend types. Operator syntax, checked methods and
+assignments must agree on operands and results. The generated implementations must also permit caller-defined operations
+on other operand types, including operations that produce a different unit.
 
 ## Decision
 
@@ -18,11 +18,11 @@ bitwise operations admit the enabled same-type operands and the corresponding `M
 take a `u32` count, as primitive checked shifts do. A capability cannot create an operator excluded by the overlays (ADR
 0014).
 
-Keep three facts distinct: a calculation may produce no number, a number may fail validation, and the computation itself
-may panic. The public form determines how to surface failure (ADR 0021). A result of type `Self` goes through the same
-validation and storage boundary as construction. A proof can discharge a check only for the operands and computation it
-covers (ADR 0005). A proof about two wrapper values says nothing about an unrestricted primitive operand. Neither
-sharing a method body nor changing expansion mode can broaden that proof.
+An operation can fail to produce a number, produce a number that fails validation, or panic during computation. The
+public form determines how failures are reported (ADR 0021). A `Self` result follows the construction rules for
+validation and storage. A proof applies only to the operands and computation it covers (ADR 0005), regardless of
+implementation sharing or expansion mode. For example, a proof for two wrappers does not cover an unrestricted primitive
+operand.
 
 `Self` is the default output. `produce = P` returns the raw result when `P` is the wrapper's own primitive.
 `produce = convert(_) -> T` instead calls `convert` once with the raw result. Neither first constructs a `Self`: only
@@ -35,17 +35,16 @@ result. Assignment applies that operator and replaces the left value. `without =
 explicit request requires an eligible operator and cannot coexist with `checked` (ADR 0008). A caller-written operator
 never implicitly grants an assignment.
 
-### Leave room for caller impls
+### Coherence with caller-defined implementations
 
 Keep the standard operator impls in the wrapper's crate. Inline dispatch uses concrete impls per right-hand type. Facet
 dispatch uses one **covered** impl per binary arithmetic or bitwise operator and likewise for its assignment. A local
-eligibility bound admits just the selected operands and implies their dispatch; merely satisfying a shared capability is
-not sufficient. Comparisons with `Rel` friends, shifts and unary operators remain concrete.
+eligibility bound admits only the selected operands and implies their dispatch. A shared capability alone does not
+establish eligibility. Comparisons with `Rel` friends, shifts and unary operators remain concrete.
 
-Key eligibility by the complete wrapper, not a bare generic parameter. For `W<D>` and `Other<D>`, a downstream crate can
-own `D` without owning either enclosing type. It cannot thereby add the eligibility relation between those types. This
-is what lets a caller add `Sub<Other<D>> for W<D>` beside the generated impl. Hiding a trait name alone is not a
-coherence argument.
+Key eligibility by the complete wrapper. For `W<D>` and `Other<D>`, a downstream crate can own `D` without owning either
+enclosing type. Ownership of `D` alone does not permit adding the eligibility relation between those types. This allows
+a caller to add `Sub<Other<D>> for W<D>` beside the generated impl. Trait visibility alone cannot establish coherence.
 
 ## Evidence
 

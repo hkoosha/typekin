@@ -7,6 +7,7 @@
 #![feature(const_destruct)]
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
+#![feature(const_unsigned_bigint_helpers)]
 #![feature(derive_const)]
 
 #[doc(hidden)]
@@ -651,7 +652,7 @@ mod page_header {
             }
             #[must_use]
             #[inline(always)]
-            pub fn carrying_add(
+            pub const fn carrying_add(
                 self,
                 rhs: Self,
                 carry: bool,
@@ -662,7 +663,7 @@ mod page_header {
             }
             #[must_use]
             #[inline(always)]
-            pub fn borrowing_sub(
+            pub const fn borrowing_sub(
                 self,
                 rhs: Self,
                 borrow: bool,
@@ -673,7 +674,7 @@ mod page_header {
             }
             #[must_use]
             #[inline(always)]
-            pub fn carrying_mul(
+            pub const fn carrying_mul(
                 self,
                 rhs: Self,
                 carry: Self,
@@ -687,7 +688,7 @@ mod page_header {
             }
             #[must_use]
             #[inline(always)]
-            pub fn carrying_mul_add(
+            pub const fn carrying_mul_add(
                 self,
                 rhs: Self,
                 carry: Self,

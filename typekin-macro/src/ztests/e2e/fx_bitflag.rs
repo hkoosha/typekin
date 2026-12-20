@@ -256,7 +256,7 @@ pub(crate) enum Flags {
 
 // =============================================================================
 
-#[typekin::bitflag(repr = u8, konst = stable)]
+#[typekin::bitflag(repr = u8, konst = stable_1_97)]
 pub(crate) enum StableFlag {
     Read = 0b01,
     Write = 0b10,

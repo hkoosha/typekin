@@ -17,9 +17,9 @@ primitive range `T`, domain `D` and right operands `R`, the obligation is:
 > For every `a` in `D` and `b` in `R`, if the operation yields a value `v`, then `v` belongs to `D`.
 
 For same-type operands use `R = D`. For raw or converted friend operands allow all of `T`; for shifts cover every
-amount. Model the actual checked, wrapping or saturating behavior. Include wrapping outcomes for plain arithmetic that
-can wrap when overflow checks are disabled. A panic or arithmetic failure stores nothing.
-**Removing a check for such a failure requires a separate proof** (E13–E14). Do not duplicate rustc's checks (ADR 0009).
+amount. Model the selected checked, wrapping or saturating behavior. Include wrapping outcomes for plain arithmetic when
+overflow checks are disabled. Closure concerns only operations that produce a value. Removing an arithmetic failure
+check requires a separate proof (E13–E14). Rust retains responsibility for its own checks (ADR 0009).
 
 Use the accepted domain to omit result validation, retaining a debug assertion. Public closure claims and
 `prove = [div, rem, midpoint]` also require the API-domain proof (ADR 0006). A request fails if either proof fails.
@@ -27,9 +27,9 @@ Distinguish a concrete counterexample from insufficient evidence: an approximate
 not itself a counterexample.
 
 Enable bounded proofs by default for integers. `without = proven` opts out; `with = max_proof_budget` and `prove` allow
-more work. Bound operand pairs by widening operands, never the set of acceptable results. If an exact form is
-unavailable or proof work exceeds its limits, keep validation. The `checked` overlay requires explicit failure handling
-instead of this optimization (ADR 0008).
+more work. Limit the number of operand pairs by widening the operands while keeping the result domain exact. If an exact
+form is unavailable or proof work exceeds its limits, retain validation. The `checked` overlay requires explicit failure
+handling instead of this optimization (ADR 0008).
 
 A `valid` callback can only narrow the inputs to an overflow proof, but can reject a result inside the declared set. For
 an owned `u8` or `i8` value with const validation and no refinement, an explicit `prove` request can instead establish
@@ -135,9 +135,9 @@ Write a part as an interval with `v ≡ x mod p`. Modulus zero means exactly `x`
 - **E29 — Reuse.** All raw operands include all valid operands. Wrapping outcomes include every successful checked
   outcome of the same operation. A proof for a superset therefore covers these narrower questions, not conversely.
 
-Independent comparisons with Rust arithmetic over exhaustive small domains and boundary samples at wider widths check
-the rules' application, not their general validity. In optimized x86-64 probes, addition on `u32` multiples of four
-takes two instructions with closure established versus ten with result validation, matching raw addition.
+Independent comparisons with Rust arithmetic check the application of the rules over exhaustive small domains and
+boundary samples at wider widths. In optimized x86-64 probes, addition on `u32` multiples of four used two instructions
+with closure established and ten with result validation. Raw addition used two instructions.
 
 ## Rejected alternatives
 
@@ -154,6 +154,6 @@ takes two instructions with closure established versus ten with result validatio
 
 ## Consequences
 
-Proofs affect checks, not signatures or arithmetic semantics. An inconclusive proof costs a runtime check unless the
-caller requires proof. A mistaken success can store an invalid value or cause undefined behavior, so every optimization
-needs both a written argument and independent regression checks.
+Closure proofs can eliminate checks without changing signatures or arithmetic semantics. An inconclusive proof retains
+runtime validation unless the caller requires proof. An incorrect proof can admit an invalid value or cause undefined
+behavior. Each optimization therefore requires a written justification and independent regression checks.

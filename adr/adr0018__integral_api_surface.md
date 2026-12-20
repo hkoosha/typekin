@@ -4,9 +4,9 @@
 
 ## Context
 
-A numeric wrapper should interoperate with primitive code without making its storage public or admitting invalid values.
-Construction, observation and conversion answer different questions: is this input valid, what number does this value
-represent, and can another type represent that number exactly?
+Numeric wrappers need to interoperate with primitives while keeping storage private and enforcing validation.
+Construction checks input validity, observation exposes the logical value, and conversion depends on whether the
+destination can represent that value exactly.
 
 ## Decision
 
@@ -18,14 +18,14 @@ then applies the same validation. Construction from another type uses the friend
 conversion from the primitive.
 
 Where the role permits mapping, `map` and `try_map` apply a closure to the raw value and validate its output once. The
-former panics on rejection; the latter returns the same result as `try_make`. This is an explicit boundary: if 1 is
-forbidden, adding 1 then 2 to a wrapped zero fails at the first addition, but `x.try_map(|n| n + 1 + 2)` asks only
-whether 3 is allowed. Each operator must independently return a valid value (ADR 0020).
+former panics on rejection; the latter returns the same result as `try_make`. For example, if 1 is forbidden, adding 1
+then 2 to a wrapped zero fails at the first addition. The expression `x.try_map(|n| n + 1 + 2)` validates only the final
+value, 3. Each operator must independently return a valid value (ADR 0020).
 
 Treat `#[derive(Default)]` as a request for the primitive default, not for a default storage bit pattern. Require zero
 (`+0.0` for floats) to be valid at every width without relying on callbacks. For callback validation,
-`with = default_or_panic` explicitly accepts a runtime check and panic instead. It cannot rescue a domain that excludes
-zero or coexist with `checked`.
+`with = default_or_panic` explicitly accepts a runtime check and panic instead. It is incompatible with a domain that
+excludes zero or with `checked`.
 
 ### Observation
 
@@ -64,6 +64,6 @@ and `TryInto` from the target-side traits.
 
 ## Consequences
 
-The number is observable but not freely replaceable. A generated `From` also provides Rust's infallible `TryFrom` for
-that pair, so a caller who needs a different conversion must opt out of the lossless group. At a given `konst` level,
-constant access does not depend on choosing inline rather than shared implementations (ADR 0041).
+Callers can inspect the logical value without acquiring mutable access to storage. Rust supplies an infallible `TryFrom`
+for each generated `From` pair, so a caller providing a different conversion must opt out of the lossless group. At a
+given `konst` level, inline and shared implementations support the same constant reads (ADR 0041).

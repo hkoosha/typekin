@@ -7,6 +7,7 @@
 #![feature(const_convert)]
 #![feature(const_clone)]
 #![feature(const_destruct)]
+#![feature(const_unsigned_bigint_helpers)]
 #![feature(derive_const)]
 #![feature(step_trait)]
 
@@ -661,7 +662,7 @@ mod my_u32 {
             }
             #[must_use]
             #[inline(always)]
-            pub fn carrying_add(
+            pub const fn carrying_add(
                 self,
                 rhs: Self,
                 carry: bool,
@@ -672,7 +673,7 @@ mod my_u32 {
             }
             #[must_use]
             #[inline(always)]
-            pub fn borrowing_sub(
+            pub const fn borrowing_sub(
                 self,
                 rhs: Self,
                 borrow: bool,
@@ -683,7 +684,7 @@ mod my_u32 {
             }
             #[must_use]
             #[inline(always)]
-            pub fn carrying_mul(
+            pub const fn carrying_mul(
                 self,
                 rhs: Self,
                 carry: Self,
@@ -697,7 +698,7 @@ mod my_u32 {
             }
             #[must_use]
             #[inline(always)]
-            pub fn carrying_mul_add(
+            pub const fn carrying_mul_add(
                 self,
                 rhs: Self,
                 carry: Self,

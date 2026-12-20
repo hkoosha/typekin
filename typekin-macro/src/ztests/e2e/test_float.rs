@@ -964,6 +964,13 @@ mod core_float {
         assert_eq!(negative_zero.total_cmp(&zero), Ordering::Less);
         assert_eq!(zero.total_cmp(&nan), Ordering::Less);
     }
+
+    #[test]
+    fn nightly_konst_orders_signed_zeros_in_a_constant() {
+        const ORDER: Ordering =
+            WideSample::make(-0.0).total_cmp(&WideSample::make(0.0));
+        assert_eq!(ORDER, Ordering::Less);
+    }
 }
 
 #[cfg(test)]

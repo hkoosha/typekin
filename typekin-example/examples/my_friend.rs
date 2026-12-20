@@ -4,6 +4,7 @@
 #![feature(const_destruct)]
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
+#![feature(const_unsigned_bigint_helpers)]
 #![feature(derive_const)]
 
 // VALUE:   0b00000000_00000000_00000000_00000000;

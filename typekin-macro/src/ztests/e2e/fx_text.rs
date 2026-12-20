@@ -271,7 +271,14 @@ pub(crate) struct ExplicitTraitsText(String);
 #[typekin::text(without = [clone, debug, hash])]
 pub(crate) struct NoTraitsText(String);
 
-#[typekin::text(konst = stable)]
+pub(crate) fn short_at_runtime(text: &str) -> bool {
+    return text.len() < 10;
+}
+
+#[typekin::text(konst = none, valid = short_at_runtime)]
+pub(crate) struct ShortStatic(&'static str);
+
+#[typekin::text(konst = stable_1_97)]
 pub(crate) struct StableKonstText(String);
 
 #[typekin::text(konst = nightly, without = external)]

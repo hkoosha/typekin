@@ -4,9 +4,9 @@
 
 ## Context
 
-A text wrapper should preserve its spelling and support ordinary string reads. A mutable view would let a caller
-invalidate the wrapper. Even an edit that checks its result needs a policy for rejection and for a panic halfway through
-changing the buffer.
+A text wrapper must preserve the input spelling and support ordinary string reads. A mutable view could invalidate the
+wrapper. An edit that validates its result must also preserve the invariant if validation rejects the candidate or the
+edit panics after modifying the buffer.
 
 ## Decision
 
@@ -16,12 +16,12 @@ ordering compare the text, not the owner. A wrapper can also compare equal to a 
 
 Validate a borrowed `&str` in one of two ways:
 
-- `domain = {"tcp", "udp"}` lists **all** accepted strings. Members must be distinct; `{}` admits nothing.
+- `domain = {"tcp", "udp"}` lists the complete set of accepted strings. Members must be distinct; `{}` admits nothing.
 - Otherwise, require every declared check to pass: length and characters (ADR 0032), parsing (ADR 0033), then `valid`
   callbacks in declaration order. A callback returns `bool` or, with `check -> Reason`, `Result<(), Reason>`. The first
   failure determines the error. Without checks, every string is valid.
 
-`try_make` takes the owner. Conversions and deserialization apply the same checks **before** copying borrowed input or
+`try_make` takes the owner. Conversions and deserialization apply the same checks before copying borrowed input or
 converting an incoming `String` to another owner. Reserve infallible input conversions for unrestricted text. Text
 friends grant only `Make`: `try_of` returns a result and `of` panics on rejection (ADR 0024).
 
@@ -42,9 +42,9 @@ permits friends to skip checks implied by these facts (ADR 0025).
 
 ## Evidence
 
-In the G19 allocation measurements, checking borrowed input before copying saves one allocation per rejection, including
-borrowed Serde input. Checking a `String` with spare capacity before conversion to `Box<str>` saves one reallocation on
-rejection. Accepted inputs cost the same either way.
+In the G19 allocation measurements, validating borrowed input before copying avoided one allocation per rejection,
+including for borrowed Serde input. Checking a `String` with spare capacity before conversion to `Box<str>` avoided one
+reallocation per rejection. Allocation counts for accepted inputs were unchanged.
 
 ## Rejected alternatives
 

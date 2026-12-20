@@ -9,6 +9,7 @@
 #![feature(const_iter)]
 #![feature(const_ops)]
 #![feature(const_trait_impl)]
+#![feature(const_unsigned_bigint_helpers)]
 #![feature(derive_const)]
 #![feature(negative_impls)]
 #![feature(pattern_types)]
@@ -78,7 +79,6 @@ mod fx_hygiene;
 mod fx_integral;
 mod fx_integral_generic;
 mod fx_integral_neg;
-mod fx_konst_read;
 mod fx_lit;
 mod fx_macro_fragments;
 mod fx_marker_tree;
@@ -128,7 +128,6 @@ mod test_hygiene;
 mod test_integral;
 mod test_integral_generic;
 mod test_integral_neg;
-mod test_konst_read;
 mod test_lit;
 mod test_macro_fragments;
 mod test_marker_tree;

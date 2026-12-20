@@ -4,9 +4,9 @@
 
 ## Context
 
-Validation can establish facts that Rust's types cannot express. Rechecking them at each use can leave branches or table
-loads in otherwise simple code. Giving those facts to the optimizer instead makes a false claim a possible source of
-undefined behavior, even in a caller that writes only safe Rust.
+Validation can establish facts that Rust's types cannot express. Rechecking them at each use can introduce branches or
+table loads. Allowing the optimizer to assume these facts makes an incorrect assumption a possible source of undefined
+behavior in callers that use only safe Rust.
 
 ## Decision
 
@@ -28,14 +28,14 @@ Generated unsafe blocks are visible to rustc's lint at the annotated type's name
 
 ### Safety obligations
 
-Every fact must hold in release builds. Debug checks detect violations; they never justify an unsafe operation. Proofs
-about stored operands require exclusive control over construction (ADR 0013). A visible field can contain any raw value,
-so operations cannot assume its declared validation holds or skip result checks on that basis.
+The justification for each unsafe operation must hold in release builds independently of debug checks. Proofs about
+stored operands require exclusive control over construction (ADR 0013). A visible field can contain any raw value, so
+its declared validation cannot justify assumptions about stored values or the omission of result checks.
 
 - **U1 — reads.** Only assume a proven enclosing interval of the accepted integer domain after decoding a private field.
   Never assume a callback result. A storage type that already states the range needs no such assumption.
-- **U2 — nonzero writes.** Unchecked construction requires validation or a proof that excludes zero **after** any
-  encoding, at every target width.
+- **U2 — nonzero writes.** Validation or a proof must exclude zero after encoding at every target width before unchecked
+  construction.
 - **U3 — arithmetic.** Unchecked addition, subtraction and multiplication require a proof that the mathematical result
   fits (ADR 0005, E13). Closure under wrapping arithmetic alone does not suffice.
 - **U5 — enum writes.** A range test before reinterpretation guarantees a valid discriminant because the enum covers the
@@ -45,24 +45,24 @@ so operations cannot assume its declared validation holds or skip result checks 
   value of the pattern type is a valid value of the underlying integer.
 - **U7 — borrowing.** A shared reference to `NonZero<T>` can lend a `T` by pointer cast because Rust guarantees the same
   layout and every nonzero value is a valid `T`. This does not justify mutable access.
-- **U8 — publication.** Calling `vouched()` on the `DOMAIN` of `IntKin`, `FloatKin` or `TextKin` promises that the
-  published domain covers **every** value safe code can obtain. A visible field therefore requires the full raw range.
-  Publication alone conveys no trust (ADR 0026).
+- **U8 — publication.** Calling `vouched()` on the `DOMAIN` of `IntKin`, `FloatKin` or `TextKin` asserts that the
+  published domain covers every value safe code can obtain. A visible field therefore requires the full raw range.
+  Publishing a domain without this assertion does not authorize the omission of checks (ADR 0026).
 
 ## Evidence
 
 Exhaustive small-domain comparisons against Rust arithmetic and sampled wider cases test the range, zero and no-overflow
 analyses independently. Release-mode Miri checks exercise valid representations and detect a forged out-of-range read.
-Optimized x86-64 comparisons show why the distinction matters: a checked enum conversion can retain a lookup table (ADR
-0012), and U3 can reduce `(a + b) > a` to `b > 0` even when range hints alone do not.
+In optimized x86-64 comparisons, a checked enum conversion retained a lookup table (ADR 0012). With U3 the compiler
+reduced `(a + b) > a` to `b > 0` in cases where range hints alone did not produce that reduction.
 
 ## Rejected alternatives
 
-- **Require each declaration to opt out separately.** A crate-wide lint would diagnose each use without giving the
-  author a single way to request safe output. The manifest is the natural place to state that policy.
-- **Default to `deny`, or permit only locally checked casts by default.** The first sacrifices automatic enum storage
-  without a table load. The second adds a policy level without removing dependence on correct proofs. Verify the shared
-  analyses independently rather than running a second prover in each expansion.
+- **Require each declaration to opt out separately.** A crate-wide lint would diagnose each use without selecting safe
+  output. The manifest allows the crate to configure both the lint and the expansion policy in one place.
+- **Default to `deny`, or permit only locally checked casts by default.** The first excludes automatic enum storage with
+  unchecked construction. The second adds a policy level but still depends on correct proofs. Independent tests of the
+  shared analyses avoid the cost of running a second prover in each expansion.
 - **U4 — assume division or remainder succeeds.** An enclosing range can already eliminate redundant checks. A separate
   unchecked assertion adds a safety obligation without a distinct need. Keep Rust's checks.
 - **Trust a debug-only validation or assume the entire predicate on every read.** The former proves nothing in release;

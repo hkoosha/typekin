@@ -29,6 +29,7 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &FORBIDDEN_TEXT_UNSAFE,
             &FORBIDDEN_PACKED_UNSAFE,
             &BITFLAG_VARIANT_OUTSIDE_DOMAIN,
+            &BITFLAG_NON_CONST_CALLBACK,
             &BITFLAG_PRIVATE_VALUE,
             &FRIEND_DIRECTION,
             &LOSSY_INTEGRAL_FRIEND,
@@ -50,6 +51,11 @@ pub(crate) static CHECKED: LazyLock<Checked> = LazyLock::new(|| {
             &TEXT_LITERAL_DOMAIN,
             &TEXT_LITERAL_CALLBACK,
             &TEXT_LITERAL_NON_CONST_CALLBACK,
+            &INTEGRAL_NON_CONST_CALLBACK,
+            &STATIC_TEXT_NON_CONST_CALLBACK,
+            &NONE_VALIDATION_NOT_CONST,
+            &NONE_BIT_COUNT_NOT_CONST,
+            &FUNNEL_SHIFT_NOT_CONST,
             &SQRT_DOMAIN_NOT_CONST,
             &WITHIN_OUTSIDE_DOMAIN,
             &WITHIN_REFINED_SOURCE,
@@ -311,6 +317,23 @@ pub enum Flag {
     A = 1,
     B = 2,
     C = 4,
+}
+"#,
+};
+
+/// Named values must validate even when the public constructors run at runtime.
+pub(crate) const BITFLAG_NON_CONST_CALLBACK: Rejection = Rejection {
+    name: "bitflag_needs_a_const_callback_even_under_none",
+    expected: "even_at_runtime` in constant",
+    source: r#"
+fn even_at_runtime(bits: u8) -> bool {
+    return bits % 2 == 0;
+}
+
+#[typekin::bitflag(repr = u8, konst = none, integral = [valid = even_at_runtime])]
+pub enum Flag {
+    Read = 2,
+    Write = 4,
 }
 "#,
 };
@@ -710,12 +733,77 @@ pub struct Short(String);
 // -------------------------------------------------------------------------
 // Constness
 
+pub(crate) const INTEGRAL_NON_CONST_CALLBACK: Rejection = Rejection {
+    name: "pinned_validation_rejects_a_runtime_callback",
+    expected: "even_at_runtime` in constant functions",
+    source: r#"
+fn even_at_runtime(value: u32) -> bool {
+    return value % 2 == 0;
+}
+
+#[typekin::integral(konst = stable_1_97, valid = even_at_runtime)]
+pub struct Even(u32);
+"#,
+};
+
+pub(crate) const STATIC_TEXT_NON_CONST_CALLBACK: Rejection = Rejection {
+    name: "default_static_text_rejects_a_runtime_callback",
+    expected: "short_at_runtime` in constant functions",
+    source: r#"
+fn short_at_runtime(value: &str) -> bool {
+    return value.len() < 10;
+}
+
+#[typekin::text(valid = short_at_runtime)]
+pub struct Short(&'static str);
+"#,
+};
+
+pub(crate) const NONE_VALIDATION_NOT_CONST: Rejection = Rejection {
+    name: "none_disables_constant_validation",
+    expected: "try_make` in constants",
+    source: r#"
+#[typekin::integral(konst = none, domain = 1..)]
+pub struct Positive(u32);
+
+pub const ONE: Result<Positive, u32> = Positive::try_make(1);
+"#,
+};
+
+pub(crate) const NONE_BIT_COUNT_NOT_CONST: Rejection = Rejection {
+    name: "none_disables_constant_bit_counts_with_a_runtime_callback",
+    expected: "bit_width` in constant functions",
+    source: r#"
+fn even_at_runtime(value: u32) -> bool {
+    return value % 2 == 0;
+}
+
+#[typekin::integral(konst = none, valid = even_at_runtime, without = external)]
+pub struct Even(u32);
+
+pub const fn width(value: Even) -> u32 {
+    return value.bit_width();
+}
+"#,
+};
+
+pub(crate) const FUNNEL_SHIFT_NOT_CONST: Rejection = Rejection {
+    name: "with_nightly_alone_does_not_make_funnel_shifts_const",
+    expected: "funnel_shl` in constants",
+    source: r#"
+#[typekin::integral(with = nightly, without = external)]
+pub struct Word(u32);
+
+pub const SHIFT: Word = Word::make(1).funnel_shl(Word::make(2), 4);
+"#,
+};
+
 pub(crate) const SQRT_DOMAIN_NOT_CONST: Rejection = Rejection {
     name: "float_domain_sqrt_is_not_const",
     expected: "cannot call non-const method `std::f64::<impl f64>::sqrt` in constant functions",
     source: r#"
 #[typekin::float(
-    konst = stable,
+    konst = stable_1_97,
     math = std,
     domain = sqrt in ..=2.0,
 )]
@@ -782,7 +870,7 @@ const fn not_seven(raw: i16) -> bool {
 }
 
 #[typekin::integral(
-    konst = stable,
+    konst = stable_1_97,
     valid = not_seven,
     friend = _(Odd) -> Within,
 )]
@@ -1433,7 +1521,7 @@ pub(crate) const PACKED_FIELD_TOO_WIDE: Rejection = Rejection {
 #[typekin::integral(domain = ..=64)]
 pub struct Version(u8);
 
-#[typekin::packed(repr = u16)]
+#[typekin::packed(repr = u16, konst = none)]
 pub struct Header {
     #[bits(10..16)]
     pub version: Version,
@@ -1475,7 +1563,7 @@ pub struct Flags {
 "#,
 };
 
-/// The record's default `konst = stable` validator calls the field's
+/// The record's default validator calls the field's
 /// `try_make`, which `konst = none` leaves non-const.
 pub(crate) const PACKED_NON_CONST_FIELD: Rejection = Rejection {
     name: "packed_rejects_a_non_const_field_under_stable_konst",

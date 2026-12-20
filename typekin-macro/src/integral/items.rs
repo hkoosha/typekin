@@ -701,8 +701,7 @@ impl Maker {
             self.ctx.cfg.validation.has_validation() && !body.fails,
             |view| self.next_proven(view),
         );
-        let konst =
-            Konst::konst(self.ctx.cfg.konst_validating(&[Konsts::Value]));
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         let raw_fn = &self.ctx.raw_fn;
         let el = &self.el;
@@ -756,8 +755,7 @@ impl Maker {
             self.ctx.cfg.validation.has_validation() && !body.fails,
             |view| self.next_proven(view),
         );
-        let konst =
-            Konst::konst(self.ctx.cfg.konst_validating(&[Konsts::Value]));
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Value]));
         let (visibility, konst, must_use) = site.decorations(konst, must_use);
         // `saturating_next` reads the field, so `self` stays whole for its
         // miss.
@@ -1120,9 +1118,7 @@ impl Maker {
         return match self.num {
             Num::Int(_) => self.validation_konst(),
             Num::Float(_) => {
-                cfg.konst_validating(&[Konsts::TryMake])
-                    || cfg.helper_konst()
-                    || self.has_proven()
+                cfg.try_make_konst() || cfg.helper_konst() || self.has_proven()
             }
         };
     }
@@ -1130,9 +1126,7 @@ impl Maker {
     pub(crate) fn make_fn_make_try(&self) -> TokenStream {
         let el = &self.el;
         let rejection = self.rejection();
-        let is_konst = !self.ctx.cfg.validation.has_validation()
-            || self.ctx.cfg.konst_validating(&[Konsts::TryMake]);
-        let konst = Konst::konst(is_konst);
+        let konst = Konst::konst(self.ctx.cfg.try_make_konst());
         let (track_caller, body) = self.try_make_body();
         return quote! {
             #[inline(always)]
@@ -1279,7 +1273,7 @@ impl Maker {
     ) -> TokenStream {
         let el = &self.el;
         let rejection = self.rejection();
-        let konst = Konst::konst(self.ctx.cfg.helper_konst());
+        let konst = Konst::konst(self.ctx.cfg.konst_for(&[Konsts::Friendship]));
         let (track_caller, body) = self.try_make_body_by(validation);
         let hidden = hidden.then(|| quote! { #[doc(hidden)] });
         return quote! {

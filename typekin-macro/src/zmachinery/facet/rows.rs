@@ -10,7 +10,6 @@ use std::sync::LazyLock;
 
 use crate::zmachinery::zz_forward::{
     CoreFwd,
-    FwdKonst,
     Gate,
     Sign,
     Table,
@@ -657,7 +656,7 @@ impl RowTrait {
         row: &CoreFwd,
         nightly: bool,
     ) -> bool {
-        let konst = !matches!(row.konst, FwdKonst::Never);
+        let konst = row.const_trait();
         let gated = match (row.when.gate, self.gate) {
             (Gate::Always, Gate::Always)
             | (Gate::Unordered, Gate::Unordered)

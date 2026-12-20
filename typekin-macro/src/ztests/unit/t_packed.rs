@@ -75,7 +75,7 @@ mod configuration {
 
     #[test]
     fn rejects_missing_repr() {
-        let it = "konst = stable";
+        let it = "konst = stable_1_97";
         let error = error(it, RECORD);
         assert_eq!(
             error, "`packed` requires `repr = u8 | u16 | u32 | u64 | u128`",
@@ -260,9 +260,7 @@ mod configuration {
 
         assert_eq!(
             error.to_string(),
-            "`packed` validates through its fields' `try_make` in every \
-            accessor, so `konst = read` would make nothing `const`; write \
-            `konst = none`",
+            "expected `none`, `stable_1_97`, or `nightly`",
             "{it}",
         );
         assert_eq!(

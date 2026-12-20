@@ -29,6 +29,9 @@ pub(crate) struct Endpoint(String);
 #[typekin::text(parsed = u8, len = 1..=3, chars = ascii_digit, with = serde)]
 pub(crate) struct Octet(String);
 
+#[typekin::text(konst = none, parsed = u16)]
+pub(crate) struct Port(&'static str);
+
 /// The error of `Even`'s `FromStr`, without `Debug`.
 pub(crate) struct NotEven;
 

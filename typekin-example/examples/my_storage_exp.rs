@@ -2580,7 +2580,7 @@ mod sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn funnel_shl(
+            pub fn funnel_shl(
                 self,
                 right: Self,
                 n: u32,
@@ -2592,7 +2592,7 @@ mod sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn checked_funnel_shl(
+            pub fn checked_funnel_shl(
                 self,
                 right: Self,
                 n: u32,
@@ -2610,7 +2610,7 @@ mod sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn funnel_shr(
+            pub fn funnel_shr(
                 self,
                 right: Self,
                 n: u32,
@@ -2622,7 +2622,7 @@ mod sample {
             #[must_use]
             #[inline(always)]
             #[track_caller]
-            pub const fn checked_funnel_shr(
+            pub fn checked_funnel_shr(
                 self,
                 right: Self,
                 n: u32,

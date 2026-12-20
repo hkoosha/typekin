@@ -1,0 +1,55 @@
+---
+type: governance
+title: "Errors and diagnostics"
+description: "Failure channels, generated messages and error payloads."
+sources:
+  - resource: "typekin shared Messages and Failure rows, family error emitters and ADRs 0007–0009"
+---
+# Errors and diagnostics
+
+## Static messages and context
+
+- Every message typekin generates is `{static}` or `{static}: {context}` (ADR 0007). The static part is a literal built
+  at expansion by `zz_lib::Messages`: `{Type}: {subject} {verdict}`, the subject a `zz_lib::Failure` row and the verdict
+  the validation as written (`not in {domain}`, `rejected by {callbacks}`, both, a text set with members in `str`
+  `Debug` form, packed's own). `noun = "..."` replaces `{Type}: value` in the ingress (`Value`) message and `{Type}` in
+  the others; `message = "..."` replaces the whole ingress message. Both are wrapper-wide (integral and its entry
+  points, float, text, packed, and the bitflag root, which forwards them to its value type). Every runtime panic is the
+  static part alone, never formatted and never carrying the value; code typekin emits writes it with
+  `zz_lib::panic_with` (braces escaped, typekin's edition), not `panic!("{}", ..)`, which keeps a formatting argument in
+  the code. Code in `typekin-facet` panics with `facet::fail(Self::FAILURE_VALUE)` (and the other `FAILURE_*` constants), an
+  `Option::expect` on `None`: core prints the `&str` in its cold `expect_failed`, and the call site holds no `Display`
+  (ADR 0038). Context is only appended after `:` (`Messages::head`): the value, then a text callback's reason. The
+  error's `Display` and typekin's Serde rejection append it, and the literal macro appends the literal's tokens
+  (`{Type}: literal {verdict}: {tokens}`, a `concat!`). Typekin's words never contain `'`, `"`, or a backtick (text set
+  members excepted); a `noun` or `message` holding one is rejected at the key. Proof failures at const evaluation
+  (`Within`, packed fit and `non_zero`) follow the same format (`Byte not within Positive: value not in 1..: 0`).
+  Typekin's internal invariant messages (`typekin … violated`) stay as they are.
+
+## Error types and size
+
+- `error = ()` is the default. `error = Name` (integral, float, the fixed-overlay entry points, `text`, `packed`,
+  bitflag's `integral = [..]`) generates the error: an enum with `Invalid(Raw)` where there is validation and
+  `Arithmetic` under `checked` (variants follow the configuration), replacing `Raw` in `try_make`, `try_map`, `try_of`
+  and the friend `Make::try_make`, and `Option<Raw>` in operator results; a zero-sized `{Type}ParseError` as
+  `FromStr::Err`; text's own `Name` is zero-sized, except beside a `valid = check -> Reason` callback
+  (`fn(&str) -> Result<(), Reason>`, `Reason: Display`), declarative constraints, or `parsed`: then an enum of what
+  failed (`Length`, `Chars`/`Forbid`/`Case` with the character and its offset, `Parse(T::Err)`, `Invalid` beside a
+  `bool` callback, `Rejected(Reason)`), and carrying a reason or `T::Err` is the one exception to "no `Result` may
+  grow". `try_into_*` and `TryInto` keep `()`. No `Result` may grow: a payload is never wider than the raw type, and a
+  payload-free error is zero-sized. Each error has `message()` (const by `konst_try_make`), `Display` (`message()`, then
+  `:` and the value or reason), and `core::error::Error`, derives `Clone`, `Copy`, `Debug`, `PartialEq`, and `Eq` as far
+  as its payload allows (a float drops `Eq`, a foreign payload drops them all) and never `Hash`, and is declared beside
+  the item (outside the lint scope) and re-exported from the hidden module. A path, another type, or a configuration
+  that rejects nothing is an error.
+
+## Failure channels
+
+- Typekin's validation runs in every build; rustc's own checks stay rustc's: overflow and shifts past the bit width
+  follow Cargo's `overflow-checks`, and `/ 0`, `MIN / -1`, and text index errors panic in every build with rustc's or
+  `String`'s message. No key changes who checks (ADR 0009); the `checked` overlay reports every failure as `Err`.
+- Names state what happens: `_or_panic` panics, `_make` returns `Option`, `try_make` returns `Result`. `checked_op`
+  (`checked_add`, …) is the fallible form of every operation, as in core, and validates its result. Paths that skip
+  validation carry a warning word (`_proven`, `_within`), never `trusted`.
+
+For rejected attributes see [configuration](configuration.md). Distinguish [checked operations](../domains/overlays.md#checked-results) from ordinary panic paths. Test failures at the [observable layer](testing.md).

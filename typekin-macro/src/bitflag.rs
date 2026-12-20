@@ -190,13 +190,16 @@ pub(crate) fn ekran(
 /// The enum's derives: `Clone` and the comparisons follow `konst`; `Copy`
 /// always, and `Hash` and `Debug` by their flags.
 fn derive_attributes(cfg: &Cfg) -> TokenStream {
-    let derive_clone = cfg.wide.konst.derive(quote! { ::core::clone::Clone });
-    let derive_comparison = cfg.wide.konst.derive(quote! {
-        ::core::cmp::Eq,
-        ::core::cmp::PartialEq,
-        ::core::cmp::Ord,
-        ::core::cmp::PartialOrd
-    });
+    let derive_clone = cfg.wide.konst.derive_clone();
+    let derive_comparison = Konst::derive_when(
+        cfg.int.konst_for(&[Konsts::Comparison]),
+        quote! {
+            ::core::cmp::Eq,
+            ::core::cmp::PartialEq,
+            ::core::cmp::Ord,
+            ::core::cmp::PartialOrd
+        },
+    );
     let derive_copy = derive_attr(quote! { ::core::marker::Copy });
     let derive_hash = cfg
         .bit
@@ -647,12 +650,7 @@ impl Maker {
             };
         }
         let value_vis = &self.value_vis;
-        let derive_clone = self
-            .cfg
-            .int
-            .wide
-            .konst
-            .derive(quote! { ::core::clone::Clone });
+        let derive_clone = self.cfg.int.wide.konst.derive_clone();
         let derive_comparisons = self.cfg.int.derive_comparisons(false);
         let repr = repr_transparent();
         let field = self.storage.field_type();
@@ -1870,7 +1868,7 @@ impl Maker {
             emit_seal: true,
             target_conversion: None,
             construction: None,
-            konst: self.cfg.int.konst_friendship(),
+            konst: self.cfg.int.konst_for(&[Konsts::Friendship]),
             facet,
         })
         .tokens;
@@ -2026,15 +2024,6 @@ impl Parse for Cfg {
         this.int.wide.embed(&this.wide);
         // Named values are `const` items built through `or_panic`, so the
         // callbacks run in constants whatever `konst` says.
-        if this.wide.konst == Konst::Read
-            && let Some(callback) = this.int.validation.callbacks.first()
-        {
-            return callback.fail(
-                "the flags are constants validated by the `valid` callbacks, \
-                which must be `const fn` under every `konst`; `konst = read` \
-                makes nothing more possible here: write `konst = stable`",
-            );
-        }
         this.int.const_validation_required = true;
         // The nested integral emits into the root's module, hidden or not.
         this.int.hide_in = this.hide_in.clone();

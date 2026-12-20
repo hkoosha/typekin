@@ -1,4 +1,10 @@
+//! Omit `konst` to follow typekin's minimum Rust version. Pin the compiler
+//! baseline here so a later minimum does not add new const requirements.
+//! Use `konst = none` for a runtime validator. `with = nightly` permits
+//! unstable APIs independently of `konst = nightly` (const traits).
+
 #[typekin::integral(
+    konst = stable_1_97,
     with = human_readable,
     friend = MyFriend::my_conv(MyFriend) -> Make
 )]
@@ -14,10 +20,10 @@ impl MyFriend {
 }
 
 const LHS: MyU32 = MyU32::make(0b1101);
-const ONES: u32 = LHS.count_ones();
+const ROTATED: MyU32 = LHS.rotate_left(1);
 
 fn main() {
-    assert_eq!(ONES, 3);
+    assert_eq!(ROTATED.raw(), 0b11010);
     let rhs = MyU32::of(0b0110u32);
 
     println!("{}", (LHS + rhs).raw());

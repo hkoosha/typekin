@@ -1101,7 +1101,8 @@ impl Maker {
         let value_ty =
             self.output_of(slot, false, false, Translation::Pass).ty();
         let raw_fn = &self.ctx.raw_fn;
-        let result = self.checked_result(slot, &body, false, out.helpers);
+        let result =
+            self.checked_result(operator, slot, &body, false, out.helpers);
         let parameter = (operator.kind == OpKind::Shift)
             .then(|| quote! { __rhs: ::core::primitive::u32, });
         let konst = Konst::konst(is_konst);
@@ -1155,6 +1156,7 @@ impl Maker {
     /// callback. `external`: named outside an impl of the target.
     pub(crate) fn checked_result(
         &self,
+        operator: &OpSpec,
         slot: &Slot,
         body: &Body,
         external: bool,
@@ -1163,7 +1165,11 @@ impl Maker {
         let value = &body.tokens;
         let produced = match slot.produce.is_self() {
             true => {
-                let constructor = self.option_constructor(body.fails, helpers);
+                let constructor = self.option_constructor(
+                    body.fails,
+                    self.rhs_konst(operator),
+                    helpers,
+                );
                 let constructor = match external {
                     true => self.target.qualify_path(&constructor),
                     false => quote! { #constructor },

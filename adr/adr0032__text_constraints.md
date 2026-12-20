@@ -9,8 +9,8 @@ prove that one wrapper's values fit another. Both uses need a precise descriptio
 
 ## Decision
 
-Describe size in **UTF-8 bytes** and membership in **Unicode scalar values**. This makes storage limits agree with
-`str::len` without treating individual bytes of a multibyte character as characters.
+Measure length in UTF-8 bytes, consistent with `str::len`. Check character membership by Unicode scalar value so that a
+multibyte character is evaluated as a single unit.
 
 ```rust
 #[typekin::text(len = 1..=63, chars = [ascii_lowercase, ascii_digit, '-'], error = SlugError)]
@@ -45,15 +45,15 @@ require full validation.
 
 ## Evidence
 
-In an optimized x86-64 benchmark building 100,000 bytes one push at a time, scanning the whole result averages about 22
-microseconds per push versus about 8 nanoseconds for suffix validation, both inline and through shared traits. The
-difference grows with the prefix length: repeated full scans do quadratic work.
+In an optimized x86-64 benchmark building 100,000 bytes one push at a time, full validation averaged about 22
+microseconds per push and suffix validation about 8 nanoseconds, both inline and through shared traits. Repeated full
+scans process the same prefix on each push, resulting in quadratic work.
 
 ## Rejected alternatives
 
 - Combining constraints with a literal domain either excludes a listed member or adds a redundant test.
-- Unicode case classes require larger tables for validation and containment. ASCII case has compact, predictable
-  semantics; protocols with other rules can use a callback.
+- Unicode case classes require larger tables for validation and containment than ASCII case classes. Protocols with
+  other case rules can use a callback.
 - Presets such as `token` obscure the exact alphabet. A preset for a DNS label would also need positional rules that an
   alphabet cannot express.
 - A public append check taking an arbitrary buffer and offset would let callers exempt an invalid prefix. Separate

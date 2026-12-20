@@ -1,0 +1,70 @@
+---
+type: domain
+title: "Project boundaries"
+description: "Start here for crate ownership, entry points and a worked text validation example."
+sources:
+  - resource: "typekin workspace manifests, facade exports, macro entry points and text constraint fixtures"
+---
+# Project boundaries
+
+`typekin` is a Rust 2024 workspace around a procedural-macro crate. It generates newtypes, capability protocols, and
+marker hierarchies. Wrappers are transparent by default:
+
+- `integral` and its fixed-overlay entry points `circular`, `delta`, `sequential`, `wrapping`, `point`, `nominal`,
+  `counter`, `limit`, and `saturating`: integer newtypes, validation, conversions, math, and bitwise operations.
+- `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the integral configuration, with float-correct
+  NaN, totality, and conversion semantics.
+- `bitflag`: a unit enum plus a generated `{Enum}Value` wrapper for combined or unknown bits; the value type's name is
+  configurable.
+- `packed`: a named-field struct as a transparent unsigned integer whose fields are typed bit windows
+  (`#[bits(LO..HI)]`, `#[bit(N)]`), with a generated `{Type}Values` struct for `make` and `fields`.
+- `text`: validated text newtypes over a `String`, `Box<str>`, `Arc<str>`, or `&'static str` (ADR 0031), using `std` or
+  `alloc` paths as configured, with literal domains, declarative constraints (`len`, `chars`, `forbid`, `allow`,
+  `case`), `parsed = T`, and a compile-time-checked literal macro.
+- `tree`: sealed branch traits and zero-sized marker leaves; trees can also be embedded in integral, bitflag, and text
+  declarations.
+- `friends`: capability protocols and a generated `of` constructor that calls the target's `of_parts`.
+
+The public contract is the code generated for downstream crates. Treat compile-time diagnostics, generated trait
+implementations, ownership, layout, constness, and runtime cost as API behavior.
+
+## Workspace
+
+`Cargo.toml` is a virtual workspace. All members inherit Rust 2024 and `rust-version` 1.97. Use the [command catalog](../commands.md) from the workspace root.
+
+The repository is a Cargo workspace of five crates:
+
+- `typekin/`: the crate users depend on. It re-exports every macro of `typekin-macro`, always `typekin-proof` as
+  `typekin::proof`, and, with its `facet` feature (on by default; it enables the optional `typekin-facet` dependency),
+  `typekin-facet` as `typekin::facet`. `typekin::prelude` holds the facet prelude (with `facet`) and the traits `IntKin`,
+  `FloatKin`, and `TextKin` (ADR 0041).
+- `typekin-example/`: the unpublished package that owns `examples/` and rejects use as a dependency.
+- `typekin-macro/`: the `typekin-macro` proc-macro crate and its tests. Its `build.rs` tracks the
+  [unsafe-code kill switch](../governance/configuration.md#unsafe-code-precedence).
+- `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, `nightly` for
+  const trait methods via `facet_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
+  separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
+  `IntDomain`, `FloatDomain`, and `TextDomain` with `Form` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
+  `TextKin`, and, `#[doc(hidden)]` as the expansions' interface, the engines (`within`, `rescale`, `implied`: subset
+  checks, table walks, budgets, refutation messages, the closure enumeration, the rescale hull and map).
+  `typekin-macro` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source
+  and no expansion carries engine text.
+- `typekin-facet/`: the facet traits that the facet modes implement (`no_std`; behind its default feature `traits`); it
+  re-exports `typekin-proof` as `proof`, so `{external_path}::proof` resolves.
+
+The workspace root holds the shared manifest and lock file, the docs (`*.md`, `adr/`, `arena/`), `xscript/`, the
+`justfile`, and `target/`, with the fixture crates in `target/typekin-fixtures/`. Fixture crates depend on `typekin/`
+and carry an empty `[workspace]` table so they stay outside the workspace.
+
+## Sources and outputs
+
+- `PHILOSOPHY.md`: the project's design principles and intentional tradeoffs.
+- `arena/`: investigations and reference material, not the public API contract. It is gitignored.
+- See [macro sources](sources.md) for paths relative to `typekin-macro/` and the [domain index](index.md) for the relevant contract.
+- For `typekin-example/examples/` and README see [documentation](../governance/documentation.md). For `xscript/`, CI and generators see [automation](../governance/automation.md).
+
+## Example: a forbidden character appended to a String
+
+For a change to `try_push`, read the [text contract](text.md) and use the [generated API recipe](../recipes/generated-api.md). In `typekin-macro/src/`, `lib.rs` routes `text` to `text/cfg.rs` and `text/maker.rs`. `text/methods.rs` supplies edits to inline code and facet `TextEdit` (`zmachinery/facet/render/wrap.rs`). `TextMaker::checks_from` permits checking just the appended bytes only for private String storage with purely declarative constraints. Keep full validation for callbacks, parsed values and visible fields.
+
+`ztests/e2e/fx_text_constraints.rs` declares `ToolId` (`without = external`) and `FacetToolId` (default). Both `push_reports_forbid` tests in `ztests/e2e/test_text_constraints.rs` compare appending `/` to `bin` with constructing `bin/`: both must report `Forbid` at byte offset 3. Use the [paired text check](../commands.md#focused-checks). A passing result covers these two modes, not arbitrary callbacks or nightly const traits.

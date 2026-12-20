@@ -807,8 +807,7 @@ impl Maker {
             return "; enumeration proves them on `u8` and `i8` types only";
         }
         if !self.validation_konst() {
-            return "; enumeration needs them in constants, under \
-                `konst = stable` or `nightly`";
+            return "; enumeration needs const validation; omit `konst = none`";
         }
         return "";
     }

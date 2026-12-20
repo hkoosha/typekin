@@ -1823,7 +1823,7 @@ mod count {
             }
             #[must_use]
             #[inline(always)]
-            pub(self) const fn make(value: u8) -> Option<Count> {
+            pub(self) fn make(value: u8) -> Option<Count> {
                 return Some(Count(value));
             }
         }

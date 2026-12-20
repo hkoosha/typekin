@@ -1,17 +1,16 @@
-# ADR 0039: Test the contract where it is observable
+# ADR 0039: Test boundaries for generated code
 
 - Status: Accepted
 
 ## Context
 
-The product of a procedural macro is a program compiled in somebody else's crate. A plausible expansion can fail privacy
-checks, grant an unwanted trait, allocate on rejection or lose constness. Conversely, seeing one consumer program work
-says little about the soundness of a proof over an entire domain. Each claim needs an observation that can distinguish
-the intended behavior from a plausible failure.
+Procedural macro output compiles in the consuming crate. Inspecting an expansion alone cannot establish whether it
+satisfies privacy rules, excludes a trait, allocates on rejection or supports constant calls. Consumer examples also
+cannot establish proof soundness over an entire domain. The test boundary depends on the property under examination.
 
 ## Decision
 
-Use the least expensive test boundary that directly observes the claim. Give each behavior one primary home.
+Test each behavior at the least expensive layer that directly observes it. Avoid duplicating cases across layers.
 
 - **Consumer tests by default.** Exercise declarations through the public crate, including ownership, layout, allocation
   and use in constants. Assert absence at compile time where possible: a test for an absent method must fail if the
@@ -25,11 +24,11 @@ Use the least expensive test boundary that directly observes the claim. Give eac
 - **Dedicated evidence for safety and cost.** Exercise unsafe paths under Miri alongside the proof checks (ADR 0011).
   Test claims of erasure against optimized machine code (ADR 0040), separately from compilation success.
 
-Verify compiler compatibility at the claimed minimum, not just on a newer toolchain. For a stable `konst` milestone,
-exercise a constant call that distinguishes it from its predecessor and keep the earlier capabilities working. A
-representative consumer proves the distinction; every wrapper need not gain a method at every milestone (ADR 0010).
+Verify compiler compatibility on the minimum version claimed for each stable `konst` milestone. Exercise a constant call
+that distinguishes the milestone from its predecessor and verify that earlier capabilities remain available. The
+increase applies across typekin and need not affect every wrapper (ADR 0010).
 
-### A failure must have the right cause
+### Attribution of compiler diagnostics
 
 Keep successful and intentionally rejected programs separate. Batch compatible cases to share compilation, but attribute
 each diagnostic to its own case using the primary source location. A rejection requires the expected error there and no
@@ -40,19 +39,19 @@ Isolate fixture builds from caller flags and concurrent writes. Share work withi
 builds to share mutable output. Give distinct behaviors independently named tests so a failure identifies the broken
 contract rather than a position in a list.
 
-### Separate fast feedback from full evidence
+### Fast and full test coverage
 
-The default test run includes environment-dependent checks. A deliberately selected fast set omits expensive builds and
-instrumentation. A selected test never succeeds by skipping a missing prerequisite. Exercise interactions at the
-boundary where they matter: for example, a successful cross-mode proof needs a producer and a consumer, not two isolated
-tests that each compile a wrapper (ADR 0041).
+The default test run includes environment-dependent checks. The optional fast set omits expensive builds and
+instrumentation. A missing prerequisite fails any selected test that depends on it. Test interactions in a common
+context: for example, verifying a cross-mode proof requires a producer and a consumer in the same dependency graph (ADR
+0041).
 
 ## Rejected alternatives
 
 - **Expansion snapshots as the primary contract.** They pin incidental spelling and order without establishing what Rust
   or a downstream caller can do with the expansion.
 - **A new crate for every assertion.** It repeats dependency and compiler work even for ordinary type-system checks.
-  Treating any failed build as success has the opposite problem: unrelated failures can make the suite look green.
+  Accepting any failed build as an expected rejection would allow unrelated errors to satisfy the test.
 - **Reuse examples or widen visibility for tests.** Examples should illustrate a design without becoming fixtures.
   Adjusting the boundary under test can hide precisely the regression the test should expose.
 - **A feature per prerequisite, silent skips or a mandatory process-per-test runner.** The first two obscure coverage;
@@ -60,6 +59,5 @@ tests that each compile a wrapper (ADR 0041).
 
 ## Consequences
 
-Fast tests support local changes but cannot establish erasure or full target compatibility. Full verification costs more
-disk and requires the selected toolchains and tools. A failure of the test environment is visible rather than
-indistinguishable from a verified claim.
+The fast set does not establish erasure or full target compatibility. Full verification requires additional disk space,
+toolchains and tools. Missing prerequisites are reported as failures.

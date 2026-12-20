@@ -2,7 +2,6 @@
 mod tests {
     use crate::text::cfg::Cfg;
     use crate::text::maker::ekran;
-    use crate::zmachinery::zz_lib::Konsts;
 
     /// The error of expanding `source` under `input`.
     fn expansion_error(
@@ -303,37 +302,12 @@ mod tests {
     }
 
     #[test]
-    fn defaults_owned_text_konst_to_stable() {
-        let input = "valid = is_slug";
-        let parsed = syn::parse_str::<Cfg>(input);
-        assert!(parsed.is_ok(), "{input}");
-        let config = parsed.unwrap();
-
-        assert_eq!(
-            config.konst,
-            crate::zmachinery::zz_lib::Konst::Stable,
-            "{input}"
-        );
-        assert!(!config.konst_for(&[Konsts::Text]), "{input}");
-    }
-
-    #[test]
-    fn stable_konst_keeps_owned_text_operations_non_const() {
-        let input = "konst = stable";
-        let parsed = syn::parse_str::<Cfg>(input);
-        assert!(parsed.is_ok(), "{input}");
-        let config = parsed.unwrap();
-
-        assert!(!config.konst_for(&[Konsts::Text]), "{input}");
-    }
-
-    #[test]
     fn rejects_boolean_konst_modes() {
         let error = syn::parse_str::<Cfg>("konst = false")
             .expect_err("boolean konst values are no longer accepted");
         assert_eq!(
             error.to_string(),
-            "expected `none`, `read`, `stable`, or `nightly`",
+            "expected `none`, `stable_1_97`, or `nightly`",
         );
     }
 
@@ -578,8 +552,21 @@ mod owners {
         assert_eq!(
             message,
             "`parsed` calls `FromStr`, which is not const, and a `&'static \
-            str` text's `try_make` is const under `konst = stable`; write \
-            `konst = read`",
+            str` text's `try_make` is const at the selected level; write \
+            `konst = none`",
+        );
+        assert_eq!(column, input.find("u16").unwrap(), "{input}");
+    }
+
+    #[test]
+    fn nightly_string_rejects_parsed_beside_const_try_make() {
+        let input = "konst = nightly, parsed = u16";
+        let (message, column) = owner_error(input, "struct Port(String);");
+        assert_eq!(
+            message,
+            "`parsed` calls `FromStr`, which is not const, and a `String` \
+            text's `try_make` is const at the selected level; write \
+            `konst = none`",
         );
         assert_eq!(column, input.find("u16").unwrap(), "{input}");
     }
@@ -752,27 +739,8 @@ mod literal_macro {
 
         assert_eq!(
             error.to_string(),
-            "`lit_macro` needs a const literal check, which `konst = none`, \
-            and `konst = read` beside `valid` callbacks, turn off; change \
-            `konst` or add `without = lit_macro`",
-        );
-        assert_eq!(
-            error.span().start().column,
-            input.find("lit_macro").unwrap(),
-            "{input}",
-        );
-    }
-
-    #[test]
-    fn read_konst_beside_a_callback_rejects_lit_macro_at_the_flag() {
-        let input = "konst = read, valid = is_tag, with = lit_macro";
-        let error = expansion_error(input);
-
-        assert_eq!(
-            error.to_string(),
-            "`lit_macro` needs a const literal check, which `konst = none`, \
-            and `konst = read` beside `valid` callbacks, turn off; change \
-            `konst` or add `without = lit_macro`",
+            "`lit_macro` needs a const literal check, which `konst = none` \
+            turns off; change `konst` or add `without = lit_macro`",
         );
         assert_eq!(
             error.span().start().column,

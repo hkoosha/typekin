@@ -4,55 +4,53 @@
 
 ## Context
 
-Two wrappers can have different storage, validation and friend permissions yet implement the same operation on their raw
-values. Generating the entire implementation for each wrapper makes the compiler check the same logic repeatedly. It
-also gives generic callers no common way to require that operation. Sharing is useful only if it preserves the wrappers'
-different contracts and costs nothing at the point of use.
+Wrappers with different storage, validation and friend permissions can perform the same operation on their raw values.
+Generating a separate implementation for each wrapper repeats compiler work. Inherent methods alone also give generic
+callers no common trait bound for the operation. Shared implementations must preserve each wrapper's semantics and meet
+the optimized code comparison criteria in ADR 0040.
 
 ## Decision
 
 Use public, statically dispatched traits in `typekin::facet` for behavior shared across declarations. This is the
 default expansion strategy. ADR 0041 defines when a declaration uses those traits and when a method stays inherent.
 
-### Share capabilities, not representations
+### Capability traits and construction
 
 A base trait, `Typekin`, describes the raw value, the construction error, how to read a value and how to attempt
 construction. It also supplies static failure messages (ADR 0007). The wrapper owns these decisions. A shared method
 that produces a wrapper goes through the same validation as an ordinary constructor. Infallible construction requires a
 separate capability; implementing the base trait does not grant it.
 
-Group methods by what generic code can require together (ADR 0022). For example, reading a text as `&str` does not
-require owning a `String`, and editing one does. Express capabilities that vary independently, such as lossless
-conversion to a particular primitive, independently. All requirements on an implementation are documented trait items,
-not private hooks that happen to be callable.
+Group methods by the capabilities generic callers require (ADR 0022). For example, reading text as `&str` does not
+require owning a `String`, whereas editing it does. Give independently selectable capabilities, such as lossless
+conversion to a particular primitive, separate bounds. Document each requirement as a public trait item.
 
-The boundaries of a trait do not follow Rust's stabilization calendar. If a compiler baseline permits a constant call
-that the shared trait cannot express, preserve that call on the wrapper rather than splitting the public capability by
-release date (ADR 0010, ADR 0041).
+Trait boundaries follow capabilities, not Rust versions. If a compiler baseline permits a constant call that the shared
+trait cannot express, preserve that call on the wrapper rather than splitting the public capability by compiler version
+(ADR 0010, ADR 0041).
 
 Generate the shared and local forms from the same operation definitions. A wrapper selects compatible defaults as a
 group at compile time. A type-specific implementation takes precedence where storage, validation, a proof or a cost
 guarantee changes the body. The choices must be disjoint under Rust's coherence rules; no runtime flag or dynamic
 dispatch selects an implementation.
 
-### Keep authority with the declaring type
+### Operator eligibility and validation
 
 Share the computation of an operator separately from permission to use it. The arithmetic, treatment of failure and
 production of the output can vary independently (ADR 0020). Ordinary arithmetic must follow the consumer's overflow
 settings, not those used to build the facet crate (ADR 0009).
 
-Scope each friend protocol to its target using a type token that outside code cannot name. This prevents another crate
-from naming that exact protocol in a new implementation. It is **not** a proof of trust: a downstream type can implement
-a public protocol generically for every token and reach a default method. That does not grant operator syntax, which
-requires local eligibility, or a shortcut around validation. An implementation that relies on a proof applies only to
-the operands covered by that proof (ADR 0024, ADR 0026).
+Each friend protocol has a target-specific type token. Another crate cannot name that token in an implementation, but a
+downstream type can implement a public protocol generically for every token and reach a default method. Operator syntax
+requires separate local eligibility. Default construction validates the candidate. A proof justifies omitting checks
+only for the operands it covers (ADR 0024, ADR 0026).
 
 ## Evidence
 
-The comparison in `xscript/facet_bench.py` measures the cost of compiling and using the same declarations with and
-without sharing. In a 200-wrapper integer workload, sharing forwards, conversions and counter operations reduced a warm
-check from 2.84 to 2.10 seconds with the same executable code size. Code size alone cannot establish erasure; paired
-assembly comparisons test the operations themselves (ADR 0040).
+`xscript/facet_bench.py` compares the same declarations with and without sharing. In the 200-wrapper integer workload,
+the median warm `cargo check` time was 2.84 seconds inline and 2.10 seconds with shared forwards, conversions and
+counter operations. The executable code sections had the same size. Per-operation comparisons require separate assembly
+measurements (ADR 0040).
 
 An overflow experiment with opposite settings in the two crates distinguishes two otherwise equivalent-looking
 implementations. A concrete primitive addition in the shared crate follows that crate's settings even when inlined.
@@ -60,8 +58,8 @@ Dispatch through Rust's operator trait preserves the consumer's setting.
 
 ## Rejected alternatives
 
-- **Opt-in sharing with inline expansion by default.** This makes every consumer pay for repeated code unless it knows
-  to opt in. Conversely, moving stable constant functions into non-const traits would make sharing a loss of API.
+- **Opt-in sharing with inline expansion by default.** The default would repeat type checking for each wrapper. Sharing
+  all methods unconditionally would prevent constant calls where the corresponding trait method is non-const.
 - **Hide validation behind an undocumented construction or panic hook.** A public trait bound is a contract for generic
   callers. It must not offer a second way to construct a value that bypasses the declaration.
 - **One trait per overlay, or expose every method supported by the raw type.** The resolved capabilities can differ from
@@ -78,6 +76,6 @@ Dispatch through Rust's operator trait preserves the consumer's setting.
 
 ## Consequences
 
-Generic code can state the operations it requires without knowing a wrapper's storage or validation. The shared traits
-are public API, and callers need the relevant traits in scope. The generator still owns type-specific code and must
-demonstrate that sharing preserves behavior and optimized cost.
+Generic code can require a capability without specifying the wrapper's storage or validation. The shared traits form
+part of the public API, and method lookup requires the corresponding traits in scope. Shared and local implementations
+must agree on behavior. Claims about optimized cost require comparison with equivalent primitive code (ADR 0040).
