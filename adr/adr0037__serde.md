@@ -1,62 +1,51 @@
 # ADR 0037: Serde integration
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-02)
-- Related: PHILOSOPHY.md "Serde Is an Explicit Call-Site Integration", `typekin-macro/src/zmachinery/zz_lib.rs`
-  (`serde_impls`), `typekin-macro/src/integral/impls.rs` (`make_serde`), `typekin-macro/src/text/maker.rs`
-  (`make_serde`, `deserialize_body`), `typekin-macro/src/bitflag.rs` (`ekran_serde`, `reject_nested_serde`),
-  `typekin-macro/src/zmachinery/zz_methods_bitflag.rs` (`SerdeRepr`), `typekin-macro/src/ztests/e2e/test_facet_serde.rs`;
-  ADR 0007, ADR 0022, ADR 0028, ADR 0029, ADR 0031, ADR 0038
+- Status: Accepted
 
 ## Context
 
-Wrappers need `Serialize` and `Deserialize`, but typekin wants no runtime dependency, and every ingress must keep the
-invariant.
+A wrapper can have a different storage type, public value and display form. Serializing its storage would make a layout
+choice part of the wire format. Deriving deserialization on that storage could also admit a value that the wrapper's
+constructor rejects.
 
 ## Decision
 
-- **Per-type opt-in.** `with = serde` on `integral` (and its fixed-overlay entry points), `float`, `text`, and `packed`;
-  the bitflag root takes `serde = auto | name | value`. Standalone `friends` and `tree` generate no Serde: a capability
-  protocol or a marker has no canonical representation.
-- **No typekin Cargo feature and no Serde dependency.** Generated code names `::serde`; the consuming crate adds `serde`
-  itself (without its `derive` feature, which typekin never needs) and puts any `cfg` gating on the macro call.
-- **Deserialization is a construction boundary.** It runs every configured validator, and a rejection is `Error::custom`
-  with the type's ingress message and the rejected value as context (ADR 0007): `Port: value not in 1..=1023: 0`.
-  Serialization writes the existing value and never mutates it.
-- **Representations:**
-  - integral and float wrappers: the raw number;
-  - packed records: the raw integer, validated by the record's callback (unclaimed bits, then each field; ADR 0029);
-  - text: `str`, read back from an owned `String`; a `&'static str` text gets `Serialize` only (ADR 0031);
-  - bitflag (`SerdeRepr`): `auto`, names for human-readable formats and raw bits otherwise, as `bitflags` does; `name`,
-    always names; `value`, always raw bits. The key covers both directions and both types: the enum as a declared name
-    or its raw value, the value type in the text grammar (`Read | Write | 0x8`) or as its raw bits, validated as the
-    value type validates. An unknown name or an undeclared raw value of the enum is rejected
-    (`Perm: unknown flag name: X`, `Perm: unknown flag value: 3`), and text that is no names and bits by the value type
-    (`PermValue: text not Perm names and hex bits: X`; ADR 0007). A nested `integral = [with = serde]` beside the root
-    key is an error ("the bitflag root's `serde = ...` already serializes the value type") (ADR 0028).
-- **The impls are typekin's.** Every generated Serde function is `#[inline(always)]`. The item may not derive the Serde
-  traits or carry `#[serde(..)]` itself: the shared attribute check rejects them (ADR 0022), so a type cannot hold a
-  second, unvalidated `Deserialize`.
-- **One impl shell, per-family bodies.** `zz_lib::serde_impls` writes the `Serialize`/`Deserialize` impl headers (text,
-  bitflag); each family writes its own bodies, since what is read, validated, and reported differs per family. Under
-  `with = external` the bodies forward to `facet::serde`, except a text's `Deserialize`, which stays generated (ADR 0038).
+**Opt in per declaration.** Use `with = serde` for a wrapper or packed record. A flag declaration instead chooses one
+`serde` mode for both the enum and the set. The consuming crate supplies a direct `serde` dependency and controls
+conditional compilation at the declaration. Serde's derive feature is unnecessary.
+
+In either facet mode the consumer also enables `facet_serde` for shared Serde support. Inline declarations need only the
+direct Serde dependency. Enabling a feature does not select types for serialization or change their representation (ADR
+0041).
+
+**Encode the public value.** Integral and floating-point wrappers use their raw number, independent of storage. A packed
+record uses its canonical integer (ADR 0029), so its fields need no Serde implementations. Text uses a string. Validate
+a borrowed slice before copying it and an incoming `String` before converting it to the selected owner. A `&'static str`
+wrapper supports serialization only: input data does not supply a static lifetime (ADR 0031).
+
+For flags, `serde = auto` uses names for human-readable formats and raw bits otherwise. `name` and `value` force those
+respective forms in both directions. The enum requires one declared name or discriminant. The set accepts the retain
+grammar of ADR 0028, such as `Read | Write | 0x8`, or the corresponding integer. Unknown bits survive if the set's
+validation permits them. A root mode and a second Serde request on the nested integral wrapper conflict because both
+would define the set's representation.
+
+**Deserialize through ordinary validation.** Decoding the right primitive is not proof that it is a valid value. Report
+rejection through Serde's custom error with the context appropriate to the failure (ADR 0007). For example, a parse
+error can explain why text was rejected without reproducing the input. Distinguish an unknown enum variant, malformed
+set text and a well-formed but invalid set. The bits `3` can combine flags `1` and `2` even when the enum rejects `3`.
 
 ## Rejected alternatives
 
-- **A Cargo feature plus the per-type opt-in.** Narrowed by the user: "The only opt-in is `with = [serde]`. It's
-  caller's responsibility to gate the macro call(s) with cfg and to also add the dependency." Dependency policy belongs
-  to the consuming crate.
-- **Serde for standalone friendship.** It cannot infer a canonical representation.
-- **A shared Serde skeleton (`zz_serde.rs`) for the bodies.** It saved 54 caller lines but cost at least 66: net +13
-  lines at best (5,049 → 5,062); the −60 estimate it was proposed on was an inference. Dropped because it did not
-  shorten the code; only the impl shell is shared.
-- **Bitflag modes as three flags (`serde_with_auto`, `serde_with_name`, `serde_with_value`).** Implemented first and
-  replaced in `42b03b9` by the key: three mutually exclusive flags spelled one choice and needed their own exclusivity
-  check, while a key with a `Named` table makes a second choice a duplicate key.
+- **A Cargo feature that grants Serde implementations.** Feature unification would let another dependency choose which
+  types implement the traits. A feature for shared code need not make that decision.
+- **User derives or Serde attributes alongside generated implementations.** They can conflict with the chosen
+  representation or introduce a path around validation.
+- **Independent flags for the three flag encodings.** They invite contradictory choices for one wire format.
+- **Inferring an encoding from a marker or friendship protocol.** A capability says nothing about which conversion, if
+  any, represents the value on the wire.
 
 ## Consequences
 
-- Each type opting in needs a direct `serde` dependency in the caller.
-- Allocation in Serde backends is outside the no-allocation claim; the generated bodies themselves allocate only where
-  the type does (a text's `String`).
-- `no_std` works if the caller picks compatible Serde and allocator settings.
+Storage optimizations do not change serialized values. A protocol that must use one flag encoding across formats can
+select it explicitly. `no_std` consumers choose compatible Serde and allocator settings; reading owned text requires
+allocation, and formats control their own buffering.

@@ -1,118 +1,49 @@
-# ADR 0015: Sequence numbers, points and offsets, generic markers
+# ADR 0015: Sequence numbers, positions and direction markers
 
-- Status: Accepted (implemented)
-- Date: 2026-11-04 (revised 2026-12-10)
-- Related: `typekin-macro/src/integral/items.rs` (`make_precedes`), `typekin-macro/src/integral/overlay.rs`
-  (`circular`, `delta`, `point` rows of `OVERLAYS`), `typekin-macro/src/integral/maker.rs` (`phantom_for`,
-  `const_marker`), `typekin-macro/examples/my_tcp.rs`, `typekin-macro/examples/my_sequence.rs`,
-  `typekin-macro/src/ztests/e2e/test_integral_generic.rs`; ADR 0010, ADR 0012, ADR 0014, ADR 0019, ADR 0020, ADR 0024,
-  ADR 0038
+- Status: Accepted
 
 ## Context
 
-The requirements come from Noah Kawaguchi's article "Encoding TCP in Rust's Type System, Part 1: A Sequence Number Is
-Not a u32" (2026-10-17, <https://noahkawaguchi.com/blog/typenet-post-1/>, on
-[Typenet](https://github.com/noahkawaguchi/typenet)). It builds up TCP sequence numbers in stages. A comparison of the
-article with typekin found: "Typekin starts by giving wrappers integer-like behavior; the article progressively removes
-integer behavior and replaces it with a specific algebra." Measured gaps at the time:
-
-- generated `+`/`-` did not wrap TCP-style;
-- `Point - Point -> Offset` had to be written by hand;
-- generic `In`/`Out` markers were impossible;
-- `Seq(Wrapping<u32>)` was rejected.
+A TCP sequence number is a position modulo the size of its wire representation. It can precede a smaller wire value, the
+difference between two positions is a displacement, and the two directions of a connection have independent sequence
+spaces. Wrapping integer operations alone express none of these distinctions.
 
 ## Decision
 
-### Serial comparison
+Give `circular` a named relation `a.precedes(b)`. Interpret both bit patterns as unsigned values of the field's width
+and subtract `a` from `b` modulo the full range. The relation holds exactly when the difference is positive and strictly
+less than half the range. On eight bits, 250 precedes 3, but neither 0 nor 128 precedes the other. Equal values also
+return false. A `delta` shares the wrapping arithmetic without the precedence relation. Neither supplies linear
+ordering.
 
-Circular wrappers have no `PartialOrd`/`Ord` (ADR 0014). `circular` generates `precedes`, which uses the strict
-half-range rule: equal and antipodal values return `false`. `delta` is `circular` without `precedes`; which one a type
-is decides it, with no key of its own.
+Layer `point` over `circular` to model positions. Subtracting two positions makes sense; adding or negating positions
+does not. A declaration can use `produce` to turn the raw difference into a distinct offset. The reverse operation,
+moving a point by an offset, returns a point. Give that operand its own Rust operator impl rather than applying the
+difference conversion to it (ADR 0020). Offsets may be signed or unsigned: a relative adjustment and a payload length
+have different natural representations.
 
-``` rust
-pub const fn precedes(self, that: Self) -> bool {
-    let lhs = self.raw() as u32; // the raw type's unsigned counterpart
-    let rhs = that.raw() as u32;
-    let difference = rhs.wrapping_sub(lhs);
-    let half = (1 as u32) << (u32::BITS - 1);
-    return difference != 0 && difference < half;
-}
-```
+Use generic parameters as markers, not as the numeric field. For example, `SeqPoint<In>` and `SeqPoint<Out>` share one
+declaration but are distinct types. A difference can preserve direction as `SeqOffset<D>`. The field is a private,
+concrete primitive so arithmetic, domain and storage are known at expansion and construction does not expose marker
+fields.
 
-It is `const` by the `Value` constness group (ADR 0010), and it stays generated under `with = external` (ADR 0038).
-
-### Points and offsets
-
-- Positions (`point`: no point + point, point − point allowed, composable as `[circular, point]`) are separate from
-  relative changes (`delta`). Offsets may be signed or unsigned.
-- `point - point` is generated, its output an offset through `produce`. `point ± offset` has an output of its own (the
-  point), so it is the caller's hand-written impl beside the generated operators (ADR 0020):
-
-``` rust
-#[typekin::integral(
-    overlay = [circular, point],
-    tree = Direction { In, Out },
-    produce = Self::into_offset(_) -> SeqOffset<D>,
-)]
-struct SeqPoint<D: Direction>(u32);
-
-#[typekin::delta]
-struct SeqOffset<D: Direction>(i32);
-
-// `impl Add<SeqOffset<D>> for SeqPoint<D>` and `Sub` are written by hand, through `make` (ADR 0020).
-```
-
-- `examples/my_tcp.rs` and `examples/my_sequence.rs` both declare their sequence point `overlay = [circular, point]`:
-  `circular` gives the wrapping arithmetic and `precedes`, `point` removes `point + point` and `Neg` (ADR 0014).
-
-### Generic markers
-
-- One generic declaration (`SeqPoint<D: Direction>(u32)`, `SeqOffset<D>(i32)`) replaces four concrete types. Typekin
-  appends one private `PhantomData` field per parameter, in declaration order: `PhantomData<T>` for types,
-  `PhantomData<&'a ()>` for lifetimes, and for a const parameter a private `#[doc(hidden)]` marker type
-  (`__Typekin{Type}Const{index}<const VALUE: T>`, with fresh names that avoid the user's) wrapped in `PhantomData`.
-  There is no macro option for these fields.
-- The value field is one concrete primitive integer (or float), and it must be private in generic declarations.
-- Generated `Copy` and `Clone` impose no bounds on the markers; generic wrappers compare through their own `Rel` impls
-  rather than a derive, which would bound the parameters (ADR 0019).
+Represent each type, lifetime or const parameter with a private zero-sized marker in declaration order. Use
+`PhantomData<T>` ownership semantics for type parameters, including variance, drop checking and auto traits. Copying or
+comparing the number does not require the marker to be copyable or comparable (ADR 0019).
 
 ## Rejected alternatives
 
-- **`PartialOrd`/`Ord` for wrap-around comparison.** It "violates both the transitivity and duality (`a < b` if and only
-  if `b > a`) requirements", so the article and typekin "stick with `a.precedes(b)`". Before that it was a free function
-  `seq_lt`, then a `SeqCmp` trait so that the name sits between its operands.
-- **A `precedes = false` key on `circular`.** Implemented first and removed (`42b03b9`): `circular` with
-  `precedes = false` is `delta`, a second spelling of the same type.
-- **`SeqDist` instead of an offset.** "A distance is symmetric and non-negative, while an offset … is signed and
-  directional."
-- **`Wrapping<u32>` as the model or as the field.** `Wrapping<u32>` is just as much a round-robin counter. It defines
-  `<`, and sequence numbers must not have that. A `Seq(Wrapping<u32>)` field is still rejected (one primitive field);
-  the `wrapping` overlay gives its arithmetic instead (ADR 0014).
-- **Offsets always signed (like a signed `Duration`).** Window sizes and payload lengths are naturally unsigned, so both
-  are allowed.
-- **Names for `delta`:** `offset` (picked first on the claim that an offset is signed-only, which was wrong: "My
-  distinction was wrong"), `unordered` (describes an omission, not the role), `no_precedes` (exposes a generator
-  switch), `circular_offset` (repeats inherited behavior). `point` is a position, `delta` a relative change.
-- **A generic `minimal`/`restricted` overlay instead of `point`**, to shorten the TCP `without` lists. Most entries were
-  redundant with `circular`: "Remove the redundant settings; use `point` if we want to name the remaining semantic
-  distinction."
-- **Four concrete wrappers (`InSeqPoint`, …).** Friendship would be enough for them, but it duplicates declarations.
-  "Friendship controls which *types* may interact; it cannot distinguish inbound and outbound values of the same type."
-  Phantom generics separate directions.
-- **One `PhantomData<(...)>` for all parameters.** Rejected so that field order mirrors declaration order.
-- **`PhantomData<fn() -> T>`.** "`PhantomData<T>` is intentional: it gives … normal ownership, variance, drop-check,
-  `Send`, and `Sync`. Do not substitute `PhantomData<fn() -> T>`."
-- **Generic numeric field (`struct Value<T>(T)`).** The primitive, storage plan, overlays, and domains must be
-  "statically resolved."
-- **Public value field in generic declarations.** The appended phantom fields change the tuple constructor's arity, so
-  the field is private and construction goes through `make`/`try_make`/`of`.
-- **`circular` without `+` for the point** (`#[typekin::circular(without = math_add, ..)]`). Operators are the overlays'
-  alone (ADR 0014), so `math_add` is no flag a caller names; `point` says what the removal meant.
+- **Implement `PartialOrd` with the half-range rule.** On eight bits, 0 precedes 100 and 100 precedes 200, yet 0 does
+  not precede 200. This violates transitivity. `Wrapping<u32>` instead orders wire values, also wrong.
+- **A switch to remove `precedes` or a generic restricted profile.** These describe omissions rather than the distinct
+  roles of a displacement and a position.
+- **One type for both directions with friend restrictions.** Capabilities distinguish types, not two values of the same
+  type. Separate concrete declarations distinguish them but duplicate the algebra.
+- **A function-return phantom such as `PhantomData<fn() -> T>`.** It breaks the intended dependence of the wrapper's
+  `Send` and `Sync` on its marker.
 
 ## Consequences
 
-- `Foo<In>` and `Foo<Out>` get separate friendship instantiations (ADR 0024) but share one configuration. Behavior that
-  differs per marker needs concrete types.
-- Typekin prevents mixing directions, but it cannot prove protocol-state facts such as `SND.UNA <= SND.NXT` or that live
-  values stay within half a range. Level 4 of the article still does not catch `snd_una - snd_nxt`. The TCP example
-  shows sequence arithmetic and stream separation, not a TCP transport.
+Direction mistakes become type errors without storing a direction tag. All instantiations share one policy. The caller
+still has to keep live sequence numbers within a half-range window and enforce protocol state: the type alone cannot
+tell which of two same-direction positions should be subtracted first.
