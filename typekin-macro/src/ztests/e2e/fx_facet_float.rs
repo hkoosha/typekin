@@ -4,9 +4,9 @@ use typekin::facet::{
     FloatMathStd,
 };
 
-/// NaN-free with a private field, so `Ord`: `min`, `max`, and `clamp` are
-/// `Ord`'s, and the domain decides `is_nan`.
-#[typekin::float(domain = 0.0..=1.0)]
+/// Normalized with a private field, so `Ord`: `min`, `max`, and `clamp`
+/// are `Ord`'s, and the domain decides `is_nan`.
+#[typekin::normalized_float(domain = 0.0..=1.0)]
 pub(crate) struct Ratio(f64);
 
 /// Admits NaN, so no `Ord`: `min`, `max`, and `clamp` use float semantics.

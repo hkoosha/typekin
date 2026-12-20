@@ -427,9 +427,8 @@ pub const UNIT_OPERATIONS: &[Operation] = &[
     Operation::new("cmp", "raw_cmp_unit", "wrapped_cmp_unit"),
     Operation::new("max", "raw_max_unit", "wrapped_max_unit"),
     Operation::new("min", "raw_min_unit", "wrapped_min_unit"),
-    Operation::new("hash", "raw_hash_unit", "wrapped_hash_unit"),
     Operation::new(
-        "hash without zero",
+        "hash",
         "raw_hash_at_least_one",
         "wrapped_hash_at_least_one",
     ),

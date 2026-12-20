@@ -25,6 +25,7 @@ use toml_edit::{
 };
 
 use crate::domain::float::MathProvider;
+use crate::domain::syntax::Domain;
 use crate::integral::conv::Produce;
 use crate::integral::flags::{
     IntegralFlag,
@@ -94,12 +95,18 @@ pub(crate) enum NonZeroPolicy {
     Suppress,
 }
 
-/// The value field's numeric kind, fixed by the entry point before parsing.
+/// The entry point fixes the numeric family and comparison semantics.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum Kind {
     #[default]
     Int,
+    /// `float`: primitive equality and order; values keep the sign of zero.
     Float,
+    /// `total_float`: `total_cmp` order and bitwise equality.
+    TotalFloat,
+    /// `normalized_float`: rejects NaN and stores `-0.0` as `+0.0`, so
+    /// primitive and bitwise equality agree on every stored value.
+    NormalizedFloat,
 }
 
 /// The same-type comparison traits, in derive order.
@@ -704,13 +711,14 @@ impl Cfg {
     /// `Rel` friend, whose impls would overlap the derive. Not where
     /// typekin cannot derive it: on a generic wrapper the derive would bound
     /// the parameters, the user declares the item, or the field is a
-    /// pattern type, which has no `PartialEq`. Those compare with
-    /// themselves as a `Rel` friend.
+    /// pattern type, which has no `PartialEq`. `total_float` needs bitwise
+    /// equality. These wrappers compare with themselves as a `Rel` friend.
     pub(crate) fn structural_eq(
         &self,
         generic: bool,
     ) -> bool {
         return self.flags.has(IntegralFlag::PartialEq)
+            && self.kind != Kind::TotalFloat
             && !generic
             && !self.user_declared
             && self.storage_span(Storage::Pattern).is_none();
@@ -752,7 +760,7 @@ impl Cfg {
         generic: bool,
         flag: IntegralFlag,
     ) -> Option<TokenStream> {
-        let float = self.kind == Kind::Float;
+        let float = self.kind != Kind::Int;
         let (structural, group, path) = match flag {
             IntegralFlag::PartialEq => (
                 self.structural_eq(generic),
@@ -958,7 +966,7 @@ impl Cfg {
                     return span.fail(format!("{name} requires a float type"));
                 }
             }
-            Kind::Float => {
+            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
                 if let Some(refine) = &self.validation.refine {
                     return refine.span.fail(
                         "`refine` requires an integer type; narrow the float \
@@ -1010,20 +1018,62 @@ impl Cfg {
         );
     }
 
-    /// `Eq`, `Ord`, `Hash`, and `_cmp` need a domain that rejects NaN. They
-    /// default off otherwise, and asking for them is an error.
+    /// With primitive equality, `Eq`, `Ord`, and `Hash` need a domain
+    /// that rejects NaN, and one zero (`settle_float_zeros`).
+    /// `total_float` orders every bit pattern instead, and
+    /// `normalized_float` rejects NaN itself.
     fn apply_float_totality(&mut self) {
-        if !self.validation.admits_nan() {
+        if self.kind != Kind::Float || !self.validation.admits_nan() {
             return;
         }
-        let hint = match self.validation.domain.as_ref() {
-            Some(_) => "it admits NaN; write (domain) & !is_nan",
-            None => "add a domain that rejects NaN, such as !is_nan",
-        };
         self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
             let name = flag.name();
-            return format!("{name} requires a NaN-free float type; {hint}");
+            return format!(
+                "{name} requires a NaN-free float type; use normalized_float, \
+                which rejects NaN, or total_float, which orders it"
+            );
         });
+    }
+
+    /// `-0.0` and `+0.0` compare equal, yet their reciprocals differ. A
+    /// `float` admitting both has no `Eq`, `Ord`, or `Hash`, which would
+    /// call them the same value. A `normalized_float` stores `-0.0` as
+    /// `+0.0`, so its domain must admit both zeros or neither: validation
+    /// and proofs then decide alike before and after normalization.
+    fn settle_float_zeros(&mut self) -> syn::Result<()> {
+        let Some(domain) = self.validation.float_domain()
+        else {
+            return Ok(());
+        };
+        let (negative, positive) =
+            (domain.contains(-0.0), domain.contains(0.0));
+        match self.kind {
+            Kind::Float if negative && positive => {
+                self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
+                    let name = flag.name();
+                    return format!(
+                        "{name} requires a float domain that admits at most \
+                        one zero: -0.0 and +0.0 compare equal yet differ; use \
+                        normalized_float, which stores -0.0 as +0.0, or \
+                        total_float, which orders them apart"
+                    );
+                });
+            }
+            Kind::NormalizedFloat if negative != positive => {
+                let (admitted, rejected) = match positive {
+                    true => ("+0.0", "-0.0"),
+                    false => ("-0.0", "+0.0"),
+                };
+                let span = self.validation.domain.as_ref().map(|it| it.span);
+                return span.unwrap_or_else(Span::call_site).fail(format!(
+                    "normalized_float stores -0.0 as +0.0, so its domain must \
+                    admit both zeros or neither, but it admits {admitted} and \
+                    not {rejected}; add {{0.0}} or remove it with !{{0.0}}"
+                ));
+            }
+            _ => {}
+        }
+        return Ok(());
     }
 
     /// Types the domains for the value type `raw`: once per declaration,
@@ -1055,6 +1105,7 @@ impl Cfg {
         self.settle_ascii(raw);
         self.settle_proven(raw)?;
         self.settle_as_ref(raw);
+        self.settle_float_zeros()?;
         self.check_denied()?;
         self.settle_default()?;
         let rejects =
@@ -1075,7 +1126,7 @@ impl Cfg {
     fn settle_default(&self) -> syn::Result<()> {
         let zero = match self.kind {
             Kind::Int => "0",
-            Kind::Float => "0.0",
+            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => "0.0",
         };
         let admitted = self.validation.domain_admits_zero();
         let callbacks = !self.validation.callbacks.is_empty();
@@ -1230,6 +1281,11 @@ impl Cfg {
         if self.overlay.iter().any(Overlay::checks) {
             self.wide.panic_at = PanicAt::Nothing;
         }
+        if self.kind == Kind::NormalizedFloat {
+            let domain = self.validation.domain.take();
+            self.validation.domain =
+                Some(Domain::without_nan(domain, Span::call_site()));
+        }
         self.resolve_non_zero()?;
         self.check_kind_settings()?;
         self.resolve_layers();
@@ -1278,7 +1334,9 @@ impl Cfg {
                     self.flags.set(flag, true);
                 }
             }
-            Kind::Float => self.apply_float_defaults(),
+            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
+                self.apply_float_defaults();
+            }
         }
         let all: &'static [Capability] = match self.kind {
             Kind::Int => &[
@@ -1286,10 +1344,13 @@ impl Cfg {
                 Capability::Bit,
                 Capability::Rel,
             ],
-            Kind::Float => &[
+            Kind::Float | Kind::NormalizedFloat => &[
                 Capability::Math,
                 Capability::Rel,
             ],
+            // Raw float equality merges signed zeros. A mixed comparison
+            // would make equality non-transitive through the primitive.
+            Kind::TotalFloat => &[Capability::Math],
         };
         self.primitive = all;
         for overlay in self.overlay.iter() {
@@ -1302,11 +1363,18 @@ impl Cfg {
     /// the counter API on circular overlays, a trait whose required trait
     /// is off (`REQUIRES`), `range`, and assignment under `produce`.
     fn settle_flags(&mut self) -> syn::Result<()> {
-        if self.kind == Kind::Float {
+        if self.kind != Kind::Int {
             // `int` restores the integer flag groups too; they have no
             // float surface. Explicit requests were checked above.
             self.flags.clear(IntegralFlag::INT_ONLY_FLAGS);
             self.apply_float_totality();
+            if self.kind == Kind::TotalFloat {
+                self.deny_flags(&[IntegralFlag::PrimitiveLeft], |_| {
+                    return "primitive_left requires primitive equality, which \
+                            total_float does not use"
+                        .to_string();
+                });
+            }
         }
 
         if self.overlay.is_circular() {
@@ -1354,7 +1422,7 @@ impl Cfg {
     /// `::core::fNN::math`, with `float_math` unless turned off. Without a
     /// provider, `float_math` is an error at the flag.
     fn settle_nightly(&mut self) -> syn::Result<()> {
-        if self.kind != Kind::Float {
+        if self.kind == Kind::Int {
             return Ok(());
         }
         if self.flags.has(IntegralFlag::Nightly) {
@@ -1511,7 +1579,9 @@ impl Cfg {
     ) -> syn::Result<BTreeSet<Friend>> {
         let friends = match kind {
             Kind::Int => INTEGRAL.parse_list(input)?,
-            Kind::Float => FLOAT.parse_list(input)?,
+            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
+                FLOAT.parse_list(input)?
+            }
         };
         check_via(&friends)?;
         check_within(&friends)?;
@@ -1579,14 +1649,29 @@ impl Cfg {
         return Self::parse_kind_with_overlay(input, overlay, Kind::Int);
     }
 
-    /// `#[typekin::float]` configuration: the kind is fixed before any
-    /// attribute is parsed, so friend expansion and flag defaults know it.
     pub(crate) fn parse_float(input: ParseStream) -> syn::Result<Self> {
+        return Self::parse_root(input, Kind::Float);
+    }
+
+    pub(crate) fn parse_total_float(input: ParseStream) -> syn::Result<Self> {
+        return Self::parse_root(input, Kind::TotalFloat);
+    }
+
+    pub(crate) fn parse_normalized_float(
+        input: ParseStream
+    ) -> syn::Result<Self> {
+        return Self::parse_root(input, Kind::NormalizedFloat);
+    }
+
+    fn parse_root(
+        input: ParseStream,
+        kind: Kind,
+    ) -> syn::Result<Self> {
         let mut this = Self {
-            kind: Kind::Float,
+            kind,
+            written: Written::of(input),
             ..Default::default()
         };
-        this.written = Written::of(input);
         this.parse_attrs(input, Site::Root)?;
         this.resolve()?;
         return Ok(this);
@@ -1652,12 +1737,6 @@ impl HideCfg for Cfg {
 
 impl Parse for Cfg {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut this = Self {
-            written: Written::of(input),
-            ..Default::default()
-        };
-        this.parse_attrs(input, Site::Root)?;
-        this.resolve()?;
-        return Ok(this);
+        return Self::parse_root(input, Kind::Int);
     }
 }

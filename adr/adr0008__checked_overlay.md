@@ -1,49 +1,58 @@
-# ADR 0008: Report failures with the `checked` overlay
+# ADR 0008: Failure reporting with the `checked` overlay
 
 - Status: Accepted
 
 ## Context
 
-Selecting a fallible method for one operation (ADR 0021) leaves the behavior of other expressions unchanged. An `Option`
-result also does not distinguish arithmetic failure from validation failure. Some applications require the entire
-generated numeric API to report both cases without panicking.
+Doubling a `u8` value limited to `1..=200` can fail in two ways. Doubling 120 gives 240, which the wrapper rejects.
+Doubling 160 exceeds `u8` itself. With overflow checks disabled the latter can even appear to succeed, since the wrapped
+value 64 is valid. A fallible method at one call site cannot rule this out in other expressions.
 
 ## Decision
 
-Make `checked` a modifier of the other overlays (ADR 0014). It selects failure reporting independently of arithmetic and
-of its position in the overlay list. Wrapping and saturating operations retain their respective overflow semantics.
+### Reporting does not choose the arithmetic
 
-Under `checked`, generated operations report failures rather than panic. Detect arithmetic failures in every build,
-independent of Rust's overflow settings. A reporting operator returns a `Result` that distinguishes two cases:
+The first decision is what doubling 160 *means*. For ordinary byte arithmetic the mathematical result does not fit. For
+wrapping arithmetic it is 64 by definition; for saturation at the domain boundary it is 200. Treating every overflow as
+a failure would silently replace the latter two operations with a different arithmetic. Conversely, testing membership
+after an ordinary addition would lose the evidence that it overflowed.
 
-- `Err(None)` means there is no raw result, as with integer division by zero or ordinary integer overflow.
-- `Err(Some(raw))` means arithmetic produced a result the target cannot accept.
+`checked` therefore governs how regular operations report failure, independently of the order in which the arithmetic
+and reporting overlays were chosen. Where arithmetic can fail, the operation detects that failure before information is
+lost, in every build. Where a candidate exists, the wrapper still decides whether to accept it. This is a
+declaration-wide contract; choosing a `checked_*` method for a single call is a different decision (ADR 0021).
 
-For example, adding 90 to 90 on a checked `u8` wrapper limited to `1..=100` rejects 180. Multiplying the same operands
-has no representable `u8` result to reject. A named error preserves the distinction (ADR 0007). A fold reports the first
-failing step rather than validating only its final value.
+### Which failures callers can distinguish
 
-Preserve the signatures of named functions. Omit forms that would have to panic and retain their reporting counterparts.
-Assignment, for example, cannot return an error. Reject explicit requests that conflict with the guarantee. Construction
-from a proven `Within` source remains infallible because the proof excludes rejection (ADR 0026).
+A reporting operator returns a `Result` so an expression can propagate failure with `?`. Doubling 120 gives
+`Err(Some(240))`: a caller may want the rejected value. Doubling 160 under ordinary arithmetic gives `Err(None)`: there
+is no byte to return. A named error preserves this distinction. A fold reports the first failing step, since a later
+operation could otherwise move an invalid intermediate back into range.
 
-Validate ordinary operation results without applying optional closure proofs (ADR 0005). Saturation into the domain
-produces valid results by construction. Division still requires a reporting result if the divisor can be zero (ADR
-0016).
+### When a reporting form is unnecessary
+
+Named functions keep their signatures. A form that would have to panic is absent, and explicitly requesting it conflicts
+with `checked`. But consider a failure counter with a maximum-attempts setting known to be in `1..=32`. Asking for
+fallible increments should not force the caller to write `try_of(max).expect("proven")` to initialize a wider counter. A
+required `Within` proof makes `of` safe for that source without granting it to arbitrary inputs.
+
+The distinction is whether the guarantee is part of the contract. An optional closure proof may succeed or fail as the
+analysis budget changes; it cannot choose the return type. Ordinary reporting operations still validate. Saturation into
+the domain, on the other hand, guarantees a valid candidate by definition. Only an operation such as division with a
+possibly zero divisor still needs a failure channel (ADR 0016).
 
 ## Rejected alternatives
 
-- **A separate panic setting, a flag, or a checked twin of each entry point.** These duplicate the mechanism that
-  already composes the availability and behavior of operations.
-- **Intermediate panic levels.** Reporting invalid values but panicking on division by zero breaks the guarantee.
-  Leaving overflow to the build can even report success for a wrapped value in the domain (ADR 0009).
-- **Only `Option` or individual fallible methods.** The former erases the reason for failure. The latter leave operator
-  syntax outside the reporting contract.
-- **Change every function to return `Result`, or remove every infallible form.** Both force callers to handle impossible
-  errors, including conversions that carry a compile-time proof.
+- **A separate panic setting, flag or checked twin of each entry point.** Each duplicates the overlay mechanism for
+  combining independent choices about an operation.
+- **Intermediate panic levels.** Division by zero could still panic, or unchecked overflow could appear to succeed when
+  the wrapped result happens to be valid.
+- **`Option` alone or individual fallible methods.** The former erases the difference between the two failures; the
+  latter leave operator syntax outside the contract.
+- **`Result` on every function or removal of infallible forms.** Either forces error handling even for conversions whose
+  proof excludes failure.
 
 ## Consequences
 
-Callers can propagate operator failures with `?` and distinguish bad arithmetic from a domain violation. They give up
-forms that cannot express failure. The guarantee covers typekin's generated operations, not panics inside arbitrary
-caller code, and does not turn a failed compile-time obligation into a runtime error.
+Callers can propagate operator failures with `?` but lose forms such as assignment that have no error channel. The
+guarantee does not cover panics inside caller code or convert failed compile-time obligations into runtime errors.

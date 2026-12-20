@@ -4,72 +4,77 @@
 
 ## Context
 
-Constness levels represent compiler compatibility requirements. Operations that become const in the same Rust release
-need not be logically related. A single release can enable constant evaluation of both a numeric operation and a text
-operation, for example.
+A Rust release can make an integer operation and a text operation usable in constants while leaving closely related
+operations unavailable. What stabilizes together says nothing about which methods a library wants to guarantee as
+`const`. It does matter to a crate that has to compile on a particular version of Rust.
 
-Downstream crates can depend on a generated function being const. The compiler baseline determines which Rust facilities
-the declaration may use. It does not define a functional grouping or select which methods a library guarantees as const
-in its public API.
+There is also a cost to making more operations constant. A generated function that calls a validator in a constant
+context requires a const-callable validator. Inferring the level from the compiler running the build could turn a
+working declaration into a compilation error on a newer toolchain.
 
 ## Decision
 
-### Declaration-level selection
+### What a level selects
 
-- `none` opts out of configurable constness. Use it when a generated constant operation would have to call a runtime
-  validator or parser.
-- `stable_<major>_<minor>` targets a supported stable Rust milestone. For example, `konst = stable_1_97` selects the
-  constant-evaluation facilities available in Rust 1.97. The suffix corresponds directly to Cargo's `rust-version`.
-- `nightly` also permits unstable constant-evaluation facilities. It is a distinct level only while it adds capabilities
-  beyond stable Rust.
+A constant constructor is useful only if everything on its path can run in a constant. For a validated counter that path
+includes user code. The same validator may be reached through a step as well as through construction. Making just one
+constructor non-constant does not relieve the validator of its obligations if a constant step still calls it.
+Conversely, a read of an existing counter can be constant without invoking the validator at all.
 
-Omitting `konst` selects the highest stable milestone supported by typekin's minimum supported Rust version (MSRV).
-Raising that minimum can advance the default. An explicit selection stays at the chosen compiler baseline. Selecting a
-newer milestone does not raise typekin's own MSRV; selecting an older one cannot lower it.
+This makes a set of independently configurable switches a poor description of compatibility. A caller would need to know
+the internal call graph to predict which combinations compile. The macro cannot infer the answer by inspecting a
+callback either: it sees a path, not the definition Rust will resolve. Silently dropping constness on that basis would
+move an error from the declaration to some other crate's constant expression.
 
-The choice applies to the whole declaration, including embedded types. Neither the compiler running the macro nor Cargo
-feature resolution changes the selected level. Unsupported operations fail to compile. Stable levels exclude unstable
-const facilities even on a nightly compiler.
+`konst` selects a compiler baseline for the whole declaration, including embedded types. It is a compatibility choice,
+not a way to design a public API one group of methods at a time. A downstream caller can rely on a particular constant
+call, but the milestone does not say which calls the declaring library intends to guarantee.
 
-### Stable milestones
+### Why the levels name releases
 
-The sets of const capabilities increase strictly in Rust version order. Each milestone includes every capability of its
-predecessor and adds at least one. A release with no additional capability for typekin has no separate level. Individual
-wrappers may be unaffected by a milestone, and the additions can span multiple method groups (ADR 0022).
+A stable milestone names the Rust release that supports it, for example `stable_1_97` for Rust 1.97. The milestones
+increase strictly: each includes all earlier capabilities and adds at least one. A release that adds none has no
+milestone. A particular declaration can be identical at two levels.
 
-Reserve `stable` without a suffix for complete stable const support, when every eligible operation can be const without
-unstable Rust. Until then, partial milestones use explicit version suffixes. Once the MSRV supports the complete level,
-`stable` is the default and the versioned spellings are deprecated in its favor. Typekin 2 removes those spellings. The
-milestone model assumes no particular stabilization schedule.
+The distinction between omission and an explicit choice lets a crate adopt a newer compiler's capabilities without
+requiring every other crate using typekin to do so. It also avoids inventing a permanent name for a coincidental group
+of operations stabilized together.
 
-### Unstable facilities and compile-time requirements
+Omission selects the highest milestone supported by typekin's minimum Rust version. An explicit milestone stays fixed
+when that minimum rises. It neither lowers typekin's minimum nor changes with Cargo feature resolution. Bare `stable`
+means complete stable support for every eligible operation, never a moving subset. Once typekin's minimum supports that
+level, `stable` is the default and the versioned names are deprecated, with removal at the 2.0 boundary.
 
-`with = nightly` permits unstable facilities unrelated to constness. Neither it nor `konst = nightly` implies the other.
-The declaring crate supplies any required Rust feature gates.
+### What the level does not select
 
-The owner must support the selected operations, and callbacks invoked in constant contexts must be const-callable. Rust
-checks those calls. Typekin does not inspect callback bodies or adjust the level based on their contents. Shared
-implementations preserve the constant calls available at the same level inline (ADR 0041). Domain publication, required
-proofs and validation of declared constants remain compile-time obligations under `none` (ADR 0026, ADR 0028).
+A named flag is already offered as a constant. Deferring its validation to run time would leave callers able to obtain
+an invalid value simply by naming it. Likewise, a proof used to justify unchecked construction cannot become a run-time
+promise merely because the caller wants no constant methods.
+
+`none` opts out of configurable constness. It does not waive compile-time obligations such as proofs or validation of
+named flags. `nightly` permits unstable constant evaluation while that adds capabilities beyond stable Rust. The
+separate `with = nightly` flag permits unstable facilities unrelated to constness. Neither choice implies the other.
+
+For instance, permission to implement Rust's unstable `Step` trait says nothing about whether a user's validator can run
+in a constant. Conversely, a crate can want const trait calls without wanting new unstable operations in the wrapper's
+API.
 
 ## Rejected alternatives
 
-- **`read` as a separate level.** Exempting calls to user code from constant evaluation would select methods by their
-  validation dependencies. Those dependencies can also occur on reads, as in packed field access (ADR 0029).
-- **Per-feature `konst_*` flags in `with` and `without`.** These require separate rules for related operations, their
-  helpers and shared traits. Retaining older levels to avoid specific callback requirements would give compiler
-  milestones the same role without grouping operations by their dependencies.
-- **Calendar-based names.** Translating a release date to the minimum Rust version in a manifest requires a separate
-  lookup.
-- **A moving `progressive` level or automatic selection by compiler or Cargo feature.** A toolchain upgrade or a change
-  in the dependency graph could introduce a const requirement on a runtime callback in an unchanged declaration.
-- **Use `stable` for a partial baseline.** The name would not identify which compiler supports the selected operations.
-  Omitting the setting already selects the MSRV-compatible level.
-- **Combine all unstable features under one switch.** Requiring an unstable operation does not imply a need for unstable
-  constant evaluation, or vice versa.
+- **One switch per operation or group.** Per-feature `konst_*` flags turn compiler compatibility into a second method
+  selection system. Retaining old milestones to avoid particular callbacks would recreate that system with arbitrary
+  groupings determined by Rust's release schedule.
+- **A `read` level.** A read need not be free of validation. Extracting a packed field, for example, can run its type's
+  validator (ADR 0029). Exempting user code would define a different axis from compiler compatibility.
+- **Calendar dates.** A date does not directly identify the Rust version a crate can put in its manifest.
+- **A moving `progressive` or partial `stable` level.** The same spelling could impose different compiler or callback
+  requirements on different builds. The default already tracks typekin's declared minimum.
+- **One switch for all unstable facilities.** A type may need a nightly-only operation without needing constant trait
+  calls, or the reverse.
 
 ## Consequences
 
-A library targeting a newer Rust version can select that baseline explicitly. A library that guarantees particular
-constant calls should test those calls on its minimum compiler. Selecting `none` for a runtime validator also disables
-configurable constant reads.
+A crate can use a newer compiler's facilities without raising the minimum for other users of typekin. The declaring
+crate supplies the required feature gates and callbacks. Rust rejects an invalid constant call; typekin does not
+silently weaken the declaration. Choosing `none` to accommodate a runtime callback also gives up configurable constant
+reads. Sharing implementations does not reduce the constant calls available at the selected level (ADR 0041).

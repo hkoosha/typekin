@@ -14,6 +14,11 @@ A false proof can make safe generated code unsound. State what permits skipping 
 - Establish both [domain views](../domains/numeric-domains.md) and the [closure evidence](../domains/closure.md) before removing checks.
 - Follow [published-domain trust](../domains/within.md) for each capability and [packed window proofs](../domains/packed.md) for record fields. A trait implementation alone is not a vouch.
 - Use [StoragePlan](../domains/storage.md) for every read and write. Check the hull and zero membership at every pointer width.
+- Justify unchecked operations independently of debug checks. For U1 assume only the decoded integer hull, not a
+  callback result. For U2 exclude zero after encoding at every width. For U3 prove the mathematical result fits before
+  wrapping (ADR 0005, E13); closure of the wrapped result does not suffice. For U5 and U6 establish that the entire
+  write lies in the represented interval before any narrowing cast. U7 permits only a shared borrow of unencoded
+  storage. `deny` does not revoke a different source's U8 promise.
 
 ## Unsafe forms
 

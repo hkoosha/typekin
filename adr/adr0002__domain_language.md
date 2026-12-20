@@ -4,48 +4,53 @@
 
 ## Context
 
-The membership test for incoming values and the analysis performed without running user code must describe the same set.
-A disagreement about zero can cause validation to accept an input that violates the precondition of `NonZero` storage.
+`abs_diff(5) in !mul(3)` admits zero: its distance from five is not a multiple of three. A storage decision based on the
+set to the right of `in` alone would exclude zero and could put an accepted value into `NonZero` storage. The same
+question about membership arises in validation, storage selection and proofs.
 
 ## Decision
 
-Write `domain` as a set of primitive values, not a predicate with an implicit variable:
+### A set has a meaning before there is code to test it
 
-```rust
-#[typekin::integral(domain = (1..12 | 87..) & !{10} & !mul(3))]
-struct Code(u8);
-```
+A Rust predicate would suffice for a constructor. It would not answer the question the macro has to settle before the
+constructor exists: is zero a possible stored value? Running arbitrary user code at expansion is not an option, and
+recognizing a few familiar spellings would give equivalent predicates different storage guarantees. Typekin therefore
+separates a set it can reason about, `domain`, from code it can only call, `valid`.
 
-Use Rust ranges, explicit sets such as `{5, 9}`, multiples, predicates and tests on a function's result. For example,
-`rem_euclid(16) in {3}` selects one residue class. `|` means union, `&` intersection and `!` complement within the
-operand type. Intersection binds more tightly than union. Require grouping where the scope of a function test is
-ambiguous: `abs in (..5 | {9})` and `(abs in ..5) | {9}` differ on `-9`. Write `abs !in ..5` to negate the test.
+The set is relative to the type of the value. In `abs_diff(5) in !mul(3)`, the set on the right describes **distances**.
+Zero is not in that set, but the input zero has distance five and so passes the test. This is why a function test
+describes the inputs whose results are members of a second, typed set. The same interpretation answers the storage
+question and determines what the constructor tests.
 
-Resolve constants against the operand they constrain. In particular, `abs` on a signed integer yields its unsigned
-magnitude, even at the signed minimum. Use literals and qualified primitive constants, not arbitrary Rust expressions.
-Reject bounds that fit no supported width (ADR 0003). Function arguments must fit at every width; integer divisors must
-be at least two. Float membership follows ADR 0004.
+### Grouping and exceptional inputs
 
-Admit only functions for which membership is pure and defined on the whole input type. For unsigned `ilog2`, interpret
-each result `k` as the input range `2^k..2^(k+1)`. Thus `ilog2 in 3..=5` means `8..=63`. Zero belongs to no such range
-and does belong to its complement. This needs no logarithm at run time.
+Union, intersection and complement combine sets. Intersection binds more tightly than union, but precedence alone cannot
+tell whether a union extends a function's result set or combines two tests on the input. For example,
+`abs in (..5 | {9})` admits `-9`; `(abs in ..5) | {9}` does not. Requiring parentheses in this case puts the distinction
+where the two meanings diverge.
 
-Use one resolved meaning for validation, exact zero membership, storage and proofs. Normalize without adding
-comparisons: merge and intersect ranges on the same operand, discard redundant bounds and absorb excluded endpoints. For
-example, `0.. & !{0}` needs just `> 0`. Reject a domain proven empty or universal across all widths. Check the
-applicable set before running `valid` callbacks in declaration order (ADR 0006).
+Complement also requires a yes or no answer for **every** input. Signed `abs` therefore denotes unsigned magnitude even
+at the signed minimum. Unsigned `ilog2 in 3..=5` denotes `8..=63`. Zero fails that test and belongs to its complement;
+neither test needs to evaluate a logarithm at zero. Qualified primitive constants and functions with defined membership
+rules keep such deductions possible without evaluating user code.
+
+A `valid` callback runs after the set test, in declaration order. It may rely on the bounds established so far. Since it
+can only reject more inputs, a set that excludes zero still justifies nonzero storage. The reverse inference is
+unavailable: a callback can reject zero without giving the macro evidence of that fact.
 
 ## Rejected alternatives
 
-- Lists of ranges joined by `+` cannot express intersections and exclusions directly. Comparisons without a left operand
-  and `%3` for divisibility are ambiguous. Set builders require an explicit variable for the same operations.
-- Arithmetic or `-` for difference makes `1..10 - 2` ambiguous. User constants and arbitrary calls also hide values,
-  overflow or side effects from expansion. Use `valid` for user code.
-- Probing zero before typing can miss a function's effect. For example, `abs_diff(5) in !mul(3)` admits zero.
-- Splitting every exclusion into two ranges can double the instructions. Reversing a float comparison to express its
-  complement also changes the answer for NaN.
+- **Range lists joined by `+`.** Lists express unions but not intersections and exclusions directly.
+- **Implicit comparisons, `%3` and set builders.** Bare operators leave the operand or the test implicit. A bound
+  variable makes it explicit but adds a name to expressions about a single value.
+- **Arithmetic, set difference spelled `-`, and unrestricted Rust expressions.** `1..10 - 2` has two readings. User
+  constants and calls can hide values, overflow or side effects from the analysis.
+- **Zero membership before typing.** The distance example depends on the function and its operand type.
+- **Expansion of exclusions into ranges or reversed comparisons.** Splitting a range can double the comparisons;
+  reversing a float comparison loses NaN from the complement (ADR 0004).
 
 ## Consequences
 
-The set operations have defined semantics for both validation and analysis. A callback can impose additional
-restrictions, but any proof that depends on its result must establish those restrictions separately.
+The same set can justify a storage choice and a shorter test, such as `> 0` for `0.. & !{0}`. An explicit domain known
+to admit every value or none across all widths is rejected. A proof that needs more than the set guarantees requires
+separate evidence about the callbacks.

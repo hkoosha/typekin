@@ -8,6 +8,7 @@ use syn::parse_quote;
 use syn::spanned::Spanned as _;
 
 use crate::integral::cfg::{
+    Kind,
     Translation,
     translate,
 };
@@ -852,20 +853,14 @@ impl Maker {
 
         let self_raw = &self.self_raw();
         let hasher = generated("__H");
-        // Equal floats hash alike: `-0.0 + 0.0` is `+0.0`. The addition is
-        // left out when the domain admits at most one zero.
-        let hashed = match self.num {
-            Num::Int(_) => quote! { #self_raw },
-            Num::Float(_) => match self
-                .ctx
-                .cfg
-                .validation
-                .float_domain()
-                .is_none_or(|it| it.admits_both_zeros())
-            {
-                true => quote! { (#self_raw + 0.0).to_bits() },
-                false => quote! { #self_raw.to_bits() },
-            },
+        // `total_float` tells the zeros and every NaN payload apart by
+        // their bits; a type with primitive equality has totality only
+        // where it holds one zero and no NaN, so its bits decide too.
+        let hashed = match self.ctx.cfg.kind {
+            Kind::Int => quote! { #self_raw },
+            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
+                quote! { #self_raw.to_bits() }
+            }
         };
         return self.impl_trait(
             false,
@@ -931,12 +926,16 @@ impl Maker {
             Konsts::Ord,
             Konsts::Comparison,
         ]);
-        let body = match self.num {
-            Num::Int(_) => quote! {
+        let body = match self.ctx.cfg.kind {
+            Kind::Int => quote! {
                 return self.partial_cmp(__that).unwrap();
             },
+            Kind::TotalFloat => {
+                let raw = &self.ctx.raw_fn;
+                quote! { return #raw(*self).total_cmp(&#raw(*__that)); }
+            }
             // NaN-free: no panic path, const on every konst mode.
-            Num::Float(_) => {
+            Kind::Float | Kind::NormalizedFloat => {
                 let raw_fn = &self.ctx.raw_fn;
                 let compared = Self::float_cmp();
                 quote! {
@@ -1477,6 +1476,12 @@ impl Maker {
             Konsts::PartialEq,
             Konsts::Comparison,
         ]);
+        let equal = match self.ctx.cfg.kind {
+            Kind::TotalFloat => quote! { __lhs.to_bits() == __rhs.to_bits() },
+            Kind::Float | Kind::NormalizedFloat | Kind::Int => {
+                quote! { __lhs == __rhs }
+            }
+        };
         return self.impl_rel_friends(
             is_konst,
             |rhs_ty| quote! { ::core::cmp::PartialEq<#rhs_ty> },
@@ -1489,7 +1494,7 @@ impl Maker {
                     ) -> ::core::primitive::bool {
                         let __lhs = #raw_fn(*self);
                         let __rhs = #raw;
-                        return __lhs == __rhs;
+                        return #equal;
                     }
                 };
                 return vec![(TokenStream::new(), body)];
@@ -1512,6 +1517,29 @@ impl Maker {
             Konsts::Comparison,
         ]);
         let lhs = quote! { #raw_fn(*self) };
+        // The facet's Compare forwards primitive PartialOrd, which is
+        // unordered for NaN. Use the raw total order in every mode, even
+        // if the user turned off Ord or the core_float forwards.
+        if self.ctx.cfg.kind == Kind::TotalFloat {
+            return self.impl_rel_friends(
+                is_konst,
+                |rhs| quote! { ::core::cmp::PartialOrd<#rhs> },
+                |rhs, raw| {
+                    let body = quote! {
+                        #[inline(always)]
+                        fn partial_cmp(
+                            &self,
+                            __rhs: &#rhs,
+                        ) -> ::core::option::Option<::core::cmp::Ordering> {
+                            return ::core::option::Option::Some(
+                                #lhs.total_cmp(&#raw),
+                            );
+                        }
+                    };
+                    return vec![(TokenStream::new(), body)];
+                },
+            );
+        }
         let friends = self.impl_rel_friends(
             is_konst,
             |rhs_ty| quote! { ::core::cmp::PartialOrd<#rhs_ty> },

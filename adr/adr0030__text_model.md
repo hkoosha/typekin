@@ -4,60 +4,59 @@
 
 ## Context
 
-A text wrapper must preserve the input spelling and support ordinary string reads. A mutable view could invalidate the
-wrapper. An edit that validates its result must also preserve the invariant if validation rejects the candidate or the
-edit panics after modifying the buffer.
+An edit can invalidate text before it finishes. A closure editing a nonempty name might clear the buffer and then panic.
+With a mutable borrow of the wrapper's contents, the caller would still own a name whose spelling violates its contract.
+Restoring it would require a record of what changed.
 
 ## Decision
 
-`#[typekin::text]` wraps one text owner in a non-generic tuple struct (ADR 0031). Reads borrow `str`. Equality and
-ordering compare the text, not the owner. A wrapper can also compare equal to a string slice on its right, as in
-`name == "abc"`.
+### The invariant concerns the spelling
 
-Validate a borrowed `&str` in one of two ways:
+The edit in the example poses two questions: which spellings can become names, and at what point does a buffer have to
+satisfy that rule? Keeping the questions separate makes it possible to validate a borrowed input before taking ownership
+and to work on an invalid intermediate without exposing an invalid name.
 
-- `domain = {"tcp", "udp"}` lists the complete set of accepted strings. Members must be distinct; `{}` admits nothing.
-- Otherwise, require every declared check to pass: length and characters (ADR 0032), parsing (ADR 0033), then `valid`
-  callbacks in declaration order. A callback returns `bool` or, with `check -> Reason`, `Result<(), Reason>`. The first
-  failure determines the error. Without checks, every string is valid.
+The value of a text wrapper is its exact spelling. Reads and validation borrow `str` independently of the owner (ADR
+0031). Equality and ordering compare spellings, with slice equality also available as `name == "abc"`.
 
-`try_make` takes the owner. Conversions and deserialization apply the same checks before copying borrowed input or
-converting an incoming `String` to another owner. Reserve infallible input conversions for unrestricted text. Text
-friends grant only `Make`: `try_of` returns a result and `of` panics on rejection (ADR 0024).
+A literal domain such as `{"tcp", "udp"}` defines membership completely. Otherwise every declared check has to pass,
+with the first failure determining the error. Without checks every spelling is valid. Because validation needs only the
+spelling, conversions from `&str` or `String` and deserialization can reject input before copying it or changing its
+owner.
 
-Only `String` supports edits. `map` consumes the wrapper, lends its buffer to a closure and returns a new wrapper only
-if the result validates. Checked edits such as `try_insert` follow the same rule. On rejection, drop the candidate and
-return the construction error. If the edit panics, no live wrapper refers to the changed buffer. `+` is a consuming
-append that panics on rejection. Validate in every build; leave index and UTF-8 boundary panics to `String` and preserve
-the caller's location.
+For a borrowed input rejected at the last of 4,096 bytes, checking first saved no scanning at all. It still avoided
+allocating, copying and freeing a buffer solely to reject it. In the ingress comparison the call went from about 1,056
+to 733 ns; accepted inputs still paid for their owner. The benefit comes from the order of work, not from relaxing
+validation (`c49ef40:adr/adr0030__text_model.md`).
 
-Treat `#[derive(Default)]` under the attribute as a request for the empty string, not permission to bypass checks.
-Require proof at expansion that `""` is valid. Also provide `EMPTY` when the owner can represent it as a constant. For
-callbacks or parsing, `with = default_or_panic` instead checks `""` on use and provides no `EMPTY`. Reject this opt-in
-if a declared constraint already rules out the empty string.
+The empty default is subject to the same rule. A derived default requires proof that the empty string is valid. When
+acceptance depends on user code, the alternative is an explicit default that checks on use and can panic.
 
-Every mode publishes the owner and guaranteed facts in `TextKin::DOMAIN` (ADR 0026). A visible field permits unchecked
-writes, so publish no literal restriction and unrestricted length and characters. Only an unsafe vouch (U8, ADR 0011)
-permits friends to skip checks implied by these facts (ADR 0025).
+### Why the caller gives up the old name
 
-## Evidence
+An edit that clears the buffer and replaces its contents in place may have destroyed every byte of the original before
+validation runs. Returning the original on failure would therefore require saving it even on the successful path.
+Returning the buffer instead would give back a different, invalid spelling. An edit guard has the same repair problem if
+the closure unwinds before the final check.
 
-In the G19 allocation measurements, validating borrowed input before copying avoided one allocation per rejection,
-including for borrowed Serde input. Checking a `String` with spare capacity before conversion to `Box<str>` avoided one
-reallocation per rejection. Allocation counts for accepted inputs were unchanged.
+An edit consumes the wrapper. The editor has the `String` buffer, not a mutable view into a live wrapper. Only a valid
+result becomes a new wrapper. A failed checked edit discards the candidate and returns the construction error;
+concatenation with `+` panics on rejection. Neither rejection nor unwinding requires rollback.
+
+Ownership supplies the missing failure behavior: during the edit there is a buffer to drop, but no name to repair. This
+is what permits an arbitrary editing closure rather than only operations with cheap inverses.
 
 ## Rejected alternatives
 
-- Mutable dereferencing, edit guards and `+=` leave a live wrapper to repair if an edit fails or unwinds. Restoring
-  arbitrary edits needs a copy or a rollback log. Returning a string on failure also leaves it unclear whether the
-  caller gets the original or the rejected candidate.
-- Filtering a literal domain with callbacks makes the list unreliable as a statement of membership.
-- Mirrored equality implementations on `str` can change type inference even in unrelated downstream code.
-- Separate public constants or hidden accessors for each fact occupy names on the wrapper and separate the facts from
-  the assurance that they hold.
+- Mutable dereferencing, edit guards or `+=` would leave a live value to repair after a failed or interrupted edit.
+- Returning a string on rejection would either require saving the original or give the caller the invalid candidate.
+- Callback filters on a literal domain would make a listed spelling insufficient to establish membership.
+- Mirrored equality on `str` could change type inference in unrelated comparisons.
+- Separate wrapper constants or accessors for validation facts would occupy names and separate the facts from the
+  assurance that they hold (ADR 0026).
 
 ## Consequences
 
-Callers who need the original after a failed edit must keep a copy. Edits generally recheck the entire text; ADR 0032
-explains when an append can skip the prefix. A literal domain still stores and compares strings. Use an enum when
-exhaustive matching matters.
+Successful edits can reuse the allocation. Callers who need the original after rejection have to keep a copy. A literal
+domain restricts strings without providing exhaustive matching. A field open to direct writes cannot guarantee even
+those restrictions to another wrapper (ADR 0025).

@@ -11,6 +11,7 @@ use proc_macro2::{
     TokenStream,
 };
 
+use crate::domain::closure::OperandCache;
 use crate::domain::syntax::{
     Atom,
     Const,
@@ -484,6 +485,7 @@ pub(crate) struct ResolvedDomain {
     pub(super) forms: [OnceCell<Result<Form, Opaque>>; Width::COUNT],
     /// `closure_form` at each width's `analysis`, computed once.
     pub(super) closure_forms: [OnceCell<Result<Form, String>>; Width::COUNT],
+    pub(super) operands: OperandCache,
 }
 
 impl ResolvedDomain {
@@ -509,6 +511,7 @@ impl ResolvedDomain {
             per_width,
             forms: Default::default(),
             closure_forms: Default::default(),
+            operands: OperandCache::default(),
         };
     }
 

@@ -30,6 +30,14 @@ sources:
 
 Resolve each option at its owning layer. Follow [overlay precedence](../domains/overlays.md), [forward groups](../domains/numeric-api.md#forward-groups), [constness](../domains/constness.md) and [mode selection](../domains/facets.md). The [emission tables](emission.md) own names and defaults. Use [consumer checks](testing.md) for resolved behavior and unit tests for targeted macro errors.
 
+- Reject a repeated flag or a `with`/`without` conflict at the second occurrence within the same layer. A setting on
+  a different layer participates in precedence, not duplicate detection.
+- For integral and float groups, settle prerequisites on the resolved configuration. Drop an unavailable default,
+  reject an explicit `with` at the flag with the reason, and accept `without` for a selectable group already absent.
+  Use `Cfg::deny_flags` so losing a prerequisite cannot silently cancel an explicit request.
+- A supported `konst` milestone selects a compiler baseline even on a declaration where it enables no additional
+  constant calls. Do not reject it as unused.
+
 ## Unsafe-code precedence
 
 The default comes from the declaring crate's manifest: typekin reads

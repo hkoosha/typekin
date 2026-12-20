@@ -4,47 +4,51 @@
 
 ## Context
 
-Choosing a default or reporting a range requires values the constructor accepts. A separately maintained range can
-diverge from the declaration. The public bounds used in conversion proofs can also be too broad when a refinement
-excludes either endpoint.
+A port type can advertise `1..=1023` but accept only `80` and `443` under a refinement. A caller choosing the lowest
+usable port needs a value the type accepts, not the lower bound of its public range. A callback could even reject both
+endpoints without revealing which values remain.
 
 ## Decision
 
-Expose `min()`, `max()` and `text()` as constant, optional accessors on the numeric `DOMAIN` of ADR 0026. They return
-the least and greatest accepted values as wrappers and the corresponding set expression as written. With `refine`, these
-describe the accepted domain rather than the public set used for proofs (ADR 0006). For example:
+### A bound a caller can use
 
-```rust
-use typekin::prelude::*;
+Returning the public lower bound as a `Port` would construct a value the producer rejects. Returning it as a bare
+integer instead would leave callers to rediscover the first usable port. The question a default or a diagnostic needs
+answered is about actual members, not about an enclosing interval. The public upper bound used by another crate's fit
+proof answers a different question.
 
-#[typekin::integral(domain = 1..=1023)]
-struct Port(u16);
+`DOMAIN.min()` and `DOMAIN.max()` return the least and greatest **accepted** values as wrappers. Both are optional and
+available in constant expressions in every mode. When the pair is known, `DOMAIN.text()` gives the accepted set
+expression as written, if any. The same domain object carries public facts for proofs (ADR 0026), but those facts can
+describe a broader set under `refine` (ADR 0006).
 
-const LOW: Port = Port::DOMAIN.min().unwrap();
-const RANGE: &str = Port::DOMAIN.text().unwrap(); // "1..=1023"
-```
+Publishing the expression alongside the pair lets a diagnostic explain the restriction without restating it. A message
+derived just from 80 and 443 would misleadingly suggest that every intervening port is usable. Boundaries alone also do
+not identify a member on the open side of a floating-point interval.
 
-Publish both extremes together, without a flag, in every mode. With unrestricted input they are the primitive integer
-bounds or the two float infinities, with no text. If membership of either extreme cannot be established, return `None`
-for all three. A callback, for instance, can reject a written endpoint or every member.
+The ordering is over representable values of the declared type. Integer bounds are the outermost members at the target
+pointer width, even across holes. For `0.0..1.0` on `f32`, the greatest member is `1.0_f32.next_down()`. NaN is not a
+numeric extreme, and `+0.0` represents zero when both signs qualify. Unrestricted types have the primitive integer
+bounds or both float infinities and no expression. If either extreme is unknown, including for a NaN-only set, all three
+answers are absent.
 
-For integers use the outermost members of the exact set at the target pointer width, even across holes. A counter's
-`FIRST` agrees with `min()`. For floats use numeric members, never NaN. Evaluate endpoints and adjacent representable
-values in the subject's precision where membership is constant between breakpoints. Thus `0.0..1.0` on `f32` ends at
-`1.0_f32.next_down()`. Widening before classification can mistake a subnormal for a normal value. Prefer `+0.0` when
-both zeros qualify. NaN alone has no numeric extremes.
+### What to do when a bound is unknown
+
+Failure to find a minimum need not make a perfectly useful validator illegal. Nor does it justify reporting a primitive
+minimum that construction would reject. An optional answer places the obligation on the consumer that actually depends
+on it. A caller needing a constant can require `const { Port::DOMAIN.min().unwrap() }` and get a compile-time failure
+there; generic code can handle absence without requiring a second trait or an expansion mode with shared behavior.
 
 ## Rejected alternatives
 
-- **Inherent `MIN`, `MAX`, `DOMAIN` and a separate `Bounded` trait.** These reserve names, collide with flag variants
-  and give generic code a second, facet-dependent interface to the same facts.
-- **A `domain_consts` switch or an error for unknown bounds.** Either would require the declaring crate to determine
-  whether callers need the bounds. Optional accessors allow the same interface for flag values and unrestricted
-  wrappers.
-- **Text alone or guessed endpoints.** A partial predicate misstates acceptance. A float lens or multiple test can
-  change truth between candidate points; sampling cannot justify constructing a value without validation.
+- **Inherent `MIN`, `MAX`, `DOMAIN` or a separate `Bounded` trait.** Inherent names can collide with flag variants. A
+  facet trait makes access depend on the expansion mode.
+- **A `domain_consts` switch or a declaration error for unknown bounds.** Both make the author decide whether callers
+  can do without the bounds.
+- **Text alone or estimated endpoints.** A partial expression can omit a callback. Samples can miss changes in a float
+  lens or multiple test and cannot justify constructing a wrapper.
 
 ## Consequences
 
-A caller can require an extreme by unwrapping in a constant and get an error at that use. Neither the endpoints nor what
-lies between them establishes the public source domain or proves that an interval has no holes.
+A caller can require a bound in a constant and incur a compile-time error at that use. Even a known pair says nothing
+about the validity of intervening values.

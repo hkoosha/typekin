@@ -3,19 +3,21 @@ type: domain
 title: "Published domains and friend proofs"
 description: "Within, exact widening, Rescale and implied validation across wrappers."
 sources:
-  - resource: "typekin typekin-proof and integral and text friend emitters; ADRs 0025–0027"
+  - resource: "typekin-proof, domain and integral proof engines, text friends, t_domain_within, t_integral_rescale and test_rescale; ADRs 0025–0027"
 ---
 # Published domains and friend proofs
 
 ## Within and domain publication
 
-- `Within` friends (`_(Source) -> Within`, `domain::within`) construct without validation once a proof shows every
-  source value in the target's domain. Every integral wrapper, fixed-overlay entry point, bitflag value type, and packed
-  record implements `typekin::proof::IntKin`, a float wrapper `FloatKin` (ADR 0026), in every mode (ADR 0041): its
+- `Within` friends (`_(Source) -> Within`, `domain::within`) require a proof of exact conversion from the published
+  source set into the target's accepted domain, including `refine`.
+- Every integral wrapper, fixed-overlay entry point, bitflag value type and packed record implements
+  `typekin::proof::IntKin`, a float wrapper `FloatKin` (ADR 0026), in every mode (ADR 0041): its
   `const DOMAIN` is an `IntDomain<Self>` (`FloatDomain<Self>`) built by `const fn` builders (`new(signed, bits)`,
   per-width `with_form` or `with_no_form` why it has none, an 8-bit `with_table`, `with_extremes`, `with_declaration`,
-  and under `unsafe_code = allow` the `unsafe` `vouched()`), all of the API domain `domain`, never `refine`; no flag
-  withdraws it. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
+  and under `unsafe_code = allow` the `unsafe` `vouched()`). Forms and tables describe the API domain, never the
+  refinement. The [extremes](numeric-domains.md#published-extremes) describe accepted values. No flag withdraws
+  publication. Generated code reads a source fully qualified, `<Src as ::typekin::proof::IntKin>::DOMAIN`
   (`{external_path}::proof` under `external_path`), so no import is needed and no user inherent item collides, and reads the raw
   value through `raw()`. A target proves each wrapper source in a constant that rustc evaluates by calling the engines
   of `typekin-proof` (`within::int_from_int`, `float_from_float`, `float_from_int`): the source's table against the
@@ -24,12 +26,13 @@ sources:
   `const _`; `Rescale` hulls alike); other generic ones force it in the friend's conversion, so where it is
   instantiated. Primitive sources are decided at expansion with the same engines. A friend that is no typekin type
   proves itself through one it converts into: `_(Foo) via Bar -> Within` converts with `Into<Bar>` and reads `Bar`'s raw
-  value; `Bar`'s proof (wrapper or primitive) decides (ADR 0025). Forms must be exact: a source's holds every value it
-  can hold (every raw value with a visible field), a target's only valid ones; keep the forms, the tables, and
-  `contains` agreeing and the differential tests exhaustive. A source's domain counts only where it is vouched
-  (`is_vouched()`): only the `unsafe` builder `vouched()` mints that, and `Self` in `const DOMAIN: IntDomain<Self>`
-  binds it to the type, so no type can vouch in another's name (a hand-written `impl IntKin` is allowed; its vouched
-  domain is its author's `unsafe` promise). Proven values from a vouched source construct through the carrier's
+  value; `Bar`'s proof (wrapper or primitive) decides (ADR 0025). A source form covers every value it can hold
+  (every raw value with a visible field, a conservative hull for [packed records](packed.md)); a target form admits
+  only valid ones. Do not substitute accepted extremes for source forms.
+- A source's domain counts as trusted only where it is vouched (`is_vouched()`). Only the `unsafe` builder
+  `vouched()` mints that, and `Self` in `const DOMAIN: IntDomain<Self>` binds it to the type. A hand-written
+  `impl IntKin` is allowed; its vouched domain is its author's `unsafe` promise. Proven values from a vouched
+  source construct through the carrier's
   `within`, which keeps a `debug_assert!`, so a wrong proof can break the domain invariant; an unvouched source's raw
   value is validated in the seal conversion (panicking with the target's ingress message), or, under `checked`, the
   proof constant rejects it ("published domain not vouched for"). A source without the trait does not compile. Floats
@@ -41,6 +44,14 @@ sources:
   the published `IntDomain` form for wrappers; a refutation names the first inexact value). Typekin computes a float
   only where the conversion is exact: `f64 → f32` `Within` and `typekin` friends and float `Rescale` are targeted
   errors, and an integer target rejects a float source at the capability (F3).
+- Keep the vouch invariant in the owner type, including against subtype coercions. Changing any published facts
+  clears it. When extending the proof interface, default new facts to unavailable so older publishers remain usable.
+  Constant trait calls are not a prerequisite for consuming a published constant across compiler baselines.
+- Integer `Form` pieces are disjoint, bounded progressions by residue. Each domain leaf must have constant truth
+  between breakpoints within each residue class of the combined period. Keep `MAX_MODULUS`, `MAX_EVALUATIONS` and
+  `MAX_PIECES` in `domain/within.rs` and the shared subset work budget distinct from refutations: an exceeded limit
+  supplies no proof, not a counterexample. Report an offending value when known. Check exact forms, tables and
+  subset decisions independently against membership, including the exhaustive sweeps in `ztests/unit/t_domain_within.rs`.
 
 ## Rescale and rounding
 
@@ -52,18 +63,28 @@ sources:
   256-bit product where a span exceeds 64 bits). Floats have no `Rescale`: a float target or source is an error. A
   target with `refine`, callbacks, or holes is an error. An unvouched wrapper source's mapped value is clamped to the
   target's hull, so it never panics. `Rescale` grants no `Make`.
+- The source scale is its API form (full range for a primitive), not its accepted extremes. A source needs two
+  distinct endpoints; a singleton target is a constant map. Round only the final coordinate: `half_away` takes
+  `-1.5` to `-2`, `floor` toward negative infinity and `ceil` toward positive infinity. Keep the exhaustive signed
+  and unsigned comparisons for every rounding mode in `ztests/e2e/test_rescale.rs` and the wide division boundary
+  cases in `ztests/unit/t_integral_rescale.rs`.
 
 ## Typekin friends
 
+- `typekin` requires `Make` (explicit or implied), a wrapper as the domain source and no explicit conversion or
+  `Within`. Test implications against accepted validation, including refinements. `via` is for nonprimitive
+  friends of a numeric target using `Within`, `Rescale` or `typekin`; the intermediate differs from the friend.
+  Every granted operation uses the converted intermediate's value, never facts about the original input.
 - Integral `typekin` friends (`friend = typekin _(Source) -> Make`, also with `Math` or `Bit`) take a typekin integral
   source and convert through its raw value (`raw()`, never `Into`): `Make` tests that the value fits the target's raw
   type before the `as`, then skips each conjunct of the target's validation that the source's published domain implies
   (hidden per-conjunct constants calling `typekin-proof`'s `implied` engine, whose table tier runs each callback only on
   values the conjuncts and earlier callbacks passed) and validates the rest; with `Rel`, `Math`, or `Bit` those
   constants also fail where the source can hold a value outside the target's raw type. With `via Bar` the friend
-  converts into `Bar` with `Into` and reads `Bar`'s raw value and published domain. Float `typekin` friends skip what
-  the source's `FloatDomain` implies, by the subset engines of `Within` (F5, from F1's and F2's sources). Text `typekin`
-  friends (`-> Make` only, `Source` a typekin text type) convert through `Source::into_inner`, then to the target's
+  converts into `Bar` with `Into` and reads `Bar`'s raw value and published domain. Float `typekin` friends need
+  exact conversion even for `Make` alone. Only vouched facts can narrow the raw range for that proof. The `Within`
+  engines test representable conjuncts independently (F5); opaque checks and callbacks stay. Text `typekin` friends
+  (`-> Make` only, `Source` a typekin text type) convert through `Source::into_inner`, then to the target's
   owner (the private `TextOwnerInto`: moved for the same owner, else `From` or a copy through `&str`; an owned source of
   a `&'static str` target fails a `const` check on the owner of its `TextKin` domain), and skip the implied part of
   validation when every literal of the source's domain (`values()`) lies in the target's literal domain, or when the

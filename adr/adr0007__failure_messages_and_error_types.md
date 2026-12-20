@@ -4,58 +4,64 @@
 
 ## Context
 
-A panic should identify the wrapper and the violated rule. A caller handling a rejection may also need the rejected
-value or a validator's explanation. Collecting this information on every failure introduces costs even when the caller
-discards the error and can make construction depend on allocation, runtime formatting or `std`.
+A constructor rejecting `50` for a retry limit of `1..=10` can explain the rule without formatting the input. A caller
+handling that rejection may need the number itself. A text validator may instead know why a string failed. Capturing a
+formatted report in every case would charge even callers that discard the error and could require allocation in code
+otherwise usable with `core` alone.
 
 ## Decision
 
-### Static messages and failure context
+### What belongs to the rule
 
-Give each typekin failure a static explanation derived from the declaration: the type, what failed, and the relevant
-rule as written. Append context after `: `, never inside the explanation. For example, a constructor can report
-`RetryLimit: value not in 1..=10`; displaying its error for a particular input adds `: 50`.
+The same bad retry limit can occur in a constant, in a configuration file or in an expression whose author assumed the
+limit was valid. The rule being broken is identical. The audience and the cost of explaining it are not.
 
-Runtime panics use the static explanation alone. The call site identifies the operation. Leave failures owned by Rust to
-Rust (ADR 0009). For returned errors, `message()` gives the static part and `Display` appends available context, first
-the value and then any reason. Serde rejections use the same convention. Compile-time diagnostics can append a literal's
-spelling or a proof's counterexample without introducing runtime formatting.
+Each failure has a static explanation independent of the failing value. By default it identifies the wrapper, subject
+and rule as declared: `RetryLimit: value not in 1..=10`. A declaration can change the wording without introducing a
+format string. A typekin runtime panic carries only that explanation. When context is available, it follows the same
+prefix, as in `RetryLimit: value not in 1..=10: 50`. This lets an error's `Display`, a Serde rejection or a compile-time
+diagnostic add detail without changing the identity of the failure.
 
-Allow a declaration to supply a domain-specific name (`noun`) or replace the entire ingress explanation (`message`). The
-latter does not rewrite unrelated failures. Both are literal wording, not format strings. Avoid quotation marks and
-backticks in generated wording; quote members of a text set where their boundaries would otherwise be ambiguous.
+A panic already points to the caller. Even formatting an unchanging string through `Display` can leave a formatting
+argument at every panic site. A literal needs no such machinery and can be used during constant evaluation. A
+deserializer, by contrast, is already producing a report and has the offending value in hand. Appending it there makes
+the input identifiable without imposing formatting on an ordinary validation failure.
 
-### Error types and payloads
+### What travels with a returned error
 
-The default error carries the rejected raw number, distinguishes a rejected result from an arithmetic failure (ADR
-0008), or uses `()` for a failure without a payload. Rejected values retain their raw type.
+A caller trying a fallback may discard the error immediately. A caller propagating it with `?` into a general error type
+needs more than a bare number, but not a copy of the message with each number. These two uses account for the difference
+between the default and named forms.
 
-`error = Name` requests a concrete error local to the declaration, implementing `core::error::Error`. Represent only
-failures relevant to that type. A numeric error can distinguish `Invalid(raw)` from `Arithmetic`; a numeric parse
-failure has its own zero-sized error. Naming these failures must not enlarge the corresponding results. Fallible
-conversions to other primitives keep their own minimal errors.
+Returned errors carry data rather than the explanation. By default that means the rejected raw number, an optional
+number when arithmetic itself can fail (ADR 0008), or `()` when there is no payload. `error = Name` gives the
+declaration its own concrete `core::error::Error` with a static `message()`. Naming a numeric failure preserves the size
+of its result; a failure without data needs no storage.
 
-**Text rejection reasons (G4).** Text errors can identify a failed constraint and its location (ADR 0032). A validator
-can supply a typed reason, or a parser its own error (ADR 0033). Preserve the first rejection, not the rejected text
-buffer. Reason-bearing callbacks declare a common reason type that need only implement `Display`. Choosing structured
-detail can cost space; a caller-supplied payload in particular has no typekin-imposed size bound. Without a named error
-the caller still receives `()`, even when a deserializer can present the reason.
+The distinction between retaining data and collecting a report is measurable. In the original integer probe, adding a
+backtrace turned an eight-byte result into a 56-byte result returned through memory. Even a caller that immediately took
+`.ok()` paid for capture: a call with side effects cannot be discarded with its return value.
+
+**Text rejection reasons (G4).** Retaining an input buffer can cost more than explaining its rejection. A named text
+error instead identifies the first failed constraint and its location where applicable, or carries a parser's error or a
+callback's reason. Reason-bearing callbacks declare one common type requiring only `Display`. This keeps the reason
+available as data without boxing it or imposing unrelated traits. Such a payload can enlarge the result. Without a named
+error the caller gets `()` even when a deserializer can present the reason.
 
 ## Rejected alternatives
 
-- **Format every panic with the value, operator and failing subexpression.** This retains formatting code on ordinary
-  paths and can require additional checks to distinguish causes. Returned errors provide context on demand.
-- **Interleave data with the explanation or allow placeholders.** A consumer could no longer recognize the same failure
-  by its static prefix across constructors, logs and deserialization.
-- **Store messages, locations or backtraces in each error.** Even a discarded error can incur capture costs. Static
-  messages can be derived from the type. The caller can capture application context when handling the error.
-- **One error for every API, supplied by the caller or shared crate-wide.** Combining unrelated payloads can increase
-  the size of small results and introduce generic conversion requirements into constant construction. Applications can
-  combine errors at their own boundaries.
-- **Box or stringify callback failures, or infer a distinct reason type per callback.** Boxing and stringifying lose the
-  allocation guarantee. A macro cannot infer an arbitrary function's return type from its path.
+- **A formatted panic with the value, operator and failing subexpression.** It retains formatting code and can require
+  additional checks just to distinguish causes.
+- **Placeholders or data interleaved with the explanation.** The same failure would lack a common static prefix across
+  constructors, logs and deserialization.
+- **Messages, call sites or backtraces stored in each error.** Capture and storage costs apply even to a discarded
+  error. The application knows which context matters.
+- **One caller-supplied or crate-wide error.** Unrelated payloads can enlarge small results, and generic conversions
+  introduce bounds into constant construction.
+- **Boxed or stringified callback failures, or inferred per-callback reason types.** The first two can allocate. A macro
+  cannot infer a function's return type from its path.
 
 ## Consequences
 
-Callers can match a typed failure without parsing prose and format it only when needed. A bare panic deliberately
-provides less context. Logging or escaping the actual input remains the consumer's responsibility.
+Callers can match failures without parsing prose and format them on demand. A panic alone cannot recover the rejected
+input. The application controls how much of that input to log and how to escape it.

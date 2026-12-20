@@ -17,8 +17,27 @@ pub(crate) const METERS_TWO: Meters = Meters::make(2.0);
 #[typekin::float(konst = none)]
 pub struct Small(f32);
 
+#[typekin::total_float]
+pub(crate) struct Key64(f64);
+
+#[typekin::total_float(konst = nightly, without = [external, core_float])]
+pub(crate) struct Key32(pub f32);
+
+#[typekin::total_float(domain = !is_nan, without = ord)]
+pub(crate) struct NonNanKey<T>(f64);
+
 #[typekin::float(konst = none, domain = 0.0..=1.0)]
 pub struct Unit(f64);
+
+#[typekin::normalized_float(konst = none, domain = 0.0..=1.0)]
+pub struct NormalizedUnit(f64);
+
+/// Symmetric: `Neg` skips validation, and its `-0.0` is still normalized.
+#[typekin::normalized_float(konst = none, domain = -1.0..=1.0)]
+pub struct NormalizedSigned(f64);
+
+#[typekin::normalized_float(konst = none, overlay = point, produce = f64)]
+pub struct NormalizedPosition(f64);
 
 #[typekin::float(konst = none, domain = 1.0..)]
 pub struct AtLeastOne(f64);
@@ -30,7 +49,7 @@ pub struct Tare(f64);
 #[typekin::float(konst = none, domain = !{0.5})]
 pub struct NotHalf(f64);
 
-#[typekin::float(konst = stable_1_97, domain = !is_nan)]
+#[typekin::normalized_float(konst = stable_1_97)]
 pub struct Stable(f64);
 
 #[typekin::float(konst = none, domain = 0.0..=1.0, with = [display, serde])]
@@ -202,7 +221,7 @@ pub(crate) fn is_not_two(value: f64) -> bool {
 #[typekin::float(konst = none, valid = is_not_two)]
 pub struct CallbackOnly(f64);
 
-#[typekin::float(konst = none, domain = !is_nan, without = ord)]
+#[typekin::normalized_float(konst = none, without = ord)]
 pub struct Unordered(f64);
 
 #[typekin::float(konst = none, without = bit_access)]

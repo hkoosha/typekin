@@ -4,62 +4,60 @@
 
 ## Context
 
-A callback can check a length limit or an alphabet, but its result alone cannot identify the offending character or
-prove that one wrapper's values fit another. Both uses need a precise description of the accepted strings.
+A device field might allow 16 bytes and forbid NUL. Eight copies of `é` fit; nine do not. A callback can answer yes or
+no, but that answer does not say which limit failed or whether a different field accepts every possible value.
 
 ## Decision
 
-Measure length in UTF-8 bytes, consistent with `str::len`. Check character membership by Unicode scalar value so that a
-multibyte character is evaluated as a single unit.
+### What a device limit measures
 
-```rust
-#[typekin::text(len = 1..=63, chars = [ascii_lowercase, ascii_digit, '-'], error = SlugError)]
-pub struct Slug(String);
+Counting characters would make nine copies of `é` appear to fit. Applying a forbidden-character rule to the constituent
+bytes would create the reverse problem: a byte shared by several UTF-8 encodings could reject unrelated characters.
 
-#[typekin::text(forbid = ascii_control, allow = '\t', case = lower)]
-pub struct FieldValue(String);
-```
+Declarative text constraints describe a range of UTF-8 byte lengths and a set of allowed Unicode scalar values. The two
+units serve different purposes: byte length bounds storage, while a character rule applies to a multibyte character as a
+whole.
 
-`len` takes a single nonnegative range. Interpret bounds as `u64` even on narrower targets so a large limit never wraps.
-Reject empty and unrestricted ranges. Character lists are unions of literals and Rust ASCII classes. Start with `chars`
-(all characters if absent), subtract `forbid` except for its `allow` members, then apply `case`. `lower` excludes ASCII
-uppercase letters and `upper` excludes ASCII lowercase letters. Neither transforms the input. An exception to `forbid`
-cannot override `chars` or `case`.
+The same distinction matters in a diagnostic. In `é/`, the forbidden slash is the second character but begins at byte
+offset 2. That offset lets the caller locate the offending slice directly. A length failure already follows from the
+size of the buffer, without decoding it.
 
-Reject redundant or contradictory declarations, such as an exception outside `forbid`, an entirely excluded alphabet or
-`case = lower` on digits alone. A literal `domain` stands alone (ADR 0030).
+### How restrictions combine
 
-Check length first, then scan once for the first disallowed character, before parsing or calling user code. Use a
-combined membership test and identify the failing rule only on rejection, in `chars`, `forbid`, `case` order. A named
-error carries the actual length or the character and its byte offset. Display the character escaped so a control
-character cannot disappear or split a log line. Serde can report the length or escaped character even with a unit error.
+A field may forbid control characters except tab while still requiring a smaller alphabet. Treating the exception as
+unconditional permission would admit tab even to a digits-only field. Making an exception local to the prohibition lets
+the alphabet and case restrictions retain their ordinary meaning.
 
-Publish inclusive byte bounds and sorted inclusive code-point ranges in `TextKin::DOMAIN` (ADR 0026). With a private
-field these are guarantees even alongside callbacks or parsing: additional checks can only narrow the set. They suffice
-to prove the declarative part of a friend conversion, not arbitrary validation (ADR 0025).
+The alphabet starts with `chars` or all scalars. `forbid` removes characters except for its `allow` exceptions. `case`
+excludes ASCII letters of the opposite case without changing the spelling. An exception for tab can relax a ban on
+control characters, but no exception can override `chars` or `case`.
 
-For a private `String` validated solely by these constraints, an append leaves every old character valid. Check the new
-total length and scan only the suffix, reporting offsets in the complete result. Take the prefix length from the
-consumed wrapper, never from a caller. A visible field, other edits or a whole-string predicate defeat this argument and
-require full validation.
+### What can be inferred without rescanning
 
-## Evidence
+For a valid private string, appending a character cannot change whether an earlier character was allowed. It can change
+the total length. A push can therefore check the new length and the suffix rather than re-reading the entire prefix on
+each step. A rule such as “ends in a digit” has no such property merely because a callback accepted the original.
 
-In an optimized x86-64 benchmark building 100,000 bytes one push at a time, full validation averaged about 22
-microseconds per push and suffix validation about 8 nanoseconds, both inline and through shared traits. Repeated full
-scans process the same prefix on each push, resulting in quadratic work.
+This is also why the starting offset cannot be a caller's assertion. A caller could submit `"bin/"` with offset 4 and
+bypass the forbidden slash. An append to a valid wrapper supplies the evidence for skipping a prefix; a pair of integers
+describing a slice does not.
+
+Length is checked first. A named character error identifies the first offending scalar and its byte offset. With a
+private field, the bounds and alphabet hold even when a parser or callback narrows the accepted set further. A
+conversion from a source that vouches for these facts can skip implied constraints but not the target's parser or
+callbacks (ADR 0025).
 
 ## Rejected alternatives
 
-- Combining constraints with a literal domain either excludes a listed member or adds a redundant test.
-- Unicode case classes require larger tables for validation and containment than ASCII case classes. Protocols with
-  other case rules can use a callback.
-- Presets such as `token` obscure the exact alphabet. A preset for a DNS label would also need positional rules that an
-  alphabet cannot express.
-- A public append check taking an arbitrary buffer and offset would let callers exempt an invalid prefix. Separate
-  wrapper constants for length and alphabet would split the facts from their trust guarantee.
+- Constraints on a literal domain would either exclude a listed member or repeat an existing guarantee.
+- Unicode case classes would require larger tables for validation and containment than ASCII case classes.
+- Named presets such as `token` would hide the alphabet. A DNS label would also need positional rules.
+- A public append check with a caller-supplied offset could exempt an invalid prefix.
+- Separate wrapper constants for length and alphabet would split those facts from their trust guarantee.
 
 ## Consequences
 
-The same constraints serve runtime checks, constant literals and containment proofs. They cannot express order,
-normalization or a count of user-perceived characters. For example, `é` is one scalar but occupies two bytes.
+Appending to a private `String` subject only to these constraints preserves the validity of every old character.
+Checking the new total length and just the appended characters avoids quadratic work across repeated pushes. This
+reasoning does not extend to whole-string predicates. The constraints cannot express order, normalization or a count of
+user-perceived characters.

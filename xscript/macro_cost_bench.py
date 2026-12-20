@@ -57,6 +57,12 @@ The closure-proof shapes of ADR 0005:
   congruence rules decide;
 - `intervals200`: 10 `integral` whose domains are unions of 200 intervals,
   over the proof's work budget, so its operands are widened;
+- `closure20`, `closure20prove`: the same 10 signed multiples-of-four and
+  10 mask sets with the same proof budget, without and with explicit
+  symbolic proofs. Compare with `intervals200` for heavy widening:
+
+    python3 xscript/macro_cost_bench.py --cases closure20 closure20prove intervals200
+
 - `enum20`, `enum20prove`: 20 `u8` `integral(valid = is_even)` with a
   `const fn` callback, without and with `prove = [add, sub, mul, bitand,
   bitor, bitxor, shl]`, which rustc proves by enumeration.
@@ -108,6 +114,27 @@ def repeat(
     item,
 ) -> str:
     return "".join(item(it) for it in range(count))
+
+
+def closure_cases(mode: str, prove: bool) -> str:
+    def item(index: int) -> str:
+        if index % 2:
+            # A full signed progression crosses zero. Wrapping arithmetic
+            # preserves the low zero bits, including for checked results.
+            raw, domain, ops = "i32", "mul(4)", "add, sub, mul"
+        else:
+            # Pairwise AND and OR select one of the two masks. All 16
+            # parts fit at MAX_WORK; the default budget would merge them.
+            raw = "u32"
+            domain = "{" + ", ".join(str((1 << k) - 1) for k in range(16)) + "}"
+            ops = "bitand, bitor"
+        budget = f"prove = [{ops}]" if prove else "with = max_proof_budget"
+        return (
+            f"#[typekin::integral({mode}, domain = {domain}, {budget})]\n"
+            f"pub struct C{index}({raw});\n"
+        )
+
+    return repeat(20, item)
 
 
 CASES = {
@@ -195,6 +222,8 @@ CASES = {
         + " | ".join(f"{10 * k + it}..={10 * k + it + 4}" for k in range(200))
         + f")]\npub struct V{it}(u32);\n",
     ),
+    "closure20": lambda mode: closure_cases(mode, False),
+    "closure20prove": lambda mode: closure_cases(mode, True),
     "enum20": lambda mode: ENUM_CALLBACK
     + repeat(
         20,

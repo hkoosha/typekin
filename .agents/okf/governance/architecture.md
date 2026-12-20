@@ -15,7 +15,8 @@ sources:
 - Reuse the shared parsers and emitters before adding macro-specific copies. Keep type-specific grammar in its type
   module.
 - Parse with `syn`, emit with `quote`, and attach errors to the most relevant input span through the existing
-  `MkErr`/runner machinery.
+  `MkErr`/runner machinery. Preserve the caller's syntax and spans for paths and types. For an unknown, conflicting
+  or unusable setting, report the offending input rather than the generated code.
 - Match local style. Explicit `return` is intentional (`needless_return = "allow"`). rustfmt uses an 80-column limit,
   vertical imports and parameters, and `ClosingNextLine` braces.
 - Share genuinely common grammar and emission rules. Do not force integral ranges and text literal membership through

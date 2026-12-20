@@ -12,8 +12,10 @@ marker hierarchies. Wrappers are transparent by default:
 
 - `integral` and its fixed-overlay entry points `circular`, `delta`, `sequential`, `wrapping`, `point`, `nominal`,
   `counter`, `limit`, and `saturating`: integer newtypes, validation, conversions, math, and bitwise operations.
-- `float` (and `point` on an `f32`/`f64` field): float newtypes sharing the integral configuration, with float-correct
-  NaN, totality, and conversion semantics.
+- `float` (and `point` on an `f32`/`f64` field), `total_float`, and `normalized_float`: float newtypes sharing the
+  integral configuration. `float` preserves primitive equality and the sign of zero; `total_float` opts into
+  [bitwise equality and total order](numeric-domains.md#float-membership-and-totality); `normalized_float` rejects NaN
+  and stores `-0.0` as `+0.0`.
 - `bitflag`: a unit enum plus a generated `{Enum}Value` wrapper for combined or unknown bits; the value type's name is
   configurable.
 - `packed`: a named-field struct as a transparent unsigned integer whose fields are typed bit windows

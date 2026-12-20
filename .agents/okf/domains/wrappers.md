@@ -3,7 +3,7 @@ type: domain
 title: "Wrapper invariants"
 description: "Shape, ownership, validation, raw access, Default and Serde."
 sources:
-  - resource: "typekin family emitters, shared construction machinery and ADRs 0018, 0019, 0031–0033"
+  - resource: "typekin family emitters, shared construction machinery and ADRs 0015, 0018, 0019, 0031–0033 and 0037"
 ---
 # Wrapper invariants
 
@@ -11,9 +11,10 @@ sources:
 
 - Annotated integral, float, and text tuple structs have exactly one field: a primitive integer, `f32`/`f64`, and an
   unqualified `String`, `Box<str>`, `Arc<str>`, or `&'static str`, respectively. Generic integral and float declarations
-  require a private value field and gain private zero-sized marker fields in generated code. Preserve their generic
-  identity, bounds, variance, drop checking, and `Send`/`Sync` behavior without imposing extra marker bounds on
-  generated `Copy` or `Clone`.
+  require a private value field. Append private zero-sized markers in parameter order (ADR 0015): `PhantomData<T>`
+  for a type, `PhantomData<&'a ()>` for a lifetime, and a marker carrying the const argument for a const parameter.
+  Preserve generic identity, bounds, variance, drop checking and `Send`/`Sync` without imposing extra marker bounds
+  on generated `Copy`, `Clone` or [comparisons](friends.md#relations-derives-and-copy).
 - Every wrapper is `#[repr(transparent)]`, and an item's own `#[repr]` is an error (ADR 0019). Generated wrappers must
   add no runtime state.
 - The generated API cannot prevent direct access to a caller-declared public field. Keep validated value fields private
@@ -22,6 +23,9 @@ sources:
   value (integral and float `const fn raw(self) -> P`, a `&'static str` text's `&'static str`), any other by reference
   (an owned text lends `&str`, `const` where its `as_str` is). Generated code and other typekin types read the value
   through it; there is no key that renames or removes it.
+- Keep the type name and the logical value in numeric `Debug` (`Port(80)`), and use the raw value for numeric
+  formatting, never the encoding or markers. Text `Display` shows the contents; [bitflag display](bitflag.md)
+  follows the flag grammar.
 - Prefer consuming transformations over cloning or rollback allocation.
 - Avoid hidden allocation, copying, and dynamic dispatch. Text may allocate when its underlying `String` operation
   requires it, and its ingress from a `&str` or a `String` validates before it builds the owner, so a rejected input
@@ -38,20 +42,23 @@ sources:
 - Infallible operators and untrusted friend construction panic on invalid results. Integral `try_make`, `try_map`, and
   `try_of` return the rejected raw value; `try_map` validates only the final mapped value, while `map` panics on
   failure.
-- Serde is opt-in with `with = serde`, or on a bitflag root with `serde = auto | name | value`; consuming crates supply
-  `serde` directly. Deserialization is an ingress and must revalidate. A bitflag's `auto` uses text for human-readable
-  serializers and raw bits otherwise.
+- Select Serde on the declaration (`with = serde`), not by enabling a dependency feature. For conditional support,
+  use `cfg_attr` to select the appropriate typekin attribute on the declaration. The consumer needs a direct `serde`
+  dependency; its `derive` feature is unnecessary. For shared helpers see [facet features](facets.md#family-specific-traits).
+  Deserialization is an ingress and must revalidate.
+- On a bitflag root, `serde = auto | name | value` covers both the enum and the set. `auto` uses names in
+  human-readable formats and bits otherwise. Reject a nested `integral = [with = serde]` beside a root mode;
+  on its own the nested request covers only the value type.
 
 ## Derived and checked defaults
 
-- A text item's own `#[derive(Default)]` (written below the attribute; bare or `core`/`std::default::Default`) is
-  consumed (`zz_lib::take_derive`): a derive inside the private module would build `""` without validation. typekin
-  generates `Default` as the owner's empty text without a runtime check, and `pub const EMPTY: Self` where that is a
-  constant (`String`, `&'static str`; a `Box<str>` or `Arc<str>` `Default` allocates and is never `const`), decided at
-  expansion: allowed without validation or with a `domain` holding `""`, an error at `Default` otherwise, and always an
-  error with `valid` callbacks. For those, the opt-in `with = default_or_panic` (instead of the derive) generates a
-  `Default` that runs the callbacks on `""` inline and panics on rejection, without `EMPTY`; beside the derive or
-  without callbacks it is an error.
+- Consume a text item's `#[derive(Default)]` below the attribute (`zz_lib::take_derive`; bare or qualified through
+  `core` or `std`). An ordinary derive inside the private module would bypass validation. Generate the owner's empty
+  text without a runtime check only when the declaration admits `""`: no validation, a literal domain containing it,
+  or declarative constraints whose `len` admits zero. Only `String` and `&'static str` also get `pub const EMPTY: Self`.
+- Reject the derive with `valid` or `parsed`. For these checks, `with = default_or_panic` is available instead if
+  `len` admits zero. Run the parser and callbacks as applicable on `""` before building the owner; rejection panics.
+  There is no `EMPTY`. Reject the flag beside the derive, without either opaque check or if `len` excludes zero.
 - An integral or float item's own `#[derive(Default)]` is consumed the same way (`Cfg::derived_default`, checked in
   `settle_default` once the domain is resolved): typekin generates `Default` from the primitive's default (`0`, `+0.0`)
   without a runtime check and without bounds on generic parameters, allowed when the domain admits zero at every pointer
@@ -59,8 +66,8 @@ sources:
   zero at runtime and panics; beside the derive, without callbacks, with a domain rejecting zero, or at the `checked`
   overlay it is an error. A bitflag value type takes the flag through its nested `integral = [..]`. Neither family gets
   a zero constant.
-- Every generated `Default` (text, integral, float) is a `const impl` by the nightly-only `konst_default` (integral and
-  text; text falls back to its `text` master), so `konst = nightly` turns it on and the caller needs `const_default`.
-  Its validation is written inline, never through a helper whose constness another flag decides.
+- `konst = nightly` selects a `const` implementation of `Default` for numbers, `String` and `&'static str`; the
+  declaring crate needs `const_default`. Keep validation inline and subject to Rust's const-call requirements.
+  `Box<str>` and `Arc<str>` defaults are never `const`.
 
 See [configuration](../governance/configuration.md) for accepted attributes, [failures](../governance/errors.md) for reporting, [text](text.md) for owner capabilities and [storage](storage.md) for rewritten fields.

@@ -4,72 +4,66 @@
 
 ## Context
 
-A channel and a percentage can represent the same quantity on different scales. Mapping a channel value of `255` to
-`100` requires rescaling. Restricting a percentage to its bounds requires clipping. Both operations depend on the domain
-endpoints. Rescaling also requires a rounding rule and sufficient precision to avoid intermediate overflow.
+A channel reading of `128` on a `0..=255` scale represents about `50` percent. Clipping `128` to the percentage range
+instead gives `100`. The distinction matters when a refinement changes which percentages the target accepts.
 
 ## Decision
 
-### Rescaling between integer intervals
+### Which quantity is invariant?
 
-`friend = _(Channel) -> Rescale` grants `Percent::rescale(channel)`, not `Make`. Other capabilities can coexist without
-changing their conversion. Use the source's raw value or that of a `via` intermediate (ADR 0025). For source interval
-`[a, b]` and target interval `[c, d]`, compute
+The channel's midpoint is about halfway along either scale. Keeping the number 128 and only changing its units would
+make even moderate brightness look like full brightness. Conversely, a user typing 80 percent into a bounded control
+expects 80 back, not the result of mapping 80 from the entire byte range. These are different contracts even though both
+conversions always produce a bounded number.
 
-```text
-c + (value - a) * (d - c) / (b - a)
-```
+**Rescaling preserves relative position.** `Rescale` is an independent friend capability, not a grant of `Make`. The map
+from `[a, b]` to `[c, d]` is `c + (value - a) * (d - c) / (b - a)`, rounded once in the destination's coordinates.
+Rounding belongs to the destination across all sources: nearest with ties away from zero by default, or floor or
+ceiling. Thus a tie at `-1.5` rounds to `-2` by default even when the offset from `c` is positive.
 
-Round once in the target's coordinates. The target chooses one policy for all sources: nearest with ties away from zero
-(`half_away`, the default), `floor` or `ceil`. Thus a tie at `-1.5` rounds to `-2` by default, even though the offset
-from `c` is nonnegative.
+Rounding the offset before adding `c` would turn that negative tie into a different answer. Rounding the fraction before
+multiplication would be worse: almost every input would collapse onto an endpoint. Exact intermediate arithmetic is
+therefore part of the definition. Even though the final answer fits the destination, the product of two 128-bit spans
+can require 256 bits.
 
-Require a compile-time proof of a single nonempty integer interval on each side at each pointer width. Endpoints alone
-cannot exclude holes. Use the primitive's full range or the wrapper source's published API set (ADR 0026), not its
-accepted extremes. A source needs two distinct endpoints. A singleton target gives a constant map. The target must
-accept the entire destination interval, its full raw range if unrestricted. Reject a refined target: mapping to its
-public range could produce a rejected value, while mapping to its accepted range would change the scale whenever the
-refinement changes.
+Both scales are provably contiguous integer intervals at every pointer width. The source scale is its published domain,
+or the full primitive range. It needs two distinct endpoints; a singleton destination gives a constant map. The
+destination accepts its entire scale. A refined destination would either reject some outputs or change the map whenever
+its private acceptance changed, so it cannot offer `Rescale`.
 
-Use exact integer arithmetic through `u128` and `i128`, allowing a 256-bit intermediate product. The source span is
-nonzero, and the offset is between zero and that span for every admitted input. The quotient therefore fits the target
-span, and rounding cannot cross either endpoint. For an unvouched wrapper source, clamp the mapped result to the target
-interval regardless of the published bound. This makes `rescale` infallible even under `checked`. Construct through
-ordinary storage with a debug assertion, not a second validation.
+The same reasoning explains the asymmetric singleton rule. There is no fraction of a zero-length source span, whereas
+every fraction of a zero-length destination span leads to its sole value. A hole inside the destination would leave no
+answer for some fractions without an additional rule for crossing the gap.
 
-### Clamping within one domain
+For an admitted input the fraction of the source span lies in `[0, 1]`. Exact arithmetic, even for 128-bit inputs, keeps
+the rounded result between the destination endpoints. This justifies construction without validation. An unvouched
+source does not establish that bound, so the mapped result is clamped to the destination interval. Rescaling remains
+infallible under `checked`.
 
-Clamping uses the accepted interval, including `refine`, because its output must satisfy the constructor's validation.
-Provide `make_clamped(raw)` for a declared, provably contiguous domain with linear order. Preserve members and clip
-other inputs to the nearest endpoint. Exclude nominal and circular overlays, flag sets and packed records. For floats
-require a NaN-free interval and use representable endpoints (ADR 0023). An input NaN has no nearest endpoint, so
-`make_clamped` panics and is absent on checked floats.
+### When only the endpoints matter
 
-The integer constructor `from_f64_clamped` rounds half away from zero independently of `round`, saturates to the raw
-type and clamps. Infinities reach the endpoints; only NaN gives `None`.
+Clamping needs no source scale. Changing the private upper bound from 100 to 90 leaves an input of 80 untouched, whereas
+rescaling to that new bound could move every interior value. A refinement can therefore legitimately affect a clamping
+constructor.
 
-## Evidence
-
-In the x86-64 rescale benchmark at optimization level 3, division in wide digits took roughly 2–6 ns per call on wide
-inputs or outputs, compared with 184–209 ns for bit-at-a-time division. For a trusted narrow map with primitive storage,
-an unconditional clamp increased the instruction count from 18 to 21. With storage that checked the range on writes, the
-same clamp eliminated a panic branch and reduced the count from 25 to 21.
+**Clamping preserves members.** `make_clamped` clips to the **accepted** interval, including any refinement. It requires
+a declared, provably contiguous domain with linear order, excluding nominal and circular types, flag sets and packed
+records. A float interval has representable endpoints and excludes NaN. A NaN input causes a panic, so checked floats
+have no such constructor. For an integer destination, `from_f64_clamped` rounds ties away from zero independently of the
+rescale policy. Infinities reach the endpoints and only NaN has no result.
 
 ## Rejected alternatives
 
-- **`Rescale` implies `Make`.** A cast preserves a number, not its position on a scale. The two operations need
-  independent authorization.
-- **Floating-point maps or a smaller integer limit.** `f64` loses integer precision beyond 53 significant bits; a float
-  scale also introduces rounding the exact conversion proofs cannot justify. Wide integer products avoid excluding large
-  spans without imposing wide division on small ones.
-- **Per-friend rounding and per-constructor flags.** Rounding is a convention of the destination. Domain shape and
-  overlay semantics determine whether clipping is meaningful.
-- **Embed the map and hull proof in each target or supply them only through facets.** The first repeats compilation; the
-  second denies inline declarations the same proof. The shared proof library is independent of both strategies.
-- **Clamping across holes or mapping NaN to an endpoint.** Either requires a policy the domain does not supply.
+- **Construction rights from `Rescale`.** A cast preserves a number rather than its position on a scale.
+- **Floating-point maps or a smaller integer limit.** `f64` loses precision beyond 53 significant bits. Exact wide
+  products accommodate the full integer range without introducing another rounding step.
+- **Per-friend rounding or per-constructor switches.** The same destination could assign different values to the same
+  fraction, or offer clipping where its order gives no meaning to an endpoint.
+- **Per-target or facet-only scale proofs and maps.** One repeats the proof machinery for each type; the other excludes
+  inline targets from the shared proof rules (ADR 0026).
+- **Clamping across holes or mapping NaN to an endpoint.** Neither case has a unique answer set by the interval.
 
 ## Consequences
 
-A source refinement may leave part of the scale unused. An incorrect interval or rounding proof can violate the target's
-representation invariant. Verification therefore includes exhaustive comparisons on small signed and unsigned types and
-boundary cases on wider types.
+A source refinement can leave part of the scale unused without changing other readings. Distinct readings can round to
+the same result. Exact wide maps can require a product twice the width of either input.

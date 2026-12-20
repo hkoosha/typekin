@@ -4,32 +4,42 @@
 
 ## Context
 
-A procedural macro runs on the build host. A 64-bit host can represent `2^32` as a `usize`; a 32-bit target cannot.
-Using the host's bounds to select a lossless cast can silently turn that value into zero on the target.
+A procedural macro runs on the build host. On a 64-bit host every `u32` fits in `isize`. On a 32-bit target the same
+cast turns `u32::MAX` into `-1`. A conversion advertised as lossless on the strength of the host's range would change
+the value in the consuming program.
 
 ## Decision
 
-Analyze `usize` and `isize` for 16-, 32- and 64-bit targets in one expansion. Select width-dependent code with
-`cfg(target_pointer_width)` in the consuming crate. Share analysis and generated code where the widths agree.
-Fixed-width values need no separate analysis unless the operation also involves a pointer-sized type.
+A pointer-sized integer in a declaration describes the target, even while the declaration is being processed on the
+host. This affects both the code that runs and the code that exists. In a 64-bit-host to wasm32 build, using the host's
+range made a fallible conversion of `2^32` to `usize` return `Ok(0)`. The same assumption made a fifth byte accessor
+available on a four-byte value. A range check at the cast would fix only the first problem.
 
-Interpret domain bounds mathematically at each width. For example, `..=70_000` on `usize` covers the entire 16-bit range
-but constrains wider targets. Fold the bound on the narrow target rather than emitting a literal that cannot fit or
-truncating it. Evaluate primitive limits such as `isize::MAX` at the target width.
+One expansion consequently describes the alternatives for 16-, 32- and 64-bit pointers. The consumer's target selects
+among them. This puts the choice where Rust knows the width, while leaving the macro able to reason about concrete
+bounds. For example, `..=70_000` on `usize` covers the whole 16-bit range but only part of the wider ranges. The bound
+is a mathematical constraint, not a value to truncate before interpreting the set.
 
-An unconditional guarantee needs a proof at every supported width. This includes closure, zero exclusion and refinement.
-Where the API itself depends on representability, expose the applicable operation on each target. For instance, all
-`u32` values fit in `isize` only on a 64-bit target. Derive losslessness from range inclusion, using the source's public
-bounds where justified (ADR 0018).
+### When a difference between targets is acceptable
+
+The distinction is between a fact the declaration relies on and a capability a target can offer. A refinement asserts
+containment without qualification. If that failed at one width, another declaration could rely on a false promise there.
+Likewise, an unconditional nonzero representation needs exclusion of zero at every supported width.
+
+A conversion, by contrast, can be available only where it is lossless. Every `u32` fits in a 64-bit `isize`, but the
+upper half of the same range does not fit on a 32-bit target. Restricting that conversion to 64 bits preserves useful
+operations without making the declaration itself nonportable.
 
 ## Rejected alternatives
 
-- Host constants and `cfg` in the macro describe the build host, which can differ from the target. Cargo supplies target
-  information to build scripts through an environment that procedural macros cannot rely on.
-- Leaving bounds symbolic avoids host dependence but misses range merges that eliminate runtime comparisons.
-- Handwritten conversion tables duplicate the bounds and can overlook signedness: `-1i16` does not fit in `u16`.
+- **Host constants or the macro's own `cfg`.** Both describe the machine running the macro.
+- **Cargo's build-script environment.** Its target information is not a guaranteed input to procedural macros.
+- **Symbolic bounds throughout expansion.** Without concrete limits, equivalent ranges can retain redundant tests.
+- **Handwritten conversion tables.** They duplicate range information and can miss distinctions such as the negative
+  half of `i16` that does not fit in `u16`.
 
 ## Consequences
 
-Expansions can contain several variants, but the target compiles only its own. Portable callers cannot assume that an
-infallible conversion or a high byte accessor available on one target exists on another.
+Width-dependent declarations can cost more to expand even though only one variant is compiled for a target. Portable
+code can rely on the unconditional guarantees but not on the same conversions or high byte accessors being available
+everywhere.

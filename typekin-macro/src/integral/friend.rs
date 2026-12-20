@@ -13,6 +13,7 @@ use syn::{
 
 use crate::integral::cfg::{
     Cfg,
+    Kind,
     Translation,
 };
 use crate::integral::compute::{
@@ -382,6 +383,15 @@ impl Maker {
             else {
                 continue;
             };
+            if self.ctx.cfg.kind == Kind::TotalFloat
+                && matches!(source, Num::Float(_))
+                && let Some(rel) = friend.capability(Capability::Rel)
+            {
+                return rel.fail(
+                    "total_float cannot compare with a primitive float: \
+                    primitive equality identifies the two signed zeros",
+                );
+            }
             let exact = Width::ALL.map(|width| {
                 return source.can_safe_cast_to(self.num, width);
             });

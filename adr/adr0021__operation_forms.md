@@ -4,53 +4,57 @@
 
 ## Context
 
-Callers may need to handle failure for a single operation without changing the error policy of the entire wrapper.
-Primitive checked arithmetic covers arithmetic failures but can return a representable result outside the wrapper's
-domain.
+For a `u8` wrapper limited to `1..=100`, adding 90 and 20 gives a representable but invalid 110. Multiplying them
+overflows `u8`. A caller may want to take the same fallback in both cases for one expression without changing how every
+operator on the type reports errors.
 
 ## Decision
 
-Give an operation one regular form and, where meaningful, a `checked_*` method. Use the trait as the regular form when
-one exists, otherwise use the named method. Do not shadow a trait with a same-named inherent method. For example, an
-ordered float wrapper uses `Ord`'s `min`, `max` and `clamp` rather than competing float methods. Named bitflag set
-operations also serve compiler baselines that allow constant methods but not constant operators (ADR 0028).
+### A single attempt
 
-The checked method returns `Option<T>` where `T` is the successful value, not the regular form's entire return type. It
-checks arithmetic preconditions before computing and requires any constructed wrapper to be valid. Overflow, division by
-zero and rejection of a computed value all give `None`, in every build. This follows primitive checked arithmetic even
-if the regular operation wraps or saturates. A `produce` conversion applies only to a successful raw calculation (ADR
-0020). A target that is itself an `Option` or `Result` remains an ordinary value inside the outer `Option`.
+The fallback in the example needs one bit of information: did this calculation produce a usable answer? Keeping the
+rejected 110 would be useful for diagnosing the input, but not for selecting that fallback. This is the same question
+answered by a primitive's `checked_add`, extended to include the wrapper's validation.
 
-The `checked` overlay governs regular forms (ADR 0008), not the meaning of `checked_*`. For example, with a domain of
-`1..=100`, the sum of 90 and 20 fits in `u8` but fails validation. `checked_add` gives `None` whether `+` panics on that
-failure or reports the rejected 110 in a `Result`. The overlay does not introduce a nested `Result` inside the `Option`.
+An operation has one regular spelling and, where applicable, a `checked_*` method for a single attempt. A standard trait
+owns the regular spelling when it defines the operation. An inherent method with the same name would take precedence in
+method lookup and could disagree with operator syntax.
 
-Select checked operator methods for enabled operators that can fail for some admitted operand, including primitive
-panics and validation. Determine availability before applying optional proofs. A method covers the operator's generated
-operands and follows its constness. `with = checked_all` includes otherwise infallible eligible methods, not missing
-operators. Assignments have no checked twin: check the calculation before replacing the value.
+The checked method returns `Option<T>`, where `T` is the successful output. Missing arithmetic results and rejected
+wrapper values both give `None` in every build. Wrapping arithmetic still wraps: a wrapped value exists, whereas
+division by zero has no value. For saturating operators the checked method instead tests the unclamped calculation (ADR
+0016), so the example sum yields `None` rather than a value of 100.
 
-A named primitive method's checked counterpart belongs to the same method group (ADR 0022). Prefer core's own spelling
-and semantics, extended to validation. Where a value-producing integer method lacks a primitive counterpart, a checked
-twin can guard its preconditions and validate the result. Do not mechanically wrap arbitrary signatures such as tuples
-or already optional results. Shared facet groups supply their checked twins together; inline methods can omit infallible
-twins unless requested. The counter's `checked_next` belongs to the counter role, not to addition or a primitive method
-group.
+The asymmetry is deliberate. For a sequence number, crossing zero is ordinary progress, so treating the wrap as failure
+would change the meaning of the sequence. For a saturated volume, the ordinary operator already returns the limiting
+value. Returning `Some(100)` again would give the caller no way to detect that the requested increase did not fit.
+
+### What the outer option describes
+
+The `checked` overlay governs the regular form (ADR 0008). It does not put a reporting `Result` inside the method's
+`Option`. A value deliberately produced as an `Option` or `Result`, on the other hand, is still a value (ADR 0020):
+`Some(None)` can mean the computation succeeded and the conversion returned `None`.
+
+In other words, the method reports whether it could deliver the operation's chosen output, not whether the caller likes
+that output. The same separation keeps the method available when a better proof removes the last run-time check. An
+optimization cannot require callers to stop handling absence.
+
+Checked operator methods cover the operator's admitted operands. Availability depends on possible failure before
+optional proofs, not on how much work a proof removes. `checked_all` extends coverage to infallible operations, not to
+disabled operators. A named primitive method and its checked counterpart belong to the same group (ADR 0022).
 
 ## Rejected alternatives
 
-- **Change the regular return type whenever a proof succeeds.** This would make the signature depend on the proof
-  budget. The same expression could require different error handling after a change to that budget.
-- **Add `try_add` or an inherent `add` beside `Add`.** The first duplicates core's checked vocabulary; the second wins
-  method lookup and can make `a.add(b)` disagree with `a + b`. Reserve `try_` for construction and conversion.
-- **Offer checked arithmetic only for `Self`.** A caller using a friend operand would have to reproduce the friend
-  conversion and validation. A separate private function per operation adds another call boundary without solving this
-  mismatch.
-- **Offer only a saturating counter increment.** Returning the original value does not explicitly report exhaustion.
-  `checked_next` lets callers branch without changing the entire wrapper's reporting policy.
+- **Proof-dependent return types.** A change in proof budget could change the error handling an expression requires.
+- **`try_add` or an inherent `add` alongside `Add`.** The former duplicates the primitive checked vocabulary; the latter
+  can make `a.add(b)` and `a + b` select different operations.
+- **Checked arithmetic only for `Self`.** Friend operands would require callers to reproduce conversion and validation.
+  Another private function per operation would not close that gap.
+- **Only a saturating counter increment.** Returning the same value on exhaustion leaves callers to infer whether the
+  increment succeeded. `checked_next` reports exhaustion explicitly.
 
 ## Consequences
 
-The checked method returns `None` for both arithmetic failure and validation failure. The reporting overlay
-distinguishes these cases. Disabling primitive method groups does not remove checked operator methods. Shared trait
-methods require the trait in scope, for example through `typekin::prelude::*`; operator syntax does not.
+A caller can attempt an operation before replacing a value, without a separate checked assignment. The method discards
+the reason for failure. The reporting overlay retains it. Removing primitive method groups does not remove the checked
+methods of enabled operators.

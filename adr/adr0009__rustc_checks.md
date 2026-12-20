@@ -4,38 +4,45 @@
 
 ## Context
 
-Domain validation cannot detect all arithmetic overflow. For a `u8` wrapper admitting `0..=200`, adding 200 and 100 with
-overflow checks disabled produces 44. This result satisfies the domain even though the mathematical sum exceeds the
-primitive range.
+On a `u8` wrapper admitting `0..=200`, the sum of 200 and 100 wraps to 44 with overflow checks disabled. The wrapper can
+reject an out-of-domain result, but it cannot distinguish this 44 from the sum of 40 and 4.
 
 ## Decision
 
-**Wrapper invariants.** In every build, each generated safe path that creates a value checks the invariant or
-establishes it by proof. Build settings cannot disable validation. A debug assertion on a proven path checks the proof's
-conclusion; the proof must hold independently of that assertion (ADR 0005, ADR 0011).
+### The primitive produces a candidate
 
-**Primitive operations.** Unless the declaration selects different semantics, use the same operations as the raw type in
-the consuming crate. Overflow and excessive shifts follow `overflow-checks`. Integer division by zero and signed minimum
-divided by minus one panic independently of that setting. String edits retain Rust's index and character-boundary
-checks. Preserve the existing checks and their messages.
+The choice to allow wrapping in an ordinary addition belongs to the crate compiling the expression. A fresh overflow
+test inside the wrapper would make the wrapped expression behave differently from primitive Rust in that crate. Testing
+`debug_assertions` would not reproduce the primitive's behavior either: Cargo can enable overflow checks without debug
+assertions, or the reverse.
 
-**Explicit policies.** Sequential arithmetic must detect overflow regardless of profile, and `checked` reports
-arithmetic failures in every build (ADR 0008). Shared implementations must preserve the consumer's arithmetic behavior
-(ADR 0038).
+Ordinary operations therefore retain Rust's checks and diagnostics in the consumer, even when code is shared (ADR 0038).
+Overflow and excessive shifts follow `overflow-checks`. Not every primitive failure is configurable: integer division by
+zero and the signed minimum divided by minus one panic even with overflow checks off. Invalid string indices and
+character boundaries likewise remain errors of the underlying operation.
+
+### The wrapper decides whether it may store that candidate
+
+With wrapping permitted, 44 is a legitimate candidate. By contrast, `200 + 1` does not overflow, but 201 is never a
+legitimate value of this wrapper. Letting validation disappear in an optimized build would admit it exactly where a
+conversion or storage choice might rely on its impossibility. A debug assertion can check the conclusion of a proof; it
+cannot supply the proof (ADR 0005).
+
+Validation is therefore independent of the build profile. A caller who needs to distinguish the two ways of obtaining 44
+needs a stronger arithmetic contract, not stricter validation. Sequential arithmetic detects overflow in every profile,
+and `checked` reports failures instead of panicking (ADR 0008).
 
 ## Rejected alternatives
 
-- **A lax enforcement level or debug-only validation.** A release build could contain values that invalidate the
-  assumptions behind storage, conversions and proofs. It would need a second, weaker type model.
-- **A strict level that prechecks every Rust operation.** Reimplementing primitive checks adds work and duplicates
-  Rust's failure rules. A consumer can enable overflow checks or choose a type with explicit arithmetic semantics.
-- **Infer overflow policy from debug assertions.** The two settings are independent. Emitting ordinary arithmetic
-  respects the actual policy without guessing.
-- **One scale for checking, arithmetic and reporting.** Wrapping determines the result of an overflow. Reporting
-  determines how an operation indicates failure. Both policies still require validation of constructed values.
+- **A lax level or debug-only validation.** Release builds would need a weaker model of valid values for storage,
+  conversions and proofs.
+- **A strict level with prechecks for every Rust operation.** This duplicates Rust's failure rules and adds work even
+  where the consumer deliberately disabled overflow checks.
+- **Overflow policy inferred from debug assertions.** Rust permits the two settings to vary independently.
+- **A single scale for validation, arithmetic and reporting.** Wrapping defines what value an operation produces;
+  reporting determines how failure reaches the caller. Neither determines which values the wrapper can hold.
 
 ## Consequences
 
-The domain is a sound basis for reasoning across build profiles. The result of ordinary machine arithmetic need not be
-identical across profiles. A caller who cannot accept 44 in the example must choose overflow behavior explicitly;
-tightening validation alone is insufficient.
+The same domain guarantee holds across profiles, but ordinary arithmetic can panic in one build and produce a valid
+wrapper in another. Excluding overflow as the origin of 44 requires an arithmetic guarantee, not a narrower domain.

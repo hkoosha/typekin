@@ -9,17 +9,20 @@ sources:
 
 ## Layers and defaults
 
-- Overlay bodies are optional when empty.
+- Accept one overlay or a list; reject a duplicate at its second occurrence. An empty body is optional. Fixed-overlay
+  entry points do not accept `overlay`; combinations belong on the family macro.
 - Integral overlays are layers (ADR 0014), like a layered filesystem: the base is typekin's defaults, each overlay in
   order applies its settings, and for each setting it either has a say (on, off, or a value) or none (the layer below
   shows through). Its body's `with`/`without` belongs to its layer, on top of its own settings; the root
   `with`/`without` is the top layer. A later overlay with a say brings back what an earlier one removed
   (`[point, circular]` is circular, `[circular, point]` keeps only `-`, `[nominal, int]` gets int's operators and
   ordering but keeps nominal's conversion and formatting removals). Conflicts are checked on the resolved result, at the
-  overlay that set the later of the two (a counter API with circular arithmetic). No overlay is not `int` (an empty
-  list). `sequential` uses checked arithmetic; `circular`, `delta`, and `wrapping` wrap, on ordinary storage. `point`,
-  `limit`, and `nominal` have no say about arithmetic; `nominal` keeps only identity (construction, `raw()`, `Eq`,
-  `Hash`). Fixed-overlay entry points do not accept `overlay`. `circular` always has `precedes`; `delta` never does.
+  overlay that set the later of the two (a counter API with circular arithmetic). An empty list inherits defaults;
+  `int` actively selects primitive arithmetic and restores the full operator set. `sequential` checks overflow in every
+  build. `wrapping` wraps with linear ordering; `circular` and `delta` wrap without it. Arithmetic does not change
+  storage. `point`, `limit`, and `nominal` inherit arithmetic; `nominal` keeps identity (construction, `raw()`, `Eq`,
+  `Hash`). Only the effective `circular` arithmetic has `precedes`, not `delta`. Circular values keep representation
+  conversions but cannot have linear ordering, counter operations, or `Step`.
   Which operators, `map`, the counter API, the clamping constructors, and `range` exist is the overlays' alone (ADR
   0014): their flags are overlay-only flags, which `with`/`without` cannot name; each `OverlaySpec` row gives every flag
   its say (on, off, or none).
@@ -30,15 +33,20 @@ sources:
   domain's bounds: `Maker::compute` writes the primitive's `saturating_*`, then a clamp to the hull per pointer width
   (`Maker::saturation`, `clamped_to_domain`; the test of an end that is the raw type's own is left out), and the result
   builds through `_proven` with and without `checked`, so the form is never a `Result` except for a division whose
-  divisor may be 0 (a same-type divisor of a domain without 0 may not), which fails as division does. The accepted
-  domain must be one interval at every width without `valid` callbacks (an error at the first callback, else the
-  domain). It turns on `+`, `-`, `*`, `/` and turns off `%` and the bitwise operators (`UNSATURATED`), and what
-  `sequential` turns off besides (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
+  divisor may be 0, which fails as division does. Exclude zero only for a same-domain divisor when the wrapper controls
+  construction and every width excludes zero, never on that basis for arbitrary friends. Require one interval at every
+  width without `valid` callbacks. Report an error at the first callback, otherwise at the domain. The overlay enables
+  `+`, `-`, `*`, `/` and disables `%`, bitwise operators (`UNSATURATED`) and the same groups as `sequential`
+  (`SATURATING_OFF`). `checked_*` forms keep core's checked arithmetic and validate;
   `Step` (the `step` overlay) stops at the domain's ends.
-- `make_clamped` and `from_f64_clamped` (overlay-only flags, ADR 0027) exist where the accepted domain is one interval
-  at every pointer width (floats: `ResolvedFloatDomain::interval`, NaN excluded; `from_f64_clamped` is integer-only),
-  and nowhere else. `nominal`, circular overlays, and bitflag value types have none. They build without validation
-  behind a `debug_assert!`; float `make_clamped` panics on NaN, so the `checked` overlay leaves it out.
+- `make_clamped` and `from_f64_clamped` are overlay-only (ADR 0027). Require one known linear interval at every pointer
+  width, using the accepted bounds including `refine`. Nominal and circular roles, bitflag values and packed records
+  have neither. Preserve members, clip out-of-range inputs to the corresponding endpoint, and build without a second
+  validation behind a `debug_assert!`. Float `make_clamped` needs a NaN-free `ResolvedFloatDomain::interval` and uses
+  its representable endpoints. It panics on a NaN input, so `checked` omits it.
+- Integer `from_f64_clamped` rounds to nearest with ties away from zero regardless of the rescaling `round` setting,
+  saturates to the raw integer type, then clips to the accepted interval. Infinities reach the corresponding endpoints.
+  Only NaN returns `None`.
 
 ## Counter and limit
 
@@ -59,17 +67,17 @@ sources:
 
 ## Checked results
 
-- The `checked` overlay (ADR 0008) sets the internal `PanicAt::Nothing`: generated code may then panic on nothing. It
-  selects no arithmetic and combines with any overlay in either order; bitflag's `integral = [..]` takes no overlay, so
-  it has no checked form. Under it: operators output `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`)
-  through the private `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result); `Maker::compute` checks every
-  failure (`sequential` and `int` overflow, division by zero, `MIN / -1`), so the type's generated API cannot panic.
-  Every operation result is validated (no closure proofs, no `_proven`, no `_or_panic` on validated types), except a
-  `saturating` one, which is never invalid (above). A function never changes its signature with `checked`: one that
-  would have to panic is omitted (`translate` returns `None`: `of` over every friend, leaving `try_of`, which every type
-  has; `map`, assignments, validated `core_*` and `float_math` forwards, `ilog*` where division is checked), and
-  `Sum`/`Product` are impls on the `Result`. A `Within` friend's `make` cannot fail (a `via` friend's included), so `of`
-  stays for them: the protocol then declares a `Within` trait whose `make` builds through `_within`, while `Make` has
-  `try_make` alone. Explicit assignments, `proven`/`prove`, and `float_math` are errors.
+- The `checked` overlay (ADR 0008) sets `PanicAt::Nothing`: generated code reports failures rather than panicking.
+  It selects no arithmetic and its position in the list does not affect reporting. Bitflag's `integral = [..]` takes
+  no overlay. Reporting operators return `Result<T, Option<Raw>>` (`error = Name`: `Result<T, Name>`)
+  through `_or_err(Option<Raw>)` (`Some(raw)` invalid, `None` no result). `Maker::compute` checks failures in every
+  build, including primitive and sequential overflow, division by zero, and ordinary signed `MIN / -1`. Wrapping still
+  wraps. Validate ordinary `Self` results without optional closure proofs; saturation proves validity by construction
+  (above). This guarantee does not cover code inside a caller's callback.
+- A fixed-signature function cannot change its return type to report failure. `translate` omits forms that would have
+  to panic, including `map`, assignments and affected primitive forwards. `try_of` still accepts every `Make` friend;
+  `of` remains only for `Within` friends (including `via`), whose construction cannot fail. The inline `Within` trait's
+  `make` builds through `_within`, while `Make` has `try_make` alone. `Sum` and `Product` report through `Result`.
+  Explicit assignments, `proven`/`prove`, `default_or_panic` and `float_math` conflict with `checked`.
 
 See [operators](operators.md), [Step and nightly features](constness.md), [float restrictions](numeric-api.md) and [failure reporting](../governance/errors.md).

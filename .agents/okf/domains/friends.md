@@ -3,7 +3,7 @@ type: domain
 title: "Friends and comparisons"
 description: "Declaration syntax, capabilities, consuming conversion and comparison impls."
 sources:
-  - resource: "typekin friendship and zz_friend protocols, family dispatch, ADRs 0019, 0020, 0024 and 0052"
+  - resource: "typekin friendship and zz_friend protocols, family dispatch, ADRs 0019, 0020 and 0024"
 ---
 # Friends and comparisons
 
@@ -18,16 +18,24 @@ sources:
 - Typed `_` uses implicit conversion in integral and bitflag protocols. Text requires a callback for `Make` (`typekin`
   friends convert through `into_inner` instead); standalone `friends` requires an explicit conversion when expanded. Do
   not restore the obsolete `conv`/`cap` argument grammar.
+- In standalone `friends`, the author selects the relation, capability names and protocol scope. Each capability
+  exposes the same consuming conversion. Repeated declarations of one source merge only for disjoint capabilities
+  and the same conversion. Every source and the relation itself get `Make`; `of` passes the converted value to
+  `Self::of_parts` with no generated validation or `try_of`.
 
 ## Construction and capabilities
 
 - Friend conversions consume the friend and return the relation by value. Do not restore blanket forwarding through `&T`
   or `&mut T`. Friendship is an infallible contract; use Rust's `TryFrom`/`TryInto` for expected rejection.
-- Every type with `Make` friends has `try_of`, and the friend `Make` trait `try_make`, with and without `checked` (ADR
-  0052), reporting what the type's `try_make` reports; without it they sit beside `of` and `make`. The shared protocol
-  emitter owns both (`Construction::reporting`: `_or_err` instead of `make`, or a reporting constructor beside it;
-  `TryMakeWith` per friend: the target's, a `typekin` friend's own so implied checks stay skipped, or `Ok` of a `Within`
-  friend's `make`). `of` and `try_of` always exist, except on a packed record's core (`Cfg::without_of`).
+- Wrapper `try_of` accepts every `Make` friend and reports the same rejection as the target's `try_make` (ADR 0024).
+  Ordinary `of` accepts the same friends and panics on rejection. Under `checked`, `try_of` stays available but `of`
+  exists only for `Within` friends, not ordinary `Make` or `typekin` friends. A packed record's raw core has neither
+  (`Cfg::without_of`). The shared protocol emitter selects `Construction::reporting` (`_or_err` instead of `make`, or
+  a reporting constructor beside it) and `TryMakeWith` per friend: the target's, a `typekin` friend's own so implied
+  checks stay skipped, or `Ok` of a `Within` friend's `make`.
+- In facet modes a downstream implementation generic over every token can reach constructors and checked methods
+  through default dispatch. Keep those defaults validating. Operator syntax requires local eligibility; only an
+  implementation for operands covered by a proof can use that proof to skip validation.
 - Root integral friends recognize `Make`, `Math`, `Bit`, `Rel`, `Within`, and `Rescale`, and the `typekin` marker.
   `Math` implies `Make` and `Bit`, `Bit` implies `Make`, and `Rel` enables comparisons with `Copy` friends. `Within`
   implies `Make` and changes how `Make` constructs; it has a protocol trait only under `checked`, where it keeps `of`.
@@ -57,6 +65,9 @@ sources:
   local); without the primitive's `Rel` the flag is an error. By default they are absent because an impl on a primitive
   breaks inference (`byte == "5".parse().unwrap()`, E0283) in every crate that links the wrapper's. Only the raw
   primitive gets them; another `Rel` friend may be a typekin wrapper whose own friend impls could overlap.
+- `total_float` compares with itself and its `Rel` friends using [total semantics](numeric-domains.md#float-membership-and-totality),
+  never a derive. No implicit or explicit `Rel` with a primitive float, and no `primitive_left`: mixed equality would
+  violate transitivity through `-0.0 == +0.0`. Conversions of other `Rel` friends must preserve equality and ordering.
 - Same-type comparisons are core's derives wherever typekin can derive them (`Cfg::derived_comparison`, ADR 0019),
   `derive_const` where each is const: `PartialEq`, and on integers `Eq`, where `==` is structural
   (`Cfg::structural_eq`), so constants match as patterns; `PartialOrd`, and on integers `Ord`, where ordering is too
@@ -67,6 +78,8 @@ sources:
   derived is written by hand. A float has no derivable `Eq` or `Ord`, and derives `PartialOrd` only off AArch64 and ARM:
   there core's default `ge` costs instructions, so every float `PartialOrd` impl writes `lt`, `le`, `gt`, and `ge` out
   (`impls::explicit_float_order`, guarded by `test_partial_ord_asm.rs`). Text derives all four.
+  In the `>=` comparison at levels `1` and `s`, the default took eight instructions instead of three on AArch64
+  and eleven instead of five on ARMv7. Keep direct comparisons on those targets, including at `z`.
 - Integral and float wrappers are always `Copy` and `Clone`, typekin's (ADR 0019): generated code reads
   `Self::raw(*self)`, a `Rel` friend's `Copy` is asserted, and packed values structs derive `Copy` over their fields.
   There is no `copy` or `clone` flag on them (unknown flags), and an item's own `#[derive(Copy)]`/`#[derive(Clone)]` is
@@ -79,8 +92,8 @@ sources:
   in the consumer's crate), so a `Rel` friend is an error, and so is a friend without capabilities. Its `TextMake` trait
   (in a facet mode, the facet crate's `Make` and `TryMake`) has `make_text` (for `of`, panicking) and `try_make_text` (for
   `try_of`, `try_make`'s error).
-- Bitflag's root friend protocol controls enum-left operations; its nested integral
-  friends control value operations and use integral capabilities, `Within` included.
+- Bitflag's root grants only `Bit` for enum-left operations, without the integer implication to `Make`. Its nested
+  integral friends control value operations and use integral capabilities, `Within` included.
 - Float friends: `Math` implies `Make` only; `Bit` and `Rescale` are rejected. `Within` and `typekin` require an exact
   source as in ADR 0026. Primitive friends without a written conversion convert with `as` (a written one is always
   called), so `Make` may round, while `Rel` and `Math` need a lossless source. Integer primitive friends likewise:

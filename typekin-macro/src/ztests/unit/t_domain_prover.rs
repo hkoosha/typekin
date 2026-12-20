@@ -816,7 +816,15 @@ mod machinery {
                 {policy:?}"
             );
         };
-        match analyze(op, rhs, policy, types, [domain; 3], work) {
+        match analyze(
+            op,
+            rhs,
+            policy,
+            types,
+            [domain; 3],
+            work,
+            &Default::default(),
+        ) {
             Closure::Proven => {
                 for ty in types {
                     let right = operands.rhs(ty, domain, rhs);

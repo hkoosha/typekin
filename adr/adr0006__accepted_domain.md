@@ -4,61 +4,56 @@
 
 ## Context
 
-The set of values a producer accepts can be narrower than the range its consumers require. Using that narrower set in
-conversion and containment proofs couples consumers to the producer's validation policy. In particular, a private
-callback can prevent consumers from proving a property that follows from the public range alone.
+A producer of percentages promises a `u8` no greater than 100 but accepts only `0..=63`. Its values fit in six bits, so
+bitwise OR always gives another accepted value. The same claim about the public range is false: `64 | 63` is `127`. One
+set cannot express both the producer's reason to omit a check and the consumer's guarantee.
 
 ## Decision
 
-For integer wrappers, including bitflag values, distinguish the **API domain** described by `domain` and the root
-`valid` callbacks from the **accepted domain** used to construct values. Without `refine` they coincide.
+### A source promises an upper bound, not a constructor
 
-```rust
-#[typekin::integral(domain = ..=100, refine = ..=63)]
-struct Pct(u8);
-```
+If the producer published `0..=63`, another crate could put the percentage in a six-bit field (ADR 0029). Accepting `64`
+later would then break the record even though the advertised quantity has always been a percentage. Publishing `0..=100`
+keeps the seven-bit requirement visible. The producer can still use six bits in its own storage while its actual values
+fit. These are different promises about the same numbers.
 
-`Pct::try_make(64)` fails. A consumer must still allow for `100`. Bitwise OR preserves the accepted set because only six
-bits can be set, but not the API domain: `64 | 63` is `127`. The operation can skip validation without promising public
-closure.
+For an integer wrapper, including a bitflag value, the **API domain** consists of `domain` and the root `valid`
+callbacks. The **accepted domain** coincides with it unless `refine` says otherwise. In
+`domain = ..=100, refine = ..=63` the refinement restricts construction, not what other types may assume. This
+distinction is especially useful for an opaque condition such as primality: a private check can restrict inputs to
+primes without depriving a consumer of a usable upper bound.
 
-`refine` requires an explicit `domain`. Use `refine = SET` to replace the set tested at ingress, or
-`refine = [domain = SET, valid = CALLBACKS]` to add private callbacks. In the latter form the set defaults to `domain`.
-Test that set first, then the root callbacks, then the private ones, in declaration order.
+### Why refinement needs a proof
 
-### Containment requirement
+Merely testing both sets would ensure containment, but it would silently give a mistaken refinement a different meaning.
+A refinement specifies the set the author intends to accept. Its set therefore replaces the public set in validation,
+retaining the root callbacks and adding any private ones. The substitution requires proof at every pointer width that
+nothing accepted escapes the public bound.
 
-Prove at every pointer width that every accepted value satisfies the API contract. The root callbacks are common to
-both. For a set alone, require exact inclusion in `domain` (ADR 0005, E9–E11). With private callbacks, the set may
-extend outside `domain` only if the callbacks reject every value in the difference.
+A set alone needs exact inclusion. With a private predicate, the question can be smaller than analyzing the predicate
+itself. If the proposed range ends at 101 and the public range ends at 100, the only disputed value is 101. Proving that
+validation rejects it suffices; testing a sample from the overlap would say nothing. Where the exceptions cannot all be
+settled within the proof budget, the refinement is unavailable.
 
-Check that difference exhaustively at compile time within a fixed work budget per width. Include root callbacks when
-validation is const; ignoring them can reject a sound refinement but cannot admit an unsound one. Private callbacks must
-be const-callable whenever this proof needs them, independently of `konst`. Require the proof for each constructed
-generic instantiation. An unprovable inclusion, excessive work or a surviving value is an error.
+### Why a public operation can need both domains
 
-### Uses of each domain
-
-- Publish the API domain as the source proof in `IntKin::DOMAIN` (ADR 0026). It also determines lossless conversions.
-- Use accepted validation for incoming values, operation results, diagnostics and target proofs. Storage and
-  optimizations may rely only on established facts about accepted values. The optional extremes and their text in
-  `DOMAIN` describe accepted values, not the source proof (ADR 0023).
-- Require closure over both domains for `prove` and public closure claims (ADR 0005). For example, division on `..=100`
-  can produce zero. A proof over that domain alone is insufficient for the refinement `1..=100`.
+A conversion *out* is promised from the public bound. A conversion *in* has to satisfy the actual constructor. An
+operation on the same wrapper plays both roles. The OR example is closed only over accepted inputs. Conversely, division
+can preserve `0..=100` yet produce zero from `1 / 2` outside a refinement of `1..=100`. A public closure guarantee
+therefore needs both arguments (ADR 0005).
 
 ## Rejected alternatives
 
-- Publishing the refinement or deriving conversions from it makes dependent code sensitive to private policy. Treating a
-  missing `domain` as the full primitive gives consumers no useful bound.
-- Requiring the set alone to imply the bound even with private callbacks duplicates their work. Sampling callback
-  results is unsound: a single missed value can invalidate a consumer's unchecked construction.
-- Adding callbacks to the set algebra would require rules for opaque calls under union and complement. A separate
-  conjunction keeps their evaluation order explicit.
-- Extending integer refinement to floats would require separate reasoning about the difference of two float domains,
-  including signed zeros and NaN. Exact containment for some float forms (ADR 0004) does not provide bounded enumeration
-  of callback exceptions or the integer storage benefits.
+- **Publication of the refinement or conversions based on it.** A change of private validation could break consumer
+  proofs. A private callback could even obscure a bound that the public range establishes on its own.
+- **An implicit full-range API domain.** It gives consumers no bound beyond the primitive type.
+- **Set inclusion alone, or sampled callback results.** The former duplicates restrictions already imposed by callbacks.
+  A single exception missed by sampling can invalidate a consumer's unchecked construction.
+- **Callbacks inside the set algebra.** Union and complement would need evaluation rules for opaque calls.
+- **Float refinement.** Interval containment does not provide bounded enumeration of callback exceptions across signed
+  zeros and NaNs, and floats lack the same integer storage benefits.
 
 ## Consequences
 
-A consumer may fail to prove containment even when every accepted value would fit. Changing `refine` can affect which
-inputs succeed, the available extremes and the storage layout without changing the published source bound.
+Consumers can lose a conversion that would fit every accepted value. In exchange, a change to `refine` can alter
+successful inputs, reported extremes and storage layout without changing the bound on which those consumers rely.

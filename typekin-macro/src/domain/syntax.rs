@@ -366,6 +366,40 @@ impl Domain {
     pub(crate) fn text(&self) -> &str {
         return &self.text;
     }
+
+    /// `domain` without NaN: unchanged where it already rejects every NaN,
+    /// else `(domain) & !is_nan`; `!is_nan` at `span` without a domain.
+    pub(crate) fn without_nan(
+        domain: Option<Self>,
+        span: Span,
+    ) -> Self {
+        let name = Ident::new("is_nan", span);
+        let not_nan = Node::Not(Box::new(Node::Atom(Atom {
+            lens: Some(Lens {
+                function: FnName::of(&name.to_string()),
+                name,
+                args: Vec::new(),
+            }),
+            test: Test::Predicate,
+            span,
+        })));
+        return match domain {
+            None => Self {
+                root: not_nan,
+                span,
+                text: "!is_nan".to_string(),
+            },
+            Some(it) if !it.admits_nan_untyped() => it,
+            Some(it) => Self {
+                root: Node::And(vec![
+                    it.root,
+                    not_nan,
+                ]),
+                span: it.span,
+                text: format!("({}) & !is_nan", it.text),
+            },
+        };
+    }
 }
 
 /// The written tokens, spaced like `(1..12 | 87..) & !{10}`, `{1, 3}`, and

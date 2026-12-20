@@ -29,8 +29,8 @@ sources:
   (`typekin` with `default-features = false`).
 - Placement is decided once per row, slot, and counter (`Maker::forward_placement`, `slot_plan`, `counter_placement`,
   and the `facet_forwards`/`facet_counter`/`facet_map`/`facet_conversions` predicates in `integral/cfg.rs`), by mode: the default
-  moves only what is non-const anyway or has no inline form worth keeping, the nightly mode everything, inline mode
-  nothing. The paragraphs below describe what moves where it moves ("in a facet mode").
+  moves only what is non-const anyway or has no inline form worth keeping. Nightly uses const traits where they
+  preserve the selected calls. Inline moves nothing. The rules below apply where a function moves to a facet.
 
 ## Prelude, construction and forwarding
 
@@ -39,8 +39,8 @@ sources:
   make the consuming trait method `raw(self)` win over an owned text's borrowing `raw(&self)`.
 - The base trait `Typekin` (`Raw`, `Error`, the `FAILURE_*` message constants, `try_construct`, `raw`) mirrors
   `try_make` and `raw`; `Construct` exists only where `make` does. Impls write their bodies from the storage (the shared
-  `try_make_body` and `make_body`), never by calling the public functions. `make`, `of`, `try_make`, and `raw` stay
-  inherent `const fn`s.
+  `try_make_body` and `make_body`), never by calling the public functions. The inherent constructors and `raw` keep
+  the constness supported by the declaration, not a weaker level imposed by the trait.
 - Everything the facet crate needs from a type is a public, documented trait item: never `#[doc(hidden)]` or a name that
   pretends to be internal.
 - `konst_facet` (nightly-only, on in the nightly mode) emits `const impl`; the facet crate declares `const trait`s under its
@@ -62,6 +62,9 @@ sources:
   facet's for each friend (empty `TryMake`/`Make` unless construction differs: a `typekin` friend's implied checks, a
   text friend's `make` message), and `of`/`try_of` bound on `facet::Make`/`facet::TryMake` (integral, float, bitflag values,
   text).
+  Do not treat the unnameable token as proof that a caller is an authorized operand: a downstream local type can
+  implement a public protocol generically over tokens. Keep operator eligibility local and default construction
+  validating. Restrict proof-based overrides to the concrete operands the proof covers.
 - In a facet mode, operators dispatch through the facet crate: the wrapper implements `Aspects` (`Arith`: `Primitive`,
   `Wrapping`, `Sequential`, `Saturating`, `Float`; `Level`: `Panics` or `Reports` with `Reported`; `Produce`:
   `Validated`, `RawResult`, or a generated `Producer`) and `Saturation`, and each slot is an empty `{Op}Slot<R, Token>`
@@ -72,7 +75,11 @@ sources:
   `checked` type with a named error also overrides its binary slots to build that error directly. A `saturating` type
   under `checked` keeps its operators inline. The `core::ops` impls and their assignments stay generated; checked
   methods on facet slots come from the prelude. `asm_case_facet_ops.rs` pins their cost.
-- In a facet mode, every `PartialOrd` impl that is not derived (each `Rel` friend's, the primitive's on the left, a
+  For ordinary primitive arithmetic, dispatch through Rust's operator trait. A concrete operation compiled in
+  the facet crate can retain that crate's overflow settings after inlining. Check with opposite overflow settings
+  in the facet and consumer crates (ADR 0009).
+- `total_float` uses `total_cmp` inline in all modes because `Compare` provides primitive partial order. Otherwise,
+  in a facet mode, every `PartialOrd` impl that is not derived (each `Rel` friend's, the primitive's on the left, a
   same type that does not derive) keeps only `partial_cmp`, which forwards in one call to the facet crate's `Compare<Token>`
   (ADR 0038), with core's default `lt`, `le`, `gt`, and `ge`; a float's write all five on AArch64 and ARM
   (`impls::explicit_float_order`). Under `without = external` those impls write all five everywhere.

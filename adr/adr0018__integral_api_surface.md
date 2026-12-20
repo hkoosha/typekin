@@ -4,66 +4,67 @@
 
 ## Context
 
-Numeric wrappers need to interoperate with primitives while keeping storage private and enforcing validation.
-Construction checks input validity, observation exposes the logical value, and conversion depends on whether the
-destination can represent that value exactly.
+A decimal digit declared over `u128` can hold only `0..=9`. Constructing one from `12_u8` can fail, yet every digit fits
+in `u8`. Its storage might occupy a single byte. Neither the declared primitive nor the storage alone tells a caller
+which conversions are safe.
 
 ## Decision
 
-### Construction and transformation
+### Crossing into the domain
 
-`try_make(raw)` validates and returns `Result<Self, Raw>`, preserving a rejected input unless a named error carries it
-instead (ADR 0007). Reserve `make(raw) -> Self` for wrappers without validation. Parsing first reads the primitive and
-then applies the same validation. Construction from another type uses the friend contract of ADR 0024, not an implicit
-conversion from the primitive.
+There are three different questions in the digit example. Is 12 a digit? Which number does a digit denote? Can that
+number be represented as a byte? Treating all three as casts would answer the first from the width of the storage,
+admitting values that happen to fit but are not digits.
 
-Where the role permits mapping, `map` and `try_map` apply a closure to the raw value and validate its output once. The
-former panics on rejection; the latter returns the same result as `try_make`. For example, if 1 is forbidden, adding 1
-then 2 to a wrapped zero fails at the first addition. The expression `x.try_map(|n| n + 1 + 2)` validates only the final
-value, 3. Each operator must independently return a valid value (ADR 0020).
+Construction establishes membership in the wrapper's domain. `try_make` preserves a rejected raw input, directly or in a
+named error (ADR 0007). Only a wrapper without validation offers unconditional `make`. Parsing and default construction
+have the same obligation: the numeric default denotes primitive zero, not an all-zero storage pattern. A derived default
+requires known membership; runtime validation of zero is a separate, explicitly panicking choice.
 
-Treat `#[derive(Default)]` as a request for the primitive default, not for a default storage bit pattern. Require zero
-(`+0.0` for floats) to be valid at every width without relying on callbacks. For callback validation,
-`with = default_or_panic` explicitly accepts a runtime check and panic instead. It is incompatible with a domain that
-excludes zero or with `checked`.
+The same issue arises inside a larger expression. Rust gives the result of the first `Add` its own type. That result
+could be bound to a variable, passed to another function, or used in the next addition. None of those uses can be
+allowed to observe a temporarily invalid wrapper.
 
-### Observation
+Each operation returning a wrapper establishes membership at its own boundary. Mapping makes that boundary explicit for
+a whole calculation. If 1 is forbidden, adding 1 and then 2 to a wrapped zero fails at the first operator, but
+`try_map(|n| n + 1 + 2)` checks only the final 3. Intermediate primitive values are not wrappers.
 
-Every single-field wrapper exposes an inherent `raw()` under that name. Numeric wrappers return the logical primitive by
-value even when storage is encoded or narrower. The same convention returns a static string slice by value and borrows
-`&str` from owned text. This gives other wrappers one unambiguous read in every expansion mode, including on compiler
-baselines that support constant reads but not constant trait calls.
+### Getting the number back
 
-Named primitive methods keep the primitive's meaning, not the overlay's arithmetic. Validate every wrapper they return.
-Never forward unsafe primitive operations or expose unchecked mutation. Unsigned part access counts from the least
-significant end independently of byte order: `word0()` of `0xa1b2_c3d4u32` is `0xc3d4`.
+The digit exposes a `u128` even if the implementation stores a byte. A caller extracting bits or passing the value to a
+protocol should not need a different program when a private storage choice changes.
 
-### Conversions out
+**Observation** through the inherent `raw()` exposes the logical value independently of storage and optional traits.
+Single-field wrappers return a copy where the value is `Copy` and borrow otherwise. For numbers this always yields the
+declared primitive by value. Unsigned part indices refer to its bits, least significant first, not to memory order.
 
-Implement `From<W>` on a primitive target only if it represents every possible source value exactly. Decide this per
-pointer width. For a private field, known bounds of the published API domain can justify a conversion: a `u128` digit in
-`0..=9` fits in `u8`, `i8` and `f32`. Do not narrow that promise using `refine` (ADR 0006). For a visible field or
-unavailable bounds, use the full primitive range. Float exactness follows ADR 0004.
+### Converting to a different primitive
 
-For other targets use `TryFrom<W>` with error `()`, never a truncating conversion. The named `into_*` and `try_into_*`
-methods expose the same distinction, with fallible spelling also available for lossless targets. Rust supplies `Into`
-and `TryInto` from the target-side traits.
+For the conversion to `u8`, what matters is that the **largest possible digit** is 9. Rust's destination-side conversion
+traits express the guarantee to generic callers as well as to code with a concrete target: implementing `From` also
+supplies `Into` through the standard blanket implementation.
+
+**Conversion out** uses `From<W>` on the destination primitive when exact representation is guaranteed, otherwise
+`TryFrom<W>` with rejection rather than truncation. The guarantee depends on the target pointer width and the published
+domain, not a private refinement (ADR 0006). If callers can write the field directly or the bounds are unknown, only the
+full primitive range justifies an infallible conversion. Conversion *into* another wrapper is a decision of that target
+(ADR 0024).
 
 ## Rejected alternatives
 
-- **Validate only at the end of an operator chain.** An operator cannot know whether its output is the final value. A
-  separate accumulator adds a type where mapping already provides a boundary.
-- **Optional, renamed or restricted raw access.** Consumers would need a second stable access path. Hiding the number is
-  not an invariant that conversions, formatting and serialization can enforce.
-- **Use `Into` or a facet trait for raw reads.** Multiple targets make the raw type ambiguous, conversion may consume an
-  owner, and requiring a trait call would exclude compiler baselines that permit only inherent constant reads.
-- **Implement only `Into` and `TryInto`.** This prevents `u8::from(x)` and `u8::try_from(x)` without gaining any
-  conversion.
-- **Expose signed parts or duplicate high and low halves.** Two's-complement fragments look like numeric decomposition,
-  and half names duplicate indexed parts.
+- **Validation at the end of an operator chain.** An operator cannot tell whether its result is final. A separate
+  accumulator would add another type for a boundary already expressible by mapping.
+- **Optional, renamed or restricted raw access.** Consumers would need another common way to read a value that
+  formatting, conversion and serialization can already reveal.
+- **Raw access through `Into` or a shared trait.** Multiple conversion targets make the raw type ambiguous. A conversion
+  can consume an owner, and constant trait calls require compiler support that inherent reads do not.
+- **Source-side `Into` and `TryInto` alone.** These omit `u8::from(digit)` and `u8::try_from(digit)`. Target-side traits
+  also provide the source-side calls through Rust's blanket implementations.
+- **Signed fragments and separate high and low halves.** Two's-complement fragments can be mistaken for numeric
+  components. Named halves duplicate indexed parts.
 
 ## Consequences
 
-Callers can inspect the logical value without acquiring mutable access to storage. Rust supplies an infallible `TryFrom`
-for each generated `From` pair, so a caller providing a different conversion must opt out of the lossless group. At a
-given `konst` level, inline and shared implementations support the same constant reads (ADR 0041).
+The digit can convert infallibly to `u8` even with a wide declared primitive. Widening its published domain can
+therefore break callers. Rust also supplies an infallible `TryFrom` for every `From` pair, leaving no room for a
+competing fallible conversion while that pair is enabled.

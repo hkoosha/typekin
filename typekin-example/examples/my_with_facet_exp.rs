@@ -3119,6 +3119,57 @@ mod share {
             }
             #[must_use]
             #[inline(always)]
+            pub const fn min(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).min(Self::raw(that));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_min(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).min(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn max(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).max(Self::raw(that));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
+            pub const fn checked_max(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).max(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[must_use]
+            #[inline(always)]
+            #[track_caller]
+            pub const fn clamp(
+                self,
+                min: Self,
+                max: Self,
+            ) -> Self {
+                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
+                return Self(it);
+            }
+            #[must_use]
+            #[inline(always)]
             pub const fn classify(self) -> core::num::FpCategory {
                 return Self::raw(self).classify();
             }
@@ -3670,40 +3721,6 @@ mod share {
                 return f.debug_tuple("Share").field(&self.0).finish();
             }
         }
-        impl core::hash::Hash for Share {
-            #[inline(always)]
-            fn hash<H>(
-                &self,
-                state: &mut H,
-            ) where
-                H: core::hash::Hasher,
-            {
-                return core::hash::Hash::hash(
-                    &(self.0 + 0.0).to_bits(),
-                    state,
-                );
-            }
-        }
-        impl Eq for Share {}
-        impl Ord for Share {
-            #[inline(always)]
-            fn cmp(
-                &self,
-                that: &Self,
-            ) -> core::cmp::Ordering {
-                let lhs = Self::raw(*self);
-                let rhs = Self::raw(*that);
-                return if lhs < rhs {
-                    core::cmp::Ordering::Less
-                }
-                else if lhs > rhs {
-                    core::cmp::Ordering::Greater
-                }
-                else {
-                    core::cmp::Ordering::Equal
-                };
-            }
-        }
         impl<T: MathRhs<Self>> core::ops::Add<T> for Share {
             type Output = Self;
             #[inline(always)]
@@ -4091,6 +4108,54 @@ mod share {
                     Some(value) => ShareItems::make(value),
                     None => None,
                 };
+            }
+        }
+        impl typekin::facet::CoreFloatUnordered for Share {
+            #[inline(always)]
+            fn min(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).min(Self::raw(that));
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_min(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).min(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            fn max(
+                self,
+                that: Self,
+            ) -> Self {
+                let it = Self::raw(self).max(Self::raw(that));
+                return Self(it);
+            }
+            #[inline(always)]
+            fn checked_max(
+                self,
+                that: Self,
+            ) -> Option<Self> {
+                return match Some(Self::raw(self).max(Self::raw(that))) {
+                    Some(value) => ShareItems::make(value),
+                    None => None,
+                };
+            }
+            #[inline(always)]
+            #[track_caller]
+            fn clamp(
+                self,
+                min: Self,
+                max: Self,
+            ) -> Self {
+                let it = Self::raw(self).clamp(Self::raw(min), Self::raw(max));
+                return Self(it);
             }
         }
         impl typekin::facet::TypekinCore for Share {

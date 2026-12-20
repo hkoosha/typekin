@@ -1,6 +1,6 @@
-//! NaN-free floats. `eq`, `lt`, `neg`, `abs`, and hashing without zero read
-//! their operands through references: by value their bodies are `my_f64`'s,
-//! and identical probes of different cases merge in the batched build.
+//! NaN-free floats. `eq`, `lt`, `neg`, `abs`, and hashing read their
+//! operands through references: by value their bodies are `my_f64`'s, and
+//! identical probes of different cases merge in the batched build.
 
 use core::cmp::Ordering;
 use core::hash::{
@@ -8,11 +8,11 @@ use core::hash::{
     Hasher,
 };
 
-/// Both zeros are valid: hashing canonicalizes `-0.0`.
-#[typekin::float(domain = 0.0..=1.0)]
+/// Normalized: validation as for `0.0..=1.0`, and `-0.0` stored as `+0.0`.
+#[typekin::normalized_float(domain = 0.0..=1.0)]
 pub struct MyUnit(f64);
 
-/// No zero is valid: hashing uses the bits directly.
+/// No zero is valid: `Eq` and `Hash` without normalizing.
 #[typekin::float(domain = 1.0..)]
 pub struct MyAtLeastOne(f64);
 
@@ -48,7 +48,7 @@ impl Hasher for LastWord {
 #[inline(never)]
 pub extern "C" fn raw_try_make_unit(value: f64) -> Result<f64, f64> {
     return if (0.0..=1.0).contains(&value) {
-        Ok(value)
+        Ok(value + 0.0)
     }
     else {
         Err(value)
@@ -196,22 +196,6 @@ pub extern "C" fn wrapped_clamp_unit(
 
 #[unsafe(no_mangle)]
 #[inline(never)]
-pub extern "C" fn raw_hash_unit(value: f64) -> u64 {
-    let mut hasher = LastWord(0);
-    (value + 0.0).to_bits().hash(&mut hasher);
-    return hasher.finish();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
-pub extern "C" fn wrapped_hash_unit(value: MyUnit) -> u64 {
-    let mut hasher = LastWord(0);
-    value.hash(&mut hasher);
-    return hasher.finish();
-}
-
-#[unsafe(no_mangle)]
-#[inline(never)]
 pub extern "C" fn raw_hash_at_least_one(value: &f64) -> u64 {
     let mut hasher = LastWord(0);
     value.to_bits().hash(&mut hasher);
@@ -277,16 +261,15 @@ pub extern "C" fn wrapped_is_finite_unit(value: MyUnit) -> bool {
 }
 
 pub fn main() {
+    // A wrapper never holds `-0.0`; `try_make` below normalizes it.
     let values = [
         0.0,
-        -0.0,
         0.25,
         0.5,
         1.0,
     ];
     for lhs in values {
         let lhs_w = MyUnit::try_make(lhs).unwrap();
-        assert_eq!(wrapped_hash_unit(lhs_w), raw_hash_unit(lhs), "{lhs}");
         for rhs in values {
             let rhs_w = MyUnit::try_make(rhs).unwrap();
             assert_eq!(

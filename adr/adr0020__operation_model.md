@@ -4,73 +4,69 @@
 
 ## Context
 
-An operator can accept the wrapper, its primitive and several friend types. Operator syntax, checked methods and
-assignments must agree on operands and results. The generated implementations must also permit caller-defined operations
-on other operand types, including operations that produce a different unit.
+Subtracting two positions gives a displacement. Subtracting a displacement from a position gives another position. Both
+expressions use `Sub` on the same left-hand type, but their results have different invariants. A generated
+implementation for the first expression can prevent the author from defining the second if it claims too many right-hand
+types.
 
 ## Decision
 
-### One policy per declaration
+### Which subtraction belongs to the declaration?
 
-Separate the operation, its operands, raw computation, result construction and public form. Resolve the arithmetic and
-output policy once for the wrapper. Apply them to every generated operand of each selected operator. Arithmetic and
-bitwise operations admit the enabled same-type operands and the corresponding `Math` or `Bit` friends (ADR 0024). Shifts
-take a `u32` count, as primitive checked shifts do. A capability cannot create an operator excluded by the overlays (ADR
-0014).
+The type author can express the common rule for positions once: subtracting two of them produces a displacement. Making
+offsets another operand of that rule would assign the wrong output to `position - offset`. The latter is a different
+operation, even though Rust spells both with `-`. It belongs in the author's own implementation.
 
-An operation can fail to produce a number, produce a number that fails validation, or panic during computation. The
-public form determines how failures are reported (ADR 0021). A `Self` result follows the construction rules for
-validation and storage. A proof applies only to the operands and computation it covers (ADR 0005), regardless of
-implementation sharing or expansion mode. For example, a proof for two wrappers does not cover an unrestricted primitive
-operand.
+A declaration chooses one arithmetic and output policy for its generated operators. Each enabled operator has a set of
+admitted operands. For binary arithmetic and bitwise operations, same-type permissions and friend capabilities determine
+that set (ADR 0024); they do not select different computations or outputs. A proof of validity is narrower: a result
+guaranteed valid for two wrappers need not be valid for a wrapper and an unrestricted primitive.
 
-`Self` is the default output. `produce = P` returns the raw result when `P` is the wrapper's own primitive.
-`produce = convert(_) -> T` instead calls `convert` once with the raw result. Neither first constructs a `Self`: only
-the target decides whether the result belongs to it. For positions in `0..144` stored as `i32`, `10 - 50` is a valid
-displacement of −40 even though it is not a position. If arithmetic produces no result, there is nothing to convert.
-Changing the output does not widen the computation.
+### When the output becomes a value
 
-Generate assignment beside a binary operator only for its admitted operands, with the same constness and a `Self`
-result. Assignment applies that operator and replaces the left value. `without = assign` removes the whole family. An
-explicit request requires an eligible operator and cannot coexist with `checked` (ADR 0008). A caller-written operator
-never implicitly grants an assignment.
+Arithmetic takes place in the left wrapper's primitive. The output policy applies **after** that calculation. The
+default result is a valid `Self`. Alternatively, `produce` returns the primitive result or passes it once to a
+conversion, without first treating it as `Self`. For positions in `0..144` over `i32`, `10 - 50` yields a displacement
+of −40, not an invalid position. A failed calculation supplies nothing to convert. Assignment replaces the left value
+with the corresponding operator result, so it exists only for an enabled operator returning `Self` directly.
 
-### Coherence with caller-defined implementations
+This is also why assignment cannot merely reuse any result that could be converted back. Turning a displacement into a
+position would require an origin; silently choosing one would give `-=` a meaning that the corresponding subtraction
+does not have.
 
-Keep the standard operator impls in the wrapper's crate. Inline dispatch uses concrete impls per right-hand type. Facet
-dispatch uses one **covered** impl per binary arithmetic or bitwise operator and likewise for its assignment. A local
-eligibility bound admits only the selected operands and implies their dispatch. A shared capability alone does not
-establish eligibility. Comparisons with `Rel` friends, shifts and unary operators remain concrete.
+### Leaving the second implementation possible
 
-Key eligibility by the complete wrapper. For `W<D>` and `Other<D>`, a downstream crate can own `D` without owning either
-enclosing type. Ownership of `D` alone does not permit adding the eligibility relation between those types. This allows
-a caller to add `Sub<Other<D>> for W<D>` beside the generated impl. Trait visibility alone cannot establish coherence.
+A blanket operator for every type satisfying a capability bound looks selective enough. Rust, however, has to rule out
+overlap not just for today's implementations but also for implementations another crate is entitled to add. If the bound
+mentions only the direction `D`, a crate defining a direction of its own can acquire that right without owning either
+operand. Making the name of the bound hard to reach does not change coherence.
 
-## Evidence
+The wrapper's crate owns operator eligibility. Inline implementations name each operand. Shared implementations can
+cover a set of operands with one local bound keyed by the **complete wrapper**, not just a marker parameter. For
+`Position<D>` and `Offset<D>`, a downstream crate owning only `D` cannot establish eligibility between the two wrappers.
+This leaves `Sub<Offset<D>>` available to the author of `Position<D>` even when subtraction between positions uses
+shared dispatch. A shared capability alone does not grant operator syntax.
 
-Compiler probes admit `Sub<Other<D>>` but reject a competing open `Sub<E>` for `E: Extra` beside a covered impl, even on
-a non-generic wrapper. Concrete inline impls admit such a family when the generated operands do not satisfy its bounds.
-The tradeoff is expansion size: for an ordinary `u32` wrapper with two operands, covering binary operators and
-assignments reduces the number of standard operator impls from 37 to 21. Adding friends does not multiply those covered
-impls.
+The distinction is between a concrete family such as `Offset<D>` and an open parameter such as `E: Extra`. A type may
+satisfy both the shared bound and `Extra`. Compiler comparisons found that the open implementation could coexist with
+concrete operators but conflicted with the covered implementation. Sharing consequently leaves room for specific
+additional operands, not for arbitrary intersecting families.
 
 ## Rejected alternatives
 
-- **Blanket operators or comparisons over a capability or bare marker.** A downstream owner of the marker can make an
-  impl overlap. Separate blanket impls for sets of capabilities also overlap if they share an operator. A public
-  dispatch extension trait would expose machinery without solving coherence.
-- **Per-operand overlays or `produce` settings.** A second configuration system needs conflict rules but still computes
-  in the left primitive. With `Current(u16)` and `Voltage(u16)`, `300 * 300` overflows before any output conversion can
-  recover 90000. A Rust impl can widen both operands before multiplying and then construct `Power` through its own
-  validated API.
-- **Validate as `Self` before conversion or default points to primitive output.** The former rejects legitimate
-  differences; the latter cannot fix an unsigned subtraction that underflows.
-- **Independent assignment switches.** They admit updates with no corresponding operation. A single opt-out still lets a
-  type support rebuilding values but not updating them in place.
+- **Blanket operators or comparisons over capabilities or bare markers.** A downstream marker owner could make
+  implementations overlap. Capability sets can also intersect. A public dispatch trait would expose the mechanism
+  without resolving the overlap.
+- **Per-operand overlays or output conversions.** With current and voltage represented as `u16`, `300 * 300` overflows
+  before conversion to a wider power type. A separate Rust implementation can widen both inputs first.
+- **Validation as `Self` before conversion.** This rejects legitimate displacements. A primitive output by default for
+  points would still not prevent unsigned subtraction from underflowing.
+- **Independent assignment switches.** These allow an update with no corresponding calculation. A single opt-out
+  suffices to exclude in-place updates.
 
 ## Consequences
 
-Use a hand-written impl for an unclaimed operand that needs different arithmetic or an output of its own, such as
-`point + offset -> point` beside generated `point - point -> offset`. The caller owns its checked form and validation.
-For open operand families that conflict with facet dispatch, `without = external` selects concrete inline impls (ADR
-0041).
+Adding friends does not multiply the shared standard operator implementations. The cost is a coherence restriction: a
+concrete unclaimed operand can coexist with the shared bound, but an open family such as `Sub<E> where E: Extra` can
+overlap it. Concrete inline implementations leave room for such a family when their operands lie outside it. The author
+of a separate operation also owns its validation and any assignment or checked form.

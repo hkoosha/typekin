@@ -4,60 +4,53 @@
 
 ## Context
 
-A sequence number wraps but has no linear order. A position on that sequence can be subtracted from another position but
-not added to it. Naming every such combination separately would multiply both macros and rules for how their options
-interact.
+A sequence number wraps. A position on that sequence can be subtracted from another position but not added to it.
+Subtraction still has to wrap. A single choice between a circular number and a point cannot express both requirements.
 
 ## Decision
 
-Resolve `overlay = [a, b]` from left to right over the family's defaults. For each setting independently, an overlay can
-set a value, turn a feature on or off, or leave the lower layer alone. The last explicit choice for that setting wins.
-An overlay's optional body, as in `overlay = limit { with = try_into }`, adjusts its own layer. The declaration's `with`
-and `without` apply last, regardless of where they appear in the attribute.
+### A layer can have no opinion
 
-Each layer can affect three aspects of the declaration:
+The position needs one decision from each role. Taking the entire configuration of the last role would lose wrapping.
+Taking the intersection of permitted operations would keep every earlier prohibition forever, even when a later role
+explicitly asks for an operation back. The useful unit of composition is a single setting with three possibilities:
+enable, disable or inherit.
 
-- **Arithmetic.** `int` uses primitive arithmetic, `wrapping` wraps but retains linear order, and `sequential` checks
-  overflow on every addition, subtraction and negation. Circular arithmetic wraps without linear order (ADR 0015).
-  Saturation stops at the domain bounds (ADR 0016). Arithmetic does not dictate storage.
-- **Available operations.** Overlays alone select operators, mapping, counter operations, clamping constructors and
-  range iteration. A role can restrict the surface without choosing arithmetic. A `point` restricts addition, a `limit`
-  is for comparison rather than calculation, and a `nominal` identifier needs identity rather than magnitude. The
-  primitive's implicit arithmetic, bitwise and comparison capabilities are also a layer setting. A declared friend can
-  add operands only to enabled operators (ADR 0024). Trait and method groups remain adjustable under ADR 0022.
-- **Failure reporting.** `checked` selects reporting independently of arithmetic (ADR 0008). For example, `sequential`
-  requires overflow detection but does not by itself require a `Result`.
+For example, `[circular, point]` retains wrapping subtraction and circular precedence but excludes addition. The point
+layer rules out sums of positions; it says nothing about how subtraction computes. In `[point, circular]` the circular
+layer explicitly restores addition. Similarly, a nominal identifier can suppress formatting and ordering, and a later
+integer layer can restore ordering without restoring every formatting choice.
 
-The `step` modifier requests range iteration without selecting arithmetic (ADR 0019).
+Each setting starts with the family default. An adjustment inside an overlay belongs to that layer and can be superseded
+with it. A declaration-wide adjustment expresses a choice about the final type, so it takes precedence over the list.
+Only overlays choose the operators and role-specific operations. A friend supplies an operand, not permission to add
+positions (ADR 0024). Likewise, `checked` changes how failure is reported without choosing how to compute (ADR 0008).
 
-For example, `[circular, point]` keeps wrapping subtraction and `precedes` but drops addition and negation.
-`[point, circular]` restores circular addition and negation. `[nominal, int]` restores operators and ordering but not
-the conversions and formatting that `int` leaves alone.
+### Conflicts concern the resulting type
 
-A `counter` selects checked arithmetic and replaces general arithmetic with unit steps. `FIRST` must be the known least
-accepted value at each pointer width. `next` always checks addition of one, even beside another arithmetic overlay, then
-requires an accepted result. It never skips a hole. On failure, `saturating_next` returns the original value and
-`checked_next` returns `None`. `[counter, sequential]` combines these operations with sequential arithmetic. Validation
-of a successful increment is redundant when the accepted interval reaches the primitive maximum: every value above a
-valid starting point up to that maximum is also valid (ADR 0005).
+Consider a counter. It starts at the least accepted value and advances by exactly one. A hole stops the count: jumping
+over it would make a successful step indistinguishable from several increments. Exhaustion must also be distinguishable
+from returning to the start.
 
-Reject duplicate overlays. Check incompatibilities on the resolved type, pointing to the later conflicting choice.
-Circular values cannot support linear ordering, a counter or `Step`. They retain representation conversions: writing a
-sequence number to the wire does not impose an order.
+This explains why the counter API cannot coexist with circular arithmetic, but need not exclude every role that changes
+addition. `[counter, sequential]` keeps unit increments and restores ordinary sequential arithmetic. An intermediate
+setting that a later layer replaces cannot cause a contradiction in the final type. Compatibility therefore depends on
+the resolved choices, not just the names present in the list.
 
 ## Rejected alternatives
 
-- **Pick one profile or replace the whole profile at each layer.** A point would lose the arithmetic of the space it
-  belongs to. Conversely, presets that can only remove operators make it impossible to restore a coherent set.
-- **Expose individual operator switches.** Each role would need separate rules to prevent contradictory requests such as
-  restoring arbitrary addition on a counter.
-- **Treat an empty list as `int`.** Inheriting defaults is different from actively selecting integer behavior. A nested
-  bitflag value accepts family defaults, not an explicit arithmetic overlay.
-- **A separate entry point for each modifier or combination.** Reporting and iteration compose with other roles; neither
-  needs a parallel family of macros.
+- **One profile per combination, or wholesale profile replacement.** The former needs a separate name for each
+  combination; the latter loses the arithmetic of the space a point belongs to.
+- **Removal-only layers.** A later role could not restore the operations that define it.
+- **Individual operator switches.** A request for arbitrary addition on a counter would need rules separate from those
+  for composing numeric roles.
+- **An implicit `int` layer.** Inheriting family defaults would count as selecting arithmetic even on an embedded
+  bitflag value that admits no explicit overlay.
+- **Separate entry points for modifiers.** Reporting and range iteration would each require variants of unrelated roles,
+  including combinations of those modifiers.
 
 ## Consequences
 
-Order matters only for shared settings. A fixed-overlay macro such as `#[typekin::counter]` names one choice and rejects
-a second `overlay`. Use the family macro for combinations, such as `integral(overlay = [counter, checked])`. A `point`
-takes its numeric family from the field, so the same role also applies to floating-point positions.
+Order matters only where layers make competing choices. A later role need not restore everything an earlier one removed:
+`[nominal, int]` restores operators and ordering but leaves the restrictions on conversions and formatting in place. A
+role name alone therefore does not describe the resulting type.

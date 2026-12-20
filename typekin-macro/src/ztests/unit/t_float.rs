@@ -1055,7 +1055,7 @@ mod tests {
             error.contains("eq requires a NaN-free float type"),
             "{error}"
         );
-        assert!(error.contains("write (domain) & !is_nan"), "{error}");
+        assert!(error.contains("use normalized_float"), "{error}");
     }
 
     #[test]
@@ -1067,7 +1067,7 @@ mod tests {
             error.contains("ord requires a NaN-free float type"),
             "{error}"
         );
-        assert!(error.contains("such as !is_nan"), "{error}");
+        assert!(error.contains("use normalized_float"), "{error}");
     }
 
     #[test]
@@ -1076,6 +1076,29 @@ mod tests {
         let error = config_error(input);
 
         assert!(error.contains("hash requires a NaN-free"), "{error}");
+    }
+
+    #[test]
+    fn eq_on_float_admitting_both_zeros_is_rejected() {
+        let input = "domain = 0.0..=1.0, with = eq";
+        let source = "struct Unit(f64);";
+        let error = item_error(input, source);
+
+        assert!(error.contains("admits at most one zero"), "{error}");
+    }
+
+    #[test]
+    fn normalized_float_rejects_a_domain_admitting_one_zero() {
+        use syn::parse::Parser as _;
+
+        let input = "domain = is_sign_positive";
+        let config = Cfg::parse_normalized_float.parse_str(input);
+        assert!(config.is_ok());
+        let item = syn::parse_quote! { struct Positive(f64); };
+        let result = ekran(Box::new(config.unwrap()), item);
+
+        let error = result.unwrap_err().to_string();
+        assert!(error.contains("admits +0.0 and not -0.0"), "{error}");
     }
 
     // -------------------------------------------------------------------------
@@ -1573,7 +1596,7 @@ mod tests {
 
     #[test]
     fn ord_requires_a_private_value_field() {
-        let input = "domain = !is_nan, with = ord";
+        let input = "domain = 1.0..=10.0, with = ord";
         let source = "pub struct Ordered(pub f64);";
         let error = item_error(input, source);
 
@@ -1581,8 +1604,32 @@ mod tests {
     }
 
     #[test]
+    fn total_float_rejects_primitive_left() {
+        use syn::parse::Parser as _;
+
+        let input = "with = primitive_left";
+        let result = Cfg::parse_total_float.parse_str(input);
+
+        assert!(result.unwrap_err().to_string().contains("primitive_left"));
+    }
+
+    #[test]
+    fn total_float_rejects_raw_float_relations() {
+        use syn::parse::Parser as _;
+
+        let input = "friend = _(f32) -> Rel";
+        let config = Cfg::parse_total_float.parse_str(input);
+        assert!(config.is_ok());
+        let item = syn::parse_quote! { struct Key(f64); };
+        let result = ekran(Box::new(config.unwrap()), item);
+
+        let error = result.unwrap_err().to_string();
+        assert!(error.contains("primitive equality"), "{error}");
+    }
+
+    #[test]
     fn ord_compares_without_unwrapping() {
-        let input = "domain = !is_nan";
+        let input = "domain = 1.0..";
         let expansion = expansion_of(input, F::F064);
 
         assert!(

@@ -4,45 +4,57 @@
 
 ## Context
 
-An editable buffer, a shared label and a protocol name fixed in the source have different costs and lifetimes. A uniform
-interface could require implicit copies, borrows beyond the owner's lifetime or allocation in constant contexts.
+A protocol name embedded in a program can live for the entire program without an allocation. A name read from a request
+cannot borrow the request buffer for that long. Treating both as interchangeable strings would hide either an allocation
+or a lifetime requirement.
 
 ## Decision
 
-The field type selects the owner and therefore the capabilities of a text wrapper. Validation and string semantics stay
-the same (ADR 0030).
+### A common view does not imply a common owner
 
-- `String` owns a growable buffer. Only this owner exposes capacity, consuming edits and conversion into its byte
-  vector.
-- `Box<str>` owns a fixed slice without spare capacity. `Arc<str>` shares the allocation across clones. Neither offers
-  edits, even when an individual value happens to be uniquely owned.
-- `&'static str` borrows for the life of the program. The wrapper is `Copy`, and `raw()` returns the static slice rather
-  than borrowing from the wrapper as it does for owned text.
+A protocol name is a useful example precisely because all four representations compare the same way. Their differences
+appear when the caller clones the name, retains it beyond a request, or tries to edit it. Hiding those differences
+behind a single string-like API would make an apparently cheap operation depend on where this particular value came
+from.
 
-The owned forms can copy a short-lived slice or take a `String`. `FromStr` is optional independently of these
-conversions. All owners serialize as strings, but only owned text can deserialize arbitrary input. Reject explicit
-requests for capabilities the owner cannot provide. Use `alloc` rather than `std` paths with `std = false`.
+The field type fixes ownership for the whole wrapper type. All owners expose the same spelling as `str` (ADR 0030), but
+the wrapper offers only operations its owner can support without changing ownership implicitly.
 
-A `Make` callback returns the target owner. Between typekin texts, move a matching owner and otherwise convert, copying
-the bytes if necessary. An owned source can never supply a static borrow. The target checks the owner tag in the
-source's `TextKin::DOMAIN` at compile time, since the source field need not be visible at expansion.
+A growable buffer can reuse spare capacity. A fixed slice need not carry that capacity, and copying a shared handle need
+not duplicate its bytes. Supporting a growable edit on a shared slice would require deciding when to detach it and who
+pays for a new buffer. Even a unique allocation does not turn a fixed slice into a growable owner.
 
-The selected compiler baseline must support the operations required by the owner (ADR 0010). A constant read requires a
-constant borrow. Fallible construction must also dispose of a rejected owner. A static slice needs no destructor; an
-owned buffer can require compiler support for constant destruction. A constant empty value requires an owner that can
-represent it without runtime allocation.
+Only `String` has a growable buffer for consuming edits. A `Box<str>` owns a fixed slice and an `Arc<str>` shares one.
+Neither supports edits, even under unique ownership. All three can acquire text from a short-lived input. A
+`&'static str` wrapper instead copies a reference and can return it independently of the wrapper's lifetime. An owned
+string cannot supply that reference.
+
+### Why ownership matters to a validator
+
+A request containing exactly `"tcp"` can satisfy every membership check on a protocol name. None of those checks
+lengthens the lifetime of the request. This is why a static name can be serialized as easily as any other name but
+cannot generally be obtained by deserializing a request. The same issue arises in conversions where the source type,
+rather than a borrowed slice, hides the lifetime of its contents.
+
+The owner is part of the published text domain (ADR 0026). A conversion between wrappers can therefore rule out an
+impossible lifetime at compile time even across a private field. It moves a matching owner and otherwise converts the
+storage, copying bytes when necessary.
+
+This is a proof about availability of the storage, separate from a proof about its contents. Once the storage conversion
+is possible, moving a string or copying it into another owner preserves the spelling, so facts about length and
+characters remain useful (ADR 0025).
 
 ## Rejected alternatives
 
-- `Cow<'static, str>` makes the cost of ownership depend on the value and requires distinguishing two cases on reads. A
-  separate lifetime parameter for `&'a str` would also make the wrapper and its conversions generic.
-- Leaking owned inputs to obtain a static slice turns ordinary conversion into permanent allocation.
-- Requiring Serde's reference-counting support for `Arc<str>` adds a dependency feature without preserving sharing in
-  the string representation.
-- A numeric owner constant on each wrapper requires a separate agreement about tag numbering. A shared typed tag makes
-  that agreement part of the domain type (ADR 0026).
+- `Cow<'static, str>` would make ownership and its costs depend on the individual value.
+- A general `&'a str` would carry a lifetime parameter through the wrapper and its conversions.
+- Leaking owned input for a static borrow would turn ordinary conversion into permanent allocation.
+- Serde's reference-counting support for `Arc<str>` would add a dependency feature without preserving sharing on the
+  wire.
+- Per-wrapper numeric owner tags would require an agreement on numbering outside the shared domain type.
 
 ## Consequences
 
-Changing the field type changes the public API, not just the layout. In particular, moving from a static slice to an
-owned string can preserve compile-time literal validation without preserving constant construction (ADR 0034).
+Changing the field type changes the public API. It can also change which operations are constant at a given compiler
+baseline (ADR 0010). Reading a string needs only a borrow; fallible construction also has to dispose of the owner on
+rejection. Even a compile-time check of a literal does not supply an allocation for its bytes (ADR 0034).

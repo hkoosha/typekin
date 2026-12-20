@@ -3,6 +3,10 @@
 #[typekin::float(konst = none, without = core_float, with = human_readable)]
 pub struct Meters(f64);
 
+// `total_cmp` makes every bit pattern usable as a key.
+#[typekin::total_float]
+pub struct Key(f64);
+
 impl Meters {
     /// `0.0` for either zero, unlike `f64::signum`.
     pub fn signum(self) -> Self {
@@ -25,6 +29,10 @@ fn main() {
     // NaN-able: no `Eq`, `Ord`, or `Hash`.
     let nan = Meters::make(f64::NAN);
     assert_eq!(nan.partial_cmp(&width), None);
+
+    let key = Key::make(nan.raw());
+    assert_eq!(key.cmp(&key), std::cmp::Ordering::Equal);
+    assert!(Key::make(-0.0) < Key::make(0.0));
 
     // Checked conversions reject rounding, NaN, and out-of-range values.
     assert_eq!(height.try_into_u8(), Ok(4));

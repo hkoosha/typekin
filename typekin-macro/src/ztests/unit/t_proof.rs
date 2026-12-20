@@ -464,6 +464,32 @@ mod tests {
     }
 
     #[test]
+    fn checked_success_does_not_prove_wrapping_addition() {
+        let input = "overlay = sequential, domain = mul(3),
+            with = core_wrapping, prove = [add, wrapping_add]";
+        let expansion = expansion_of(input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+
+        let error = expansion.unwrap_err().to_string();
+        assert!(
+            error.contains("`Percent::wrapping_add` is not closed"),
+            "{error}"
+        );
+        assert!(error.contains("outside `mul(3)`"), "{error}");
+    }
+
+    #[test]
+    fn same_type_success_does_not_prove_raw_addition() {
+        let input = "domain = mul(4), prove = [add, add(u8)]";
+        let expansion = expansion_of(input, N::U008);
+        assert!(expansion.is_err(), "{input}");
+
+        let error = expansion.unwrap_err().to_string();
+        assert!(error.contains("`Percent + u8` is not closed"), "{error}");
+        assert!(error.contains("0 + 1 = 1"), "{error}");
+    }
+
+    #[test]
     fn prove_names_a_raw_identifier_type_without_its_prefix() {
         let input = "domain = ..=100, prove = add";
         let expansion = expansion_named("r#Type", input, N::U008);

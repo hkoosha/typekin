@@ -15,9 +15,9 @@ mod unit {
         not(any(target_arch = "aarch64", target_arch = "arm")),
         derive(::core::cmp::PartialOrd)
     )]
-    #[doc = " Every range rejects NaN, so `Unit` is totally ordered: `Eq`, `Ord`, and"]
-    #[doc = " `Hash` are generated. Queries the domain decides, such as `is_nan` and"]
-    #[doc = " `is_finite`, return constants."]
+    #[doc = " `normalized_float` rejects NaN and stores `-0.0` as `+0.0`, so `Unit` is"]
+    #[doc = " totally ordered: `Eq`, `Ord`, and `Hash` are generated. Queries the"]
+    #[doc = " domain decides, such as `is_nan` and `is_finite`, return constants."]
     #[doc = "\n\ndomain = `0.0..=1.0`, storage = `f64`"]
     pub struct Unit(f64);
 
@@ -175,7 +175,7 @@ mod unit {
             #[inline(always)]
             pub const fn abs(self) -> Self {
                 let it = Self::raw(self).abs();
-                return Self(it);
+                return Self(it + 0.0);
             }
             #[must_use]
             #[inline(always)]
@@ -559,12 +559,12 @@ mod unit {
                 if cfg!(debug_assertions) && !UnitItems::is_valid(raw) {
                     core::panic!("Unit: value not in 0.0..=1.0")
                 }
-                return Self(raw);
+                return Self(raw + 0.0);
             }
             #[inline(always)]
             pub const fn try_make(it: f64) -> Result<Self, f64> {
                 return if it >= 0.0 && it <= 1.0 {
-                    Ok(Self(it))
+                    Ok(Self(it + 0.0))
                 }
                 else {
                     Err(it)
@@ -582,7 +582,7 @@ mod unit {
             #[track_caller]
             pub(self) fn or_panic(it: f64) -> Unit {
                 return if it >= 0.0 && it <= 1.0 {
-                    Unit(it)
+                    Unit(it + 0.0)
                 }
                 else {
                     core::panic!("Unit: value not in 0.0..=1.0")
@@ -593,7 +593,7 @@ mod unit {
             #[track_caller]
             pub(self) const fn result_or_panic(value: f64) -> Unit {
                 return if value >= 0.0 && value <= 1.0 {
-                    Unit(value)
+                    Unit(value + 0.0)
                 }
                 else {
                     core::panic!("Unit: operation result not in 0.0..=1.0")
@@ -603,7 +603,7 @@ mod unit {
             #[inline(always)]
             pub(self) const fn make(value: f64) -> Option<Unit> {
                 return if value >= 0.0 && value <= 1.0 {
-                    Some(Unit(value))
+                    Some(Unit(value + 0.0))
                 }
                 else {
                     None
@@ -622,7 +622,7 @@ mod unit {
                     true,
                     true,
                 ))
-                .with_extremes(Self(0.0), Self(1.0), "0.0..=1.0")
+                .with_extremes(Self(0.0 + 0.0), Self(1.0 + 0.0), "0.0..=1.0")
                 .with_declaration(12426357073713091400u64);
                 unsafe { domain.vouched() }
             };
@@ -645,7 +645,7 @@ mod unit {
                     }
                 };
                 return if value >= 0.0 && value <= 1.0 {
-                    Ok(Self(value))
+                    Ok(Self(value + 0.0))
                 }
                 else {
                     Err(())
@@ -766,10 +766,7 @@ mod unit {
             ) where
                 H: core::hash::Hasher,
             {
-                return core::hash::Hash::hash(
-                    &(self.0 + 0.0).to_bits(),
-                    state,
-                );
+                return core::hash::Hash::hash(&self.0.to_bits(), state);
             }
         }
         impl Eq for Unit {}
@@ -1151,7 +1148,7 @@ mod unit {
             #[inline(always)]
             fn try_construct(it: f64) -> Result<Self, f64> {
                 return if it >= 0.0 && it <= 1.0 {
-                    Ok(Self(it))
+                    Ok(Self(it + 0.0))
                 }
                 else {
                     Err(it)
@@ -1181,7 +1178,7 @@ mod unit {
             #[inline(always)]
             fn abs(self) -> Self {
                 let it = Self::raw(self).abs();
-                return Self(it);
+                return Self(it + 0.0);
             }
             #[inline(always)]
             fn checked_abs(self) -> Option<Self> {
@@ -1255,8 +1252,8 @@ fn main() {
     .collect::<BTreeSet<_>>();
     assert_eq!(set.len(), 2);
 
-    // `-0.0 == 0.0`, and both hash alike.
-    assert_eq!(Unit::try_make(-0.0).unwrap(), Unit::try_make(0.0).unwrap());
+    // `-0.0` is stored as `+0.0`: equal values have equal bits.
+    assert!(Unit::try_make(-0.0).unwrap().raw().is_sign_positive());
 
     // The domain as constants: its smallest and largest valid values.
     assert_eq!(Unit::DOMAIN.min().unwrap().raw(), 0.0);

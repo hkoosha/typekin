@@ -124,7 +124,7 @@ pub fn parse_meters(value: &str) -> Result<Meters, ()> {
 pub(crate) const VALIDATED_FLOAT: Case = Case {
     name: "validated_float_compiles_for_a_no_std_consumer",
     source: r#"
-#[typekin::float(domain = 0.0..=core::f64::consts::TAU)]
+#[typekin::normalized_float(domain = 0.0..=core::f64::consts::TAU)]
 pub struct Angle(f64);
 
 pub fn build_angle(value: f64) -> Result<Angle, f64> {

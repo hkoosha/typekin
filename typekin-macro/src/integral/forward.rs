@@ -135,7 +135,9 @@ impl Maker {
     fn core_konst(&self) -> bool {
         let family = match self.ctx.cfg.kind {
             Kind::Int => Konsts::CoreInt,
-            Kind::Float => Konsts::CoreFloat,
+            Kind::Float | Kind::TotalFloat | Kind::NormalizedFloat => {
+                Konsts::CoreFloat
+            }
         };
         return self.ctx.cfg.konst_for(&[
             family,

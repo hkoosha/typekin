@@ -9,6 +9,9 @@ sources:
 
 - Preserve the optimized assembly comparison for changes that claim facet erasure. The full `e2e` test set includes
   optimized comparisons and unoptimized negative controls; compilation or `#[inline]` alone is not proof.
+- Match the reference's signature and required checks to the wrapper's contract. Compare safe output separately
+  from output relying on storage assumptions. Cover the default mode and any distinct inline or nightly paths on
+  the affected targets. Strip ambient flags; compare symbols under the same compiler and build settings.
 
 ## Batching and isolation
 
@@ -31,7 +34,9 @@ sources:
 
 ## Comparisons and exceptions
 
-Opt-levels 1, 2, 3, and s must match the raw code and level 0 must differ; below level 2 checked float
+Opt-levels 1, 2, 3, and s must match the raw code. At level 0 require a difference in each fixture, not for every
+pair: even unoptimized code can inline a trivial wrapper. Add a control for a check that must survive optimization
+or a compiler limitation when that distinction matters. Below level 2 checked float
 conversions compare against the same check behind one `#[inline(always)]` layer, which changes instruction selection by
 itself, and a packed record's `make`, whose values-struct argument schedules the same instructions differently from
 plain arguments, compares instruction counts (`assert_not_longer`). Opt-level z has its own `opt_level_z` modules: size

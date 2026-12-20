@@ -4,48 +4,60 @@
 
 ## Context
 
-A wrapper can have a different storage type, public value and display form. Serializing its storage would make a layout
-choice part of the wire format. Deriving deserialization on that storage could also admit a value that the wrapper's
-constructor rejects.
+A numeric wrapper can store a different integer from the one it exposes. Serializing its field would make a storage
+optimization a wire-format change. Deserializing directly into that field could also admit a value the constructor
+rejects.
 
 ## Decision
 
-**Declaration-level selection.** Use `with = serde` for a wrapper or packed record. A flag declaration instead chooses
-one `serde` mode for both the enum and the set. The consuming crate supplies a direct `serde` dependency and controls
-conditional compilation at the declaration. Serde's derive feature is unnecessary.
+### What survives a round trip
 
-In either facet mode the consumer also enables `facet_serde` for shared Serde support. Inline declarations need only the
-direct Serde dependency. Enabling a feature does not select types for serialization or change their representation (ADR
-0041).
+Suppose a wrapper stores the complement of a number so that zero can represent an absent value. A field-based serializer
+would send different bytes as soon as the author adopted that storage choice, even though no caller using `raw()` would
+see a change. The stable boundary for serialization is the same logical value a caller observes.
 
-**Wire representation.** Integral and floating-point wrappers use their raw number, independent of storage. A packed
-record uses its canonical integer (ADR 0029), so its fields need no Serde implementations. Text uses a string. Validate
-a borrowed slice before copying it and an incoming `String` before converting it to the selected owner. A `&'static str`
-wrapper supports serialization only: input data does not supply a static lifetime (ADR 0031).
+The declaration selects Serde support and owns the wire representation. Cargo features can supply shared code but do not
+select participating types or encodings. Serialization describes the public value: a number for a numeric wrapper, the
+canonical integer for a packed record (ADR 0029), and the original spelling for text.
 
-For flags, `serde = auto` uses names for human-readable formats and raw bits otherwise. `name` and `value` force those
-respective forms in both directions. The enum requires one declared name or discriminant. The set accepts the retain
-grammar of ADR 0028, such as `Read | Write | 0x8`, or the corresponding integer. Unknown bits survive if the set's
-validation permits them. A root mode and a second Serde request on the nested integral wrapper conflict because both
-would define the set's representation.
+A packed record is not an exception. Its integer, including the agreed bit positions, is the value being exchanged.
+Serializing the temporary collection of fields instead would invent a second layout and require serialization support on
+every field. Conversely, a parsed text denotes the spelling, so replacing it by a canonical rendering of the parsed
+result would lose data (ADR 0033).
 
-**Deserialization.** Validate the decoded primitive using the wrapper's ordinary construction rules. Report rejection
-through Serde's custom error with the context appropriate to the failure (ADR 0007). For example, a parse error can
-explain why text was rejected without reproducing the input. Distinguish an unknown enum variant, malformed set text and
-a well-formed but invalid set. The bits `3` can combine flags `1` and `2` even when the enum rejects `3`.
+### Why flags need an encoding choice
+
+The number 3 is compact in a binary packet. In a configuration file, `Read | Write` says which permissions are being
+granted. Neither is universally preferable, and some protocols specify an integer even in a human-readable format.
+
+A flag declaration chooses one encoding for both the enum and the set, in both directions. `auto` uses names in
+human-readable formats and bits otherwise. A fixed name or integer encoding keeps the same representation across
+formats. The set's text grammar can retain unknown bits (ADR 0028).
+
+Choosing an encoding answers how to recover a candidate, not what that candidate means. A receiver may require a single
+permission, accept combinations, or forbid one particular combination. A format reader cannot distinguish those
+contracts by inspecting the bits.
+
+Deserialization is construction. A value that decodes successfully still has to satisfy the target's rules. For example,
+`3` can denote a set of flags `1` and `2` without denoting any enum variant. Serde errors distinguish an unknown
+variant, malformed set text and a well-formed set rejected by validation.
+
+### Who selects the contract
+
+The consumer owns both the declaration and its format dependencies. Adding a dependency that itself uses Serde is not
+consent to publish a wire format for every local wrapper. This is why making shared serialization code available and
+opting one type into serialization are separate decisions.
 
 ## Rejected alternatives
 
-- **A Cargo feature that grants Serde implementations.** Feature unification would let another dependency choose which
-  types implement the traits. A feature for shared code need not make that decision.
-- **User derives or Serde attributes alongside generated implementations.** They can conflict with the chosen
-  representation or introduce a path around validation.
-- **Independent flags for the three flag encodings.** They invite contradictory choices for one wire format.
-- **Inferring an encoding from a marker or friendship protocol.** A capability says nothing about which conversion, if
-  any, represents the value on the wire.
+- Feature-controlled implementations would let Cargo feature unification select traits for another crate's types.
+- User derives or Serde attributes alongside generated implementations could conflict with the encoding or bypass
+  validation.
+- Independent switches for the flag encodings could select contradictory formats.
+- Inference from a marker or friendship would treat a conversion capability as a choice of wire representation.
 
 ## Consequences
 
-Storage optimizations do not change serialized values. A protocol that must use one flag encoding across formats can
-select it explicitly. `no_std` consumers choose compatible Serde and allocator settings; reading owned text requires
-allocation, and formats control their own buffering.
+Storage changes preserve the wire value. Packed fields need no Serde implementations of their own. Reading owned text
+requires allocation, but rejection can precede a copy. A static slice can be serialized but not deserialized: the input
+need not live for the duration of the program (ADR 0031).

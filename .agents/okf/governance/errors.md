@@ -42,14 +42,19 @@ sources:
   as its payload allows (a float drops `Eq`, a foreign payload drops them all) and never `Hash`, and is declared beside
   the item (outside the lint scope) and re-exported from the hidden module. A path, another type, or a configuration
   that rejects nothing is an error.
+- For text callbacks with reasons (ADR 0007, G4), require the same explicit reason type on all reason-bearing
+  callbacks. Preserve the first failure in validation order, not the rejected text buffer. Even without a named
+  error, Serde reports the reason while ordinary fallible construction returns `Err(())`.
 
 ## Failure channels
 
 - Typekin's validation runs in every build; rustc's own checks stay rustc's: overflow and shifts past the bit width
   follow Cargo's `overflow-checks`, and `/ 0`, `MIN / -1`, and text index errors panic in every build with rustc's or
-  `String`'s message. No key changes who checks (ADR 0009); the `checked` overlay reports every failure as `Err`.
+  `String`'s message. No key disables wrapper validation (ADR 0009). `sequential` detects overflow in every profile;
+  the `checked` overlay reports failures as `Err`. Never infer `overflow-checks` from `debug_assertions`.
 - Names state what happens: `_or_panic` panics, `_make` returns `Option`, `try_make` returns `Result`. `checked_op`
-  (`checked_add`, …) is the fallible form of every operation, as in core, and validates its result. Paths that skip
-  validation carry a warning word (`_proven`, `_within`), never `trusted`.
+  (`checked_add`, …) validates its wrapper result and returns `Option` independently of the `checked` overlay. It
+  preserves wrapping arithmetic but tests the primitive checked result without clamping for a saturating operation.
+  Paths that skip validation carry a warning word (`_proven`, `_within`), never `trusted`.
 
 For rejected attributes see [configuration](configuration.md). Distinguish [checked operations](../domains/overlays.md#checked-results) from ordinary panic paths. Test failures at the [observable layer](testing.md).

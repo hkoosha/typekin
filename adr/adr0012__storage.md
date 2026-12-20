@@ -4,92 +4,83 @@
 
 ## Context
 
-A constructor can reject zero, but that does not give `Option<Id>` a spare bit pattern or tell the compiler that
-`n / id.raw()` cannot divide by zero. A storage type can carry this information across calls and memory loads. Choosing
-the wrong representation, however, can change the wrapper's size, make reads more expensive or invalidate assumptions at
-a foreign interface.
+Rejecting zero in an `Id(u32)` constructor does not give `Option<Id>` a spare bit pattern or tell the compiler that
+`n / id.raw()` has a nonzero divisor. A field of type `NonZero<u32>` conveys both facts even after a load from memory.
+Other restrictions can also leave spare patterns, but exposing them can change the size or the meaning of the bits.
 
 ## Decision
 
-Choose one representation per wrapper independently of arithmetic policy. Only rewrite a private field under the
-wrapper's control (ADR 0013). Construction, conversion and validated results share the same encoding. Operations,
-ordering, serialization and `raw()` use the declared primitive value. A transparent wrapper has the size and alignment
-of the stored type, which may differ from the declared primitive.
+An integer wrapper has one representation, independent of arithmetic. Its logical value is always the declared
+primitive, including in operations, `raw()` and serialization. Its transparent layout is that of the stored type. Only a
+private field under the wrapper's control can have a different representation (ADR 0013).
 
-Infer storage from the accepted domain (ADR 0006), not the wider public contract. Check facts at every supported pointer
-width. Callbacks cannot justify a representation. The *hull* is the smallest interval enclosing the set; its holes
-remain validation's responsibility.
+The accepted domain determines what storage has to hold, even when the published domain is wider (ADR 0006). The
+evidence has to hold at every supported pointer width and cannot come from an opaque callback. The *hull* is the
+smallest interval containing the domain. For example, `1..=10` excluding `5` still needs ten discriminants to represent
+the hull. A range check then suffices to establish a valid discriminant (ADR 0011, U5), but not to accept `5` as a
+wrapper value.
 
-### Automatic storage
+### Automatic layout preserves width and bits
 
-Prefer an integer-representation enum for an owned integer field when `unsafe_code = allow` and the hull is identical
-across widths, narrower than the primitive's range and small enough. Each integer in the hull, including holes, has its
-own discriminant. This preserves the raw bits, makes every out-of-range pattern available as a niche and lets a single
-range check establish a valid discriminant (ADR 0011, U5).
+A field of type `NonZero<u32>` lets `Option` use zero for `None`. For a wrapper that also excludes values above 200,
+however, that representation tells the compiler nothing about an upper bound. An array index can still need a bounds
+check. An enum whose discriminants cover exactly the hull can carry that extra fact across a function boundary without
+adding a field.
 
-**Q21.** Automatic and explicitly requested enums require a hull of at most 256 values. Compiler work depends on the
-number of discriminants, including those excluded by validation.
+An automatic representation can expose spare bit patterns to the compiler without changing a value's size or bits. For a
+small common hull an enum can expose every out-of-range pattern, whereas `NonZero` exposes just one. The enum is
+preferred where the wrapper controls the field and can construct it without extra work. Otherwise, exclusion of zero
+alone can justify `NonZero`. Neither representation changes the set of accepted values.
 
-Otherwise use `NonZero` when the domain provably excludes zero at every width, and the primitive when it does not.
-`storage = default` selects this rule without considering an enum. `without = non_zero` suppresses the nonzero
-representation, never the validation. Packed records establish nonzero storage from their fields (ADR 0029). Bitflag
-values keep raw bits by default and admit zero (ADR 0028).
+**Q21 — cost of an enum.** The limit is 256 integers in the hull, including holes, for both automatic and explicit
+enums. Compiler work grows with the number of discriminants: measured extra release compilation time per `u16` enum rose
+from about 3 ms at 256 to 39 ms at 4,096, or from 8 to 132 ms with safe matching. Safe construction can also retain a
+lookup-table load where a range check and reinterpretation do not, as in widening a `u8` to a `u32` enum for `1..=200`
+on x86-64. Under `deny` that cost is explicit with `storage = enum`.
 
-### Explicit tradeoffs
+### Changes to size, encoding or compiler requirements are explicit
 
-Reject an explicit `storage` choice if the requested representation cannot be used.
+The automatic rule deliberately stops short of choosing the smallest object. Two applications of the same domain may
+have opposite needs: one passes individual values across an interface expecting a particular width, the other stores
+millions of optional values in memory. The declaration, unlike the domain, can express which tradeoff is acceptable.
 
-- `enum` requests the same bounded hull even under `deny`, accepting the cost of safe construction.
-- `narrow` trades layout compatibility for the smallest fixed-width integer of the same signedness that holds the hull
-  and is narrower on every target. Under `allow`, a small common hull can use an enum over that integer to preserve
-  niches. Under `deny`, a checked cast retains the narrow primitive.
-- `pattern` expresses a common proper hull of any size directly in the field type. It needs no decoding, but requires
-  `with = nightly` independently of constness (ADR 0010), the compiler's pattern types feature and permission for unsafe
-  conversions. Equality is not structural for constant patterns.
-- `niche` makes a spare pattern available on stable Rust when the domain admits zero but excludes another value at each
-  width. Reversibly map one excluded value to zero and store the encoding in `NonZero`. For example, complementing an
-  unsigned value works when its maximum is excluded. The encoding preserves equality but can reverse order, so ordering
-  must still follow the logical value (ADR 0019).
+`narrow` trades layout compatibility for the smallest fixed-width integer of the same signedness that holds the common
+hull and is smaller on every target. A small hull under `allow` retains the enum's niches when the narrow type has spare
+patterns. Under `deny` the representation is the narrow primitive. For `0..=200` on `u32`, the difference can be a
+one-byte rather than a two-byte `Option`.
 
-A storage refusal during validation takes the same failure path as an invalid input. After a proof, a refused write is
-an invariant failure, not an ordinary rejection. Combining the rejection paths also lets the optimizer merge a safe
-storage check with validation.
+`niche` trades decoding work for a spare pattern on stable Rust when every width admits zero but excludes some other
+value. A reversible encoding maps an excluded value to zero, leaving only nonzero encodings for valid values. For
+example, complementing an unsigned value whose maximum is excluded preserves equality but reverses order (ADR 0019).
+Smaller arrays of options can benefit from this encoding while sums of plain values pay to decode each element.
 
-## Evidence
+The niche choice is not just a saving on paper. In the original measurements, memory-bound scans and writes on arrays of
+options sped up by about 1.4–1.9 times across encodings. The common benefit came from fitting more entries into the same
+memory, not from making the decoded arithmetic faster. A value with no surrounding `Option` need not see that benefit at
+all.
 
-### Construction cost and layout measurements
-
-In x86-64 comparisons at optimization levels `1`, `2`, `3`, `s` and `z`, constructing a `u32` enum for `1..=200` from a
-`u8` by matching every discriminant retained a lookup-table load. A range check followed by reinterpretation matched the
-hand-written range test. The enum also eliminated redundant bounds and divisor checks in the measured reads.
-
-For the measured `u16` wrappers, the additional release compile time per enum relative to primitive storage was about 3
-ms at 256 values, 10 ms at 1,024 and 39 ms at 4,096. Safe matching increased those costs to 8, 24 and 132 ms
-respectively.
-
-Narrowing `..=200` on `u32` to a `u8` enum produced a one-byte `Option` compared with two bytes for the narrow
-primitive. In the x86-64 benchmarks, encoded niches halved the size of stored options. Memory-bound scan and write
-throughput was 1.4–1.9 times the primitive baseline, while some in-cache sums of plain values reached 55–75% of that
-baseline.
+`pattern` expresses a common proper hull of any size without decoding or enumerating it. It depends on unstable pattern
+types and unsafe conversions (ADR 0011, U6), so it requires nightly permission independently of constness (ADR 0010).
+Constants of these wrappers lack structural equality for pattern matching.
 
 ## Rejected alternatives
 
-- **Separate storage flags or `Wrapping<T>` for wrapping arithmetic.** Flags can conflict. Arithmetic changes how a
-  value is computed, not what the field must hold. Making storage depend on an operator precludes other layouts.
-- **Require a `NonZero` field or use `with = non_zero` to change validation.** Excluding zero in the domain states the
-  invariant once, independently of layout. A callback alone is opaque to the analysis.
-- **Automatic safe enums, or explicit enums up to 4,096 values.** The table load and compile costs above outweigh the
-  benefit. Read-side assumptions alone, conversely, provide no niche.
-- **Narrow or encode by default.** Narrowing changes size. Encoding changes bits and can penalize every read. Shifting
-  an entire gap exposes no additional niche. Swapping just zero with one excluded value still breaks raw
-  interoperability and costs conditional work on ordinary values. Pattern types are not a stable substitute.
-- **Let `AsRef` silently change storage.** A request to borrow should not decide layout. Require an explicit compatible
-  representation instead.
+- **Independent storage flags or `Wrapping<T>` for wrapping arithmetic.** Separate flags can conflict. Coupling the
+  field to an operator prevents other layouts even though the operator changes only how a value is computed.
+- **A required `NonZero` field or `with = non_zero` as validation.** Both tie the accepted set to a particular
+  representation. The same domain can exclude zero with or without a niche.
+- **Automatic safe enums, explicit enums up to 4,096 values, or read assumptions alone.** The first two incur the lookup
+  or compilation costs in Q21. An assumption on a read provides no niche in memory.
+- **Automatic narrowing or encoding.** One changes size and the other changes bits on ordinary values. Shifting an
+  entire gap exposes no more than one niche in `NonZero`. Swapping only zero and an excluded value still changes the
+  representation and adds a condition to ordinary accesses. Pattern types cannot provide a stable alternative.
+- **Layout inferred from `AsRef`.** Adding a borrow would silently change the representation.
 
 ## Consequences
 
-Only primitive storage and, under `allow`, unencoded `NonZero` can lend the raw integer (ADR 0011, U7). `Option` size
-can depend on the domain and unsafe policy. Document the accepted domain, stored representation and valid bit patterns
-where they constrain callers. Rust's FFI lints do not reliably flag transparent wrappers over restricted types. An
-out-of-hull enum or pattern value, or zero in nonzero storage, is undefined behavior even under `deny`. A hole inside an
-enum's hull is representable but still violates the wrapper's contract.
+Incompatible explicit choices are errors. Only primitive storage and, under `allow`, unencoded `NonZero` can lend the
+raw integer. `Option` size can depend on the domain and the unsafe-code setting.
+
+The domain and the valid bit patterns are distinct parts of the type's contract. At a foreign interface a hole in an
+enum's hull violates the domain but is representable. An out-of-hull enum or pattern value, or a zero in `NonZero`, is
+undefined behavior even under `deny`. Rust's FFI lints do not reliably detect this distinction.

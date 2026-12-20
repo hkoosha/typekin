@@ -30,6 +30,19 @@ sources:
 
 ## Decision records
 
+- Record a durable choice, the problem that makes it necessary, the alternatives and the consequences. Explain why a
+  concrete example distinguishes the options. State the decision in the present tense, not as an instruction, a work
+  plan or an implementation report. Keep measurements only where they support the choice; distinguish what was
+  measured from what the design guarantees.
+- Explain the accepted choice in the decision itself. Follow the motivating case through the tradeoff: what goes wrong,
+  which property matters, and how the choice preserves it. When a second question arises, show why it follows from the
+  first. A list of outcomes with reasons only under rejected alternatives loses the main argument.
+- Keep one decision in one record. With [approval](agents.md#decisions-reserved-for-the-user), revise that record
+  and related records together. Put a displaced choice and its rationale under rejected alternatives in the original
+  record, not in a later override or a chronology of revisions.
+- Keep contributor rules and verification procedures in the relevant [policy](index.md), and implementation details
+  and feature inventories in the [domain contracts](../domains/index.md). Link existing owners instead of copying
+  their contents.
 - An ADR references only what is or will be checked into git: this repository's files and commits (`commit:path` for a
   removed file) and public URLs. Never a gitignored path such as `arena/` or `target/`, a local path such as `/tmp`, an
   agent session or transcript (even one in git history), or a commit of another local repository. A script or data an

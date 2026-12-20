@@ -4,45 +4,50 @@
 
 ## Context
 
-A configuration value may need to parse as a socket address while retaining exactly what the user wrote. Storing only
-the address loses that spelling. A boolean validation callback discards the parser's explanation of a failure.
+`[0:0:0:0:0:0:0:1]:8080` and `[::1]:8080` denote the same socket address. A configuration editor needs to reject
+malformed addresses with the parser's explanation, yet preserve whichever spelling the user supplied. Storing the
+address loses that distinction; a boolean callback loses the explanation.
 
 ## Decision
 
-`parsed = T` names a `FromStr` type. Require parsing to succeed when constructing or changing the text. Run the parser
-after the cheaper declarative checks and before `valid` callbacks, which still receive the original `&str` (ADR 0030).
-Neither a literal domain nor another wrapper's successful parse substitutes for running this parser.
+### What a successful parse establishes
 
-```rust
-#[typekin::text(parsed = std::net::SocketAddr, error = BindAddressError)]
-pub struct BindAddress(String);
+Parsing the long address and printing the result can produce the short address. That is a useful normalization for a
+network stack but a destructive edit for a configuration file. The editor needs the parser as an authority on syntax,
+not as the owner of the stored value.
 
-let bind = BindAddress::try_from_str("[0:0:0:0:0:0:0:1]:8080").unwrap();
-let address: std::net::SocketAddr = bind.parsed();
-assert_eq!(bind.raw(), "[0:0:0:0:0:0:0:1]:8080");
-```
+`parsed = T` makes success of `T::from_str` a condition of membership, not a change of representation. The wrapper
+stores only the text. The parser sees the original spelling after declarative checks, as do subsequent validation
+callbacks. A successful parse by another wrapper says nothing about what this invocation will accept.
 
-Store only the text. `parsed(&self) -> T` parses it again and returns the owned result. A parser that depends on
-external state may reject a previously accepted spelling. In that case `parsed()` panics; memory safety must not depend
-on the parser producing consistent results.
+A boolean predicate such as `s.parse::<T>().is_ok()` already answers the membership question. What it discards is the
+only evidence a caller may have for distinguishing, for example, an invalid address from an invalid port. Asking the
+caller to parse again on failure would duplicate the work and could produce a different explanation.
 
-With a named error, `Parse(T::Err)` preserves the parser's error. Require `Display` for the explanation, not `Clone` or
-`Debug`. Error display and Serde rejection append that explanation rather than the input string. Unit errors discard the
-payload; construction panics retain only the static message (ADR 0007).
+The named construction error retains `T::Err`. Its display and a Serde rejection use the parser's explanation rather
+than appending the input. The unit error discards the payload.
 
-Parsing requires a call to the caller's `FromStr` implementation. Do not silently weaken a constant constructor to
-accommodate a runtime parser. For a `&'static str` wrapper whose constructor would otherwise be const, choose
-`konst = none` (ADR 0010). Parsing also rules out a checked literal macro and a statically proven empty default. Only
-declarative constraints can contribute to a friend's proof; the target always performs its own parse.
+### Why reading the address costs another parse
+
+Keeping the successful parse would optimize a different use case. An editor that never opens the socket would carry a
+second value through every copy and edit. The parser's result might not even be cloneable. More importantly, an edit of
+the spelling would now have two representations to update together.
+
+`parsed()` parses the stored spelling again and returns an owned `T`. A parser can depend on external state, so success
+at construction is not a safety guarantee. If the parser now rejects the spelling, `parsed()` panics.
+
+This tradeoff relies on no undocumented promise of purity from `FromStr`. A parser consulting a changing registry can
+disagree with itself. Treating the second rejection as impossible in unsafe code would give arbitrary safe parser
+implementations authority over memory safety.
 
 ## Rejected alternatives
 
-- Caching `T` beside the text breaks transparent layout, imposes cloning requirements and requires edits to keep two
-  representations synchronized.
-- Passing `&T` to callbacks introduces a second validation convention and hides spelling differences from checks that
-  need to see them.
+- A cached `T` would break transparent layout, put extra bounds on cloning and require edits to keep the two values
+  synchronized.
+- Callbacks over `&T` would introduce a second validation convention and hide differences in spelling.
 
 ## Consequences
 
-Equality, hashing and serialization distinguish spellings even when they parse to the same value. Each `parsed()` call
-reruns the parser. Callers can retain the result for repeated use. A named error can grow with `T::Err`.
+Equality, hashing and serialization distinguish the two spellings. Each `parsed()` call costs a parse, and a named error
+can grow with `T::Err`. Because `FromStr` is a runtime operation, parsing precludes constant validation, including
+checked literals and a statically proven empty default.

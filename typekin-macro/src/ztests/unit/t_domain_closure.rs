@@ -967,6 +967,24 @@ mod tests {
     }
 
     #[test]
+    fn a_tighter_budget_does_not_inherit_the_precise_operands() {
+        let domain = resolved(MASKS, N::U016);
+        let analyze = |work| {
+            return domain.closure(
+                ClosureOp::BitAnd,
+                Rhs::SameDomain,
+                Policy::Wrapping,
+                work,
+            );
+        };
+        let precise = analyze(MAX_WORK);
+        let widened = analyze(DEFAULT_WORK);
+
+        assert_eq!(precise, Closure::Proven, "{MASKS}");
+        assert!(matches!(widened, Closure::Unknown { .. }), "{widened:?}");
+    }
+
+    #[test]
     fn refutation_recomputes_outside_domain() {
         let source = "..=100";
         let domain = resolved(source, N::U008);

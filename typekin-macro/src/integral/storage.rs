@@ -13,6 +13,7 @@ use quote::format_ident;
 use crate::domain::int::ResolvedDomain;
 use crate::integral::cfg::{
     Cfg,
+    Kind,
     Storage,
     UnsafeCode,
 };
@@ -140,7 +141,11 @@ pub(crate) fn storage_plan(
             StoragePlan::enumerated(raw, hull, storage_enum_name(target))
         }
         (None, None, None, None) => {
-            StoragePlan::new(raw, cfg.requires_non_zero_storage())
+            let plan = StoragePlan::new(raw, cfg.requires_non_zero_storage());
+            match cfg.kind {
+                Kind::NormalizedFloat => plan.positive_zero(),
+                _ => plan,
+            }
         }
     };
     if !cfg.generates_unsafe(raw) {
@@ -291,6 +296,8 @@ pub(crate) struct StoragePlan {
     /// type's name, so rustc's `unsafe_code` lint sees them
     /// (`zz_lib::unsafe_block`).
     unsafe_span: Span,
+    /// `normalized_float`: every write stores `-0.0` as `+0.0`.
+    positive_zero: bool,
 }
 
 impl StoragePlan {
@@ -311,6 +318,7 @@ impl StoragePlan {
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
+            positive_zero: false,
         };
     }
 
@@ -326,6 +334,7 @@ impl StoragePlan {
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
+            positive_zero: false,
         };
     }
 
@@ -345,6 +354,7 @@ impl StoragePlan {
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
+            positive_zero: false,
         };
     }
 
@@ -359,6 +369,7 @@ impl StoragePlan {
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
+            positive_zero: false,
         };
     }
 
@@ -375,6 +386,17 @@ impl StoragePlan {
             unchecked: false,
             assumed: None,
             unsafe_span: Span::call_site(),
+            positive_zero: false,
+        };
+    }
+
+    /// This float storage writing `-0.0` as `+0.0`: in the default
+    /// rounding mode, `x + 0.0` is `+0.0` for either zero and `x` for
+    /// every other value, NaN included.
+    pub(crate) fn positive_zero(self) -> Self {
+        return Self {
+            positive_zero: true,
+            ..self
         };
     }
 
@@ -645,6 +667,7 @@ impl StoragePlan {
                     }
                 }
             }
+            Base::Plain if self.positive_zero => quote! { (#raw + 0.0) },
             Base::Plain => raw,
         };
     }

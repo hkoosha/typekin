@@ -858,9 +858,13 @@ pub fn integral(
 ///   other than `default`.
 /// - `domain` uses float constants (`0.0..=1.0 & !{0.5} & is_finite`).
 ///   Ranges, rosters, and multiples reject NaN; their complements (`!{0.5}`)
-///   admit it. A domain that rejects NaN makes the type NaN-free: it then gets
-///   `Eq`, `Ord`, and `Hash` when its value field is private. Other
-///   types have none of them, and asking for them is an error.
+///   admit it. Values keep the sign of zero: `-0.0 == 0.0`, but
+///   `1.0 / -0.0` is negative infinity, and a domain may admit one zero
+///   alone. `Eq`, `Ord`, and `Hash` need a domain that rejects NaN and
+///   admits at most one zero, and a private value field. Other types have
+///   none of them, and asking for them is an error. Use
+///   [`normalized_float`] to reject NaN and store `-0.0` as `+0.0`, or
+///   [`total_float`] to order all bit patterns, including NaNs.
 /// - `math = core | std` selects where `floor`, `sqrt`, … come from in
 ///   domains and the `float_math` API: `std` uses inherent methods.
 ///   `with = nightly` instead uses `core::fNN::math` (no_std,
@@ -912,17 +916,27 @@ pub fn integral(
 /// assert_eq!(Meters::make(f64::NAN).partial_cmp(&width), None);
 /// ```
 ///
-/// A NaN-free domain is totally ordered:
+/// A domain without NaN and with at most one zero is totally ordered:
+///
+/// ```
+/// #[typekin::float(konst = none, domain = 1.0..=10.0)]
+/// struct Gain(f64);
+///
+/// assert!(Gain::try_make(f64::NAN).is_err());
+/// let low = Gain::try_make(1.5).unwrap();
+/// let high = Gain::try_make(8.0).unwrap();
+/// assert_eq!(low.max(high), high);
+/// ```
+///
+/// Both zeros compare equal, yet keep their sign:
 ///
 /// ```
 /// #[typekin::float(konst = none, domain = 0.0..=1.0)]
 /// struct Unit(f64);
 ///
-/// assert!(Unit::try_make(f64::NAN).is_err());
-/// let half = Unit::try_make(0.5).unwrap();
-/// let zero = Unit::try_make(0.0).unwrap();
-/// assert_eq!(half.max(zero), half);
-/// assert_eq!(Unit::try_make(-0.0).unwrap(), zero);
+/// let negative = Unit::try_make(-0.0).unwrap();
+/// assert_eq!(negative, Unit::try_make(0.0).unwrap());
+/// assert_eq!(negative.raw().recip(), f64::NEG_INFINITY);
 /// ```
 ///
 /// Conversions to integers are checked; `as` would round or saturate:
@@ -940,7 +954,7 @@ pub fn integral(
 /// `Ord` needs a private value field: a public one could store NaN.
 ///
 /// ```compile_fail
-/// #[typekin::float(konst = none, domain = !is_nan, with = ord)]
+/// #[typekin::float(konst = none, domain = 1.0..=10.0, with = ord)]
 /// pub struct Exposed(pub f64);
 /// # fn main() {}
 /// ```
@@ -949,13 +963,95 @@ pub fn float(
     attr: proc_macro::TokenStream,
     item: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {
-    let parser = |attr: proc_macro2::TokenStream| {
-        return integral::cfg::Cfg::parse_float.parse2(attr);
-    };
+    return expand_float(attr, item, integral::cfg::Cfg::parse_float);
+}
 
-    return expand_hideable(attr, item, parser, |attr, item: ItemStruct| {
-        integral::maker::ekran(Box::new(attr), item)
-    });
+/// Generates an `f32` or `f64` newtype ordered by the primitive's
+/// `total_cmp`. Takes the same item and configuration as [`float`], with
+/// these differences:
+///
+/// - `Eq`, `Ord`, and `Hash` default on even with NaNs or a public field.
+///   Equality and hashing use `to_bits()`: negative zero sorts before
+///   positive zero, and NaNs compare equal exactly when their bits match.
+///   `PartialOrd` always returns `Some`, even with `without = ord`.
+/// - Raw floats cannot be `Rel` friends in either direction: primitive
+///   equality merges the zeros. Wrap both operands for total comparison,
+///   or compare their raw values for primitive semantics. Other `Rel`
+///   conversions must preserve the friend's equality and order.
+/// - Domains and arithmetic retain [`float`] semantics. Arithmetic need
+///   not preserve NaN payloads.
+///
+/// ```
+/// #[typekin::total_float]
+/// struct Key(f64);
+///
+/// assert!(Key::make(-0.0) < Key::make(0.0));
+/// let nan = Key::make(f64::from_bits(0x7ff8_0000_0000_0001));
+/// assert_eq!(nan, nan);
+/// assert!(nan > Key::make(f64::INFINITY));
+/// ```
+#[proc_macro_attribute]
+pub fn total_float(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    return expand_float(attr, item, integral::cfg::Cfg::parse_total_float);
+}
+
+/// Generates an `f32` or `f64` newtype that rejects NaN and stores `-0.0`
+/// as `+0.0`. Takes the same item and configuration as [`float`], with
+/// these differences:
+///
+/// - Validation rejects NaN whatever the domain: `domain = D` validates
+///   `(D) & !is_nan` where `D` admits a NaN, and a type without a domain
+///   validates `!is_nan`. `try_make` therefore always reports failure.
+/// - Every write stores `-0.0` as `+0.0`, results that skip validation
+///   included, so equal values have equal bits. The domain must admit
+///   both zeros or neither.
+/// - `Eq`, `Ord`, and `Hash` default on; hashing uses `to_bits()`. As for
+///   [`float`], they need a private value field.
+///
+/// ```
+/// #[typekin::normalized_float(domain = 0.0..=1.0)]
+/// struct Unit(f64);
+///
+/// let zero = Unit::try_make(-0.0).unwrap();
+/// assert!(zero.raw().is_sign_positive());
+/// assert!(Unit::try_make(f64::NAN).is_err());
+/// let half = Unit::try_make(0.5).unwrap();
+/// assert_eq!(half.max(zero), half);
+/// ```
+///
+/// A domain that admits one zero alone is an error:
+///
+/// ```compile_fail
+/// #[typekin::normalized_float(domain = is_sign_positive)]
+/// struct Positive(f64);
+/// # fn main() {}
+/// ```
+#[proc_macro_attribute]
+pub fn normalized_float(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+) -> proc_macro::TokenStream {
+    return expand_float(
+        attr,
+        item,
+        integral::cfg::Cfg::parse_normalized_float,
+    );
+}
+
+fn expand_float(
+    attr: proc_macro::TokenStream,
+    item: proc_macro::TokenStream,
+    parse: fn(syn::parse::ParseStream) -> syn::Result<integral::cfg::Cfg>,
+) -> proc_macro::TokenStream {
+    return expand_hideable(
+        attr,
+        item,
+        |attr| parse.parse2(attr),
+        |attr, item: ItemStruct| integral::maker::ekran(Box::new(attr), item),
+    );
 }
 
 /// Generates an integral newtype with the fixed `circular` overlay.

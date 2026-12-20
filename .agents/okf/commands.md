@@ -46,6 +46,8 @@ Use `just` and Bash from the root. `TYPEKIN_NIGHTLY` selects the nightly for tes
 - `just test-fast` runs format, Clippy, unit tests and fast downstream modules. `just test` adds slow modules. `just test-baseline` uses the dated nightly from `justfile`. Run only the lanes needed.
 - `just msrv` checks downstream MSRV consumers. `just compat-mixed` exercises modes together. `just compat-latest-deps` resolves newer dependencies in a copy and may need network access.
 - For a declaration, a scratch snippet, an LLVM probe or a before/after comparison use [generated code inspection](recipes/inspect-generated.md). Snippet tools require Python 3.
+- `python3 xscript/float_cmp_bench.py` compares NaN-free `float` ordering with equality followed by `total_cmp` on
+  the host. Add `--asm --levels 3` for the four assembly targets instead. Both use the offline scratch crate tools.
 - Run the affected slow module instead of the whole suite: `just test-fixtures`
   (compile-fail and compile-pass cases, `no_std`, pointer widths, vendored `quote`; tens of seconds warm),
   `just test-asm` (every assembly comparison), `just test-miri` (Miri and the operator sweep). Each accepts additional

@@ -1,81 +1,79 @@
-# ADR 0011: Safety policy for generated code
+# ADR 0011: Trust in generated unsafe code
 
 - Status: Accepted
 
 ## Context
 
-Validation can establish facts that Rust's types cannot express. Rechecking them at each use can introduce branches or
-table loads. Allowing the optimizer to assume these facts makes an incorrect assumption a possible source of undefined
-behavior in callers that use only safe Rust.
+A constructor can establish that two operands lie in `-1000..=1000`. That fact rules out overflow in their `i32` sum,
+but the compiler may still evaluate the sum to decide whether `(a + b) > a`. Telling it that overflow is impossible can
+reduce the comparison to `b > 0`. A false assurance, however, can cause undefined behavior in a safe caller.
 
 ## Decision
 
-`unsafe_code = allow` permits generated code to rely on a proven fact where safe Rust cannot express the same operation,
-optimization or guarantee. `unsafe_code = deny` requires safe expansions. Neither setting exposes unsafe primitive
-operations as wrapper methods or weakens validation.
+The wrapper API stays safe. `unsafe_code = allow` permits generated code to rely on a proven fact when safe Rust cannot
+express the same guarantee or optimization. `deny` means the expansion contains no unsafe code. The choice applies to
+the whole declaration, including a bitflag's value type. It changes neither the accepted values nor the proof needed to
+omit validation.
 
-The policy applies to the whole declaration, including a bitflag's value type. In order of precedence:
+There are two gaps between the constructor and the comparison above. After a load, the compiler may know only that an
+operand is an `i32`. Even if it knows the sum lies in `-2000..=2000`, that proves the addition fits in `i32`, not that
+it fits back into the wrapper. Communicating the first fact can improve the comparison. Bypassing validation on the
+strength of the second would admit invalid values.
 
-1. `TYPEKIN_NO_UNSAFE=1` forces `deny` throughout the build, dependencies included. The build tracks changes to the
-   variable and rejects any set value other than `1`. It overrides an explicit `allow` without rejecting it, so a
-   dependency's preference alone cannot prevent a safe build. Requests that require unsafe code still fail.
-2. An explicit per-type setting takes precedence over the declaring crate's default.
-3. The crate's `unsafe_code` lint in its Cargo manifest, including inherited workspace lints, selects `deny` for `warn`,
-   `deny` or `forbid`. Otherwise the default is `allow`.
+### Authority for an assumption
 
-Generated unsafe blocks are visible to rustc's lint at the annotated type's name. A proc macro cannot see a crate-root
-`#![forbid(unsafe_code)]`; the lint still applies even if the expansion policy permits unsafe code.
+Only a wrapper that controls construction can rely on validation of its stored operands (ADR 0013). A visible field can
+hold any raw value. The following distinctions determine what an operation can assume:
 
-### Safety obligations
+- **Range and arithmetic (U1, U3).** A decoded integer read can assume the enclosing interval of the accepted domain
+  when the representation does not already express it (U1). Unchecked addition, subtraction or multiplication needs a
+  stronger fact: the mathematical result fits the primitive before any wrapping (U3, ADR 0005, E13).
+- **Representation (U2, U5, U6).** The stored bits have to be valid at every target width. For `NonZero` the *encoded*
+  value excludes zero (U2). For an enum every integer in the interval is a discriminant, so a range check suffices for
+  reinterpretation; narrowing also requires proof of fit before conversion (U5). A pattern type has the same range
+  requirement on writes, but every pattern value is already a valid underlying integer on reads (U6).
+- **Borrowing (U7).** Rust guarantees that `NonZero<T>` has the layout of `T`, and all its values are valid `T`s. This
+  justifies lending a shared reference to an unencoded value, not a mutable one that could write zero.
+- **Publication (U8).** The unsafe promise belongs to a particular type's domain, not to its trait implementation.
+  Vouching asserts that the published facts cover every value safe code can obtain, so other types can rely on them (ADR
+  0026). A description alone carries no such authority.
 
-The justification for each unsafe operation must hold in release builds independently of debug checks. Proofs about
-stored operands require exclusive control over construction (ADR 0013). A visible field can contain any raw value, so
-its declared validation cannot justify assumptions about stored values or the omission of result checks.
+### Who accepts the cost of safe output
 
-- **U1 — reads.** Only assume a proven enclosing interval of the accepted integer domain after decoding a private field.
-  Never assume a callback result. A storage type that already states the range needs no such assumption.
-- **U2 — nonzero writes.** Validation or a proof must exclude zero after encoding at every target width before unchecked
-  construction.
-- **U3 — arithmetic.** Unchecked addition, subtraction and multiplication require a proof that the mathematical result
-  fits (ADR 0005, E13). Closure under wrapping arithmetic alone does not suffice.
-- **U5 — enum writes.** A range test before reinterpretation guarantees a valid discriminant because the enum covers the
-  entire interval. For a narrowed enum, validation or proof must establish both fit and membership before the cast (ADR
-  0012).
-- **U6 — pattern storage.** A write requires the same range guarantee. The reverse conversion is unconditional: every
-  value of the pattern type is a valid value of the underlying integer.
-- **U7 — borrowing.** A shared reference to `NonZero<T>` can lend a `T` by pointer cast because Rust guarantees the same
-  layout and every nonzero value is a valid `T`. This does not justify mutable access.
-- **U8 — publication.** Calling `vouched()` on the `DOMAIN` of `IntKin`, `FloatKin` or `TextKin` asserts that the
-  published domain covers every value safe code can obtain. A visible field therefore requires the full raw range.
-  Publishing a domain without this assertion does not authorize the omission of checks (ADR 0026).
+A library can reasonably forbid unsafe expansions throughout its own wrappers. It cannot make that choice for unrelated
+libraries that happen to share a copy of the macro: safe output can change an option's size or require a check on a
+cross-crate conversion. The declaring crate's manifest is a useful default precisely because it belongs to that crate. A
+crate-root lint is not generally visible in the item presented to an attribute macro.
 
-## Evidence
+The declaring crate's Cargo `unsafe_code` lint selects the default, including inherited workspace settings: `warn`,
+`deny` and `forbid` select safe output, otherwise the default is `allow`. A declaration can override the default. Only
+the builder can force `deny` across dependencies with `TYPEKIN_NO_UNSAFE=1`. This overrides an explicit `allow` without
+making that preference a build error. A request that has no safe form still fails.
 
-Exhaustive small-domain comparisons against Rust arithmetic and sampled wider cases test the range, zero and no-overflow
-analyses independently. Release-mode Miri checks exercise valid representations and detect a forged out-of-range read.
-In optimized x86-64 comparisons, a checked enum conversion retained a lookup table (ADR 0012). With U3 the compiler
-reduced `(a + b) > a` to `b > 0` in cases where range hints alone did not produce that reduction.
+The exception for the builder has a different purpose. A build that excludes generated unsafe code needs to cover
+dependencies whose authors did not anticipate that build. Rejecting every explicit permission would make those
+dependencies unusable even where a safe construction exists. Conversely, silently substituting another representation
+for an explicitly requested one would change the contract rather than merely the cost.
 
 ## Rejected alternatives
 
-- **Require each declaration to opt out separately.** A crate-wide lint would diagnose each use without selecting safe
-  output. The manifest allows the crate to configure both the lint and the expansion policy in one place.
-- **Default to `deny`, or permit only locally checked casts by default.** The first excludes automatic enum storage with
-  unchecked construction. The second adds a policy level but still depends on correct proofs. Independent tests of the
-  shared analyses avoid the cost of running a second prover in each expansion.
-- **U4 — assume division or remainder succeeds.** An enclosing range can already eliminate redundant checks. A separate
-  unchecked assertion adds a safety obligation without a distinct need. Keep Rust's checks.
-- **Trust a debug-only validation or assume the entire predicate on every read.** The former proves nothing in release;
-  the latter can repeat opaque work and cannot establish that a callback remains true.
-- **Make the publication trait unsafe.** Safe implementations must be able to describe a domain without vouching for it.
-  Put the unsafe promise on the data bound to the publishing type instead.
-- **Hide unsafe spans or use a Cargo feature for policy.** The first evades the consumer's lint. Feature unification
-  lets a dependency change another crate's layout and API. Only the builder controls the build-wide restriction.
+- **Per-declaration opt-out alone.** A crate-wide lint would diagnose generated code without selecting safe output.
+- **Safe output by default, or permission only for locally checked casts.** The former rules out automatic enum storage
+  with unchecked construction (ADR 0012). The latter adds a permission level without removing the dependence on correct
+  proofs for validation. A second prover in every expansion would also duplicate that analysis.
+- **U4 — unchecked division and remainder.** Range information already lets the optimizer remove redundant checks. A
+  separate assertion of success adds another way to violate a safety precondition without a distinct benefit.
+- **Debug checks as proof, or an assumption of the full predicate on reads.** Debug checks disappear in release builds.
+  Repeating an opaque callback can cost as much as validation and its result need not stay true.
+- **Unsafe publication traits.** A safe implementation could no longer describe a domain without vouching for it.
+- **Hidden unsafe code or a Cargo feature for permission.** The former evades the caller's lint. Feature unification
+  would give a dependency control over another crate's layout and API.
 
 ## Consequences
 
-`deny` removes unchecked operations and publishes unvouched domains. It can change borrowing and `Option` layout (ADR
-0012). It does not disable proofs or prevent a target from relying on a different type's unsafe promise. A false proof
-or broken promise can therefore propagate invalid values even through safe expansions, and cause undefined behavior
-where an unchecked operation relies on it. Under either policy, foreign code must respect Rust's representation
-invariants: even constructing a zero `NonZero` is undefined behavior.
+Rust's lint sees generated unsafe code at the type name. A crate-root `#![forbid(unsafe_code)]` can therefore reject an
+expansion even though the macro cannot see that attribute when choosing the default.
+
+`deny` can change borrowing and `Option` layout. It also leaves the wrapper's own domain unvouched, but does not prevent
+the wrapper from relying on another type's promise. A false promise can carry an invalid value through safe code to an
+unchecked operation. Rust's validity rules apply under either setting, including to values received by FFI.

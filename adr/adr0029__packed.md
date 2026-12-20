@@ -4,92 +4,82 @@
 
 ## Context
 
-A page header must occupy one integer in memory and on the wire. Reading or replacing one field should not require
-decoding the others. A field update must preserve neighboring fields, and all values of a six-bit version field must be
-representable without truncation.
+A page header occupies one `u16` in memory and on the wire. Bits `8..14` hold a version, bit `14` is unused and bit `15`
+marks a sealed page. A version of `64` would spill into bit `14` or be truncated to zero. Even with a valid version,
+accepting either value for the unused bit would give one header two encodings.
 
 ## Decision
 
-`packed` makes a named-field declaration a transparent wrapper over an explicit, fixed-width unsigned integer. Each
-field names a nonempty, disjoint window within that integer. Bit zero is the least significant bit. Field visibility and
-documentation follow the accessors. Construction takes a named values struct so two fields of the same type cannot be
-swapped by argument order.
+### Packing is a property of the value
 
-```rust
-#[typekin::integral(domain = ..64)]
-pub struct Version(u8);
+A packing serializer could give the header the right wire size. But a cache of decoded headers would still hold ordinary
+structs, and changing one field of a stored word would require passing through the format. The problem is representing
+the header while it is in use, not just transmitting it.
 
-#[typekin::packed(repr = u16)]
-pub struct Header {
-    #[bits(8..14)]
-    pub version: Version,
-    #[bit(15)]
-    pub sealed: bool,
-    #[bits(0..8)]
-    pub data: u8,
-}
+`packed` represents a record as one transparent, fixed-width unsigned integer. Each named field owns an explicit,
+nonempty, disjoint bit window numbered from the least significant bit. A boolean occupies one bit and a primitive
+integer its full width. Signed fields use their low bits with sign extension on read. Unclaimed bits are zero. This
+gives each field tuple one encoding, so raw equality and hashing agree with field equality. Serde carries the integer,
+not the named values used for construction (ADR 0037).
 
-fn main() {
-    let header = Header::try_make(0x8305).unwrap();
-    assert_eq!(header.version().raw(), 3);
-    let noncanonical = Header::try_make(0xc305); // Unclaimed bit 14 is set.
-    assert!(noncanonical.is_err());
-}
-```
+The original page-header comparison also showed why the choice could not rest on an assumption that the serializer
+disappears. At optimization level 3, unpacking through the prototype Serde format took 22 instructions against 27 for
+handwritten shifts and masks. At level 1 it took 157 against 26, counting non-inlined callees. The format could be
+competitive, but not consistently across the builds of interest. These are measurements of the alternatives, not of the
+generated record (`c49ef40:adr/adr0029__packed.md`).
 
-**Canonical encoding.** Store the low bits of each field's raw integer and sign-extend signed fields on read. A boolean
-occupies one bit and a primitive integer its full fixed width. Unclaimed bits, such as bit 14 above, must be zero.
-Consequently raw equality and hashing agree with the fields. Serde encodes the integer, not the values struct (ADR
-0037).
+### What a typed write proves
 
-**Field fit.** Integral wrappers, flag sets and nested records publish `IntKin::DOMAIN` (ADR 0026). In every expansion
-mode, a compile-time check uses `typekin-proof` to compare this domain with the window's signed or unsigned range. A
-window wider than the raw type would admit redundant encodings. Equal widths always fit. A narrower window requires an
-exact eight-bit membership table where available or a domain form proving containment. Reject an unprovable fit;
-admitting `64` in `Version`, for example, breaks the proof. A record publishes the conservative range from zero through
-its claimed-bit mask, sufficient to bound its width when nested, not to validate arbitrary input.
+The tempting way to keep bit 14 clear is to mask the version on every write. That protects its neighbor but turns
+version 64 into version 0. If the setter accepts a version without a failure channel, it owes the caller a stronger
+property: reading the field back yields the value supplied.
 
-**Trust requirements.** A safe trait implementation can misstate its domain. Only an unsafe vouch permits `make` and
-field updates to rely on the proof without release validation. For an unvouched field, mask writes to its window and
-validate the resulting record even in release builds, panicking on rejection. The record's own `unsafe_code` policy
-controls whether it vouches for its domain (U8 in ADR 0011), not whether it trusts its fields.
+**Fit is a property of the field type.** A six-bit window can hold a `Version` wrapper over `u8` with domain `0..=63`,
+but not an arbitrary `u8`. A wrapper, flag set or nested record needs a compile-time proof that its published values fit
+the signed or unsigned window. The window cannot exceed the raw width because the extra bits would admit redundant
+encodings. Each record publishes the conservative range from zero through its claimed-bit mask. This can establish fit
+in another record, not the validity of arbitrary bits.
 
-Raw input, including deserialization, must pass the gap check and each wrapper's validation. Getters also use checked
-field construction. The six-bit window satisfies `Version`'s domain, so the optimizer can eliminate that check. An
-eight-bit window alone does not establish that a nonzero byte is valid. Constant accessors require const-callable field
-checks because they construct field values. `konst = none` permits runtime access without relaxing the compile-time fit
-proof (ADR 0010).
+### What a raw read still has to establish
 
-**Nonzero storage.** `with = non_zero` requires a compile-time proof that a vouched field excludes zero, so packing
-valid fields cannot produce zero. Raw construction independently rejects zero. Storage safety does not depend on a field
-proof about values that have not yet been validated.
+A future restriction reserving version 3 illustrates the asymmetry. Every permitted version would still fit in six bits,
+so existing typed writes remain lossless. A word from disk could still contain the reserved pattern. A proof about
+encoding cannot certify the provenance of that word.
 
-## Evidence
+**Fit and validity run in opposite directions.** Fit shows that encoding a valid field preserves its value and its
+neighbors. It does not show that every bit pattern decodes to a valid field. Raw input, including deserialized data,
+requires valid fields and zero in every unclaimed bit. Getters use checked field construction: an eight-bit window can
+hold a nonzero byte, but it can also contain zero. Constant getters therefore depend on constant field validation, while
+the fit proof is independent of compiler compatibility settings (ADR 0010).
 
-In an x86-64 comparison of a five-field `u32` header, hand-written packing used 14 instructions at both `opt-level=1`
-and `opt-level=s`. A Serde bit-packing format used 97 and 80 respectively, counting out-of-line callees. At levels `2`
-and `3` the format inlined but retained a check for versions above `63` because the serializer receives a byte without
-its domain. The measurement excludes the cost of serializing an already packed integer.
+The separation also determines where trust matters. A fit proof reasons about the published set. It cannot stop a safe
+but inaccurate implementation of a publication trait from supplying a larger number. A write of such a number must not
+spill into another field.
+
+Typed construction and updates rely on fit without revalidation only for trusted fields (ADR 0026). An unvouched field's
+write is confined to its window and the resulting record undergoes validation, with a panic on rejection. The record's
+own vouch concerns its publication, not the trustworthiness of its inputs. Optional nonzero storage requires a vouched
+field that excludes zero: disjoint, lossless windows then guarantee a nonzero record. Raw input independently excludes
+zero in that representation.
 
 ## Rejected alternatives
 
-- **Pack an ordinary struct through a Serde format.** It leaves memory unpacked, moves fit errors to runtime and
+- **An ordinary struct with a Serde packing format.** It leaves memory unpacked, moves fit errors to runtime and
   requires a separate layout description because Serde carries neither bit positions nor widths.
 - **Sequential widths, target-sized storage or inferred offsets.** Reordering fields, changing target or widening a
   domain could silently change the encoding. An unsigned container keeps signedness local to fields.
-- **Retain gaps or truncate oversized fields.** The former gives equal fields unequal representations. The latter
-  changes data. Containing an untrusted write is not a substitute for the fit proof.
+- **Retained gaps or truncated oversized fields.** Gaps give equal fields unequal representations. Truncation changes
+  the value. Confining an untrusted write is not a substitute for a fit proof.
 - **Arbitrary field codecs or record-wide predicates.** A codec can lose information or overflow its window; a
   cross-field predicate can reject a combination of valid fields. Neither supports infallible packing from proven field
   values. A specialized field type can expose its encoded bits as its raw value instead.
-- **Require each field type to publish separate fit constants and a dedicated read method.** This reserves names on
-  every possible field type and duplicates the proof interface needed for ordinary conversions.
+- **Separate fit constants and read methods on every field type.** These reserve names and duplicate the proof interface
+  for conversions.
 - **An unchecked public field constructor for getters.** Hiding it from documentation does not prevent safe callers from
   forging invalid values.
-- **Infer `NonZero` storage.** The macro must choose storage before the compiler can evaluate field domains.
+- **Inferred `NonZero` storage.** Representation selection precedes evaluation of field domains.
 
 ## Consequences
 
-Explicit bit positions keep the layout independent of field order and of domain changes that still fit the assigned
-windows. Field access operates directly on the stored integer and requires no Serde dependency. A getter may retain a
-validation check, and a field with an opaque domain may require its full raw width.
+Field order and domain changes within a window leave the layout stable. A field can be read or replaced directly without
+a serializer. A getter may still incur a validation check, and an opaque field may need its full raw width.

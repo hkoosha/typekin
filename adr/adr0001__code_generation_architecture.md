@@ -1,76 +1,66 @@
-# ADR 0001: Code-generation architecture
+# ADR 0001: One interpretation of a declaration
 
 - Status: Accepted
 
 ## Context
 
-A declaration determines which values are valid, which properties other types can assume and which operations are
-available to callers. If constructors, operators and shared traits interpret the same declaration independently, their
-validation rules can diverge. A proof based on one interpretation may then be invalid for values admitted by another.
+A wrapper can accept a value through a constructor, produce it through an operator and tell another type which values it
+can hold. Suppose a declaration excludes zero. If the constructor admits zero but the published domain excludes it, a
+conversion that relies on that domain can create an invalid value without any error at the call site.
 
 ## Decision
 
-Define each generation rule in one place. Multiple generated implementations may use the same rule when sharing the
-emitted code would increase runtime cost.
+FIXME -> I cannot say I'm any wiser reading the following 2 sections.
+NOTE -> DO NOT REMOVE THE README ABOVE, ONLY AUTHOR OF IT CAN REMOVE IT.
 
-### Crate responsibilities
+### Where the meaning of a declaration lives
 
-Consumers depend on `typekin`, a facade. The procedural macro interprets declarations and generates the parts that
-depend on the type. A proc-macro crate cannot also export the ordinary Rust types its expansions need. The facade
-therefore exposes two distinct contracts:
+Consider three questions about a percentage: can a caller construct it from `80`, can it be stored in six bits, and can
+another type accept it without validation? It is tempting to answer all three by inspecting the declared range. But a
+declaration can publish `0..=100` and accept only `0..=63` (ADR 0006). It rejects `80` and can use six bits. A different
+type that accepts only six-bit values still cannot rely on that private restriction.
 
-- `typekin::proof` supplies the common vocabulary for publishing domains and checking claims across types. The macro and
-  the generated constant checks use the same proof engines (ADR 0026).
-- `typekin::facet` supplies shared, statically dispatched behavior (ADR 0038). It is the default, but a declaration can
-  opt out of sharing without losing the ability to reason about other types (ADR 0041).
+The distinction between what the wrapper accepts and what it promises belongs to one model of the declaration, shared by
+every use of those facts. The model is specific to the family: reasoning about a numeric interval requires knowing the
+primitive and its width, while reasoning about a string's alphabet does not. What construction and conversion share
+across families is the obligation to establish membership, not a way of describing every possible set.
 
-### Configuration resolution and emission
+This matters even where the generated functions have nothing in common syntactically. A parser can return an error, a
+literal can fail compilation and an operator can panic. All three are capable of introducing a value. If each interprets
+the declaration independently, adding a new restriction means finding every place that can create a value, including
+ones that make no mention of a constructor. A proof elsewhere can become unsound through a single omission.
 
-Each family owns its syntax and semantics. It parses the item and configuration, resolves defaults and conflicts, and
-emits Rust from that resolved description. Shared machinery serves the families without depending on any one of them.
-For instance, integers and text share the rule that construction must preserve the invariant, not a grammar for what
-constitutes a valid value.
+### Why one rule need not mean one function
 
-Represent recurring choices as typed data with one definition of their names, properties and order. Resolve spelling at
-the input boundary. Preserve the caller's syntax and source locations for paths, types and diagnostics. Reject unknown,
-duplicated or contradictory settings and keys the declaration cannot use. Point at the offending input. A supported
-compiler baseline is meaningful even if this particular type gains no constant calls from it (ADR 0010).
+There are two distinct costs to duplication. An inventory of the generator found roughly eleven separate implementations
+of the decision to accept or reject a candidate. Consolidating that decision addressed the risk of disagreement. It made
+little difference to the size of the generator itself: the code for representing the choices took much of the space that
+had gone to repeating them.
 
-Generate related forms from the same operation decision (ADR 0020). A path that constructs a wrapper must either
-validate its candidate or establish why validation cannot fail. Only the storage policy decides how to encode or read
-the result (ADR 0012). These rules apply equally to a named constructor and to an implicit ingress such as parsing.
+The cost in a *consumer* depends on what the rule produces. For a set of 200 integers, repeating the membership test in
+each constructor meant compiling the same 200 comparisons many times. In a workload of 100 such wrappers, sharing the
+test reduced expansion from about 54 MB to 19 MB and median check time from 9.86 to 7.40 seconds. For a single interval
+the median was 2.19 seconds either way. Worse, turning a short-circuit condition into a boolean returned by a helper can
+change which branches the optimizer removes.
 
-### Generated names and item order
-
-Emit the annotated item first in its scope, then the support code in deterministic order. Only the item-first rule is
-part of the ordering contract. Isolate generated names from caller names (ADR 0013). Put private helpers on a separate,
-stateless carrier with the wrapper's generic parameters. A private inherent method on the wrapper would still collide
-with a method the caller defines elsewhere in the crate.
-
-## Evidence
-
-In optimized assembly comparisons, routing small conditions through a boolean helper increased one integer validation
-from 9 to 11 instructions and a parsing path from 15 to 17. The generator therefore repeats small conditions on runtime
-paths. Sharing the emitted body of large expressions and checks used only for proofs or debugging reduces expansion size
-without introducing a helper call on those measured paths (ADR 0040).
+Typekin therefore shares the decision even when it emits the condition directly at several sites. The converse is also
+useful: different wrappers can share a function when it needs only a common capability and leaves the decision about
+validity to the wrapper (ADR 0038).
 
 ## Rejected alternatives
 
-- **A second language for describing generated Rust.** Modeling Rust syntax again adds an interpreter between each
-  decision and its output. Ordinary Rust templates need only the data that actually varies.
-- **Independent lists, string tests and handwritten implementations for each output.** These let an operation exist in
-  one form but disappear from another, or acquire different validation rules in different modes.
-- **One universal generator.** Numeric domains, text edits and protocol declarations have different ownership and
-  validation requirements. A common model would still need family-specific rules for these differences.
-- **A flat collection of unrelated emitters or a macro for each repetitive pattern.** Neither gives the family a clear
-  place to resolve interactions before emitting code.
-- **Reserve every generated name, or expose helpers through the wrapper.** Prefixes alone do not prevent capture. Free
-  helpers lose the wrapper's generic context; private traits add resolution constraints. A universal hidden handle for
-  other expansions also occupies the caller's namespace and makes an internal representation public.
-- **Freeze every token and its position.** A deterministic expansion is useful to inspect, but incidental ordering must
-  not constrain changes that preserve the generated API.
+- **Independent generators for each API.** They can disagree about the meaning of the same declaration even if each
+  produces valid Rust in isolation.
+- **One model for all families.** Integer ranges and text membership both restrict construction, but have different
+  notions of membership and support different deductions. A universal model would still need those distinctions.
+- **A second language for specifying generated Rust.** Describing syntax in another language duplicates Rust's own model
+  without resolving which parts of a declaration determine behavior.
+- **A shared function for every repeated expression.** In optimized comparisons, extracting a boolean helper changed one
+  integer validation from 9 to 11 instructions and a parsing path from 15 to 17. Reusing a rule need not impose that
+  cost on the generated program (ADR 0040).
 
 ## Consequences
 
-Review each implementation of an operation for consistency in diagnostics, layout, constness and cost. The common proof
-interface must remain usable independently of changes to the optional behavior traits.
+A change to the meaning of a declaration affects both the operations it permits and the proofs that depend on it. The
+generated code can differ across expansion modes without giving the declaration a different meaning (ADR 0041). A
+mistake in the common model can also affect every mode, so agreement between them alone does not establish correctness.

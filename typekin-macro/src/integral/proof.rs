@@ -1,4 +1,7 @@
-use std::cell::RefCell;
+use std::cell::{
+    Ref,
+    RefCell,
+};
 
 use proc_macro2::{
     Ident,
@@ -58,9 +61,10 @@ use crate::zmachinery::zz_values::{
     OpSpec,
 };
 
-/// The closure proofs a `Maker` already ran, each with its answer.
-pub(crate) type ProofMemo =
-    RefCell<Vec<((Proving, ClosureOp, Rhs, Policy), bool)>>;
+/// A maker has one proof budget. Keep the whole verdict so `prove` can
+/// report a counterexample without running the emitter's analysis again.
+#[derive(Default)]
+pub(crate) struct ProofMemo(RefCell<Vec<(Proving, Question, Closure)>>);
 
 /// The domain closure proofs read (ADR 0006). Proofs that remove checks
 /// or choose `proven` read the accepted domain; the "Cannot fail
@@ -90,9 +94,7 @@ pub(crate) const MAX_WORK: usize = 256;
 /// constants, a constant checks the result of every valid operand
 /// (`Maker::make_closure_proofs`).
 pub(crate) struct Enumeration {
-    op: ClosureOp,
-    rhs: Rhs,
-    policy: Policy,
+    question: Question,
     /// The operation as messages name it: `Even + Even`.
     expression: String,
     /// A counterexample's text before the left operand, between the
@@ -100,22 +102,27 @@ pub(crate) struct Enumeration {
     shape: [String; 3],
 }
 
-impl Enumeration {
-    /// Whether the enumerated results hold every result of `op` for `rhs`
-    /// under `policy`: every raw right-hand side holds the same-type ones,
-    /// and the wrapped results hold the checked ones, the exact results
-    /// inside the type.
+#[derive(Clone, Copy, Eq, PartialEq)]
+struct Question {
+    op: ClosureOp,
+    rhs: Rhs,
+    policy: Policy,
+}
+
+impl Question {
+    /// E29 applies to symbolic proofs and enumeration alike. Every raw
+    /// operand includes the same-type ones, and wrapping includes every
+    /// successful checked result. Never transfer a negative verdict.
     fn covers(
-        &self,
-        op: ClosureOp,
-        rhs: Rhs,
-        policy: Policy,
+        self,
+        other: Self,
     ) -> bool {
-        let rhs = self.rhs == rhs
-            || (self.rhs == Rhs::Full && rhs == Rhs::SameDomain);
-        let policy = self.policy == policy
-            || (self.policy == Policy::Wrapping && policy == Policy::Checked);
-        return self.op == op && rhs && policy;
+        let rhs = self.rhs == other.rhs
+            || (self.rhs == Rhs::Full && other.rhs == Rhs::SameDomain);
+        let policy = self.policy == other.policy
+            || (self.policy == Policy::Wrapping
+                && other.policy == Policy::Checked);
+        return self.op == other.op && rhs && policy;
     }
 }
 
@@ -229,11 +236,14 @@ impl Maker {
             else {
                 continue;
             };
-            let (op, policy) = (target.op, target.policy);
-            let known = result.iter().any(|it| {
-                return (it.op, it.rhs, it.policy) == (op, rhs, policy);
-            });
-            if !target.enabled || known {
+            let question = Question {
+                op: target.op,
+                rhs,
+                policy: target.policy,
+            };
+            if !target.enabled
+                || result.iter().any(|it| it.question == question)
+            {
                 continue;
             }
             let name = &item.name;
@@ -257,9 +267,7 @@ impl Maker {
             let expression =
                 prove_expression(&self.target.ident, name, &target, &rhs_text);
             result.push(Enumeration {
-                op,
-                rhs,
-                policy,
+                question,
                 expression,
                 shape,
             });
@@ -283,9 +291,10 @@ impl Maker {
         let verdict = self.ctx.cfg.validation.verdict().unwrap_or_default();
         let proofs = self.enumerations.iter().enumerate().map(|(index, it)| {
             let name = names.get(IntegralName::ClosureProof(index));
-            let op = format_ident!("{}", format!("{:?}", it.op));
-            let policy = format_ident!("{}", format!("{:?}", it.policy));
-            let operand = match it.rhs {
+            let question = it.question;
+            let op = format_ident!("{}", format!("{:?}", question.op));
+            let policy = format_ident!("{}", format!("{:?}", question.policy));
+            let operand = match question.rhs {
                 Rhs::SameDomain => quote! { Valid },
                 Rhs::Full => quote! { Every },
                 Rhs::Shift => quote! { Amount },
@@ -338,27 +347,51 @@ impl Maker {
         if !self.ctx.cfg.flags.has(IntegralFlag::Proven) {
             return false;
         }
+        let question = Question { op, rhs, policy };
         if self
             .enumerations
             .iter()
-            .any(|it| it.covers(op, rhs, policy))
+            .any(|it| it.question.covers(question))
         {
             return true;
         }
         if !self.proofs_available() {
             return false;
         }
-        let key = (view, op, rhs, policy);
-        let known = self.proofs.borrow().iter().find(|it| it.0 == key).copied();
-        if let Some((_, proven)) = known {
-            return proven;
-        }
-        let proven = self.proof_validation(view).resolved().is_some_and(|it| {
-            return it.closure(op, rhs, policy, self.proof_work())
-                == Closure::Proven;
+        return self
+            .verdict(question, view)
+            .is_some_and(|it| *it == Closure::Proven);
+    }
+
+    /// Without `refine`, the API and accepted views are the same domain.
+    /// With it, even a successful proof must stay within its own view.
+    fn verdict(
+        &self,
+        question: Question,
+        view: Proving,
+    ) -> Option<Ref<'_, Closure>> {
+        let view = match self.ctx.cfg.validation.refined() {
+            true => view,
+            false => Proving::Accepted,
+        };
+        let mut proofs = self.proofs.0.borrow_mut();
+        let known = proofs.iter().rposition(|(over, asked, result)| {
+            return *over == view
+                && (*asked == question
+                    || (*result == Closure::Proven && asked.covers(question)));
         });
-        self.proofs.borrow_mut().push((key, proven));
-        return proven;
+        let index = match known {
+            Some(index) => index,
+            None => {
+                let domain = self.proof_validation(view).resolved()?;
+                let Question { op, rhs, policy } = question;
+                let result = domain.closure(op, rhs, policy, self.proof_work());
+                proofs.push((view, question, result));
+                proofs.len() - 1
+            }
+        };
+        drop(proofs);
+        return Some(Ref::map(self.proofs.0.borrow(), |it| &it[index].2));
     }
 
     /// The work a proof may do: `DEFAULT_WORK`, or `MAX_WORK` where the
@@ -450,8 +483,8 @@ impl Maker {
         if operator.kind == OpKind::Unary {
             return self.unary_proven(operator, view);
         }
-        let proof = self.operator_proof(operator, slot.arithmetic, view);
-        return proof.covers(slot);
+        let policy = self.closure_policy(slot.arithmetic);
+        return self.proof_under(operator, slot, policy, view);
     }
 
     /// `slot_proven` for `operator`'s checked form. It computes with
@@ -481,40 +514,28 @@ impl Maker {
                 && self.proof_validation(view).neg_closed();
             return self.validated_closed(structural, op, policy, view);
         }
-        return self.proof_under(operator, policy, view).covers(slot);
+        return self.proof_under(operator, slot, policy, view);
     }
 
-    /// The proof of a binary operator under `arithmetic`, for a raw, friend
-    /// or amount right-hand side and for a same-type one. A shift takes an
-    /// amount only, and left shifts are never proven.
-    pub(crate) fn operator_proof(
-        &self,
-        operator: &OpSpec,
-        arithmetic: Arithmetic,
-        view: Proving,
-    ) -> OperatorProof {
-        let policy = self.closure_policy(arithmetic);
-        return self.proof_under(operator, policy, view);
-    }
-
-    /// `operator_proof` under the overflow behavior `policy`.
+    /// Ask the broader question first (E29). Only a same-type slot can
+    /// benefit from a second proof when the full right-hand side fails.
     fn proof_under(
         &self,
         operator: &OpSpec,
+        slot: &Slot,
         policy: Policy,
         view: Proving,
-    ) -> OperatorProof {
+    ) -> bool {
         let Some((op, policy, rhs)) = op_closure(operator, policy)
         else {
-            return OperatorProof::default();
+            return false;
         };
         if operator.kind == OpKind::Shift {
-            let full = self.proven(op, rhs, policy, view);
-            return OperatorProof { full, same: full };
+            return self.proven(op, rhs, policy, view);
         }
-        let full = self.proven(op, Rhs::Full, policy, view);
-        let same = full || self.proven(op, Rhs::SameDomain, policy, view);
-        return OperatorProof { full, same };
+        return self.proven(op, Rhs::Full, policy, view)
+            || (matches!(slot.rhs, RhsKind::Same)
+                && self.proven(op, Rhs::SameDomain, policy, view));
     }
 
     /// The doc line of a generated item whose result cannot fail
@@ -603,16 +624,20 @@ impl Maker {
             ));
         }
         // `prove` promises what dependents see: the API domain.
-        let validation = self.ctx.cfg.validation.api_view();
-        self.check_prove_over(item, &target, rhs, &expression, validation)?;
+        self.check_prove_over(item, &target, rhs, &expression, Proving::Api)?;
         // And that the operation skips validation: what the emitters decide,
         // over the accepted domain (ADR 0006).
         if emitted {
             return Ok(());
         }
-        let validation = &self.ctx.cfg.validation;
-        if validation.refined() {
-            self.check_prove_over(item, &target, rhs, &expression, validation)?;
+        if self.ctx.cfg.validation.refined() {
+            self.check_prove_over(
+                item,
+                &target,
+                rhs,
+                &expression,
+                Proving::Accepted,
+            )?;
         }
         return name.fail(format!(
             "cannot prove `{expression}`: typekin still validates its result"
@@ -620,7 +645,7 @@ impl Maker {
     }
 
     /// The structural shortcut, then the closure proof of `target` over
-    /// `validation`: the API domain, or where `refine` narrows it, the
+    /// `view`: the API domain, or where `refine` narrows it, the
     /// accepted one.
     fn check_prove_over(
         &self,
@@ -628,9 +653,10 @@ impl Maker {
         target: &ProveTarget,
         rhs: Rhs,
         expression: &str,
-        validation: &ValidationCfg,
+        view: Proving,
     ) -> syn::Result<()> {
         let name = &item.name;
+        let validation = self.proof_validation(view);
         if target.structural.is_some_and(|it| it.closed(validation)) {
             return Ok(());
         }
@@ -645,18 +671,20 @@ impl Maker {
                 opaque to closure proofs{hint}",
             ));
         }
-        let Some(resolved) = validation.resolved()
-        else {
-            unreachable!("an integer domain is resolved before `prove`");
+        let question = Question {
+            op: target.op,
+            rhs,
+            policy: target.policy,
         };
-        let domain = validation.domain_text();
-        let closure = resolved.closure(target.op, rhs, target.policy, MAX_WORK);
+        let closure = self
+            .verdict(question, view)
+            .expect("an integer domain is resolved before `prove`");
         return closure_failure(
             item,
             expression,
             target.symbol,
-            &domain,
-            closure,
+            validation,
+            &closure,
         );
     }
 
@@ -889,13 +917,13 @@ fn prove_expression(
 }
 
 /// `Ok` for a proven `closure`, else the reason `expression` is not proven
-/// closed over `domain`.
+/// closed over `validation`.
 fn closure_failure(
     item: &ProveItem,
     expression: &str,
     symbol: Option<&str>,
-    domain: &str,
-    closure: Closure,
+    validation: &ValidationCfg,
+    closure: &Closure,
 ) -> syn::Result<()> {
     let name = &item.name;
     return match closure {
@@ -919,42 +947,24 @@ fn closure_failure(
                 (None, None) => format!("{name}({lhs})"),
                 (None, Some(value)) => format!("{name}({lhs}, {value})"),
             };
-            let at = match all_widths {
+            let at = match *all_widths {
                 true => String::new(),
                 false => format!(" at {width}-bit pointer width"),
             };
+            let domain = validation.domain_text();
             name.fail(format!(
                 "`{expression}` is not closed: {example} = {result} is \
                 outside `{domain}`{at}"
             ))
         }
-        Closure::Unknown { lo, hi, width: _ } => name.fail(format!(
-            "cannot prove `{expression}`: results may reach {lo}..={hi}, \
-            outside `{domain}`"
-        )),
+        Closure::Unknown { lo, hi, width: _ } => {
+            let domain = validation.domain_text();
+            name.fail(format!(
+                "cannot prove `{expression}`: results may reach {lo}..={hi}, \
+                outside `{domain}`"
+            ))
+        }
     };
-}
-
-/// A closure proof of one binary operator: `full` for a raw or friend
-/// right-hand side (which implies `same`), `same` for a same-type one.
-#[derive(Clone, Copy, Default)]
-pub(crate) struct OperatorProof {
-    pub(crate) full: bool,
-    pub(crate) same: bool,
-}
-
-impl OperatorProof {
-    /// Whether the proof covers `slot`'s right-hand side: the same type, or
-    /// any operand of a friend or an amount.
-    fn covers(
-        self,
-        slot: &Slot,
-    ) -> bool {
-        return match slot.rhs {
-            RhsKind::Same => self.same,
-            RhsKind::Amount | RhsKind::Friend(_) | RhsKind::Unary => self.full,
-        };
-    }
 }
 
 /// One `prove` entry: `math_div` (same-type right-hand side), `math_div(u8)`

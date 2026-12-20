@@ -45,7 +45,7 @@ sources:
   spans, and no logic compares a generated name; decisions use the key, except `zz_names::check_beside`, which
   `Envelope::export` (and `friends`' `seal`) runs: a name a user chose (`error = Name`, `value_name`, `seal`) that names
   the type, another item beside it, or another chosen name, or that starts with `__`, is an error at the key. A name
-  generated code introduces inside the hidden module has no prefix (ADR 0001): bindings (`value`, no `@ _`), generic
+  generated code introduces inside the [hidden module](../domains/hiding.md) has no prefix: bindings (`value`, no `@ _`), generic
   parameters (`T`, `'de`), the `const _` scopes' traits and tokens (`Make`, `Seal`, `{Op}Rhs`, `Token`), module-level
   helpers (`{Type}Storage`, `{Type}Items`), and the carrier's items. One equal to an identifier written in the attribute
   or the item keeps the `__` spelling (`zz_quote`, as it writes each name). Names a caller's code can meet keep `__`:
@@ -59,6 +59,9 @@ sources:
   re-export follows it. In the hidden expansion, the private module comes first and the item is its first item.
 - Follow the family-local entry-point shape: parse configuration and item, validate them, and emit the item and
   generated code through existing machinery. Integral may rewrite storage and append marker fields.
+  Check related forms against the same resolved operation, including implicit construction through parsing. Review
+  differences between local and shared bodies for diagnostics, layout, constness and cost. Sharing a generation rule
+  does not require a runtime helper: an extra call can change optimized code even for a short condition.
 - An emitter is a `&self` method that returns one generated trait or impl group, with its flag check as an early return.
   The orchestrators (integral's `ekran` with its sections `ekran_declarations`, `ekran_items`, and `ekran_impls`; text's
   and bitflag's `ekran`) are section lists: after the annotated item come declarations, protocol traits, inherent items,

@@ -1,5 +1,5 @@
-//! `#[typekin::float]` and `#[typekin::point]` on `f32`/`f64` as a consumer
-//! sees them: arithmetic, validation, NaN handling, totality, conversions,
+//! `float`, `total_float`, and `point` on `f32`/`f64` as a consumer sees
+//! them: arithmetic, validation, NaN handling, totality, conversions,
 //! parsing, formatting, serde, friends, generics, trees, and `produce`.
 
 use core::cmp::Ordering;
@@ -227,17 +227,147 @@ mod nan_able_comparisons {
 }
 
 #[cfg(test)]
+mod total_float {
+    use super::*;
+
+    #[test]
+    fn signed_zeros_are_distinct_keys() {
+        let negative = Key64::make(-0.0);
+        let positive = Key64::make(0.0);
+
+        assert_ne!(negative, positive);
+        assert!(negative < positive);
+        assert_eq!(negative.cmp(&positive), Ordering::Less);
+        assert_eq!(hash_of(negative), hash_of((-0.0_f64).to_bits()));
+        assert_eq!(positive.min(negative), negative);
+    }
+
+    #[test]
+    fn nan_equality_preserves_payloads() {
+        let bits = 0x7ff8_0000_0000_0042;
+        let first = Key64::make(f64::from_bits(bits));
+        let same = Key64::make(f64::from_bits(bits));
+        let next = Key64::make(f64::from_bits(bits + 1));
+
+        assert_eq!(first, same);
+        assert_eq!(first.partial_cmp(&same), Some(Ordering::Equal));
+        assert_eq!(hash_of(first), hash_of(bits));
+        assert_ne!(first, next);
+        assert!(first < next);
+        assert_eq!(first.cmp(&next), first.raw().total_cmp(&next.raw()));
+    }
+
+    #[test]
+    fn nan_signs_sort_outside_infinities() {
+        let negative = Key64::make(f64::from_bits(0xfff8_0000_0000_0001));
+        let positive = Key64::make(f64::from_bits(0x7ff8_0000_0000_0001));
+        let low = Key64::make(f64::NEG_INFINITY);
+        let high = Key64::make(f64::INFINITY);
+
+        let keys = BTreeSet::from([
+            positive,
+            high,
+            low,
+            negative,
+            positive,
+        ]);
+
+        assert_eq!(
+            keys.into_iter().collect::<Vec<_>>(),
+            [
+                negative,
+                low,
+                high,
+                positive
+            ]
+        );
+    }
+
+    #[test]
+    fn inline_public_field_orders_nan_in_const_comparisons() {
+        const SIGNALING: Key32 = Key32(f32::from_bits(0x7f80_0001));
+        const QUIET: Key32 = Key32(f32::from_bits(0x7fc0_0001));
+        const ORDER: Ordering = SIGNALING.cmp(&QUIET);
+        const PARTIAL: Option<Ordering> = SIGNALING.partial_cmp(&QUIET);
+
+        assert_eq!(ORDER, Ordering::Less);
+        assert_eq!(PARTIAL, Some(ORDER));
+        assert_ne!(SIGNALING, QUIET);
+        assert_eq!(hash_of(SIGNALING), hash_of(0x7f80_0001_u32));
+    }
+
+    #[test]
+    fn domain_and_ord_opt_out_do_not_change_partial_comparisons() {
+        struct Tag;
+        type Key = NonNanKey<Tag>;
+        let rejected = Key::try_make(f64::NAN);
+        let negative = Key::try_make(-0.0);
+        let positive = Key::try_make(0.0);
+
+        assert!(rejected.unwrap_err().is_nan());
+        assert!(negative.is_ok());
+        assert!(positive.is_ok());
+        let (negative, positive) = (negative.unwrap(), positive.unwrap());
+        assert_ne!(negative, positive);
+        assert_eq!(negative.partial_cmp(&positive), Some(Ordering::Less));
+        crate::assert_not_impl!(Key: Ord);
+    }
+
+    #[test]
+    fn raw_float_equality_cannot_bridge_the_two_zeros() {
+        crate::assert_not_impl!(Key64: PartialEq<f64>);
+        crate::assert_not_impl!(Key64: PartialOrd<f64>);
+    }
+}
+
+#[cfg(test)]
 mod totality_of_nan_free_types {
     use super::*;
 
     #[test]
-    fn nan_free_zeros_are_equal_and_hash_alike() {
+    fn negative_zero_is_stored_as_positive_zero() {
         let positive = stable(0.0);
         let negative = stable(-0.0);
 
-        assert_eq!(positive, negative);
+        assert_eq!(negative.raw().to_bits(), 0.0_f64.to_bits());
         assert_eq!(positive.cmp(&negative), Ordering::Equal);
-        assert_eq!(hash_of(positive), hash_of(negative));
+        assert_eq!(hash_of(positive), hash_of(0.0_f64.to_bits()));
+    }
+
+    #[test]
+    fn normalized_float_rejects_nan_without_a_domain() {
+        let nan = f64::NAN;
+
+        let result = Stable::try_make(nan);
+
+        assert!(result.is_err(), "{nan}");
+    }
+
+    #[test]
+    #[should_panic]
+    fn nan_arithmetic_result_panics() {
+        let infinity = stable(f64::INFINITY);
+
+        let _ = infinity - infinity;
+    }
+
+    #[test]
+    fn proven_negation_normalizes_zero() {
+        let zero = NormalizedSigned::try_make(0.0).unwrap();
+
+        let negated = -zero;
+
+        assert_eq!(negated.raw().to_bits(), 0.0_f64.to_bits());
+    }
+
+    #[test]
+    fn arithmetic_result_normalizes_zero() {
+        let factor = NormalizedSigned::try_make(-0.5).unwrap();
+        let zero = NormalizedSigned::try_make(0.0).unwrap();
+
+        let product = factor * zero;
+
+        assert_eq!(product.raw().to_bits(), 0.0_f64.to_bits());
     }
 
     #[test]
@@ -273,10 +403,10 @@ mod totality_of_nan_free_types {
             0.0,
         ]
         .into_iter()
-        .map(|it| Unit::try_make(it).unwrap())
+        .map(|it| NormalizedUnit::try_make(it).unwrap())
         .collect::<BTreeSet<_>>();
 
-        let raw = set.into_iter().map(Unit::raw).collect::<Vec<_>>();
+        let raw = set.into_iter().map(NormalizedUnit::raw).collect::<Vec<_>>();
         assert_eq!(
             raw,
             [
@@ -288,20 +418,10 @@ mod totality_of_nan_free_types {
     }
 
     #[test]
-    fn ord_max_returns_the_second_argument_on_equal() {
-        let positive = stable(0.0);
-        let negative = stable(-0.0);
-
-        let max = Ord::max(positive, negative);
-
-        assert!(max.raw().is_sign_negative());
-    }
-
-    #[test]
     fn ord_clamp_selects_a_valid_bound() {
-        let low = Unit::try_make(0.25).unwrap();
-        let high = Unit::try_make(0.75).unwrap();
-        let value = Unit::try_make(1.0).unwrap();
+        let low = NormalizedUnit::try_make(0.25).unwrap();
+        let high = NormalizedUnit::try_make(0.75).unwrap();
+        let value = NormalizedUnit::try_make(1.0).unwrap();
 
         assert_eq!(value.clamp(low, high).raw(), 0.75);
     }
@@ -739,6 +859,18 @@ mod friends_constness_overlays {
         let difference: f64 = end - start;
 
         assert_eq!(difference, 2.5);
+    }
+
+    #[test]
+    fn normalized_point_stores_positive_zero() {
+        let origin = NormalizedPosition::try_make(-0.0).unwrap();
+        let end = NormalizedPosition::try_make(2.0).unwrap();
+
+        let difference: f64 = end - origin;
+
+        assert_eq!(origin.raw().to_bits(), 0.0_f64.to_bits());
+        assert_eq!(difference, 2.0);
+        accepts_ord::<NormalizedPosition>();
     }
 
     #[test]
@@ -1351,10 +1483,17 @@ mod nan_freeness {
     use super::*;
 
     #[test]
-    fn bounded_domain_is_totally_ordered() {
-        accepts_eq::<Unit>();
-        accepts_ord::<Unit>();
-        accepts_hash::<Unit>();
+    fn bounded_domain_with_both_zeros_has_no_totality() {
+        crate::assert_not_impl!(Unit: core::cmp::Eq);
+        crate::assert_not_impl!(Unit: core::cmp::Ord);
+        crate::assert_not_impl!(Unit: core::hash::Hash);
+    }
+
+    #[test]
+    fn normalized_bounded_domain_is_totally_ordered() {
+        accepts_eq::<NormalizedUnit>();
+        accepts_ord::<NormalizedUnit>();
+        accepts_hash::<NormalizedUnit>();
     }
 
     #[test]
@@ -1368,10 +1507,10 @@ mod nan_freeness {
     }
 
     #[test]
-    fn is_finite_domain_is_totally_ordered() {
-        accepts_eq::<Finite>();
-        accepts_ord::<Finite>();
-        accepts_hash::<Finite>();
+    fn is_finite_domain_with_both_zeros_has_no_totality() {
+        crate::assert_not_impl!(Finite: core::cmp::Eq);
+        crate::assert_not_impl!(Finite: core::cmp::Ord);
+        crate::assert_not_impl!(Finite: core::hash::Hash);
     }
 
     #[test]

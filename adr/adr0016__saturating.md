@@ -4,49 +4,44 @@
 
 ## Context
 
-Increasing a volume of 90 by 20 in the domain `1..=100` should yield 100. Saturation at the `u8` bounds yields 110.
-Ordinary addition followed by a clamp can overflow before the clamp is applied.
+A volume stored as `u8` accepts `1..=100`. Increasing 90 by 20 should stop at 100, but primitive saturation yields 110.
+Tripling 90 can overflow before an ordinary product reaches a domain check.
 
 ## Decision
 
-The `saturating` overlay selects linear integer arithmetic. Saturate addition, subtraction, multiplication, division and
-signed negation at the primitive's bounds, then clamp to the bounds of the accepted domain (`refine` where present, ADR
-0006). Use the same arithmetic for every admitted operand and corresponding assignment. The full primitive range needs
-no second clamp.
+The `saturating` overlay bounds integer arithmetic by the **accepted interval**, including any refinement (ADR 0006).
+Addition, subtraction, multiplication, integer division and signed negation yield the mathematical result limited to
+that interval. The same bounds apply to every admitted operand and to assignment.
 
-Require a single known interval at every pointer width wherever this arithmetic applies. A callback can reject an
-interior value, so callback validation cannot establish this condition. The interval also gives saturating range steps
-their stopping points (ADR 0019).
+There are two tempting shortcuts. Computing in `u8` and then clamping can turn `90 * 3` into 14 before the clamp sees
+it. Falling back to the upper bound on rejection fixes the example of 110 but turns `10 - 10` into 100 instead of 1. The
+computation has to preserve **which side** of the interval the mathematical result fell on.
 
-For an exact integer result `x` and primitive range `[a, b]` containing the interval `[lo, hi]`,
-`clamp(clamp(x, a, b), lo, hi) = clamp(x, lo, hi)`. A value beyond either primitive bound is already beyond the
-corresponding domain bound. This covers signed `MIN / -1` as well as ordinary overflow. Every successful result
-therefore satisfies the domain by construction. Building `Self` needs no second validation, independently of optional
-closure proofs. Retain the debug assertion that checks the invariant.
+The interval has to be known and contiguous at every supported pointer width. A gap or an opaque validator could reject
+a value between the endpoints. With no gaps, limiting a result first to the primitive range and then to the accepted
+interval is exact: anything beyond a primitive bound is already beyond the corresponding domain bound. This also covers
+signed `MIN / -1`. Every resulting value is valid by construction, independently of closure proofs.
 
-Division by zero has no result to clamp. Under `checked` (ADR 0008), only division with a possibly zero divisor needs a
-`Result`; the other saturating operations retain plain outputs. A same-type divisor cannot be zero when the wrapper
-controls construction and its accepted domain excludes zero at every width. That fact does not extend to arbitrary
-friend operands.
+Contiguity is what turns this into a definition rather than a heuristic. If 50 were forbidden, neither endpoint would
+explain what to return for `25 + 25`. Choosing 49 or 51 would require an additional policy about interior holes,
+unrelated to saturation at the ends.
 
-## Evidence
-
-Optimized comparisons of addition and multiplication against hand-written primitive saturation followed by a clamp give
-identical code on primitive storage. Enum storage can retain a write check at optimization levels `1`, `s` and `z`:
-eliminating validation does not guarantee that the optimizer propagates a range through every storage conversion.
+Division by zero has no result to limit. Under `checked` (ADR 0008), only division with a possibly zero divisor requires
+a `Result`. A wrapper that controls construction and excludes zero at every width rules out that failure for same-type
+operands, but not for arbitrary friends.
 
 ## Rejected alternatives
 
-- **Store `Saturating<T>`.** Its bounds are the primitive's. The wrapper would still need a domain clamp and separate
-  support for constant evaluation.
-- **Widen before clamping.** There is no wider primitive for `u128` or `i128`, and the nested clamps are exact.
-- **Snap to the nearest valid value across holes.** Ties require an arbitrary policy and a predicate can require a
-  search. A clamp is constant work precisely because every interior value is valid.
-- **Clamp remainder and bitwise results.** Replacing a remainder or bit pattern with a domain endpoint does not preserve
-  the operation's semantics. The overlay omits these operators.
+- **`Saturating<T>` storage.** Its bounds are the primitive's. Domain saturation and constant evaluation would still
+  need separate treatment.
+- **Wider intermediate integers.** Neither `u128` nor `i128` has a wider primitive, and the two bounds suffice.
+- **Nearest accepted value across gaps.** Equidistant values need a tie rule. With a predicate, finding a neighbour can
+  require a search.
+- **Saturation of remainders and bitwise results.** An endpoint need not be a remainder or preserve the requested bit
+  pattern. These operators have no saturating form.
 
 ## Consequences
 
-Saturation is an arithmetic policy, not a change to input validation or to named primitive methods. For the volume
-example, `loud + step` yields 100, while `loud.checked_add(step)` returns `None` because 110 is invalid (ADR 0021).
-Saturation deliberately loses information about how far the result crossed a bound.
+All increases that reach or exceed 100 give the same volume. The result cannot tell a caller whether the sum was exact.
+Input validation and named checked arithmetic retain that distinction: `checked_add` rejects the sum of 90 and 20 rather
+than returning 100 (ADR 0021).

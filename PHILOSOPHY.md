@@ -257,10 +257,12 @@ accepts it, whatever other families do with the same key.
 
 ## Totality Only When the Invariant Guarantees It
 
-A float newtype is `Eq`, `Ord`, and `Hash` only when its validation rejects every NaN and its value field is private, so
-no code outside the type can store one. Typekin decides this from the `domain` expression itself; a callback is opaque
-and never makes a type total. Asking for totality on a type that can hold NaN is a diagnostic, not a silently weaker
-`Ord` that panics or lies.
+A float newtype is `Eq`, `Ord`, and `Hash` only when its validation rejects every NaN, its value field is private, so
+no code outside the type can store one, and it cannot hold two values that compare equal yet behave differently: `-0.0`
+and `+0.0`, whose reciprocals differ. Typekin decides this from the `domain` expression itself; a callback is opaque
+and never makes a type total. Asking for totality on a type that can hold NaN or both zeros is a diagnostic, not a
+silently weaker `Ord` that panics or lies. `normalized_float` earns totality by rejecting NaN and storing `-0.0` as
+`+0.0`; `total_float` by ordering every bit pattern.
 
 Where the raw type has no equivalent operation, such as checked float-to-integer conversion or a total order, the
 generated code is compared against the best correct handwritten raw code and must be identical or better.

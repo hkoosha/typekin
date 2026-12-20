@@ -15,7 +15,10 @@
 //! anything else is "not proven". When the proof fails, concrete operands
 //! near piece ends are evaluated exactly to find a counterexample.
 
-use std::cell::OnceCell;
+use std::cell::{
+    OnceCell,
+    RefCell,
+};
 
 use proc_macro2::TokenStream;
 use typekin_proof::within::{
@@ -552,23 +555,28 @@ impl ResolvedDomain {
             "{op:?} {policy:?} {rhs:?} has no written evidence"
         );
 
-        let mut forms = Vec::with_capacity(Width::COUNT);
-        for width in Width::ALL {
-            match self.closure_form(width) {
-                Ok(it) => forms.push(it),
-                Err(atom) => return Closure::Ineligible(atom.clone()),
+        let first = match self.closure_form(Width::ALL[0]) {
+            Ok(form) => form,
+            Err(atom) => return Closure::Ineligible(atom.clone()),
+        };
+        let mut forms = [first; Width::COUNT];
+        for width in Width::ALL.into_iter().skip(1) {
+            if self.analysis(width) != 0 {
+                forms[width.index()] = match self.closure_form(width) {
+                    Ok(form) => form,
+                    Err(atom) => return Closure::Ineligible(atom.clone()),
+                };
             }
         }
-        let forms = forms.try_into().expect("a form per width");
 
         let types = Width::ALL.map(|width| self.subject.at(width));
-        return analyze(op, rhs, policy, types, forms, work);
+        return analyze(op, rhs, policy, types, forms, work, &self.operands);
     }
 
     /// Every valid value below the type's maximum has a valid successor at
     /// every width: the domain is one interval up to the maximum there.
     pub(crate) fn successor_closed(&self) -> bool {
-        return self.every_width(|ty, form| {
+        return self.every_width(|_, ty, form| {
             return form.modulus == 1
                 && matches!(&form.pieces[..], [it] if it.hi == ty.max);
         });
@@ -579,7 +587,7 @@ impl ResolvedDomain {
     /// positive one (`0`'s is itself).
     pub(crate) fn signum_closed(&self) -> bool {
         let zero = Int::NonNegative(0);
-        return self.every_width(|_, form| {
+        return self.every_width(|_, _, form| {
             let Some((lo, hi)) = form.hull()
             else {
                 return true;
@@ -619,11 +627,16 @@ impl ResolvedDomain {
     /// width's type.
     fn every_width(
         &self,
-        holds: impl Fn(IntTy, &Form) -> bool,
+        holds: impl Fn(Width, IntTy, &Form) -> bool,
     ) -> bool {
         return Width::ALL.into_iter().all(|width| {
+            if self.analysis(width) != width.index() {
+                return true;
+            }
             let ty = self.subject.at(width);
-            return self.closure_form(width).is_ok_and(|it| holds(ty, it));
+            return self
+                .closure_form(width)
+                .is_ok_and(|it| holds(width, ty, it));
         });
     }
 
@@ -638,13 +651,18 @@ impl ResolvedDomain {
         rhs: Rhs,
         work: usize,
     ) -> bool {
-        return self.every_width(|ty, form| {
+        return self.every_width(|width, ty, form| {
             if form.pieces.len() > MAX_PIECES {
                 return false;
             }
-            let parts = widened(form, rhs.parts(work));
-            let hulls = parts.iter().map(|it| it.hull()).collect();
-            return fits_in(op, rhs, ty, &IntervalSet::new(hulls));
+            return self.operands.with(width, form, rhs.parts(work), |parts| {
+                // E13 uses the interval hulls, not closure of wrapped values.
+                let hulls = parts.hulls.get_or_init(|| {
+                    let ranges = parts.raw.iter().map(|it| it.hull()).collect();
+                    return IntervalSet::new(ranges);
+                });
+                return fits_in(op, rhs, ty, hulls);
+            });
         });
     }
 
@@ -666,6 +684,7 @@ impl ResolvedDomain {
 /// unknown. Any width of type works, so typekin's own tests verify the
 /// prover once on every domain of types narrower than `u8` (ADR 0005); the
 /// caller has checked the evidence.
+/// `operands` belongs to these same forms and types across all queries.
 pub(crate) fn analyze(
     op: ClosureOp,
     rhs: Rhs,
@@ -673,6 +692,7 @@ pub(crate) fn analyze(
     types: [IntTy; Width::COUNT],
     forms: [&Form; Width::COUNT],
     work: usize,
+    operands: &OperandCache,
 ) -> Closure {
     let analysis = Analysis {
         op,
@@ -699,7 +719,7 @@ pub(crate) fn analyze(
     for width in Width::ALL {
         verdicts.push(match same[width.index()] {
             Some(it) => verdicts[it],
-            None => analysis.prove(width),
+            None => analysis.prove(width, operands),
         });
     }
     let failures = Width::ALL
@@ -734,18 +754,30 @@ pub(crate) fn fits_in(
         .iter()
         .filter_map(|(lo, hi)| Part::new(*lo, *hi, ANY))
         .collect::<Vec<_>>();
+    let left = split(&parts);
+    let full;
     let right = match rhs {
-        Rhs::SameDomain => parts.clone(),
-        Rhs::Full => vec![Part::full(ty)],
-        Rhs::Shift | Rhs::Unary => Vec::new(),
+        Rhs::SameDomain => left.as_slice(),
+        Rhs::Full => {
+            full = split(&[Part::full(ty)]);
+            &full
+        }
+        Rhs::Shift | Rhs::Unary => &[],
     };
     let inside = |hull: Option<(Ext, Ext)>| {
         return hull.is_none_or(|(lo, hi)| {
             return Ext::Exact(ty.min) <= lo && hi <= Ext::Exact(ty.max);
         });
     };
-    let right = operand_parts(op, &right);
-    return split(&parts).into_iter().all(|a| match op.is_unary() {
+    let divisors;
+    let right = if op.divides() {
+        divisors = without_zero(right);
+        &divisors[..]
+    }
+    else {
+        right
+    };
+    return left.iter().all(|a| match op.is_unary() {
         true => inside(unary(op, ty, a.hull())),
         false => right
             .iter()
@@ -1031,6 +1063,10 @@ struct Part {
 }
 
 impl Part {
+    fn crosses_zero(&self) -> bool {
+        return self.lo.is_negative() && !self.hi.is_negative();
+    }
+
     /// The members of `congruence` in `lo..=hi`, the ends tightened to
     /// members; one member makes it exact. `None` without members.
     fn new(
@@ -1206,6 +1242,67 @@ fn widened(
         }
     }
     return result;
+}
+
+/// One resolved domain owns this cache. Widths sharing a form and type
+/// use the first width's entry. Budgets that do not widen share it too.
+#[derive(Clone, Default)]
+pub(crate) struct OperandCache(RefCell<Vec<(Width, usize, Prepared)>>);
+
+impl OperandCache {
+    fn with<T>(
+        &self,
+        width: Width,
+        form: &Form,
+        limit: usize,
+        use_parts: impl FnOnce(&Prepared) -> T,
+    ) -> T {
+        let count = limit.min(form.pieces.len());
+        let mut entries = self.0.borrow_mut();
+        if let Some((_, _, parts)) = entries
+            .iter()
+            .find(|(at, n, _)| *at == width && *n == count)
+        {
+            return use_parts(parts);
+        }
+        let parts = Prepared::new(widened(form, count));
+        let result = use_parts(&parts);
+        entries.push((width, count, parts));
+        return result;
+    }
+}
+
+/// Shifts read the original hulls. Other operations split at zero (E1),
+/// and only division and remainder exclude zero from the right (E3).
+#[derive(Clone)]
+struct Prepared {
+    raw: Vec<Part>,
+    signed: OnceCell<Option<Vec<Part>>>,
+    divisors: OnceCell<Vec<Part>>,
+    hulls: OnceCell<IntervalSet>,
+    full: OnceCell<Vec<Part>>,
+    full_divisors: OnceCell<Vec<Part>>,
+}
+
+impl Prepared {
+    fn new(raw: Vec<Part>) -> Self {
+        return Self {
+            raw,
+            signed: OnceCell::new(),
+            divisors: OnceCell::new(),
+            hulls: OnceCell::new(),
+            full: OnceCell::new(),
+            full_divisors: OnceCell::new(),
+        };
+    }
+
+    fn split(&self) -> &[Part] {
+        let split = self.signed.get_or_init(|| {
+            let crosses = self.raw.iter().any(Part::crosses_zero);
+            return crosses.then(|| split(&self.raw));
+        });
+        return split.as_deref().unwrap_or(&self.raw);
+    }
 }
 
 // =============================================================================
@@ -1397,23 +1494,37 @@ struct Analysis<'a> {
 }
 
 impl Analysis<'_> {
-    /// The right-hand operand's parts: the domain's own (`lhs`), the type,
-    /// every amount, or none.
-    fn rhs_parts(
+    /// Shifts take unsplit amounts; other binary operations borrow the
+    /// same sign-split parts as the left operand or the whole primitive.
+    fn rhs_parts<'a>(
         &self,
         ty: IntTy,
-        lhs: &[Part],
-    ) -> Vec<Part> {
-        return match self.rhs {
-            Rhs::SameDomain => lhs.to_vec(),
-            Rhs::Full => vec![Part::full(ty)],
-            Rhs::Shift => Vec::from_iter(Part::new(
-                Int::NonNegative(0),
-                Int::NonNegative(u128::MAX),
-                ANY,
-            )),
-            Rhs::Unary => Vec::new(),
+        parts: &'a Prepared,
+    ) -> &'a [Part] {
+        let (rhs, divisors) = match self.rhs {
+            Rhs::SameDomain if self.op.is_shift() => return &parts.raw,
+            Rhs::SameDomain => (parts.split(), &parts.divisors),
+            Rhs::Full => {
+                let full = parts.full.get_or_init(|| {
+                    return split(&[Part::full(ty)]);
+                });
+                (full.as_slice(), &parts.full_divisors)
+            }
+            Rhs::Shift => {
+                return &[
+                    Part {
+                        lo: Int::NonNegative(0),
+                        hi: Int::NonNegative(u128::MAX),
+                        congruence: ANY,
+                    },
+                ];
+            }
+            Rhs::Unary => return &[],
         };
+        if self.op.divides() {
+            return divisors.get_or_init(|| without_zero(rhs));
+        }
+        return rhs;
     }
 
     /// `Ok` when every result at this width is valid; otherwise the hull of
@@ -1421,6 +1532,7 @@ impl Analysis<'_> {
     fn prove(
         &self,
         width: Width,
+        operands: &OperandCache,
     ) -> Result<(), (Int, Int)> {
         let ty = self.types[width.index()];
         let form = self.forms[width.index()];
@@ -1433,11 +1545,11 @@ impl Analysis<'_> {
         if form.pieces.len() > MAX_PIECES {
             return Err((ty.min, ty.max));
         }
-        let lhs = widened(form, self.parts);
-        let rhs = self.rhs_parts(ty, &lhs);
-
+        let results = operands.with(width, form, self.parts, |parts| {
+            let rhs = self.rhs_parts(ty, parts);
+            return self.results(ty, parts.split(), rhs);
+        });
         let target = OnceCell::new();
-        let results = self.results(ty, &lhs, &rhs);
         if results.iter().all(|it| it.within(form, &target, ty)) {
             return Ok(());
         }
@@ -1453,7 +1565,6 @@ impl Analysis<'_> {
         lhs: &[Part],
         rhs: &[Part],
     ) -> Vec<Part> {
-        let lhs = split(lhs);
         let mut result = Vec::new();
 
         if self.op.is_shift() {
@@ -1471,7 +1582,7 @@ impl Analysis<'_> {
                     (false, true) => (lo.shr_floor(min), hi.shr_floor(max)),
                 };
                 let bits = self.known.then(|| {
-                    let known = KnownBits::of(part, ty);
+                    let known = KnownBits::of(*part, ty);
                     return (min..=max)
                         .map(|amount| known.shifted(self.op, amount, ty))
                         .reduce(KnownBits::join)
@@ -1484,14 +1595,13 @@ impl Analysis<'_> {
             return result;
         }
 
-        let rhs = operand_parts(self.op, rhs);
-        for a in &lhs {
+        for a in lhs {
             if self.op.is_unary() {
                 let hull = unary(self.op, ty, a.hull());
                 self.settle(ty, hull, ANY, &mut result);
                 continue;
             }
-            for b in &rhs {
+            for b in rhs {
                 let hull = binary(self.op, ty, a.hull(), b.hull());
                 let congruence = self.congruence(a.congruence, b.congruence);
                 let start = result.len();
@@ -1788,7 +1898,7 @@ impl Analysis<'_> {
 fn split(parts: &[Part]) -> Vec<Part> {
     let mut result = Vec::with_capacity(parts.len() + 1);
     for part in parts {
-        match part.lo.is_negative() && !part.hi.is_negative() {
+        match part.crosses_zero() {
             true => {
                 let (zero, below) = (Int::NonNegative(0), Int::Negative(1));
                 result.extend(Part::new(part.lo, below, part.congruence));
@@ -1800,19 +1910,12 @@ fn split(parts: &[Part]) -> Vec<Part> {
     return result;
 }
 
-/// The right-hand operand's sign-split parts; a divisor's without zero,
-/// which yields nothing (E3).
-fn operand_parts(
-    op: ClosureOp,
-    rhs: &[Part],
-) -> Vec<Part> {
-    let parts = split(rhs);
-    if !op.divides() {
-        return parts;
-    }
+/// A divisor's sign-split parts without zero, which yields nothing (E3).
+fn without_zero(parts: &[Part]) -> Vec<Part> {
     let (zero, one) = (Int::NonNegative(0), Int::NonNegative(1));
     return parts
-        .into_iter()
+        .iter()
+        .copied()
         .filter_map(|it| match it.lo == zero {
             false => Some(it),
             true => Part::new(one, it.hi, it.congruence),

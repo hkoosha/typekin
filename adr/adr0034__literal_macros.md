@@ -4,87 +4,66 @@
 
 ## Context
 
-A value fixed in source should fail at its use site if it violates the wrapper's invariant, even inside a function. A
-`const fn` alone does not force compile-time evaluation. A second problem is that some wrappers, such as owned text, can
-check a literal at compile time but cannot construct the value there.
+A call to a `const fn` in an ordinary function can still run at runtime. An invalid port fixed in source could therefore
+go undetected until that function runs. Conversely, a string literal can be checked at compile time even when its owner
+needs a runtime allocation.
 
 ## Decision
 
-Give each eligible type a macro named after the type in snake case. It accepts a constant expression, not just a literal
-token. Report a rejection with the type's validation message and the expression as written (ADR 0007).
+### When the compiler is obliged to check
 
-```rust
-#[typekin::integral(domain = 1..=1023 | 49_152..=65_535)]
-pub struct Port(u16);
+A literal in a rarely called function is precisely where a deferred panic is easy to miss. Merely making the constructor
+eligible for constant evaluation would still leave the caller responsible for putting it in a constant context. A macro
+can introduce that obligation at the expression, while retaining the original tokens for the diagnostic.
 
-const HTTPS: Port = port!(443);
+A literal macro belongs to one wrapper declaration and has its visibility. It requires a constant expression and forces
+the declaration's validation at the call site. Rejection reports the type's validation message and the expression as
+written. For numbers and bitflag sets the constant constructor supplies both the check and the value.
 
-#[typekin::text(len = 1..=8, chars = ascii_lowercase)]
-pub struct ChipName(String);
+A separate constant item has the useful property that the compiler checks its initializer even when no caller needs the
+enclosing function. The price is lexical: the item is not a closure over that function's generic parameters. An inline
+constant can use those parameters, but there may be no value to evaluate until a concrete instantiation exists.
 
-#[typekin::text(domain = {"draft", "published"})]
-pub struct Stage(&'static str);
+The ordinary form, such as `port!(443)`, reports invalid values during `cargo check`. It cannot capture an enclosing
+generic parameter. The explicit `const` form permits that dependency, but evaluation may wait until instantiation.
 
-const DRAFT: Stage = stage!("draft");
-let chip = chip_name!("smc"); // checked at compile time, allocated at runtime
-```
+### What can cross from compilation to execution
 
-For validated integers, floats and bitflag value types, use the const `try_make` as the check and constructor. Provide
-the macro by default when that is possible. A bitflag's variants are already constants. For text, default to the macro
-for a literal domain or declarative constraints, independently of the owner's allocation needs. Text callbacks require
-explicit opt-in because the declaration cannot establish that they are const. Parsing cannot participate (ADR 0033).
+For `String`, requiring the final wrapper to be a constant would rule out a check that needs only the literal's bytes.
+Passing a boolean success flag to a runtime constructor would go too far the other way: a caller could reuse success for
+`"tcp"` to construct `"invalid"`.
 
-`without = lit_macro` opts out. `with = lit_macro` can request a macro even without validation, but cannot make a
-runtime-only check const. A checked literal requires a const-callable validation path at the selected level (ADR 0010).
+For text the check and construction are separate. A successful check produces a type-specific proof containing the
+validated static slice. Construction takes the text from that proof, so a caller cannot substitute unchecked bytes. An
+owned string can then be allocated at runtime, while a static slice can remain a constant (ADR 0031). Eligibility
+depends on constant validation at the selected compiler baseline, not on whether construction needs allocation.
 
-### Evaluation and generics
+### Which declaration checked the expression
 
-Use a block-local constant item for `port!(443)` so `cargo check` evaluates it even in a function body. For a generic
-wrapper, `packet!([Out]: 7)` supplies the arguments. Omit them in this form only when defaults suffice. The colon
-distinguishes arguments from a value such as `[5, 6, 7][0]`.
+A macro imported from a networking module and a local type might both use the name `Port`. If the local port accepts
+zero and the networking one does not, a successful call to `port!(0)` could silently check the wrong rule. The name
+alone is therefore insufficient. The macro also cannot infer a unique module path from the source file: several modules
+may live in one file.
 
-A constant item cannot capture an enclosing function's generic parameters. `packet!(const 1)` instead uses an inline
-const block and can infer the arguments; `packet!(const [D]: 1)` names them explicitly. This form trades early
-diagnostics for generic use: evaluation may wait until the function is instantiated.
+By default the type name resolves at the call site. The type's name and source location identify the declaration in its
+published domain (ADR 0026) and distinguish public exports. This guards against accidental capture of another type with
+the same name. An explicit `lit_path` instead binds the macro to a checked path in the defining crate, distinguishing
+even repeated declarations at one source location.
 
-### Proof of a text literal
-
-Validate the `&'static str` as for ordinary construction. A successful check creates a type-specific proof whose private
-field holds the validated slice. The constructor takes the slice from the proof, preventing substitution of another
-input. A callback's rejection reason need not be dropped during const evaluation.
-
-The ordinary form checks in a constant item and obtains the proof from an inline const block, so the caller need not
-name its type. Build owned text at runtime without release revalidation. For a static slice the result itself can be
-constant (ADR 0031). The selected `konst` level determines whether a constant call can use the `TextKin` trait or needs
-a type-specific entry point (ADR 0026). This choice is independent of facet sharing.
-
-### Binding the macro to its declaration
-
-Expose the macro beside the type with matching visibility. Reject names that are keywords or shadow prelude macros;
-`lit_name` chooses another name. Public macros need distinct crate-root exports even when their public names coincide in
-different modules.
-
-By default the type name resolves at the call site. Check its declaration fingerprint against the one in
-`IntKin::DOMAIN`, `FloatKin::DOMAIN` or `TextKin::DOMAIN` (ADR 0026). The type name and crate-relative source location
-distinguish declarations without depending on the checkout directory or generic arguments. Use that distinction for
-public exports too. This guards against accidental name capture, not forged validation proofs.
-
-`lit_path = crate::net::Port` instead binds the macro to the defining crate. Check at the declaration that the path
-names the annotated type, even if nobody invokes the macro. Use the path to distinguish exports. This also handles
-repeated macro-generated declarations that share one source location.
+The explicit path matters in particular when a macro generates two declarations at the same location. In that case even
+a reproducible location-based identity cannot tell the exports apart.
 
 ## Rejected alternatives
 
-- `Port::lit::<443>()` excludes floats as const parameters, points errors into generated code and needs inline const
-  evaluation. A single `typekin::lit!(Port, 443)` lacks the declaration's knowledge of how to construct it.
-- A panicking runtime constructor delays failures. An unchecked text constructor lets callers bypass validation.
-- Requiring a path for every macro adds an explicit configuration argument even when the type name resolves at the call
-  site. Inferring modules from files fails for inline modules and custom paths. Numbering exports by expansion order
-  makes names unstable across builds.
-- A dedicated guard method per type or on a hidden helper duplicates information the shared domain can carry.
+- A const-generic constructor such as `Port::lit::<443>()` would exclude floats and move errors into generated code.
+- A single `typekin::lit!` would lack the declaration's knowledge of construction.
+- A panicking runtime constructor would defer failures. An unchecked text constructor would permit substitution.
+- Mandatory paths would burden even unambiguous calls. File-based module inference fails for inline modules and custom
+  paths, and export numbering by expansion order would make names unstable across builds.
+- A dedicated guard method on the wrapper or a hidden helper would duplicate the identity in the domain.
 
 ## Consequences
 
-Ordinary literal calls report invalid values during `cargo check` and require no runtime validation in release builds.
-For text, this form evaluates the check twice at compile time. Each macro occupies a name, and callers using the default
-binding must bring both the intended type and the macro into scope.
+Valid literals need no runtime validation in release builds. The ordinary text form pays for early diagnostics with two
+compile-time checks. Each macro occupies a name, and default binding requires both the macro and its intended type in
+scope. The identity check detects name collisions, not forged proofs.

@@ -4,93 +4,75 @@
 
 ## Context
 
-Two wrappers over `u32` can interpret the same source differently. A single `Into<u32>` cannot express both
-interpretations. Even when conversion is unambiguous, permission to compare a value need not grant permission to
-construct a wrapper or add to it.
+Two wrappers over `u32` can interpret one sensor sample as different quantities. A global `Into<u32>` would give both
+the same number. A threshold used to compare a reading need not even be a valid reading.
 
 ## Decision
 
-Each target declares its friends and the capabilities granted to each. A source supplies one consuming conversion to the
-target's **relation**, such as its raw integer or text owner. The target constructs a valid instance from that relation.
-Capabilities determine which operations may use the conversion.
+### Conversion supplies a value, not authority to construct
 
-For example, a percentage stored as `u16` can accept a sensor sample for construction while allowing a `u8` only for
-comparison. Neither permission defines a global conversion between those types.
+A sample could supply a calibrated reading to one type and a count of raw pulses to another. Both computations can
+return `u32`. Asking the sample for `Into<u32>` cannot distinguish them because the destination in both trait
+implementations would be exactly the same type. The missing information is which wrapper is asking.
 
-```rust
-struct Sample(u16);
+Friendship belongs to the target. For each source the target chooses one conversion to its **relation** (for example, a
+raw integer or an owned string) and grants capabilities that use that conversion. The conversion consumes the source so
+an owned buffer can move. An explicit conversion takes precedence over any implicit cast or `Into`.
 
-fn sample_value(sample: Sample) -> u16 {
-    sample.0
-}
+The intermediate value lets the target retain the last word. Calibration may always produce a number even when that
+number is outside a particular instrument's operating range. Making the friend responsible for constructing the final
+wrapper would either expose its private representation or repeat the target's validation policy.
 
-#[typekin::integral(domain = 1..=100, friend = [_(u8) -> Rel, sample_value(Sample) -> Make])]
-struct Percent(u16);
+The conversion is infallible by contract; acceptance of the result belongs to the target. A `Make` friend can therefore
+supply an invalid reading. `try_of` reports the target's rejection in either error mode. Ordinary `of` panics on
+rejection, so under `checked` it is restricted to `Within` friends (ADR 0026). Fallible source conversion belongs to
+`TryFrom`, outside the protocol.
 
-fn main() {
-    let reading = Percent::of(Sample(75));
-    assert!(reading > 50u8);
-}
-```
+The same ownership applies to standalone `friends`: the author defines the relation and capabilities together, and each
+friend supplies a value to the author's `of_parts`. Every friend, including the relation itself, has `Make`. There is no
+separate validation result.
 
-A named conversion always runs. `_(Source)` selects the implicit conversion, normally a primitive cast or `Into`. The
-conversion itself is infallible by contract. If it needs to report a failure, use `TryFrom` instead.
+### How much permission a conversion carries
 
-### Construction and operands
+A threshold outside the operating range can still answer a useful question about a reading. Letting it participate in a
+comparison need not allow construction. But allowing addition while forbidding construction would be a weak distinction:
+adding a sample to zero can reproduce its value. Basing permission on whether this particular wrapper admits zero would
+make a change of domain silently alter the protocol.
 
-`Make` grants construction. With or without `checked`, `try_of` accepts `Make` friends and reports the same rejection as
-the target's `try_make`. The conversion itself remains infallible by contract. Ordinary `of` panics on target rejection.
-Under `checked`, `of` accepts only `Within` friends, for which a proof excludes validation failure (ADR 0008, ADR 0026).
-The `typekin` marker can eliminate redundant checks but does not grant `Within` (ADR 0025). `Rescale` grants a separate
-operation without implying `Make` (ADR 0027).
+Operand rights reflect what the operation can express. `Rel` grants comparison alone and requires `Copy` because
+comparison borrows its operands. Arithmetic and bitwise operations can reproduce an operand through an identity, so
+`Math` and `Bit` imply `Make` even when the identity itself is outside the domain. Integer `Math` includes `Bit`.
+Implicit primitive operands require lossless conversion at every supported pointer width. Construction alone can reject
+a wide integer before truncation or accept rounding to a float. Explicit grants add to the target's defaults.
 
-`Math` admits right-hand arithmetic operands and implies `Make`; on integers it also implies `Bit`. Integer `Bit` admits
-bitwise operands and implies `Make`. These operations can already reproduce an operand with a suitable identity. Do not
-make the permission depend on whether the identity is valid: implied construction still validates. `Rel` grants
-comparison alone. Comparisons borrow their operands, so the consuming conversion requires a `Copy` friend. Implicit
-primitive casts for operands must be lossless at every supported pointer width. Construction alone can reject an
-out-of-range integer before casting, never validate a truncated value. Ordinary float construction can round.
+Comparison also explains the stricter conversion rule. A constructor can reject an integer that does not fit. Equality
+cannot report that failure, and truncation could make two distinct thresholds compare equal. An ordinary conversion
+right is therefore neither a comparison right nor a proof about the values a source can hold.
 
-Numeric overlays determine the raw primitive's operand permissions. Declarations add permissions, never revoke an
-overlay's grants. Unvalidated wrappers also accept losslessly convertible primitives for construction. A wrapper can
-construct from itself; same-type arithmetic and bitwise operations are separate choices. Text friendship grants
-construction only. A flag enum grants `Bit` for enum-left operations without construction; its value type uses integer
-friendship. A packed record's raw core offers no friend constructors.
-
-### Protocol ownership
-
-Use shared facet traits with a token that only the target's declaration can name, or local traits inline (ADR 0038). The
-token distinguishes protocols but does not fully seal a public trait. A downstream type can implement the trait
-generically for every token and reach constructors or checked methods through default dispatch. The defaults validate
-constructed values. Operator syntax requires local eligibility (ADR 0020). Only implementations for operands covered by
-a proof can omit validation on that basis.
-
-Consuming the friend allows an owned buffer to move without an implicit copy.
-
-For a user-defined target, standalone `friends` lets the author name the relation and define capabilities and their
-visibility. Each capability exposes the conversion. Every friend, including the relation itself, gets `Make`; `of`
-passes the converted value to the author's `of_parts`. This protocol has no target rejection to report. Repeated
-declarations can combine disjoint capabilities only if they agree on the conversion.
+A declaration identifies its protocol by local traits or by a target-specific token on shared traits (ADR 0038). The
+token distinguishes protocols but cannot exclude a downstream implementation generic over every token. Default
+construction therefore validates, and operator eligibility is local to the target (ADR 0020). A capability alone is
+never evidence that validation can be omitted.
 
 ## Rejected alternatives
 
-- **Marker traits, access levels or generated `From` impls.** A marker supplies no conversion, and a fixed access level
-  may grant additional operations. `From` precludes a fallible `TryFrom` for the same pair. An inverse or split
-  capability would allow a source to determine conversions independently of the destinations.
-- **Borrowed forwarding or one conversion per capability.** Borrowing can force allocation. Competing conversions make
-  the meaning of `of` depend on declaration order.
-- **Make conversion itself fallible or imply construction from comparison.** The first confuses source conversion with
-  target rejection. The second lets a type used only as a comparison threshold construct values.
-- **Replace the primitive's permissions when it is named.** Adding a comparison could unintentionally revoke an
-  arithmetic capability granted by the overlay.
-- **`try_of` only under `checked`.** Reporting a bad input should not change arithmetic throughout the type.
-- **Automatic reverse operations.** These can overlap the other type's impls or imply an unintended meaning. Even
-  `PartialEq<Wrapper> for u8` can make `byte == "5".parse().unwrap()` ambiguous in a crate that never names the wrapper.
-  Reverse comparisons require `primitive_left` and apply only to the raw primitive with `Rel`.
-- **Separate constructor attributes and protocol switches.** Independently scoped attributes cannot share private traits
-  without exposing extra names. Disabling a trait required by a granted operation leaves an unusable API.
+- **Markers, access levels or generated `From` implementations.** Markers supply no conversion. A hierarchy grants
+  unrelated rights together. `From` precludes a fallible `TryFrom` for the same pair.
+- **Inverse or split capabilities.** A source could determine conversions independently of the targets that use them.
+- **Borrowed forwarding or per-capability conversions.** Borrowing can force a copy. Competing conversions leave `of`
+  without a unique interpretation.
+- **Fallible friend conversion or construction rights from comparison.** The former obscures whether the source or the
+  target rejected a value. The latter turns a comparison threshold into a constructor input.
+- **Replacement of implicit primitive grants.** Adding a comparison could remove arithmetic granted by the overlay.
+- **`try_of` only under `checked`.** Reporting an invalid input would require changing how every operator reports
+  failure, even though the caller only needs a fallible constructor.
+- **Automatic reverse operations.** They can overlap another target's interpretation. Even a reverse comparison on `u8`
+  can make `byte == "5".parse().unwrap()` ambiguous in unrelated code. `primitive_left` is an explicit exception for the
+  raw primitive with `Rel`.
+- **Separate constructor attributes or protocol switches.** Independent scopes cannot share private traits, and
+  disabling a required trait leaves the corresponding grant unusable.
 
 ## Consequences
 
-A friend can participate without adding a global conversion. Callers must choose which target to construct, give up
-ownership of non-`Copy` inputs and distinguish a rejected value from a broken conversion contract.
+The same input can have distinct meanings at different destinations without global conversions. The caller chooses the
+destination and gives up ownership of non-`Copy` inputs. A panic in a conversion is not a target validation error.

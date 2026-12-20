@@ -2,9 +2,9 @@
 //!
 //! Same syntax as integers. Ranges, rosters, and multiples never hold NaN, and
 //! complement is taken within the type, so `!{0.5}` admits NaN. A domain is
-//! NaN-free when both NaN probes evaluate to false; that drives
-//! `Eq`/`Ord`/`Hash`. The `core` queries (`is_nan`, `is_normal`, …) become
-//! constants when the domain admits values of one answer only.
+//! NaN-free when both NaN probes evaluate to false; that drives the `float`
+//! attribute's `Eq`/`Ord`/`Hash`. The `core` queries (`is_nan`, `is_normal`,
+//! …) become constants when the domain admits values of one answer only.
 //! Functions beyond stable `core` need a math provider: `math = std`
 //! (inherent methods) or `with = nightly` (`::core::fNN::math::f(…)`,
 //! no_std).
@@ -1502,11 +1502,6 @@ impl ResolvedFloatDomain {
     /// open, so a NaN must pass whatever its sign, or none may.
     pub(crate) fn select_closed(&self) -> bool {
         return self.contains(f64::NAN) == self.contains(-f64::NAN);
-    }
-
-    /// Both `+0.0` and `-0.0` pass: hashing must canonicalize the zero sign.
-    pub(crate) fn admits_both_zeros(&self) -> bool {
-        return self.contains(0.0) && self.contains(-0.0);
     }
 
     /// Every valid `x` has a valid `-x`, proven per atom; `!`, `&&`, and

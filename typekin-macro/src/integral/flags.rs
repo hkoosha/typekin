@@ -111,7 +111,7 @@ impl IntegralFlag {
         Self::Product,
     ];
 
-    /// Totality needs a NaN-free float type.
+    /// With primitive float equality, totality needs a NaN-free type.
     pub(crate) const TOTALITY_FLAGS: &'static [Self] = &[
         Self::Eq,
         Self::Ord,

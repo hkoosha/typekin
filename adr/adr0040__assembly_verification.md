@@ -1,67 +1,78 @@
-# ADR 0040: Assembly verification of wrapper overhead
+# ADR 0040: Wrapper overhead is relative to an equivalent primitive operation
 
 - Status: Accepted
 
 ## Context
 
-A transparent representation guarantees layout. Inlining can remove method calls while retaining branches or repeated
-validation. Measuring wrapper overhead requires a reference implementation that performs the checks required by the same
-contract.
+A transparent representation establishes layout, not execution cost. A constructor may disappear completely after
+inlining while leaving a validation branch behind. Whether that branch is overhead depends on the contract of the
+operation.
 
 ## Decision
 
-For each erasure claim, compare two functions with matching interfaces: the generated operation and the most efficient
-correct handwritten equivalent on the primitive. Both must satisfy the same contract. Compare a proven conversion with
-the bare conversion and an unproven one with code that checks its result. Evaluate optimizations that rely on storage
-assumptions separately from those available in safe code alone (ADR 0011, ADR 0012).
+### What would the caller otherwise have written?
 
-### Comparison criteria
+For two unsigned percentages bounded by 100, a nonzero divisor can only reduce the dividend. A handwritten division
+still has to handle zero, but it does not need to test whether the quotient exceeds 100. Addition is different: 60 and
+50 are valid inputs and their sum is not a valid percentage. Comparing both operators with unchecked primitive
+arithmetic would penalize a required check in one case. Copying all the wrapper's checks into the reference would hide a
+redundant one in the other (ADR 0005).
 
-Compare emitted instructions by symbol under the same compiler, target and build settings. Normalize incidental
-addresses, labels, relocations and padding, not observable work. Require matching optimized code at optimization levels
-`1`, `2`, `3` and `s`. Cover the default strategy and exercise distinct inline and nightly paths where dispatch or
-optimization can differ (ADR 0041). Use multiple architectures; an optimization on the host is not evidence for a cross
-target.
+An erasure claim concerns the optimized machine code for a specific operation compared with a handwritten primitive
+implementation under the same conditions. The reference performs the work required by the contract, not necessarily the
+work expressed in the expansion. A proven conversion has a bare conversion as its reference. A fallible conversion whose
+inputs may be out of range has a reference that checks the range.
 
-Where equivalent code differs in instruction selection or scheduling, state the narrower criterion for that case and
-justify its reference. For example, a packed constructor taking an aggregate can schedule instructions differently from
-a function taking individual arguments. An instruction-count comparison establishes only a bound on the number of
-instructions. It does not establish byte identity or equal latency.
+The distinction also applies to what the compiler may assume. A representation that excludes a bit pattern can make a
+check redundant. A comparison that depends on this fact does not establish the same result for storage without that
+guarantee (ADR 0011, ADR 0012).
 
-Measure `z` separately. Size optimization can move repeated instructions into shared functions based on unrelated code
-in the same crate. The general erasure guarantee excludes this optimization level.
+### What an instruction comparison can establish
 
-### Negative controls and isolation
+Even when the two calculations are equivalent, the compiler has choices. In one x86 comparison it exchanged the operands
+of a comparison and changed the condition code accordingly. The output was no longer byte-identical, but the reversal
+alone did not demonstrate extra work. Discarding all instruction differences in favor of a count would have the opposite
+weakness: a call and a register move would each count as one.
 
-Require a negative control for each fixture. At optimization level `0` the comparison must detect a difference, but not
-necessarily for every pair: even unoptimized code can inline a trivial wrapper. Where appropriate, also show that a
-check that must survive optimization actually survives. A separate control for a compiler limitation can signal when a
-special implementation is no longer justified.
-
-Batch probes only when doing so preserves the comparison. Keep cases distinct, detect cross-case merging and compare
-batched with isolated builds. Isolate cases where other functions affect the optimizer. Keep the compiler's normal
-optimization passes enabled and exclude ambient build flags from the experiment.
+Matching instructions, apart from incidental differences such as addresses, are evidence of erasure. A weaker comparison
+supports only a weaker claim. For example, a packed constructor that takes an aggregate can schedule work differently
+from one taking separate arguments. Equal instruction counts alone imply neither identical code nor equal latency.
 
 ## Evidence
 
-In a float-domain comparison six of nine pairs were identical even without optimization. This makes a blanket
-requirement that every unoptimized pair differ an unreliable control. The layout comparison in `xscript/asm_layout.py`
-exposes a different hazard: at `z` on AArch64, outlining can change a probe merely because another case is present. That
-combination warrants isolation even when the probe bodies are distinct.
+### Can the comparison detect an extra layer?
+
+Unoptimized builds provide a useful negative control because much of the wrapper machinery is still present. They are
+not an oracle for every individual pair. In the float-domain comparison, forced inlining made six of nine pairs
+identical even without optimization. The remaining differences showed that the comparison could still distinguish the
+implementations across that collection.
+
+### Can another comparison change the answer?
+
+Compiling many probes together amortizes the cost of starting the compiler and building dependencies. It also lets the
+optimizer see other functions. A sequence repeated often enough may be factored out into a shared function, making the
+apparent cost of one wrapper depend on unrelated neighbors. Disabling that optimization would change the program being
+measured.
+
+The batched and isolated builds compared by `xscript/asm_layout.py` covered 426 probes, four targets and six
+optimization levels. Of 10,224 comparisons, 144 differed. In 22, specialization of a shared callee affected both sides
+alike. The other 122 involved outlining on AArch64 at `z`. That combination calls for isolation; elsewhere batching
+preserved the conclusion of the comparison. The general erasure claim excludes `z` because the savings from sharing
+instructions across functions depend on the surrounding program.
 
 ## Rejected alternatives
 
-- **Trust successful compilation, inline annotations, elapsed time or total binary size.** None establishes whether an
-  individual operation retains extra work.
-- **Build every probe separately, or always batch.** Universal isolation repeats expensive compilation. Unconditional
-  batching lets merging and outlining confound the comparison.
-- **Disable optimizer passes or normalize away calls to outlined functions.** Either changes the experiment to hide
-  behavior a consumer can encounter.
-- **Ignore size-optimized builds, or promise exact erasure under all size optimizations.** Both obscure the difference
-  between ordinary wrapper overhead and whole-program code sharing.
+- **Inline annotations, elapsed time or binary size as proof.** None shows whether one particular call retains extra
+  work. An aggregate size reduction can coexist with a more expensive operation.
+- **Universal batching or universal isolation.** Unrelated functions can change optimizer decisions, but separate
+  compilation adds no evidence where the comparison is independent of its neighbors.
+- **Disabled optimization passes or ignored calls to outlined functions.** Both can hide differences that occur in a
+  consumer's build.
+- **A guarantee for every size optimization, or no evidence for size optimization.** Both conflate ordinary local
+  overhead with code sharing across functions.
 
 ## Consequences
 
-An erasure claim applies to the tested reference, configurations and controls. Assembly comparisons are part of full
-verification (ADR 0039). When a comparison changes, determining its cause requires examining the generated code, the
-reference and compiler behavior.
+The result is specific to the reference, compiler, target and build settings. A difference can expose additional wrapper
+work, a mismatch in the reference or a change in how the compiler treats equivalent code. The comparison alone does not
+identify which one occurred.

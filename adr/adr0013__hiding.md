@@ -5,57 +5,61 @@
 ## Context
 
 In Rust, a private tuple field is accessible throughout its defining module. Beside `struct Port(u16)`, safe code can
-write `Port(0)` or assign to `.0` without running validation. A proof about valid ports then applies to an invalid
-operand. Even if the constructor itself is safe, a later unchecked operation can cause undefined behavior (ADR 0011).
+write `Port(0)` or assign to `.0` without running validation. A proof about valid ports can then justify an unchecked
+operation on an invalid operand (ADR 0011). The same shared scope lets a caller's names change what generated code
+means: a constant named `value` can turn the binding in `Some(value)` into a constant pattern.
 
 ## Decision
 
-Define each numeric, text, bitflag or packed declaration and its generated code in one private child module. An embedded
-tree shares that module. Re-export the type and its public companions at the declaration site with their intended
-visibility. Isolation is mandatory for wrappers. Standalone trees and friendship protocols have no wrapper field to
-protect; standalone friendship also requires access to the author's construction logic.
+### A boundary inside the declaring module
 
-Preserve the scope of each name, not the spelling of each visibility. A private type becomes visible to the parent
-inside the child, but its private field stays private to the child. A restricted visibility such as `pub(super)` moves
-one level out when applied inside the child, not when applied to a re-export in the parent. An explicitly visible field
-remains accessible, so its contents cannot establish that validation has run.
+A private constructor function would not close the tuple-construction path. Rust checks privacy from the module
+containing the field, not from the point at which the macro was applied. Moving that field one module deeper separates
+code entitled to create a value directly from application code, including the rest of the very file declaring it.
 
-Resolve caller paths explicitly rather than importing the caller's namespace. This applies to the declaration's bounds
-as well as to configuration such as friend types and callbacks. For example, a validator `is_port` in the parent becomes
-`super::is_port`. Adjust `self::` and `super::` for the extra level. Absolute and crate-root paths retain their anchors.
-Primitives, prelude names, standard crates, generic parameters and names defined in the child resolve there directly. Do
-not interpret strings or opaque macro arguments as paths.
+Each wrapper declaration defines a privacy boundary inside the declaring module. The wrapper, its generated code and any
+embedded tree share one private child module. Re-exports give the type and its companions their declared reach at the
+original site. A private type is accessible to the parent, but its private field is not. An explicitly visible field
+retains its reach and therefore provides no assurance that validation ran. Standalone trees and friendship protocols
+have no wrapper field to protect, and standalone friendship needs access to the author's construction logic.
 
-Documentation alone may import the parent's names for intra-doc links on the item, its fields and its variants. Other
-expansions use the type's public interface, including its proof traits (ADR 0026), never a guessed path to its private
-module.
+### What names cross the boundary
+
+Moving the item solves the privacy problem but changes where Rust resolves paths. Importing the whole parent would make
+the validator visible again and also bring back the `value` constant. Prefixing every name with `super::` has the
+opposite problem: a prelude name such as `String` need not exist in the parent as an item at all.
+
+The boundary separates names in both directions. Generated code refers to caller names by their scope rather than
+importing the parent namespace. A validator `is_port` in the parent is `super::is_port` inside the child, whereas a
+generic parameter belongs to the declaration itself. Documentation can use the parent's names for links on the item,
+fields and variants without bringing those names into ordinary builds.
+
+A module alone also cannot reserve an inherent method name. An `impl Port` in the parent and one in the child contribute
+to the same namespace. Even a private proof helper would prevent the author from using that name. A separate carrier
+gives those helpers their own namespace while still tying a generic proof to the particular parameters of its wrapper.
+Other declarations need only the wrapper's public interface, including its proof traits (ADR 0026).
 
 ## Rejected alternatives
 
-- **Make isolation optional or configurable.** Letting the declaring module bypass validation undermines proofs and
-  conversions even when generated code is entirely safe.
-- **Put the embedded tree in a second sibling module.** This creates another caller-visible name and forces the wrapper
-  and its markers to cross a privacy boundary even though they form one declaration.
-- **Seal generated traits or hide helpers in an anonymous constant.** Neither prevents the declaring module from using
-  the tuple constructor.
-- **Make everything public inside the child or publish the child itself.** Widening a type's visibility can expose a
-  private associated output and fail Rust's privacy checks. Publishing the module gives every export a second public
-  path.
-- **Import the parent with a glob, even in selected blocks.** A parent `const value` can turn the binding in
-  `Some(value)` into a constant pattern. Reserving additional names cannot prevent all such collisions. Moving
-  documentation onto the re-export alone leaves links on fields and variants unresolved.
-- **Prefix all paths with `super::` or create aliases beside the declaration.** The first breaks prelude names such as
-  `String`; the second adds generated names to the caller's namespace. Inferring a sibling module from a type path also
-  fails for aliases and re-exports.
+- **Optional isolation.** Bypassing construction invalidates proofs and conversions even in entirely safe expansions.
+- **A separate sibling module for an embedded tree.** This introduces another name in the parent and separates the
+  wrapper from its own markers across a privacy boundary.
+- **Sealed traits or helpers in an anonymous constant.** Neither prevents a direct call to the tuple constructor.
+- **Public items throughout the child, or a public child module.** Widening a type's visibility can expose a private
+  associated output and fail Rust's privacy checks. Publishing the module gives exports a second public path.
+- **Glob imports, even in selected blocks, or a reserved list of bindings.** Neither excludes every parent constant that
+  can change a pattern. Documentation only on the re-export leaves links on fields and variants unresolved.
+- **Uniform `super::` qualification or aliases beside the declaration.** The former breaks prelude names such as
+  `String`; the latter adds names to the caller's scope. A guessed sibling path also fails through aliases and
+  re-exports.
+- **Private or prefixed inherent helpers.** A method with the same name in another inherent implementation in the crate
+  still collides. Neither privacy nor a prefix reserves an inherent name.
 
 ## Consequences
 
-Even the declaring module uses constructors and `raw()` for private fields. Privacy makes it possible to rely on
-validation; it does not prove any particular range.
+Even the declaring module goes through the wrapper API for private values. Isolation makes validation enforceable; it
+does not prove any particular range.
 
-Use `::uuid::Uuid` or an imported name for an external dependency, and `self::Result` for a local name shadowing the
-prelude. Where a path must be adjusted, use a named constant rather than a macro invocation. A child module inside a
-function cannot see function-local items, so shared callbacks and types belong at module scope.
-
-The private module normally uses `__` plus the snake-cased type name to avoid shadowing ordinary modules and crates.
-`HTTPServer` and `HttpServer` both claim `__http_server`; they need distinct names or separate modules.
+Some paths need an explicit origin: `::uuid::Uuid` names a dependency, and `self::Result` distinguishes a local name
+from the prelude. A path inside an opaque macro call cannot be relocated. A child module cannot see function-local
+items, and two names such as `HTTPServer` and `HttpServer` can still collide at the generated module name.

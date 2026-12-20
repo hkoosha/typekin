@@ -3,7 +3,7 @@ type: governance
 title: "Validation"
 description: "Select a test layer, organize fixtures and write behavior-focused assertions."
 sources:
-  - resource: "typekin workspace test layout, macro test targets and verification conventions"
+  - resource: "typekin workspace test layout, macro test targets and verification conventions; ADRs 0010 and 0039"
 ---
 # Validation
 
@@ -37,6 +37,9 @@ Test behavior at the layer where it is observable:
   assertion already covers.
 - Tests never include or depend on `examples/`; examples are not tests. Declare test-specific types in `src/ztests/e2e`
   instead.
+- For a [constness milestone](../domains/constness.md), check the claimed calls on the named compiler. Demonstrate a
+  newly available constant call and preserve the preceding milestone's calls. The increase is across typekin, not per
+  wrapper. For cross-mode proofs, put producer and consumer in the same dependency graph.
 
 ## Fixtures and modules
 
@@ -60,6 +63,9 @@ Test behavior at the layer where it is observable:
 - A test never passes by skipping. A missing toolchain, target, or tool fails the test.
 - Changes to `absent.rs` or `fixture.rs` need a negative control showing the assertion fails when the asserted behavior
   is present.
+- Keep fixture builds independent of ambient compiler flags and concurrent writes. Share builds within a run, not
+  mutable output between independent runs. For rejection cases, verify that the harness rejects unrelated errors
+  and errors attributed to the wrong case; see [fixture execution](../commands.md#fixture-crates-and-toolchains).
 
 ## Cases and boundaries
 

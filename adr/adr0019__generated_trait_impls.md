@@ -4,75 +4,82 @@
 
 ## Context
 
-A wrapper's stored bits can differ from the value it denotes. Deriving every trait can order encoded values, add bounds
-on unrelated marker parameters or bypass validation. Writing every impl by hand can lose Rust's structural pattern
-matching and introduce unnecessary work.
+A wrapper can store the complement of an integer to give `Option` a spare bit pattern (ADR 0012). A derived equality
+test still works, but a derived ordering reverses the numbers. Conversely, replacing derived equality with an equivalent
+hand-written comparison can make a wrapper constant unusable as a Rust pattern.
 
 ## Decision
 
-### Value semantics
+### Traits describe the logical value
 
-Numeric wrappers are always `Copy` and `Clone`, without requiring either trait on marker parameters. Reading a number
-through a shared reference, comparing a friend and copying the fields of a packed value all rely on this contract.
-Wrappers are transparent over their storage, which need not be the declared primitive (ADR 0012). Offer `AsRef` only
-when the representation can lend an actual reference to the logical value.
+Wrappers are transparent over their storage, but comparisons, hashing and numeric formatting describe the value, not its
+encoding. A shared borrow through `AsRef` is possible only when storage can lend the logical value itself. Numbers are
+always `Copy` and `Clone` independently of any markers: a direction tag, for example, distinguishes two types but is not
+a value to copy out of a packed record or through a shared reference.
 
-Compare and hash the logical value. Prefer Rust's derives for same-type comparisons wherever they express that contract
-without extra bounds. In particular, a derived `PartialEq` lets a constant serve as a pattern. Derive ordering only if
-storage preserves order: a reversible niche encoding can preserve equality without preserving order. Write comparisons
-explicitly for generic markers or a field that lacks the necessary traits. Do not also generate a friend comparison for
-a pair covered by a derive. Float totality and hashing obey ADR 0004.
+For the complemented representation, reading a number by value allows decoding, while lending `&u32` would expose the
+complement. There is no decoded integer in the wrapper for that reference to point at. Equality has a different
+requirement: two encodings are equal exactly when their values are. This is enough for a derive, and a derive tells Rust
+something an equivalent method body cannot: the compiler can use the constant structurally in a pattern.
 
-Prefer the standard `PartialOrd` defaults. Where they add measurable work over a primitive comparison, implement the
-relational methods directly. Apply the same criterion to comparisons with friends.
+Same-type comparisons use Rust's derives when they preserve value semantics and impose no extra bounds. Equality then
+supports constant patterns. Ordering additionally depends on the representation preserving order. Comparisons that need
+decoding or would otherwise require traits on the markers compare the values directly. A friend comparison does not
+duplicate a same-type derive. Float totality and hashing depend on the float domain (ADR 0004).
 
-`Debug` identifies the type as well as the value, as in `Port(80)`. Use `Display` for user-facing notation: text
-naturally displays its contents, whereas a number has no universal domain-specific spelling. Bitflag display uses the
-parseable flag names and preserves unknown bits (ADR 0028). Numeric formats use the raw value.
+### When a standard default changes the operation
 
-### Range iteration
+Equivalent trait methods can also differ in cost. For example, Rust's default floating-point `>=` can take more
+instructions than a direct primitive comparison on ARM. In the ARMv7 comparison at optimization level 1, going through
+`partial_cmp` took eleven instructions to the primitive's five. An equivalent implementation is preferable to the
+default when the latter adds work to the operation (ADR 0040).
 
-Request `core::iter::Step` explicitly with the `step` overlay and `with = nightly`, independently of constness (ADR
-0010). Require a linear integer type with a single accepted interval at every pointer width and no opaque callbacks.
-Then every unit step between two accepted values is legal and the primitive distance is exact.
+A formatting default raises a similar question about meaning rather than cost. Two values displayed as `80` may be a
+port and a timeout. That ambiguity is often intentional for presentation, but it defeats the purpose of inspecting the
+values in a debugger.
 
-Checked steps return `None` outside the interval. For a bounded domain, overflowing steps stop at the endpoint and set
-the overflow flag on crossing it, including on primitive overflow. This keeps repeated unit steps and a single combined
-step consistent. Ordinary forward and backward steps follow the selected arithmetic and validate their results. With
-`checked`, reject a potentially failing step: the trait fixes its output to `Self`. Saturating steps and unvalidated
-wrapping steps have no failure to report.
+`Debug` distinguishes types with the same value, as in `Port(80)`. `Display` expresses user-facing notation. Text has a
+natural spelling and bitflags have a parseable one that preserves unknown bits (ADR 0028). The number `80` alone does
+not establish a domain-specific spelling for a port.
 
-### Diagnostics and cost
+### Range iteration means contiguous values
 
-Favor inlining for value operations. Propagate `#[track_caller]` through potential panic paths when it can identify the
-caller. For iterator folds it would point into the standard library instead. A proof's internal debug assertion is not
-an ordinary failure. Mark value-returning inherent functions `#[must_use]` unless the return type already carries that
-obligation. Trait methods follow the trait's contract.
+`Step` is an explicit commitment to a linear integer interval, not a consequence of nightly permission or of having a
+successor operation. At every pointer width, each unit step between accepted endpoints has to be legal for the primitive
+distance to be exact. A hole or an opaque callback prevents that guarantee.
 
-## Evidence
+For example, the primitive distance from 1 to 3 is two. If 2 is forbidden, an iterator promising that distance cannot
+both take two unit steps and produce only valid members. A counter can simply stop at the hole, but a range claiming to
+reach 3 cannot (ADR 0014).
 
-In optimized assembly comparisons on x86-64, i686, AArch64 and ARMv7, integer comparisons through `partial_cmp` matched
-direct comparisons. For float `>=` at optimization levels `1` and `s`, the default used eight instructions compared with
-three for the primitive on AArch64, and eleven compared with five on ARMv7. The difference also occurred at `z`.
-Explicit comparisons matched primitive code on all four targets (ADR 0040).
+At a boundary, one overflowing step has to agree with repeated unit steps. That is why it stops at the endpoint and
+signals overflow rather than wrapping into the interval. Ordinary steps follow the selected arithmetic. Their fixed
+result type leaves no error channel, so only infallible steps qualify under `checked` (ADR 0008).
+
+### Diagnostics belong to the call
+
+When a standard method delegates to generated code, the most useful diagnostic still identifies the expression that made
+the request. Otherwise two different invalid uses of a port could point to exactly the same line in the declaration.
+
+The location of a failure is part of the caller's experience of an operation. Where Rust can identify the caller, a
+panic points to the use of the wrapper, not to an internal forwarding method. A fold invoked by the standard library
+cannot identify the original caller that way.
 
 ## Rejected alternatives
 
-- **Implement all comparisons through a generic friend bound.** Even a correct manual `PartialEq` loses structural
-  pattern matching. Conversely, deriving on generic wrappers can require equality of the markers.
-- **Write every relational method on every target.** This precludes derives on targets where the default methods already
-  match primitive code.
-- **Optional numeric `Copy` and `Clone`.** Generated reads, comparisons and packed values rely on these traits.
-- **Print only the raw value.** This hides distinctions between wrappers in diagnostics and loses named flags in
-  display. Callers can format `raw()` directly.
-- **Infer `Step` from nightly permission or restrict it to unvalidated types.** The former silently imposes an unstable
-  trait on unrelated declarations. The latter excludes intervals that satisfy the successor laws. The trait's default
-  panicking steps also fail to express wrapping or saturating arithmetic.
-- **Decide diagnostic attributes method by method.** A single unmarked forwarding call can hide the caller's location,
-  and duplicating `must_use` on a `Result` produces a redundant lint.
+- **All comparisons through a generic friend bound, or derives on all wrappers.** The former loses structural pattern
+  matching even for plain values. The latter can require equality of markers or compare encoded values in the wrong
+  order.
+- **Explicit relational methods on every target.** This rules out derives even where the defaults match primitive cost.
+- **Optional numeric `Copy` and `Clone`.** Shared reads, friend comparisons and copies of packed fields depend on them.
+- **Raw-only formatting.** This loses type identity in diagnostics and flag names in display.
+- **`Step` implied by nightly permission, or limited to unvalidated types.** The former imposes an unstable trait on
+  unrelated declarations. The latter excludes valid intervals. The trait's default panicking steps also fail to express
+  wrapping or saturating arithmetic.
+- **Per-method attribution.** One forwarding call that loses the caller's location can make a panic point to the
+  implementation instead of the failing expression.
 
 ## Consequences
 
-Two wrappers with the same logical comparison can differ in whether constants work as patterns. Marker types need no
-numeric traits. Range iteration is a stronger contract than a counter's ability to attempt one step: a counter may stop
-at a hole, but an iterable interval cannot contain one.
+Equal values can compare identically under two representations while only one supports constant patterns. A change to a
+domain can also remove range iteration: a counter can stop at a hole, but an iterable interval cannot contain one.
