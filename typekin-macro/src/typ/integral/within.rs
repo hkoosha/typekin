@@ -28,8 +28,8 @@ use crate::domain::within::{
     Opaque,
     subset,
 };
-use crate::integral::flags::IntegralName;
-use crate::integral::maker::Maker;
+use crate::typ::integral::flags::IntegralName;
+use crate::typ::integral::maker::Maker;
 use crate::zmachinery::facet::base::{
     DomainConsts,
     Facet,

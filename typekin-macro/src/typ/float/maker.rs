@@ -24,21 +24,21 @@ use typekin_proof::{
 
 use crate::domain::float::FloatForm;
 use crate::domain::within::Opaque;
-use crate::integral::cfg::{
+use crate::typ::integral::cfg::{
     Translation,
     UnsafeCode,
     translate,
 };
-use crate::integral::compute::{
+use crate::typ::integral::compute::{
     Body,
     OpRef,
 };
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::maker::Maker;
-use crate::integral::within::WithinProof;
+use crate::typ::integral::maker::Maker;
+use crate::typ::integral::within::WithinProof;
 use crate::zmachinery::facet::base::{
     DomainConsts,
     Facet,
@@ -162,7 +162,39 @@ fn primitive_verdict(
     return (verdicts[i], Some(Width::ALL[i]));
 }
 
+/// The targets where a float's `PartialOrd` methods stay written out
+/// rather than derived or forwarded to the facet crate (ADR 0019). Core's
+/// default `ge` goes through `partial_cmp`, which LLVM does not fold back
+/// into one comparison for floats on AArch64 and ARM at opt-levels 1, s,
+/// and z (3 against 8 instructions on AArch64, 5 against 11 on ARMv7).
+/// Integers, and floats on every other target, compile alike either way.
+/// `test_partial_ord_asm.rs` fails once LLVM folds it; then this can go.
+pub(crate) fn explicit_float_order() -> TokenStream {
+    return quote! { any(target_arch = "aarch64", target_arch = "arm") };
+}
+
+/// Float types typekin names but does not support (diagnostic only).
+pub(crate) const UNSUPPORTED_FLOATS: [&str; 2] = [
+    "f16",
+    "f128",
+];
+
 impl Maker {
+    /// Total order of two non-NaN floats `lhs` and `rhs` (`-0.0 == +0.0`).
+    pub(crate) fn float_cmp() -> TokenStream {
+        return quote! {
+            return if __lhs < __rhs {
+                ::core::cmp::Ordering::Less
+            }
+            else if __lhs > __rhs {
+                ::core::cmp::Ordering::Greater
+            }
+            else {
+                ::core::cmp::Ordering::Equal
+            };
+        };
+    }
+
     fn float_kind(&self) -> FloatKind {
         let Num::Float(float) = self.num
         else {

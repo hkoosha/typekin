@@ -12,24 +12,24 @@ use syn::{
     Path,
 };
 
-use crate::integral::cfg::UnsafeCode;
-use crate::integral::maker::is_private;
-use crate::text::cfg::{
+use crate::typ::integral::cfg::UnsafeCode;
+use crate::typ::integral::maker::is_private;
+use crate::typ::text::cfg::{
     Cfg,
     TextFlag,
     TextName,
     TextValidation,
 };
-use crate::text::constraints::{
+use crate::typ::text::constraints::{
     CharRule,
     Rejection,
 };
-use crate::text::methods::{
+use crate::typ::text::methods::{
     TextGroup,
     TextReads,
     TextSite,
 };
-use crate::text::owner::TextOwner;
+use crate::typ::text::owner::TextOwner;
 use crate::zmachinery::facet::base::{
     BaseParts,
     Conversions,

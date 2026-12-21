@@ -5,7 +5,7 @@ mod tests {
         parse_quote,
     };
 
-    use crate::marker_tree::{
+    use crate::typing::marker_tree::{
         Cfg,
         expand,
     };

@@ -11,13 +11,13 @@ use proc_macro2::{
 };
 use quote::format_ident;
 
-use crate::integral::compute::{
+use crate::typ::integral::compute::{
     checked,
     computed,
     is_division,
     raw_operator,
 };
-use crate::integral::overlay::{
+use crate::typ::integral::overlay::{
     Arithmetic,
     FACET_ARITHS,
     FacetArith,

@@ -7,7 +7,7 @@
 //! sampling. Each piece of the form is an operand part: the members of one
 //! residue class in a range, split at zero. Every pair of parts gets a
 //! sound result hull (exact corners where the operation is monotone on the
-//! pair) and a congruence (where written evidence covers the operation),
+//! pair) and a congruence (where written evidence covers the operation ),
 //! the arithmetic policy maps both into the type, and the operation is
 //! proven when every result part lies in the exact form, by the subset
 //! check `Within` proofs share. A wrong proof lets release builds store an
@@ -54,7 +54,7 @@ pub(crate) enum ClosureOp {
     Sub,
     Mul,
     Div,
-    Rem ,
+    Rem,
     DivEuclid,
     RemEuclid,
     BitAnd,

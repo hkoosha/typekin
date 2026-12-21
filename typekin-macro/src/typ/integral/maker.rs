@@ -24,32 +24,33 @@ use syn::{
     parse_quote,
 };
 
-use crate::integral::cfg::{
+use crate::typ::float::maker::UNSUPPORTED_FLOATS;
+use crate::typ::integral::cfg::{
     Cfg,
     Kind,
     Translation,
     translate,
 };
-use crate::integral::conv::{
+use crate::typ::integral::conv::{
     OperatorOutput,
     Produce,
 };
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::forward::OptionHelpers;
-use crate::integral::overlay::Slot;
-use crate::integral::proof::{
+use crate::typ::integral::forward::OptionHelpers;
+use crate::typ::integral::overlay::Slot;
+use crate::typ::integral::proof::{
     Enumeration,
     ProofMemo,
 };
-use crate::integral::storage::{
+use crate::typ::integral::storage::{
     Base,
     StoragePlan,
     storage_plan,
 };
-use crate::integral::within::WithinProof;
+use crate::typ::integral::within::WithinProof;
 use crate::zmachinery::facet::base::{
     Conversions,
     DomainConsts,
@@ -110,12 +111,6 @@ use crate::zmachinery::zz_values::{
     Width,
     pointer_width_cfg,
 };
-
-/// Float types typekin names but does not support (diagnostic only).
-const UNSUPPORTED_FLOATS: [&str; 2] = [
-    "f16",
-    "f128",
-];
 
 /// What an integral item may write itself, with the flag of typekin's own.
 const ITEM_ATTRS: [(ItemAttr, IntegralFlag); 6] = [
@@ -1095,7 +1090,7 @@ pub(crate) struct Maker {
     /// The closure proofs already run.
     pub(crate) proofs: ProofMemo,
     /// The slot plans already made, by slot (`Maker::slot_plan`).
-    pub(crate) plans: crate::integral::compute::PlanMemo,
+    pub(crate) plans: crate::typ::integral::compute::PlanMemo,
     /// The `prove` entries rustc proves by enumeration.
     pub(crate) enumerations: Vec<Enumeration>,
     /// The carrier of private helpers (ADR 0026).

@@ -6,19 +6,19 @@ use quote::format_ident;
 
 use crate::domain::closure::Rhs;
 use crate::domain::within::Opaque;
-use crate::integral::cfg::{
+use crate::typ::integral::cfg::{
     PanicAt,
     Translation,
 };
-use crate::integral::flags::IntegralFlag;
-use crate::integral::forward::Site;
-use crate::integral::maker::Maker;
-use crate::integral::overlay::{
+use crate::typ::integral::flags::IntegralFlag;
+use crate::typ::integral::forward::Site;
+use crate::typ::integral::maker::Maker;
+use crate::typ::integral::overlay::{
     Arithmetic,
     OverlayKind,
     Slot,
 };
-use crate::integral::proof::Proving;
+use crate::typ::integral::proof::Proving;
 use crate::zmachinery::zz_forward::{
     CoreFwd,
     Panics,

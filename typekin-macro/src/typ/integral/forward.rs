@@ -6,22 +6,22 @@ use syn::{
 };
 
 use crate::domain::float::MathProvider;
-use crate::integral::cfg::{
+use crate::typ::integral::cfg::{
     Kind,
     Translation,
     translate,
 };
-use crate::integral::compute::{
+use crate::typ::integral::compute::{
     Body,
     OpRef,
     Placement,
 };
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::maker::Maker;
-use crate::integral::proof::Proving;
+use crate::typ::integral::maker::Maker;
+use crate::typ::integral::proof::Proving;
 use crate::zmachinery::facet::rows::{
     CORE_ALIASES,
     CoreOps,

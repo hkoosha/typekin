@@ -10,8 +10,8 @@ mod expand {
         ParseStream,
     };
 
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran;
 
     /// An integral or float configuration (`float`) expanded for `source`.
     fn expansion(
@@ -190,7 +190,7 @@ mod rescale_diagnostics {
     #[test]
     fn bitflag_root_friend_is_rejected() {
         let config = "friend = _(u8) -> Rescale";
-        let this = syn::parse_str::<crate::bitflag::Cfg>(config);
+        let this = syn::parse_str::<crate::typ::bitflag::cfg::Cfg>(config);
         assert!(this.is_err(), "{config}");
 
         assert_eq!(
@@ -202,7 +202,7 @@ mod rescale_diagnostics {
     #[test]
     fn text_friend_is_rejected() {
         let config = "friend = _(String) -> Rescale";
-        let this = syn::parse_str::<crate::text::cfg::Cfg>(config);
+        let this = syn::parse_str::<crate::typ::text::cfg::Cfg>(config);
         assert!(this.is_err(), "{config}");
 
         assert_eq!(this.unwrap_err().to_string(), "unknown text capability");

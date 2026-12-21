@@ -10,8 +10,8 @@ mod tests {
         parse_quote,
     };
 
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran;
     use crate::zmachinery::zz_hide::{
         Anchor,
         inner_visibility,
@@ -257,14 +257,17 @@ mod tests {
 
     #[test]
     fn macro_call_in_a_discriminant_is_an_error_at_the_call() {
-        let config = syn::parse_str::<crate::bitflag::Cfg>("repr = u8");
+        let config =
+            syn::parse_str::<crate::typ::bitflag::cfg::Cfg>("repr = u8");
         assert!(config.is_ok());
         let item = syn::parse_str::<ItemEnum>(
             "enum Perm { Read = 1, Write = flags!(write) }",
         );
         assert!(item.is_ok());
-        let expansion =
-            crate::bitflag::ekran(Box::new(config.unwrap()), item.unwrap());
+        let expansion = crate::typ::bitflag::maker::ekran(
+            Box::new(config.unwrap()),
+            item.unwrap(),
+        );
         let Err(error) = expansion
         else {
             panic!("a macro call in a discriminant is rejected");
@@ -280,14 +283,17 @@ mod tests {
 
     #[test]
     fn anchored_discriminant_names_the_caller_constant() {
-        let config = syn::parse_str::<crate::bitflag::Cfg>("repr = u8");
+        let config =
+            syn::parse_str::<crate::typ::bitflag::cfg::Cfg>("repr = u8");
         assert!(config.is_ok());
         let item = syn::parse_str::<ItemEnum>(
             "enum Perm { Read = 1, Write = READ << SHIFT }",
         );
         assert!(item.is_ok());
-        let expansion =
-            crate::bitflag::ekran(Box::new(config.unwrap()), item.unwrap());
+        let expansion = crate::typ::bitflag::maker::ekran(
+            Box::new(config.unwrap()),
+            item.unwrap(),
+        );
         assert!(expansion.is_ok(), "{:?}", expansion.err());
         let expansion = expansion.unwrap().to_string();
 

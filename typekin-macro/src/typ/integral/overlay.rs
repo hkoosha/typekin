@@ -10,8 +10,8 @@ use syn::parse::{
     ParseStream,
 };
 
-use crate::integral::conv::Produce;
-use crate::integral::flags::{
+use crate::typ::integral::conv::Produce;
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralFlags,
 };

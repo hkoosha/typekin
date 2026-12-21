@@ -18,13 +18,13 @@ use syn::parse::{
 
 use crate::domain::float::MathProvider;
 use crate::domain::syntax::Domain;
-use crate::integral::conv::Produce;
-use crate::integral::flags::{
+use crate::typ::float::maker::explicit_float_order;
+use crate::typ::integral::conv::Produce;
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralFlags,
 };
-use crate::integral::impls::explicit_float_order;
-use crate::integral::overlay::{
+use crate::typ::integral::overlay::{
     Arithmetic,
     Overlay,
     OverlayKind,
@@ -33,8 +33,8 @@ use crate::integral::overlay::{
     Slot,
     Slots,
 };
-use crate::integral::proof::ProveItem;
-use crate::marker_tree;
+use crate::typ::integral::proof::ProveItem;
+use crate::typing::marker_tree;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_flags::{
     Flag,
@@ -723,7 +723,7 @@ impl Cfg {
     /// structural, `PartialOrd` and `Ord` where ordering is
     /// (`structural_ord`). A float has no `Eq` or `Ord` to derive, and
     /// derives `PartialOrd` only off the targets of
-    /// `impls::explicit_float_order`, where its methods are written out.
+    /// `float::maker::explicit_float_order`, where its methods are written out.
     pub(crate) fn derived_comparison(
         &self,
         generic: bool,
@@ -966,81 +966,6 @@ impl Cfg {
                         .fail(format!("{name} requires an integer type"));
                 }
             }
-        }
-        return Ok(());
-    }
-
-    /// Float kind defaults, applied after the struct defaults and before
-    /// overlays. Totality flags start on and are settled after the user's
-    /// flags (`apply_float_totality`).
-    fn apply_float_defaults(&mut self) {
-        for &flag in IntegralFlag::FLOAT_DEFAULT_ON {
-            self.flags.set(flag, true);
-        }
-        let nightly = matches!(
-            self.explicit_flag(IntegralFlag::Nightly),
-            Some((true, _))
-        );
-        self.flags.set(
-            IntegralFlag::FloatMath,
-            nightly || self.math != MathProvider::Core,
-        );
-    }
-
-    /// With primitive equality, `Eq`, `Ord`, and `Hash` need a domain
-    /// that rejects NaN, and one zero (`settle_float_zeros`).
-    /// `total_float` orders every bit pattern instead, and
-    /// `normalized_float` rejects NaN itself.
-    fn apply_float_totality(&mut self) {
-        if self.kind != Kind::Float || !self.validation.admits_nan() {
-            return;
-        }
-        self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
-            let name = flag.name();
-            return format!(
-                "{name} requires a NaN-free float type; use normalized_float, \
-                which rejects NaN, or total_float, which orders it"
-            );
-        });
-    }
-
-    /// `-0.0` and `+0.0` compare equal, yet their reciprocals differ. A
-    /// `float` admitting both has no `Eq`, `Ord`, or `Hash`, which would
-    /// call them the same value. A `normalized_float` stores `-0.0` as
-    /// `+0.0`, so its domain must admit both zeros or neither: validation
-    /// and proofs then decide alike before and after normalization.
-    fn settle_float_zeros(&mut self) -> syn::Result<()> {
-        let Some(domain) = self.validation.float_domain()
-        else {
-            return Ok(());
-        };
-        let (negative, positive) =
-            (domain.contains(-0.0), domain.contains(0.0));
-        match self.kind {
-            Kind::Float if negative && positive => {
-                self.deny_flags(IntegralFlag::TOTALITY_FLAGS, |flag| {
-                    let name = flag.name();
-                    return format!(
-                        "{name} requires a float domain that admits at most \
-                        one zero: -0.0 and +0.0 compare equal yet differ; use \
-                        normalized_float, which stores -0.0 as +0.0, or \
-                        total_float, which orders them apart"
-                    );
-                });
-            }
-            Kind::NormalizedFloat if negative != positive => {
-                let (admitted, rejected) = match positive {
-                    true => ("+0.0", "-0.0"),
-                    false => ("-0.0", "+0.0"),
-                };
-                let span = self.validation.domain.as_ref().map(|it| it.span);
-                return span.unwrap_or_else(Span::call_site).fail(format!(
-                    "normalized_float stores -0.0 as +0.0, so its domain must \
-                    admit both zeros or neither, but it admits {admitted} and \
-                    not {rejected}; add {{0.0}} or remove it with !{{0.0}}"
-                ));
-            }
-            _ => {}
         }
         return Ok(());
     }
@@ -1618,21 +1543,7 @@ impl Cfg {
         return Self::parse_kind_with_overlay(input, overlay, Kind::Int);
     }
 
-    pub(crate) fn parse_float(input: ParseStream) -> syn::Result<Self> {
-        return Self::parse_root(input, Kind::Float);
-    }
-
-    pub(crate) fn parse_total_float(input: ParseStream) -> syn::Result<Self> {
-        return Self::parse_root(input, Kind::TotalFloat);
-    }
-
-    pub(crate) fn parse_normalized_float(
-        input: ParseStream
-    ) -> syn::Result<Self> {
-        return Self::parse_root(input, Kind::NormalizedFloat);
-    }
-
-    fn parse_root(
+    pub(crate) fn parse_root(
         input: ParseStream,
         kind: Kind,
     ) -> syn::Result<Self> {

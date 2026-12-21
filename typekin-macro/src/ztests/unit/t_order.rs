@@ -24,19 +24,19 @@ mod tests {
         return file.unwrap().items;
     }
 
-    fn integral_cfg(config: &str) -> crate::integral::cfg::Cfg {
-        let config = syn::parse_str::<crate::integral::cfg::Cfg>(config);
+    fn integral_cfg(config: &str) -> crate::typ::integral::cfg::Cfg {
+        let config = syn::parse_str::<crate::typ::integral::cfg::Cfg>(config);
         assert!(config.is_ok(), "{:?}", config.as_ref().err());
         return config.unwrap();
     }
 
     fn integral_of(
-        config: crate::integral::cfg::Cfg,
+        config: crate::typ::integral::cfg::Cfg,
         source: &str,
     ) -> Vec<Item> {
         let item = syn::parse_str::<ItemStruct>(source);
         assert!(item.is_ok(), "{source}");
-        return items_of(crate::integral::maker::ekran(
+        return items_of(crate::typ::integral::maker::ekran(
             Box::new(config),
             item.unwrap(),
         ));
@@ -121,13 +121,15 @@ mod tests {
     #[test]
     fn hidden_text_module_comes_first_and_starts_with_the_item() {
         let config = "tree = Kind { Short }";
-        let config = syn::parse_str::<crate::text::cfg::Cfg>(config);
+        let config = syn::parse_str::<crate::typ::text::cfg::Cfg>(config);
         assert!(config.is_ok(), "{:?}", config.as_ref().err());
         let source = "pub struct Name(String);";
         let item = syn::parse_str::<ItemStruct>(source);
         assert!(item.is_ok(), "{source}");
-        let items =
-            items_of(crate::text::maker::ekran(config.unwrap(), item.unwrap()));
+        let items = items_of(crate::typ::text::maker::ekran(
+            config.unwrap(),
+            item.unwrap(),
+        ));
 
         let module = first_module_items(&items, "__name");
         assert_struct(module.first(), "Name");
@@ -136,12 +138,12 @@ mod tests {
     #[test]
     fn hidden_bitflag_module_comes_first_and_starts_with_the_enum() {
         let config = "konst = none, repr = u8, tree = Kind { Small }";
-        let config = syn::parse_str::<crate::bitflag::Cfg>(config);
+        let config = syn::parse_str::<crate::typ::bitflag::cfg::Cfg>(config);
         assert!(config.is_ok(), "{:?}", config.as_ref().err());
         let source = "pub enum Flag { A, B }";
         let item = syn::parse_str::<ItemEnum>(source);
         assert!(item.is_ok(), "{source}");
-        let items = items_of(crate::bitflag::ekran(
+        let items = items_of(crate::typ::bitflag::maker::ekran(
             Box::new(config.unwrap()),
             item.unwrap(),
         ));

@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::friendship::Cfg;
+    use crate::typing::friendship::Cfg;
 
     #[test]
     fn accepts_friend_self() {
@@ -163,7 +163,7 @@ mod tests {
 
 #[cfg(test)]
 mod typekin_friends {
-    use crate::friendship::Cfg;
+    use crate::typing::friendship::Cfg;
 
     #[test]
     fn typekin_friend_is_rejected() {
@@ -196,7 +196,7 @@ mod typekin_friends {
 /// grants `Make`, which `of` calls.
 #[cfg(test)]
 mod repeated_source {
-    use crate::friendship::Cfg;
+    use crate::typing::friendship::Cfg;
 
     const MESSAGE: &str =
         "a source declared again must name the same conversion";

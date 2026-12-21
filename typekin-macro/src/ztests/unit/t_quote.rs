@@ -407,7 +407,13 @@ mod expand {
     };
 
     use super::oracle;
-    use crate::integral::overlay::OverlayKind;
+    use crate::storage::packed;
+    use crate::typ::integral::overlay::OverlayKind;
+    use crate::typ::{
+        bitflag,
+        integral,
+        text,
+    };
     use crate::zmachinery::zz_hide::{
         HideCfg,
         Hideable,
@@ -417,12 +423,6 @@ mod expand {
     use crate::zmachinery::zz_quote::{
         Mode,
         with_mode,
-    };
-    use crate::{
-        bitflag,
-        integral,
-        packed,
-        text,
     };
 
     /// `#[typekin::{family}(attr)] item` expanded as the attribute macro
@@ -452,8 +452,10 @@ mod expand {
             "bitflag" => hideable(
                 attr,
                 item,
-                syn::parse2::<bitflag::Cfg>,
-                |cfg, item: ItemEnum| bitflag::ekran(Box::new(cfg), item),
+                syn::parse2::<bitflag::cfg::Cfg>,
+                |cfg, item: ItemEnum| {
+                    bitflag::maker::ekran(Box::new(cfg), item)
+                },
             ),
             "packed" => hideable(
                 attr,

@@ -10,11 +10,11 @@ use proc_macro2::{
 use syn::Visibility;
 use syn::ext::IdentExt as _;
 
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::maker::Maker;
+use crate::typ::integral::maker::Maker;
 use crate::zmachinery::zz_lib::{
     ErrorArm,
     ErrorEnum,

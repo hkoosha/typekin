@@ -37,8 +37,8 @@ mod integral {
     use syn::ItemStruct;
 
     use super::check::rejected;
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran;
 
     fn integral(
         config: &str,
@@ -118,8 +118,8 @@ mod float {
     };
 
     use super::check::rejected;
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran;
 
     struct FloatCfg(Cfg);
 
@@ -154,10 +154,8 @@ mod bitflag {
     use syn::ItemEnum;
 
     use super::check::rejected;
-    use crate::bitflag::{
-        Cfg,
-        ekran,
-    };
+    use crate::typ::bitflag::cfg::Cfg;
+    use crate::typ::bitflag::maker::ekran;
 
     const LEVEL: &str = "enum Level { Read = 1, Write = 2 }";
 
@@ -205,7 +203,7 @@ mod bitflag {
 #[cfg(test)]
 mod packed {
     use super::check::rejected;
-    use crate::packed::{
+    use crate::storage::packed::{
         Cfg,
         PackedItem,
         ekran,
@@ -264,8 +262,8 @@ mod text {
     use syn::ItemStruct;
 
     use super::check::rejected;
-    use crate::text::cfg::Cfg;
-    use crate::text::maker::ekran;
+    use crate::typ::text::cfg::Cfg;
+    use crate::typ::text::maker::ekran;
 
     #[test]
     fn error_named_like_the_type_fails_at_the_name() {
@@ -289,7 +287,7 @@ mod friends {
     use syn::Item;
 
     use super::check::rejected;
-    use crate::friendship::{
+    use crate::typing::friendship::{
         Cfg,
         ekran,
     };

@@ -5,15 +5,28 @@ description: "Find the parser, emitter, shared table, proof engine or consumer t
 sources:
   - resource: "typekin macro crate module tree, facet renderer and test registrations"
 ---
-# Macro sources
 
-Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace map](project.md) for other crates and [implementation rules](../governance/architecture.md) for adding or moving code.
+## Macro sources
 
-## Family entry points
+Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace map](project.md) for other crates and
+[implementation rules](../governance/architecture.md) for adding or moving code.
+
+### Family entry points
 
 - `src/lib.rs`: proc-macro entry points.
-- `src/{bitflag,packed,friendship}.rs`, `src/integral/`, and `src/text/`: parsing and emission for each macro family.
-- `src/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target model, and the emitter
+- `src/typ/bitflag/`, `src/typ/float/`, `src/typ/integral/`, `src/typ/text/`, `src/storage/`, and `src/typing/`: parsing
+  and emission for each macro family.
+- `src/typ/bitflag/`: `maker.rs` holds the bitflag entry (`ekran`) and its emitter (`Maker`); `cfg.rs` its configuration
+  (`Cfg`, `BitflagName`, `BitFlag`); `methods.rs` (the value type's methods, the flag text grammar, and the iterators)
+  serves bitflag and the facet crate's `FlagSet` and `facet::flags` the way `src/typ/text/methods.rs` serves text and
+  the facet crate's text traits.
+- `src/typ/float/`: what only the float kinds (`float`, `total_float`, `normalized_float`) use; their wrappers otherwise
+  run through the integral core. `maker.rs` holds the float-only `impl Maker` emitters (the float bounds, domain-decided
+  queries, exponent formatting, `Sum`/`Product`, `make_clamped`, the non-NaN `float_cmp`), the targets of written-out
+  `PartialOrd` (`explicit_float_order`), and the unsupported float names; `cfg.rs` the float-only `impl Cfg` items: the
+  entry parsers (`parse_float`, `parse_total_float`, `parse_normalized_float`) and the float defaults, totality, and
+  zero checks of resolution. Float domain analysis stays shared in `src/domain/float.rs`.
+- `src/typ/integral/`: `maker.rs` holds the integral entry (`ekran`, `ekran_with`), the target model, and the emitter
   orchestration; its siblings hold the rest: `cfg.rs` (configuration, the wrapper-wide settings `WrapperWide`,
   resolution, the slot builder, and `translate`), `flags.rs` (`IntegralFlag` with its `FlagRow` table and `IntegralName`
   with its names table), `storage.rs` (the value field's storage: `Base`, `Niche`, `StoragePlan`, the one path that
@@ -22,31 +35,30 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   `items.rs` (inherent items), `forward.rs` (the emitter of the `core` forwards, integer and float, from their rows),
   `proof.rs` (closure-proof use and `prove`), `error.rs` (the error types of `error = Name`), `within.rs` (`Within`
   friends and the domain each type publishes for them), `rescale.rs` (`Rescale` friends; their map and hull check are
-  `typekin-proof`'s `rescale` engine), `float.rs` (the float-only `impl Maker` emitters: the float bounds,
-  domain-decided queries, exponent formatting, `Sum`/`Product`, `make_clamped`), `overlay.rs` and `conv.rs` (the
-  integral overlay table `OverlayKind` and `OVERLAYS`, and operator-output conversion), and `cast.rs` (the bodies of the
-  fallible `try_into_*` conversions: round trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the
-  facet's `TryIntoPrim` share them).
-- `src/text/`: `maker.rs` holds the text entry (`ekran`) and its emitter (`TextMaker`); `cfg.rs` its configuration
+  `typekin-proof`'s `rescale` engine), `overlay.rs` and `conv.rs` (the integral overlay table `OverlayKind` and
+  `OVERLAYS`, and operator-output conversion), and `cast.rs` (the bodies of the fallible `try_into_*` conversions: round
+  trip, sign, `2^bits` bounds per pointer width; the integral wrappers and the facet's `TryIntoPrim` share them).
+- `src/typ/text/`: `maker.rs` holds the text entry (`ekran`) and its emitter (`TextMaker`); `cfg.rs` its configuration
   (`TextFlag`, callbacks, `TextValidation`, `Cfg`, `TextName`); `constraints.rs` its declarative constraints (their
   parsing, character sets, and emitted scan); `owner.rs` its owners, `TextOwner`, with every capability that differs
   between them; and `methods.rs` its methods as one table (`TextSite`), in groups (`TextGroup`: every owner's reads, a
-  `String`'s reads, its edits): the inline forwards and the facet crate's `Text`, `TextString`, and `TextEdit` defaults are
-  instances of it.
-- `src/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation callback it
-  hands `integral::maker::ekran_with`, and the fit and `non_zero` proofs.
-- `src/marker_tree.rs`: standalone and embedded marker-tree generation.
+  `String`'s reads, its edits): the inline forwards and the facet crate's `Text`, `TextString`, and `TextEdit` defaults
+  are instances of it.
+- `src/storage/packed.rs`: the packed record: field windows, the `{Type}Values` struct and accessors, the validation
+  callback it hands `integral::maker::ekran_with`, and the fit and `non_zero` proofs.
+- `src/typing/`: `friendship.rs` holds the `friends` macro; `marker_tree.rs` standalone and embedded marker-tree
+  generation.
 
-## Shared machinery
+### Shared machinery
 
-- `src/zmachinery/`: the shared machinery: one `zz_*` module each, and the facet crate's `facet/` (its `mod.rs` only declares
-  them).
+- `src/zmachinery/`: the shared machinery: one `zz_*` module each, and the facet crate's `facet/` (its `mod.rs` only
+  declares them).
 - `src/zmachinery/zz_runner.rs`: shared parsing, diagnostic, and macro-runner helpers.
 - `src/zmachinery/zz_forward.rs`: the `core` forwards as rows (`CoreFwd`; the tables `CORE_BITS`, `CORE_BYTES`,
   `CORE_MATH`, `CORE_WRAPPING`, `CORE_SATURATING`, `CORE_OVERFLOWING`, `CORE_STRICT` (the integer groups, `INT_TABLES`),
   `CORE_FLOAT`, `FLOAT_MATH`, and `CORE_ASCII`): every generated function that calls the primitive function of its own
-  name. The forward emitter and the facet crate's primitive layer build the functions from them, and `domain` typing reads
-  which functions an expression may apply.
+  name. The forward emitter and the facet crate's primitive layer build the functions from them, and `domain` typing
+  reads which functions an expression may apply.
 - `src/zmachinery/zz_flags.rs`: typed `with`/`without` flags: the `Flag` trait each family's hand-written flag enum
   implements with its `FlagRow` table, the `Flags` bitset, and the per-level `FlagSettings`.
 - `src/zmachinery/zz_names.rs`: generated-name tables: the `NameKey` trait each family's key enum implements, the names
@@ -67,26 +79,23 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   module wrapping.
 - `src/zmachinery/zz_quote.rs`: typekin's copy of `quote!`, which writes each generated binding with its final name.
 - `src/zmachinery/zz_lit.rs`: the per-type literal macro (`Port` → `port!`): naming, export shape, guard, and arms.
-- `src/zmachinery/zz_methods_bitflag.rs` (the value type's methods, the flag text grammar, and the iterators) serves
-  bitflag and the facet crate's `FlagSet` and `facet::flags` the way `src/text/methods.rs` serves text and the facet crate's text
-  traits.
 
-## Facet generation
+### Facet generation
 
-- `src/zmachinery/facet/`: the shared traits for facet modes (ADR 0038, ADR 0041). `base.rs` holds its path (`Facet`), the
-  failure kinds whose `FAILURE_*` constants `Typekin` holds (`FACET_FAILURES`), the base trait impl every family
+- `src/zmachinery/facet/`: the shared traits for facet modes (ADR 0038, ADR 0041). `base.rs` holds its path (`Facet`),
+  the failure kinds whose `FAILURE_*` constants `Typekin` holds (`FACET_FAILURES`), the base trait impl every family
   shares (`BaseParts`), and the domain's extremes (`DomainConsts`), from which the published domain's `with_extremes` is
   written; `rows.rs` places each forward row in one primitive trait and its wrapper trait (`ROW_TRAITS`). `render/`,
   test-only, renders `typekin-facet/src/zz_gen_*.rs` from typekin's tables: `traits.rs` (the trait modules and the
   `FAILURE_*` constants), `ops.rs` (the friend protocol traits, the operator aspects, `{Op}Rhs` and `{Op}Slot`, `Unary`,
   and `Shift`), `num.rs` (the primitive layer `typekin::facet::num`), `wrap.rs` (the wrapper traits: `CoreBits`, …,
   `TryIntoPrim`, `Counter`, `Text`, `TextString`, `TextEdit`), `flags.rs` (`FlagEnum`, `FlagSet`, `facet::flags`), and
-  `serde.rs` (`facet::serde`); the unit test `src/ztests/unit/t_facet_gen.rs` only compares and fails when they are stale, and
-  `just facet-gen` (`xscript/facet_gen.sh`) renders them in a disposable copy of the workspace, builds and checks the staged
-  set there, and only then copies the changed files in, so a failed run leaves them untouched. Never edit the generated
-  modules by hand.
+  `serde.rs` (`facet::serde`); the unit test `src/ztests/unit/t_facet_gen.rs` only compares and fails when they are
+  stale, and `just facet-gen` (`xscript/facet_gen.sh`) renders them in a disposable copy of the workspace, builds and
+  checks the staged set there, and only then copies the changed files in, so a failed run leaves them untouched. Never
+  edit the generated modules by hand.
 
-## Domain analysis
+### Domain analysis
 
 - `src/domain/`: the `domain` expression language. `syntax.rs` holds its grammar, syntax, and parser; `int.rs` types,
   folds per pointer width, normalizes, evaluates, and emits integer domains; `float.rs` types, normalizes, probes, and
@@ -94,7 +103,7 @@ Paths beginning with `src/` are relative to `typekin-macro/`. See the [workspace
   reduces integer domains to residue-class forms for `Within` proofs, whose subset check and enumeration engine live in
   `typekin-proof` (`within`).
 
-## Test targets
+### Test targets
 
 - `src/ztests/unit`: unit tests of what the public surface cannot show (diagnostics, crate-private analysis, and token
   details; see [validation](../governance/testing.md)).

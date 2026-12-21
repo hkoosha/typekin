@@ -9,7 +9,7 @@ use proc_macro2::{
 };
 use quote::format_ident;
 
-use crate::text::methods::{
+use crate::typ::text::methods::{
     TextGroup,
     TextSite,
 };

@@ -9,7 +9,7 @@
 use proc_macro2::TokenStream;
 use quote::format_ident;
 
-use crate::integral::cast;
+use crate::typ::integral::cast;
 use crate::zmachinery::facet::render::traits::{
     HEADER,
     Variant,

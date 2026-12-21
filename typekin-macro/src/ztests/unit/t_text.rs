@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
-    use crate::text::cfg::Cfg;
-    use crate::text::maker::ekran;
+    use crate::typ::text::cfg::Cfg;
+    use crate::typ::text::maker::ekran;
 
     /// The error of expanding `source` under `input`.
     fn expansion_error(
@@ -501,8 +501,8 @@ mod tests {
 
 #[cfg(test)]
 mod owners {
-    use crate::text::cfg::Cfg;
-    use crate::text::maker::ekran;
+    use crate::typ::text::cfg::Cfg;
+    use crate::typ::text::maker::ekran;
 
     /// The error of expanding `source` under `input`, and the column of
     /// its span.
@@ -586,8 +586,8 @@ mod owners {
 
 #[cfg(test)]
 mod typekin_friends {
-    use crate::text::cfg::Cfg;
-    use crate::text::maker::ekran;
+    use crate::typ::text::cfg::Cfg;
+    use crate::typ::text::maker::ekran;
 
     /// The error of expanding `Name(String)` under `input`.
     fn expansion_error(input: &str) -> String {
@@ -654,7 +654,7 @@ mod typekin_friends {
 
 #[cfg(test)]
 mod reasons {
-    use crate::text::cfg::Cfg;
+    use crate::typ::text::cfg::Cfg;
 
     #[test]
     fn reason_callbacks_name_the_same_reason_type() {
@@ -701,8 +701,8 @@ mod reasons {
 
 #[cfg(test)]
 mod literal_macro {
-    use crate::text::cfg::Cfg;
-    use crate::text::maker::ekran;
+    use crate::typ::text::cfg::Cfg;
+    use crate::typ::text::maker::ekran;
 
     /// The error of expanding `struct Tag(String);` under `input`.
     fn expansion_error(input: &str) -> syn::Error {

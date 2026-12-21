@@ -25,12 +25,12 @@ use crate::domain::closure::{
     Rhs,
 };
 use crate::domain::int::ResolvedDomain;
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::maker::Maker;
-use crate::integral::overlay::{
+use crate::typ::integral::maker::Maker;
+use crate::typ::integral::overlay::{
     Arithmetic,
     RhsKind,
     Slot,

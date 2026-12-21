@@ -11,17 +11,17 @@ use proc_macro2::{
 use quote::format_ident;
 
 use crate::domain::int::ResolvedDomain;
-use crate::integral::cfg::{
+use crate::typ::integral::cfg::{
     Cfg,
     Kind,
     Storage,
     UnsafeCode,
 };
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::maker::IntegralTarget;
+use crate::typ::integral::maker::IntegralTarget;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_flags::Flag as _;
 use crate::zmachinery::zz_lib::{

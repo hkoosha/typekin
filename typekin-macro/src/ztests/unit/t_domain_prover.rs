@@ -1456,7 +1456,7 @@ mod facts {
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
     use crate::domain::within::Form;
-    use crate::integral::proof::DEFAULT_WORK;
+    use crate::typ::integral::proof::DEFAULT_WORK;
     use crate::zmachinery::zz_values::{
         Int,
         IntTy,

@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::integral::cfg::Cfg;
+    use crate::typ::integral::cfg::Cfg;
 
     /// The error of the integral configuration `input`.
     fn integral_error(input: &str) -> syn::Error {
@@ -11,14 +11,14 @@ mod tests {
 
     /// The error of the bitflag configuration `input`.
     fn bitflag_error(input: &str) -> syn::Error {
-        let this = syn::parse_str::<crate::bitflag::Cfg>(input);
+        let this = syn::parse_str::<crate::typ::bitflag::cfg::Cfg>(input);
         assert!(this.is_err(), "{input}");
         return this.unwrap_err();
     }
 
     /// The error of the text configuration `input`.
     fn text_error(input: &str) -> syn::Error {
-        let this = syn::parse_str::<crate::text::cfg::Cfg>(input);
+        let this = syn::parse_str::<crate::typ::text::cfg::Cfg>(input);
         assert!(this.is_err(), "{input}");
         return this.unwrap_err();
     }

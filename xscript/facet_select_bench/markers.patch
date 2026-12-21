@@ -1,6 +1,6 @@
-diff -r a/typekin-macro/src/bitflag.rs markers/typekin-macro/src/bitflag.rs
---- a/typekin-macro/src/bitflag.rs
-+++ b/typekin-macro/src/bitflag.rs
+diff -r a/typekin-macros/src/bitflag.rs markers/typekin-macros/src/bitflag.rs
+--- a/typekin-macros/src/bitflag.rs
++++ b/typekin-macros/src/bitflag.rs
 @@ -1913,6 +1913,7 @@
              return RuntimeProtocol {
                  rt,
@@ -9,9 +9,9 @@ diff -r a/typekin-macro/src/bitflag.rs markers/typekin-macro/src/bitflag.rs
              };
          });
      }
-diff -r a/typekin-macro/src/integral/friend.rs markers/typekin-macro/src/integral/friend.rs
---- a/typekin-macro/src/integral/friend.rs
-+++ b/typekin-macro/src/integral/friend.rs
+diff -r a/typekin-macros/src/integral/friend.rs markers/typekin-macros/src/integral/friend.rs
+--- a/typekin-macros/src/integral/friend.rs
++++ b/typekin-macros/src/integral/friend.rs
 @@ -1639,24 +1639,50 @@
                      self.saturation_consts(),
                  );
@@ -80,9 +80,9 @@ diff -r a/typekin-macro/src/integral/friend.rs markers/typekin-macro/src/integra
          return quote! {
              #producer
              #aspects
-diff -r a/typekin-macro/src/integral/impls.rs markers/typekin-macro/src/integral/impls.rs
---- a/typekin-macro/src/integral/impls.rs
-+++ b/typekin-macro/src/integral/impls.rs
+diff -r a/typekin-macros/src/integral/impls.rs markers/typekin-macros/src/integral/impls.rs
+--- a/typekin-macros/src/integral/impls.rs
++++ b/typekin-macros/src/integral/impls.rs
 @@ -1042,6 +1042,12 @@
          if let Some(runtime) = aspects {
              impls.extend(self.make_rt_operators(runtime, operations));
@@ -96,9 +96,9 @@ diff -r a/typekin-macro/src/integral/impls.rs markers/typekin-macro/src/integral
      }
  
      /// The checked form, named `name`, of a unary operator or a shift by a
-diff -r a/typekin-macro/src/integral/maker.rs markers/typekin-macro/src/integral/maker.rs
---- a/typekin-macro/src/integral/maker.rs
-+++ b/typekin-macro/src/integral/maker.rs
+diff -r a/typekin-macros/src/integral/maker.rs markers/typekin-macros/src/integral/maker.rs
+--- a/typekin-macros/src/integral/maker.rs
++++ b/typekin-macros/src/integral/maker.rs
 @@ -975,6 +975,7 @@
              let protocol = RuntimeProtocol {
                  rt,
@@ -107,9 +107,9 @@ diff -r a/typekin-macro/src/integral/maker.rs markers/typekin-macro/src/integral
              };
              return (protocol, ty.clone());
          });
-diff -r a/typekin-macro/src/text/maker.rs markers/typekin-macro/src/text/maker.rs
---- a/typekin-macro/src/text/maker.rs
-+++ b/typekin-macro/src/text/maker.rs
+diff -r a/typekin-macros/src/text/maker.rs markers/typekin-macros/src/text/maker.rs
+--- a/typekin-macros/src/text/maker.rs
++++ b/typekin-macros/src/text/maker.rs
 @@ -1793,6 +1793,7 @@
              return RuntimeProtocol {
                  rt,
@@ -118,9 +118,9 @@ diff -r a/typekin-macro/src/text/maker.rs markers/typekin-macro/src/text/maker.r
              };
          });
      }
-diff -r a/typekin-macro/src/zmachinery/rt/render/ops.rs markers/typekin-macro/src/zmachinery/rt/render/ops.rs
---- a/typekin-macro/src/zmachinery/rt/render/ops.rs
-+++ b/typekin-macro/src/zmachinery/rt/render/ops.rs
+diff -r a/typekin-macros/src/zmachinery/rt/render/ops.rs markers/typekin-macros/src/zmachinery/rt/render/ops.rs
+--- a/typekin-macros/src/zmachinery/rt/render/ops.rs
++++ b/typekin-macros/src/zmachinery/rt/render/ops.rs
 @@ -271,8 +271,10 @@
      return (quote! { #(#free),* }, quote! { #(#selection),* });
  }
@@ -202,9 +202,9 @@ diff -r a/typekin-macro/src/zmachinery/rt/render/ops.rs markers/typekin-macro/sr
  }
  
  /// Fix one slot by equality, not a marker bound: rustc must be able to
-diff -r a/typekin-macro/src/zmachinery/zz_friend.rs markers/typekin-macro/src/zmachinery/zz_friend.rs
---- a/typekin-macro/src/zmachinery/zz_friend.rs
-+++ b/typekin-macro/src/zmachinery/zz_friend.rs
+diff -r a/typekin-macros/src/zmachinery/zz_friend.rs markers/typekin-macros/src/zmachinery/zz_friend.rs
+--- a/typekin-macros/src/zmachinery/zz_friend.rs
++++ b/typekin-macros/src/zmachinery/zz_friend.rs
 @@ -926,6 +926,9 @@
      pub(crate) rt: Rt,
      /// The zero-sized type the protocol declares and names in every impl.

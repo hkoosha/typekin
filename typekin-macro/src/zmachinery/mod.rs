@@ -6,7 +6,6 @@ pub(crate) mod zz_friend;
 pub(crate) mod zz_hide;
 pub(crate) mod zz_lib;
 pub(crate) mod zz_lit;
-pub(crate) mod zz_methods_bitflag;
 pub(crate) mod zz_names;
 pub(crate) mod zz_quote;
 pub(crate) mod zz_runner;

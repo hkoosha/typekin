@@ -11,34 +11,34 @@ use syn::{
     parse_quote,
 };
 
-use crate::integral::cfg::{
+use crate::typ::integral::cfg::{
     Cfg,
     Kind,
     Translation,
 };
-use crate::integral::compute::{
+use crate::typ::integral::compute::{
     Body,
     OpRef,
     Placement,
 };
-use crate::integral::conv::Produce;
-use crate::integral::flags::{
+use crate::typ::integral::conv::Produce;
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::forward::{
+use crate::typ::integral::forward::{
     CheckedItems,
     OptionHelpers,
 };
-use crate::integral::impls::{
+use crate::typ::integral::impls::{
     RhsForms,
     SlotForm,
 };
-use crate::integral::maker::{
+use crate::typ::integral::maker::{
     Constructor,
     Maker,
 };
-use crate::integral::overlay::{
+use crate::typ::integral::overlay::{
     Arithmetic,
     FacetArith,
     RhsKind,

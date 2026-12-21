@@ -13,14 +13,14 @@ mod tests {
         FloatForm,
         MathProvider,
     };
-    use crate::integral::cfg::Cfg;
-    use crate::integral::flags::IntegralFlag;
-    use crate::integral::maker::{
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::flags::IntegralFlag;
+    use crate::typ::integral::maker::{
         ekran,
         ekran_with,
     };
-    use crate::integral::overlay::OverlayKind;
-    use crate::integral::storage::StoragePlan;
+    use crate::typ::integral::overlay::OverlayKind;
+    use crate::typ::integral::storage::StoragePlan;
     use crate::zmachinery::zz_values::{
         F,
         FnName,

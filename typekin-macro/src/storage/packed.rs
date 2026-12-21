@@ -46,16 +46,18 @@ use crate::domain::within::{
     Opaque,
     Piece,
 };
-use crate::integral::cfg::{
+use crate::typ::integral;
+use crate::typ::integral::cfg::{
     NonZeroPolicy,
     WrapperWide,
 };
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralFlags,
     IntegralName,
 };
-use crate::integral::storage::StoragePlan;
+use crate::typ::integral::storage::StoragePlan;
+use crate::typing::marker_tree;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_carrier::path_of;
 use crate::zmachinery::zz_flags::{
@@ -111,10 +113,6 @@ use crate::zmachinery::zz_values::{
     N,
     Num,
     Width,
-};
-use crate::{
-    integral,
-    marker_tree,
 };
 
 /// The item shape `packed` accepts.

@@ -11,7 +11,7 @@ mod tests {
     };
     use crate::domain::int::ResolvedDomain;
     use crate::domain::syntax::Domain;
-    use crate::integral::proof::{
+    use crate::typ::integral::proof::{
         DEFAULT_WORK,
         MAX_WORK,
         op_closure,

@@ -27,10 +27,10 @@ use syn::{
     Type,
 };
 
-use crate::integral::cfg::UnsafeCode;
-use crate::marker_tree;
-use crate::text::constraints::Constraints;
-use crate::text::owner::alloc_path;
+use crate::typ::integral::cfg::UnsafeCode;
+use crate::typ::text::constraints::Constraints;
+use crate::typ::text::owner::alloc_path;
+use crate::typing::marker_tree;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_carrier::{
     HANDLE,

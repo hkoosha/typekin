@@ -3,7 +3,7 @@ type: domain
 title: "Bitflag"
 description: "Enum and value types, validation, masks, iterators and the text grammar."
 sources:
-  - resource: "typekin bitflag emitter and zz_methods_bitflag; ADR 0028"
+  - resource: "typekin bitflag emitter and its method table (src/typ/bitflag/); ADR 0028"
 ---
 # Bitflag
 

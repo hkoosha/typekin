@@ -7,21 +7,21 @@ use proc_macro2::{
 use syn::LitInt;
 
 use crate::domain::within::Opaque;
-use crate::integral::cast;
-use crate::integral::cfg::{
+use crate::typ::integral::cast;
+use crate::typ::integral::cfg::{
     Translation,
     translate,
 };
-use crate::integral::compute::{
+use crate::typ::integral::compute::{
     OpRef,
     Placement,
 };
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::forward::Site;
-use crate::integral::maker::Maker;
+use crate::typ::integral::forward::Site;
+use crate::typ::integral::maker::Maker;
 use crate::zmachinery::facet::base::DomainConsts;
 use crate::zmachinery::zz_friend::{
     Capability,
@@ -1069,21 +1069,6 @@ impl Maker {
                     false => quote! { #magnitude },
                 }
             }
-        };
-    }
-
-    /// Total order of two non-NaN floats `lhs` and `rhs` (`-0.0 == +0.0`).
-    pub(crate) fn float_cmp() -> TokenStream {
-        return quote! {
-            return if __lhs < __rhs {
-                ::core::cmp::Ordering::Less
-            }
-            else if __lhs > __rhs {
-                ::core::cmp::Ordering::Greater
-            }
-            else {
-                ::core::cmp::Ordering::Equal
-            };
         };
     }
 

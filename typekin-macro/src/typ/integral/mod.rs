@@ -4,7 +4,6 @@ pub(crate) mod compute;
 pub(crate) mod conv;
 pub(crate) mod error;
 pub(crate) mod flags;
-pub(crate) mod float;
 pub(crate) mod forward;
 pub(crate) mod friend;
 pub(crate) mod impls;

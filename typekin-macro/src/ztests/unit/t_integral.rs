@@ -7,13 +7,13 @@ mod tests {
     use quote::format_ident;
     use syn::parse::Parser as _;
 
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::{
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::{
         ekran,
         ekran_with,
     };
-    use crate::integral::overlay::OverlayKind;
-    use crate::integral::storage::StoragePlan;
+    use crate::typ::integral::overlay::OverlayKind;
+    use crate::typ::integral::storage::StoragePlan;
     use crate::zmachinery::zz_lib::{
         Konst,
         Konsts,
@@ -2547,8 +2547,8 @@ mod storage_type {
         ItemStruct,
     };
 
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran;
     use crate::zmachinery::zz_hide::HideIn;
 
     fn storage_of(
@@ -2601,7 +2601,7 @@ mod storage_type {
 
 #[cfg(test)]
 mod wording {
-    use crate::integral::cfg::Cfg;
+    use crate::typ::integral::cfg::Cfg;
 
     /// The error of parsing `input`, which must fail at `at`.
     fn error_at(
@@ -2691,8 +2691,8 @@ mod wording {
 
 #[cfg(test)]
 mod item_attributes {
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran;
 
     /// The error of expanding `source`, which must fail at `at`.
     fn error_at(
@@ -2783,8 +2783,8 @@ mod item_attributes {
 /// narrow, and only where it can report the values that do not fit.
 #[cfg(test)]
 mod primitive_friends {
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran;
 
     fn error(
         config: &str,

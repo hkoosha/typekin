@@ -5,8 +5,8 @@
 mod expand {
     use syn::ItemStruct;
 
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran;
 
     pub(crate) fn expansion(
         config: &str,
@@ -95,7 +95,7 @@ mod diagnostics {
     #[test]
     fn bitflag_root_friend_is_rejected() {
         let config = "friend = _(u8) -> Within";
-        let this = syn::parse_str::<crate::bitflag::Cfg>(config);
+        let this = syn::parse_str::<crate::typ::bitflag::cfg::Cfg>(config);
         assert!(this.is_err(), "{config}");
 
         assert_eq!(
@@ -107,7 +107,7 @@ mod diagnostics {
     #[test]
     fn text_friend_is_rejected() {
         let config = "friend = _(String) -> Within";
-        let this = syn::parse_str::<crate::text::cfg::Cfg>(config);
+        let this = syn::parse_str::<crate::typ::text::cfg::Cfg>(config);
         assert!(this.is_err(), "{config}");
 
         assert_eq!(this.unwrap_err().to_string(), "unknown text capability");

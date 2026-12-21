@@ -434,7 +434,7 @@ mod wide_forms {
 mod opaque {
     use super::forms::resolved;
     use crate::domain::within::Opaque;
-    use crate::integral::cfg::Cfg;
+    use crate::typ::integral::cfg::Cfg;
     use crate::zmachinery::zz_values::{
         FnName,
         N,

@@ -11,18 +11,25 @@ use syn::{
     ItemTrait,
 };
 
-use crate::integral::overlay::OverlayKind;
+use crate::storage::packed;
+use crate::typ::integral::overlay::OverlayKind;
+use crate::typ::{
+    bitflag,
+    integral,
+    text,
+};
+use crate::typing::{
+    friendship,
+    marker_tree,
+};
 use crate::zmachinery::zz_hide;
 use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_values::F;
 
-pub(crate) mod bitflag;
 pub(crate) mod domain;
-pub(crate) mod friendship;
-pub(crate) mod integral;
-pub(crate) mod marker_tree;
-pub(crate) mod packed;
-pub(crate) mod text;
+pub(crate) mod storage;
+pub(crate) mod typ;
+pub(crate) mod typing;
 pub(crate) mod zmachinery;
 
 #[cfg(test)]
@@ -1394,8 +1401,8 @@ pub fn bitflag(
     return expand_hideable(
         attr,
         item,
-        syn::parse2::<bitflag::Cfg>,
-        |attr, item: ItemEnum| bitflag::ekran(Box::new(attr), item),
+        syn::parse2::<bitflag::cfg::Cfg>,
+        |attr, item: ItemEnum| bitflag::maker::ekran(Box::new(attr), item),
     );
 }
 

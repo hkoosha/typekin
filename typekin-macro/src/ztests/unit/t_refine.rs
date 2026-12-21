@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod subset {
     use crate::domain::float::MathProvider;
-    use crate::integral::cfg::Cfg;
+    use crate::typ::integral::cfg::Cfg;
     use crate::zmachinery::zz_values::N;
 
     pub(super) fn resolution(
@@ -151,7 +151,7 @@ mod callbacks {
         resolution,
         resolve_error,
     };
-    use crate::integral::cfg::Cfg;
+    use crate::typ::integral::cfg::Cfg;
     use crate::zmachinery::zz_values::{
         N,
         Width,
@@ -385,7 +385,7 @@ mod callbacks {
 mod sites {
     use syn::parse::Parser;
 
-    use crate::integral::cfg::Cfg;
+    use crate::typ::integral::cfg::Cfg;
 
     #[test]
     fn rejects_a_duplicated_refine() {
@@ -412,7 +412,7 @@ mod sites {
     #[test]
     fn rejects_refine_on_text() {
         let input = r#"domain = {"a", "b"}, refine = {"a"}"#;
-        let this = syn::parse_str::<crate::text::cfg::Cfg>(input);
+        let this = syn::parse_str::<crate::typ::text::cfg::Cfg>(input);
         assert!(this.is_err(), "{input}");
 
         assert_eq!(
@@ -425,7 +425,7 @@ mod sites {
     #[test]
     fn rejects_refine_on_packed() {
         let input = "repr = u16, refine = ..=50";
-        let this = syn::parse_str::<crate::packed::Cfg>(input);
+        let this = syn::parse_str::<crate::storage::packed::Cfg>(input);
         assert!(this.is_err(), "{input}");
 
         assert_eq!(
@@ -442,9 +442,9 @@ mod proofs {
     use quote::format_ident;
 
     use crate::domain::float::MathProvider;
-    use crate::integral::cfg::Cfg;
-    use crate::integral::maker::ekran_with;
-    use crate::integral::storage::StoragePlan;
+    use crate::typ::integral::cfg::Cfg;
+    use crate::typ::integral::maker::ekran_with;
+    use crate::typ::integral::storage::StoragePlan;
     use crate::zmachinery::zz_values::N;
 
     fn expansion_of(input: &str) -> syn::Result<String> {

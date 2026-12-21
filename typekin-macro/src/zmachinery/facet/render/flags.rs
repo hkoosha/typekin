@@ -2,7 +2,7 @@
 //! `FlagEnumNonConst` for the enum, `FlagSet` and `FlagSetNonConst` for the
 //! value type, and the module `flags` with the text grammar and the
 //! iterators. Their bodies are the bitflag method table's
-//! (`zz_methods_bitflag`) facet instance.
+//! (`bitflag::methods`) facet instance.
 
 use proc_macro2::{
     Ident,
@@ -10,12 +10,7 @@ use proc_macro2::{
 };
 use quote::format_ident;
 
-use crate::zmachinery::facet::render::traits::{
-    Variant,
-    doc,
-};
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_methods_bitflag::{
+use crate::typ::bitflag::methods::{
     self,
     BitOps,
     ENUM_FAILURES,
@@ -25,6 +20,11 @@ use crate::zmachinery::zz_methods_bitflag::{
     IterKind,
     ParseFailure,
 };
+use crate::zmachinery::facet::render::traits::{
+    Variant,
+    doc,
+};
+use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_quote::quote;
 
 /// The primitive layer's `Int`, which the generic bodies call.
@@ -263,7 +263,7 @@ fn iterator(
         int: Some(int.clone()),
     };
     let track_caller = quote! { #[track_caller] };
-    let fns = zz_methods_bitflag::iter_fns(
+    let fns = methods::iter_fns(
         kind,
         &flag,
         &quote! { <__T::Raw as #int>::ZERO },
@@ -291,13 +291,13 @@ fn flags_module() -> TokenStream {
         int: Some(int.clone()),
     };
     let raw = quote! { <__F::Value as Typekin>::Raw };
-    let format = zz_methods_bitflag::format_body(
+    let format = methods::format_body(
         &quote! { __F },
         &quote! { __bits },
         &ops,
         |remaining| quote! { #int::unsigned_bits(#remaining) },
     );
-    let parse = zz_methods_bitflag::parse_body(
+    let parse = methods::parse_body(
         &quote! { __F },
         &raw,
         &quote! { <#raw as #int>::ZERO },

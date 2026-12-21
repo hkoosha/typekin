@@ -178,7 +178,7 @@ def tree(
             "--offline",
             "--quiet",
             "-p",
-            "typekin-macro",
+            "typekin-macros",
             "--lib",
             "ztests::unit::t_rt_gen",
         ],

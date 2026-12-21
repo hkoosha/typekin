@@ -6,7 +6,7 @@
 use proc_macro2::TokenStream;
 use syn::Type;
 
-use crate::text::methods::TextGroup;
+use crate::typ::text::methods::TextGroup;
 use crate::zmachinery::facet::base::Facet;
 use crate::zmachinery::zz_lib::{
     Konst,

@@ -7,29 +7,30 @@ use syn::ext::IdentExt as _;
 use syn::parse_quote;
 use syn::spanned::Spanned as _;
 
-use crate::integral::cfg::{
+use crate::typ::float::maker::explicit_float_order;
+use crate::typ::integral::cfg::{
     Kind,
     Translation,
     translate,
 };
-use crate::integral::compute::{
+use crate::typ::integral::compute::{
     Body,
     OpRef,
     Placement,
     arithmetic_panics,
 };
-use crate::integral::flags::{
+use crate::typ::integral::flags::{
     IntegralFlag,
     IntegralName,
 };
-use crate::integral::forward::{
+use crate::typ::integral::forward::{
     CheckedItems,
     OptionHelpers,
     Site,
 };
-use crate::integral::items::Miss;
-use crate::integral::maker::Maker;
-use crate::integral::overlay::Slot;
+use crate::typ::integral::items::Miss;
+use crate::typ::integral::maker::Maker;
+use crate::typ::integral::overlay::Slot;
 use crate::zmachinery::facet::base::{
     BaseParts,
     Conversions,
@@ -103,17 +104,6 @@ const FMT_TRAITS: [(IntegralFlag, &str); 5] = [
 /// One impl's `cfg` attribute (empty where the impl holds everywhere) and
 /// its methods.
 type Gated = (TokenStream, TokenStream);
-
-/// The targets where a float's `PartialOrd` methods stay written out
-/// rather than derived or forwarded to the facet crate (ADR 0019). Core's
-/// default `ge` goes through `partial_cmp`, which LLVM does not fold back
-/// into one comparison for floats on AArch64 and ARM at opt-levels 1, s,
-/// and z (3 against 8 instructions on AArch64, 5 against 11 on ARMv7).
-/// Integers, and floats on every other target, compile alike either way.
-/// `test_partial_ord_asm.rs` fails once LLVM folds it; then this can go.
-pub(crate) fn explicit_float_order() -> TokenStream {
-    return quote! { any(target_arch = "aarch64", target_arch = "arm") };
-}
 
 impl Maker {
     /// The integral `core::fmt` traits.

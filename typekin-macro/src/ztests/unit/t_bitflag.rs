@@ -3,10 +3,8 @@ mod tests {
     use proc_macro2::TokenStream;
     use syn::ItemEnum;
 
-    use crate::bitflag::{
-        Cfg,
-        ekran,
-    };
+    use crate::typ::bitflag::cfg::Cfg;
+    use crate::typ::bitflag::maker::ekran;
     use crate::zmachinery::zz_lib::Konsts;
 
     fn expand(source: &str) -> syn::Result<TokenStream> {
@@ -857,7 +855,7 @@ mod tests {
 
 #[cfg(test)]
 mod typekin_friends {
-    use crate::bitflag::Cfg;
+    use crate::typ::bitflag::cfg::Cfg;
 
     #[test]
     fn root_via_friend_is_rejected() {
@@ -890,7 +888,7 @@ mod typekin_friends {
 
 #[cfg(test)]
 mod wording {
-    use crate::bitflag::Cfg;
+    use crate::typ::bitflag::cfg::Cfg;
 
     #[test]
     fn nested_integral_rejects_the_noun() {

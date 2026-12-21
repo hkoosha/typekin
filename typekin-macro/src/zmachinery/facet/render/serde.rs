@@ -5,12 +5,12 @@
 
 use proc_macro2::TokenStream;
 
-use crate::zmachinery::zz_lib::Named as _;
-use crate::zmachinery::zz_methods_bitflag::{
+use crate::typ::bitflag::methods::{
     SERDE_FLAG_EXPECTED,
     SERDE_FLAGS_EXPECTED,
     SerdeRepr,
 };
+use crate::zmachinery::zz_lib::Named as _;
 use crate::zmachinery::zz_quote::quote;
 
 /// `typekin::facet::serde`, the same in both trait modules.
