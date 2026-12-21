@@ -62,7 +62,10 @@ mod generated_unsafe {
     #[test]
     fn switch_rejects_invalid_values_at_build_time() {
         let checked = check_switch(Some("0"));
-        assert_build_failure(&checked, "TYPEKIN_NO_UNSAFE must be unset or 1");
+        assert_build_failure(
+            &checked,
+            "switch must be unset or have the exact value of `1`: TYPEKIN_NO_UNSAFE",
+        );
     }
 
     /// Negative control: the same crate with a valid switch must not
@@ -72,7 +75,7 @@ mod generated_unsafe {
     fn valid_switch_fails_the_build_failure_assertion() {
         assert_build_failure(
             &SWITCH_ON,
-            "TYPEKIN_NO_UNSAFE must be unset or 1",
+            "switch must be unset or have the exact value of `1`: TYPEKIN_NO_UNSAFE",
         );
     }
 

@@ -40,11 +40,14 @@ Resolve each option at its owning layer. Follow [overlay precedence](../domains/
 
 ## Unsafe-code precedence
 
-The default comes from the declaring crate's manifest: typekin reads
-`[lints.rust] unsafe_code` of its `Cargo.toml` (`CARGO_MANIFEST_DIR`), following `[lints] workspace = true` to the
-workspace root's `[workspace.lints.rust]`; any level but `allow` makes `deny` the default for every typekin type in
-the crate, `allow` or no entry keeps `allow`, and the per-type key overrides it (`Cfg::generates_unsafe`;
-`StoragePlan::unchecked`). The default is not a Cargo feature: feature unification would change other crates' types.
+The default comes from the declaring crate's lint level on rustc's command line: the macro runs inside rustc and reads
+its process arguments (`std::env::args`, an `@path` argument file expanded), where Cargo passes the package's
+`[lints.rust] unsafe_code` (following `[lints] workspace = true` to `[workspace.lints.rust]`) as `--forbid=unsafe_code`
+and the like, ordered by priority, and `RUSTFLAGS` adds its own; the last level given holds. Any level but `allow`
+makes `deny` the default for every typekin type in the crate, `allow` or no level keeps `allow`, and the per-type key
+overrides it (`Cfg::generates_unsafe`; `StoragePlan::unchecked`). The macro parses no manifest and depends on no TOML
+crate. A macro host other than rustc (rust-analyzer's server) has no such arguments and expands with `allow`. The
+default is not a Cargo feature: feature unification would change other crates' types.
 
 The kill switch is the environment variable `TYPEKIN_NO_UNSAFE`, set by whoever builds (CI, a certification build, or
 the workspace's own `.cargo/config.toml` `[env]`, which Cargo applies only to the build at hand, never to dependents),

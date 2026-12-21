@@ -1,13 +1,9 @@
-use std::collections::{
-    BTreeMap,
-    BTreeSet,
-};
+use std::collections::BTreeSet;
 use std::fmt::{
     Debug,
     Formatter,
 };
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::LazyLock;
 
 use proc_macro2::{
     Ident,
@@ -18,10 +14,6 @@ use syn::Path;
 use syn::parse::{
     Parse,
     ParseStream,
-};
-use toml_edit::{
-    Document,
-    Item,
 };
 
 use crate::domain::float::MathProvider;
@@ -202,101 +194,78 @@ impl UnsafeCode {
         if let Some(policy) = written {
             return policy;
         }
-        let Some(directory) = std::env::var_os("CARGO_MANIFEST_DIR")
-        else {
-            return Self::Allow;
-        };
 
-        // Parse once per declaring package, not per type. rustc expands
-        // one crate, but other macro hosts can serve several packages.
-        static DEFAULTS: Mutex<BTreeMap<PathBuf, UnsafeCode>> =
-            Mutex::new(BTreeMap::new());
-        let mut defaults = DEFAULTS.lock().unwrap();
-        return *defaults
-            .entry(directory.into())
-            .or_insert_with_key(|path| Self::from_manifest(path));
+        // rustc expands one crate per process.
+        static DEFAULT: LazyLock<UnsafeCode> =
+            LazyLock::new(|| UnsafeCode::from_args(&rustc_args()));
+        return *DEFAULT;
     }
 
-    fn from_manifest(directory: &std::path::Path) -> Self {
-        let Some(package) = manifest(directory)
-        else {
-            return Self::Allow;
-        };
-        let Some(lints) = package.get("lints")
-        else {
-            return Self::Allow;
-        };
-        if lints.get("workspace").and_then(Item::as_bool) != Some(true) {
-            return Self::from_lints(lints);
-        }
-
-        // A package can be its own workspace root, name a root outside
-        // its ancestors, or inherit from the nearest enclosing workspace.
-        if let Some(workspace) = package.get("workspace") {
-            return Self::from_workspace(workspace);
-        }
-        if let Some(path) = package
-            .get("package")
-            .and_then(|it| it.get("workspace"))
-            .and_then(Item::as_str)
-        {
-            let root = manifest(&directory.join(path));
-            if let Some(workspace) =
-                root.as_ref().and_then(|it| it.get("workspace"))
-            {
-                return Self::from_workspace(workspace);
-            }
-        }
-        else {
-            for ancestor in directory.ancestors().skip(1) {
-                if let Some(root) = manifest(ancestor)
-                    && let Some(workspace) = root.get("workspace")
+    /// Cargo passes the package's `[lints]` (`[lints] workspace = true`
+    /// included) to rustc as `--forbid=unsafe_code` and the like, ordered by
+    /// priority; `RUSTFLAGS` adds its own. As in rustc, the last level given
+    /// for the lint holds.
+    fn from_args(args: &[String]) -> Self {
+        const LEVELS: [(&str, &str, UnsafeCode); 5] = [
+            ("-A", "--allow", UnsafeCode::Allow),
+            ("-W", "--warn", UnsafeCode::Deny),
+            ("", "--force-warn", UnsafeCode::Deny),
+            ("-D", "--deny", UnsafeCode::Deny),
+            ("-F", "--forbid", UnsafeCode::Deny),
+        ];
+        let lint = Key::UnsafeCode.name();
+        let mut found = Self::Allow;
+        let mut args = args.iter();
+        while let Some(arg) = args.next() {
+            for (short, long, policy) in LEVELS {
+                let name = if arg == long || (!short.is_empty() && arg == short)
                 {
-                    return Self::from_workspace(workspace);
+                    args.next().map(String::as_str)
                 }
+                else {
+                    arg.strip_prefix(long)
+                        .and_then(|it| it.strip_prefix('='))
+                        .or_else(|| {
+                            arg.strip_prefix(short)
+                                .filter(|_| !short.is_empty())
+                        })
+                };
+                let Some(name) = name
+                else {
+                    continue;
+                };
+                // rustc reads `-` in a lint name as `_`.
+                if name
+                    .bytes()
+                    .map(|it| if it == b'-' { b'_' } else { it })
+                    .eq(lint.bytes())
+                {
+                    found = policy;
+                }
+                break;
             }
         }
-        panic!(
-            "cannot find the workspace lints for {}",
-            directory.display()
-        );
-    }
-
-    fn from_workspace(workspace: &Item) -> Self {
-        return workspace.get("lints").map_or(Self::Allow, Self::from_lints);
-    }
-
-    /// Cargo accepts a level or a table with `level` and `priority`.
-    fn from_lints(lints: &Item) -> Self {
-        let Some(lint) = lints
-            .get("rust")
-            .and_then(|rust| rust.get(Key::UnsafeCode.name()))
-        else {
-            return Self::Allow;
-        };
-        let level = lint.get("level").unwrap_or(lint).as_str();
-        return if level == Some(Self::Allow.name()) {
-            Self::Allow
-        }
-        else {
-            Self::Deny
-        };
+        return found;
     }
 }
 
-fn manifest(directory: &std::path::Path) -> Option<Document<String>> {
-    let path = directory.join("Cargo.toml");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return None;
-        }
-        Err(error) => panic!("cannot read {}: {error}", path.display()),
-    };
-    let document = Document::parse(text).unwrap_or_else(|error| {
-        panic!("cannot parse {}: {error}", path.display())
-    });
-    return Some(document);
+/// The macro runs inside rustc, so the process arguments are rustc's, with
+/// an `@path` argument file (Cargo's fallback for a long command line)
+/// expanded to its lines.
+fn rustc_args() -> Vec<String> {
+    let mut args = Vec::new();
+    for arg in std::env::args().skip(1) {
+        let Some(path) = arg.strip_prefix('@')
+        else {
+            args.push(arg);
+            continue;
+        };
+        let text = std::fs::read_to_string(path).unwrap_or_else(|error| {
+            panic!("cannot read the rustc argument file {path}: {error}")
+        });
+        args.extend(text.lines().map(str::to_owned));
+    }
+    return args;
 }
 
 impl Default for UnsafeCode {

@@ -680,14 +680,14 @@ mod ztests;
 /// `improper_ctypes` lints do not flag these types; pass the raw primitive
 /// across FFI and build with `try_make`.
 ///
-/// `unsafe_code`'s default comes from the declaring crate's `Cargo.toml`:
-/// typekin reads its `[lints.rust] unsafe_code` (following
-/// `[lints] workspace = true` to the workspace's `[workspace.lints.rust]`).
-/// Any level other than `allow` makes `unsafe_code = deny` the default for
-/// every typekin type in that crate; `allow` or no entry keeps `allow`. The
-/// per-type key overrides it. A `#![forbid(unsafe_code)]` written in the
-/// crate root is invisible to the macro, so such a crate uses the manifest
-/// table or the per-type key.
+/// `unsafe_code`'s default comes from the declaring crate's lint level, as
+/// Cargo passes it to rustc: its `[lints.rust] unsafe_code` (or, with
+/// `[lints] workspace = true`, the workspace's `[workspace.lints.rust]`),
+/// and lint flags in `RUSTFLAGS`. Any level other than `allow` makes
+/// `unsafe_code = deny` the default for every typekin type in that crate;
+/// `allow` or no level keeps `allow`. The per-type key overrides it. A
+/// `#![forbid(unsafe_code)]` written in the crate root is invisible to the
+/// macro, so such a crate uses the manifest table or the per-type key.
 ///
 /// The environment variable `TYPEKIN_NO_UNSAFE=1`, set by whoever builds
 /// (CI, a certification build, or a workspace's `.cargo/config.toml`
