@@ -299,7 +299,7 @@ pub(crate) enum IntegralName {
     Into(Num),
     /// `try_into_{type}`: a checked conversion.
     TryInto(Num),
-    /// `byte{i}`, `word{i}`, `dword{i}`, `qword{i}`: the `index`th part of
+    /// `byte{i}`, `word{i}`, `dword{i}`, `qword{i}`: the index-th part of
     /// type `part` (`u8` … `u64`).
     BitPart(N, usize),
     /// A forward: the name of the function it forwards to.

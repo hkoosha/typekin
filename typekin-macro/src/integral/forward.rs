@@ -289,7 +289,7 @@ impl Maker {
             #visibility #konst fn #name(#(#parameters),*) -> #output {
                 #body
             }
-        };
+        }
     }
 
     /// A primitive's additional requirement cannot be bypassed by the
@@ -788,7 +788,7 @@ impl Maker {
                     }
                 };
             }
-        };
+        }
     }
 
     /// `result_or_panic` validates an operation's raw result for the
@@ -860,7 +860,7 @@ impl Maker {
                 ) -> ::core::option::Option<Self> {
                     #body
                 }
-            };
+            }
         }
         if helpers.proven {
             let (items, proven) =
@@ -876,7 +876,7 @@ impl Maker {
                         #items::#proven(__value),
                     );
                 }
-            };
+            }
         }
         return stream;
     }

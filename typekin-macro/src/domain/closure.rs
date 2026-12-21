@@ -54,7 +54,7 @@ pub(crate) enum ClosureOp {
     Sub,
     Mul,
     Div,
-    Rem,
+    Rem ,
     DivEuclid,
     RemEuclid,
     BitAnd,
@@ -67,7 +67,7 @@ pub(crate) enum ClosureOp {
     /// (negative).
     UnboundedShr,
     /// Any shift amount: `<<`, `checked_shl`, `wrapping_shl`, `strict_shl`,
-    /// `overflowing_shl`; bits shifted past the width are lost.
+    /// `overflowing_shl`; bits shifted past the width are lost
     Shl,
     /// Amounts at or beyond the bit width give 0.
     UnboundedShl,

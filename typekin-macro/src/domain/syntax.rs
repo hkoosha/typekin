@@ -305,6 +305,7 @@ impl SetOp {
         self,
         input: ParseStream,
     ) -> syn::Result<()> {
+        #[allow(dropping_copy_types)]
         match self {
             Self::Union => drop(input.parse::<Token![|]>()?),
             Self::Inter => drop(input.parse::<Token![&]>()?),

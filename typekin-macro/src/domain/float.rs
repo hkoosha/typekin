@@ -1516,7 +1516,7 @@ impl ResolvedFloatDomain {
     }
 
     /// Every valid `x` has a valid `signum(x)`: `1.0` or `-1.0` by its sign,
-    /// and for a NaN a NaN, whose sign `core` leaves open. Each sign ×
+    /// and for a NaN, whose sign `core` leaves open. Each sign ×
     /// category class the domain may admit asks for its answer.
     pub(crate) fn signum_closed(&self) -> bool {
         return Class::all()
