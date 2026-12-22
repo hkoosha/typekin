@@ -324,6 +324,10 @@ pub fn raw_facet_ops_float_friend_ge(
 
 /// Forwarded as above, except on AArch64 and ARM, where the float's
 /// `PartialOrd` writes `ge` out.
+#[allow(
+    clippy::neg_cmp_op_on_partial_ord,
+    reason = "the raw probe it is compared with negates the same way"
+)]
 #[unsafe(no_mangle)]
 #[inline(never)]
 pub fn wrapped_facet_ops_float_friend_ge(
