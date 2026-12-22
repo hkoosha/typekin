@@ -251,7 +251,7 @@ mod tokens {
         let expansion = expanded(config, "pub struct Byte(u16);");
 
         assert!(
-            expansion.contains("proof :: within :: refute"),
+            expansion.contains("proof :: within :: fail_with_value"),
             "{config}: {expansion}"
         );
         assert!(

@@ -1,7 +1,6 @@
 use typekin::proof::{
     IntKin,
-    Piece,
-    Value,
+    IntPiece,
 };
 
 use crate::fx_within::*;
@@ -19,16 +18,7 @@ mod publication {
         let table = domain.table().unwrap();
 
         assert_eq!(form.modulus(), 1);
-        assert_eq!(
-            form.pieces(),
-            &[
-                Piece {
-                    residue: 0,
-                    lo: Value::non_negative(1),
-                    hi: Value::non_negative(100),
-                }
-            ]
-        );
+        assert_eq!(form.pieces(), &[IntPiece::new(1, 100)]);
         for raw in u8::MIN..=u8::MAX {
             assert_eq!(
                 table[usize::from(raw)],
@@ -44,16 +34,7 @@ mod publication {
     fn visible_field_publishes_every_raw_value() {
         let domain = Open::DOMAIN;
 
-        assert_eq!(
-            domain.form().unwrap().pieces(),
-            &[
-                Piece {
-                    residue: 0,
-                    lo: Value::non_negative(0),
-                    hi: Value::non_negative(255),
-                }
-            ]
-        );
+        assert_eq!(domain.form().unwrap().pieces(), &[IntPiece::new(0, 255)]);
         assert_eq!(domain.table().unwrap(), &[true; 256]);
     }
 

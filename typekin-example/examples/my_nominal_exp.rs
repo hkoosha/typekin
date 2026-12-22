@@ -482,7 +482,7 @@ mod header_words {
         }
         impl typekin::proof::IntKin for HeaderWords {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).with_form(typekin::proof::Form::new(1u128, &[(0u128, false, 5u128, false, 15u128)])).with_table(&const {
+                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).with_form(typekin::proof::IntForm::ranges(&[typekin::proof::IntPiece::new(5, 15)])).with_table(&const {
                     let mut table = [false;
                     256];
                     let mut index = 0;

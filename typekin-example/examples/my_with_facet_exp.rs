@@ -197,10 +197,9 @@ mod port {
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 1023u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 1023),
+                    ]))
                     .with_extremes(
                         Self({
                             let value = 1;
@@ -1853,10 +1852,9 @@ mod retries {
         impl typekin::proof::IntKin for Retries {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 10u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 10),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];
@@ -2564,10 +2562,9 @@ mod ticket {
         impl typekin::proof::IntKin for Ticket {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 3u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 3),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];
@@ -5973,10 +5970,9 @@ mod frame {
         impl typekin::proof::IntKin for Frame {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 0u128, false, 1u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(0, 1),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];

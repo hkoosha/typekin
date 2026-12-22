@@ -404,10 +404,9 @@ mod reply_payload_limit {
             #[cfg(target_pointer_width = "16")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 65535u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 65535),
+                    ]))
                     .with_extremes(
                         Self({
                             let value = 1;
@@ -439,10 +438,9 @@ mod reply_payload_limit {
             #[cfg(target_pointer_width = "32")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 65535u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 65535),
+                    ]))
                     .with_extremes(
                         Self({
                             let value = 1;
@@ -474,10 +472,9 @@ mod reply_payload_limit {
             #[cfg(target_pointer_width = "64")]
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, usize::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 65535u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 65535),
+                    ]))
                     .with_extremes(
                         Self({
                             let value = 1;

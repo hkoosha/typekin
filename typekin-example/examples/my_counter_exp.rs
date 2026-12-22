@@ -412,18 +412,9 @@ mod control_revision {
         impl typekin::proof::IntKin for ControlRevision {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u64::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[
-                            (
-                                0u128,
-                                false,
-                                1u128,
-                                false,
-                                18446744073709551615u128,
-                            ),
-                        ],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 18446744073709551615),
+                    ]))
                     .with_extremes(
                         Self({
                             let value = 1;
@@ -1213,10 +1204,9 @@ mod retry {
         impl typekin::proof::IntKin for Retry {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 0u128, false, 3u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(0, 3),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];

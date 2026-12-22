@@ -191,9 +191,9 @@ mod integers {
         float_from_int,
     };
     use crate::within::{
-        Form,
-        Piece,
-        Value,
+        IntPiece,
+        IntSet,
+        IntValue,
     };
     use crate::{
         FloatKind,
@@ -201,41 +201,13 @@ mod integers {
         IntKin,
     };
 
-    fn value(value: i128) -> Value {
-        return Value {
-            negative: value < 0,
-            magnitude: value.unsigned_abs(),
-        };
-    }
-
     fn piece(
         first: i128,
         last: i128,
         step: i128,
-    ) -> Piece {
-        return Piece {
-            residue: first.rem_euclid(step) as u128,
-            lo: value(first),
-            hi: value(last),
-        };
-    }
-
-    fn unsigned_piece(
-        lo: u128,
-        hi: u128,
-    ) -> Piece {
-        return Piece {
-            residue: 0,
-            lo: Value::non_negative(lo),
-            hi: Value::non_negative(hi),
-        };
-    }
-
-    fn form(
-        modulus: u128,
-        pieces: &[Piece],
-    ) -> Form<'_> {
-        return Form { modulus, pieces };
+    ) -> IntPiece {
+        let residue = first.rem_euclid(step) as u128;
+        return IntPiece::new(first, last).with_residue(residue);
     }
 
     // Cast and round-trip each member independently. Stay far enough
@@ -261,12 +233,14 @@ mod integers {
                             };
                             if back != value {
                                 expected =
-                                    FloatVerdict::Inexact(self::value(value));
+                                    FloatVerdict::Inexact(IntValue::new(value));
                                 break;
                             }
                         }
-                        let result =
-                            float_from_int(form(step as u128, &input), target);
+                        let result = float_from_int(
+                            IntSet::new(step as u128, &input),
+                            target,
+                        );
                         assert_eq!(result, expected, "{step}, {input:?}");
                     }
                 }
@@ -291,8 +265,9 @@ mod integers {
             piece(0, 1 << 28, 2),
             piece(-(1 << 24) - 1, -1, 2),
         ];
-        let verdict = float_from_int(form(2, &pieces), target);
-        assert_eq!(verdict, FloatVerdict::Inexact(value(-(1 << 24) - 1)));
+        let verdict = float_from_int(IntSet::new(2, &pieces), target);
+        let first = IntValue::new(-(1 << 24) - 1);
+        assert_eq!(verdict, FloatVerdict::Inexact(first));
         assert_eq!(
             verdict.message("within: ").as_str(),
             "within: value not exactly representable: -16777217",
@@ -304,15 +279,15 @@ mod integers {
         let target = FloatSet::full(F32);
         let stride = 1u128 << 104;
         let last = u128::MAX - (stride - 1);
-        let exact = [unsigned_piece(0, last)];
+        let exact = [IntPiece::gte0(0, last)];
         assert_eq!(
-            float_from_int(form(stride, &exact), target),
+            float_from_int(IntSet::new(stride, &exact), target),
             FloatVerdict::Proven
         );
-        let too_wide = [unsigned_piece(last, u128::MAX)];
+        let too_wide = [IntPiece::gte0(last, u128::MAX)];
         assert_eq!(
-            float_from_int(form(1, &too_wide), target),
-            FloatVerdict::Inexact(Value::non_negative(last + 1)),
+            float_from_int(IntSet::ranges(&too_wide), target),
+            FloatVerdict::Inexact(IntValue::gte0(last + 1)),
         );
     }
 
@@ -322,7 +297,7 @@ mod integers {
         let target = FloatSet::full(F64);
         assert_eq!(
             float_from_int(source.view(), target),
-            FloatVerdict::Inexact(value(i128::MIN + 1)),
+            FloatVerdict::Inexact(IntValue::new(i128::MIN + 1)),
         );
     }
 
@@ -348,12 +323,14 @@ mod integers {
                     for value in (lo..=hi).step_by(step as usize) {
                         if matches!(value, -3 | 0 | 4 | 18..) {
                             expected =
-                                FloatVerdict::OutsideInt(self::value(value));
+                                FloatVerdict::OutsideInt(IntValue::new(value));
                             break;
                         }
                     }
-                    let result =
-                        float_from_int(form(step as u128, &input), target);
+                    let result = float_from_int(
+                        IntSet::new(step as u128, &input),
+                        target,
+                    );
                     assert_eq!(result, expected, "{step}, {input:?}");
                 }
             }
@@ -391,7 +368,7 @@ mod integers {
                 false,
                 false,
             ));
-        assert_eq!(RESULT, FloatVerdict::OutsideInt(value(3)));
+        assert_eq!(RESULT, FloatVerdict::OutsideInt(IntValue::new(3)));
     }
 }
 
@@ -406,11 +383,11 @@ mod trust {
         Source,
     };
     use crate::{
-        Form,
         IntDomain,
+        IntForm,
         IntKin,
-        Piece,
-        Value,
+        IntPiece,
+        IntValue,
     };
 
     #[test]
@@ -424,16 +401,7 @@ mod trust {
         }
         impl IntKin for Wide {
             const DOMAIN: IntDomain<Self> = IntDomain::new(false, 32)
-                .with_form(Form::new(
-                    1,
-                    &[
-                        Piece {
-                            residue: 0,
-                            lo: Value::non_negative(0),
-                            hi: Value::non_negative(65535),
-                        },
-                    ],
-                ));
+                .with_form(IntForm::ranges(&[IntPiece::new(0, 65535)]));
         }
         const RESULT: FloatVerdict = {
             let source = <Wide as Source<_>>::DOMAIN;
@@ -441,10 +409,7 @@ mod trust {
             source.prove_exact(F64).require("u32 into f64: ");
             source.prove_exact(F32)
         };
-        assert_eq!(
-            RESULT,
-            FloatVerdict::Inexact(Value::non_negative(16777217))
-        );
+        assert_eq!(RESULT, FloatVerdict::Inexact(IntValue::new(16777217)));
     }
 
     #[test]

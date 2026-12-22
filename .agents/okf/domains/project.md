@@ -46,7 +46,7 @@ The repository is a Cargo workspace of five crates:
 - `typekin-proof/`: the compile-time proof crate every expansion mode depends on (ADR 0026; `no_std`, `nightly` for
   const trait methods via `facet_nightly`, `#![deny(unsafe_code)]` except the three `vouched` declarations, versioned
   separately and slowly, so every typekin version in a graph shares its domain types and traits): the domain types
-  `IntDomain`, `FloatDomain`, and `TextDomain` with `Form` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
+  `IntDomain`, `FloatDomain`, and `TextDomain` with `IntForm` and `FloatForm`, the traits `IntKin`, `FloatKin`, and
   `TextKin`, and, `#[doc(hidden)]` as the expansions' interface, the engines (`within`, `rescale`, `implied`: subset
   checks, table walks, budgets, refutation messages, the closure enumeration, the rescale hull and map).
   `typekin-macro` calls the same functions at expansion and in its unit sweeps, so each engine has one compiled source

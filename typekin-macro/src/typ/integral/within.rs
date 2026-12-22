@@ -738,15 +738,13 @@ impl Maker {
             callback_names(callbacks),
         );
         let within = Facet::proof(self.ctx.cfg.facet.as_ref(), "within");
-        let (negative, magnitude) = match self.repr().is_signed() {
-            true => (quote! { __value < 0 }, quote! { __value.unsigned_abs() }),
-            false => (quote! { false }, quote! { __value }),
-        };
-        let counterexample = quote! {
-            #within::Value {
-                negative: #negative,
-                magnitude: #magnitude as ::core::primitive::u128,
-            }
+        let counterexample = match self.repr().is_signed() {
+            true => quote! {
+                #within::IntValue::new(__value as ::core::primitive::i128)
+            },
+            false => quote! {
+                #within::IntValue::gte0(__value as ::core::primitive::u128)
+            },
         };
         let checks = escapes.each_ref().map(|form| {
             if form.pieces.is_empty() {
@@ -774,7 +772,7 @@ impl Maker {
                     let mut __member = 0u128;
                     while __member < __members {
                         if #accepts {
-                            #within::refute(#head, #counterexample);
+                            #within::fail_with_value(#head, #counterexample);
                         }
                         __value = __value.wrapping_add(__step);
                         __member += 1;
@@ -1321,7 +1319,7 @@ fn message(
     head: &str,
     value: Int,
 ) -> String {
-    let mut text = within::Text::new();
+    let mut text = within::Message::new();
     text.push(head);
     text.push_value(value.into());
     return text.as_str().to_string();

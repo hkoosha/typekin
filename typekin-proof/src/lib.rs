@@ -23,18 +23,14 @@
 //! other types to trust it:
 //!
 //! ```
-//! use typekin_proof::{Form, IntDomain, IntKin, Piece, Value};
+//! use typekin_proof::{IntForm, IntDomain, IntKin, IntPiece};
 //!
 //! #[derive(Clone, Copy)]
 //! struct Port(u16);
 //!
 //! impl IntKin for Port {
 //!     const DOMAIN: IntDomain<Self> = IntDomain::new(false, u16::BITS)
-//!         .with_form(Form::new(1, &[Piece {
-//!             residue: 0,
-//!             lo: Value::non_negative(1),
-//!             hi: Value::non_negative(1023),
-//!         }]))
+//!         .with_form(IntForm::ranges(&[IntPiece::new(1, 1023)]))
 //!         .with_extremes(Self(1), Self(1023), "1..=1023");
 //! }
 //!
@@ -71,7 +67,7 @@
     feature(associated_type_defaults, const_trait_impl, const_convert)
 )]
 
-// The domains, one module per kind of type. Read `int` first: its `Form` is
+// The domains, one module per kind of type. Read `int` first: its `IntForm` is
 // how a set of integers is written, and every integer proof builds on it.
 mod domain;
 mod float;
@@ -105,8 +101,8 @@ pub use float::{
     FloatKind,
 };
 pub use int::{
-    Form,
     IntDomain,
+    IntForm,
 };
 #[cfg(feature = "nightly")]
 pub use nightly::{
@@ -119,8 +115,8 @@ pub use text::{
     TextOwner,
 };
 pub use within::{
-    Piece,
-    Value,
+    IntPiece,
+    IntValue,
 };
 
 /// An integer-backed type, bitflag value, or packed record.

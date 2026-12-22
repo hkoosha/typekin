@@ -2470,7 +2470,7 @@ mod enumeration {
         table: &[bool; 256],
         signed: bool,
     ) -> usize {
-        let signed_value = |it: within::Value| {
+        let signed_value = |it: within::IntValue| {
             let magnitude = it.magnitude as i128;
             return if it.negative { -magnitude } else { magnitude };
         };

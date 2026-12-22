@@ -2777,10 +2777,9 @@ mod non_zero_serial {
         impl typekin::proof::IntKin for NonZeroSerial {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 4294967295u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 4294967295),
+                    ]))
                     .with_extremes(
                         Self({
                             let value = 1;

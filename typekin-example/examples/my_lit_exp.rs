@@ -941,13 +941,10 @@ mod port {
         impl typekin::proof::IntKin for Port {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[
-                            (0u128, false, 1u128, false, 1023u128),
-                            (0u128, false, 49152u128, false, 65535u128),
-                        ],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 1023),
+                        typekin::proof::IntPiece::new(49152, 65535),
+                    ]))
                     .with_extremes(
                         Self({
                             let value = 1;
@@ -2779,10 +2776,9 @@ mod packet {
         impl<D: Direction> typekin::proof::IntKin for Packet<D> {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 4294967295u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 4294967295),
+                    ]))
                     .with_extremes(
                         {
                             let () = PacketItems::<D>::LAYOUT_ASSERT;

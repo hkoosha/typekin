@@ -1052,7 +1052,7 @@ impl Part {
     fn within(
         self,
         form: &Form,
-        target: &OnceCell<Vec<within::Piece>>,
+        target: &OnceCell<Vec<within::IntPiece>>,
         ty: IntTy,
     ) -> bool {
         if !form.contains(self.lo) || !form.contains(self.hi) {
@@ -1092,21 +1092,18 @@ impl Part {
                 return false;
             }
         }
-        let piece = within::Piece {
+        let piece = within::IntPiece {
             residue,
             lo: self.lo.into(),
             hi: self.hi.into(),
         };
         return matches!(
             within::subset(
-                within::Form {
-                    modulus: source_modulus,
-                    pieces: &[piece],
-                },
-                within::Form {
-                    modulus: form.modulus,
-                    pieces: target.get_or_init(|| form.data()),
-                },
+                within::IntSet::new(source_modulus, &[piece]),
+                within::IntSet::new(
+                    form.modulus,
+                    target.get_or_init(|| form.data()),
+                ),
                 ty.min.into(),
                 ty.max.into(),
             ),

@@ -531,6 +531,89 @@ mod opaque {
     }
 }
 
+/// The form an expansion writes is the one the expansion-time check reads:
+/// a proof takes its target's form unchecked.
+#[cfg(test)]
+mod written {
+    use typekin_proof::within::IntPiece;
+
+    use super::forms::resolved;
+    use crate::zmachinery::values::{
+        N,
+        Width,
+    };
+
+    fn assert_written(
+        (source, subject): (&str, N),
+        piece: IntPiece,
+        expected: &str,
+    ) {
+        let domain = resolved(source, subject);
+        let form = domain.values(Width::W16).unwrap();
+        let path = ":: typekin :: proof ::";
+
+        assert_eq!(form.data(), [piece], "{source}");
+        assert_eq!(
+            form.published(None).to_string().replace(path, "proof ::"),
+            format!("proof :: IntForm :: {expected}"),
+            "{source}"
+        );
+        assert_eq!(
+            form.borrowed(None).to_string().replace(path, "proof ::"),
+            format!("proof :: within :: IntSet :: {expected}"),
+            "{source}"
+        );
+    }
+
+    #[test]
+    fn range_across_zero() {
+        assert_written(
+            ("-5..=7", N::I016),
+            IntPiece::new(-5, 7),
+            "ranges (& [proof :: IntPiece :: new (- 5 , 7)])",
+        );
+    }
+
+    #[test]
+    fn range_from_the_least_i128() {
+        assert_written(
+            ("..=-3", N::I128),
+            IntPiece::new(i128::MIN, -3),
+            "ranges (& [proof :: IntPiece :: new \
+            (- 170141183460469231731687303715884105728 , - 3)])",
+        );
+    }
+
+    #[test]
+    fn range_to_the_greatest_i128_in_a_u128() {
+        assert_written(
+            ("1..=170141183460469231731687303715884105727", N::U128),
+            IntPiece::new(1, i128::MAX),
+            "ranges (& [proof :: IntPiece :: new \
+            (1 , 170141183460469231731687303715884105727)])",
+        );
+    }
+
+    #[test]
+    fn range_above_the_greatest_i128() {
+        assert_written(
+            ("1..=170141183460469231731687303715884105728", N::U128),
+            IntPiece::gte0(1, 1 << 127),
+            "ranges (& [proof :: IntPiece :: gte0 \
+            (1 , 170141183460469231731687303715884105728)])",
+        );
+    }
+
+    #[test]
+    fn stride_with_a_residue() {
+        assert_written(
+            ("-9..=-3 & !mul(2)", N::I016),
+            IntPiece::new(-9, -3).with_residue(1),
+            "new (2 , & [proof :: IntPiece :: new (- 9 , - 3) . with_residue (1)])",
+        );
+    }
+}
+
 /// The shared check against enumeration: proven exactly when every source
 /// member lies in the target, and a refutation names the least member that
 /// does not.

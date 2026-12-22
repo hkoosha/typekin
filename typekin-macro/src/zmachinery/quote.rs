@@ -95,25 +95,19 @@ const UPSTREAM: &str = "1.0.47";
 /// The names typekin's own code writes bare: fields of the types it
 /// generates (the bitflag iterators' `index`, `remaining`, `source`; text
 /// errors' `length`, `character`, and `offset`; the message buffer's
-/// `bytes`; the packed proofs' interval bounds `lo` and `hi`) and of the
-/// published forms (`modulus`, `pieces`, `residue`, `negative`,
-/// `magnitude`), so a binding of the name stays reserved wherever it stands.
+/// `bytes`; the packed proofs' interval bounds `lo` and `hi`), so a binding
+/// of the name stays reserved wherever it stands.
 /// The unit test `t_quote` checks the list against every fixture's
 /// expansion.
-pub(crate) const NEVER_RELEASED: [&str; 14] = [
+pub(crate) const NEVER_RELEASED: [&str; 9] = [
     "bytes",
     "character",
     "hi",
     "index",
     "length",
     "lo",
-    "magnitude",
-    "modulus",
-    "negative",
     "offset",
-    "pieces",
     "remaining",
-    "residue",
     "source",
 ];
 

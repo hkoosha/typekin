@@ -1,8 +1,5 @@
 use typekin::prelude::*;
-use typekin::proof::{
-    Piece,
-    Value,
-};
+use typekin::proof::IntPiece;
 
 use crate::fx_packed::*;
 use crate::*;
@@ -240,16 +237,7 @@ mod domain {
         assert_eq!(domain.bits(), u16::BITS);
         assert!(!domain.signed());
         assert_eq!(form.modulus(), 1);
-        assert_eq!(
-            form.pieces(),
-            &[
-                Piece {
-                    residue: 0,
-                    lo: Value::non_negative(0),
-                    hi: Value::non_negative(u128::from(claimed)),
-                }
-            ]
-        );
+        assert_eq!(form.pieces(), &[IntPiece::new(0, i128::from(claimed))]);
         assert!(domain.table().is_none());
     }
 
@@ -267,16 +255,7 @@ mod domain {
         let form = domain.form().unwrap();
         let table = domain.table().unwrap();
 
-        assert_eq!(
-            form.pieces(),
-            &[
-                Piece {
-                    residue: 0,
-                    lo: Value::non_negative(0),
-                    hi: Value::non_negative(7),
-                }
-            ]
-        );
+        assert_eq!(form.pieces(), &[IntPiece::new(0, 7)]);
         for (raw, &accepted) in table.iter().enumerate() {
             assert_eq!(accepted, (1..=3).contains(&raw), "{raw}");
         }

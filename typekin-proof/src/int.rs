@@ -1,7 +1,7 @@
-//! What an integer-backed type publishes: [`IntDomain`], and [`Form`], the
+//! What an integer-backed type publishes: [`IntDomain`], and [`IntForm`], the
 //! way it writes a set of integers.
 //!
-//! A type may hold 2^128 values, so the set cannot be a list. A [`Form`]
+//! A type may hold 2^128 values, so the set cannot be a list. A [`IntForm`]
 //! writes it as a few ranges with a stride, which the proofs in `within`
 //! compare without visiting each value. An 8-bit type has only 256 values,
 //! so it can also publish a table with one `bool` per value. The table is
@@ -14,35 +14,44 @@ use crate::domain::{
 };
 use crate::within::{
     self,
-    Piece,
-    Value,
+    IntPiece,
+    IntValue,
     less,
     residue,
 };
 
 /// A set of integers, written as ranges that share one stride.
 ///
-/// Each [`Piece`] holds `lo, lo + modulus, …, hi`. For example, with a piece
-/// written `residue: lo..=hi`:
+/// Each [`IntPiece`] holds `lo, lo + modulus, …, hi`. Build a form in a
+/// constant, where the borrowed pieces are `'static`:
 ///
-/// | Set | Modulus | Pieces |
-/// |---|---|---|
-/// | `0..=100` | 1 | `0: 0..=100` |
-/// | `-5..=5` | 1 | `0: -5..=5` |
-/// | `1..=9` or `20..=29` | 1 | `0: 1..=9`, `0: 20..=29` |
-/// | even, `-4..=10` | 2 | `0: -4..=10` |
-/// | odd, `1..=9` | 2 | `1: 1..=9` |
+/// ```
+/// use typekin_proof::{IntForm, IntPiece};
+///
+/// // 1..=9 or 20..=29
+/// const TWO: IntForm =
+///     IntForm::ranges(&[IntPiece::new(1, 9), IntPiece::new(20, 29)]);
+/// // -9..=-3 or -1..=5
+/// const SIGNED: IntForm =
+///     IntForm::ranges(&[IntPiece::new(-9, -3), IntPiece::new(-1, 5)]);
+/// // The even numbers in -4..=10
+/// const EVEN: IntForm = IntForm::new(2, &[IntPiece::new(-4, 10)]);
+/// // The odd numbers in 1..=9
+/// const ODD: IntForm =
+///     IntForm::new(2, &[IntPiece::new(1, 9).with_residue(1)]);
+/// # let _ = (TWO, SIGNED, EVEN, ODD);
+/// ```
 ///
 /// The residue is what every member leaves when divided by the modulus, so
 /// with modulus 1 it is always 0. It repeats what `lo` already says, so that
 /// pieces can be sorted and matched by it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Form {
+pub struct IntForm {
     modulus: u128,
-    pieces: &'static [Piece],
+    pieces: &'static [IntPiece],
 }
 
-impl Form {
+impl IntForm {
     /// Build a form from disjoint pieces sorted by `(residue, lo)`.
     ///
     /// # Panics
@@ -54,12 +63,12 @@ impl Form {
     #[must_use]
     pub const fn new(
         modulus: u128,
-        pieces: &'static [Piece],
+        pieces: &'static [IntPiece],
     ) -> Self {
         assert!(modulus != 0, "typekin zero modulus");
         let mut index = 0;
         while index < pieces.len() {
-            let Piece { residue: r, lo, hi } = pieces[index];
+            let IntPiece { residue: r, lo, hi } = pieces[index];
             assert!(
                 !(lo.negative && lo.magnitude == 0
                     || hi.negative && hi.magnitude == 0),
@@ -88,33 +97,27 @@ impl Form {
         return Self { modulus, pieces };
     }
 
+    /// Build a form of plain ranges, sorted and disjoint: modulus 1.
+    ///
+    /// # Panics
+    ///
+    /// As [`new`](Self::new) does.
+    #[must_use]
+    pub const fn ranges(pieces: &'static [IntPiece]) -> Self {
+        return Self::new(1, pieces);
+    }
+
     // The const parameter gives each raw type a static piece, including
     // the full u128 range without ever computing 2^128.
     const fn full<const BITS: u32>(signed: bool) -> Self {
-        let pieces: &'static [Piece] = if signed {
+        let pieces: &'static [IntPiece] = if signed {
             const {
-                &[
-                    Piece {
-                        residue: 0,
-                        lo: Value {
-                            negative: true,
-                            magnitude: 1u128 << (BITS - 1),
-                        },
-                        hi: Value::non_negative((1u128 << (BITS - 1)) - 1),
-                    },
-                ]
+                let shift = 128 - BITS;
+                &[IntPiece::new(i128::MIN >> shift, i128::MAX >> shift)]
             }
         }
         else {
-            const {
-                &[
-                    Piece {
-                        residue: 0,
-                        lo: Value::non_negative(0),
-                        hi: Value::non_negative(u128::MAX >> (128 - BITS)),
-                    },
-                ]
-            }
+            const { &[IntPiece::gte0(0, u128::MAX >> (128 - BITS))] }
         };
         return Self { modulus: 1, pieces };
     }
@@ -127,18 +130,15 @@ impl Form {
 
     /// The pieces, in `(residue, lo)` order.
     #[must_use]
-    pub const fn pieces(&self) -> &'static [Piece] {
+    pub const fn pieces(&self) -> &'static [IntPiece] {
         return self.pieces;
     }
 
     /// The form as the proof engines borrow it.
     #[doc(hidden)]
     #[must_use]
-    pub const fn view(&self) -> within::Form<'static> {
-        return within::Form {
-            modulus: self.modulus,
-            pieces: self.pieces,
-        };
+    pub const fn view(&self) -> within::IntSet<'static> {
+        return within::IntSet::new(self.modulus, self.pieces);
     }
 }
 
@@ -157,7 +157,7 @@ impl Form {
 pub struct IntDomain<T> {
     signed: bool,
     bits: u32,
-    form: Result<Form, &'static str>,
+    form: Result<IntForm, &'static str>,
     table: Option<&'static [bool; 256]>,
     extremes: Extremes<T>,
     declaration: u64,
@@ -184,11 +184,11 @@ impl<T> IntDomain<T> {
         bits: u32,
     ) -> Self {
         let form = match bits {
-            8 => Form::full::<8>(signed),
-            16 => Form::full::<16>(signed),
-            32 => Form::full::<32>(signed),
-            64 => Form::full::<64>(signed),
-            128 => Form::full::<128>(signed),
+            8 => IntForm::full::<8>(signed),
+            16 => IntForm::full::<16>(signed),
+            32 => IntForm::full::<32>(signed),
+            64 => IntForm::full::<64>(signed),
+            128 => IntForm::full::<128>(signed),
             _ => panic!("typekin invalid integer width"),
         };
         return Self {
@@ -218,7 +218,7 @@ impl<T> IntDomain<T> {
     #[must_use]
     pub const fn with_form(
         mut self,
-        form: Form,
+        form: IntForm,
     ) -> Self {
         self.form = Ok(form);
         self.vouch = None;
@@ -237,7 +237,7 @@ impl<T> IntDomain<T> {
     }
 
     /// The published progressions, if available.
-    pub const fn form(&self) -> Option<Form> {
+    pub const fn form(&self) -> Option<IntForm> {
         return match self.form {
             Ok(form) => Some(form),
             Err(_) => None,
@@ -333,7 +333,7 @@ impl<T> IntDomain<T> {
         (head, wide, cannot): (&str, &str, &str),
     ) {
         if self.bits < width {
-            within::refute(wide, Value::non_negative(self.bits as u128));
+            within::fail_with_value(wide, IntValue::gte0(self.bits as u128));
         }
         if self.bits == width {
             return;
@@ -342,16 +342,11 @@ impl<T> IntDomain<T> {
         // The window is narrower than the raw type, so even the unsigned
         // upper bound fits without shifting by 128.
         let (min, max) = if self.signed {
-            let half = 1u128 << (width - 1);
-            let min = Value {
-                negative: true,
-                magnitude: half,
-            };
-            (min, Value::non_negative(half - 1))
+            let half = 1i128 << (width - 1);
+            (IntValue::new(-half), IntValue::new(half - 1))
         }
         else {
-            let max = (1u128 << width) - 1;
-            (Value::non_negative(0), Value::non_negative(max))
+            (IntValue::new(0), IntValue::gte0((1u128 << width) - 1))
         };
         // The exact table takes precedence over a conservative hull.
         if let Some(table) = self.table {
@@ -359,9 +354,9 @@ impl<T> IntDomain<T> {
             let mut index = 0;
             while index < table.len() {
                 if table[index] {
-                    let value = within::value(index as i32 - bias);
+                    let value = IntValue::new(index as i128 - bias);
                     if less(value, min) || less(max, value) {
-                        within::refute(head, value);
+                        within::fail_with_value(head, value);
                     }
                 }
                 index += 1;
@@ -370,10 +365,10 @@ impl<T> IntDomain<T> {
         }
         let form = match self.form {
             Ok(form) => form,
-            Err(why) => within::explain(cannot, why),
+            Err(why) => within::fail_with_reason(cannot, why),
         };
         if let Some(value) = within::outside(form.view(), min, max) {
-            within::refute(head, value);
+            within::fail_with_value(head, value);
         }
     }
 
@@ -397,7 +392,7 @@ impl<T> IntDomain<T> {
         // that starts at or below zero and does not end below it does.
         let mut index = 0;
         while index < form.pieces.len() {
-            let Piece { residue, lo, hi } = form.pieces[index];
+            let IntPiece { residue, lo, hi } = form.pieces[index];
             if residue != 0 || (!lo.negative && lo.magnitude != 0) {
                 break;
             }

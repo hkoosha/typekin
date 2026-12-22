@@ -1167,10 +1167,9 @@ mod interval_ms {
         impl typekin::proof::IntKin for IntervalMs {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 200u128, false, 60000u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(200, 60000),
+                    ]))
                     .with_extremes(
                         Self({
                             let value = 200;
@@ -2979,7 +2978,7 @@ mod retry_limit {
         }
         impl typekin::proof::IntKin for RetryLimit {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
-                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).with_form(typekin::proof::Form::new(1u128, &[(0u128, false, 1u128, false, 10u128)])).with_table(&const {
+                let domain =  typekin::proof::IntDomain::new(false, u8::BITS).with_form(typekin::proof::IntForm::ranges(&[typekin::proof::IntPiece::new(1, 10)])).with_table(&const {
                     let mut table = [false;
                     256];
                     let mut index = 0;
@@ -4331,10 +4330,9 @@ mod gauge {
         impl typekin::proof::IntKin for Gauge {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 0u128, false, 1000u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(0, 1000),
+                    ]))
                     .with_extremes(Self(u32::MIN), Self(1000), "..=1000")
                     .with_declaration(5940779059524678965u64);
                 unsafe { domain.vouched() }

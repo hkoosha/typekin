@@ -1262,10 +1262,9 @@ mod channel {
         impl typekin::proof::IntKin for Channel {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u16::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 0u128, false, 255u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(0, 255),
+                    ]))
                     .with_extremes(
                         Self(match ChannelStorage::store(u16::MIN) {
                             Some(value) => value,
@@ -3555,10 +3554,9 @@ mod percent {
         impl typekin::proof::IntKin for Percent {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 0u128, false, 100u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(0, 100),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];
@@ -5579,10 +5577,9 @@ mod digit {
         impl typekin::proof::IntKin for Digit {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 0u128, false, 9u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(0, 9),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];

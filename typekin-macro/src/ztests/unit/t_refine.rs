@@ -577,13 +577,11 @@ mod proofs {
         let expansion = expanded(input);
 
         assert!(
-            expansion.contains("hi : :: typekin :: proof :: Value { negative : false , magnitude : 100u128 }"),
+            expansion
+                .contains(":: typekin :: proof :: IntPiece :: new (0 , 100)"),
             "{input}: {expansion}"
         );
-        assert!(
-            !expansion.contains("magnitude : 63u128"),
-            "{input}: {expansion}"
-        );
+        assert!(!expansion.contains("new (0 , 63)"), "{input}: {expansion}");
     }
 
     const PROOF: &str = "REFINE_PROOF";
@@ -604,7 +602,8 @@ mod proofs {
         let expansion = expanded(input);
 
         assert!(
-            expansion.contains("hi : :: typekin :: proof :: Value { negative : false , magnitude : 100u128 }"),
+            expansion
+                .contains(":: typekin :: proof :: IntPiece :: new (0 , 100)"),
             "{input}: {expansion}"
         );
     }

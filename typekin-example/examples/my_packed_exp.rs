@@ -1237,10 +1237,9 @@ mod page_id {
         impl typekin::proof::IntKin for PageId {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 255u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 255),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];
@@ -3029,10 +3028,9 @@ mod version {
         impl typekin::proof::IntKin for Version {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 0u128, false, 63u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(0, 63),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];
@@ -5394,10 +5392,9 @@ mod page_header {
         impl typekin::proof::IntKin for PageHeader {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u32::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 0u128, false, 4294967039u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(0, 4294967039),
+                    ]))
                     .with_declaration(6183793203498636504u64);
                 unsafe { domain.vouched() }
             };

@@ -11,10 +11,10 @@
 
 use crate::IntDomain;
 use crate::within::{
-    Form,
-    Piece,
-    Value,
-    explain,
+    IntPiece,
+    IntSet,
+    IntValue,
+    fail_with_reason,
     less,
 };
 
@@ -35,7 +35,7 @@ pub enum Hull {
 }
 
 /// The two's-complement bits of a sign-magnitude value.
-const fn bits(value: Value) -> u128 {
+const fn bits(value: IntValue) -> u128 {
     if value.negative {
         return 0u128.wrapping_sub(value.magnitude);
     }
@@ -45,8 +45,8 @@ const fn bits(value: Value) -> u128 {
 /// The hull of a form (its pieces disjoint and ending in members) when its
 /// members are one interval: the pieces then hold exactly `span + 1`
 /// members.
-pub const fn hull(form: Option<Form<'_>>) -> Hull {
-    let Form { modulus, pieces } = match form {
+pub const fn hull(form: Option<IntSet<'_>>) -> Hull {
+    let IntSet { modulus, pieces } = match form {
         Some(it) => it,
         None => {
             return Hull::Opaque;
@@ -55,7 +55,7 @@ pub const fn hull(form: Option<Form<'_>>) -> Hull {
     if pieces.is_empty() {
         return Hull::Point;
     }
-    let Piece {
+    let IntPiece {
         lo: mut least,
         hi: mut greatest,
         ..
@@ -64,7 +64,7 @@ pub const fn hull(form: Option<Form<'_>>) -> Hull {
     let mut steps = 0u128;
     let mut index = 0;
     while index < pieces.len() {
-        let Piece { lo, hi, .. } = pieces[index];
+        let IntPiece { lo, hi, .. } = pieces[index];
         if less(lo, least) {
             least = lo;
         }
@@ -107,9 +107,9 @@ pub const fn source_hull<T>(
     };
     return match hull(form) {
         Hull::Interval(lo, span) => (lo, span),
-        Hull::Opaque => explain(cannot, source.no_form()),
-        Hull::Holes => explain(cannot, holes),
-        Hull::Point => explain(cannot, point),
+        Hull::Opaque => fail_with_reason(cannot, source.no_form()),
+        Hull::Holes => fail_with_reason(cannot, holes),
+        Hull::Point => fail_with_reason(cannot, point),
     };
 }
 

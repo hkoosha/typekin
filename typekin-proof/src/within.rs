@@ -10,19 +10,36 @@ pub use crate::implied::{
 /// An integer in sign and magnitude, so that one type covers every primitive
 /// integer, from `i128::MIN` to `u128::MAX`. Zero is never negative.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Value {
+pub struct IntValue {
     /// Whether the integer is below zero.
     pub negative: bool,
     /// Its distance from zero.
     pub magnitude: u128,
 }
 
-impl Value {
-    /// An integer of at least zero.
+impl IntValue {
     #[must_use]
-    pub const fn non_negative(magnitude: u128) -> Self {
+    pub const fn new(value: i128) -> Self {
+        return Self {
+            negative: value < 0,
+            magnitude: value.unsigned_abs(),
+        };
+    }
+
+    /// An integer of at least zero, which may exceed `i128::MAX`.
+    #[must_use]
+    pub const fn gte0(magnitude: u128) -> Self {
         return Self {
             negative: false,
+            magnitude,
+        };
+    }
+
+    /// `-magnitude`, for a positive magnitude: zero is never negative.
+    pub(crate) const fn lt0(magnitude: u128) -> Self {
+        assert!(magnitude != 0, "typekin negative integer zero");
+        return Self {
+            negative: true,
             magnitude,
         };
     }
@@ -30,53 +47,112 @@ impl Value {
 
 /// The integers `lo, lo + modulus, …, hi`, for the modulus of the form the
 /// piece belongs to.
+///
+/// The constructors set the residue to 0, which every range has (its modulus
+/// is 1), and every run of multiples of the modulus;
+/// [`with_residue`](Self::with_residue) sets another.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Piece {
+pub struct IntPiece {
     /// What every member leaves when divided by the modulus, never negative:
     /// `-1` leaves `2` modulo `3`.
     pub residue: u128,
     /// The least member.
-    pub lo: Value,
+    pub lo: IntValue,
     /// The greatest member.
-    pub hi: Value,
+    pub hi: IntValue,
 }
 
-/// The borrowed counterpart of [`crate::Form`], with the same invariants but
+impl IntPiece {
+    /// `lo..=hi`. Only a `u128` type holds values above `i128::MAX`, for
+    /// which there is [`gte0`](Self::gte0).
+    #[must_use]
+    pub const fn new(
+        lo: i128,
+        hi: i128,
+    ) -> Self {
+        return Self {
+            residue: 0,
+            lo: IntValue::new(lo),
+            hi: IntValue::new(hi),
+        };
+    }
+
+    /// `lo..=hi`, both at least zero, which may exceed `i128::MAX`.
+    #[must_use]
+    pub const fn gte0(
+        lo: u128,
+        hi: u128,
+    ) -> Self {
+        return Self {
+            residue: 0,
+            lo: IntValue::gte0(lo),
+            hi: IntValue::gte0(hi),
+        };
+    }
+
+    /// The same ends with another residue, for a form with a stride.
+    #[must_use]
+    pub const fn with_residue(
+        mut self,
+        residue: u128,
+    ) -> Self {
+        self.residue = residue;
+        return self;
+    }
+}
+
+/// The borrowed counterpart of [`crate::IntForm`], with the same invariants but
 /// unchecked: its pieces are sorted by `(residue, lo)`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Form<'a> {
+pub struct IntSet<'a> {
     pub modulus: u128,
-    pub pieces: &'a [Piece],
+    pub pieces: &'a [IntPiece],
+}
+
+impl<'a> IntSet<'a> {
+    #[must_use]
+    pub const fn new(
+        modulus: u128,
+        pieces: &'a [IntPiece],
+    ) -> Self {
+        return Self { modulus, pieces };
+    }
+
+    /// Plain ranges: modulus 1.
+    #[must_use]
+    pub const fn ranges(pieces: &'a [IntPiece]) -> Self {
+        return Self::new(1, pieces);
+    }
 }
 
 /// A counterexample of an enumeration proof.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Pair {
+pub struct Counterexample {
     /// The left operand.
-    pub lhs: Value,
+    pub lhs: IntValue,
     /// The right operand; `None` for a unary operation.
-    pub rhs: Option<Value>,
+    pub rhs: Option<IntValue>,
     /// The result validation rejects.
-    pub result: Value,
+    pub result: IntValue,
 }
 
 // -----------------------------------------------------------------------------
 // Messages
 
-/// A message assembled during const evaluation, which `panic!` takes as one
-/// `&str`.
-pub struct Text {
+/// A message built without `format!`, which constants cannot call. A proof
+/// panics with it; the macro reports it as a compile error.
+pub struct Message {
     bytes: [u8; 512],
     len: usize,
 }
 
-impl Default for Text {
+impl Default for Message {
     fn default() -> Self {
         return Self::new();
     }
 }
 
-impl Text {
+impl Message {
     pub const fn new() -> Self {
         return Self {
             bytes: [0; 512],
@@ -121,7 +197,7 @@ impl Text {
     /// Appends `value` in decimal.
     pub const fn push_value(
         &mut self,
-        value: Value,
+        value: IntValue,
     ) {
         if value.negative {
             self.push("-");
@@ -153,49 +229,50 @@ impl Text {
     }
 }
 
-/// A counterexample appended to the proof's static message head.
-pub const fn refute(
+/// Fails the proof with `head`, then the value that does not fit.
+pub const fn fail_with_value(
     head: &str,
-    value: Value,
+    value: IntValue,
 ) -> ! {
-    let mut text = Text::new();
-    text.push(head);
-    text.push_value(value);
-    panic!("{}", text.as_str());
+    let mut message = Message::new();
+    message.push(head);
+    message.push_value(value);
+    panic!("{}", message.as_str());
 }
 
-/// The first rejected operand pair and its result, omitting the right
-/// operand for a unary operation.
-pub const fn refute_pair(
+/// Fails the proof with `head`, then the operation and its rejected result.
+/// `shape` is the text before, between, and after the operands; a unary
+/// operation has nothing between.
+pub const fn fail_with_counterexample(
     head: &str,
     shape: (&str, &str, &str),
-    pair: Pair,
+    counterexample: Counterexample,
 ) -> ! {
     let (before, between, after) = shape;
-    let Pair { lhs, rhs, result } = pair;
-    let mut text = Text::new();
-    text.push(head);
-    text.push(before);
-    text.push_value(lhs);
+    let Counterexample { lhs, rhs, result } = counterexample;
+    let mut message = Message::new();
+    message.push(head);
+    message.push(before);
+    message.push_value(lhs);
     if let Some(rhs) = rhs {
-        text.push(between);
-        text.push_value(rhs);
+        message.push(between);
+        message.push_value(rhs);
     }
-    text.push(after);
-    text.push(" = ");
-    text.push_value(result);
-    panic!("{}", text.as_str());
+    message.push(after);
+    message.push(" = ");
+    message.push_value(result);
+    panic!("{}", message.as_str());
 }
 
-/// Why a proof could not run, after its static message head.
-pub const fn explain(
+/// Fails the proof with `head`, then why it could not run.
+pub const fn fail_with_reason(
     head: &str,
     reason: &str,
 ) -> ! {
-    let mut text = Text::new();
-    text.push(head);
-    text.push(reason);
-    panic!("{}", text.as_str());
+    let mut message = Message::new();
+    message.push(head);
+    message.push(reason);
+    panic!("{}", message.as_str());
 }
 
 // -----------------------------------------------------------------------------
@@ -205,15 +282,15 @@ pub const fn explain(
 /// members: a piece starting below `min` starts with one, and a piece
 /// ending above `max` holds a first member past it.
 pub const fn outside(
-    form: Form,
-    min: Value,
-    max: Value,
-) -> Option<Value> {
-    let Form { modulus, pieces } = form;
+    form: IntSet,
+    min: IntValue,
+    max: IntValue,
+) -> Option<IntValue> {
+    let IntSet { modulus, pieces } = form;
     let mut least = None;
     let mut index = 0;
     while index < pieces.len() {
-        let Piece { lo, hi, .. } = pieces[index];
+        let IntPiece { lo, hi, .. } = pieces[index];
         if less(lo, min) {
             least = lesser(least, lo);
         }
@@ -232,10 +309,10 @@ pub const fn outside(
 /// The least of `start, start + step, …` above `bound`; `None`
 /// beyond `u128::MAX`.
 pub(crate) const fn after(
-    start: Value,
-    bound: Value,
+    start: IntValue,
+    bound: IntValue,
     step: u128,
-) -> Option<Value> {
+) -> Option<IntValue> {
     if less(bound, start) {
         return Some(start);
     }
@@ -248,10 +325,10 @@ pub(crate) const fn after(
 /// The least of `start + step, start + 2 * step, …` above
 /// `start + gap`; `None` beyond `u128::MAX`.
 const fn jump(
-    start: Value,
+    start: IntValue,
     gap: u128,
     step: u128,
-) -> Option<Value> {
+) -> Option<IntValue> {
     let jumps = match (gap / step).checked_add(1) {
         Some(it) => it,
         None => return None,
@@ -264,9 +341,9 @@ const fn jump(
 
 /// The lesser of `least`, if any, and `value`.
 pub(crate) const fn lesser(
-    least: Option<Value>,
-    value: Value,
-) -> Option<Value> {
+    least: Option<IntValue>,
+    value: IntValue,
+) -> Option<IntValue> {
     return match least {
         Some(it) if !less(value, it) => Some(it),
         _ => Some(value),
@@ -275,8 +352,8 @@ pub(crate) const fn lesser(
 
 /// `left < right`.
 pub(crate) const fn less(
-    left: Value,
-    right: Value,
+    left: IntValue,
+    right: IntValue,
 ) -> bool {
     return match (left.negative, right.negative) {
         (true, false) => true,
@@ -288,28 +365,25 @@ pub(crate) const fn less(
 
 /// `value + delta`; `None` above `u128::MAX`.
 const fn add(
-    value: Value,
+    value: IntValue,
     delta: u128,
-) -> Option<Value> {
+) -> Option<IntValue> {
     if !value.negative {
         return match value.magnitude.checked_add(delta) {
-            Some(it) => Some(Value::non_negative(it)),
+            Some(it) => Some(IntValue::gte0(it)),
             None => None,
         };
     }
     if delta >= value.magnitude {
-        return Some(Value::non_negative(delta - value.magnitude));
+        return Some(IntValue::gte0(delta - value.magnitude));
     }
-    return Some(Value {
-        negative: true,
-        magnitude: value.magnitude - delta,
-    });
+    return Some(IntValue::lt0(value.magnitude - delta));
 }
 
 /// `hi - lo` for `lo <= hi`; `None` otherwise or above `u128::MAX`.
 const fn gap(
-    lo: Value,
-    hi: Value,
+    lo: IntValue,
+    hi: IntValue,
 ) -> Option<u128> {
     return match (lo.negative, hi.negative) {
         (false, false) => hi.magnitude.checked_sub(lo.magnitude),
@@ -326,9 +400,9 @@ const fn gap(
 pub enum Verdict {
     Proven,
     /// A source member outside the target's raw range.
-    Range(Value),
+    Range(IntValue),
     /// A source member inside the raw range but outside the target's form.
-    Domain(Value),
+    Domain(IntValue),
     /// The walk would take this many steps, above the budget.
     Budget(u128),
 }
@@ -339,10 +413,10 @@ pub const WITHIN_BUDGET: u128 = 65_536;
 /// Whether every member of `source` lies in `min..=max` and in
 /// `target`; a counterexample is the least member that does not.
 pub const fn subset(
-    source: Form,
-    target: Form,
-    min: Value,
-    max: Value,
+    source: IntSet,
+    target: IntSet,
+    min: IntValue,
+    max: IntValue,
 ) -> Verdict {
     if let Some(it) = outside(source, min, max) {
         return Verdict::Range(it);
@@ -378,7 +452,7 @@ pub const fn subset(
     let mut least = None;
     let mut index = 0;
     while index < source.pieces.len() {
-        let Piece { lo, hi, .. } = source.pieces[index];
+        let IntPiece { lo, hi, .. } = source.pieces[index];
         let mut offset = 0;
         while offset < progressions {
             if let Some(point) =
@@ -401,12 +475,12 @@ pub const fn subset(
 /// the target's modulus, so the walk only visits that residue's pieces, in
 /// order.
 const fn walk(
-    lo: Value,
+    lo: IntValue,
     offset: u128,
-    end: Value,
+    end: IntValue,
     step: u128,
-    target: Form,
-) -> Option<Value> {
+    target: IntSet,
+) -> Option<IntValue> {
     let mut point = match add(lo, offset) {
         Some(it) => it,
         None => return None,
@@ -414,7 +488,7 @@ const fn walk(
     if less(end, point) {
         return None;
     }
-    let Form { modulus, pieces } = target;
+    let IntSet { modulus, pieces } = target;
     let residue = residue(point, modulus);
     let mut index = 0;
     while index < pieces.len() && pieces[index].residue < residue {
@@ -457,7 +531,7 @@ const fn walk(
 
 /// The Euclidean residue of `value` modulo `modulus`.
 pub(crate) const fn residue(
-    value: Value,
+    value: IntValue,
     modulus: u128,
 ) -> u128 {
     let rest = value.magnitude % modulus;
@@ -484,12 +558,12 @@ pub const fn gcd(
 // Integer domains
 
 /// The raw type's single interval, including both ends of `i128`/`u128`.
-const fn full((signed, bits): (bool, u32)) -> Form<'static> {
+const fn full((signed, bits): (bool, u32)) -> IntSet<'static> {
     return IntDomain::<()>::new(signed, bits).form().unwrap().view();
 }
 
-const fn bounds(raw: (bool, u32)) -> (Value, Value) {
-    let Piece { lo, hi, .. } = full(raw).pieces[0];
+const fn bounds(raw: (bool, u32)) -> (IntValue, IntValue) {
+    let IntPiece { lo, hi, .. } = full(raw).pieces[0];
     return (lo, hi);
 }
 
@@ -498,23 +572,25 @@ const fn bounds(raw: (bool, u32)) -> (Value, Value) {
 pub const fn int_from_int<T>(
     source: &IntDomain<T>,
     raw: (bool, u32),
-    target: Result<Form<'_>, &str>,
+    target: Result<IntSet<'_>, &str>,
     (range, domain, cannot, budget): (&str, &str, &str, &str),
 ) {
     let Some(source_form) = source.form()
     else {
-        explain(cannot, source.no_form());
+        fail_with_reason(cannot, source.no_form());
     };
     let target = match target {
         Ok(form) => form,
-        Err(reason) => explain(cannot, reason),
+        Err(reason) => fail_with_reason(cannot, reason),
     };
     let (min, max) = bounds(raw);
     match subset(source_form.view(), target, min, max) {
         Verdict::Proven => {}
-        Verdict::Range(it) => refute(range, it),
-        Verdict::Domain(it) => refute(domain, it),
-        Verdict::Budget(needed) => refute(budget, Value::non_negative(needed)),
+        Verdict::Range(it) => fail_with_value(range, it),
+        Verdict::Domain(it) => fail_with_value(domain, it),
+        Verdict::Budget(needed) => {
+            fail_with_value(budget, IntValue::gte0(needed))
+        }
     }
 }
 
@@ -524,8 +600,8 @@ pub struct Table<'a> {
     valid: &'static [bool; 256],
     offset: i16,
     index: usize,
-    min: Value,
-    max: Value,
+    min: IntValue,
+    max: IntValue,
     loss: Option<&'a str>,
 }
 
@@ -561,12 +637,12 @@ impl Table<'_> {
                 continue;
             }
             let raw = index as i16 - self.offset;
-            let point = value(raw as i32);
+            let point = IntValue::new(raw as i128);
             if !(less(point, self.min) || less(self.max, point)) {
                 return Some(raw);
             }
             if let Some(head) = self.loss {
-                refute(head, point);
+                fail_with_value(head, point);
             }
         }
         return None;
@@ -580,7 +656,7 @@ pub const fn table_check(
     head: &str,
 ) {
     if !valid {
-        refute(head, value(raw as i32));
+        fail_with_value(head, IntValue::new(raw as i128));
     }
 }
 
@@ -591,7 +667,7 @@ pub const fn int_implied<T>(
     source: &IntDomain<T>,
     raw: (bool, u32),
     exact: Option<(&str, &str, &str)>,
-    checks: &[(usize, Form<'_>)],
+    checks: &[(usize, IntSet<'_>)],
     implied: &mut [bool],
 ) {
     let (min, max) = bounds(raw);
@@ -600,7 +676,7 @@ pub const fn int_implied<T>(
         if let Some((_, cannot, _)) = exact {
             let all = full((source.signed(), source.bits()));
             if outside(all, min, max).is_some() {
-                explain(cannot, source.no_form());
+                fail_with_reason(cannot, source.no_form());
             }
         }
         return;
@@ -608,9 +684,9 @@ pub const fn int_implied<T>(
     let form = form.view();
     if let Some((lossy, _, budget)) = exact {
         match subset(form, full(raw), min, max) {
-            Verdict::Range(it) => refute(lossy, it),
+            Verdict::Range(it) => fail_with_value(lossy, it),
             Verdict::Budget(needed) => {
-                refute(budget, Value::non_negative(needed))
+                fail_with_value(budget, IntValue::gte0(needed))
             }
             Verdict::Proven | Verdict::Domain(..) => {}
         }
@@ -705,8 +781,10 @@ pub const fn prove_closed<T>(
     else {
         panic!("typekin closure enumeration violated");
     };
-    if let Some(pair) = closed(table, source.signed(), op, policy, operand) {
-        refute_pair(head, shape, pair);
+    if let Some(counterexample) =
+        closed(table, source.signed(), op, policy, operand)
+    {
+        fail_with_counterexample(head, shape, counterexample);
     }
 }
 
@@ -723,7 +801,7 @@ pub const fn closed(
     op: IntOp,
     policy: Policy,
     operand: Operand,
-) -> Option<Pair> {
+) -> Option<Counterexample> {
     let offset: i32 = if signed { 128 } else { 0 };
     // The right operands, once. An amount of 8 stands for every amount of
     // at least the width.
@@ -757,12 +835,12 @@ pub const fn closed(
             {
                 let rhs = match operand {
                     Operand::Unary => None,
-                    _ => Some(value(rhs)),
+                    _ => Some(IntValue::new(rhs as i128)),
                 };
-                return Some(Pair {
-                    lhs: value(lhs),
+                return Some(Counterexample {
+                    lhs: IntValue::new(lhs as i128),
                     rhs,
-                    result: value(result),
+                    result: IntValue::new(result as i128),
                 });
             }
         }
@@ -930,12 +1008,4 @@ const fn wrap(
         return low - 256;
     }
     return low;
-}
-
-/// `value` in sign and magnitude.
-pub(crate) const fn value(value: i32) -> Value {
-    return Value {
-        negative: value < 0,
-        magnitude: value.unsigned_abs() as u128,
-    };
 }

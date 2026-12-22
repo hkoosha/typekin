@@ -6,10 +6,10 @@ use core::fmt;
 
 use crate::within::{
     self,
-    Form,
-    Piece,
-    Text,
-    Value,
+    IntPiece,
+    IntSet,
+    IntValue,
+    Message,
     after,
     less,
     lesser,
@@ -441,10 +441,10 @@ const fn outside_nonzero(
 /// Check exact representability first, even when an earlier exact value
 /// fails the target's validation. Pieces are ordered by residue, not value.
 pub const fn float_from_int(
-    source: Form<'_>,
+    source: IntSet<'_>,
     target: FloatSet<'_>,
 ) -> FloatVerdict {
-    let Form {
+    let IntSet {
         modulus: step,
         pieces,
     } = source;
@@ -466,10 +466,10 @@ pub const fn float_from_int(
 }
 
 const fn first_inexact(
-    source: Form<'_>,
+    source: IntSet<'_>,
     kind: FloatKind,
-) -> Option<Value> {
-    let Form {
+) -> Option<IntValue> {
+    let IntSet {
         modulus: step,
         pieces,
     } = source;
@@ -499,11 +499,11 @@ const fn exact(
 }
 
 const fn inexact(
-    piece: Piece,
+    piece: IntPiece,
     step: u128,
     precision: u32,
-) -> Option<Value> {
-    let Piece { residue, lo, hi } = piece;
+) -> Option<IntValue> {
+    let IntPiece { residue, lo, hi } = piece;
     if !exact(lo.magnitude, precision) {
         return Some(lo);
     }
@@ -527,17 +527,17 @@ const fn inexact(
         return None;
     }
     let first = if lo.negative {
-        Value::non_negative(residue)
+        IntValue::gte0(residue)
     }
     else {
         lo
     };
-    let value = after(first, Value::non_negative(limit), step).unwrap();
+    let value = after(first, IntValue::gte0(limit), step).unwrap();
     if !exact(value.magnitude, precision) {
         return Some(value);
     }
     if value.magnitude < hi.magnitude {
-        return Some(Value::non_negative(value.magnitude + step));
+        return Some(IntValue::gte0(value.magnitude + step));
     }
     return None;
 }
@@ -546,11 +546,11 @@ const fn inexact(
 // by jumping past the floor of its upper bound; a hole between successive
 // members of the progression does not refute the proof.
 const fn outside_piece(
-    piece: Piece,
+    piece: IntPiece,
     step: u128,
     target: &FloatSet<'_>,
-) -> Option<Value> {
-    let Piece {
+) -> Option<IntValue> {
+    let IntPiece {
         lo: mut next,
         hi: end,
         ..
@@ -576,20 +576,16 @@ const fn outside_piece(
             if next.negative {
                 // Stop before zero even if the interval spans it. Round
                 // negative fractions away from zero for the floor.
-                let magnitude = if upper >= 0.0 {
-                    1
+                if upper >= 0.0 {
+                    IntValue::lt0(1)
                 }
                 else {
                     let whole = -upper as u128;
-                    whole + ((whole as f64) < -upper) as u128
-                };
-                Value {
-                    negative: true,
-                    magnitude,
+                    IntValue::lt0(whole + ((whole as f64) < -upper) as u128)
                 }
             }
             else {
-                Value::non_negative(upper as u128)
+                IntValue::gte0(upper as u128)
             }
         };
         if !less(bound, end) {
@@ -613,7 +609,7 @@ const fn from_table(
             target.through(&mut index, value as f64).is_some()
         };
         if !admitted {
-            return FloatVerdict::OutsideInt(within::value(value as i32));
+            return FloatVerdict::OutsideInt(IntValue::new(value as i128));
         }
     }
     return FloatVerdict::Proven;
@@ -625,8 +621,8 @@ pub enum FloatVerdict {
     Proven,
     Narrowing,
     NoForm(&'static str),
-    Inexact(Value),
-    OutsideInt(Value),
+    Inexact(IntValue),
+    OutsideInt(IntValue),
     OutsideFloat(FloatKind, u64),
 }
 
@@ -648,27 +644,29 @@ impl FloatVerdict {
     pub const fn message(
         self,
         head: &str,
-    ) -> Text {
-        let mut text = Text::new();
-        text.push(head);
+    ) -> Message {
+        let mut message = Message::new();
+        message.push(head);
         match self {
-            Self::Proven => text.push("proven"),
-            Self::Narrowing => text.push("an `f64` to `f32` conversion rounds"),
-            Self::NoForm(reason) => text.push(reason),
+            Self::Proven => message.push("proven"),
+            Self::Narrowing => {
+                message.push("an `f64` to `f32` conversion rounds")
+            }
+            Self::NoForm(reason) => message.push(reason),
             Self::Inexact(value) => {
-                text.push("value not exactly representable: ");
-                text.push_value(value);
+                message.push("value not exactly representable: ");
+                message.push_value(value);
             }
             Self::OutsideInt(value) => {
-                text.push("value outside the target domain: ");
-                text.push_value(value);
+                message.push("value outside the target domain: ");
+                message.push_value(value);
             }
             Self::OutsideFloat(kind, bits) => {
-                text.push("value outside the target domain: ");
-                push_float(&mut text, kind, bits);
+                message.push("value outside the target domain: ");
+                push_float(&mut message, kind, bits);
             }
         }
-        return text;
+        return message;
     }
 }
 
@@ -684,35 +682,35 @@ impl fmt::Display for FloatVerdict {
 // `Display` for floats is not const. Spell special values and common
 // integers directly, and give a lossless Rust expression for other values.
 const fn push_float(
-    text: &mut Text,
+    message: &mut Message,
     kind: FloatKind,
     bits: u64,
 ) {
     let value = kind.value(bits);
     if value.is_nan() {
-        text.push("NaN");
+        message.push("NaN");
     }
     else if value == 0.0 {
-        text.push(if bits == 0 { "+0.0" } else { "-0.0" });
+        message.push(if bits == 0 { "+0.0" } else { "-0.0" });
     }
     else if value.is_infinite() {
-        text.push(if value < 0.0 { "-inf" } else { "+inf" });
+        message.push(if value < 0.0 { "-inf" } else { "+inf" });
     }
     else if value.abs() as u128 != u128::MAX
         && value.abs() as u128 as f64 == value.abs()
     {
-        text.push_value(Value {
+        message.push_value(IntValue {
             negative: value < 0.0,
             magnitude: value.abs() as u128,
         });
-        text.push(".0");
+        message.push(".0");
     }
     else {
-        text.push(match kind {
+        message.push(match kind {
             FloatKind::F32 => "f32::from_bits(",
             FloatKind::F64 => "f64::from_bits(",
         });
-        text.push_value(Value::non_negative(bits as u128));
-        text.push(")");
+        message.push_value(IntValue::gte0(bits as u128));
+        message.push(")");
     }
 }

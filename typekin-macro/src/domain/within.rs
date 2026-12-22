@@ -215,12 +215,12 @@ impl Form {
     }
 
     /// The pieces as the shared check takes them.
-    pub(crate) fn data(&self) -> Vec<within::Piece> {
+    pub(crate) fn data(&self) -> Vec<within::IntPiece> {
         return self
             .pieces
             .iter()
             .map(|it| {
-                return within::Piece {
+                return within::IntPiece {
                     residue: it.residue,
                     lo: it.lo.into(),
                     hi: it.hi.into(),
@@ -229,52 +229,55 @@ impl Form {
             .collect();
     }
 
-    /// The form a source publishes: `proof::Form::new(modulus, &[..])`.
+    /// The form a source publishes: `proof::IntForm::ranges(&[..])`, or
+    /// `new(modulus, &[..])` with a stride.
     pub(crate) fn published(
         &self,
         facet: Option<&Facet>,
     ) -> TokenStream {
-        let form = Facet::proof(facet, "Form");
-        let (modulus, pieces) = self.parts(facet);
-        return quote! { #form::new(#modulus, #pieces) };
+        return self.construct(facet, Facet::proof(facet, "IntForm"));
     }
 
-    /// The form a proof checks against, unchecked:
-    /// `proof::within::Form { modulus, pieces: &[..] }`.
+    /// The form a proof checks against, written alike but unchecked:
+    /// `proof::within::IntSet::ranges(&[..])`.
     pub(crate) fn borrowed(
         &self,
         facet: Option<&Facet>,
     ) -> TokenStream {
         let within = Facet::proof(facet, "within");
-        let (modulus, pieces) = self.parts(facet);
-        return quote! {
-            #within::Form { modulus: #modulus, pieces: #pieces }
-        };
+        return self.construct(facet, quote! { #within::IntSet });
     }
 
-    /// The modulus and `&[proof::Piece { .. }, ..]`.
-    fn parts(
+    fn construct(
         &self,
         facet: Option<&Facet>,
-    ) -> (Literal, TokenStream) {
-        let piece = Facet::proof(facet, "Piece");
-        let value = Facet::proof(facet, "Value");
+        form: TokenStream,
+    ) -> TokenStream {
+        let ty = Facet::proof(facet, "IntPiece");
         let end = |it: Int| {
-            let negative = it.is_negative();
-            let magnitude = Literal::u128_suffixed(it.magnitude());
-            return quote! {
-                #value { negative: #negative, magnitude: #magnitude }
+            let magnitude = Literal::u128_unsuffixed(it.magnitude());
+            return match it.is_negative() {
+                true => quote! { -#magnitude },
+                false => quote! { #magnitude },
             };
         };
         let pieces = self.pieces.iter().map(|it| {
-            let residue = Literal::u128_suffixed(it.residue);
             let (lo, hi) = (end(it.lo), end(it.hi));
-            return quote! {
-                #piece { residue: #residue, lo: #lo, hi: #hi }
+            let piece = match it.hi > Int::from_i128(i128::MAX) {
+                true => quote! { #ty::gte0(#lo, #hi) },
+                false => quote! { #ty::new(#lo, #hi) },
             };
+            if it.residue == 0 {
+                return piece;
+            }
+            let residue = Literal::u128_unsuffixed(it.residue);
+            return quote! { #piece.with_residue(#residue) };
         });
-        let pieces = quote! { &[#(#pieces),*] };
-        return (Literal::u128_suffixed(self.modulus), pieces);
+        if self.modulus == 1 {
+            return quote! { #form::ranges(&[#(#pieces),*]) };
+        }
+        let modulus = Literal::u128_unsuffixed(self.modulus);
+        return quote! { #form::new(#modulus, &[#(#pieces),*]) };
     }
 
     /// How many members the form has, saturating.
@@ -348,14 +351,8 @@ pub(crate) fn subset(
     (min, max): (Int, Int),
 ) -> Verdict {
     return within::subset(
-        within::Form {
-            modulus: source.modulus,
-            pieces: &source.data(),
-        },
-        within::Form {
-            modulus: target.modulus,
-            pieces: &target.data(),
-        },
+        within::IntSet::new(source.modulus, &source.data()),
+        within::IntSet::new(target.modulus, &target.data()),
         min.into(),
         max.into(),
     );

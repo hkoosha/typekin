@@ -509,10 +509,9 @@ mod volume {
         impl typekin::proof::IntKin for Volume {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(false, u8::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, false, 1u128, false, 100u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(1, 100),
+                    ]))
                     .with_table(
                         &const {
                             let mut table = [false; 256];
@@ -1547,10 +1546,9 @@ mod balance {
         impl typekin::proof::IntKin for Balance {
             const DOMAIN: typekin::proof::IntDomain<Self> = {
                 let domain = typekin::proof::IntDomain::new(true, i16::BITS)
-                    .with_form(typekin::proof::Form::new(
-                        1u128,
-                        &[(0u128, true, 50u128, false, 50u128)],
-                    ))
+                    .with_form(typekin::proof::IntForm::ranges(&[
+                        typekin::proof::IntPiece::new(-50, 50),
+                    ]))
                     .with_extremes(
                         Self(match BalanceStorage::store(-50) {
                             Some(value) => value,

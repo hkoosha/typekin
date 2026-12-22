@@ -616,7 +616,7 @@ impl Int {
     }
 }
 
-impl From<Int> for within::Value {
+impl From<Int> for within::IntValue {
     fn from(value: Int) -> Self {
         return Self {
             negative: value.is_negative(),
@@ -625,8 +625,8 @@ impl From<Int> for within::Value {
     }
 }
 
-impl From<within::Value> for Int {
-    fn from(value: within::Value) -> Self {
+impl From<within::IntValue> for Int {
+    fn from(value: within::IntValue) -> Self {
         return Self::from_sign_magnitude(value.negative, value.magnitude);
     }
 }
